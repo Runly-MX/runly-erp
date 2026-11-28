@@ -1,0 +1,1970 @@
+{
+ "synthetic": true,
+ "byKind": {
+  "device-label": {
+   "fast": {
+    "files": 3,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.48646468098741025,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 3,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.858568345332363,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 3,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 1.4747247640043497,
+    "secondPasses": 3
+   }
+  },
+  "glare-shadow": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 1.0,
+    "identifierExact": 0.0,
+    "secondsMean": 0.319663655012846,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.6956521739130435,
+    "identifierExact": 0.0,
+    "secondsMean": 1.2310695220367052,
+    "secondPasses": 2
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.717391304347826,
+    "identifierExact": 0.0,
+    "secondsMean": 1.4353952400269918,
+    "secondPasses": 2
+   }
+  },
+  "heic-photo": {
+   "fast": {
+    "files": 0,
+    "errors": 1,
+    "cerMean": null,
+    "identifierExact": 0.0,
+    "secondsMean": null,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 0,
+    "errors": 1,
+    "cerMean": null,
+    "identifierExact": 0.0,
+    "secondsMean": null,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 0,
+    "errors": 1,
+    "cerMean": null,
+    "identifierExact": 0.0,
+    "secondsMean": null,
+    "secondPasses": 0
+   }
+  },
+  "invoice": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.28040618100203574,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.47797392396023497,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.5615322499652393,
+    "secondPasses": 0
+   }
+  },
+  "office": {
+   "fast": {
+    "files": 4,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.00456163875060156,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 4,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.004375098491436802,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 4,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.0044821685150964186,
+    "secondPasses": 0
+   }
+  },
+  "pdf-digital": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.029280104965437204,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.01729451701976359,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.016875244968105108,
+    "secondPasses": 0
+   }
+  },
+  "pdf-hybrid": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 1.120006259996444,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 2.1326703060185537,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 2.221857371972874,
+    "secondPasses": 0
+   }
+  },
+  "pdf-rotated": {
+   "fast": {
+    "files": 2,
+    "errors": 0,
+    "cerMean": 0.42424242424242425,
+    "identifierExact": 0.5,
+    "secondsMean": 1.194682310015196,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 2,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 2.2513974500179756,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 2,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 2.3526333565241657,
+    "secondPasses": 0
+   }
+  },
+  "pdf-scanned": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 1.1641012209584005,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 2.191275067976676,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 2.288884287001565,
+    "secondPasses": 0
+   }
+  },
+  "perspective-label": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.27693692600587383,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.6207751019974239,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.7282079079886898,
+    "secondPasses": 0
+   }
+  },
+  "screenshot": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.38690103095723316,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.6304642059840262,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.7287027119891718,
+    "secondPasses": 0
+   }
+  },
+  "small-label": {
+   "fast": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.2763139129965566,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.353755377989728,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 1,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.45792414800962433,
+    "secondPasses": 0
+   }
+  }
+ },
+ "byDifficulty": {
+  "clean": {
+   "fast": {
+    "files": 8,
+    "errors": 1,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.25111125774128595,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 8,
+    "errors": 1,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.4353255781243206,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 8,
+    "errors": 1,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 0.46556945124757476,
+    "secondPasses": 0
+   }
+  },
+  "hard": {
+   "fast": {
+    "files": 5,
+    "errors": 0,
+    "cerMean": 0.2,
+    "identifierExact": 0.8,
+    "secondsMean": 0.375570485193748,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 5,
+    "errors": 0,
+    "cerMean": 0.1391304347826087,
+    "identifierExact": 0.8,
+    "secondsMean": 0.8193259672028944,
+    "secondPasses": 2
+   },
+   "accurate": {
+    "files": 5,
+    "errors": 0,
+    "cerMean": 0.14347826086956522,
+    "identifierExact": 0.8,
+    "secondsMean": 1.2613019962096588,
+    "secondPasses": 5
+   }
+  },
+  "moderate": {
+   "fast": {
+    "files": 4,
+    "errors": 0,
+    "cerMean": 0.21212121212121213,
+    "identifierExact": 0.8,
+    "secondsMean": 0.958468005497707,
+    "secondPasses": 0
+   },
+   "balanced": {
+    "files": 4,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 1.7930109729932155,
+    "secondPasses": 0
+   },
+   "accurate": {
+    "files": 4,
+    "errors": 0,
+    "cerMean": 0.0,
+    "identifierExact": 1.0,
+    "secondsMean": 1.888920812503784,
+    "secondPasses": 0
+   }
+  }
+ },
+ "seed": 20261126,
+ "size": "smoke",
+ "files": 19,
+ "summary": {
+  "fast": {
+   "files": 17,
+   "errors": 1,
+   "cerMean": 0.10873440285204992,
+   "werMean": 0.11764705882352941,
+   "identifierExact": 0.9,
+   "secondsMean": 0.4541537946994033,
+   "secondsP95": 1.1697109080269001,
+   "peakRssMiB": 125.2265625,
+   "secondPasses": 0,
+   "searchQueries": 9,
+   "searchRecall": 0.8421052631578947,
+   "searchPrecision": 0.7272727272727273
+  },
+  "balanced": {
+   "files": 17,
+   "errors": 1,
+   "cerMean": 0.040920716112531966,
+   "werMean": 0.050420168067226885,
+   "identifierExact": 0.95,
+   "secondsMean": 0.8677222560577588,
+   "secondsP95": 2.2470846740179695,
+   "peakRssMiB": 136.6796875,
+   "secondPasses": 2,
+   "searchQueries": 9,
+   "searchRecall": 0.8947368421052632,
+   "searchPrecision": 0.7391304347826086
+  },
+  "accurate": {
+   "files": 17,
+   "errors": 1,
+   "cerMean": 0.04219948849104859,
+   "werMean": 0.058823529411764705,
+   "identifierExact": 0.95,
+   "secondsMean": 1.0345146377084722,
+   "secondsP95": 2.3502245820127428,
+   "peakRssMiB": 136.80078125,
+   "secondPasses": 5,
+   "searchQueries": 9,
+   "searchRecall": 0.8947368421052632,
+   "searchPrecision": 0.7391304347826086
+  }
+ },
+ "rows": [
+  {
+   "id": "device-000-0",
+   "kind": "device-label",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.45445611100876704,
+   "cpuSeconds": 0.383872,
+   "peakRssKiB": 53692,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-0",
+   "kind": "device-label",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.6846752020064741,
+   "cpuSeconds": 0.598093,
+   "peakRssKiB": 54044,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-0",
+   "kind": "device-label",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.7391916069900617,
+   "cpuSeconds": 0.656396,
+   "peakRssKiB": 80768,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-1",
+   "kind": "device-label",
+   "quality": "fast",
+   "transforms": [
+    {
+     "contrast": 0.25
+    },
+    {
+     "rotate": 270
+    },
+    {
+     "jpeg": 70
+    }
+   ],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.3573322689626366,
+   "cpuSeconds": 0.342292,
+   "peakRssKiB": 53700,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-1",
+   "kind": "device-label",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "contrast": 0.25
+    },
+    {
+     "rotate": 270
+    },
+    {
+     "jpeg": 70
+    }
+   ],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.6501904749893583,
+   "cpuSeconds": 0.577767,
+   "peakRssKiB": 53952,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-1",
+   "kind": "device-label",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "contrast": 0.25
+    },
+    {
+     "rotate": 270
+    },
+    {
+     "jpeg": 70
+    }
+   ],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 1.7205241179908626,
+   "cpuSeconds": 1.5788879999999998,
+   "peakRssKiB": 81160,
+   "secondPasses": 2,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-2",
+   "kind": "device-label",
+   "quality": "fast",
+   "transforms": [
+    {
+     "tilt": -1.9
+    },
+    {
+     "noise": 44
+    },
+    {
+     "reflection": 775
+    }
+   ],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.6476056629908271,
+   "cpuSeconds": 0.625205,
+   "peakRssKiB": 54972,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-2",
+   "kind": "device-label",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "tilt": -1.9
+    },
+    {
+     "noise": 44
+    },
+    {
+     "reflection": 775
+    }
+   ],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 1.2408393590012565,
+   "cpuSeconds": 1.1986269999999999,
+   "peakRssKiB": 56604,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "device-000-2",
+   "kind": "device-label",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "tilt": -1.9
+    },
+    {
+     "noise": 44
+    },
+    {
+     "reflection": 775
+    }
+   ],
+   "truthChars": 45,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 1.9644585670321248,
+   "cpuSeconds": 1.888655,
+   "peakRssKiB": 80784,
+   "secondPasses": 1,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "SWITCH Serial FCWQUG4YRJ3 Hostname SW-Y3SZ-05"
+  },
+  {
+   "id": "invoice-000",
+   "kind": "invoice",
+   "quality": "fast",
+   "transforms": [
+    {
+     "scale": 0.55
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 2,
+   "identifiersExact": 2,
+   "seconds": 0.28040618100203574,
+   "cpuSeconds": 0.245725,
+   "peakRssKiB": 42824,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "invoice-000",
+   "kind": "invoice",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "scale": 0.55
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 2,
+   "identifiersExact": 2,
+   "seconds": 0.47797392396023497,
+   "cpuSeconds": 0.43174399999999996,
+   "peakRssKiB": 51996,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "invoice-000",
+   "kind": "invoice",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "scale": 0.55
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 2,
+   "identifiersExact": 2,
+   "seconds": 0.5615322499652393,
+   "cpuSeconds": 0.5363910000000001,
+   "peakRssKiB": 81068,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "screenshot-000",
+   "kind": "screenshot",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 48,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.38690103095723316,
+   "cpuSeconds": 0.361904,
+   "peakRssKiB": 52952,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "Inventario Hostname SW-Y3SZ-05 Estado Disponible"
+  },
+  {
+   "id": "screenshot-000",
+   "kind": "screenshot",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 48,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.6304642059840262,
+   "cpuSeconds": 0.5774239999999999,
+   "peakRssKiB": 53956,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "Inventario Hostname SW-Y3SZ-05 Estado Disponible"
+  },
+  {
+   "id": "screenshot-000",
+   "kind": "screenshot",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 48,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.7287027119891718,
+   "cpuSeconds": 0.6452850000000001,
+   "peakRssKiB": 80736,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "Inventario Hostname SW-Y3SZ-05 Estado Disponible"
+  },
+  {
+   "id": "invoice-multi-000",
+   "kind": "pdf-digital",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 200,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.029280104965437204,
+   "cpuSeconds": 0.018979,
+   "peakRssKiB": 19460,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 2 Total MXN 1500.50 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 3 Total MXN 1750.50"
+  },
+  {
+   "id": "invoice-multi-000",
+   "kind": "pdf-digital",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 200,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.01729451701976359,
+   "cpuSeconds": 0.016137,
+   "peakRssKiB": 19464,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 2 Total MXN 1500.50 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 3 Total MXN 1750.50"
+  },
+  {
+   "id": "invoice-multi-000",
+   "kind": "pdf-digital",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 200,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.016875244968105108,
+   "cpuSeconds": 0.016907,
+   "peakRssKiB": 19464,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 2 Total MXN 1500.50 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 3 Total MXN 1750.50"
+  },
+  {
+   "id": "scan-000",
+   "kind": "pdf-scanned",
+   "quality": "fast",
+   "transforms": [
+    {
+     "tilt": -1.2
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 1.1641012209584005,
+   "cpuSeconds": 1.0900990000000002,
+   "peakRssKiB": 128232,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "scan-000",
+   "kind": "pdf-scanned",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "tilt": -1.2
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.191275067976676,
+   "cpuSeconds": 2.0996829999999997,
+   "peakRssKiB": 139960,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "scan-000",
+   "kind": "pdf-scanned",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "tilt": -1.2
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.288884287001565,
+   "cpuSeconds": 2.214356,
+   "peakRssKiB": 140032,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "hybrid-000",
+   "kind": "pdf-hybrid",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 102,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 1.120006259996444,
+   "cpuSeconds": 1.068338,
+   "peakRssKiB": 128232,
+   "secondPasses": 0,
+   "sources": [
+    "digital",
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "Contrato de servicio MX-2026-290077 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "hybrid-000",
+   "kind": "pdf-hybrid",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 102,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.1326703060185537,
+   "cpuSeconds": 2.035667,
+   "peakRssKiB": 139780,
+   "secondPasses": 0,
+   "sources": [
+    "digital",
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "Contrato de servicio MX-2026-290077 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "hybrid-000",
+   "kind": "pdf-hybrid",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 102,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.221857371972874,
+   "cpuSeconds": 2.149909,
+   "peakRssKiB": 139916,
+   "secondPasses": 0,
+   "sources": [
+    "digital",
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "Contrato de servicio MX-2026-290077 FACTURA MX-2026-290077 RFC BPK129497M7X Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 32,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.004765928024426103,
+   "cpuSeconds": 0.005606,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Documento docx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 32,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.004107656015548855,
+   "cpuSeconds": 0.004885,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Documento docx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 32,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.003850555047392845,
+   "cpuSeconds": 0.0045769999999999995,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Documento docx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 36,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.004125984967686236,
+   "cpuSeconds": 0.004952,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "A1: Documento xlsx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 36,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.0048174369730986655,
+   "cpuSeconds": 0.005619,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "A1: Documento xlsx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 36,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.004503417992964387,
+   "cpuSeconds": 0.005337,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "A1: Documento xlsx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 32,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.004101536993402988,
+   "cpuSeconds": 0.004925,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Documento pptx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 32,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.004210621991660446,
+   "cpuSeconds": 0.004998,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Documento pptx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "office-000",
+   "kind": "office",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 32,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.00445075798779726,
+   "cpuSeconds": 0.00571,
+   "peakRssKiB": 20844,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Documento pptx Serie FCWQUG4YRJ3"
+  },
+  {
+   "id": "notext-000",
+   "kind": "no-text",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 0,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 0,
+   "identifiersExact": 0,
+   "seconds": 0.34107653703540564,
+   "cpuSeconds": 0.282635,
+   "peakRssKiB": 50936,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": ""
+  },
+  {
+   "id": "notext-000",
+   "kind": "no-text",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 0,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 0,
+   "identifiersExact": 0,
+   "seconds": 0.8937433219980448,
+   "cpuSeconds": 0.756978,
+   "peakRssKiB": 53304,
+   "secondPasses": 1,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": ""
+  },
+  {
+   "id": "notext-000",
+   "kind": "no-text",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 0,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 0,
+   "identifiersExact": 0,
+   "seconds": 1.3112851250334643,
+   "cpuSeconds": 1.148229,
+   "peakRssKiB": 81016,
+   "secondPasses": 2,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": ""
+  },
+  {
+   "id": "persp-000",
+   "kind": "perspective-label",
+   "quality": "fast",
+   "transforms": [
+    {
+     "quad": [
+      [
+       317.9,
+       203.3
+      ],
+      [
+       1194.0,
+       144.8
+      ],
+      [
+       1272.9,
+       863.1
+      ],
+      [
+       180.9,
+       864.3
+      ]
+     ]
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.27693692600587383,
+   "cpuSeconds": 0.22497099999999998,
+   "peakRssKiB": 43656,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "LAPTOP Service Tag PGRX2SE Model Latitude 7450"
+  },
+  {
+   "id": "persp-000",
+   "kind": "perspective-label",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "quad": [
+      [
+       317.9,
+       203.3
+      ],
+      [
+       1194.0,
+       144.8
+      ],
+      [
+       1272.9,
+       863.1
+      ],
+      [
+       180.9,
+       864.3
+      ]
+     ]
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.6207751019974239,
+   "cpuSeconds": 0.5598529999999999,
+   "peakRssKiB": 59020,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "LAPTOP Service Tag PGRX2SE Model Latitude 7450"
+  },
+  {
+   "id": "persp-000",
+   "kind": "perspective-label",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "quad": [
+      [
+       317.9,
+       203.3
+      ],
+      [
+       1194.0,
+       144.8
+      ],
+      [
+       1272.9,
+       863.1
+      ],
+      [
+       180.9,
+       864.3
+      ]
+     ]
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.7282079079886898,
+   "cpuSeconds": 0.64052,
+   "peakRssKiB": 81024,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "LAPTOP Service Tag PGRX2SE Model Latitude 7450"
+  },
+  {
+   "id": "tiny-000",
+   "kind": "small-label",
+   "quality": "fast",
+   "transforms": [
+    {
+     "scale": 0.38
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.2763139129965566,
+   "cpuSeconds": 0.21175299999999997,
+   "peakRssKiB": 40624,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "LAPTOP Service Tag PGRX2SE Model Latitude 7450"
+  },
+  {
+   "id": "tiny-000",
+   "kind": "small-label",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "scale": 0.38
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.353755377989728,
+   "cpuSeconds": 0.317284,
+   "peakRssKiB": 52384,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "LAPTOP Service Tag PGRX2SE Model Latitude 7450"
+  },
+  {
+   "id": "tiny-000",
+   "kind": "small-label",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "scale": 0.38
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 0.45792414800962433,
+   "cpuSeconds": 0.396858,
+   "peakRssKiB": 80888,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "LAPTOP Service Tag PGRX2SE Model Latitude 7450"
+  },
+  {
+   "id": "glare-000",
+   "kind": "glare-shadow",
+   "quality": "fast",
+   "transforms": [
+    {
+     "reflection": 580
+    },
+    {
+     "shadow": true
+    },
+    {
+     "blur": 1.6
+    }
+   ],
+   "truthChars": 46,
+   "cer": 1.0,
+   "wer": 1.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 0,
+   "seconds": 0.319663655012846,
+   "cpuSeconds": 0.303617,
+   "peakRssKiB": 51456,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": ""
+  },
+  {
+   "id": "glare-000",
+   "kind": "glare-shadow",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "reflection": 580
+    },
+    {
+     "shadow": true
+    },
+    {
+     "blur": 1.6
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.6956521739130435,
+   "wer": 0.8571428571428571,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 0,
+   "seconds": 1.2310695220367052,
+   "cpuSeconds": 1.147632,
+   "peakRssKiB": 54780,
+   "secondPasses": 2,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "candidate"
+   ],
+   "partial": false,
+   "text": "SE Tag f ati 450"
+  },
+  {
+   "id": "glare-000",
+   "kind": "glare-shadow",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "reflection": 580
+    },
+    {
+     "shadow": true
+    },
+    {
+     "blur": 1.6
+    }
+   ],
+   "truthChars": 46,
+   "cer": 0.717391304347826,
+   "wer": 1.0,
+   "difficulty": "hard",
+   "identifiers": 1,
+   "identifiersExact": 0,
+   "seconds": 1.4353952400269918,
+   "cpuSeconds": 1.32084,
+   "peakRssKiB": 81136,
+   "secondPasses": 2,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "candidate"
+   ],
+   "partial": false,
+   "text": "SE Tag\" ati 450"
+  },
+  {
+   "id": "photo-000",
+   "kind": "heic-photo",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 46,
+   "cer": 1.0,
+   "wer": 1.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 0,
+   "error": "ProcessingError:UNSUPPORTED",
+   "text": ""
+  },
+  {
+   "id": "photo-000",
+   "kind": "heic-photo",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 46,
+   "cer": 1.0,
+   "wer": 1.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 0,
+   "error": "ProcessingError:UNSUPPORTED",
+   "text": ""
+  },
+  {
+   "id": "photo-000",
+   "kind": "heic-photo",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 46,
+   "cer": 1.0,
+   "wer": 1.0,
+   "difficulty": "clean",
+   "identifiers": 1,
+   "identifiersExact": 0,
+   "error": "ProcessingError:UNSUPPORTED",
+   "text": ""
+  },
+  {
+   "id": "scan-rot90-000",
+   "kind": "pdf-rotated",
+   "quality": "fast",
+   "transforms": [
+    {
+     "pdfRotate": 90
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 1.1697109080269001,
+   "cpuSeconds": 1.104547,
+   "peakRssKiB": 128196,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-929735 RFC GFC999669PNY Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "scan-rot90-000",
+   "kind": "pdf-rotated",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "pdfRotate": 90
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.2557102260179818,
+   "cpuSeconds": 2.14031,
+   "peakRssKiB": 139800,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-929735 RFC GFC999669PNY Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "scan-rot90-000",
+   "kind": "pdf-rotated",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "pdfRotate": 90
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.3550421310355887,
+   "cpuSeconds": 2.294692,
+   "peakRssKiB": 139972,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-929735 RFC GFC999669PNY Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "scan-rot270-000",
+   "kind": "pdf-rotated",
+   "quality": "fast",
+   "transforms": [
+    {
+     "pdfRotate": 270
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.8484848484848485,
+   "wer": 1.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 0,
+   "seconds": 1.2196537120034918,
+   "cpuSeconds": 1.1349179999999999,
+   "peakRssKiB": 128200,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "0S'0SZT NXW [8101 T eulbed ANd699666949 34 GEL626-92072-XW VENLOVA"
+  },
+  {
+   "id": "scan-rot270-000",
+   "kind": "pdf-rotated",
+   "quality": "balanced",
+   "transforms": [
+    {
+     "pdfRotate": 270
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.2470846740179695,
+   "cpuSeconds": 2.14406,
+   "peakRssKiB": 139868,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-929735 RFC GFC999669PNY Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "scan-rot270-000",
+   "kind": "pdf-rotated",
+   "quality": "accurate",
+   "transforms": [
+    {
+     "pdfRotate": 270
+    }
+   ],
+   "truthChars": 66,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "moderate",
+   "identifiers": 1,
+   "identifiersExact": 1,
+   "seconds": 2.3502245820127428,
+   "cpuSeconds": 2.306873,
+   "peakRssKiB": 140084,
+   "secondPasses": 0,
+   "sources": [
+    "ocr"
+   ],
+   "perspective": [
+    "none"
+   ],
+   "partial": false,
+   "text": "FACTURA MX-2026-929735 RFC GFC999669PNY Pagina 1 Total MXN 1250.50"
+  },
+  {
+   "id": "office-rich-000",
+   "kind": "office",
+   "quality": "fast",
+   "transforms": [],
+   "truthChars": 60,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 3,
+   "identifiersExact": 3,
+   "seconds": 0.005253105016890913,
+   "cpuSeconds": 0.006202999999999999,
+   "peakRssKiB": 20848,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Intro FCWJDXYVFLV Celda A | RUNLY10198 Encabezado SW-BEN3-06"
+  },
+  {
+   "id": "office-rich-000",
+   "kind": "office",
+   "quality": "balanced",
+   "transforms": [],
+   "truthChars": 60,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 3,
+   "identifiersExact": 3,
+   "seconds": 0.004364678985439241,
+   "cpuSeconds": 0.005286,
+   "peakRssKiB": 20848,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Intro FCWJDXYVFLV Celda A | RUNLY10198 Encabezado SW-BEN3-06"
+  },
+  {
+   "id": "office-rich-000",
+   "kind": "office",
+   "quality": "accurate",
+   "transforms": [],
+   "truthChars": 60,
+   "cer": 0.0,
+   "wer": 0.0,
+   "difficulty": "clean",
+   "identifiers": 3,
+   "identifiersExact": 3,
+   "seconds": 0.005123943032231182,
+   "cpuSeconds": 0.005555,
+   "peakRssKiB": 20848,
+   "secondPasses": 0,
+   "sources": [
+    "digital"
+   ],
+   "perspective": [],
+   "partial": false,
+   "text": "Intro FCWJDXYVFLV Celda A | RUNLY10198 Encabezado SW-BEN3-06"
+  }
+ ]
+}

@@ -1,0 +1,1619 @@
+{
+ "at": "2026-11-28T05:16:11.180Z",
+ "axe": "4.10.2",
+ "results": [
+  {
+   "label": "admin-1440-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 1,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 3.96 (foreground color: #ffffff, background color: #0a7bff, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     }
+    ],
+    "passes": 28,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1"
+    ],
+    "smallCount": 19,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[LDLaboratorio de archivos]",
+     "button[]",
+     "button[APAdmin]"
+    ]
+   }
+  },
+  {
+   "label": "files-search-1440-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "aria-input-field-name",
+      "impact": "serious",
+      "help": "ARIA input fields must have an accessible name",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: aria-label attribute does not exist or is empty"
+      ]
+     },
+     {
+      "id": "aria-required-children",
+      "impact": "critical",
+      "help": "Certain ARIA roles must contain particular children",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: Element has children which are not allowed: div[tabindex]"
+      ]
+     },
+     {
+      "id": "aria-required-parent",
+      "impact": "critical",
+      "help": "Certain ARIA roles must be contained by particular parents",
+      "count": 1,
+      "sample": [
+       ".bg-\\[hsl\\(var\\(--muted\\)\\)\\]\\/60 :: Required ARIA parent role not present: row"
+      ]
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 4,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_v_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".right-2 :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Reportar un problema] 14x14"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[LDLaboratorio de archivos]",
+     "button[]",
+     "button[APAdmin]",
+     "div[Redimensionar panel de ca]"
+    ]
+   }
+  },
+  {
+   "label": "viewer-1440-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 5,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_v_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.h-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 23,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Reportar un problema] 14x14",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 5,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "viewer-text-1440-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 5,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_v_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.h-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 23,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Reportar un problema] 14x14",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 5,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "admin-1440-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 2,
+      "sample": [
+       ".text-left.truncate.flex-1 :: Element has insufficient color contrast of 3.71 (foreground color: #7a899f, background color: #2d3037, font si",
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 3.96 (foreground color: #ffffff, background color: #0a7bff, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     }
+    ],
+    "passes": 28,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1"
+    ],
+    "smallCount": 19,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[LDLaboratorio de archivos]",
+     "button[]",
+     "button[APAdmin]"
+    ]
+   }
+  },
+  {
+   "label": "files-search-1440-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "aria-input-field-name",
+      "impact": "serious",
+      "help": "ARIA input fields must have an accessible name",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: aria-label attribute does not exist or is empty"
+      ]
+     },
+     {
+      "id": "aria-required-children",
+      "impact": "critical",
+      "help": "Certain ARIA roles must contain particular children",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: Element has children which are not allowed: div[tabindex]"
+      ]
+     },
+     {
+      "id": "aria-required-parent",
+      "impact": "critical",
+      "help": "Certain ARIA roles must be contained by particular parents",
+      "count": 1,
+      "sample": [
+       ".bg-\\[hsl\\(var\\(--muted\\)\\)\\]\\/60 :: Required ARIA parent role not present: row"
+      ]
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 3,
+      "sample": [
+       ".text-left.text-xs.truncate :: Element has insufficient color contrast of 3.71 (foreground color: #7a899f, background color: #2d3037, font si",
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".right-2 :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Reportar un problema] 14x14"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[LDLaboratorio de archivos]",
+     "button[]",
+     "button[APAdmin]",
+     "div[Redimensionar panel de ca]"
+    ]
+   }
+  },
+  {
+   "label": "viewer-1440-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 4,
+      "sample": [
+       ".text-left.text-xs.truncate :: Element has insufficient color contrast of 3.71 (foreground color: #7a899f, background color: #2d3037, font si",
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.h-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 23,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Reportar un problema] 14x14",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 5,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "viewer-text-1440-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 4,
+      "sample": [
+       ".text-left.truncate.text-xs :: Element has insufficient color contrast of 3.71 (foreground color: #7a899f, background color: #2d3037, font si",
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.h-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 23,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Reportar un problema] 14x14",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 5,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "admin-390-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 1,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 3.96 (foreground color: #ffffff, background color: #0a7bff, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     }
+    ],
+    "passes": 28,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1"
+    ],
+    "smallCount": 18,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]"
+    ]
+   }
+  },
+  {
+   "label": "files-search-390-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "aria-input-field-name",
+      "impact": "serious",
+      "help": "ARIA input fields must have an accessible name",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: aria-label attribute does not exist or is empty"
+      ]
+     },
+     {
+      "id": "aria-required-children",
+      "impact": "critical",
+      "help": "Certain ARIA roles must contain particular children",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: Element has children which are not allowed: div[tabindex]"
+      ]
+     },
+     {
+      "id": "aria-required-parent",
+      "impact": "critical",
+      "help": "Certain ARIA roles must be contained by particular parents",
+      "count": 1,
+      "sample": [
+       ".bg-\\[hsl\\(var\\(--muted\\)\\)\\]\\/60 :: Required ARIA parent role not present: row"
+      ]
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 3,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_14_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "count": 1,
+      "sample": [
+       ".snap-x :: Element should have focusable content"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".right-2 :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16"
+    ],
+    "smallCount": 3,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]",
+     "div[A11Y_AXE2875K.png17.5 KBO]"
+    ]
+   }
+  },
+  {
+   "label": "viewer-390-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 3,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_14_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "viewer-text-390-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 3,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_14_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "admin-390-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 1,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 3.96 (foreground color: #ffffff, background color: #0a7bff, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     }
+    ],
+    "passes": 28,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1"
+    ],
+    "smallCount": 18,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]"
+    ]
+   }
+  },
+  {
+   "label": "files-search-390-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "aria-input-field-name",
+      "impact": "serious",
+      "help": "ARIA input fields must have an accessible name",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: aria-label attribute does not exist or is empty"
+      ]
+     },
+     {
+      "id": "aria-required-children",
+      "impact": "critical",
+      "help": "Certain ARIA roles must contain particular children",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: Element has children which are not allowed: div[tabindex]"
+      ]
+     },
+     {
+      "id": "aria-required-parent",
+      "impact": "critical",
+      "help": "Certain ARIA roles must be contained by particular parents",
+      "count": 1,
+      "sample": [
+       ".bg-\\[hsl\\(var\\(--muted\\)\\)\\]\\/60 :: Required ARIA parent role not present: row"
+      ]
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 2,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_i_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "count": 1,
+      "sample": [
+       ".snap-x :: Element should have focusable content"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".right-2 :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16"
+    ],
+    "smallCount": 3,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]",
+     "div[A11Y_AXE2875K.png17.5 KBO]"
+    ]
+   }
+  },
+  {
+   "label": "viewer-390-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 2,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_i_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "viewer-text-390-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 2,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_i_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "admin-320-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 1,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 3.96 (foreground color: #ffffff, background color: #0a7bff, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".transition-opacity :: Target has insufficient size because it is partially obscured (smallest space is 23px by 32px, should be at le"
+      ]
+     }
+    ],
+    "passes": 28,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1"
+    ],
+    "smallCount": 18,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]"
+    ]
+   }
+  },
+  {
+   "label": "files-search-320-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "aria-input-field-name",
+      "impact": "serious",
+      "help": "ARIA input fields must have an accessible name",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: aria-label attribute does not exist or is empty"
+      ]
+     },
+     {
+      "id": "aria-required-children",
+      "impact": "critical",
+      "help": "Certain ARIA roles must contain particular children",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: Element has children which are not allowed: div[tabindex]"
+      ]
+     },
+     {
+      "id": "aria-required-parent",
+      "impact": "critical",
+      "help": "Certain ARIA roles must be contained by particular parents",
+      "count": 1,
+      "sample": [
+       ".bg-\\[hsl\\(var\\(--muted\\)\\)\\]\\/60 :: Required ARIA parent role not present: row"
+      ]
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 3,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_i_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "count": 1,
+      "sample": [
+       ".snap-x :: Element should have focusable content"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 2,
+      "sample": [
+       ".hover\\:opacity-80 :: Target has insufficient size because it is partially obscured (smallest space is 23px by 32px, should be at le",
+       ".right-2 :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16"
+    ],
+    "smallCount": 3,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]",
+     "div[A11Y_AXE2875K.png17.5 KBO]"
+    ]
+   }
+  },
+  {
+   "label": "viewer-320-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 2,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       ".drop-shadow :: Element has insufficient color contrast of 1.04 (foreground color: #ffffff, background color: #f9fafb, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "viewer-text-320-light",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 2,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       ".drop-shadow :: Element has insufficient color contrast of 1.04 (foreground color: #ffffff, background color: #f9fafb, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "admin-320-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 1,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 3.96 (foreground color: #ffffff, background color: #0a7bff, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".transition-opacity :: Target has insufficient size because it is partially obscured (smallest space is 23px by 32px, should be at le"
+      ]
+     }
+    ],
+    "passes": 28,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1",
+     "input[] 1x1"
+    ],
+    "smallCount": 18,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]"
+    ]
+   }
+  },
+  {
+   "label": "files-search-320-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "aria-input-field-name",
+      "impact": "serious",
+      "help": "ARIA input fields must have an accessible name",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: aria-label attribute does not exist or is empty"
+      ]
+     },
+     {
+      "id": "aria-required-children",
+      "impact": "critical",
+      "help": "Certain ARIA roles must contain particular children",
+      "count": 1,
+      "sample": [
+       "div[role=\"listbox\"] :: Element has children which are not allowed: div[tabindex]"
+      ]
+     },
+     {
+      "id": "aria-required-parent",
+      "impact": "critical",
+      "help": "Certain ARIA roles must be contained by particular parents",
+      "count": 1,
+      "sample": [
+       ".bg-\\[hsl\\(var\\(--muted\\)\\)\\]\\/60 :: Required ARIA parent role not present: row"
+      ]
+     },
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 2,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si",
+       "#radix-_r_1d_ :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "count": 1,
+      "sample": [
+       ".snap-x :: Element should have focusable content"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 2,
+      "sample": [
+       ".hover\\:opacity-80 :: Target has insufficient size because it is partially obscured (smallest space is 23px by 32px, should be at le",
+       ".right-2 :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-prohibited-attr",
+     "aria-valid-attr-value",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16"
+    ],
+    "smallCount": 3,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": [
+     "button[Estado: en linea]",
+     "button[]",
+     "button[APAdmin]",
+     "div[A11Y_AXE2875K.png17.5 KBO]"
+    ]
+   }
+  },
+  {
+   "label": "viewer-320-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 1,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  },
+  {
+   "label": "viewer-text-320-dark",
+   "axe": {
+    "violations": [
+     {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "count": 1,
+      "sample": [
+       ".bg-\\[--color-primary\\] :: Element has insufficient color contrast of 2.14 (foreground color: #ffffff, background color: #f59e0b, font si"
+      ]
+     },
+     {
+      "id": "meta-viewport",
+      "impact": "critical",
+      "help": "Zooming and scaling must not be disabled",
+      "count": 1,
+      "sample": [
+       "meta[name=\"viewport\"] :: maximum-scale on <meta> tag disables zooming on mobile devices"
+      ]
+     },
+     {
+      "id": "target-size",
+      "impact": "serious",
+      "help": "All touch targets must be 24px large, or leave sufficient space",
+      "count": 1,
+      "sample": [
+       ".p-3 > .relative > .right-2.w-5[aria-label=\"Limpiar búsqueda\"] :: Target has insufficient size (20px by 20px, should be at least 24px by 24px)"
+      ]
+     }
+    ],
+    "passes": 24,
+    "incomplete": [
+     "aria-hidden-focus",
+     "color-contrast"
+    ]
+   },
+   "manual": {
+    "overflowX": false,
+    "smallTargets": [
+     "button[Limpiar búsqueda] 20x20",
+     "button[Quitar filtro Buscar en] 20x20",
+     "button[Seleccionar A11Y_AXE2875K.png] 16x16",
+     "button[Limpiar búsqueda] 20x20"
+    ],
+    "smallCount": 4,
+    "unnamed": []
+   },
+   "focus": {
+    "steps": 30,
+    "noIndicator": []
+   }
+  }
+ ]
+}

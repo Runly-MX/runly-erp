@@ -178,6 +178,10 @@ docker run --rm --network none --entrypoint python3 -v "$PWD/apps/content-worker
 5. Cierre de sesión: el token de acceso vive hasta su expiración (plataforma).
 6. Vulnerabilidades de Studio (`fabric`, `image-size`): hallazgos de plataforma fuera de este alcance.
 
+## 12b. Etapa 5
+
+Resultados, bloqueos y clasificaciones independientes de la certificación: `CONTENT_INTELLIGENCE_V1_CERTIFICATION_REPORT.md`. El candidato sigue **sin certificar**; el driver encadenado pasa 5/5, RLS/PostgREST 18/18 y aislamiento 32/32. Nota para §9: los escenarios del driver ya no fallan encadenados.
+
 ## 13. Commits y estado de Git
 
 Sin push ni despliegues. Los cambios de otras sesiones se conservaron (los commits ajenos intercalados no se tocaron). El árbol de trabajo queda limpio al cierre salvo lo indicado en el informe final.

@@ -1,0 +1,214 @@
+{
+ "profile": "2x4",
+ "at": "2026-11-28T05:35:00.118Z",
+ "host": {
+  "ok": true,
+  "dockerGb": 4.8,
+  "hostFreeGb": 3.7,
+  "neededGb": 4,
+  "reason": ""
+ },
+ "workerImage": "runly-content-stage4c:candidate",
+ "results": [
+  {
+   "id": "worker-restart",
+   "profile": "2x4",
+   "about": "docker restart of the worker while jobs run",
+   "status": "passed",
+   "seconds": 370.235,
+   "checks": [
+    {
+     "name": "queue drained before the scenario",
+     "ok": true,
+     "detail": "236s"
+    },
+    {
+     "name": "writes accepted again after the interruption (retry window 120 s)",
+     "ok": true,
+     "detail": "0s"
+    },
+    {
+     "name": "every file reaches a terminal state (600 s budget)",
+     "ok": true,
+     "detail": "unfinished=0, settled after 117s"
+    },
+    {
+     "name": "post-interruption upload processed",
+     "ok": true,
+     "detail": "[\"done\",\"done\",\"done\"]"
+    },
+    {
+     "name": "no duplicate active jobs",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no orphan derived pages",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no expired leases left processing",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "content search answers after recovery",
+     "ok": true,
+     "detail": "hits=50"
+    }
+   ]
+  },
+  {
+   "id": "postgres-restart",
+   "profile": "2x4",
+   "about": "Restart PostgreSQL during processing; judged by authenticated queries, uploads, claims, search",
+   "status": "passed",
+   "seconds": 286.909,
+   "checks": [
+    {
+     "name": "queue drained before the scenario",
+     "ok": true,
+     "detail": "256s"
+    },
+    {
+     "name": "writes accepted again after the interruption (retry window 120 s)",
+     "ok": true,
+     "detail": "0s"
+    },
+    {
+     "name": "every file reaches a terminal state (600 s budget)",
+     "ok": true,
+     "detail": "unfinished=0, settled after 6s"
+    },
+    {
+     "name": "post-interruption upload processed",
+     "ok": true,
+     "detail": "[\"done\",\"done\",\"done\"]"
+    },
+    {
+     "name": "no duplicate active jobs",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no orphan derived pages",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no expired leases left processing",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "content search answers after recovery",
+     "ok": true,
+     "detail": "hits=50"
+    }
+   ]
+  },
+  {
+   "id": "storage-interrupt",
+   "profile": "2x4",
+   "about": "Stop Storage for 45 s during processing, then recover",
+   "status": "passed",
+   "seconds": 281.514,
+   "checks": [
+    {
+     "name": "queue drained before the scenario",
+     "ok": true,
+     "detail": "185s"
+    },
+    {
+     "name": "writes accepted again after the interruption (retry window 120 s)",
+     "ok": true,
+     "detail": "5s"
+    },
+    {
+     "name": "every file reaches a terminal state (600 s budget)",
+     "ok": true,
+     "detail": "unfinished=0, settled after 19s"
+    },
+    {
+     "name": "post-interruption upload processed",
+     "ok": true,
+     "detail": "[\"done\",\"done\",\"done\"]"
+    },
+    {
+     "name": "no duplicate active jobs",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no orphan derived pages",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no expired leases left processing",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "content search answers after recovery",
+     "ok": true,
+     "detail": "hits=50"
+    }
+   ]
+  },
+  {
+   "id": "backfill-pause-resume",
+   "profile": "2x4",
+   "about": "Backfill progresses, pauses (no progress), resumes, completes, without duplicates",
+   "status": "passed",
+   "seconds": 134.008,
+   "checks": [
+    {
+     "name": "no new completions while paused (after in-flight drain)",
+     "ok": true,
+     "detail": "702->702"
+    },
+    {
+     "name": "all files terminal after resume",
+     "ok": true,
+     "detail": "10"
+    },
+    {
+     "name": "no duplicate active jobs",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no orphan derived pages",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "no expired leases left processing",
+     "ok": true,
+     "detail": "0"
+    },
+    {
+     "name": "content search answers after recovery",
+     "ok": true,
+     "detail": "hits=50"
+    }
+   ]
+  },
+  {
+   "id": "corpus-smoke",
+   "profile": "2x4",
+   "about": "Smoke corpus: CER/WER/identifiers/search per quality mode",
+   "status": "passed",
+   "seconds": 44.487,
+   "checks": [
+    {
+     "name": "corpus evaluated",
+     "ok": true,
+     "detail": "d:\\RacoonDevs\\runly\\docs\\audits\\content-intelligence-stage5\\driver-chain/ocr-smoke-2x4.md"
+    }
+   ]
+  }
+ ]
+}

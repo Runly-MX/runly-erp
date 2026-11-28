@@ -1,0 +1,95 @@
+{
+ "at": "2026-11-28T05:01:14.011Z",
+ "checks": [
+  {
+   "name": "setup: real tokens of two companies",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "anon: none of 10 runly_content relations is served (Accept-Profile)",
+   "ok": true,
+   "detail": "served=0"
+  },
+  {
+   "name": "anon: no runly_content table is shadowed in the public schema",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "name": "anon: runly_content functions are not callable through the API",
+   "ok": true,
+   "detail": "406/406/406/406"
+  },
+  {
+   "name": "anon: cannot write runly_content",
+   "ok": true,
+   "detail": "406"
+  },
+  {
+   "name": "userA: none of 10 runly_content relations is served (Accept-Profile)",
+   "ok": true,
+   "detail": "served=0"
+  },
+  {
+   "name": "userA: no runly_content table is shadowed in the public schema",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "name": "userA: runly_content functions are not callable through the API",
+   "ok": true,
+   "detail": "406/406/406/406"
+  },
+  {
+   "name": "userA: cannot write runly_content",
+   "ok": true,
+   "detail": "406"
+  },
+  {
+   "name": "userB: none of 10 runly_content relations is served (Accept-Profile)",
+   "ok": true,
+   "detail": "served=0"
+  },
+  {
+   "name": "userB: no runly_content table is shadowed in the public schema",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "name": "userB: runly_content functions are not callable through the API",
+   "ok": true,
+   "detail": "406/406/406/406"
+  },
+  {
+   "name": "userB: cannot write runly_content",
+   "ok": true,
+   "detail": "406"
+  },
+  {
+   "name": "userB: file_asset is not served through PostgREST",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "name": "userB: chat_messages (RLS) returns no rows of other companies",
+   "ok": true,
+   "detail": "status=200 rows=0"
+  },
+  {
+   "name": "userB: notification (RLS) returns no rows of other companies",
+   "ok": true,
+   "detail": "status=200 rows=0"
+  },
+  {
+   "name": "userB: call (RLS) returns no rows of other companies",
+   "ok": true,
+   "detail": "status=200 rows=0"
+  },
+  {
+   "name": "anon/authenticated do not bypass RLS",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

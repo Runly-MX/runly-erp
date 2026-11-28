@@ -9,7 +9,7 @@ import { connect, docker, labEnv, run, sleep, startWorker, stopWorker } from './
 
 const env = process.env, guard = labEnv(env);
 if (!guard.ok) { console.error(guard.reason); process.exit(2); }
-const out = path.resolve('docs/audits/content-intelligence-stage4d'), scratch = path.resolve('.artifacts/content-intelligence/stage4c/pdf');
+const out = path.resolve('docs/audits/content-intelligence-stage5'), scratch = path.resolve('.artifacts/content-intelligence/stage4c/pdf');
 await mkdir(out, { recursive: true });
 const notes = [], checks = [], check = (name, ok, detail = '') => { checks.push({ name, ok: Boolean(ok), detail: String(detail) }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
 const psql = async sql => (await docker(['exec', env.CI_CONTENT_DB_CONTAINER, 'psql', '-U', 'postgres', '-d', 'postgres', '-Atq', '-c', sql])).trim();

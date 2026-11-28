@@ -1,0 +1,28 @@
+{
+ "profile": "2x4",
+ "at": "2026-11-28T05:42:58.088Z",
+ "host": {
+  "ok": true,
+  "dockerGb": 4.8,
+  "hostFreeGb": 4.3,
+  "neededGb": 4,
+  "reason": ""
+ },
+ "workerImage": "runly-content-stage4c:candidate",
+ "results": [
+  {
+   "id": "corpus-standard",
+   "profile": "2x4",
+   "about": "Standard corpus (~100 files)",
+   "status": "passed",
+   "seconds": 369.322,
+   "checks": [
+    {
+     "name": "corpus evaluated",
+     "ok": true,
+     "detail": "d:\\RacoonDevs\\runly\\docs\\audits\\content-intelligence-stage5\\corpus-standard/ocr-standard-2x4.md"
+    }
+   ]
+  }
+ ]
+}
