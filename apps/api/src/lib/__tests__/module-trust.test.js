@@ -94,3 +94,44 @@ test('a change inside the module node_modules or a symlink in the package quaran
   await fs.symlink(target, path.join(dir, 'linked'), 'junction')
   assert.equal((await moduleTrustStatus(KEY, dir)).reason, 'SYMLINK_IN_PACKAGE')
 })
+
+test('same-size edits that keep or lower the mtime are still detected (no stale cached hash)', async (t) => {
+  const { dir } = await setup(t)
+  await trustModulePackage({ key: KEY, moduleDir: dir, authority: 'platform-owner', actorId: null })
+  assert.equal((await moduleTrustStatus(KEY, dir)).state, 'trusted') // warms the hash cache
+  const file = path.join(dir, 'api', 'index.js')
+  const original = await fs.readFile(file, 'utf8')
+  const before = await fs.stat(file)
+  // Same length, same mtime restored (touch -r style): size/mtime/count are all identical.
+  await fs.writeFile(file, original.replace("'a'", "'x'"))
+  await fs.utimes(file, before.atime, before.mtime)
+  assert.equal((await fs.stat(file)).size, before.size)
+  assert.equal((await moduleTrustStatus(KEY, dir)).reason, 'CODE_CHANGED_SINCE_TRUSTED')
+  await assert.rejects(importModuleFile(file, dir), { code: 'MODULE_QUARANTINED' })
+  // Swapping an older file for a same-size one with an older mtime than the newest file.
+  await fs.writeFile(file, original)
+  await fs.utimes(file, before.atime, before.mtime)
+  assert.equal((await moduleTrustStatus(KEY, dir)).state, 'trusted')
+  const manifest = path.join(dir, 'module.manifest.js')
+  const mText = await fs.readFile(manifest, 'utf8')
+  const mStat = await fs.stat(manifest)
+  await fs.utimes(manifest, mStat.atime, new Date(mStat.mtimeMs - 100_000)) // manifest becomes older than api/index.js
+  assert.equal((await moduleTrustStatus(KEY, dir)).state, 'trusted') // timestamp-only change; bytes identical
+  await fs.writeFile(manifest, mText.replace("'Sonda'", "'Sondx'"))
+  await fs.utimes(manifest, mStat.atime, new Date(mStat.mtimeMs - 100_000))
+  assert.equal((await moduleTrustStatus(KEY, dir)).reason, 'CODE_CHANGED_SINCE_TRUSTED')
+})
+
+test('revocation applies immediately and a removed file or dependency swap quarantines', async (t) => {
+  const { dir } = await setup(t)
+  await trustModulePackage({ key: KEY, moduleDir: dir, authority: 'platform-owner', actorId: null })
+  assert.equal((await moduleTrustStatus(KEY, dir)).state, 'trusted')
+  await decideModuleTrust({ key: KEY, decision: 'quarantine', actorId: null })
+  assert.equal((await moduleTrustStatus(KEY, dir)).state, 'quarantined')
+  await decideModuleTrust({ key: KEY, decision: 'approve', actorId: null })
+  assert.equal((await moduleTrustStatus(KEY, dir)).state, 'trusted')
+  const dep = path.join(dir, 'node_modules', 'dep')
+  await fs.mkdir(dep, { recursive: true })
+  await fs.writeFile(path.join(dep, 'index.js'), 'export default 1\n')
+  assert.equal((await moduleTrustStatus(KEY, dir)).reason, 'CODE_CHANGED_SINCE_TRUSTED')
+})

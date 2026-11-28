@@ -24,6 +24,7 @@ export const MODULE_TRUST_PREFIX = 'module.trust.'
 const SKIPPED_DIRS = new Set(['.bundle', '.git'])
 const KEEP_HASHES = 10 // rollback/backup restore of a recently trusted revision stays allowed
 const RECORD_TTL_MS = 30_000
+const HASH_MAX_AGE_MS = 60_000
 
 export class ModuleQuarantinedError extends Error {
   constructor(key, reason) {
@@ -97,32 +98,34 @@ async function writeRecord(key, record) {
   records.set(key, { value: record, at: config.now() })
 }
 
-// Cheap change detector over exactly the hashed files (count, sizes, mtimes):
-// the full hash is recomputed whenever any of them changes.
+// Cheap change detector over exactly the hashed files. It is a performance
+// hint, never integrity evidence: every file contributes path, size, mtime,
+// ctime and inode (ctime cannot be set from user space, so restoring a
+// timestamp does not hide a rewrite), and a cached hash is also re-verified
+// from the bytes after HASH_MAX_AGE_MS so a forged signature cannot outlive it.
 async function revisionOf(directory) {
-  let count = 0, bytes = 0, latest = 0
+  const parts = []
   async function walk(current) {
     for (const entry of await fs.readdir(current, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) { count = -1; return }
+      if (entry.isSymbolicLink()) { parts.push('symlink'); return }
       const absolute = path.join(current, entry.name)
       if (entry.isDirectory()) { if (!SKIPPED_DIRS.has(entry.name)) await walk(absolute) } else {
-        const stat = await fs.stat(absolute)
-        count++; bytes += stat.size; latest = Math.max(latest, stat.mtimeMs)
+        const stat = await fs.stat(absolute, { bigint: true })
+        parts.push(`${path.relative(directory, absolute)}|${stat.size}|${stat.mtimeNs}|${stat.ctimeNs}|${stat.ino}`)
       }
-      if (count < 0) return
     }
   }
   await walk(directory)
-  return `${count}:${bytes}:${Math.floor(latest)}`
+  return createHash('sha256').update(parts.sort().join('|')).digest('hex')
 }
 
 export async function currentModuleHash(moduleDir) {
   const dir = path.resolve(moduleDir)
   const rev = await revisionOf(dir)
   const cached = hashes.get(dir)
-  if (cached && cached.rev === rev) return cached.hash
+  if (cached && cached.rev === rev && (config?.now?.() ?? Date.now()) - cached.at < HASH_MAX_AGE_MS) return cached.hash
   const hash = await hashModuleDirectory(dir)
-  hashes.set(dir, { rev, hash })
+  hashes.set(dir, { rev, hash, at: config?.now?.() ?? Date.now() })
   return hash
 }
 
