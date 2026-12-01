@@ -3,6 +3,7 @@ import { entityFilePaths, fileFieldProps, generateLayoutDetailView, generateLayo
 import { isSameModuleRelation } from '../relations.js'
 import { isExternalRelation } from '../external-relations.js'
 import { displayType, isComputed } from '../computed.js'
+import { hasActions } from './actions-module.js'
 import { listColumns, listSchemaExtras, isListSortableField } from '../list-config.js'
 
 export function generateTableView(config, entity) {
@@ -37,7 +38,7 @@ export default defineView({
     apiPath: '${apiPath}',
     searchable: true,
     searchPlaceholder: 'Buscar ${entity.label.toLowerCase()}...',
-${extras}    columns: [
+${hasActions(entity) ? '    entityActions: true,\n' : ''}${extras}    columns: [
 ${columns}
     ],
     actions: [

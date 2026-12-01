@@ -103,6 +103,8 @@ export function RunlyTable({
   canDeleteRow = null,
   refreshSignal = 0,
   bulkActions = [],
+  // Host-provided per-row menu items (declarative module actions): (row) => [{ label, icon, onClick, disabled, variant, title }]
+  extraRowActions = null,
   onExportExcel = null,
   onExport = null,
   onContextChange = null,
@@ -457,7 +459,8 @@ export function RunlyTable({
   const openRow = onView ?? onRowOpen;
   // Double click / Enter opens the record by default; onRowOpen only overrides it.
   const rowOpenHandler = onRowOpen ?? onView;
-  const rowMenuItems = (row) => {
+  const rowMenuItems = (row) => [...baseRowMenuItems(row), ...(extraRowActions?.(row) ?? [])];
+  const baseRowMenuItems = (row) => {
     if (rowActions.length === 0) {
       return [
         openRow && {

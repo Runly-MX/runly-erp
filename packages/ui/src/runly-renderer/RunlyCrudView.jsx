@@ -104,6 +104,9 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
   // Host-provided detail actions: [{ key, label, onClick(record) }] (e.g. the
   // "Compartir" public-links action added by BlueprintCrudScreen).
   extraDetailActions = [],
+  // Declarative module actions on the list: per-row menu items and selection (bulk) actions.
+  extraRowActions = null,
+  bulkActions = undefined,
   // Page-mode create / detail / edit use the sticky RecordHeader (breadcrumb,
   // title and actions). false keeps the plain compact PageHeader.
   recordHeader = true,
@@ -518,7 +521,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                     icon: <ArrowLeft className="h-4 w-4" />,
                     onClick: goToList,
                   },
-                  ...extraDetailActions.map((action) => ({
+                  ...extraDetailActions.filter((action) => !action.isVisible || action.isVisible(recordData)).map((action) => ({
                     label: action.label,
                     icon: action.icon,
                     onClick: () => action.onClick(recordData),
@@ -545,7 +548,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                 ? [{ key: "edit", label: "Editar", variant: "default", onClick: () => setMode("edit") }]
                 : []),
               { key: "back", label: "Volver", icon: <ArrowLeft className="h-4 w-4" />, placement: "collapse", onClick: goToList },
-              ...extraDetailActions.map((action) => ({
+              ...extraDetailActions.filter((action) => !action.isVisible || action.isVisible(recordData)).map((action) => ({
                 key: action.key ?? action.label,
                 label: action.label,
                 icon: action.icon,
@@ -685,6 +688,8 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
             onView={currentDetailBlueprint ? openDetail : undefined}
             onEdit={currentFormBlueprint ? openEdit : undefined}
             onDelete={requestDelete}
+            extraRowActions={extraRowActions}
+            {...(bulkActions ? { bulkActions } : {})}
             refreshSignal={refreshSignal + externalRefreshSignal}
           />
 
@@ -739,7 +744,7 @@ export const RunlyCrudView = forwardRef(function RunlyCrudView({
                   </SheetHeader>
                   {extraDetailActions.length > 0 && recordData ? (
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      {extraDetailActions.map((action) => (
+                      {extraDetailActions.filter((action) => !action.isVisible || action.isVisible(recordData)).map((action) => (
                         <Button key={action.key ?? action.label} variant="outline" size="sm" onClick={() => action.onClick(recordData)}>
                           {action.icon}
                           {action.label}

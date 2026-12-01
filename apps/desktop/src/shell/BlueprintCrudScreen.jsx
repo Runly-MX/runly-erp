@@ -34,6 +34,7 @@ import { CustomViewHost } from "./CustomViewHost.jsx";
 
 const API_BASE_URL = getApiUrl();
 
+import { useEntityActions } from './entity-actions/useEntityActions.jsx';
 import { navigationTarget, createErpAdapters, BlueprintRenderer, normalizeKind, getBlueprintKind, getLastSegment, collapseWildcardPath, parseModeFromSegments, parseFallbackRouteInfo, getPagePath, resolveRouteInfo, matchesEntity, matchesCollectionPath, selectBlueprints, resolveNavItem, resolvePageTitle, resolveEmptyLabel, resolvePageDescription, getModuleRootPath, resolveGroupSegment, resolveCollectionPathFromPagePath, resolveGroupedTabs, isNamespacedComponentKey, collectNamespacedComponentKeys, collectMissingComponentReferences } from '@runly/preview-runtime';
 const extractFields = extractBlueprintFields;
 
@@ -41,7 +42,7 @@ export function BlueprintCrudScreen() {
   const { moduleKey, "*": wildcard } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { session } = useAuth();
+  const { session, userProfile } = useAuth();
   const token = session?.access_token ?? null;
   const { activeCompanyId } = useActiveCompany();
   const adapters = useMemo(() => createErpAdapters({ baseUrl: API_BASE_URL, getToken: () => token, getCompanyId: () => activeCompanyId, resolveResource: (id) => fetchSignedUrl(API_BASE_URL, token, id, activeCompanyId) }), [token, activeCompanyId]);
@@ -220,6 +221,20 @@ export function BlueprintCrudScreen() {
 
   // Ref used to imperatively open the create sheet without touching the URL.
   const crudViewRef = useRef(null);
+  // Declarative module actions (entity.actions): buttons in rows, selections and the record header.
+  const [actionsRefresh, setActionsRefresh] = useState(0);
+  const entityActions = useEntityActions({
+    enabled: Boolean(selection?.tableBlueprint?.schema?.entityActions),
+    apiBaseUrl: API_BASE_URL,
+    apiPath: selection?.tableBlueprint?.schema?.apiPath,
+    token,
+    companyId: activeCompanyId,
+    user: { id: userProfile?.id ?? null, name: userProfile?.displayName ?? null, isAdmin: Boolean(userProfile?.isAdmin) },
+    crudRef: crudViewRef,
+    navigate,
+    onChanged: () => setActionsRefresh((value) => value + 1),
+  });
+
 
   const missingComponentRefs = useMemo(() => {
     if (isCustomView) return []
@@ -638,9 +653,13 @@ export function BlueprintCrudScreen() {
           onCreateSuccess={handleCreateSuccess}
           onEditSuccess={handleEditSuccess}
           onDeleteSuccess={handleDeleteSuccess}
-          extraDetailActions={extraDetailActions}
+          extraDetailActions={[...extraDetailActions, ...entityActions.detailActions]}
+          extraRowActions={entityActions.extraRowActions}
+          bulkActions={entityActions.bulkActions}
+          refreshSignal={actionsRefresh}
         />
         {shareDialog}
+        {entityActions.dialogs}
       </div>
     </div>
   );

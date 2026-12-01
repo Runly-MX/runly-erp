@@ -4,13 +4,21 @@ import { compileAction, entityActions } from '../actions.js'
 import { restrictedFields } from '../computed.js'
 import { toPascal, moduleSlug } from './helpers.js'
 import { hasAutomations } from './automations.js'
+import { toKebab } from './helpers.js'
 
 export const hasActions = (entity) => entityActions(entity).length > 0
 
 export function generateActionsModule(config, entity) {
   const slug = moduleSlug(config.key)
   const pascal = toPascal(entity.name)
-  const compiled = entityActions(entity).map((action) => compileAction(entity, action, { slug }))
+  // openView resolves to the route of the view at generation time (custom views declare their path).
+  const resolveView = (key) => {
+    const view = (config.views ?? []).find((item) => item.key === key)
+    if (view?.schema?.path) return view.schema.path
+    const generated = /^[^.]+\.([a-z][a-z0-9_]*)\.(?:table|form|detail|page)$/.exec(key)
+    return generated ? `/app/m/${config.key}/${slug}-${toKebab(generated[1])}s` : null
+  }
+  const compiled = entityActions(entity).map((action) => compileAction(entity, action, { slug, resolveView }))
   // Entities a "create" step writes into: their services and create schemas are needed too.
   const targets = [...new Set(compiled.flatMap((action) => action.steps.filter((step) => step.op === 'create').map((step) => step.entity)))].filter((key) => key !== entity.name)
   const involved = [entity.name, ...targets]

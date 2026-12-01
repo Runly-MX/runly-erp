@@ -201,7 +201,7 @@ export function validateEntityActions(entity, base, errors, context) {
           break
         }
         case 'openForm': if (!['create', 'edit'].includes(step.mode)) sfail('mode', 'INVALID_STEP', 'mode: create o edit.'); break
-        case 'openRecord': if (step.field !== undefined && !(entity.fields ?? []).some((f) => fieldName(f) === step.field && f.type === 'relation' && !f.targetExternal)) sfail('field', 'INVALID_STEP', 'field debe ser una relación a otra entidad del módulo.'); break
+        case 'openRecord': if (step.field !== undefined) sfail('field', 'INVALID_STEP', 'openRecord abre el registro actual; abrir un registro relacionado todavía no está disponible.'); break
         case 'openView': if (!context.viewKeys.has(step.view)) sfail('view', 'ACTION_VIEW_NOT_FOUND', `La vista «${step.view}» no existe en el módulo.`); break
         case 'navigate': if (typeof step.path !== 'string' || !step.path.startsWith(`/app/m/${context.definition.key}/`) || step.path.includes('..') || !SAFE_MODULE_PATH.test(step.path)) sfail('path', 'UNSAFE_ROUTE_PATH', `Solo se puede navegar dentro del módulo (${`/app/m/${context.definition.key}/...`}).`); break
         case 'message': checkTemplate(step.text, typesWithParams, `${at}.text`, errors); if (step.tone !== undefined && !['success', 'info', 'warning', 'error'].includes(step.tone)) sfail('tone', 'INVALID_STEP', 'tone: success, info, warning o error.'); break
@@ -234,7 +234,7 @@ export function requiredPermissions(action, slug, entityKey) {
 }
 
 // What the server executes and the client renders: texts parsed into trees, nothing else.
-export function compileAction(entity, action, { slug }) {
+export function compileAction(entity, action, { slug, resolveView = () => null }) {
   const entityKey = entity.key ?? entity.name
   const tree = (text) => (text ? parseExpression(String(text)) : null)
   const template = (text) => (text === undefined ? null : parseTemplate(text).map((part) => (part.expression !== undefined ? { tree: parseExpression(part.expression), source: part.expression } : part)))
@@ -252,6 +252,7 @@ export function compileAction(entity, action, { slug }) {
       ...(step.when ? { when: tree(step.when) } : {}),
       ...(step.set ? { set: Object.fromEntries(Object.entries(step.set).map(([name, text]) => [name, tree(text)])) } : {}),
       ...(step.text !== undefined ? { text: template(step.text) } : {}),
+      ...(step.op === 'openView' ? { path: resolveView(step.view) } : {}),
     })),
   }
   return compiled

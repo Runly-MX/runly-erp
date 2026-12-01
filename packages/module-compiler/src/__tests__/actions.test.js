@@ -80,3 +80,14 @@ test('shared runtime helpers: parameters, conditions, templates, identifiers', (
   assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   assert.ok(uuidv7(1700000000001) > id, 'time ordered')
 })
+
+test('generated list views opt in to actions and openView is resolved to a module route', () => {
+  const definition = withActions([act({ key: 'ir', steps: [{ op: 'openView', view: 'solicitudes_demo.solicitud.page' }] })])
+  const files = compileModule(definition).files
+  assert.match(files.find((f) => f.path === 'views/solicitud.table.js').content, /entityActions: true/)
+  const runtime = files.find((f) => f.path === 'api/solicitud-actions.js').content
+  assert.match(runtime, /"path": "\/app\/m\/custom\.solicitudes_demo\/solicitudes_demo-solicituds"/)
+  const plain = compileModule(compileFixtureWithoutActions()).files
+  assert.doesNotMatch(plain.find((f) => f.path === 'views/solicitud.table.js').content, /entityActions/)
+})
+function compileFixtureWithoutActions() { const d = solicitudes(); delete d.entities[0].actions; return d }
