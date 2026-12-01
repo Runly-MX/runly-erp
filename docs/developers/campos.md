@@ -21,6 +21,8 @@ order: 5
 | `json` | `JSONB` | objeto | |
 | `markdown` / `richtext` | `TEXT` | texto | |
 | `color` | `VARCHAR(32)` | `"#RRGGBB"` | |
+| `formula` | según `resultType` (`NUMERIC(18,4)`, `VARCHAR(255)`, `BOOLEAN`, `DATE`) | como su tipo de resultado | Calculado por el servidor; no se envía. Ver *Datos inteligentes* |
+| `rollup` | `NUMERIC(18,4)` (`INTEGER` en `count`) | número (decimal como texto) | Resumen de registros relacionados; no se envía. Ver *Datos inteligentes* |
 
 Ejemplos de petición y respuesta, validaciones y cómo vaciar cada tipo: [API de los módulos > Valores por tipo de campo](/documentacion/desarrolladores/api-modulos#valores-por-tipo-de-campo).
 

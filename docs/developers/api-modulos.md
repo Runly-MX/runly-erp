@@ -187,6 +187,7 @@ Lo que envías al crear o editar y lo que la API devuelve no siempre tiene la mi
 | `relation` | `id` (UUID) del registro relacionado | el `id` más `<campo>__label` (y `<campo>__url` si es de un módulo del sistema) | `null` |
 | `file` | `id` (UUID) de un archivo ya subido (ver *Archivos*) | el `id` del archivo | `null` |
 | `json` | objeto (`{ "clave": valor }`); arreglos o textos dan `400` | objeto | no se puede |
+| `formula`, `rollup` | no se envía (se ignora) | el valor calculado (`number` como texto, igual que `decimal`) | no aplica |
 
 Notas:
 

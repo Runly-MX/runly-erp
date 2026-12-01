@@ -1,5 +1,6 @@
 import { BLUEPRINT_KINDS, FIELD_TYPES, MODULE_KINDS } from './constants.js'
 import { EVENT_CATALOG } from './event-catalog.js'
+import { EXPRESSION_LIMITS, OPS as EXPRESSION_OPS, EXPRESSION_TYPES, EXPRESSION_VERSION } from './expressions.js'
 
 export const RME3_CONTRACT_VERSION = 1
 export const RME3_ENGINE_VERSION = '0.1.0'
@@ -12,11 +13,20 @@ export { DATE_SOURCES, MAX_DATE_OFFSET_DAYS, MAX_DATE_RECORDS } from './date-sou
 export const DOMAIN_EVENTS = Object.freeze(Object.fromEntries(Object.entries(EVENT_CATALOG).map(([key, entry]) => [key, entry.label])))
 export const DOMAIN_EVENT_PAYLOADS = Object.freeze(Object.fromEntries(Object.entries(EVENT_CATALOG).map(([key, entry]) => [key, Object.freeze(entry.fields.map((item) => item.key))])))
 
+// What this engine can compile and run, by capability and version. A toolchain that lacks a key
+// (or has a lower version) must reject definitions that use it instead of ignoring them.
+export const RME3_FEATURES = Object.freeze({ expressions: 1, formulas: 1, rollups: 1, uniqueConstraints: 1, checks: 1 })
+
 export const RME3_ENGINE_CONTRACT = Object.freeze({
   schemaVersion: RME3_CONTRACT_VERSION,
   engineVersion: RME3_ENGINE_VERSION,
   declarationFormat: 'rme3-js-literals-v1',
   fieldTypes: Object.freeze(Object.values(FIELD_TYPES)),
+  features: RME3_FEATURES,
+  expressionLanguage: Object.freeze({
+    version: EXPRESSION_VERSION, types: EXPRESSION_TYPES, functions: Object.freeze(Object.keys(EXPRESSION_OPS)),
+    limits: EXPRESSION_LIMITS, errorCodes: Object.freeze(['EXPR_SYNTAX', 'EXPR_UNKNOWN_FUNCTION', 'EXPR_UNKNOWN_FIELD', 'EXPR_ARITY', 'EXPR_TYPE', 'EXPR_LIMIT', 'EXPR_INVALID_NODE', 'EXPR_CYCLE', 'EXPR_RESULT_TYPE', 'EXPR_RESULT_MISMATCH', 'EXPR_FIELD_TYPE', 'EXPR_MISSING']),
+  }),
   blueprintKinds: Object.freeze(Object.values(BLUEPRINT_KINDS)),
   moduleKinds: Object.freeze(Object.values(MODULE_KINDS)),
   legacyAlias: '@atlas/module-engine',
