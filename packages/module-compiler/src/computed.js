@@ -92,6 +92,7 @@ export function validateEntityComputed(entity, base, errors) {
 
 function validateChecks(entity, base, errors) {
   if (entity.checks === undefined) return
+  const restricted = restrictedFields(entity)
   if (!Array.isArray(entity.checks) || entity.checks.length > MAX_CHECKS) { errors.push(diagnostic(`${base}.checks`, 'INVALID_CHECKS', `checks must be a list of at most ${MAX_CHECKS} rules.`)); return }
   const types = fieldTypeMap((entity.fields ?? []).map((f) => ({ name: fieldName(f), type: f.type, resultType: f.resultType })))
   const keys = new Set()
@@ -103,7 +104,10 @@ function validateChecks(entity, base, errors) {
     if (typeof check.message !== 'string' || !check.message.trim() || check.message.length > MAX_MESSAGE) errors.push(diagnostic(`${path}.message`, 'INVALID_CHECK_MESSAGE', `La regla necesita un mensaje de hasta ${MAX_MESSAGE} caracteres.`))
     try {
       const tree = typeof check.expression === 'string' ? parseExpression(check.expression) : check.tree
-      const { type } = analyzeExpression(tree, { fields: types })
+      const { type, dependencies } = analyzeExpression(tree, { fields: types })
+      // A rule that fails on a restricted value would tell the writer what it is: not allowed.
+      const leaks = dependencies.filter((name) => restricted.has(name))
+      if (leaks.length) errors.push(diagnostic(`${path}.expression`, 'CHECK_READS_RESTRICTED', `La regla lee «${leaks.join(', ')}», que depende de registros de otra entidad con permisos propios: no se puede usar en reglas.`))
       if (type !== 'boolean') errors.push(diagnostic(`${path}.expression`, 'CHECK_NOT_BOOLEAN', 'La regla debe evaluarse a verdadero o falso.'))
     } catch (error) {
       if (error instanceof ExpressionError) errors.push(diagnostic(`${path}.expression`, error.code, error.message))
@@ -119,6 +123,27 @@ export function normalizeChecks(checks) {
     try { if (typeof check.expression === 'string') tree = parseExpression(check.expression) } catch { /* reported by validation */ }
     return { key: check.key, ...(check.label ? { label: check.label } : {}), expression: check.expression, tree, message: check.message }
   })
+}
+
+// Fields whose value exposes data of another entity: rollups (the related entity's read permission)
+// and formulas that read them, transitively. Returns Map<field name, Set<entity key>>.
+export function restrictedFields(entity) {
+  const result = new Map()
+  const fields = entity.fields ?? []
+  for (const field of fields.filter(isRollup)) if (field.rollup?.entity) result.set(fieldName(field), new Set([field.rollup.entity]))
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const field of fields.filter(isFormula)) {
+      let deps = []
+      try { deps = expressionDependencies(formulaTree(field)) } catch { /* reported elsewhere */ }
+      const needed = new Set()
+      for (const dep of deps) for (const key of result.get(dep) ?? []) needed.add(key)
+      const known = result.get(fieldName(field))
+      if (needed.size && (!known || needed.size > known.size)) { result.set(fieldName(field), needed); grew = true }
+    }
+  }
+  return result
 }
 
 export const entityHasComputed = (entity) => (entity.fields ?? []).some(isComputed) || (entity.checks?.length ?? 0) > 0

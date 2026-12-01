@@ -4,6 +4,7 @@ import { hasConditionalRequired } from './visibility.js'
 import { externalRelations } from './relations.js'
 import { isSameModuleRelation } from '../relations.js'
 import { recordAutomationsFor } from './automations.js'
+import { restrictedFields } from '../computed.js'
 
 export function generateRoutes(config, entity) {
   const slug = moduleSlug(config.key)
@@ -29,16 +30,17 @@ export function generateRoutes(config, entity) {
   const filterQueryParams = selectFields.map((f) => '    const ' + f.name + ' = c.req.query(\'' + f.name + '\')').join('\n')
   const filterServiceParams = selectFields.map((f) => ' ' + f.name + ': ' + f.name + ',').join('')
 
-  // A rollup shows an aggregate of another entity: hidden (and not sortable) without that entity's read permission.
-  const rollups = entity.fields.filter((f) => f.type === 'rollup')
-  const rollupMap = Object.fromEntries(rollups.map((f) => [f.name, permKey(slug, f.rollup.entity, 'read')]))
+  // A rollup (or a formula reading one) shows data of another entity: hidden and not sortable without that entity's read permission.
+  const restricted = restrictedFields(entity)
+  const rollups = [...restricted.keys()]
+  const rollupMap = Object.fromEntries([...restricted].map(([name, keys]) => [name, [...keys].map((key) => permKey(slug, key, 'read'))]))
   const rollupHelpers = rollups.length ? `
 const ROLLUP_READ = ${JSON.stringify(rollupMap)}
 
 function hiddenRollups(c) {
   const tenant = c.get('tenantContext')
   if (tenant?.isAdmin) return []
-  return Object.keys(ROLLUP_READ).filter((field) => !tenant?.permissionSet?.has(ROLLUP_READ[field]))
+  return Object.keys(ROLLUP_READ).filter((field) => !ROLLUP_READ[field].every((key) => tenant?.permissionSet?.has(key)))
 }
 
 function maskRollups(c, rows) {

@@ -69,6 +69,7 @@ import { createBuilderPackageSync } from "../services/module-builder-package-syn
 import { computeSourceHash } from "../services/module-bundler-service.js";
 import { createModuleCssCache } from "../services/module-css-service.js";
 import { createConnectionLifecycle } from "../services/connections/connection-lifecycle.js";
+import { assertDerivedAccess, FORBIDDEN_DERIVED } from "../services/module-derived-access.js";
 import { createModuleComputedRefreshService } from "../services/module-computed-refresh-service.js";
 
 const __routesDir = path.dirname(fileURLToPath(import.meta.url));
@@ -659,7 +660,7 @@ export function createModulesRouter({
         const denial = await requirePermission(permission)(c, async () => { allowed = true })
         if (!allowed) return denial
       }
-      const data = await dashboardQuerySvc.executeDashboard({ moduleKey, widgets, companyId: c.get('companyId') })
+      const data = await dashboardQuerySvc.executeDashboard({ moduleKey, widgets, companyId: c.get('companyId'), tenant: c.get('tenantContext') })
       return c.json({ data })
     } catch (error) {
       if (error instanceof SyntaxError) return c.json({ error: 'JSON inválido.' }, 400)
@@ -688,6 +689,7 @@ export function createModulesRouter({
       const denial = await requirePermission(readPermissionKey)(c, async () => { allowed = true })
       if (!allowed) return denial
       const tenant = c.get('tenantContext')
+      await assertDerivedAccess({ prisma, moduleKey, entity: view.schema.entity, definition: view.schema, tenant });
       const board = await kanbanQuerySvc.queryBoard({ moduleKey, schema: view.schema, companyId: c.get('companyId') })
       return c.json({ data: {
         ...board,
@@ -697,6 +699,7 @@ export function createModulesRouter({
       } })
     } catch (error) {
       if (error instanceof SyntaxError) return c.json({ error: 'JSON inválido.' }, 400)
+      if (error?.code === FORBIDDEN_DERIVED) return c.json({ error: 'No tienes acceso a los datos de esta vista.' }, 403)
       console.error('[modules.kanban.query]', error?.message)
       return c.json({ error: 'No se pudo consultar el Kanban.' }, 500)
     }

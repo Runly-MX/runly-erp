@@ -179,6 +179,11 @@ test('projects demo: rollups refresh in the transaction of every task write and 
     const hidden = (await restricted('GET', `/${project.id}`)).body.data
     assert.equal(hidden.horas_reales, null)
     assert.equal(hidden.tareas, null)
+    assert.equal(hidden.avance, null, 'a formula that reads a restricted rollup is restricted too')
+    assert.equal(hidden.mayor_tarea, null)
+    const sortAttempt = await restricted('GET', '?sortBy=avance&sortDir=desc')
+    assert.equal(sortAttempt.status, 200)
+    assert.ok(sortAttempt.body.data.every((row) => row.avance === null), 'cannot sort by a restricted formula to infer its order')
     assert.equal(hidden.nombre, 'P1b')
     const allowed = await mounted.client('proyecto', A, ['proyectos_demo.proyecto.read', 'proyectos_demo.tarea.read'])
     assert.equal((await allowed('GET', `/${project.id}`)).body.data.tareas, 21)

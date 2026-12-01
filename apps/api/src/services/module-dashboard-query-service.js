@@ -17,6 +17,8 @@ function normalizeRows(rows) {
   return rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value])))
 }
 
+import { assertDerivedAccess } from './module-derived-access.js'
+
 export function createModuleDashboardQueryService({ prisma }) {
   async function loadOwnedModel(moduleKey, entity) {
     const candidates = [entity, `${moduleKey.split('.').at(-1)}.${entity}`]
@@ -52,7 +54,8 @@ export function createModuleDashboardQueryService({ prisma }) {
     return { sql: clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '', values, fields }
   }
 
-  async function executeWidget({ moduleKey, widget, companyId }) {
+  async function executeWidget({ moduleKey, widget, companyId, tenant = null }) {
+    await assertDerivedAccess({ prisma, moduleKey, entity: widget.source.entity, definition: widget, tenant })
     const source = widget.source
     const model = await loadOwnedModel(moduleKey, source.entity)
     const table = quoteIdentifier(model.tableName)
@@ -92,10 +95,10 @@ export function createModuleDashboardQueryService({ prisma }) {
     return { kind: 'value', value: row?.value ?? 0 }
   }
 
-  async function executeDashboard({ moduleKey, widgets, companyId }) {
+  async function executeDashboard({ moduleKey, widgets, companyId, tenant = null }) {
     const entries = await Promise.all(widgets.map(async (widget) => {
-      try { return [widget.key, { status: 'success', data: await executeWidget({ moduleKey, widget, companyId }) }] }
-      catch (error) { return [widget.key, { status: 'error', error: { code: error.code ?? 'QUERY_FAILED', message: 'No se pudo cargar este widget.' } }] }
+      try { return [widget.key, { status: 'success', data: await executeWidget({ moduleKey, widget, companyId, tenant }) }] }
+      catch (error) { return [widget.key, { status: 'error', error: { code: error.code ?? 'QUERY_FAILED', message: error.code === 'FORBIDDEN_DERIVED_FIELD' ? 'No tienes acceso a los datos de este widget.' : 'No se pudo cargar este widget.' } }] }
     }))
     return Object.fromEntries(entries)
   }

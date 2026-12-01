@@ -60,3 +60,15 @@ test('a formula result can be used by dashboards as the numeric value it holds',
   const result = validateModuleDefinition(definition)
   assert.ok(!result.errors.some((e) => e.code === 'AGGREGATE_TYPE_MISMATCH'), JSON.stringify(result.errors))
 })
+
+test('a validation rule cannot read a restricted derived value (the error would reveal it)', () => {
+  const definition = {
+    schemaVersion: 1, key: 'custom.rdemo', name: 'R', version: '1.0.0', icon: 'Package', color: '#2563EB', pwa: { shortName: 'R', startPath: '/x' },
+    entities: [
+      { key: 'proyecto', label: 'Proyecto', pluralLabel: 'P', fields: [field('nombre', 'text'), field('horas', 'rollup', { rollup: { entity: 'tarea', field: 'proyecto', aggregate: 'sum', source: 'h' } }), field('doble', 'formula', { resultType: 'number', expression: 'horas * 2' })],
+        checks: [{ key: 'a', expression: 'horas < 100', message: 'm' }, { key: 'b', expression: 'doble < 100', message: 'm' }] },
+      { key: 'tarea', label: 'Tarea', pluralLabel: 'T', fields: [field('h', 'decimal'), field('proyecto', 'relation', { targetEntity: 'proyecto' })] },
+    ],
+  }
+  assert.deepEqual(errorsOf(definition), ['CHECK_READS_RESTRICTED', 'CHECK_READS_RESTRICTED'])
+})
