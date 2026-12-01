@@ -29,3 +29,26 @@ test("renaming a field rewrites formulas, rules, unique constraints and rollups 
   assert.deepEqual(next.entities[2].fields[0].rollup, { entity: "orden", field: "unidades", source: "unidades", aggregate: "sum" });
   assert.equal(next.entities[1].fields[2].rollup.field, "unidades");
 });
+
+test("renaming a field rewrites the actions that read or write it", () => {
+  const def = {
+    entities: [
+      { key: "orden", fields: [{ key: "estado", type: "select" }, { key: "nota", type: "text" }], actions: [{
+        key: "a", label: "A", placements: ["row"], visibleWhen: 'estado == "x"', success: "Orden {{estado}} lista", confirm: { message: "¿{{estado}}?" },
+        steps: [{ op: "transition", field: "estado", to: "y" }, { op: "update", set: { nota: 'estado & "!"' } }, { op: "create", entity: "linea", set: { estado: "estado" } }, { op: "message", text: "{{estado}}" }],
+      }] },
+      { key: "linea", fields: [{ key: "estado", type: "text" }], actions: [{ key: "b", label: "B", placements: ["row"], steps: [{ op: "create", entity: "orden", set: { estado: '"n"' } }] }] },
+    ],
+    views: [],
+  };
+  const next = renameField(def, "orden", "estado", "fase");
+  const a = next.entities[0].actions[0];
+  assert.equal(a.visibleWhen, 'fase == "x"');
+  assert.equal(a.success, "Orden {{fase}} lista");
+  assert.equal(a.confirm.message, "¿{{fase}}?");
+  assert.equal(a.steps[0].field, "fase");
+  assert.deepEqual(a.steps[1].set, { nota: 'fase & "!"' });
+  assert.deepEqual(a.steps[2].set, { estado: "fase" }, "the key belongs to the other entity, the value reads this one");
+  assert.equal(a.steps[3].text, "{{fase}}");
+  assert.deepEqual(next.entities[1].actions[0].steps[0].set, { fase: '"n"' }, "another entity's action that writes this field");
+});

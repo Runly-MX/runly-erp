@@ -27,6 +27,7 @@ import { FieldSheet } from "./FieldSheet";
 import { LayoutDesignerSheet } from "./LayoutDesignerSheet";
 import { ArchivedFieldsPanel } from "./ArchivedFieldsPanel";
 import { EntityRulesPanel } from "./EntityRulesPanel";
+import { EntityActionsPanel } from "./EntityActionsPanel";
 import { fieldUsages } from "../../lib/formulaHelpers";
 import { canRenameKeepingData, renameField } from "../../lib/fieldRename";
 
@@ -167,6 +168,7 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
             )}
           </div>
           {fields.length > 0 && <EntityRulesPanel entity={entity} readOnly={readOnly} onChange={patchEntity} />}
+          {fields.length > 0 && <EntityActionsPanel entity={entity} definition={definition} readOnly={readOnly} onChange={patchEntity} />}
           <ArchivedFieldsPanel entity={entity} definition={definition} published={Boolean(publishedDefinition)} readOnly={readOnly} onChange={onChange} />
         </div>
       )}

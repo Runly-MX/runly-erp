@@ -52,6 +52,38 @@ function renameComputed(entity, from, to) {
   };
 }
 
+const renameTemplate = (text, from, to) => (typeof text === "string" ? text.replace(/\{\{([^}]*)\}\}/g, (_, source) => `{{${renameInSource(source, from, to)}}}`) : text);
+const renameKeys = (set, from, to) => (set ? Object.fromEntries(Object.entries(set).map(([key, value]) => [key === from ? to : key, value])) : set);
+
+// Actions read the record's fields in conditions, values, messages and steps (also keys of the fields they write).
+function renameActions(entity, entityKey, from, to) {
+  if (!entity.actions?.length) return entity;
+  const own = entity.key === entityKey;
+  return {
+    ...entity,
+    actions: entity.actions.map((action) => ({
+      ...action,
+      ...(own ? {
+        visibleWhen: renameInSource(action.visibleWhen, from, to), enabledWhen: renameInSource(action.enabledWhen, from, to),
+        disabledReason: renameTemplate(action.disabledReason, from, to), success: renameTemplate(action.success, from, to), failure: renameTemplate(action.failure, from, to),
+        ...(action.confirm ? { confirm: { ...action.confirm, title: renameTemplate(action.confirm.title, from, to), message: renameTemplate(action.confirm.message, from, to) } } : {}),
+        params: (action.params ?? []).map((param) => ({ ...param, ...(param.default ? { default: renameInSource(param.default, from, to) } : {}) })),
+      } : {}),
+      steps: (action.steps ?? []).map((step) => {
+        const writesOwn = own && ["update", "transition"].includes(step.op);
+        const writesTarget = step.op === "create" && step.entity === entityKey;
+        const next = { ...step };
+        if (own && next.when) next.when = renameInSource(next.when, from, to);
+        if (own && next.set) next.set = Object.fromEntries(Object.entries(renameKeys(next.set, writesOwn ? from : null, to)).map(([key, value]) => [key, renameInSource(value, from, to)]));
+        if (writesTarget && next.set) next.set = renameKeys(next.set, from, to);
+        if (own && step.op === "transition" && step.field === from) next.field = to;
+        if (own && step.op === "message") next.text = renameTemplate(step.text, from, to);
+        return next;
+      }),
+    })),
+  };
+}
+
 // Rollups of other entities that read this entity's relation or source field.
 function renameRollups(entity, entityKey, from, to) {
   return {
@@ -66,17 +98,17 @@ export function renameField(definition, entityKey, from, to) {
   if (from === to) return definition;
   const entities = definition.entities.map((entity) => {
     if (entity.key === entityKey) {
-      return renameComputed({
+      return renameActions(renameComputed({
         ...entity,
         fields: entity.fields.map((field) => (field.key === from ? { ...field, key: to } : field)),
         ...(entity.layout ? { layout: renameRefs(entity.layout, from, to) } : {}),
-      }, from, to);
+      }, from, to), entityKey, from, to);
     }
     // Relation fields of other entities that display this field.
-    return renameRollups({
+    return renameActions(renameRollups({
       ...entity,
       fields: entity.fields.map((field) => (field.targetEntity === entityKey && field.labelField === from ? { ...field, labelField: to } : field)),
-    }, entityKey, from, to);
+    }, entityKey, from, to), entityKey, from, to);
   });
   const views = (definition.views ?? []).map((view) => {
     if (viewEntity(view) === entityKey) return renameRefs(view, from, to);
