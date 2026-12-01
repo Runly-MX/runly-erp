@@ -42,7 +42,7 @@ before(async () => {
       before jsonb,after jsonb,metadata jsonb,created_at timestamp DEFAULT now());`);
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270115000000_content_intelligence/migration.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270116000000_content_intelligence_consolidation/migration.sql', import.meta.url), 'utf8'));
-  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile']) {
+  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege']) {
     await pool.query(await readFile(new URL(`../../../../../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8'));
   }
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
@@ -361,3 +361,25 @@ test('derivatives: one per revision, stale ones are dropped, every removal recor
   assert.ok((await pool.query('SELECT count(*)::int n FROM runly_content.derivative_orphan')).rows[0].n > before, 'cascade must record the object too');
   await assert.rejects(pool.query("INSERT INTO runly_content.derivative_orphan(bucket,storage_key) VALUES ('test','somewhere-else/x.pdf')"), /check/i); // drain table can only name derivative keys
 });
+
+test('least privilege: trigger functions grant EXECUTE to no one else, and triggers still fire for a non-owner writer', { skip: !url }, async () => {
+  const acl = (await pool.query(`SELECT p.proname, p.proacl::text AS acl FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='runly_content'`)).rows;
+  assert.equal(acl.length, 4);
+  for (const { proname, acl: a } of acl) assert.ok(a && !/(^\{|,)=X/.test(a), `${proname} must not keep the PUBLIC EXECUTE grant (${a})`);
+  await pool.query(`DROP ROLE IF EXISTS ci_priv_writer`);
+  await pool.query(`CREATE ROLE ci_priv_writer NOLOGIN`);
+  try {
+    await pool.query(`GRANT USAGE ON SCHEMA runly_content TO ci_priv_writer; GRANT ALL ON ALL TABLES IN SCHEMA runly_content TO ci_priv_writer; GRANT ALL ON file_asset TO ci_priv_writer`);
+    const client = await pool.connect();
+    try {
+      await client.query('SET ROLE ci_priv_writer');
+      await assert.rejects(client.query('SELECT runly_content.enqueue_file()'), /permission denied for function/);
+      await client.query(`INSERT INTO file_asset(bucket,object_key,original_name,mime_type,size_bytes,entity_id) VALUES ('test','priv/a.png','a.png','image/png',10,$1)`, [companyId]);
+      await client.query(`UPDATE file_asset SET content_revision=content_revision+1 WHERE object_key='priv/a.png'`);
+    } finally { await client.query('RESET ROLE').catch(() => {}); client.release(); }
+  } finally {
+    await pool.query(`DELETE FROM file_asset WHERE object_key='priv/a.png'`);
+    await pool.query(`REVOKE ALL ON ALL TABLES IN SCHEMA runly_content FROM ci_priv_writer; REVOKE ALL ON file_asset FROM ci_priv_writer; REVOKE USAGE ON SCHEMA runly_content FROM ci_priv_writer; DROP ROLE ci_priv_writer`);
+  }
+});
+

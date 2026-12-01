@@ -163,7 +163,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     },
     health: () => request("/health"),
     contentIntelligence: {
-      search: (query, token) => request(`/content/search${toQueryString(query)}`, { headers: withAuthHeaders(token), onlineOnly: true }),
+      search: (query, token, signal) => request(`/content/search${toQueryString(query)}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
       result: (id, token, unit = null, signal) => request(`/content/files/${encodeURIComponent(id)}${unit ? `?unit=${unit}` : ''}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
       process: (id, data, token) => request(`/content/files/${encodeURIComponent(id)}/process`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify(data), onlineOnly: true }),
       generateSearchablePdf: (id, token) => request(`/content/files/${encodeURIComponent(id)}/searchable-pdf`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }),

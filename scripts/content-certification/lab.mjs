@@ -29,6 +29,7 @@ export async function memoryPreflight(neededGb) {
 }
 
 export async function connect(env = process.env) {
+  if (env.CI_CONTENT_SKIP_FIDELITY !== '1') { const { verifyLabFidelity } = await import('./lab-fidelity.mjs'); (globalThis.__labFidelity ??= await verifyLabFidelity(env)); }
   const parse = t => Object.fromEntries(t.replace(/^﻿/, '').trim().split(/\r?\n/).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
   const settings = parse(await readFile(env.CI_CONTENT_ENV_FILE, 'utf8'));
   if (!settings.E2E_USER_EMAIL?.endsWith('.example.test')) throw Error('Lab user must be a synthetic *.example.test account');
@@ -87,10 +88,20 @@ export async function waitHealthy(lab, timeoutS = 90) {
   throw Error('authenticated query never recovered');
 }
 
-export async function startWorker(lab, env = process.env, { cpus = 1, memoryMb = 1024 } = {}) {
+// Product topology by default: the worker lives on an internal network shared only with the API (alias "api"), exactly like
+// infra/docker/content.compose.yml. `shared: true` keeps the old flat network for scenarios that deliberately need it.
+const PRIVATE_NET = 'runly-content-lab-private';
+export async function startWorker(lab, env = process.env, { cpus = 1, memoryMb = 1024, tmpfsBytes = 268435456, shared = false, extraEnv = [] } = {}) {
   await docker(['rm', '-f', lab.names.worker]).catch(() => { });
-  await docker(['run', '-d', '--name', lab.names.worker, '--network', env.CI_CONTENT_DOCKER_NETWORK, '--env-file', path.resolve('.artifacts/content-intelligence/stage2-erp/worker.env'), '--cpus', String(cpus), '--memory', `${memoryMb}m`, '--pids-limit', '64', '--read-only',
-    '--tmpfs', '/tmp:size=268435456,mode=1777,noexec,nosuid,nodev', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', env.CI_CONTENT_WORKER_IMAGE]);
+  if (!shared) {
+    await docker(['network', 'create', '--internal', PRIVATE_NET]).catch(() => { });
+    await docker(['network', 'connect', '--alias', 'api', PRIVATE_NET, lab.names.api]).catch(e => { if (!/already exists/.test(e.message)) throw e; });
+  }
+  await docker(['run', '-d', '--name', lab.names.worker, '--network', shared ? env.CI_CONTENT_DOCKER_NETWORK : PRIVATE_NET, '--env-file', path.resolve('.artifacts/content-intelligence/stage2-erp/worker.env'),
+    ...(shared ? [] : ['--env', 'RUNLY_CONTENT_API_URL=http://api:4010']), ...extraEnv.flatMap(e => ['--env', e]),
+    '--cpus', String(cpus), '--memory', `${memoryMb}m`, '--pids-limit', '64', '--read-only',
+    '--tmpfs', `/tmp:size=${tmpfsBytes},mode=1777,noexec,nosuid,nodev`, '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--init', env.CI_CONTENT_WORKER_IMAGE]);
   await sleep(6000);
+  if (!shared && env.CI_CONTENT_SKIP_FIDELITY !== '1') { const { probeWorkerTopology } = await import('./lab-fidelity.mjs'); await probeWorkerTopology(lab.names.worker, env); }
 }
 export const stopWorker = lab => docker(['rm', '-f', lab.names.worker]).catch(() => { });

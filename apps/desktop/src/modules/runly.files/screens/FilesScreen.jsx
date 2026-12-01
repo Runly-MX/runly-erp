@@ -15,6 +15,7 @@ import { FolderOpen, FolderPlus, Loader2, SearchX, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { runly } from "../../../lib/runly";
 import { useAuth } from "../../../auth/AuthProvider";
+import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { useFilesExplorer } from "../hooks/useFilesExplorer";
 import { FilesToolbar } from "../components/FilesToolbar";
 import { FilesExplorer } from "../components/FilesExplorer";
@@ -59,6 +60,7 @@ const PAGE_SIZE = 50; // rows per request; further pages load while scrolling
 export default function FilesScreen() {
   const office = useOfficeActions();
   const { session, userProfile } = useAuth();
+  const { activeCompanyId } = useActiveCompany();
   const token = session?.access_token;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -249,7 +251,7 @@ export default function FilesScreen() {
     setFolderSelIds([]);
   }, [queryIdentity, resetSelection]);
   const routeQuery = useQuery({
-    queryKey: ["file-detail", session?.user?.id, routeFileId],
+    queryKey: ["file-detail", session?.user?.id, activeCompanyId, routeFileId],
     queryFn: () => runly.files.get(routeFileId, token),
     enabled: Boolean(routeFileId && token && canReadFiles),
     staleTime: 0,
