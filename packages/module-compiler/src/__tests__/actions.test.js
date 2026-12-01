@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { compileModule, validateModuleDefinition } from '../index.js'
+import { solicitudes, proyectosAcciones } from './fixtures/acciones-demo.js'
+import { validateActionParams, renderTemplate, evaluateCondition, actionContext, actionFieldTypes, uuidv7 } from '@runly/module-engine'
+
+const withActions = (actions, make = solicitudes) => { const d = make(); d.entities[0].actions = actions; return d }
+const codes = (definition) => validateModuleDefinition(definition).errors.map((e) => e.code)
+const act = (extra) => ({ key: 'a', label: 'A', placements: ['row'], steps: [{ op: 'refresh' }], ...extra })
+
+test('the demo modules validate and compile with their actions module, routes and manifest requirement', () => {
+  for (const make of [solicitudes, proyectosAcciones]) assert.deepEqual(codes(make()), [])
+  const files = compileModule(solicitudes()).files
+  const runtime = files.find((f) => f.path === 'api/solicitud-actions.js').content
+  assert.match(runtime, /createActionRunner/)
+  assert.doesNotMatch(runtime, /eval\(|new Function|prisma\./, 'steps are data; no code and no direct Prisma access')
+  assert.match(files.find((f) => f.path === 'api/solicitud-routes.js').content, /\/actions\/:key/)
+  assert.match(files.find((f) => f.path === 'module.manifest.js').content, /"actions":1/)
+})
+
+test('invalid action definitions are rejected with the place and the reason', () => {
+  assert.ok(codes(withActions([act({ key: 'Bad Key' })])).includes('INVALID_ACTION_KEY'))
+  assert.ok(codes(withActions([act({ placements: ['modal'] })])).includes('INVALID_ACTION_PLACEMENT'))
+  assert.ok(codes(withActions([act({ variant: 'rainbow' })])).includes('INVALID_ACTION_VARIANT'))
+  assert.ok(codes(withActions([act({ icon: 'NoExiste' })])).includes('INVALID_ACTION_ICON'))
+  assert.ok(codes(withActions([act({ permission: 'otro.permiso' })])).includes('ACTION_PERMISSION_NOT_FOUND'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'eval', code: '1' }] })])).includes('INVALID_STEP_OP'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'refresh' }, { op: 'update', set: { aprobada_por: '"x"' } }] })])).includes('ACTION_MIXED_KINDS'))
+  assert.ok(codes(withActions([act({ placements: ['bulk'] })])).includes('ACTION_BULK_PRESENTATION'))
+  assert.ok(codes(withActions([act({ visibleWhen: 'desconocido > 1', steps: [{ op: 'delete' }] })])).includes('EXPR_UNKNOWN_FIELD'))
+  assert.ok(codes(withActions([act({ enabledWhen: 'cantidad + 1', steps: [{ op: 'delete' }] })])).includes('EXPR_RESULT_MISMATCH'))
+  assert.ok(codes(withActions([act({ visibleWhen: 'password > 1', steps: [{ op: 'delete' }] })])).includes('EXPR_UNKNOWN_FIELD'), 'no access to anything outside the declared context')
+  assert.ok(codes(withActions([act({ steps: [{ op: 'update', set: { importe: '5' } }] })])).includes('ACTION_COMPUTED_FIELD'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'update', set: { cantidad: '"x"' } }] })])).includes('EXPR_RESULT_MISMATCH'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'update', set: { nada: '1' } }] })])).includes('ACTION_UNKNOWN_FIELD'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'transition', field: 'estado', to: 'inventada' }] })])).includes('INVALID_TRANSITION_VALUE'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'create', entity: 'solicitud', set: { solicitante: '"x"' } }] })])).includes('ACTION_REQUIRED_FIELD'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'automation', key: 'fantasma' }] })])).includes('ACTION_AUTOMATION_NOT_FOUND'))
+  assert.ok(codes(withActions([act({ steps: [{ op: 'update', set: { motivo: 'param_otro' } }], params: [] })])).includes('EXPR_UNKNOWN_FIELD'), 'unknown parameter')
+  assert.ok(codes(withActions([act({ confirm: { message: 'Hola {{desconocido}}' } })])).includes('EXPR_UNKNOWN_FIELD'))
+  assert.ok(codes(withActions([act({ bulk: { mode: 'maybe' }, steps: [{ op: 'delete' }] })])).includes('INVALID_BULK_MODE'))
+  assert.ok(codes(withActions([act({ bulk: { max: 5000 }, steps: [{ op: 'delete' }] })])).includes('INVALID_BULK_MAX'))
+  assert.ok(codes(withActions([act({ params: [{ key: 'x', label: 'X', type: 'select' }] })])).includes('INVALID_PARAM_OPTIONS'))
+})
+
+test('navigation stays inside the module and views must exist', () => {
+  for (const path of ['https://evil.example', '//evil.example', '/app/m/custom.otro/x', '/app/m/custom.solicitudes_demo/../../admin', 'javascript:alert(1)']) {
+    assert.ok(codes(withActions([act({ steps: [{ op: 'navigate', path }] })])).includes('UNSAFE_ROUTE_PATH'), path)
+  }
+  assert.deepEqual(codes(withActions([act({ steps: [{ op: 'navigate', path: '/app/m/custom.solicitudes_demo/solicitudes-solicituds' }] })])), [])
+  assert.ok(codes(withActions([act({ steps: [{ op: 'openView', view: 'no.existe' }] })])).includes('ACTION_VIEW_NOT_FOUND'))
+  assert.deepEqual(codes(withActions([act({ steps: [{ op: 'openView', view: 'solicitudes_demo.solicitud.table' }] })])), [])
+})
+
+test('a button never needs less than the permissions of what it does', async () => {
+  const { requiredPermissions } = await import('../actions.js')
+  const needs = (action) => requiredPermissions(action, 'demo', 'orden').sort()
+  assert.deepEqual(needs({ steps: [{ op: 'update', set: {} }] }), ['demo.orden.read', 'demo.orden.update'])
+  assert.deepEqual(needs({ steps: [{ op: 'setEnabled', enabled: false }] }), ['demo.orden.delete', 'demo.orden.read'])
+  assert.deepEqual(needs({ steps: [{ op: 'create', entity: 'linea', set: {} }], permission: 'demo.aprobar' }), ['demo.aprobar', 'demo.linea.create', 'demo.orden.read'])
+})
+
+test('shared runtime helpers: parameters, conditions, templates, identifiers', () => {
+  const defs = [
+    { key: 'motivo', label: 'Motivo', type: 'textarea', required: true }, { key: 'n', label: 'N', type: 'number' }, { key: 'd', label: 'D', type: 'date' },
+    { key: 's', label: 'S', type: 'select', options: [{ value: 'a' }, 'b'] }, { key: 'ok', label: 'Ok', type: 'boolean' },
+  ]
+  assert.equal(validateActionParams(defs, {}).ok, false)
+  const good = validateActionParams(defs, { motivo: 'x', n: '3', d: '2026-01-31', s: 'b', ok: 'true' })
+  assert.deepEqual([good.ok, good.values], [true, { motivo: 'x', n: 3, d: '2026-01-31', s: 'b', ok: true }])
+  assert.deepEqual(Object.keys(validateActionParams(defs, { motivo: 'x', n: '3.5', d: '2026-13-40', s: 'z' }).errors).sort(), ['d', 'n', 's'])
+  const types = actionFieldTypes([{ name: 'estado', type: 'text' }, { name: 'rel', type: 'relation' }], [{ key: 'motivo', type: 'text' }])
+  const context = actionContext({ record: { id: 'r1', estado: 'abierta' }, user: { id: 'u', name: 'Ana', isAdmin: false }, companyId: 'c', params: { motivo: 'm' }, selectedCount: 3, today: '2026-01-01', hidden: ['estado'] })
+  assert.equal(context.estado, null, 'hidden derived values read as null')
+  assert.equal(context.param_motivo, 'm')
+  assert.equal(evaluateCondition({ op: 'eq', args: [{ field: 'selected_count' }, { value: 3 }] }, context, types), true)
+  assert.equal(evaluateCondition({ field: 'no_existe_en_contexto' }, context, types), false)
+  assert.equal(renderTemplate([{ text: 'Hola ' }, { tree: { field: 'user_name' } }, { text: ' (' }, { tree: { field: 'selected_count' } }, { text: ')' }], context, types), 'Hola Ana (3)')
+  const id = uuidv7(1700000000000)
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  assert.ok(uuidv7(1700000000001) > id, 'time ordered')
+})

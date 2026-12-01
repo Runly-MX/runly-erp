@@ -35,6 +35,7 @@ export { MODULE_KINDS, BLUEPRINT_KINDS,
          RESERVED_NAMESPACES,
          RESERVED_TABLE_PREFIXES }       from './constants.js'
 export { SQL_TYPE_MAP }                  from './field-types.js'
+export { actionFieldTypes, actionContext, evaluateCondition, renderTemplate, validateActionParams, uuidv7 } from './action-runtime.js'
 export { validateUniques, uniqueIndexes, uniqueIndexName,
          MAX_UNIQUE_FIELDS }            from './constraints.js'
 export { EXPRESSION_VERSION, EXPRESSION_LIMITS, EXPRESSION_TYPES, FIELD_EXPRESSION_TYPE, OPS as EXPRESSION_OPS,

@@ -15,7 +15,7 @@ export const DOMAIN_EVENT_PAYLOADS = Object.freeze(Object.fromEntries(Object.ent
 
 // What this engine can compile and run, by capability and version. A toolchain that lacks a key
 // (or has a lower version) must reject definitions that use it instead of ignoring them.
-export const RME3_FEATURES = Object.freeze({ expressions: 1, formulas: 1, rollups: 1, uniqueConstraints: 1, checks: 1 })
+export const RME3_FEATURES = Object.freeze({ expressions: 1, formulas: 1, rollups: 1, uniqueConstraints: 1, checks: 1, actions: 1 })
 
 export const RME3_ENGINE_CONTRACT = Object.freeze({
   schemaVersion: RME3_CONTRACT_VERSION,

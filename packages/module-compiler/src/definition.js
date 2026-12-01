@@ -11,6 +11,7 @@ import { automationConsumes, normalizeAutomations, validateDefinitionAutomations
 import { validateDefinitionDocumentKinds } from './document-kinds.js'
 import { validateDefinitionHomeWidgets } from './home-widgets.js'
 import { externalRelationDependencies, externalTarget } from './external-relations.js'
+import { validateEntityActions } from './actions.js'
 import { normalizeChecks, normalizeComputedField, validateEntityComputed, validateRollups, withDisplayTypes } from './computed.js'
 
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/
@@ -142,6 +143,9 @@ export function validateModuleDefinition(input) {
   const permissionKeys = new Set((definition.permissions ?? definition.entities.flatMap((entity) =>
     ['read', 'create', 'update', 'delete'].map((action) => ({ key: permKey(moduleSlug(definition.key), entity.key ?? entity.name, action) }))
   )).map((permission) => permission.key))
+  // Actions see the entities as authored (computed fields keep their real type).
+  const actionViewKeys = new Set([...viewKeys, ...input.entities.flatMap((entity) => ['table', 'form', 'detail', 'page'].map((kind) => `${moduleSlug(input.key)}.${entity.key ?? entity.name}.${kind}`))])
+  input.entities.forEach((entity, entityIndex) => validateEntityActions(entity, `entities[${entityIndex}]`, errors, { entities: input.entities, definition: input, permissionKeys, viewKeys: actionViewKeys }))
   validateExtensions(definition, permissionKeys, errors)
   validatePublicLinks(definition, permissionKeys, errors)
   validateDefinitionConnections(definition, errors)
@@ -212,6 +216,7 @@ export function normalizeModuleDefinition(input) {
       })),
       ...(entity.uniques?.length ? { uniques: entity.uniques } : {}),
       ...(entity.checks?.length ? { checks: normalizeChecks(entity.checks) } : {}),
+      ...(entity.actions?.length ? { actions: entity.actions } : {}),
     })),
   }
   const slug = moduleSlug(definition.key ?? 'custom.invalid')

@@ -5,6 +5,7 @@ import { externalRelations } from './relations.js'
 import { isSameModuleRelation } from '../relations.js'
 import { recordAutomationsFor } from './automations.js'
 import { restrictedFields } from '../computed.js'
+import { hasActions } from './actions-module.js'
 
 export function generateRoutes(config, entity) {
   const slug = moduleSlug(config.key)
@@ -20,6 +21,7 @@ export function generateRoutes(config, entity) {
   const automations = recordAutomationsFor(config, entity.name)
   const onCreate = automations.some((a) => a.trigger.on !== 'update')
   const onUpdate = automations.some((a) => a.trigger.on !== 'create')
+  const withActions = hasActions(entity)
   const externalAssert = withExternal ? '      await assertExternalTargets(c, moduleContext, parsed.data)\n' : ''
   const missingCheck = (values) => withVisibility
     ? `      const missing = findMissingConditionalRequired(${values})\n      if (missing) return c.json({ error: \`El campo \${missing.label} es requerido.\` }, 400)\n`
@@ -63,6 +65,8 @@ ${withFiles ? `import { create${pascal}FileRouter, link${pascal}FileFields } fro
 ` : ''}${withVisibility ? `import { findMissingConditionalRequired } from './${entity.name}-visibility.js'
 ` : ''}${withExternal ? `import { assertExternalTargets, withExternalLabels } from './${entity.name}-relations.js'
 ` : ''}${automations.length ? `import { runRecordAutomations } from './automations.js'
+` : ''}${withActions ? `import { create${pascal}Actions } from './${entity.name}-actions.js'
+import { ActionError } from '@runly/module-engine'
 ` : ''}
 const enabledSchema = z.object({ enabled: z.boolean() })
 ${rollupHelpers}
@@ -96,7 +100,8 @@ function handleRouteError(c, err, { fallbackError, route, moduleKey, operation }
 export function create${pascal}Router({ prisma, requirePermission, moduleContext }) {
   const app = new Hono()
   const service = create${pascal}Service({ prisma })
-  const moduleKey = moduleContext?.moduleKey ?? '${config.key}'
+${withActions ? `  const actions = create${pascal}Actions({ prisma, moduleContext })
+` : ''}  const moduleKey = moduleContext?.moduleKey ?? '${config.key}'
 ${withFiles ? `  app.route('', create${pascal}FileRouter({ requirePermission, moduleContext }))
 ` : ''}
   app.get('${base}', requirePermission('${permKey(slug, entity.name, 'read')}'), async (c) => {
@@ -110,7 +115,27 @@ ${withExternal ? `      await withExternalLabels(c, moduleContext, result.data)
     }
   })
 
-  app.get('${base}/:id', requirePermission('${permKey(slug, entity.name, 'read')}'), async (c) => {
+${withActions ? `  // Declarative actions: what the caller may run, and the executor (permissions re-checked on the server).
+  app.get('${base}/actions', requirePermission('${permKey(slug, entity.name, 'read')}'), (c) => c.json({ data: actions.describe({ tenant: c.get('tenantContext') }) }))
+
+  app.post('${base}/actions/:key', requirePermission('${permKey(slug, entity.name, 'read')}'), async (c) => {
+    try {
+      const body = await c.req.json().catch(() => ({}))
+      const profile = c.get('userContext')?.profile ?? {}
+      const data = await actions.run({
+        c, tenant: c.get('tenantContext'), companyId: getCompanyIdFromContext(c), key: c.req.param('key'),
+        user: { id: profile.id ?? null, name: profile.displayName ?? profile.email ?? null },
+        ids: body?.ids ?? [], params: body?.params ?? {}, idempotencyKey: body?.idempotencyKey ?? c.req.header('Idempotency-Key') ?? null,
+      })
+      if (data.total > 0 && data.succeeded === 0) return c.json({ error: data.message, data }, 422)
+      return c.json({ data })
+    } catch (err) {
+      if (err instanceof ActionError) return c.json({ error: err.message, code: err.code, ...(err.details ? { details: err.details } : {}) }, err.status)
+      return handleRouteError(c, err, { fallbackError: 'No se pudo ejecutar la acción.', route: '${base}/actions/:key', moduleKey, operation: 'runAction' })
+    }
+  })
+
+` : ''}  app.get('${base}/:id', requirePermission('${permKey(slug, entity.name, 'read')}'), async (c) => {
     try {
       const companyId = getCompanyIdFromContext(c)
       const row = await service.get${pascal}ById({ companyId, id: c.req.param('id') })

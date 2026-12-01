@@ -52,6 +52,8 @@ export { normalizeModelSchema,
          AUTO_SAFETY,
          DECIDABLE_SAFETY }             from './schema-diff.js'
 export { columnConversion }             from './schema-conversions.js'
+export { actionFieldTypes, actionContext, evaluateCondition, renderTemplate, validateActionParams, uuidv7 } from './action-runtime.js'
+export { createActionRunner, ActionError, HARD_BULK_LIMIT } from './action-runner.js'
 export { EXPRESSION_VERSION, EXPRESSION_LIMITS, EXPRESSION_TYPES, FIELD_EXPRESSION_TYPE, OPS as EXPRESSION_OPS,
          ExpressionError, parseExpression, printExpression, analyzeExpression, validateExpression,
          compileExpressionSource, fieldTypeMap, expressionDependencies, renameFieldInExpression,

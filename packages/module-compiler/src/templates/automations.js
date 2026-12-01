@@ -70,6 +70,21 @@ export async function runRecordAutomations({ c, moduleContext, entity, on, recor
   return results
 }
 
+// Starts one record automation by key for an action (idempotent per execution). Same engine, same services.
+export async function runAutomationByKey({ c, moduleContext, key, record, executionId }) {
+  const automation = AUTOMATIONS.find((a) => a.key === key && a.enabled && a.trigger.type === 'record')
+  if (!automation || !record) return [{ key, ok: false, error: 'La automatización no está disponible.' }]
+  const services = moduleContext?.services?.forRequest?.(c)
+  if (!services) return [{ key, ok: false, error: 'Los servicios no están disponibles en esta instancia.' }]
+  const actorId = c.get('userId') ?? null
+  const log = moduleContext?.automations?.log ? (entry) => moduleContext.automations.log(c, entry) : null
+  const enqueue = moduleContext?.automations?.enqueue ? (job) => moduleContext.automations.enqueue(c, job) : null
+  const approve = moduleContext?.automations?.approve ? (request) => moduleContext.automations.approve(c, request) : null
+  const http = moduleContext?.automations?.http ? (request) => moduleContext.automations.http(c, request) : null
+  const result = await execute({ moduleKey: MODULE_KEY, automation, services, base: automation.key + ':' + record.id + ':action:' + executionId, data: record, recordId: record.id, actorId, enqueue, approve, http, log, trigger: 'action', ref: record.id })
+  return [{ key: result.key, ok: result.ok, ...(result.ok ? {} : { code: result.code, error: result.error }) }]
+}
+
 // api/events.js handlers: every matching automation, idempotent per event; a
 // failure is rethrown after the loop so the dispatcher retries.
 export function createEventHandlers() {

@@ -21,6 +21,7 @@ import { generateRecordsView, recordsViewFileName } from './templates/records-vi
 import { isRecordsViewKind } from './records-views.js'
 import { generatePublicApi, generatePublicLinkView, publicLinkViewFile } from './public-links.js'
 import { entityHasComputed, generateComputedModule } from './templates/computed.js'
+import { generateActionsModule, hasActions } from './templates/actions-module.js'
 import { generateAutomationEvents, generateAutomationsModule, hasAutomations, hasEventAutomations } from './templates/automations.js'
 
 function toTemplateConfig(definition) {
@@ -68,6 +69,7 @@ export function compileModule(rawDefinition) {
     if (hasRelationsModule(config, entity)) add(`api/${entity.name}-relations.js`, generateRelationsModule(config, entity))
     add(`api/${entity.name}-service.js`, generateService(config, entity))
     if (entityHasComputed(entity)) add(`api/${entity.name}-computed.js`, generateComputedModule(config, entity))
+    if (hasActions(entity)) add(`api/${entity.name}-actions.js`, generateActionsModule(config, entity))
     add(`validators/${entity.name}.validators.js`, generateEntityValidators(entity))
   }
   for (const view of definition.views.filter((item) => item.kind === 'DASHBOARD')) {
