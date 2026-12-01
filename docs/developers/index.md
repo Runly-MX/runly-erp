@@ -57,6 +57,7 @@ a instalación, firma, aprobación o publicación oficial.
 - [**Enlaces y páginas públicas**](/documentacion/desarrolladores/enlaces-publicos): compartir una ficha o un formulario con personas sin cuenta; lo que genera el Constructor, `publicResources`, `api/public.js` y reglas de seguridad.
 - [**Campos**](/documentacion/desarrolladores/campos): tipos de campo, su columna en la base de datos y su valor en la API.
 - [**Datos inteligentes**](/documentacion/desarrolladores/datos-inteligentes): campos calculados, resúmenes, valores únicos y reglas de validación, con su lenguaje de expresiones.
+- [**Acciones**](/documentacion/desarrolladores/acciones): botones declarativos (aprobar, rechazar con motivo, operaciones masivas) con permisos, idempotencia y auditoría.
 - [**Librerías disponibles**](/documentacion/desarrolladores/librerias): qué puedes importar en tus componentes, con la versión exacta instalada en Runly, componentes de `@runly/ui` por uso y ejemplos.
 - [**Trabajar con IA**](/documentacion/desarrolladores/ia): `AGENTS.md`, `llms.txt`, cómo pedirle cambios a un asistente y qué revisar antes de subir.
 - [**Solución de problemas**](/documentacion/desarrolladores/solucion-problemas): errores al revisar, subir, instalar y usar un módulo, con su causa y solución.
