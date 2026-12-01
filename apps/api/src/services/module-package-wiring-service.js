@@ -8,6 +8,7 @@
 // factory instead of re-deriving its own publish pipeline, per the
 // no-parallel-pipelines rule in
 // docs/superpowers/specs/2026-09-27-rme3-no-code-module-builder-architecture.md.
+import { createModuleComputedRefreshService } from './module-computed-refresh-service.js'
 import path from 'node:path'
 import { createModuleSchemaMigrationService } from './module-schema-migration-service.js'
 import { loadDataMigrationFiles } from './module-data-migration-service.js'
@@ -26,6 +27,7 @@ export function createModulePackageWiring({ prisma, bundlerSvc, routeLoader, cac
   const metadataSvc = createModuleMetadataService({ prisma })
   const lifecycleSvc = createModuleLifecycleService({ prisma })
   const connectionLifecycle = createConnectionLifecycle({ prisma })
+  const computedRefreshSvc = createModuleComputedRefreshService({ prisma })
   const stagingSvc = createModulePackageStagingService()
   const purgeSvc = bundlerSvc
     ? createModulePackagePurgeService({ prisma, bundlerSvc, routeLoader, cacheDel })
@@ -75,6 +77,8 @@ export function createModulePackageWiring({ prisma, bundlerSvc, routeLoader, cac
             await metadataSvc.syncModuleMetadata({ manifest: staged.manifest, models: staged.models, views: staged.views })
             // Connections read the manifest/models just synced above.
             await connectionLifecycle.syncModuleConnections({ moduleKey: key })
+            // Rows written before a formula/rollup existed (or changed) get their values now.
+            await computedRefreshSvc.refreshModels({ models: staged.models }).catch((error) => console.warn(`[${key}] computed refresh failed`, error?.message))
           }
           const syncResult = await syncDiscoveredModuleDependencies({ prisma, moduleKey: key, dependencies: staged.manifest.dependencies ?? [] })
           if (syncResult.error?.code === 'DEPENDENCY_CYCLE_DETECTED') {

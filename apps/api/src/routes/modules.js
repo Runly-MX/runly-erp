@@ -69,6 +69,7 @@ import { createBuilderPackageSync } from "../services/module-builder-package-syn
 import { computeSourceHash } from "../services/module-bundler-service.js";
 import { createModuleCssCache } from "../services/module-css-service.js";
 import { createConnectionLifecycle } from "../services/connections/connection-lifecycle.js";
+import { createModuleComputedRefreshService } from "../services/module-computed-refresh-service.js";
 
 const __routesDir = path.dirname(fileURLToPath(import.meta.url));
 const BUNDLES_DIR_SERVE = path.resolve(__routesDir, "..", "..", "bundles");
@@ -588,6 +589,7 @@ export function createModulesRouter({
   const svc = createModuleLifecycleService({ prisma });
   const moduleCss = createModuleCssCache({ computeSourceHash });
   const connectionLifecycle = createConnectionLifecycle({ prisma });
+  const computedRefreshSvc = createModuleComputedRefreshService({ prisma });
 
   async function safeRouteReload(moduleKey) {
     if (!routeLoader) return null;
@@ -778,6 +780,8 @@ export function createModulesRouter({
             });
             // Connections read the manifest/models just synced above.
             await connectionLifecycle.syncModuleConnections({ moduleKey: key });
+            // Rows written before a formula/rollup existed (or changed) get their values now.
+            await computedRefreshSvc.refreshModels({ models: staged.models }).catch((error) => console.warn(`[${key}] computed refresh failed`, error?.message));
           }
           const syncResult = await syncDiscoveredModuleDependencies({
             prisma,

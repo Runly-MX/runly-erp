@@ -190,3 +190,81 @@ test('projects demo: rollups refresh in the transaction of every task write and 
     assert.equal((await read()).tareas, 21)
   } finally { await mounted.cleanup() }
 }))
+
+test('refresh backfills formulas and rollups of rows written before they existed (definition change)', { skip: !url }, withPool(async (pool) => {
+  const { createModuleComputedRefreshService } = await import('../../../../apps/api/src/services/module-computed-refresh-service.js')
+  const definition = proyectos()
+  const mounted = await mount(pool, definition)
+  try {
+    // Rows inserted by raw SQL: as if they predated the computed fields.
+    const [project] = (await pool.query(`INSERT INTO proyectos_demo_proyecto (company_id, nombre, horas_estimadas) VALUES ($1, 'Viejo', 20) RETURNING id`, [A])).rows
+    for (const hours of [4, 6]) await pool.query(`INSERT INTO proyectos_demo_tarea (company_id, titulo, horas, proyecto) VALUES ($1, 'T', $2, $3)`, [A, hours, project.id])
+    await pool.query(`INSERT INTO proyectos_demo_tarea (company_id, titulo, horas, proyecto, enabled) VALUES ($1, 'Off', 50, $2, false)`, [A, project.id])
+    const models = await Promise.all(definition.entities.map(async (entity) => {
+      const compiled = compileModule(definition)
+      const source = compiled.files.find((f) => f.path === `models/${entity.key}.model.js`).content
+      const dir = await mkdtemp(join(process.cwd(), '.tmp-model-'))
+      try {
+        await writeFile(join(dir, 'm.mjs'), source)
+        return (await import(pathToFileURL(join(dir, 'm.mjs')))).default
+      } finally { await rm(dir, { recursive: true, force: true }) }
+    }))
+    const service = createModuleComputedRefreshService({ prisma: { $executeRawUnsafe: async (sql, ...v) => (await pool.query(sql, v)).rowCount, $queryRawUnsafe: async (sql, ...v) => (await pool.query(sql, v)).rows } })
+    const report = await service.refreshModels({ models })
+    assert.equal(report.proyectos_demo_proyecto, 1)
+    const row = (await pool.query('SELECT * FROM proyectos_demo_proyecto WHERE id = $1', [project.id])).rows[0]
+    assert.equal(Number(row.horas_reales), 10)
+    assert.equal(Number(row.tareas), 2)
+    assert.equal(Number(row.avance), 50)
+    assert.deepEqual(await service.refreshModels({ models }), { proyectos_demo_proyecto: 0 }, 'a second run changes nothing')
+  } finally { await mounted.cleanup() }
+}))
+
+test('activating a unique constraint over duplicated data reports the conflicts and changes nothing', { skip: !url }, withPool(async (pool) => {
+  const { createModuleSchemaMigrationService } = await import('../../../../apps/api/src/services/module-schema-migration-service.js')
+  const withUniques = inventario()
+  const without = inventario()
+  delete without.entities[0].uniques
+  const load = async (definition) => {
+    const compiled = compileModule(definition)
+    const dir = await mkdtemp(join(process.cwd(), '.tmp-model-'))
+    try {
+      await writeFile(join(dir, 'm.mjs'), compiled.files.find((f) => f.path === 'models/articulo.model.js').content)
+      return (await import(pathToFileURL(join(dir, 'm.mjs')))).default
+    } finally { await rm(dir, { recursive: true, force: true }) }
+  }
+  const mounted = await mount(pool, without)
+  try {
+    const previous = await load(without)
+    const desired = await load(withUniques)
+    await pool.query(`INSERT INTO inventario_demo_articulo (company_id, codigo, sucursal, serie) VALUES ($1, 'A', 'N', 'DUP'), ($1, 'B', 'N', 'DUP'), ($1, 'C', 'N', 'OK'), ($1, 'D', 'N', NULL), ($1, 'E', 'N', NULL)`, [A])
+    const db = {
+      $queryRawUnsafe: async (sql, ...v) => (await pool.query(sql, v)).rows,
+      runlyModel: { findMany: async () => [{ name: 'articulo', tableName: previous.tableName, schema: previous, fields: [] }] },
+      moduleMigration: { findMany: async () => [] },
+    }
+    const service = createModuleSchemaMigrationService({ prisma: db })
+    const plan = await service.planModuleSchemaMigration({ moduleKey: 'custom.inventario_demo', desiredModels: [desired], moduleRow: { status: 'INSTALLED', version: '1.0.0' } })
+    const blocked = plan.operations.filter((op) => op.type === 'ADD_INDEX')
+    assert.equal(blocked.length, 2)
+    const serie = blocked.find((op) => op.index.fields.includes('serie'))
+    assert.equal(serie.safety, 'NEEDS_CHECK')
+    assert.equal(serie.failingRows, 1, 'one group of duplicated values (NULLs are not duplicates)')
+    assert.equal(serie.conflicts[0].values[1], 'DUP')
+    assert.equal(serie.conflicts[0].count, 2)
+    assert.equal(serie.conflicts[0].ids.length, 2)
+    assert.equal(plan.canAutoApply, false)
+    assert.deepEqual(plan.sql, [])
+    assert.equal((await pool.query(`SELECT COUNT(*)::int AS n FROM inventario_demo_articulo`)).rows[0].n, 5, 'no record was touched')
+
+    // once the owner fixes the data, the same plan applies and the live index matches the declaration
+    await pool.query(`UPDATE inventario_demo_articulo SET serie = 'FIXED' WHERE codigo = 'B'`)
+    const ready = await service.planModuleSchemaMigration({ moduleKey: 'custom.inventario_demo', desiredModels: [desired], moduleRow: { status: 'INSTALLED', version: '1.0.0' } })
+    assert.equal(ready.canAutoApply, true)
+    for (const statement of ready.sql) await pool.query(statement)
+    assert.match(ready.sql.join('\n'), /WHERE "enabled"/)
+    const again = await service.planModuleSchemaMigration({ moduleKey: 'custom.inventario_demo', desiredModels: [desired], moduleRow: { status: 'INSTALLED', version: '1.0.0' } })
+    const pending = again.operations.filter((op) => op.type === 'ADD_INDEX' || op.type === 'DROP_INDEX')
+    assert.deepEqual(pending, [], 'the partial unique index is recognised as already applied')
+  } finally { await mounted.cleanup() }
+}))
