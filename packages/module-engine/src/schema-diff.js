@@ -3,6 +3,7 @@ import { SQL_TYPE_MAP } from './field-types.js'
 import { generateCreateTableSql } from './sql-generator.js'
 import { ModuleEngineError } from './errors.js'
 import { columnConversion, conversionFailingRowsSql, conversionSql } from './schema-conversions.js'
+import { modelIndexes, indexCreateSql, duplicateSamplesSql } from './constraints.js'
 
 const IDENTIFIER_RE = /^[a-z][a-z0-9_]*$/
 const FIELD_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -33,7 +34,7 @@ function normalizeIndex(table, index) {
   const fields = [...new Set((index?.fields ?? []).map((field) => identifier(field, 'index field')))]
   if (!fields.length) throw new ModuleEngineError('Index fields are required', 'AME_INVALID_MODEL')
   const name = identifier(index.name ?? `${table}_${fields.join('_')}_idx`, 'index name')
-  return { name, fields, unique: index.unique === true }
+  return { name, fields, unique: index.unique === true, ...(index.where === 'enabled' ? { where: 'enabled' } : {}) }
 }
 
 export function normalizeModelSchema(model) {
@@ -70,7 +71,7 @@ export function normalizeModelSchema(model) {
     model: model.key ?? model.name,
     table,
     columns: columns.sort((a, b) => a.name.localeCompare(b.name)),
-    indexes: (model.indexes ?? []).map((index) => normalizeIndex(table, index)).sort((a, b) => a.name.localeCompare(b.name)),
+    indexes: modelIndexes(model).map((index) => normalizeIndex(table, index)).sort((a, b) => a.name.localeCompare(b.name)),
   }
 }
 
@@ -224,7 +225,7 @@ export function diffModelSchemas({ previous, desired, actual, rowCount = 0, mode
   for (const expectedIndex of previous?.indexes ?? []) {
     const found = actualIndexes.get(expectedIndex.name)
     if (!found) drift.push({ type: 'MISSING_EXPECTED_INDEX', table, index: expectedIndex.name })
-    else if (found.unique !== expectedIndex.unique || JSON.stringify(found.fields) !== JSON.stringify(expectedIndex.fields)) {
+    else if (found.unique !== expectedIndex.unique || JSON.stringify(found.fields) !== JSON.stringify(expectedIndex.fields) || (found.where ?? null) !== (expectedIndex.where ?? null)) {
       drift.push({ type: 'INDEX_MISMATCH', table, index: expectedIndex.name, expected: expectedIndex, actual: found })
     }
   }
@@ -246,6 +247,13 @@ export function diffModelSchemas({ previous, desired, actual, rowCount = 0, mode
     })
   }
   return { operations, drift, warnings }
+}
+
+// Samples read the stored columns, so they only apply when no index column is created or changed by the same plan.
+function added_any(operations, table, fields) {
+  return operations.some((change) => change.table === table && (
+    (change.type === 'ADD_COLUMN' && fields.includes(change.column.name))
+    || (['RENAME_COLUMN', 'ALTER_COLUMN_TYPE'].includes(change.type) && fields.includes(change.column))))
 }
 
 // Count queries the API runs before deciding an operation's final safety.
@@ -284,10 +292,12 @@ export function preflightQueries(operations, decisions = {}) {
         }
         return { value, alias: `"unique_${index}"` }
       })
+      const activeOnly = op.index.where === 'enabled' ? ' WHERE "enabled"' : ''
       const fields = projected.map(field => field.alias).join(', ')
       const nonnull = projected.map(field => `${field.alias} IS NOT NULL`).join(' AND ')
       const projection = projected.map(field => `${field.value} AS ${field.alias}`).join(', ')
-      queries.push({ id: op.id, kind: 'duplicateGroups', sql: `SELECT COUNT(*)::bigint AS count FROM (SELECT 1 FROM (SELECT ${projection} FROM "${table}") projected WHERE ${nonnull} GROUP BY ${fields} HAVING COUNT(*) > 1) d` })
+      if (!added_any(operations, table, op.index.fields)) queries.push({ id: op.id, kind: 'duplicateSamples', sql: duplicateSamplesSql(table, op.index) })
+      queries.push({ id: op.id, kind: 'duplicateGroups', sql: `SELECT COUNT(*)::bigint AS count FROM (SELECT 1 FROM (SELECT ${projection} FROM "${table}"${activeOnly}) projected WHERE ${nonnull} GROUP BY ${fields} HAVING COUNT(*) > 1) d` })
     }
   }
   return queries
@@ -302,7 +312,7 @@ export function classifyOperation(op, counts = {}) {
     return counts.nullRows > 0 ? { ...op, failingRows: counts.nullRows } : { ...op, safety: 'SAFE', failingRows: 0 }
   }
   if (op.type === 'ADD_INDEX' && op.safety === 'NEEDS_CHECK') {
-    return counts.duplicateGroups > 0 ? { ...op, failingRows: counts.duplicateGroups } : { ...op, safety: 'SAFE' }
+    return counts.duplicateGroups > 0 ? { ...op, failingRows: counts.duplicateGroups, ...(counts.duplicateSamples?.length ? { conflicts: counts.duplicateSamples } : {}) } : { ...op, safety: 'SAFE' }
   }
   return op
 }
@@ -381,8 +391,8 @@ function operationSql(op, decision) {
     case 'DROP_INDEX': return [`DROP INDEX IF EXISTS "${identifier(op.index.name, 'index')}";`]
     case 'ADD_INDEX': {
       const index = op.index
-      const fields = index.fields.map((field) => `"${identifier(field, 'index field')}"`).join(', ')
-      return [`CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS "${identifier(index.name, 'index')}" ON "${table}" (${fields});`]
+      identifier(index.name, 'index')
+      return [indexCreateSql(table, index, (field) => `"${identifier(field, 'index field')}"`)]
     }
     default: throw new ModuleEngineError(`Unsupported migration operation ${op.type}`, 'AME_UNSUPPORTED_MIGRATION')
   }

@@ -2,6 +2,7 @@ import { moduleSlug, permKey, toKebab } from './helpers.js'
 import { resolveEntityLayout } from '../layout.js'
 import { isSameModuleRelation, resolveLabelField } from '../relations.js'
 import { isExternalRelation } from '../external-relations.js'
+import { displayType } from '../computed.js'
 
 const FORM_TYPES = { textarea: 'textarea', number: 'number', decimal: 'decimal', boolean: 'boolean', select: 'select', multiselect: 'multiselect', date: 'date', datetime: 'datetime', email: 'email', phone: 'phone', relation: 'relation', file: 'file', json: 'json', markdown: 'markdown', color: 'color', richtext: 'richtext' }
 const DETAIL_TYPES = { boolean: 'boolean', date: 'date', datetime: 'datetime', decimal: 'currency', number: 'number', color: 'color', markdown: 'markdown', richtext: 'richtext', file: 'file-asset' }
@@ -72,7 +73,7 @@ export function detailFieldSpec(config, entity, field) {
   // Label and link resolved by the generated routes (withExternalLabels).
   if (isExternalRelation(field)) return { field: `${field.name}__label`, label: field.label || field.name, type: 'external-link', urlField: `${field.name}__url` }
   const spec = { field: field.name, label: field.label || field.name }
-  const type = getDetailTypeHint(field.type)
+  const type = getDetailTypeHint(displayType(field))
   if (type) spec.type = type
   if (field.type === 'file') {
     spec.accept = field.accept ?? 'any'
@@ -125,7 +126,7 @@ function relatedSectionSpec(config, section) {
   }
 }
 
-function layoutSections(config, entity, layout, fieldSpec, { attachmentsColumn, related = false } = {}) {
+function layoutSections(config, entity, layout, fieldSpec, { attachmentsColumn, related = false, skipComputed = false } = {}) {
   const fieldsByName = new Map(entity.fields.map((field) => [field.name, field]))
   const multiTab = layout.tabs.length > 1
   return layout.tabs.flatMap((tab) => tab.sections.flatMap((section) => {
@@ -143,7 +144,7 @@ function layoutSections(config, entity, layout, fieldSpec, { attachmentsColumn, 
     return {
       ...base,
       columns: section.columns ?? 2,
-      fields: (section.fields ?? []).map((name) => {
+      fields: (section.fields ?? []).filter((name) => !(skipComputed && fieldsByName.get(name)?.type === 'formula')).map((name) => {
         const spec = fieldSpec(config, entity, fieldsByName.get(name))
         const rule = section.fieldRules?.[name]
         return rule ? { ...spec, visibleWhen: rule } : spec
@@ -197,7 +198,7 @@ export function buildLayoutFormSchema(config, entity) {
     component: 'RunlyForm',
     apiPath: entityApiPath(config, entity),
     ...(layout.mode && layout.mode !== 'auto' ? { formMode: layout.mode } : {}),
-    ...withTabs(layout, layoutSections(config, entity, layout, formFieldSpec)),
+    ...withTabs(layout, layoutSections(config, entity, layout, formFieldSpec, { skipComputed: true })),
     submitLabel: `Guardar ${entity.label.toLowerCase()}`,
     cancelLabel: 'Cancelar',
   }

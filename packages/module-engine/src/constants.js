@@ -29,7 +29,7 @@ export const BLUEPRINT_KINDS = Object.freeze({
   CUSTOM:    'CUSTOM',
 })
 
-// 17 supported field types. Use FIELD_TYPES.TEXT etc. in module code for IDE-friendliness.
+// 18 supported field types (formula is computed on the server, never written by clients). Use FIELD_TYPES.TEXT etc. in module code for IDE-friendliness.
 export const FIELD_TYPES = Object.freeze({
   TEXT:        'text',
   TEXTAREA:    'textarea',
@@ -48,4 +48,5 @@ export const FIELD_TYPES = Object.freeze({
   MARKDOWN:    'markdown',
   COLOR:       'color',
   RICHTEXT:    'richtext',
+  FORMULA:     'formula',
 })

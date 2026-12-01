@@ -39,6 +39,8 @@ export { ComponentRegistry }            from './component-registry.js'
 export { generateCreateTableSql,
          assertSafeMigrationSql }        from './sql-generator.js'
 export { createChecksum }               from './checksum.js'
+export { validateUniques, uniqueIndexes, modelIndexes, uniqueIndexName, duplicateSamplesSql,
+         MAX_UNIQUE_FIELDS }            from './constraints.js'
 export { normalizeModelSchema,
          hashNormalizedSchema,
          diffModelSchemas,

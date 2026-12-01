@@ -1,6 +1,7 @@
 import { SQL_TYPE_MAP } from './field-types.js'
 import { RESERVED_TABLE_PREFIXES } from './constants.js'
 import { ModuleEngineError } from './errors.js'
+import { modelIndexes, indexCreateSql } from './constraints.js'
 
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/
 const CHECK_EXPRESSION_RE = /^[\w\s"'().,+\-/*<>=:%[\]|&!?]+$/
@@ -155,11 +156,10 @@ export function generateCreateTableSql(modelDef) {
     columns.join(',\n'),
     `);`,
   ]
-  for (const idx of indexes) {
-    const cols    = idx.fields.map((f) => requireSafeIdentifier(f, 'generateCreateTableSql index')).join(', ')
-    const unique  = idx.unique ? 'UNIQUE INDEX' : 'INDEX'
-    const idxName = `${tableName}_${idx.fields.join('_')}_idx`
-    lines.push(`CREATE ${unique} IF NOT EXISTS "${idxName}" ON ${table} (${cols});`)
+  for (const idx of modelIndexes({ ...modelDef, indexes })) {
+    if (idx.name) requireSafeIdentifier(idx.name, 'generateCreateTableSql index name')
+    idx.fields.forEach((f) => requireSafeIdentifier(f, 'generateCreateTableSql index'))
+    lines.push(indexCreateSql(tableName, idx, (f) => `"${f}"`))
   }
   // Private service-owned models must never be exposed through PostgREST.
   { // Module tables are accessed through the authorized backend by default.

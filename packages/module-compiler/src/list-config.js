@@ -3,6 +3,8 @@
 // list route serves; nothing is accepted that the runtime would ignore.
 // Without `list` the generated table keeps its legacy shape (first 5 fields).
 
+import { displayType } from './computed.js'
+
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/
 export const LIST_MAX_COLUMNS = 8
 export const LIST_MAX_FILTERS = 4
@@ -25,7 +27,7 @@ const isRelation = (field) => field.type === 'relation'
 export const isListImageField = (field) => field?.type === 'file' && field.accept === 'image'
 
 export function listFormatOptions(field) {
-  return LIST_FORMATS[field?.type] ?? []
+  return LIST_FORMATS[displayType(field ?? {})] ?? []
 }
 
 export function validateEntityList(entity, base, errors) {

@@ -8,11 +8,13 @@ export function generateEntityValidators(entity) {
   // route enforces them only while visible (see templates/visibility.js).
   const conditional = new Set(conditionalRequiredFields(entity).map((entry) => entry.field))
 
-  const createFields = fields
+  // Computed fields are never accepted from clients: the server derives them.
+  const writable = fields.filter((f) => f.type !== 'formula')
+  const createFields = writable
     .map((f) => `  ${f.name}: ${zodFieldSchema(conditional.has(f.name) ? { ...f, required: false } : f, true)},`)
     .join('\n')
 
-  const updateFields = fields
+  const updateFields = writable
     .map((f) => `  ${f.name}: ${zodFieldSchema(f, false)},`)
     .join('\n')
 

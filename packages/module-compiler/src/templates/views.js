@@ -2,6 +2,7 @@ import { moduleSlug, permKey, toKebab } from './helpers.js'
 import { entityFilePaths, fileFieldProps, generateLayoutDetailView, generateLayoutFormView, getDetailTypeHint, mapFormFieldType, relationLabelField } from './layout-views.js'
 import { isSameModuleRelation } from '../relations.js'
 import { isExternalRelation } from '../external-relations.js'
+import { displayType } from '../computed.js'
 import { listColumns, listSchemaExtras, isListSortableField } from '../list-config.js'
 
 export function generateTableView(config, entity) {
@@ -16,7 +17,7 @@ export function generateTableView(config, entity) {
       return `      { field: '${f.name}', label: '${f.label || f.name}', type: 'image-asset', signedUrlPath: '${entityFilePaths(config, entity).signedUrlPath}' },`
     }
     // entity.list opts into badges for select fields (RunlyTable colors them).
-    const typeHint = f.type === 'select' && entity.list ? 'select' : format === 'number' ? 'number' : getColumnTypeHint(f.type, format)
+    const typeHint = f.type === 'select' && entity.list ? 'select' : format === 'number' ? 'number' : getColumnTypeHint(displayType(f), format)
     const options = typeHint === 'select' ? `, options: ${JSON.stringify((f.optionDetails ?? f.options ?? []).map((o) => (typeof o === 'string' ? { value: o, label: o } : o)))}` : ''
     const base = `      { field: '${f.name}', label: '${f.label || f.name}', sortable: ${isListSortableField(f)}${list.primaryField === f.name ? ', primary: true' : ''}`
     return typeHint ? base + `, type: '${typeHint}'${options} },` : base + ' },'
@@ -63,6 +64,7 @@ export function generateFormView(config, entity) {
   const viewKey = `${slug}.${entity.name}.form`
 
   const fields = entity.fields
+    .filter((f) => f.type !== 'formula')
     .map((f) => {
       const lines = [
         `        field: '${f.name}'`,
@@ -120,7 +122,7 @@ export function generateDetailView(config, entity) {
 
   const fields = entity.fields
     .map((f) => {
-      const typeHint = getDetailTypeHint(f.type)
+      const typeHint = getDetailTypeHint(displayType(f))
       const base = `      { field: '${f.name}', label: '${f.label || f.name}'`
       if (isSameModuleRelation(f)) return `      { field: '${f.name}__label', label: '${f.label || f.name}' },`
       if (isExternalRelation(f)) return `      { field: '${f.name}__label', label: '${f.label || f.name}', type: 'external-link', urlField: '${f.name}__url' },`

@@ -309,7 +309,8 @@ function dateMs(v) {
   const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
   return new Date(ms).getUTCDate() === Number(m[3]) ? ms : null
 }
-const isoDate = (ms) => new Date(ms).toISOString().slice(0, 10)
+// Calendar dates are plain dates: UTC components, never the machine's time zone.
+const isoDate = (ms) => { const d = new Date(ms); return `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}` }
 const textOf = (v) => (v === null ? '' : typeof v === 'number' ? String(norm(v)) : String(v))
 
 // Converts a stored value (Prisma Decimal, string, Date) to the plain value the evaluator expects.
@@ -317,7 +318,7 @@ export function coerceValue(value, fieldType) {
   if (value === undefined || value === null) return null
   const t = FIELD_EXPRESSION_TYPE[fieldType] ?? fieldType
   if (t === N) { const n = typeof value === 'number' ? value : Number(String(value)); return Number.isFinite(n) ? n : null }
-  if (t === D) { if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10); return String(value).slice(0, 10) }
+  if (t === D) { if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : isoDate(value.getTime()); return String(value).slice(0, 10) }
   if (t === B) return value === true || value === 'true'
   if (t === T) return String(value)
   return value

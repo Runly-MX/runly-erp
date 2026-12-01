@@ -11,6 +11,7 @@ import { automationConsumes, normalizeAutomations, validateDefinitionAutomations
 import { validateDefinitionDocumentKinds } from './document-kinds.js'
 import { validateDefinitionHomeWidgets } from './home-widgets.js'
 import { externalRelationDependencies, externalTarget } from './external-relations.js'
+import { normalizeChecks, normalizeComputedField, validateEntityComputed, withDisplayTypes } from './computed.js'
 
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/
 const MODULE_KEY = /^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$/
@@ -36,9 +37,10 @@ function isJsonValue(value) {
   return false
 }
 
-export function validateModuleDefinition(definition) {
+export function validateModuleDefinition(input) {
   const errors = []
   const warnings = []
+  let definition = input
   if (!isJsonValue(definition) || !definition || Array.isArray(definition)) {
     return { valid: false, errors: [diagnostic('', 'NOT_JSON_COMPATIBLE', 'ModuleDefinition must be a JSON-compatible object.')], warnings }
   }
@@ -114,6 +116,9 @@ export function validateModuleDefinition(definition) {
       }
     }
   })
+  // Computed fields are checked on their own, then seen as the value they hold by every generic check below.
+  definition.entities.forEach((entity, entityIndex) => validateEntityComputed(entity, `entities[${entityIndex}]`, errors))
+  definition = withDisplayTypes(definition)
   validateRelations(definition.entities, errors)
   const viewKeys = new Set()
   for (const [viewIndex, view] of (definition.views ?? []).entries()) {
@@ -197,13 +202,15 @@ export function normalizeModuleDefinition(input) {
       softDelete: entity.softDelete !== false,
       ...(entity.layout ? { layout: entity.layout } : {}),
       ...(entity.list ? { list: entity.list } : {}),
-      fields: (entity.fields ?? []).map((field) => ({
+      fields: (entity.fields ?? []).map((field) => normalizeComputedField({
         ...field,
         key: field.key ?? field.name,
         label: field.label ?? field.key ?? field.name,
         options: field.options?.map((option) => typeof option === 'string' ? { value: option, label: option } : option),
         targetModel: field.targetModel ?? field.relatedModel,
       })),
+      ...(entity.uniques?.length ? { uniques: entity.uniques } : {}),
+      ...(entity.checks?.length ? { checks: normalizeChecks(entity.checks) } : {}),
     })),
   }
   const slug = moduleSlug(definition.key ?? 'custom.invalid')

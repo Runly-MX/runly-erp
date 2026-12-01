@@ -1,6 +1,7 @@
 import { toPascal, moduleSlug } from './helpers.js'
 import { isSameModuleRelation } from '../relations.js'
 import { listOrderBy, listRequestedOrderBy } from '../list-config.js'
+import { entityHasComputed } from './computed.js'
 import { hasInboundRules, hasRelationsModule, outboundRelations, relationLabelSql } from './relations.js'
 
 function toPascalSimple(str) {
@@ -29,6 +30,10 @@ export function generateService(config, entity) {
   const importLine = `import { ${errorClass}, toScopedCompanyUuid, normalizeRecordId, normalizePagination, normalizeSearch, normalizeOptionalString, toCount, firstRow, withDbErrorMapping, isUniqueViolation, recordActivity } from './service-helpers.js'`
   const moduleKeyLine = `const MODULE_KEY = '${config.key}'`
     + (rel.filterFields.length ? '\nconst UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i' : '')
+  const computed = entityHasComputed(entity)
+  const computedImport = computed ? `
+import { applyComputed, failedChecks } from './${entity.name}-computed.js'` : ''
+  const uniqueBlock = buildUniqueBlock(table, entity)
   const relationsImport = rel.module ? `\nimport { assertRelationTargets, beforeDisable } from './${entity.name}-relations.js'` : ''
 
   const listFn = buildListFn(pascal, table, entity, companyScoped, softDelete, firstTextField, selectFields, rel)
@@ -44,9 +49,9 @@ export function generateService(config, entity) {
     .map((fn) => indent(fn, 2))
     .join('\n\n')
 
-  return `${importLine}${relationsImport}
+  return `${importLine}${relationsImport}${computedImport}
 
-${moduleKeyLine}
+${moduleKeyLine}${uniqueBlock}
 
 export function create${pascal}Service({ prisma }) {
 ${fnBodies}
@@ -143,6 +148,12 @@ function buildCreateFn(pascal, table, entity, companyScoped, errorClass, allFiel
   lines.push(`async function create${pascal}({ companyId, data, actorId }) {`)
   if (companyScoped) lines.push('  const safeCompanyId = toScopedCompanyUuid(companyId)')
   if (rel.outbound) lines.push(`  await assertRelationTargets(prisma, { companyId: ${companyScoped ? 'safeCompanyId' : 'companyId'}, data })`)
+  if (entityHasComputed(entity)) {
+    lines.push('  const prepared = applyComputed(null, data)')
+    lines.push('  data = prepared.data')
+    lines.push(`  const broken = failedChecks(prepared.merged)`)
+    lines.push(`  if (broken.length) throw new ${errorClass}(broken[0], 422)`)
+  }
   lines.push('  try {')
   lines.push('    const row = await withDbErrorMapping(async () => {')
   lines.push('      const rows = await prisma.$queryRaw`')
@@ -156,7 +167,7 @@ function buildCreateFn(pascal, table, entity, companyScoped, errorClass, allFiel
   lines.push(activityCall(config, entity, { companyExpr: companyScoped ? 'safeCompanyId' : 'companyId', verbExpr: "'create'", rowVar: 'row' }))
   lines.push('    return row')
   lines.push('  } catch (error) {')
-  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}('Ya existe un registro con esos datos.', 409)`)
+  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(uniqueMessage(error), 409)`)
   lines.push('    throw error')
   lines.push('  }')
   lines.push('}')
@@ -175,13 +186,26 @@ function buildUpdateFn(pascal, table, entity, companyScoped, softDelete, errorCl
     return '        ' + f + ' = CASE WHEN ${' + hv + '} THEN ' + val + ' ELSE ' + f + ' END,'
   })
   const lines = []
-  lines.push(`async function update${pascal}({ companyId, id, data, actorId }) {`)
+  const computed = entityHasComputed(entity)
+  lines.push(`async function update${pascal}({ companyId, id, data, actorId${computed ? ', inTransaction = false' : ''} }) {`)
   if (companyScoped) lines.push('  const safeCompanyId = toScopedCompanyUuid(companyId)')
   lines.push(`  const safeId = normalizeRecordId(id, '${notFoundMsg}')`)
+  const companyArg = companyScoped ? 'safeCompanyId' : 'null'
+  if (computed) {
+    // Computed values derive from the whole record: lock the row, read it, then compute and write in one transaction.
+    lines.push('  if (!inTransaction) {')
+    lines.push(`    return prisma.$transaction((tx) => create${pascal}Service({ prisma: tx }).update${pascal}({ companyId, id, data, actorId, inTransaction: true }))`)
+    lines.push('  }')
+    lines.push('  await withDbErrorMapping(() => prisma.$queryRaw`SELECT id FROM ' + table + ' WHERE id = ${safeId}' + companyWhere + ' FOR UPDATE`)')
+    lines.push(`  const before = await get${pascal}ById({ companyId: ${companyArg}, id: safeId })`)
+    lines.push('  const prepared = applyComputed(before, data)')
+    lines.push('  data = prepared.data')
+    lines.push(`  const broken = failedChecks(prepared.merged)`)
+    lines.push(`  if (broken.length) throw new ${errorClass}(broken[0], 422)`)
+  }
   for (const f of allFields) lines.push(`  const has${toPascalSimple(f)} = data.${f} !== undefined`)
   lines.push(`  if (!${hasVars.join(' && !')}) throw new ${errorClass}('No hay campos validos para actualizar.', 400)`)
-  const companyArg = companyScoped ? 'safeCompanyId' : 'null'
-  lines.push(`  const before = await get${pascal}ById({ companyId: ${companyArg}, id: safeId })`)
+  if (!computed) lines.push(`  const before = await get${pascal}ById({ companyId: ${companyArg}, id: safeId })`)
   if (rel.outbound) lines.push(`  await assertRelationTargets(prisma, { companyId: ${companyScoped ? 'safeCompanyId' : 'companyId'}, data })`)
   lines.push('  try {')
   lines.push('    const updated = await withDbErrorMapping(async () => {')
@@ -203,7 +227,7 @@ function buildUpdateFn(pascal, table, entity, companyScoped, softDelete, errorCl
   lines.push(activityCall(config, entity, { companyExpr: companyScoped ? 'safeCompanyId' : 'companyId', verbExpr: "'update'", rowVar: 'updated', beforeVar: 'before', afterExpr }))
   lines.push('    return updated')
   lines.push('  } catch (error) {')
-  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}('Ya existe un registro con esos datos.', 409)`)
+  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(uniqueMessage(error), 409)`)
   lines.push('    throw error')
   lines.push('  }')
   lines.push('}')
@@ -226,13 +250,21 @@ function buildSetEnabledFn(pascal, table, companyScoped, errorClass, entity, rel
     lines.push('  }')
     lines.push(`  if (!enabled) await beforeDisable(prisma, { companyId: ${companyScoped ? 'safeCompanyId' : 'companyId'}, id: safeId, actorId })`)
   }
-  lines.push(`  const before = await get${pascal}ById({ companyId: ${companyScoped ? 'safeCompanyId' : 'null'}, id: safeId })`)
-  lines.push('  const updated = await withDbErrorMapping(async () => {')
-  lines.push('    const rows = await prisma.$queryRaw`')
-  lines.push('      UPDATE ' + table + ' SET enabled = ${Boolean(enabled)}, updated_at = now() WHERE id = ${safeId}' + companyWhere + ' RETURNING *')
-  lines.push('    `')
-  lines.push('    return firstRow(rows)')
-  lines.push('  })')
+  // A disabled record is invisible to getById, so re-enabling has no "before" to read.
+  lines.push(`  const before = enabled ? null : await get${pascal}ById({ companyId: ${companyScoped ? 'safeCompanyId' : 'null'}, id: safeId })`)
+  // Re-enabling can collide with an active record that took the value meanwhile.
+  lines.push('  let updated')
+  lines.push('  try {')
+  lines.push('    updated = await withDbErrorMapping(async () => {')
+  lines.push('      const rows = await prisma.$queryRaw`')
+  lines.push('        UPDATE ' + table + ' SET enabled = ${Boolean(enabled)}, updated_at = now() WHERE id = ${safeId}' + companyWhere + ' RETURNING *')
+  lines.push('      `')
+  lines.push('      return firstRow(rows)')
+  lines.push('    })')
+  lines.push('  } catch (error) {')
+  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(uniqueMessage(error), 409)`)
+  lines.push('    throw error')
+  lines.push('  }')
   lines.push(`  if (!updated) throw new ${errorClass}('Registro no encontrado.', 404)`)
   lines.push(`  await prisma.auditLog.create({ data: { actorId: actorId ?? null, moduleKey: MODULE_KEY, entityType: '${entityType}', entityId: updated.id, action: '${entity.name}.' + (enabled ? 'enable' : 'disable'), before, after: updated } })`)
   lines.push(activityCall(config, entity, { companyExpr: companyScoped ? 'safeCompanyId' : 'companyId', verbExpr: "(enabled ? 'enable' : 'disable')", rowVar: 'updated', beforeVar: 'before', indent: '  ' }))
@@ -249,6 +281,26 @@ function buildFieldValue(entity, fieldName) {
     return '${data.' + fieldName + '}'
   }
   return '${data.' + fieldName + ' ?? null}'
+}
+
+// Unique constraints are enforced by database indexes; this maps a violation back to the
+// message the Builder declared (or a generic one when the index is not a declared constraint).
+function buildUniqueBlock(table, entity) {
+  const uniques = (entity.uniques ?? []).map((unique) => {
+    const labels = unique.fields.map((name) => (entity.fields.find((field) => field.name === name)?.label || name).toLowerCase())
+    return {
+      index: `${table}_uq_${unique.name}`,
+      message: unique.message || `Ya existe un registro con el mismo valor de ${labels.join(' + ')}.`,
+    }
+  })
+  return `
+const UNIQUE_CONSTRAINTS = ${JSON.stringify(uniques)}
+
+function uniqueMessage(error) {
+  let text = String(error?.message ?? '')
+  try { text += JSON.stringify(error?.meta ?? {}) } catch { /* unserializable detail */ }
+  return UNIQUE_CONSTRAINTS.find((unique) => text.includes(unique.index))?.message ?? 'Ya existe un registro con esos datos.'
+}`
 }
 
 function indent(str, spaces) {

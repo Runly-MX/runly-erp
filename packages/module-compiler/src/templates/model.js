@@ -13,7 +13,7 @@ export function generateModel(config, entity) {
     .map((f) => fieldToDefineModelField(f))
     .join('\n')
 
-  const indexLines = buildDefaultIndexes(entity, companyScoped)
+  const indexLines = buildDefaultIndexes(entity, companyScoped) + buildComputedLines(entity)
 
   return `import { defineModel } from '@runly/module-engine'
 
@@ -49,8 +49,21 @@ function fieldToDefineModelField(field) {
     parts.push(`    options: [${opts}]`)
   }
   if (field.relatedModel) parts.push(`    relatedModel: '${field.relatedModel}'`)
+  if (field.type === 'formula') {
+    parts.push(`    resultType: ${JSON.stringify(field.resultType)}`, `    formula: ${JSON.stringify(field.formula)}`)
+  }
 
   return '  {\n' + parts.map((p) => '  ' + p).join(',\n') + ',\n  },'
+}
+
+// Declarative constraints and rules travel with the model (unique indexes are generated from them).
+function buildComputedLines(entity) {
+  const lines = []
+  if (entity.uniques?.length) lines.push(`
+  uniques: ${JSON.stringify(entity.uniques)},`)
+  if (entity.checks?.length) lines.push(`
+  validations: ${JSON.stringify(entity.checks.map((check) => ({ key: check.key, message: check.message, tree: check.tree })))},`)
+  return lines.join('')
 }
 
 function buildDefaultIndexes(entity, companyScoped) {

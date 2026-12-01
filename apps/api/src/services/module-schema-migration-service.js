@@ -106,9 +106,9 @@ export function createModuleSchemaMigrationService({ prisma }) {
         default: row.column_default ?? null,
       })),
       indexes: indexes.map((row) => {
-        const fieldList = String(row.indexdef).match(/\(([^)]+)\)\s*$/)?.[1] ?? ''
+        const fieldList = String(row.indexdef).match(/\(([^)]+)\)(?:\s+WHERE\s+.*)?\s*$/i)?.[1] ?? ''
         const fields = fieldList.split(',').map((field) => field.trim().replaceAll('"', '')).filter((field) => IDENTIFIER_RE.test(field))
-        return { name: row.indexname, fields, unique: /CREATE UNIQUE INDEX/i.test(row.indexdef) }
+        return { name: row.indexname, fields, unique: /CREATE UNIQUE INDEX/i.test(row.indexdef), ...(/\sWHERE\s+\(?"?enabled"?\)?\s*$/i.test(row.indexdef) ? { where: 'enabled' } : {}) }
       }),
     }
   }
@@ -119,7 +119,10 @@ export function createModuleSchemaMigrationService({ prisma }) {
     const counts = new Map()
     for (const query of preflightQueries(operations, decisions)) {
       const rows = await db.$queryRawUnsafe(query.sql)
-      counts.set(query.id, { ...(counts.get(query.id) ?? {}), [query.kind]: Number(rows?.[0]?.count ?? 0) })
+      const value = query.kind === 'duplicateSamples'
+        ? rows.map((row) => ({ values: Object.keys(row).filter((key) => key.startsWith('key_')).map((key) => row[key]), count: Number(row.count), ids: row.ids ?? [] }))
+        : Number(rows?.[0]?.count ?? 0)
+      counts.set(query.id, { ...(counts.get(query.id) ?? {}), [query.kind]: value })
     }
     return operations.map((operation) => classifyOperation(operation, counts.get(operation.id)))
   }
@@ -322,7 +325,7 @@ export function createModuleSchemaMigrationService({ prisma }) {
       const actualIndexes = new Map(actual.indexes.map((index) => [index.name, index]))
       const missingIndex = expected.indexes.find((index) => {
         const found = actualIndexes.get(index.name)
-        return !found || found.unique !== index.unique || JSON.stringify(found.fields) !== JSON.stringify(index.fields)
+        return !found || found.unique !== index.unique || JSON.stringify(found.fields) !== JSON.stringify(index.fields) || (found.where ?? null) !== (index.where ?? null)
       })
       if (missingIndex) throw new ModuleSchemaMigrationError('SCHEMA_VERIFICATION_FAILED', { details: { table: model.table, index: missingIndex.name } })
     }

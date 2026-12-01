@@ -1,5 +1,7 @@
 import { FIELD_TYPES, RESERVED_TABLE_PREFIXES } from './constants.js'
 import { ModuleEngineError } from './errors.js'
+import { validateUniques } from './constraints.js'
+import { analyzeFormulaFields } from './expressions.js'
 
 const FIELD_TYPE_SET = new Set(Object.values(FIELD_TYPES))
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/
@@ -8,6 +10,7 @@ const MODEL_DEFAULTS = {
   companyScoped: true,
   softDelete:    false,
   indexes:       [],
+  uniques:       [],
   foreignKeys:   [],
   checks:        [],
 }
@@ -56,6 +59,11 @@ export function validateModel(model) {
     const ids = model.fields.map((field) => field.id).filter(Boolean).map((id) => String(id).toLowerCase())
     if (new Set(ids).size !== ids.length) errors.push('fields[].id must be unique')
   }
+
+  if (Array.isArray(model.fields)) {
+    for (const error of analyzeFormulaFields(model.fields).errors) errors.push(`formula field "${error.field}": ${error.message}`)
+  }
+  errors.push(...validateUniques(model))
 
   if (model.indexes !== undefined && !Array.isArray(model.indexes)) {
     errors.push('indexes must be an array')
@@ -124,6 +132,7 @@ export function defineModel(model) {
     ...model,
     fields:  model.fields ?? [],
     indexes: model.indexes ?? [],
+    uniques: model.uniques ?? [],
     foreignKeys: model.foreignKeys ?? [],
     checks: model.checks ?? [],
   }
