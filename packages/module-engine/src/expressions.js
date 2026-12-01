@@ -289,18 +289,60 @@ export function compileExpressionSource(source, options) {
 }
 
 // ---- evaluation --------------------------------------------------------------
+// Decimal semantics (explicit, deterministic): numbers are exact fixed-point values with 8 decimal
+// places held in BigInt, never binary floating point. +, - are exact; * and / round half away from
+// zero to 8 places; ROUND(x, n) rounds half away from zero to n places (0 to 8); % keeps the sign of
+// the dividend. Division or modulo by zero and any result beyond +/-99,999,999,999 (overflow) are
+// null, and null propagates. Storing a result rounds half away from zero to the field scale (4).
+// JS numbers enter only as the shortest decimal text that identifies them (19.99 is 19.99), and a
+// numeric result leaves as the double nearest to its exact value (exact to 15 significant digits).
+const UNIT = 10n ** 8n
+const OVERFLOW = 10n ** 11n * UNIT
+const ZERO = 0n
 
-const norm = (n) => roundHalfAway(n, 8)
-export function roundHalfAway(x, digits = 0) {
-  if (typeof x !== 'number' || !Number.isFinite(x)) return null
-  if (Math.abs(x) >= 1e15) return x
-  const d = Math.max(0, Math.min(8, Math.trunc(digits)))
-  const sign = x < 0 ? -1 : 1
-  const scaled = Math.round(Number(`${Math.abs(x)}e${d}`))
-  return Object.is(sign * Number(`${scaled}e-${d}`), -0) ? 0 : sign * Number(`${scaled}e-${d}`)
+// number | decimal string -> fixed-point BigInt (rounded half away at 8 places), or null.
+export function toFixedDecimal(value) {
+  if (typeof value === 'bigint') return value
+  let text
+  if (typeof value === 'number') { if (!Number.isFinite(value)) return null; text = String(value) } else if (typeof value === 'string') text = value.trim(); else return null
+  const m = /^([+-]?)(\d*)\.?(\d*)(?:[eE]([+-]?\d+))?$/.exec(text)
+  if (!m || (m[2] === '' && m[3] === '')) return null
+  let digits = `${m[2]}${m[3]}`
+  let exponent = (m[4] ? Number(m[4]) : 0) - m[3].length + 8
+  if (exponent < -40 || exponent > 40) return null
+  let big = BigInt(digits || '0')
+  if (exponent >= 0) big *= 10n ** BigInt(exponent)
+  else { const div = 10n ** BigInt(-exponent); big = (big + div / 2n) / div }
+  return m[1] === '-' ? -big : big
 }
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-const cmp = (a, b, fn) => (a !== null && typeof a === typeof b && (typeof a === 'number' || typeof a === 'string') ? fn(a, b) : false)
+const bound = (b) => (b === null || b > OVERFLOW || b < -OVERFLOW ? null : b)
+function fxToString(b) {
+  const negative = b < ZERO
+  const abs = negative ? -b : b
+  const frac = String(abs % UNIT).padStart(8, '0').replace(/0+$/, '')
+  return `${negative ? '-' : ''}${abs / UNIT}${frac ? `.${frac}` : ''}`
+}
+export const fixedToNumber = (b) => Number(fxToString(b))
+function roundDiv(n, d) {
+  const negative = (n < ZERO) !== (d < ZERO)
+  const an = n < ZERO ? -n : n
+  const ad = d < ZERO ? -d : d
+  const q = (an * 2n + ad) / (ad * 2n)
+  return negative ? -q : q
+}
+const fxRound = (b, digits) => { const unit = 10n ** BigInt(8 - digits); return roundDiv(b, unit) * unit }
+const fxMul = (a, b) => bound(roundDiv(a * b, UNIT))
+const fxDiv = (a, b) => (b === ZERO ? null : bound(roundDiv(a * UNIT, b)))
+const fxFloor = (b) => { const r = b % UNIT; return b - (r < ZERO ? r + UNIT : r) }
+
+export function roundHalfAway(x, digits = 0) {
+  const fx = toFixedDecimal(x)
+  if (fx === null) return null
+  return fixedToNumber(fxRound(fx, Math.max(0, Math.min(8, Math.trunc(digits)))))
+}
+const fx = (n) => BigInt(n) * UNIT
+const num = (v) => (typeof v === 'bigint' ? v : null)
+const cmp = (a, b, fn) => (a !== null && typeof a === typeof b && ['bigint', 'string'].includes(typeof a) ? fn(a, b) : false)
 const MS_DAY = 86400000
 function dateMs(v) {
   if (typeof v !== 'string') return null
@@ -311,7 +353,7 @@ function dateMs(v) {
 }
 // Calendar dates are plain dates: UTC components, never the machine's time zone.
 const isoDate = (ms) => { const d = new Date(ms); return `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}` }
-const textOf = (v) => (v === null ? '' : typeof v === 'number' ? String(norm(v)) : String(v))
+const textOf = (v) => (v === null ? '' : typeof v === 'bigint' ? fxToString(v) : typeof v === 'number' ? fxToString(toFixedDecimal(v) ?? ZERO) : String(v))
 
 // Converts a stored value (Prisma Decimal, string, Date) to the plain value the evaluator expects.
 export function coerceValue(value, fieldType) {
@@ -329,12 +371,18 @@ export function evaluateExpression(tree, record = {}, { limits = EXPRESSION_LIMI
   const read = (name) => {
     if (!Object.hasOwn(record, name)) return null
     const value = record[name] ?? null
-    return fieldTypes?.has(name) ? coerceValue(value, fieldTypes.get(name)) : value
+    if (value === null) return null
+    const type = fieldTypes?.has(name) ? (FIELD_EXPRESSION_TYPE[fieldTypes.get(name)] ?? fieldTypes.get(name)) : null
+    // Stored decimals arrive as text or Decimal objects: parse them exactly, never through a double.
+    if (type === N) return toFixedDecimal(typeof value === 'number' ? value : String(value))
+    if (type) return coerceValue(value, fieldTypes.get(name))
+    return typeof value === 'number' ? toFixedDecimal(value) : value
   }
+  const literal = (v) => (typeof v === 'number' ? toFixedDecimal(v) : Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? toFixedDecimal(x) : x)) : v)
   const ev = (n) => {
     if (++steps > limits.maxSteps) throw new ExpressionError('EXPR_LIMIT', 'Evaluación excedió el límite.')
     if (Object.hasOwn(n, 'field')) return read(n.field)
-    if (Object.hasOwn(n, 'value')) return n.value
+    if (Object.hasOwn(n, 'value')) return literal(n.value)
     const a = n.args
     switch (n.op) {
       case 'and': return a.every((x) => ev(x) === true)
@@ -348,37 +396,38 @@ export function evaluateExpression(tree, record = {}, { limits = EXPRESSION_LIMI
       case 'lte': return cmp(ev(a[0]), ev(a[1]), (x, y) => x <= y)
       case 'in': { const list = ev(a[1]); return Array.isArray(list) && list.includes(ev(a[0])) }
       case 'empty': { const v = ev(a[0]); return v === null || v === '' || (Array.isArray(v) && v.length === 0) }
-      case 'len': { const v = ev(a[0]); return typeof v === 'string' || Array.isArray(v) ? v.length : 0 }
-      case 'add': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : norm(vs.reduce((x, y) => x + y, 0)) }
-      case 'sub': { const [x, y] = a.map(ev).map(num); return x === null || y === null ? null : norm(x - y) }
-      case 'mul': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : norm(vs.reduce((x, y) => x * y, 1)) }
-      case 'div': { const [x, y] = a.map(ev).map(num); return x === null || y === null || y === 0 ? null : norm(x / y) }
-      case 'mod': { const [x, y] = a.map(ev).map(num); return x === null || y === null || y === 0 ? null : norm(x % y) }
-      case 'neg': { const x = num(ev(a[0])); return x === null ? null : -x || 0 }
-      case 'abs': { const x = num(ev(a[0])); return x === null ? null : Math.abs(x) }
-      case 'floor': { const x = num(ev(a[0])); return x === null ? null : Math.floor(x) }
-      case 'ceil': { const x = num(ev(a[0])); return x === null ? null : Math.ceil(x) }
-      case 'round': { const x = num(ev(a[0])); const d = a[1] ? num(ev(a[1])) : 0; return x === null || d === null ? null : roundHalfAway(x, d) }
-      case 'min': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : Math.min(...vs) }
-      case 'max': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : Math.max(...vs) }
+      case 'len': { const v = ev(a[0]); return fx(typeof v === 'string' || Array.isArray(v) ? v.length : 0) }
+      case 'add': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : bound(vs.reduce((x, y) => x + y, ZERO)) }
+      case 'sub': { const [x, y] = a.map(ev).map(num); return x === null || y === null ? null : bound(x - y) }
+      case 'mul': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : vs.reduce((x, y) => (x === null ? null : fxMul(x, y)), UNIT) }
+      case 'div': { const [x, y] = a.map(ev).map(num); return x === null || y === null ? null : fxDiv(x, y) }
+      case 'mod': { const [x, y] = a.map(ev).map(num); return x === null || y === null || y === ZERO ? null : x % y }
+      case 'neg': { const x = num(ev(a[0])); return x === null ? null : -x }
+      case 'abs': { const x = num(ev(a[0])); return x === null ? null : (x < ZERO ? -x : x) }
+      case 'floor': { const x = num(ev(a[0])); return x === null ? null : fxFloor(x) }
+      case 'ceil': { const x = num(ev(a[0])); return x === null ? null : -fxFloor(-x) }
+      case 'round': { const x = num(ev(a[0])); const d = a[1] ? num(ev(a[1])) : ZERO; return x === null || d === null ? null : fxRound(x, Math.max(0, Math.min(8, Number(d / UNIT)))) }
+      case 'min': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : vs.reduce((x, y) => (y < x ? y : x)) }
+      case 'max': { const vs = a.map(ev).map(num); return vs.includes(null) ? null : vs.reduce((x, y) => (y > x ? y : x)) }
       case 'concat': return a.map(ev).map(textOf).join('').slice(0, limits.maxString)
       case 'upper': { const v = ev(a[0]); return typeof v === 'string' ? v.toUpperCase() : null }
       case 'lower': { const v = ev(a[0]); return typeof v === 'string' ? v.toLowerCase() : null }
       case 'trim': { const v = ev(a[0]); return typeof v === 'string' ? v.trim() : null }
       case 'contains': { const [x, y] = a.map(ev); return typeof x === 'string' && typeof y === 'string' ? x.toLowerCase().includes(y.toLowerCase()) : false }
       case 'text': return textOf(ev(a[0]))
-      case 'number': { const v = ev(a[0]); const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN; return Number.isFinite(x) ? x : null }
+      case 'number': { const v = ev(a[0]); return typeof v === 'bigint' ? v : typeof v === 'string' ? bound(toFixedDecimal(v)) : null }
       case 'if': return ev(a[0]) === true ? ev(a[1]) : ev(a[2])
       case 'coalesce': { for (const x of a) { const v = ev(x); if (v !== null && v !== undefined) return v } return null }
-      case 'days_between': { const x = dateMs(ev(a[0])), y = dateMs(ev(a[1])); return x === null || y === null ? null : Math.round((y - x) / MS_DAY) }
-      case 'add_days': { const x = dateMs(ev(a[0])), d = num(ev(a[1])); return x === null || d === null ? null : isoDate(x + Math.trunc(d) * MS_DAY) }
-      case 'year': { const x = dateMs(ev(a[0])); return x === null ? null : new Date(x).getUTCFullYear() }
-      case 'month': { const x = dateMs(ev(a[0])); return x === null ? null : new Date(x).getUTCMonth() + 1 }
-      case 'day': { const x = dateMs(ev(a[0])); return x === null ? null : new Date(x).getUTCDate() }
+      case 'days_between': { const x = dateMs(ev(a[0])), y = dateMs(ev(a[1])); return x === null || y === null ? null : fx(Math.round((y - x) / MS_DAY)) }
+      case 'add_days': { const x = dateMs(ev(a[0])), d = num(ev(a[1])); return x === null || d === null ? null : isoDate(x + Number(d / UNIT) * MS_DAY) }
+      case 'year': { const x = dateMs(ev(a[0])); return x === null ? null : fx(new Date(x).getUTCFullYear()) }
+      case 'month': { const x = dateMs(ev(a[0])); return x === null ? null : fx(new Date(x).getUTCMonth() + 1) }
+      case 'day': { const x = dateMs(ev(a[0])); return x === null ? null : fx(new Date(x).getUTCDate()) }
       default: throw new ExpressionError('EXPR_INVALID_NODE', 'Operación no permitida.')
     }
   }
-  return ev(tree)
+  const out = ev(tree)
+  return typeof out === 'bigint' ? fixedToNumber(out) : out
 }
 
 // Normalizes an evaluated value to what the stored column holds.

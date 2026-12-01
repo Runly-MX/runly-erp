@@ -41,7 +41,7 @@ Semántica, igual en el servidor y en la vista previa del Constructor:
 
 - Determinista: no hay `NOW()` ni `TODAY()` (el valor guardado no caducaría solo) ni azar.
 - Un `null` en una operación aritmética da `null`. Dividir o módulo entre cero da `null`.
-- Los resultados aritméticos se normalizan a 8 decimales (`0.1 + 0.2` es `0.3`) y al guardar se redondean a 4 decimales, mitad hacia arriba.
+- Aritmética decimal exacta (punto fijo de 8 decimales, no punto flotante): `+` y `-` son exactos; `*` y `/` redondean a 8 decimales, mitad lejos de cero; `ROUND(x, n)` redondea a `n` (0 a 8) con la misma regla; `%` conserva el signo del dividendo. Dividir o módulo entre cero, o un resultado fuera de ±99 999 999 999, da `null` (desbordamiento). Al guardar se redondea a 4 decimales (`NUMERIC(18,4)`), mitad lejos de cero. Los decimales guardados se leen como texto exacto, nunca como `double`. Usa `decimal` para importes y `number` solo para enteros.
 - Comparar valores de distinto tipo es falso; `null == null` es verdadero. `AND`, `OR` y `NOT` solo consideran verdadero un booleano verdadero.
 - Límites: 1 000 caracteres, 200 nodos, 32 niveles, 1 000 pasos de evaluación, textos de 500 caracteres. Sin `eval`, sin funciones propias y sin acceso a nada más que los campos del registro.
 - Los errores son estructurados: `EXPR_SYNTAX`, `EXPR_UNKNOWN_FUNCTION`, `EXPR_UNKNOWN_FIELD`, `EXPR_ARITY`, `EXPR_TYPE`, `EXPR_LIMIT`, `EXPR_CYCLE`, `EXPR_RESULT_TYPE`, `EXPR_RESULT_MISMATCH`, con la posición en el texto cuando se conoce.
