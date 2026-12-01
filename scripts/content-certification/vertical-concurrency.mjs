@@ -18,7 +18,7 @@ const settings = Object.fromEntries((await readFile(env.CI_CONTENT_ENV_FILE, 'ut
 const lab = await connect(env), kong = env.CI_CONTENT_KONG_URL, api = env.CI_CONTENT_API_URL;
 const company = await psql("SELECT id FROM company WHERE slug='laboratorio-de-archivos'"), tag = randomBytes(3).toString('hex');
 const password = `Cc-${randomBytes(9).toString('base64url')}`, created = { users: [] };
-const mark = () => `CC${Math.floor(1000 + Math.random() * 8999)}${tag.toUpperCase().replace(/[^A-Z]/g, 'X').slice(0, 2)}`;
+const mark = () => `TZ${[0, 0, 0, 0].map(() => 2 + Math.floor(Math.random() * 8)).join('')}KX`;
 const W = lab.names.worker, denied = r => r.status >= 400 && r.status < 500;
 
 const authAdmin = (route, body, method = 'POST') => fetch(`${kong}/auth/v1/admin/${route}`, { method, headers: { apikey: settings.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${settings.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });

@@ -62,7 +62,7 @@ try {
     INSERT INTO file_asset(bucket,object_key,original_name,mime_type,size_bytes,checksum,entity_id,entity_type,module_key,uploaded_by_id,updated_at)
       SELECT 'files','rehearsal/'||g||'.png','scan-'||g||'.png','image/png',1000+g,md5(g::text),'${company}','AtlasFile','runly.files','${owner}',now() FROM generate_series(1,20) g;
     INSERT INTO file_asset(id,bucket,object_key,original_name,mime_type,size_bytes,checksum,access_scope,entity_id,entity_type,module_key,uploaded_by_id,updated_at)
-      VALUES ('${restricted}','files','rehearsal/private.pdf','private.pdf','application/pdf',2048,md5('private'),'RESTRICTED','${company}','AtlasFile','runly.files','${owner}',now());
+      VALUES ('${restricted}','runly-files','rehearsal/private.pdf','private.pdf','application/pdf',2048,md5('private'),'RESTRICTED','${company}','AtlasFile','runly.files','${owner}',now());
     INSERT INTO file_asset_share(file_id,user_id,role,status,invited_by_id,updated_at) VALUES ('${restricted}','${member}','VIEWER','ACCEPTED','${owner}',now());`);
   const [hashBefore, columnsBefore, aclBefore, triggersBefore] = [await dataHash(), await schemaFacts(), await aclFacts(), await triggers()];
   check('2. test data and permissions seeded (21 files, 1 restricted with one accepted share, 2 memberships)', Number(await psql('SELECT count(*) FROM file_asset')) === 21 && Number(await psql('SELECT count(*) FROM file_asset_share')) === 1);
@@ -81,7 +81,7 @@ try {
   check('3. the only triggers added to existing tables belong to Content Intelligence', newTriggers.length > 0 && newTriggers.every(t => t.startsWith('content_')), newTriggers.join(','));
 
   // 4. OCR stays OFF after the upgrade and the queue is empty
-  check('4. no policy, no worker, no job after the upgrade (OCR is OFF)', (await psql('SELECT (SELECT count(*) FROM runly_content.policy)||(SELECT count(*) FROM runly_content.worker)||(SELECT count(*) FROM runly_content.job)')) === '000');
+  check('4. no policy, no worker, no job after the upgrade (OCR is OFF)', (await psql('SELECT (SELECT count(*) FROM runly_content.policy)::text||(SELECT count(*) FROM runly_content.worker)::text||(SELECT count(*) FROM runly_content.job)::text')) === '000');
   await psql(`INSERT INTO file_asset(bucket,object_key,original_name,mime_type,size_bytes,checksum,entity_id,entity_type,module_key,uploaded_by_id,updated_at) VALUES ('files','rehearsal/after-upgrade.png','after.png','image/png',1234,md5('after'),'${company}','AtlasFile','runly.files','${owner}',now())`);
   check('4. a file uploaded after the upgrade creates no job', (await psql('SELECT count(*) FROM runly_content.job')) === '0');
 

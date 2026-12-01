@@ -1,0 +1,89 @@
+{
+  "at": "2026-12-01T19:52:40.211Z",
+  "tmpfsA": 3145728,
+  "tmpfsB": 110100480,
+  "passed": 16,
+  "total": 16,
+  "checks": [
+    {
+      "name": "A1. temp below the floor: the worker reports itself paused for disk and claims nothing",
+      "ok": true,
+      "detail": "governor=paused free=3145728 state=pending"
+    },
+    {
+      "name": "A2. the file waits (pending), original untouched, temp empty",
+      "ok": true,
+      "detail": "state=pending"
+    },
+    {
+      "name": "A3. valid work is conserved: with normal temp space the waiting file completes",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "B0. temp space was exhausted while the job was processing (less than 8 MB left in the worker tmpfs)",
+      "ok": true,
+      "detail": "229335040 bytes (218.7MB) copied, 0.501574 seconds, 436.0MB/s | 0"
+    },
+    {
+      "name": "B1. the failed attempt is recorded with a controlled error code and the job leaves processing",
+      "ok": true,
+      "detail": "pending:1:PARSER"
+    },
+    {
+      "name": "B5. while temp is full the governor keeps the worker paused (no new claims, no crash loop)",
+      "ok": true,
+      "detail": "governor=paused free=39100416"
+    },
+    {
+      "name": "B2. once space is available the job finishes in a terminal state, retries bounded (<= 3 attempts)",
+      "ok": true,
+      "detail": "empty attempts=2"
+    },
+    {
+      "name": "B2. the result is never complete text for an image that has none",
+      "ok": true,
+      "detail": "empty"
+    },
+    {
+      "name": "B3. the original is byte-for-byte untouched (checksum, size, key)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B5. the worker kept running and was not OOM-killed",
+      "ok": true,
+      "detail": "true restarts=0 oom=false"
+    },
+    {
+      "name": "B4. no temporary files are left once the worker is idle and the governor is ready",
+      "ok": true,
+      "detail": "entries=1 governor=ready"
+    },
+    {
+      "name": "B6. temp space was exhausted while the searchable copy was being generated",
+      "ok": true,
+      "detail": "268226560 bytes (255.8MB) copied, 0.190537 seconds, 1.3GB/s | 0"
+    },
+    {
+      "name": "B6. the copy ends in a terminal state; a copy that is not done has no Storage object",
+      "ok": true,
+      "detail": "failed objects=0 PARSER:failed"
+    },
+    {
+      "name": "B6. a derivative marked done always has exactly one complete object",
+      "ok": true,
+      "detail": "objects=0"
+    },
+    {
+      "name": "B7. a valid small job completes after the exhaustion (the worker is not poisoned)",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "B8. no job is left stuck in processing",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

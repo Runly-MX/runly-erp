@@ -1,0 +1,78 @@
+{
+  "at": "2026-12-01T20:15:16.195Z",
+  "ui": "http://localhost:5188",
+  "passed": 14,
+  "total": 14,
+  "checks": [
+    {
+      "name": "setup: one user in two companies; text recognized for A, A2 and B",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1. the content response of company A is in flight (held by the test)",
+      "ok": true,
+      "detail": "held=1"
+    },
+    {
+      "name": "S1. after the switch and the late response, nothing from company A is on screen (text, marker, file name)",
+      "ok": true,
+      "detail": "url=/app/m/runly.files/files"
+    },
+    {
+      "name": "S1. the active context is company B",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1. no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2. after sign-out and the late response the login screen shows no recognized text or file name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2. no session token is left in the browser storage",
+      "ok": true,
+      "detail": "tokens=0"
+    },
+    {
+      "name": "S2. no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S3. the viewer shows the second file and its text",
+      "ok": true,
+      "detail": "marker2=true"
+    },
+    {
+      "name": "S3. the late response of the first file does not replace it",
+      "ok": true,
+      "detail": "marker1=false"
+    },
+    {
+      "name": "S3. no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S4. before the revocation the recognized text is visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S4. access revoked while the viewer is open: the text disappears at the next revalidation (<= 45 s)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S4. the browser holds no cached copy of the text outside the page (service worker / storage)",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

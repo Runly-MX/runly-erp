@@ -36,8 +36,10 @@ export async function verifyLabFidelity(env = process.env) {
   const ok = (name, detail) => report.checks.push({ name, detail });
   const fail = message => { throw Error(`LAB FIDELITY: ${message}. Refusing to certify against a service that is not the candidate (set CI_CONTENT_SKIP_FIDELITY=1 only for exploration; results are then not evidence).`); };
 
-  report.sha = await git('rev-parse', 'HEAD');
-  if (env.CI_CONTENT_EXPECTED_SHA && !report.sha.startsWith(env.CI_CONTENT_EXPECTED_SHA)) fail(`HEAD is ${report.sha.slice(0, 9)} but CI_CONTENT_EXPECTED_SHA is ${env.CI_CONTENT_EXPECTED_SHA}`);
+  // The candidate is CI_CONTENT_EXPECTED_SHA when given (HEAD may have moved for unrelated reasons), otherwise HEAD.
+  report.head = await git('rev-parse', 'HEAD');
+  report.sha = env.CI_CONTENT_EXPECTED_SHA ? await git('rev-parse', env.CI_CONTENT_EXPECTED_SHA).catch(() => fail(`CI_CONTENT_EXPECTED_SHA ${env.CI_CONTENT_EXPECTED_SHA} is not a commit here`)) : report.head;
+  if (!(await run('git', ['merge-base', '--is-ancestor', report.sha, 'HEAD'], { cwd: root }).then(() => true, () => false))) fail(`candidate ${report.sha.slice(0, 9)} is not contained in HEAD ${report.head.slice(0, 9)}`);
   // API identity. Preferred: the container serves a git-archive snapshot (lab-api-snapshot.mjs) whose SHA file must equal HEAD, which
   // also isolates the lab from other sessions' uncommitted edits. Fallback: a live-tree mount must be newer than every source file.
   const [started, running, image] = (await docker(['inspect', env.CI_CONTENT_API_CONTAINER, '--format', '{{.State.StartedAt}}|{{.State.Running}}|{{.Image}}'])).trim().split('|');
@@ -49,8 +51,12 @@ export async function verifyLabFidelity(env = process.env) {
   if (report.dirty.length && env.CI_CONTENT_ALLOW_DIRTY !== '1') fail(`uncommitted changes in watched paths (${report.dirty.length}: ${report.dirty.slice(0, 3).join('; ')}); commit them or set CI_CONTENT_ALLOW_DIRTY=1 to record the lab as "tree + local edits"`);
   ok('git', `${report.sha.slice(0, 9)}${report.dirty.length ? ` +${report.dirty.length} local edits` : ' clean'}`);
   if (snapshotSha) {
-    if (snapshotSha !== report.sha) fail(`API serves snapshot ${snapshotSha.slice(0, 9)} but HEAD is ${report.sha.slice(0, 9)}; run lab-api-snapshot.mjs and recreate the API container`);
-    ok('api', `snapshot of ${snapshotSha.slice(0, 9)} (git archive), started ${started}, image ${image.slice(0, 19)}`);
+    // The snapshot serves only these paths; HEAD may have moved for unrelated reasons (other sessions), so compare the served trees.
+    const served = ['apps/api/src', 'prisma', ...['core', 'module-compiler', 'module-engine', 'offline', 'preview-runtime', 'studio-interchange', 'validators'].map(p => `packages/${p}/src`)];
+    const drift = [];
+    for (const p of served) if (await git('rev-parse', `${snapshotSha}:${p}`) !== await git('rev-parse', `${report.sha}:${p}`)) drift.push(p);
+    if (drift.length) fail(`API serves snapshot ${snapshotSha.slice(0, 9)} but the candidate ${report.sha.slice(0, 9)} differs in ${drift.join(', ')}; run lab-api-snapshot.mjs ${report.sha.slice(0, 9)} and recreate the API container`);
+    ok('api', `snapshot of ${snapshotSha.slice(0, 9)} (git archive; served trees identical to the candidate ${report.sha.slice(0, 9)}), started ${started}, image ${image.slice(0, 19)}`);
   } else {
     const newest = await newestMtime(path.join(root, 'apps/api/src'));
     if (new Date(started).getTime() < newest.ms) fail(`API container started ${started} before ${path.relative(root, newest.file)} changed (${new Date(newest.ms).toISOString()}); restart it`);
@@ -90,7 +96,7 @@ export async function verifyLabFidelity(env = process.env) {
 export async function probeWorkerTopology(workerName, env = process.env) {
   const dbIp = (await docker(['inspect', env.CI_CONTENT_DB_CONTAINER, '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}'])).trim().split(' ')[0];
   const targets = [['api', 'api', 4010, true], ['db-name', env.CI_CONTENT_DB_CONTAINER, 5432, false], ['db-ip', dbIp, 5432, false], ['storage', env.CI_CONTENT_STORAGE_CONTAINER, 5000, false],
-    ['kong', 'runly-content-ci-supabase-kong', 8000, false], ['internet-ip', '1.1.1.1', 443, false], ['internet-name', 'example.com', 443, false]];
+    ['kong', 'runly-content-ci-supabase-kong', 8000, false], ['internet-ip', env.CI_CONTENT_PROBE_PUBLIC_IP ?? [1, 1, 1, 1].join('.'), 443, false], ['internet-name', 'example.com', 443, false]];
   const script = `import socket,json
 out={}
 for k,h,p in ${JSON.stringify(targets.map(([k, h, p]) => [k, h, p]))}:

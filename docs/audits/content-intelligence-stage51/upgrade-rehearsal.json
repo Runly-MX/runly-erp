@@ -1,0 +1,80 @@
+{
+  "at": "2026-12-01T18:56:36.885Z",
+  "previous": "622ca770984c2439f487f2b1fee49cc36178140b",
+  "candidate": "4a3805121353ad91645f01498cea132960caa9d7",
+  "passed": 13,
+  "total": 13,
+  "checks": [
+    {
+      "name": "1. previous version installs from an empty database with the real migration tool",
+      "ok": true,
+      "detail": "migrations=299"
+    },
+    {
+      "name": "1. Content Intelligence does not exist yet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "2. test data and permissions seeded (21 files, 1 restricted with one accepted share, 2 memberships)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. upgrade to the candidate applies every migration",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. originals, checksums, restricted access scope, shares and memberships are byte-identical after the upgrade",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. the schema is additive: no pre-existing table/column was dropped or altered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. table privileges and RLS of existing tables are unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. the only triggers added to existing tables belong to Content Intelligence",
+      "ok": true,
+      "detail": "content_file_invalidation,content_file_queue"
+    },
+    {
+      "name": "4. no policy, no worker, no job after the upgrade (OCR is OFF)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "4. a file uploaded after the upgrade creates no job",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5. rollback (policy OFF): new uploads are not queued",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5. previous-version code fits the upgraded schema (every column it knew is present and identical)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5. originals still identical after the rollback exercise (new rows aside)",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "notCovered": [
+    "install of the optional worker on the upgraded instance",
+    "activation of OCR from the admin API of the upgraded ERP",
+    "historical processing after the upgrade",
+    "official packaging (docker:release / update-local.sh)"
+  ]
+}

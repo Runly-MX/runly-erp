@@ -1,5 +1,5 @@
 {
- "at": "2026-11-28T05:11:47.400Z",
+ "at": "2026-12-01T18:40:36.794Z",
  "notes": [
   "signed URL issued before replacement still answers 200 after 12s (TTL 60s; a signed URL is a bearer capability and is not revoked by file replacement)",
   "after sign-out the access token answers 200 (before 200); a JWT stays valid until it expires unless the API checks the session"

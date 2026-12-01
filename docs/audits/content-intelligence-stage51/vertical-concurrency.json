@@ -1,0 +1,112 @@
+{
+  "at": "2026-12-01T18:59:40.232Z",
+  "passed": 21,
+  "total": 21,
+  "checks": [
+    {
+      "name": "setup: worker on the product topology answers and a reader identity signs in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C1. revoked while OCR is frozen mid-job: the reader is refused (result and search)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C1. extraction authorized by the company policy still completes",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "C1. the revoked user still sees nothing after completion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C1. an authorized admin finds it by content",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C1. permission restored: access returns at once (no stale cache)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C2. the file is replaced while the old version is being recognized",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "C2. the current result is the NEW version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C2. the old version text never overwrites it (not in result, not searchable)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C2. stored pages belong to the current revision only",
+      "ok": true,
+      "detail": "pages revisions=2 file revision=2"
+    },
+    {
+      "name": "C3. scanned PDF recognized",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C3. disabled mid-generation: no derivative row remains available",
+      "ok": true,
+      "detail": "rows=1"
+    },
+    {
+      "name": "C3. the link is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C3. original untouched and recoverable (restore returns the file)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C3. Storage objects of this file match the live derivative rows exactly (none orphaned)",
+      "ok": true,
+      "detail": "objects=0 rowsWithObject=0 orphans=0"
+    },
+    {
+      "name": "C4. a derivative exists in Storage",
+      "ok": true,
+      "detail": "objects=1"
+    },
+    {
+      "name": "C4. Storage down during deletion: row gone, the object is recorded for a later retry",
+      "ok": true,
+      "detail": "rows=0 orphans=2"
+    },
+    {
+      "name": "C4. an original is never touched by derivative cleanup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C4. Storage back: pending deletions complete without manual action",
+      "ok": true,
+      "detail": "orphans=0 objects=0"
+    },
+    {
+      "name": "C4. no derivative is served for the purged file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "summary: no job is left in an inconsistent state",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

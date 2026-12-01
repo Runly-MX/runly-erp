@@ -151,3 +151,20 @@ No se probó: cambio de empresa con una solicitud en vuelo (cubierto solo por el
 | Derivados incompletos presentados como correctos | No observado (`state='done'` solo tras confirmar subida) |
 
 Estado de seguridad propuesto: **Pendiente de certificación** (laboratorio superado; HEIC sin certificar; sin host dedicado, sin pruebas de carga, sin RLS directo en PostgREST con tokens de usuario).
+
+## 3 bis. Vista previa HEIC de Storage (imgproxy): cadena independiente del worker (etapa 5.1)
+
+Evidencia recogida el 2026-12-01 en el laboratorio aislado (contenedor y muestras desechables; sin acceso a Internet ni a datos reales).
+
+| Pregunta | Resultado |
+|---|---|
+| Motor | `darthsim/imgproxy` v3.8.0 (imagen creada el 2022-10-07), servicio `supabase-imgproxy` del compose del instalador; Storage lo invoca con `ENABLE_IMAGE_TRANSFORMATION=true` |
+| Bibliotecas nativas (compiladas en `/usr/local/lib`) | libvips 8.13.2, libheif 1.13.0, libde265 1.0.8, libwebp 1.2.4, libtiff 4.4.0, libpng 1.6.37, libjpeg 2.1.4, librsvg 2.55.1, glib 2.74.0; Debian 11 |
+| ¿Son las mismas que las del worker OCR? | **No.** El worker usa Pillow 13.0.0 + pillow-heif 1.9.0 sobre Alpine; imgproxy es Go + libvips propia. Cadenas, versiones y aislamiento independientes |
+| Vulnerabilidades conocidas | Docker Scout: 20 paquetes con 159 vulnerabilidades, casi todas en módulos Go (stdlib 1.19.2 con 8 críticas, `x/net`, `x/image`, `grpc`); SARIF en `docs/audits/content-intelligence-stage51/imgproxy-v3.8.0.sarif`. Scout **no ve** las bibliotecas nativas compiladas (libheif, libde265, libwebp), cuyas versiones antiguas tienen avisos públicos (p. ej. libwebp anterior a 1.3.2 y el aviso de desbordamiento de pila del descodificador WebP de 2023; avisos de libde265/libheif anteriores a 1.0.9 y 1.15): requieren un escaneo con una herramienta que lea binarios |
+| Límites de procesamiento | `IMGPROXY_MAX_SRC_RESOLUTION=60` (megapíxeles), memoria del contenedor de laboratorio 128 MiB; sin límite de tiempo ni de concurrencia configurado en el compose. Usuario 999, no solo lectura, sin `cap_drop` |
+| Aislamiento | Red del compose; no se publica al host; lee el volumen de Storage en solo lectura. No hay aislamiento adicional por formato |
+| ¿Se puede deshabilitar solo HEIC? | **No.** Se enumeraron las variables `IMGPROXY_*` del binario v3.8.0 y de la 4.0.26: ninguna permite restringir formatos de origen. `VIPS_BLOCK_UNTRUSTED=1` no bloqueó HEIC ni AVIF en libvips 8.13.2 (prueba real: HTTP 200 con y sin la variable). El formato se detecta por contenido: un HEIC con extensión `.jpg` también se decodifica |
+| Mecanismo compatible para cerrar la ruta | `SUPABASE_IMAGE_TRANSFORMS=off` (ya soportado por la API: firma el original y no pide transformaciones). Es todo o nada. La alternativa de fondo es actualizar imgproxy; se verificó con muestras reales que 4.0.26 es compatible en URL y formatos, pero no de extremo a extremo con Storage |
+
+Decisión: **la ruta de vista previa HEIC no es una cadena evaluada y es independiente de Content Intelligence.** Mantener el HEIC de Content Intelligence apagado no la cierra. Se registra como bloqueante compartido de plataforma (P-1 en `docs/PLATFORM_FINDINGS_FROM_CONTENT_INTELLIGENCE.md`) para instancias con subidas no confiables. No se modificó el compose ni se desplegó nada. Los archivos HEIC originales se conservan y siguen descargables según permisos (nada de esta ronda toca el original).

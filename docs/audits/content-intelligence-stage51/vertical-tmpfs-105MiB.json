@@ -1,0 +1,99 @@
+{
+  "at": "2026-12-01T19:36:06.741Z",
+  "tmpfsA": 3145728,
+  "tmpfsB": 110100480,
+  "passed": 18,
+  "total": 18,
+  "checks": [
+    {
+      "name": "A1. temp below the floor: the worker reports itself paused for disk and claims nothing",
+      "ok": true,
+      "detail": "governor=paused free=3145728 state=pending"
+    },
+    {
+      "name": "A2. the file waits (pending), original untouched, temp empty",
+      "ok": true,
+      "detail": "state=pending"
+    },
+    {
+      "name": "A3. valid work is conserved: with normal temp space the waiting file completes",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "B0. worker restarted on the product topology with a ~105 MiB tmpfs and is admitting work",
+      "ok": true,
+      "detail": "{\"/tmp\":\"size=110100480,mode=1777,noexec,nosuid,nodev\"}"
+    },
+    {
+      "name": "B1/image. exhaustion ends in a terminal state (no hang, no crash loop)",
+      "ok": true,
+      "detail": "empty/"
+    },
+    {
+      "name": "B1/image. text is never presented as complete when temp space ran out",
+      "ok": true,
+      "detail": "empty"
+    },
+    {
+      "name": "B2/image. retries are bounded",
+      "ok": true,
+      "detail": "attempts=1"
+    },
+    {
+      "name": "B3/image. the original is byte-for-byte untouched (checksum, size, key)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B4/image. temporary files are removed",
+      "ok": true,
+      "detail": "entries=0 usedKB=0"
+    },
+    {
+      "name": "B5/image. the worker is still running and was not OOM-killed",
+      "ok": true,
+      "detail": "true restarts=0 oom=false"
+    },
+    {
+      "name": "B1/pdf. exhaustion ends in a terminal state (no hang, no crash loop)",
+      "ok": true,
+      "detail": "empty/"
+    },
+    {
+      "name": "B1/pdf. text is never presented as complete when temp space ran out",
+      "ok": true,
+      "detail": "empty"
+    },
+    {
+      "name": "B2/pdf. retries are bounded",
+      "ok": true,
+      "detail": "attempts=1"
+    },
+    {
+      "name": "B3/pdf. the original is byte-for-byte untouched (checksum, size, key)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B4/pdf. temporary files are removed",
+      "ok": true,
+      "detail": "entries=0 usedKB=0"
+    },
+    {
+      "name": "B5/pdf. the worker is still running and was not OOM-killed",
+      "ok": true,
+      "detail": "true restarts=0 oom=false"
+    },
+    {
+      "name": "B7. a valid small job completes after the exhaustion (the worker is not poisoned)",
+      "ok": true,
+      "detail": "done"
+    },
+    {
+      "name": "B8. no job is left stuck in processing",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

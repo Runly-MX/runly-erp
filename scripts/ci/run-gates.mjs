@@ -45,6 +45,7 @@ const CONTRACT_TESTS = [
   'scripts/tests/shared-consumer-registry.test.mjs',
   'infra/installer/__tests__/installer-release.test.js',
   'infra/installer/lib/trusted-proxies.test.mjs',
+  'apps/desktop/src/modules/runly.files/hooks/fileContentQuery.test.js',
 ]
 
 const FAST = [
