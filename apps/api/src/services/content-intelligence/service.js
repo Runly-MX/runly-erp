@@ -338,9 +338,10 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     await prisma.$executeRaw`INSERT INTO runly_content.worker(id,capabilities) VALUES (${workerId},${JSON.stringify(capabilities)}::jsonb)
       ON CONFLICT(id) DO UPDATE SET capabilities=EXCLUDED.capabilities,heartbeat_at=now()`;
   }
-  let drainDue = true; // Storage deletions never run inside the claim transaction (it holds the queue lock)
+  let drainDue = true, drainNotBefore = 0; // Storage deletions never run inside the claim transaction (it holds the queue lock)
   async function claim(workerId) {
-    if (drainDue) { drainDue = false; drainDerivativeObjects(prisma).catch(() => { drainDue = true; }); }
+    // A drain that could not finish (Storage down or not routable yet) is retried every 30 s, not only at the next 5-minute maintenance.
+    if (drainDue && Date.now() >= drainNotBefore) { drainDue = false; drainDerivativeObjects(prisma).then(complete => { if (!complete) { drainDue = true; drainNotBefore = Date.now() + 30000; } }).catch(() => { drainDue = true; drainNotBefore = Date.now() + 30000; }); }
     if ((await pressure.observe()).paused) return null;
     return prisma.$transaction(async db => {
       await db.$queryRaw`SELECT pg_advisory_xact_lock(71620381)::text`;
@@ -590,15 +591,16 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   async function drainDerivativeObjects(db) {
     for (let round = 0; round < 20; round++) {
       const rows = await db.$queryRaw`SELECT id,bucket,storage_key FROM runly_content.derivative_orphan ORDER BY created_at LIMIT 100`;
-      if (!rows.length) return;
+      if (!rows.length) return true;
       const done = [];
       for (const row of rows) {
         const { error } = await supabaseAdmin.storage.from(row.bucket).remove([row.storage_key]);
         if (!error) done.push(row.id);
       }
       if (done.length) await db.$executeRaw`DELETE FROM runly_content.derivative_orphan WHERE id=ANY(${done}::uuid[])`;
-      if (done.length < rows.length) return; // Storage unavailable: keep the rest for the next maintenance pass
+      if (done.length < rows.length) return false; // Storage unavailable: keep the rest; claim() retries after a short backoff
     }
+    return false; // more than 20 rounds of work: come back soon
   }
   // A derivative belongs to one file revision: replaced, disabled or deleted originals leave nothing servable behind.
   async function cleanStaleDerivatives(db) {

@@ -22,11 +22,12 @@ const configure=async profile=>Promise.all(scopes.map((scope,i)=>request(`/conte
 const workers=Array.from({length:4},(_,i)=>`runly-content-historical-${i+1}`);
 const prefix=`bulk-stage2-${Date.now()}`;
 const fixtures=JSON.parse(await docker(['run','--rm','--network','none','--mount',`type=bind,source=${path.resolve('apps/content-worker')},target=/tests,readonly`,'--workdir','/tests',image,'python','generate_test_files.py']));
-const record={prefix,originals:1000,synthetic:true,workerCount:4,workerCpu:.5,workerMemoryMiB:1024,quality:'balanced',maximumQueue:0,samples:[],restart:false,pauseResume:false};
+const ORIGINALS=Number(process.env.HISTORIC_FILES??1000);
+const record={prefix,originals:ORIGINALS,synthetic:true,workerCount:4,workerCpu:.5,workerMemoryMiB:1024,quality:'balanced',maximumQueue:0,samples:[],restart:false,pauseResume:false};
 try {
  await configure('OFF');
  const uploadAt=Date.now();
- for(let n=0;n<1000;n++) {
+ for(let n=0;n<ORIGINALS;n++) {
   const [name,mime,base64]=fixtures[n%fixtures.length],form=new FormData();
   form.set('file',new Blob([Buffer.from(base64,'base64')],{type:mime}),`${prefix}-${n}-${name}`);
   form.set('moduleKey','runly.files');form.set('entityType','AtlasFile');form.set('shareWithCompany','false');

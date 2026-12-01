@@ -38,16 +38,25 @@ export async function verifyLabFidelity(env = process.env) {
 
   report.sha = await git('rev-parse', 'HEAD');
   if (env.CI_CONTENT_EXPECTED_SHA && !report.sha.startsWith(env.CI_CONTENT_EXPECTED_SHA)) fail(`HEAD is ${report.sha.slice(0, 9)} but CI_CONTENT_EXPECTED_SHA is ${env.CI_CONTENT_EXPECTED_SHA}`);
-  report.dirty = (await git('status', '--porcelain', '--', ...WATCHED)).split('\n').filter(Boolean);
-  if (report.dirty.length && env.CI_CONTENT_ALLOW_DIRTY !== '1') fail(`uncommitted changes in watched paths (${report.dirty.length}: ${report.dirty.slice(0, 3).join('; ')}); commit them or set CI_CONTENT_ALLOW_DIRTY=1 to record the lab as "tree + local edits"`);
-  ok('git', `${report.sha.slice(0, 9)}${report.dirty.length ? ` +${report.dirty.length} local edits` : ' clean'}`);
-
-  // API identity: the container must have started after the newest source it serves, and answer the contract the worker speaks.
+  // API identity. Preferred: the container serves a git-archive snapshot (lab-api-snapshot.mjs) whose SHA file must equal HEAD, which
+  // also isolates the lab from other sessions' uncommitted edits. Fallback: a live-tree mount must be newer than every source file.
   const [started, running, image] = (await docker(['inspect', env.CI_CONTENT_API_CONTAINER, '--format', '{{.State.StartedAt}}|{{.State.Running}}|{{.Image}}'])).trim().split('|');
   if (running !== 'true') fail(`API container ${env.CI_CONTENT_API_CONTAINER} is not running`);
-  const newest = await newestMtime(path.join(root, 'apps/api/src'));
-  if (new Date(started).getTime() < newest.ms) fail(`API container started ${started} before ${path.relative(root, newest.file)} changed (${new Date(newest.ms).toISOString()}); restart it`);
-  report.apiImage = image; ok('api', `started ${started}, image ${image.slice(0, 19)}, newer than every file in apps/api/src`);
+  const source = (await docker(['inspect', env.CI_CONTENT_API_CONTAINER, '--format', '{{range .Mounts}}{{if eq .Destination "/app/apps/api/src"}}{{.Source}}{{end}}{{end}}'])).trim();
+  const snapshotSha = await readFile(path.join(source, '..', '..', '..', 'SHA'), 'utf8').then(t => t.trim(), () => null);
+  const watched = snapshotSha ? WATCHED.filter(p => p !== 'apps/api/src') : WATCHED;
+  report.dirty = (await git('status', '--porcelain', '--', ...watched)).split(String.fromCharCode(10)).filter(Boolean);
+  if (report.dirty.length && env.CI_CONTENT_ALLOW_DIRTY !== '1') fail(`uncommitted changes in watched paths (${report.dirty.length}: ${report.dirty.slice(0, 3).join('; ')}); commit them or set CI_CONTENT_ALLOW_DIRTY=1 to record the lab as "tree + local edits"`);
+  ok('git', `${report.sha.slice(0, 9)}${report.dirty.length ? ` +${report.dirty.length} local edits` : ' clean'}`);
+  if (snapshotSha) {
+    if (snapshotSha !== report.sha) fail(`API serves snapshot ${snapshotSha.slice(0, 9)} but HEAD is ${report.sha.slice(0, 9)}; run lab-api-snapshot.mjs and recreate the API container`);
+    ok('api', `snapshot of ${snapshotSha.slice(0, 9)} (git archive), started ${started}, image ${image.slice(0, 19)}`);
+  } else {
+    const newest = await newestMtime(path.join(root, 'apps/api/src'));
+    if (new Date(started).getTime() < newest.ms) fail(`API container started ${started} before ${path.relative(root, newest.file)} changed (${new Date(newest.ms).toISOString()}); restart it`);
+    ok('api', `live tree, started ${started}, newer than every file in apps/api/src`);
+  }
+  report.apiImage = image;
 
   // Worker image: the files baked into the image must be byte-identical to the tree.
   const wantedWorker = sha(await readFile(path.join(root, 'apps/content-worker/worker.py')));
