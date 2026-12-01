@@ -6,6 +6,7 @@
 // §21 ("Preview"), this never writes to the module root or touches
 // production tables.
 import { toLocalIso } from '@runly/core'
+import { analyzeFormulaFields, computeFormulaFields } from '@runly/module-engine'
 
 const SAMPLE_ROW_COUNT = 5
 
@@ -47,12 +48,16 @@ function sampleValueForField(field, rowIndex) {
     case 'markdown': return `**Ejemplo ${n}**\n\nTexto de muestra.`
     case 'color': return ['#2563EB', '#16A34A', '#DC2626', '#D97706', '#7C3AED'][n % 5]
     case 'richtext': return `<p>Contenido de ejemplo ${n}.</p>`
+    case 'rollup': return field.rollup?.aggregate === 'count' ? n * 3 : Number((n * 12.5).toFixed(2))
     default: return null
   }
 }
 
 export function generateSampleRows(entity, count = SAMPLE_ROW_COUNT) {
   const fields = entity.fields ?? []
+  const formulas = fields.filter((field) => field.type === 'formula')
+  const engineFields = fields.map((field) => ({ name: field.key, type: field.type, resultType: field.resultType, formula: field.formula }))
+  const { order } = formulas.length ? analyzeFormulaFields(engineFields) : { order: [] }
   return Array.from({ length: count }, (_, index) => {
     const row = {
       id: `preview-${entity.key}-${index + 1}`,
@@ -61,6 +66,8 @@ export function generateSampleRows(entity, count = SAMPLE_ROW_COUNT) {
       enabled: true,
     }
     for (const field of fields) row[field.key] = field.default ?? sampleValueForField(field, index)
+    // Formulas show what the engine really computes from the sample values (never a placeholder).
+    if (order.length) Object.assign(row, computeFormulaFields(engineFields, row, order))
     return row
   })
 }

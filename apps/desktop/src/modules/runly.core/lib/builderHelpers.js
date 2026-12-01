@@ -36,6 +36,7 @@ export const FIELD_TYPE_LABELS = {
   date: "Fecha", datetime: "Fecha y hora", email: "Correo", phone: "Teléfono",
   relation: "Relación", file: "Archivo", json: "JSON", markdown: "Markdown",
   color: "Color", richtext: "Texto enriquecido",
+  formula: "Calculado (fórmula)", rollup: "Resumen de relacionados",
 };
 
 export function slugify(value, { camel = false } = {}) {

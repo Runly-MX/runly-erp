@@ -26,6 +26,8 @@ import { EntityFieldList } from "./EntityFieldList";
 import { FieldSheet } from "./FieldSheet";
 import { LayoutDesignerSheet } from "./LayoutDesignerSheet";
 import { ArchivedFieldsPanel } from "./ArchivedFieldsPanel";
+import { EntityRulesPanel } from "./EntityRulesPanel";
+import { fieldUsages } from "../../lib/formulaHelpers";
 import { canRenameKeepingData, renameField } from "../../lib/fieldRename";
 
 // addField() only knows key/label/type; the extra attributes the sheet
@@ -164,6 +166,7 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
               />
             )}
           </div>
+          {fields.length > 0 && <EntityRulesPanel entity={entity} readOnly={readOnly} onChange={patchEntity} />}
           <ArchivedFieldsPanel entity={entity} definition={definition} published={Boolean(publishedDefinition)} readOnly={readOnly} onChange={onChange} />
         </div>
       )}
@@ -200,6 +203,7 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
             ? `"${confirmDeleteField.label}" ya existe en la versión publicada. Al publicar se archiva: deja de mostrarse, pero sus datos se conservan y puedes restaurarlo.`
             : `Se eliminará "${confirmDeleteField?.label}" del borrador.`
         }
+        detail={confirmDeleteField && fieldUsages(definition, entity.key, confirmDeleteField.key).length ? `También lo usan: ${fieldUsages(definition, entity.key, confirmDeleteField.key).join(", ")}. Ajústalos antes de publicar o el módulo no será válido.` : undefined}
         confirmLabel="Eliminar"
         onConfirm={() => {
           onChange((d) => removeField(d, entity.key, confirmDeleteField.key));

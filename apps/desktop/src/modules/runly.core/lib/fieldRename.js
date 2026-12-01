@@ -9,6 +9,8 @@
 const REF_PROPS = new Set(["field", "titleField", "subtitleField", "statusField", "imageField", "groupBy", "aggregateField", "labelField", "linkField", "targetField", "sortField", "dateField"]);
 const REF_ARRAYS = new Set(["fields", "subtitleFields", "formFields", "columns", "searchFields", "filterFields"]);
 
+import { renameInSource } from "./formulaHelpers.js";
+
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/;
 const RESERVED = new Set(["id", "company_id", "enabled", "created_at", "updated_at"]);
 
@@ -39,21 +41,42 @@ function renameRefs(node, from, to) {
 
 const viewEntity = (view) => view.entity ?? view.schema?.entity;
 
+// Formulas, validation rules and unique constraints name fields in text/keys: keep them pointing at
+// the renamed field. Derived trees are dropped so the server re-derives them from the new text.
+function renameComputed(entity, from, to) {
+  return {
+    ...entity,
+    fields: entity.fields.map((field) => (field.type === "formula" ? { ...field, expression: renameInSource(field.expression, from, to), formula: undefined } : field)),
+    ...(entity.checks ? { checks: entity.checks.map((check) => ({ ...check, expression: renameInSource(check.expression, from, to), tree: undefined })) } : {}),
+    ...(entity.uniques ? { uniques: entity.uniques.map((unique) => ({ ...unique, fields: unique.fields.map((key) => (key === from ? to : key)) })) } : {}),
+  };
+}
+
+// Rollups of other entities that read this entity's relation or source field.
+function renameRollups(entity, entityKey, from, to) {
+  return {
+    ...entity,
+    fields: entity.fields.map((field) => (field.type === "rollup" && field.rollup?.entity === entityKey
+      ? { ...field, rollup: { ...field.rollup, ...(field.rollup.field === from ? { field: to } : {}), ...(field.rollup.source === from ? { source: to } : {}) } }
+      : field)),
+  };
+}
+
 export function renameField(definition, entityKey, from, to) {
   if (from === to) return definition;
   const entities = definition.entities.map((entity) => {
     if (entity.key === entityKey) {
-      return {
+      return renameComputed({
         ...entity,
         fields: entity.fields.map((field) => (field.key === from ? { ...field, key: to } : field)),
         ...(entity.layout ? { layout: renameRefs(entity.layout, from, to) } : {}),
-      };
+      }, from, to);
     }
     // Relation fields of other entities that display this field.
-    return {
+    return renameRollups({
       ...entity,
       fields: entity.fields.map((field) => (field.targetEntity === entityKey && field.labelField === from ? { ...field, labelField: to } : field)),
-    };
+    }, entityKey, from, to);
   });
   const views = (definition.views ?? []).map((view) => {
     if (viewEntity(view) === entityKey) return renameRefs(view, from, to);

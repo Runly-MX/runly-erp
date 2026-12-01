@@ -1,7 +1,7 @@
 // Module Builder — side panel to create or edit one entity field (modelled on
 // Appwrite's "Create column" panel). Works on a local draft so half-typed
 // changes never hit the autosaved definition until the user confirms.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Button,
   TextField,
@@ -24,6 +24,9 @@ import {
 } from "../../lib/builderHelpers";
 import { FIELD_TYPE_ICONS } from "../../lib/builderFieldIcons";
 import { validateFieldKey } from "../../lib/fieldRename";
+import { checkFormula } from "../../lib/formulaHelpers";
+import { FormulaDesigner } from "./FormulaDesigner";
+import { RollupDesigner, rollupComplete } from "./RollupDesigner";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../../../auth/AuthProvider";
 import { runly } from "../../../../lib/runly";
@@ -180,6 +183,12 @@ export function FieldSheet({ open, onOpenChange, field, entity, definition, exis
   }, [open, field]);
 
   const isSelect = ["select", "multiselect"].includes(draft.type);
+  const isComputed = draft.type === "formula" || draft.type === "rollup";
+  const formulaCheck = useMemo(
+    () => (draft.type === "formula" ? checkFormula({ source: draft.expression, resultType: draft.resultType ?? "number", entity, fieldKey: draft.key ?? field?.key }) : null),
+    [draft.type, draft.expression, draft.resultType, draft.key, entity, field?.key],
+  );
+  const computedInvalid = (draft.type === "formula" && !formulaCheck?.ok) || (draft.type === "rollup" && !rollupComplete(draft.rollup));
   // Relation targets: entities of this module ("entity:<key>") and system
   // entities of other modules ("external:<type>", /relation-targets catalog).
   const catalogQuery = useQuery({
@@ -220,6 +229,12 @@ export function FieldSheet({ open, onOpenChange, field, entity, definition, exis
     const next = { type, options: ["select", "multiselect"].includes(type) ? (draft.options ?? []) : undefined };
     if (type !== "relation") Object.assign(next, { targetEntity: undefined, targetExternal: undefined, labelField: undefined, onDisable: undefined });
     if (type !== "file") Object.assign(next, { accept: undefined, camera: undefined, maxSizeMB: undefined });
+    // Computed fields are written by the server: they cannot be required, and carry their own settings.
+    if (type !== "formula") Object.assign(next, { expression: undefined, resultType: undefined, formula: undefined });
+    else Object.assign(next, { resultType: draft.resultType ?? "number", required: false });
+    if (type !== "rollup") Object.assign(next, { rollup: undefined });
+    else Object.assign(next, { rollup: draft.rollup ?? { aggregate: "sum" }, required: false });
+    if (type !== "formula" && type !== "rollup") Object.assign(next, { displayFormat: undefined });
     patch(next);
   }
 
@@ -287,13 +302,13 @@ export function FieldSheet({ open, onOpenChange, field, entity, definition, exis
               onChange={(e) => patch({ key: e.target.value.trim() })}
             />
           )}
-          <SwitchField
+          {!isComputed && <SwitchField
             label="Requerido"
             description="El registro no se puede guardar sin este valor."
             checked={Boolean(draft.required)}
             disabled={readOnly}
             onChange={(checked) => patch(checked && draft.onDisable === "setNull" ? { required: checked, onDisable: "restrict" } : { required: checked })}
-          />
+          />}
           {["text", "textarea", "email", "phone", "url"].includes(draft.type) && (
             <SwitchField
               label="Buscable"
@@ -303,6 +318,8 @@ export function FieldSheet({ open, onOpenChange, field, entity, definition, exis
               onChange={(checked) => patch({ searchable: checked })}
             />
           )}
+          {draft.type === "formula" && <FormulaDesigner draft={draft} entity={entity} check={formulaCheck} onPatch={patch} readOnly={readOnly} />}
+          {draft.type === "rollup" && <RollupDesigner draft={draft} entity={entity} definition={definition} onPatch={patch} readOnly={readOnly} />}
           {isSelect && <SelectOptionsEditor field={draft} onChange={setDraft} readOnly={readOnly} />}
           {draft.type === "relation" && (
             <SelectField
@@ -333,7 +350,7 @@ export function FieldSheet({ open, onOpenChange, field, entity, definition, exis
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>{readOnly ? "Cerrar" : "Cancelar"}</Button>
             {!readOnly && (
-              <Button disabled={!draft.label?.trim() || Boolean(keyError)} onClick={handleSubmit}>
+              <Button disabled={!draft.label?.trim() || Boolean(keyError) || computedInvalid} onClick={handleSubmit}>
                 {isNew ? "Crear" : "Guardar"}
               </Button>
             )}

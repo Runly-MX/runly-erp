@@ -18,6 +18,8 @@ import {
   FileText,
   Palette,
   Pilcrow,
+  Sigma,
+  Layers,
 } from "lucide-react";
 
 export const DEFAULT_FIELD_ICON = Type;
@@ -28,4 +30,5 @@ export const FIELD_TYPE_ICONS = {
   date: Calendar, datetime: CalendarClock, email: Mail, phone: Phone,
   relation: Link2, file: Paperclip, json: Braces, markdown: FileText,
   color: Palette, richtext: Pilcrow,
+  formula: Sigma, rollup: Layers,
 };
