@@ -6,6 +6,37 @@ Work directly on `main`. Do not create task branches or worktrees. Commit your
 own changes coherently, preserving unrelated changes from other sessions.
 This user preference supersedes branch/worktree suggestions in historical plans.
 
+## Almacenamiento y recursos temporales
+
+- Trabajar sobre `main`. No crear worktrees, ramas de tarea ni clones adicionales
+  sin autorización expresa. No duplicar una instalación completa para cada prueba.
+- Antes de builds Docker, corpus, certificaciones o pruebas pesadas, comprobar el
+  espacio libre real de las unidades que contienen el workspace, temporales y
+  disco virtual Docker/WSL. Con menos de **50 GiB libres**, no iniciar ese trabajo
+  salvo autorización expresa con un presupuesto de almacenamiento comprobado.
+  El espacio libre dentro de Linux no sustituye la medición de la unidad Windows.
+- Reutilizar laboratorios existentes cuando sea compatible con el aislamiento.
+  Identificar los recursos temporales propios mediante proyecto, sesión, commit,
+  finalidad y vencimiento; registrar qué contenedores, volúmenes y carpetas se crean.
+- Cerrar y eliminar los recursos temporales propios al terminar, fallar o recibir
+  una interrupción, usando `finally` y cierre idempotente. Comprobar el resultado
+  de la limpieza; no silenciar errores que dejen recursos huérfanos. Conservar los
+  resultados finales, fuentes, configuraciones y datos únicos antes de retirar un
+  laboratorio. No eliminar recursos de otra sesión ni purgar volúmenes globalmente.
+- No conservar una imagen por cada iteración sin una política de retención.
+  Preservar imágenes de releases y referencias necesarias; revisar uso y límites
+  de GC de cada constructor BuildKit antes de compilar. No crear constructores
+  adicionales para evitar los límites de uno existente.
+- Los nuevos contenedores de laboratorio deben declarar rotación de logs
+  (`max-size: 10m`, `max-file: 3`, o un presupuesto explícito equivalente).
+  Limitar también corpus, trazas, snapshots y builds, separándolos de la evidencia
+  final. No borrar historiales de agentes, credenciales ni archivos personales.
+- Al cerrar cada sesión, informar recursos creados, reutilizados, eliminados y
+  conservados, su tamaño y el motivo de retención. Distinguir bytes exclusivos de
+  capas compartidas, hardlinks y espacio liberado dentro de un VHDX del espacio
+  recuperado realmente por Windows. No compactar un VHDX activo; coordinar y
+  autorizar previamente cualquier interrupción de Docker/WSL.
+
 ## Desktop and Android publication destination
 
 The established download destination for Windows and Android is GitHub Releases
