@@ -1,6 +1,6 @@
 {
- "at": "2026-11-27T00:04:11.915Z",
- "marker": "QZMWY7V2T9",
+ "at": "2026-12-01T20:35:38.782Z",
+ "marker": "HT995255KX",
  "maxQueue": 4,
  "checks": [
   {
@@ -9,19 +9,14 @@
    "detail": ""
   },
   {
-   "name": "history cursor survives API+worker restart",
-   "ok": true,
-   "detail": "discovered 16->16 state=running"
-  },
-  {
    "name": "13. history discovery stops while paused",
    "ok": true,
-   "detail": "state=paused discovered 17->17"
+   "detail": "state=paused discovered 6->6"
   },
   {
    "name": "4. jobs were generated automatically",
    "ok": true,
-   "detail": "enqueued=11"
+   "detail": "enqueued=10"
   },
   {
    "name": "6. queue limit respected",
@@ -31,12 +26,12 @@
   {
    "name": "15. history reached completion",
    "ok": true,
-   "detail": "state=done discovered=22"
+   "detail": "state=done discovered=11"
   },
   {
    "name": "status exposes bounded history summary",
    "ok": true,
-   "detail": "{\"eligible\":22,\"eligibleCapped\":false,\"discovered\":22,\"enqueued\":11,\"omitted\":11,\"progress\":1,\"etaSeconds\":null,\"etaNote\":\"Sin datos suficientes para estimar\"}"
+   "detail": "{\"eligible\":10,\"eligibleCapped\":false,\"discovered\":11,\"enqueued\":10,\"omitted\":1,\"progress\":1,\"etaSeconds\":null,\"etaNote\":\"Sin datos suficientes para estimar\"}"
   },
   {
    "name": "9. every file reached a terminal state",

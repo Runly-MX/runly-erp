@@ -10,7 +10,7 @@ if (!lab0.ok) { console.error(`Refusing to run: ${lab0.reason}`); process.exit(2
 const lab = await connect(env);
 const psql = async sql => (await docker(['exec', env.CI_CONTENT_DB_CONTAINER, 'psql', '-U', env.CI_CONTENT_DB_USER ?? 'postgres', '-d', env.CI_CONTENT_DB_NAME ?? 'postgres', '-At', '-c', sql])).trim();
 const checks = [], check = (name, ok, detail = '') => { checks.push({ name, ok: Boolean(ok), detail: String(detail) }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
-const MAX_PENDING = 4, TOTAL = 10, marker = `QZ${Date.now().toString(36).toUpperCase()}`;
+const MAX_PENDING = 4, TOTAL = 10, marker = `HT${Array.from({ length: 6 }, () => '23459'[Math.floor(Math.random() * 5)]).join('')}KX`; // letters and digits OCR cannot confuse (no Q/Z/I/O/0/1/6/7/8): a misread marker looks like a search defect
 
 // Unique, text-only-inside-the-image fixtures rendered by the worker image (corpus.py).
 const rendered = JSON.parse((await run('docker', ['run', '--rm', '--network', 'none', '--mount', `type=bind,source=${path.resolve('apps/content-worker')},target=/app,readonly`, '--workdir', '/app', '--entrypoint', 'python3', env.CI_CONTENT_WORKER_IMAGE, '-c',

@@ -21,7 +21,7 @@ const settings = Object.fromEntries((await readFile(env.CI_CONTENT_ENV_FILE, 'ut
 const lab = await connect(env), tag = randomBytes(3).toString('hex'), password = `Bi-${randomBytes(9).toString('base64url')}`;
 const companyA = await psql("SELECT id FROM company WHERE slug='laboratorio-de-archivos'"), nameA = await psql("SELECT name FROM company WHERE slug='laboratorio-de-archivos'");
 const nameB = `bi company B ${tag}`, created = { users: [], company: null };
-const mark = () => `TZ${[0, 0, 0, 0].map(() => 2 + Math.floor(Math.random() * 8)).join('')}KX`; // no I/1/O/0: OCR-ambiguous glyphs would make a miss look like a defect
+const mark = () => `HT${[0, 0, 0, 0].map(() => '23459'[Math.floor(Math.random() * 5)]).join('')}KX`; // no Q/Z/I/O/0/1/6/7/8: OCR-ambiguous glyphs would make a miss look like a defect // no I/1/O/0: OCR-ambiguous glyphs would make a miss look like a defect
 const MA = mark(), MA2 = mark(), MB = mark();
 
 const authAdmin = (route, body, method = 'POST') => fetch(`${kong}/auth/v1/admin/${route}`, { method, headers: { apikey: settings.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${settings.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });

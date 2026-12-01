@@ -1,4 +1,4 @@
-# Content Intelligence V1: informe de certificación (etapa 5)
+# Content Intelligence V1: informe de certificación (etapa 5 y 5.1)
 
 Candidato: `f5cf7f228704c1ed0d7d7bb9f4900ae87173f5ba` (HEAD al iniciar; cambios de etapa 5 en el commit que sigue a este SHA, ver §22).
 Entorno: laboratorio aislado en una laptop Windows (16 hilos, 31.6 GB), Docker con 4 CPU / 4.8 GB compartido con la pila de otro proyecto (inactiva).
@@ -14,6 +14,69 @@ Esto **no** es un host dedicado: ver §5. Evidencia en `docs/audits/content-inte
 | Operativo | **Apto para pruebas aisladas** (sin cambio). No se declara APTO PARA STAGING | Faltan tres condiciones concretas del §N: regresión completa del ERP (`run-gates release` y suite), ensayo de actualización con dos versiones publicadas, y los escenarios de seguridad de §4 |
 
 No se clasifica nada como APTO PARA PRODUCCIÓN. La autorización de despliegue es del propietario.
+
+## Etapa 5.1: cierre de bloqueantes y preparación de publicación
+
+Fecha 2026-12-01. Código de servicio certificado: `4a3805121` (API del laboratorio = `git archive` de ese commit, verificado por `lab-fidelity.mjs`). Commits propios de la etapa: `fa6ecf44e`, `4a3805121` (ya publicados en `origin/main` por otra sesión), `c80e67465` y el commit de informes que lo sigue (sin publicar). Sin push ni despliegues por mi parte.
+
+### Clasificación
+
+| Eje | Estado | Por qué |
+|---|---|---|
+| Funcionalidad | Completa en laboratorio. Sin funciones nuevas | Corrección de producto: vaciado de derivados con reintento de 30 s (F-17). Interfaz: claves por empresa y revalidación |
+| Seguridad (Content Intelligence) | **Bloqueantes ejecutables cerrados** | Aislamiento de frontend, concurrencia, agotamiento de temporal, permisos de PostgreSQL, topología del worker: evidencia en las tablas siguientes |
+| Seguridad (plataforma compartida) | **Un bloqueante compartido abierto: P-1** | La vista previa HEIC/WebP/AVIF de Storage (imgproxy v3.8.0, 2022) es una cadena independiente, antigua y sin evaluar; no se puede apagar solo HEIC. Decisión del propietario: `SUPABASE_IMAGE_TRANSFORMS=off` o actualizar imgproxy. Ver `PLATFORM_FINDINGS_FROM_CONTENT_INTELLIGENCE.md` |
+| Certificación | **No certificado** | Faltan los escenarios que necesitan host dedicado (rendimiento por perfil, gobernador bajo presión, Extended, histórico grande, soak 2 h y 24 h) y la actualización completa con el ERP en ejecución |
+| Estado operativo | **Apto para pruebas aisladas. NO se declara APTO PARA STAGING** | Siguen abiertos: (a) regresión: la suite completa falla por un commit ajeno sin publicar (`6fd5b6515`, ver fila 7); (b) actualización: solo ensayada a nivel de base de datos; (c) seguridad compartida P-1 |
+
+### Tabla estricta de bloqueantes
+
+| # | Bloqueante | Evidencia | Corrección | Resultado | Pendiente | Infraestructura externa |
+|---|---|---|---|---|---|---|
+| 1 | Aislamiento del frontend: cambio de empresa, cierre de sesión, cambio rápido de archivo, revocación con el visor abierto, respuestas tardías, cachés | Navegador real (Chromium + API real, respuesta retenida y soltada tarde): 14/14 (`vertical-browser-isolation.json`). Pruebas deterministas: 4 de claves/cancelación/reintento y 14 del SDK y la caché por empresa. Capturas en `docs/audits/content-intelligence-stage51/browser/` | Claves de consulta de lista y detalle incluyen la empresa; la búsqueda recibe `signal`; el resultado se revalida cada 30 s y al recuperar foco; 401/403/404 no se reintentan | **Resuelto** | La vigencia del token de acceso tras salir (hasta 3600 s) es política de autenticación: P-2, no se modificó | No |
+| 2 | Integridad durante procesamiento concurrente | `vertical-concurrency` 21/21: revocación durante OCR, sustitución de versión durante OCR, borrado durante la generación del PDF buscable, caída de Storage durante el borrado de derivados con recuperación automática; `vertical-isolation` 32/32 (incluye purga contra derivado en curso); worker congelado con `docker pause` para que la carrera sea determinista | **Defecto F-17 corregido**: el vaciado de objetos derivados no se reintentaba hasta el siguiente mantenimiento de 5 min; ahora reintenta cada 30 s (`service.js`). Antes de la corrección el escenario falló (orphans=2, objects=1) | **Resuelto** | Ninguno. La extracción autorizada por política termina; el usuario revocado no ve nada ni antes ni después ni en la búsqueda | No |
+| 3 | Agotamiento de almacenamiento temporal | `vertical-tmpfs` 16/16 en el tmpfs del propio worker. Fase A: con 3 MiB el gobernador se pausa por disco y no reclama (el trabajo espera y se completa al restablecer espacio). Fase B: relleno inyectado con `dd` mientras el trabajo procesa: intento registrado con código controlado, reintento acotado, original intacto, copia buscable fallida sin objeto, worker vivo sin OOM, temporales eliminados, trabajo válido posterior completado | Ninguna (el comportamiento es correcto). Observación R-05: el código de error es `PARSER` y no distingue disco lleno | **Resuelto** | Mejora opcional: código de error específico | No (no se llenó el disco del propietario ni otros contenedores) |
+| 4 | Permisos EXECUTE de PUBLIC en `runly_content` | Las 4 funciones eran de disparador, SECURITY INVOKER, propietario `postgres`, ACL por defecto. Migración `20270120000000_content_least_privilege`. Pruebas: instalación desde vacío con `prisma migrate deploy` real (305 migraciones), actualización incremental (lab y ensayo), escritor no propietario sigue disparando los triggers y la llamada directa se rechaza, PostgREST/RLS/anon/authenticated 18/18, aislamiento 32/32, histórico 12/12, API 21/21 | Migración forward-only, idempotente; no toca migraciones publicadas | **Resuelto** | Ninguno. Prueba de API "omitida": no estaba rota; es una puerta opt-in (`CI_CONTENT_DOCKER=1`, imagen del worker). Ejecutada: 9/9 y suite de 21/21 sin omisiones | No |
+| 5 | Decisión HEIC y servicio de transformación de Storage | HEIC de CI apagado y verificado. imgproxy v3.8.0: libvips 8.13.2, libheif 1.13.0, libde265 1.0.8, libwebp 1.2.4; 159 vulnerabilidades en módulos Go (Scout, SARIF); no hay ajuste por formato; `VIPS_BLOCK_UNTRUSTED` no bloquea; un HEIC disfrazado de `.jpg` también se decodifica; imgproxy 4.0.26 conserva URL y formatos | Ninguna en el compose (decisión de plataforma). Originales HEIC intactos y descargables | **Evidencia completa; la ruta NO queda bloqueada** | Decidir: apagar transformaciones o actualizar imgproxy (P-1) | No |
+| 6 | Fidelidad del laboratorio | `lab-fidelity.mjs`: SHA, snapshot del API por `git archive`, `worker.py` de la imagen, protocolo, HEIC apagado, sentinelas de 6 migraciones; probado en negativo (SHA falso, árbol sucio, API desactualizado: se detiene con mensaje claro). La verificación detectó que el API de otra sesión no arrancaba (imágenes con `module-engine` antiguo) | Snapshot del commit (API y paquetes servidos) en lugar del árbol vivo; worker en red interna solo-API con sonda desde dentro (alcanza `api:4010`, no la base de datos por nombre ni por IP, ni Storage, ni Kong, ni Internet) | **Resuelto** | Frontend medido sobre el servidor de desarrollo del árbol, no compilación de producción | No |
+| 7 | Regresión y GitHub | Compuertas rápidas y de versión: verdes (lint, privacidad, alcance, políticas, rendimiento, contratos, compilación web, presupuestos, suites de seguridad). **Suite completa: 6992 pruebas, 1 fallo (`scaffold validate` > `rejects missing key`)** causado por el commit ajeno `6fd5b6515` (`moduleSlug(input.key)` con clave ausente) | Ninguna: no es de Content Intelligence ni se tocó trabajo ajeno | **Falla, ajeno a esta capacidad** | Que la sesión dueña del RME3 lo corrija antes de publicar. Mi commit `4a3805121` ya publicado rompió la compuerta de privacidad en GitHub (literal de IP en `lab-fidelity.mjs`): defecto propio, corregido en `c80e67465` (sin publicar) | Opcional: GitHub (ver §GitHub) |
+| 8 | Instalación y actualización con dos commits | `upgrade-rehearsal.mjs` 13/13 con `prisma migrate deploy` real: instalar `622ca7709` desde vacío, sembrar archivos/permisos, actualizar al candidato, originales y permisos idénticos (hash), esquema aditivo, privilegios y RLS sin cambios, OCR apagado y cola vacía, reversión por política OFF, el código anterior encaja en el esquema | Ninguna | **Parcial: solo nivel de base de datos** | Pasos que requieren el ERP en ejecución: instalar el worker opcional, activar OCR desde el administrador, procesar histórico, y empaquetado oficial (`docker:release`). No se declara certificado | Sí (o un laboratorio dedicado) |
+| 9 | Hallazgos generales de plataforma | `PLATFORM_FINDINGS_FROM_CONTENT_INTELLIGENCE.md` (P-1 a P-7) con clasificación | n/a | **Registrado** | Bloqueante compartido: P-1. P-2 es decisión de política. P-7 bloquea publicar el rango actual | No |
+| 10 | Laboratorio externo | `CONTENT_INTELLIGENCE_EXTERNAL_LAB.md`, comandos con los drivers existentes (`HISTORIC_FILES`, `SOAK_MINUTES`, `--profile`); `lab-fidelity` y `upgrade-rehearsal` parametrizados | n/a | **Preparado, no ejecutado** | Ejecución completa | Sí |
+
+### Pruebas ejecutadas en esta etapa
+
+| Prueba | Resultado |
+|---|---|
+| API de Content Intelligence (`*.test.js`, con Docker) | 21/21, 0 omitidas |
+| Frontend determinista (`fileContentQuery`, SDK por empresa, caché por empresa) | 18/18 |
+| PostgREST/RLS con tokens reales de dos empresas y anon | 18/18 |
+| Aislamiento con identidades reales | 32/32 |
+| Concurrencia (revocación, sustitución, borrado, Storage caído) | 21/21 |
+| Temporal agotado (gobernador e inyección de ENOSPC) | 16/16 |
+| Navegador real | 14/14 |
+| Histórico (búsqueda y procesamiento tras la migración) | 12/12 |
+| Ensayo de actualización (base de datos) | 13/13 |
+| Compuertas rápidas y de versión | Verdes |
+| Suite completa del ERP | 6992 pruebas: 1 fallo, ajeno (fila 7) |
+| Worker (32 pruebas unitarias) y flujos de formato/PDF/HEIC/visor | No repetidos: el código del worker no cambió desde 4D |
+
+Notas de instrumento (no son defectos de producto): marcadores con glifos ambiguos para el OCR (`Q`, `Z`, `I`, `O`, `0`, `1`, `6`, `7`, `8`) producían búsquedas fallidas aparentes; los marcadores de los flujos ahora usan solo `HT`, `KX` y los dígitos `23459`. Un archivo subido en los primeros segundos tras iniciar el worker no se encola solo (la admisión exige un latido `ready` reciente): los flujos lo detectan y lo solicitan como lo haría un usuario.
+
+### Migraciones
+
+`20270115000000` a `20270120000000` (6). La nueva (`least_privilege`) es forward-only e idempotente y no altera tablas, datos ni migraciones anteriores.
+
+### GitHub y publicación
+
+- Flujos revisados (`quality-gates`, `security-gates`, `shared-packages`, `supabase-schema-ownership-policy`, `uuid-policy`): ninguno despliega. No hay `ssh`, `docker push`, registro ni secretos de producción; el único secreto es `GITHUB_TOKEN` en `shared-packages`, que es manual, con entrada `publish` y entorno `shared-packages`. Un push a `main` solo ejecuta compuertas (`Quality Gates` nivel rápido, `Security Gates`, políticas de esquema y UUID).
+- La regresión completa puede ejecutarse en GitHub sin depender de la laptop: `Quality Gates` > Run workflow > `tier=release` y `full_suite=true` (unos 6 minutos), que compara con la línea base registrada.
+- Estado remoto observado (lectura): el push a `0cf8c4ff5` pasó Security Gates, UUID y propiedad del esquema, y **falló Quality Gates en privacidad** por el literal de IP de `lab-fidelity.mjs` (mi defecto, corregido en `c80e67465`). Esto confirma que las compuertas de GitHub son efectivas.
+- Pendientes de publicar sobre `origin/main`: `c80e67465` y el commit de informes (míos) más los commits de otra sesión de RME3: `164e9ee00`, `55abf0ba2`, `567b6bcdb`, `188dded57`, `6fd5b6515`, `f57760fea`, `b58dd1d94`, `c6d9cb115`, `c0ed7bd9f`, `8105073bd`. No se incluyó ni se tocó nada ajeno. Publicación directa a `main`, sin PR. Antes de publicar: corregir el fallo de `scaffold validate` (fila 7).
+
+### Qué no se declara
+
+No se declara APTO PARA STAGING, certificado ni APTO PARA PRODUCCIÓN. No hay rendimiento por perfil, gobernador bajo presión real, Extended, histórico de 50 000, soak, instalación/actualización completa con el ERP en ejecución ni fotografías reales autorizadas.
 
 ## 1. SHA y estado de Git
 

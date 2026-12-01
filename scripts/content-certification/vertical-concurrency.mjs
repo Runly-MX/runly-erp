@@ -18,7 +18,7 @@ const settings = Object.fromEntries((await readFile(env.CI_CONTENT_ENV_FILE, 'ut
 const lab = await connect(env), kong = env.CI_CONTENT_KONG_URL, api = env.CI_CONTENT_API_URL;
 const company = await psql("SELECT id FROM company WHERE slug='laboratorio-de-archivos'"), tag = randomBytes(3).toString('hex');
 const password = `Cc-${randomBytes(9).toString('base64url')}`, created = { users: [] };
-const mark = () => `TZ${[0, 0, 0, 0].map(() => 2 + Math.floor(Math.random() * 8)).join('')}KX`;
+const mark = () => `HT${[0, 0, 0, 0].map(() => '23459'[Math.floor(Math.random() * 5)]).join('')}KX`; // no Q/Z/I/O/0/1/6/7/8: OCR-ambiguous glyphs would make a miss look like a defect
 const W = lab.names.worker, denied = r => r.status >= 400 && r.status < 500;
 
 const authAdmin = (route, body, method = 'POST') => fetch(`${kong}/auth/v1/admin/${route}`, { method, headers: { apikey: settings.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${settings.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
