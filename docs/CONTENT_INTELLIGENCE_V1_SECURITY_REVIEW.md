@@ -27,6 +27,8 @@ Severidad por exposición real, no por apariencia. «Corregido» significa corre
 | F-13 | P2 | Cadena de suministro | Bibliotecas nativas de HEIC (libheif, libde265, x265) sin evaluar por Scout | Superficie de decodificadores con historial de errores de memoria | Mitigado: HEIC es una capacidad explícita **apagada por defecto** (`RUNLY_CONTENT_HEIC=off`); con ella apagada las bibliotecas no se cargan. Evaluación pendiente: ver §3 |
 | F-14 | P3 | Documentación | 4C decía que los PDF buscables «se eliminan al desactivar el servicio»; la frase correcta es archivo desactivado / revisión nueva | Confusión | Corregida |
 | F-15 | P3 | API | Documento de 30 páginas: 896 KB al abrir | Rendimiento | Corregido en 4C (presupuesto 1500 palabras) |
+| F-16 | P3 | PostgreSQL | Las 4 funciones de disparador de `runly_content` conservaban EXECUTE para PUBLIC | Sin exposición hoy (esquema sin USAGE para anon/authenticated y fuera de PostgREST), pero violaba el mínimo privilegio | Corregido en 5.1: migración `20270120000000_content_least_privilege`; probado instalación desde vacío (305 migraciones con `prisma migrate deploy`), actualización incremental, escritor no propietario, PostgREST 18/18 |
+| F-17 | P2 | Storage | Si Storage caía durante el borrado de derivados, el vaciado fallido no se reintentaba hasta el siguiente mantenimiento (5 min); el objeto quedaba huérfano ese tiempo | Objetos huérfanos recuperables pero lentos | Corregido en 5.1: reintento cada 30 s; escenario C4 real (Storage detenido, propósito de purga, recuperación sin intervención): 21/21 |
 
 Sin hallazgos P0. Sin exposición cruzada entre empresas, sin acceso no autorizado a derivados y sin pérdida de originales en ninguna de las pruebas.
 
@@ -37,7 +39,8 @@ Sin hallazgos P0. Sin exposición cruzada entre empresas, sin acceso no autoriza
 | R-01 | URL firmada de derivados | Capacidad portadora de 60 s: quien la tenga, de cualquier empresa, la usa dentro de la ventana (medido: 200 antes de expirar, 400 a los 66 s). No se revoca al reemplazar el archivo ni al retirar un permiso. Se mantiene 60 s |
 | R-02 | Cierre de sesión | El token de acceso sigue siendo válido hasta su expiración (laboratorio: `GOTRUE_JWT_EXP=3600` s); el refresh token sí queda revocado. Es el comportamiento de plataforma, no específico de este módulo |
 | R-03 | giflib (CVE-2024-45993, CVE-2026-23868) | Presente por dependencia de leptonica. No alcanzable: ver §2 |
-| R-04 | Bibliotecas nativas de HEIC | Sin certificar; ver §3 |
+| R-04 | Bibliotecas nativas de HEIC | Sin certificar; ver §3. La vista previa HEIC de Storage (imgproxy) es otra cadena, sin evaluar: ver §3 bis |
+| R-05 | Código de error en agotamiento de temporal | Un `ENOSPC` dentro del worker se informa como `PARSER` (genérico); el resultado es seguro (trabajo reintentado, copia fallida sin objeto) pero el código no distingue el disco lleno |
 
 ## 2. Vulnerabilidades antes y después
 

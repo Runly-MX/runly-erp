@@ -161,3 +161,12 @@ Flujos de laboratorio nuevos (todos exigen las variables `CI_CONTENT_*` de un la
 
 La matriz de certificación de la etapa 5, con comandos y criterios, está en `CONTENT_INTELLIGENCE_V1_RELEASE_CANDIDATE.md` §10.
 HEIC permanece apagado en producción hasta cerrar la evaluación de sus bibliotecas nativas (`CONTENT_INTELLIGENCE_V1_SECURITY_REVIEW.md` §3).
+
+## Etapa 5.1: fidelidad del laboratorio y nuevos flujos
+
+- `lab-fidelity.mjs` se ejecuta en cada `connect()`: compara SHA candidato, snapshot del API (`lab-api-snapshot.mjs`, `git archive` del commit), contenido del `worker.py` de la imagen, protocolo del worker, HEIC apagado y sentinelas de las migraciones (una por migración de contenido) en el catálogo de la base. `CI_CONTENT_EXPECTED_SHA` fija el candidato aunque `HEAD` avance por trabajo de otras sesiones; sin él se usa `HEAD`. `CI_CONTENT_SKIP_FIDELITY=1` solo para exploración (sin valor de evidencia).
+- `startWorker` levanta el worker en la red interna `runly-content-lab-private` (solo el API, alias `api`) y sondea desde dentro: debe alcanzar `api:4010` y nada más (base de datos por nombre y por IP, Storage, Kong, Internet por IP y por nombre).
+- Flujos nuevos: `vertical-concurrency.mjs` (revocación, sustitución, borrado, caída de Storage; congela el worker con `docker pause`), `vertical-tmpfs.mjs` (fase A: temporal bajo el suelo del gobernador; fase B: agotamiento inyectado con `dd` dentro del tmpfs del worker mientras corre un trabajo; las fixtures ruidosas salen de `fixtures-noisy.py`), `vertical-browser-isolation.mjs` (Chromium real, respuesta retenida en vuelo), `upgrade-rehearsal.mjs` (instalación/actualización/reversión a nivel de base con dos commits y `prisma migrate deploy`; los pasos que requieren el ERP en ejecución quedan declarados como no cubiertos).
+- La prueba de API `real isolated Docker worker` se omite sin `CI_CONTENT_DOCKER=1` (y `CI_CONTENT_WORKER_IMAGE`); con ellos pasa. No es un defecto: es una puerta opt-in porque necesita Docker.
+- En Windows `node --test` no acepta un directorio: usar el patrón de archivos (`apps/api/src/services/content-intelligence/*.test.js`).
+

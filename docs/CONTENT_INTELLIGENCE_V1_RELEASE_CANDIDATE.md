@@ -65,6 +65,7 @@ Orden y naturaleza (todas aditivas, forward-only; ninguna toca migraciones entre
 | `20270117000000_content_intelligence_heic` | `enqueue_file()` admite `image/heic|heif` |
 | `20270118000000_content_searchable_pdf` | Tabla `derivative` (única por archivo/revisión), RLS, índices |
 | `20270119000000_content_derivative_reconcile` | Columna `bucket`, tabla `derivative_orphan` con CHECK de prefijo, trigger BEFORE DELETE, índice parcial de descubrimiento |
+| `20270120000000_content_least_privilege` | Revoca el EXECUTE de PUBLIC de las 4 funciones de disparador de `runly_content`; los disparadores siguen funcionando (EXECUTE se verifica al crear el disparador, no al ejecutarlo) y la llamada directa de cualquier rol distinto del propietario se rechaza |
 
 Verificado: cadena completa sobre un esquema vacío (prueba PostgreSQL: 7 superadas, 1 omitida por requerir Docker), aplicación incremental sobre la base del laboratorio (instalación existente) y reversión (`audits/content-intelligence-stage4d/rollback-4c-4d.sql`, ejecutada sobre la base desechable: tablas e índice eliminados).
 `CREATE INDEX` sobre `file_asset` no es `CONCURRENTLY` (el sistema de migraciones usa transacción): en instalaciones muy grandes créese antes con `CREATE INDEX CONCURRENTLY IF NOT EXISTS file_asset_entity_enabled_id_idx ON file_asset (entity_id, id) WHERE enabled` y la migración quedará sin efecto.
@@ -185,3 +186,11 @@ Resultados, bloqueos y clasificaciones independientes de la certificación: `CON
 ## 13. Commits y estado de Git
 
 Sin push ni despliegues. Los cambios de otras sesiones se conservaron (los commits ajenos intercalados no se tocaron). El árbol de trabajo queda limpio al cierre salvo lo indicado en el informe final.
+
+## Etapa 5.1 (cierre de bloqueantes)
+
+Resultados, tabla estricta de bloqueantes y clasificación en `CONTENT_INTELLIGENCE_V1_CERTIFICATION_REPORT.md` (sección "Etapa 5.1"). Migración añadida:
+`20270120000000_content_least_privilege`. Corrección de producto: el vaciado de objetos derivados reintenta cada 30 s tras una caída de Storage (antes esperaba al
+siguiente mantenimiento de 5 minutos). Procedimiento para el host externo: `CONTENT_INTELLIGENCE_EXTERNAL_LAB.md`. Hallazgos de plataforma ajenos:
+`PLATFORM_FINDINGS_FROM_CONTENT_INTELLIGENCE.md`.
+

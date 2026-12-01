@@ -343,3 +343,92 @@ Actions and bulk operations (section 4, Phase 2) now have everything they need: 
 `confirm` are expressions over the same tree, validated and typed by `analyzeExpression`, and bulk results can
 reuse the per-row error shape of `checks`. Do the `features` comparison in the Hub toolchain-compat document
 first so authors learn what the pinned toolchain lacks.
+
+## 8. Phase 2 delivered (2026-12-01): actions and business logic
+
+Status: implemented and verified locally (unit, disposable PostgreSQL and a real authenticated run on a disposable
+Supabase + API + web stack), **not pushed, not published, not deployed**. RC1-r2 and the disabled Secure Runtime are untouched.
+
+### 8.1 Phase 1 corrections (done before depending on them)
+
+| Point | Result |
+|---|---|
+| Derived-value security | A rollup, and every formula that reads one (transitively), is restricted to callers who can read the related entity. Generated routes mask it (lists, details, create/update responses, action results) and refuse to sort by it; dashboards, reports and kanban refuse any widget/view that mentions a restricted field in a measure, filter, group or order (`module-derived-access.js`, `FORBIDDEN_DERIVED_FIELD`, 403); validation rules and action conditions cannot read them (`CHECK_READS_RESTRICTED`, `ACTION_READS_RESTRICTED`), because a rejection message would reveal the value. Server side only; tests for permissions and company isolation |
+| Decimal semantics | The doubles claim was wrong (`0.1 + 0.2` is only the visible case). Numbers are now exact 8-decimal fixed point in BigInt: exact `+ -`, `* /` rounded half away from zero to 8 places, `ROUND(x, n)` explicit, overflow beyond ±99,999,999,999 and division by zero yield `null`, stored decimals are read as text (never through a double), storage rounds to 4 (`NUMERIC(18,4)`). No decimal library existed in Runly's own code (only transitive `decimal.js` through Prisma, not a dependency of the engine); BigInt keeps the engine dependency-free and browser-safe. Use `decimal` for money, `number` for integers |
+| Targeted backfill | After a publish, only computed fields whose definition changed are recomputed: new or edited formulas, formulas reading them, new or edited rollups, rollups over a changed child formula. Visual-only changes recompute nothing. Previous definitions are read before the metadata sync overwrites them; rollups are set-based, formulas are batched (500, id cursor, resumable), only changed values are written, progress is logged every 5,000 rows. Records are never deleted or edited outside computed columns |
+| Hub / MCP compatibility | `featureGaps()` / `requiredFeatures()` (compiler) and a Hub copy (`packages/contracts/engine-features.js`) compare the definition against `engine.features`: `TOOLCHAIN_FEATURE_MISSING` with feature, path and remedy replaces the generic type error; the toolchain-compat document gets a features table. The compiled manifest declares `requires.engineFeatures` and `validateManifest` refuses it on an older runtime (`MODULE_REQUIRES_NEWER_RUNTIME`). Hub changes are committed locally in `runly-developer-hub` |
+
+### 8.2 Action contract (`entity.actions[]`, `features.actions` = 1)
+
+One declarative, serializable format reused from the existing `ACTION` blueprint kind (which had no consumers); no second system.
+Per action: `key`, `label`, `description`, `icon`, `variant`, `placements` (`row`, `detail`, `bulk`, `toolbar`), `permission`,
+`visibleWhen`, `enabledWhen`, `disabledReason`, `params`, `confirm`, `steps`, `success`, `failure`, `after`, `bulk { mode, max }`.
+Business steps: `update`, `transition`, `setEnabled`, `delete` (soft), `create`, `automation`. Presentation steps: `openForm`,
+`openRecord`, `openView`, `navigate` (module routes only), `message`, `refresh`. Business and presentation never mix. Expressions use the
+shared language with a closed context: record fields, `record_id`, `user_id`, `user_name`, `user_is_admin`, `company_id`, `today`,
+`selected_count`, `param_<key>`. The definition keeps the text; the compiler parses it into trees (`compileAction`), so text and tree cannot disagree.
+Developer reference: `docs/developers/acciones.md`.
+
+### 8.3 Execution
+
+`createActionRunner` (module-engine, ~250 lines, data-driven) is wired by a generated `api/<entity>-actions.js` and mounted at
+`GET/POST <entity>/actions[/<key>]` next to the CRUD routes. It never touches Prisma models: every mutation calls the generated entity services
+(`updateX`, `createX`, `setXEnabled` with `inTransaction`), so formulas, rollups (refreshed in the same transaction), uniques, checks,
+relation integrity, and the record automations of a normal save all run. Authorization: the caller needs the permission of every operation
+(`update`/`transition` -> update, `setEnabled`/`delete` -> delete, `create` -> target create, plus `permission`); verified server-side per request, then per
+record under a row lock (`FOR UPDATE`), re-evaluating `visibleWhen`/`enabledWhen`. Bulk: at most `bulk.max` (hard cap 100) distinct ids, `partial` (one
+transaction per record, per-record result) or `atomic` (all or nothing, others reported `ROLLED_BACK`). Idempotency: `idempotencyKey` claimed under
+`pg_advisory_xact_lock`, stored result replayed (`replayed: true`), concurrent duplicates execute once. Audit: one `AuditLog` row per execution (`ActionExecution`,
+execution id UUID v7, actor, company, ids, outcome; parameter keys, never values). Automations: writes trigger the module's record automations once; an explicit
+`automation` step does not run again an automation that write already started. Execution ids and structured results are the hook for Phase 3 step outputs.
+No new queue: work above the cap is not accepted; schedule an automation instead.
+
+### 8.4 Interface and Builder
+
+Runtime: `useEntityActions` (desktop shell) loads the actions the caller may run and adds row-menu items, selection-bar buttons and record-header buttons through
+three optional `RunlyTable`/`RunlyCrudView` props; confirmation + parameter dialog (shared `@runly/ui` fields, same validator as the server) and a result dialog that lists every failure.
+Presentation actions run in the browser (`openForm` / `openRecord` through the CRUD view's imperative API, `navigate` / `openView` through the router).
+Builder: an "Acciones" panel per entity and a visual designer (appearance, placements, conditions with the Phase 1 expression editor, parameters, steps, confirmation,
+messages, bulk mode) with live validation by the compiler's own `validateEntityActions`, a button preview and a plain-language summary of what it does and which permissions it needs.
+Renaming a field rewrites actions. Verified in a browser harness (light, dark, 390 px) and in the real run below.
+
+### 8.5 Demonstration modules (disposable, in `__tests__/fixtures/acciones-demo.js`)
+
+Purchase requests (approve, reject with reason, cancel atomically, edit, formula amount, notification automation), inventory (activate/deactivate, assign, move, adjust,
+unique serial, quantity check), projects (complete/reopen with a single automation run, assign, log hours with rollups, duplicate with a create step).
+
+### 8.6 Tests and real-flow evidence
+
+Engine/compiler/hub-contract unit tests; 4 PostgreSQL suites (actions: permissions, conditions, parameters, audit, partial/atomic bulk, limits, tenant scope, idempotency incl. 6 simultaneous retries,
+inventory and project demos); desktop helpers; 610 targeted tests passing (2 pre-existing skips); Hub `toolchain-compat`/MCP suites 27 passing.
+**Real authenticated run** (`.e2e/mbn-stack.mjs` + `.e2e/mbn-real.mjs`, Docker Supabase + API + built web on private ports, synthetic company, nothing touching 4010/5173):
+28/28 checks: login, Builder project created, validated and **published/installed**, formula/rollup/unique/check through the API, row action, action with a required parameter and confirmation,
+bulk approval from the selection bar, partial and all-or-nothing results, idempotent retries, a read-only user (no actions offered, 403, rollup masked, no sorting by it, dashboard widget
+refused while the rest of the dashboard answers), an editor user (can update, cannot create), audit rows with user/company/action/result and no parameter values, no page errors.
+The run found two real defects that the PostgreSQL tests could not: `pg_advisory_xact_lock` returns `void`, which the Prisma driver adapter cannot deserialize (idempotent actions answered 500;
+fixed by casting), and dashboards rejected `SUM` over a rollup/formula (fixed). Not covered in the browser: the Builder screens inside the real shell (they ran in the harness) and phone layout of the generated module.
+
+### 8.7 Schema changes
+
+None in Prisma. New: `module.manifest.js` `requires.engineFeatures`; generated `api/<entity>-actions.js`; `actions` in `ModuleDefinition`. Audit reuses `AuditLog`.
+
+### 8.8 Limitations
+
+- `emit event`: module-declared events are not preserved by ModuleDefinition v1 (`events` is rejected), so actions emit only through automations and the services they call.
+- `openRecord` opens the current record; opening a related record, and a toolbar placement button, are validated and accepted by the contract but the generic screen renders row, detail and selection placements only.
+- Actions cannot assign computed, file, JSON, multi-select or system-module relation fields (use the form).
+- A re-enable action loads disabled records by id, but the list never shows disabled records; use the Desactivados view or the API.
+- Hard cap 100 records per call; the explicit limit is the answer to "large jobs" (no new queue). Idempotency claims older than 5 minutes are treated as abandoned.
+- No generic export endpoint exists for module records; nothing to mask there. Search uses text fields only, never derived values. SDK and the ERP's own MCP do not expose actions yet.
+- The Hub copy of the features table is a manual mirror until the pinned toolchain exports `featureGaps`.
+
+### 8.9 Package publication plan (not executed)
+
+1. Publish `@runly-mx/module-engine`, `module-compiler` (and `core` if its pin changes) with the same source revision; the manifest `requires.engineFeatures` makes older ERPs refuse new modules instead of half-installing them.
+2. In `runly-developer-hub`: bump the three pins and `shared-packages.lock.json`, delete the local detection in `packages/contracts/engine-features.js` in favor of the compiler export, run `node scripts/sync-mcp-docs.mjs ../runly-web` (pages `datos-inteligentes` and `acciones` are new).
+3. In `runly-web`: `node scripts/sync-help-content.mjs`.
+4. Deploy the ERP first (so installs accept `requires`), then the Hub.
+
+### 8.10 Recommendation for Phase 3
+
+Automation graph v2 on top of what now exists: step outputs (`{{steps.key.field}}`) fed by the structured action results and execution ids, if/else branching using the same condition language, and an `action` trigger so a button can start a multi-step flow with its parameters. Do the capability registry (what the Builder may offer per company) next, since the action designer currently lists only the module's own automations.

@@ -110,7 +110,11 @@ node scripts/ci/run-gates.mjs release --full-suite                      # regres
 node scripts/content-certification/vertical-postgrest.mjs
 node scripts/content-certification/vertical-isolation.mjs
 node scripts/content-certification/vertical-concurrency.mjs
-TMPFS_BYTES=3145728 node scripts/content-certification/vertical-tmpfs.mjs
+# fixtures ruidosas del agotamiento de temporal (una sola vez)
+mkdir -p .artifacts/content-intelligence/stage51
+docker run --rm --network none --user 0 -v "$PWD/.artifacts/content-intelligence/stage51:/out" -v "$PWD/scripts/content-certification/fixtures-noisy.py:/mk.py:ro" --entrypoint python3 "$CI_CONTENT_WORKER_IMAGE" /mk.py
+node scripts/content-certification/vertical-tmpfs.mjs
+node scripts/content-certification/vertical-browser-isolation.mjs        # requiere el servidor web del laboratorio (CI_CONTENT_UI_URL, por defecto http://localhost:5188) y Playwright
 
 # Corpus por perfil de recursos
 for P in 2x4 4x8 8x16; do node scripts/content-certification/run.mjs --only corpus-standard --profile $P --out $OUT/$P; done
