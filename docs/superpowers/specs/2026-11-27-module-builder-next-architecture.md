@@ -242,3 +242,104 @@ generation, recompute on write, API, table/detail rendering, Builder editor), (c
 Capability states come from reading source and docs, not from running every editor flow in a
 browser. The Hub repo (`runly-developer-hub`) and marketplace were inventoried by structure and
 docs only. Service and event counts are from the catalogs at this commit.
+
+## 7. Phase 1 delivered (2026-12-01): intelligent data models
+
+Status: implemented and verified locally, **not pushed, not published, not deployed**. RC1-r2 and the
+(disabled, experimental) Secure Runtime are untouched.
+
+### 7.1 Capabilities
+
+| Capability | Where it lives | Notes |
+|---|---|---|
+| Shared expression language | `packages/module-engine/src/expressions.js` | one parser, analyzer and evaluator; Secure Runtime (`secure-runtime/declarative/expressions.js`) now delegates to it with its original subset, arities and limits |
+| `formula` field | engine `FIELD_TYPES`, compiler, generated service, Builder | stored column recomputed on every write; clients cannot write it |
+| `rollup` field | same | count/sum/avg/min/max over a same-module relation, refreshed in the related write's transaction |
+| `uniques` | model `uniques` -> partial/composite UNIQUE INDEX | company scoped, soft-delete aware, NULL-safe, DB-enforced |
+| `checks` | entity `checks` -> generated `<entity>-computed.js` | boolean expression evaluated on every write (422 + configured message) |
+| Feature map | `RME3_FEATURES` / `RME3_ENGINE_CONTRACT.features` and `expressionLanguage` | `{ expressions, formulas, rollups, uniqueConstraints, checks }`, all `1`; also in `GET /module-builder/capabilities` |
+| Backfill | `module-computed-refresh-service.js`, called by both publish wirings | recomputes rollups (set-based) and formulas (batched) after an update, only writing changed rows |
+
+### 7.2 Expression language architecture
+
+Two representations on purpose. **Source** is what a person writes (`cantidad * precio * (1 - descuento / 100)`,
+function names English, messages Spanish). **Tree** is the stored, serializable, versioned form
+(`{ field } | { value } | { op, args }`, `formula: { version: 1, tree }`). `parseExpression` turns source into
+a tree, `printExpression` back; only trees are evaluated. The definition stores the source (`expression`) and
+the compiler derives the tree, so the two cannot disagree. Layers: `parse` -> `analyzeExpression` (shape, ops,
+arity, limits, field references, static types, dependencies) -> `evaluateExpression` (allowlisted ops, step
+budget, no `eval`/`Function`, no property access). Types: number, text, boolean, date. Limits: 1000 chars,
+200 nodes, depth 32, 1000 steps. Errors are `ExpressionError { code, message, position | path }`. Evaluation is
+deterministic (no clock). Money: arithmetic in IEEE doubles normalized to 8 decimals, rounded half away from
+zero to 4 on store (`NUMERIC(18,4)`); exact for values below 1e15.
+
+Formula sets (`analyzeFormulaFields`) validate every formula against its siblings, order them stably and detect
+direct and indirect cycles; rollups are numeric leaves, and a rollup cannot read a value derived from another
+rollup, so formula/rollup cycles cannot be built.
+
+Derived (computed at read) values were rejected: stored columns keep sort, filter, search, pagination and
+reports in plain SQL. The cost is the recompute on write and the backfill on update.
+
+### 7.3 Schema changes
+
+No Prisma migration. Model-level additions through the existing ORM sync: `formula`/`rollup` columns
+(`NUMERIC(18,4)` / `VARCHAR` / `BOOLEAN` / `DATE` / `INTEGER`), unique indexes `<table>_uq_<name>` (partial
+`WHERE "enabled"`, `company_id` first), index inspection and diff now understand partial indexes. A unique index
+over existing duplicates is `NEEDS_CHECK`: the plan lists the conflicting groups (`conflicts`: values, count, first
+ids) and nothing is modified.
+
+### 7.4 Builder experience
+
+Field type "Calculado (formula)": result type, presentation, expression text area with field / function /
+operator pickers inserting at the caret, live status from the same engine, sample inputs and live result.
+"Resumen de relacionados": related entity (by relation), calculation, numeric source. Entity "Reglas de datos"
+panel: unique values (1-4 fields, message, ignore-disabled) and validation rules with a live "se cumple / no se
+cumple" test. Renaming a field rewrites formulas, rules, constraints and rollups; deleting lists what uses it.
+The preview computes real formula values from its sample rows. Verified in a browser harness (light, dark, 390 px
+phone, no console errors); see 7.8.
+
+### 7.5 Demonstration modules (disposable fixtures, not the official modules)
+
+`packages/module-compiler/src/__tests__/fixtures/{compras,inventario,proyectos}-demo.js`: purchases (subtotal,
+total), inventory (unique serial, unique code per branch, stock value, quantity rule), projects (hours rollup, task
+count, largest task, progress formula that reads a rollup).
+
+### 7.6 Tests
+
+Engine 10 + 1 (language, limits, hostile trees, cycles, contract); compiler 5 + 5 disposable PostgreSQL 18
+(`RUNLY_COMPUTED_TEST_DATABASE_URL`): server-only formulas, concurrent updates, 10 simultaneous inserts with one
+winner, tenant isolation, NULLs, disable/re-enable, 20 concurrent rollup writes with no lost update, rollup moves
+between parents, permission masking, backfill, duplicate diagnosis and partial-index round trip; desktop helpers 7;
+preview 1. Existing suites: compiler/engine 326 (7 skipped without PostgreSQL), module services and Secure Runtime 188, all passing.
+
+### 7.7 Compatibility
+
+Definitions without computed data compile to the same files except: `setXEnabled` of every generated service no
+longer 404s when re-enabling a soft-deleted record (it read the row through the enabled-only getter); every other
+generated file is unchanged, so existing modules keep working and only differ in package hash when re-published.
+Eight definitions found in `modules/custom` still validate and compile (one was already invalid for unrelated reasons).
+Secure Runtime declarative schemas behave as before (21 tests).
+
+### 7.8 Pending and limits
+
+- **Developer Hub / MCP**: the Hub compiles against a pinned published toolchain, which rejects `formula`/`rollup`
+  (`INVALID_FIELD_TYPE`) until packages are republished and the pin is bumped. `toolchain-compat` should compare
+  `engine.features`. After publishing: `node scripts/sync-help-content.mjs` in `runly-web`, then
+  `node scripts/sync-mcp-docs.mjs ../runly-web` in the Hub (docs `datos-inteligentes.md` is new). Nothing was published.
+- Not exercised against the full ERP stack (API + Supabase + login): the PostgreSQL tests run the generated
+  routers and migration planner against a disposable server, the UI ran in a harness.
+- Rollups: same module, one level, active records only, no filters, numeric sources. No date min/max.
+- Unique constraints cannot include formula/rollup/file/json/multiselect/long text. Checks are not re-run when a
+  record is re-enabled (the unique index is).
+- A dashboard widget that sums a rollup uses the widget's own permission, not the related entity's.
+- Backfill runs after every publish of a module with computed fields (full scan, idempotent); fine at current sizes,
+  needs a changed-definition guard for very large tables.
+- Public link forms never show computed fields. No visual designer yet for `activeOnly` conflicts beyond the update
+  report listing them.
+
+### 7.9 Recommendation for Phase 2
+
+Actions and bulk operations (section 4, Phase 2) now have everything they need: `visibleWhen`/`enabledWhen`/
+`confirm` are expressions over the same tree, validated and typed by `analyzeExpression`, and bulk results can
+reuse the per-row error shape of `checks`. Do the `features` comparison in the Hub toolchain-compat document
+first so authors learn what the pinned toolchain lacks.

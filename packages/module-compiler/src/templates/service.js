@@ -181,7 +181,7 @@ function buildCreateFn(pascal, table, entity, companyScoped, errorClass, allFiel
   lines.push(activityCall(config, entity, { companyExpr: companyScoped ? 'safeCompanyId' : 'companyId', verbExpr: "'create'", rowVar: 'row' }))
   lines.push('    return row')
   lines.push('  } catch (error) {')
-  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(uniqueMessage(error), 409)`)
+  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(${uniqueMessageExpr(entity)}, 409)`)
   lines.push('    throw error')
   lines.push('  }')
   lines.push('}')
@@ -246,7 +246,7 @@ function buildUpdateFn(pascal, table, entity, companyScoped, softDelete, errorCl
   lines.push(activityCall(config, entity, { companyExpr: companyScoped ? 'safeCompanyId' : 'companyId', verbExpr: "'update'", rowVar: 'updated', beforeVar: 'before', afterExpr }))
   lines.push('    return updated')
   lines.push('  } catch (error) {')
-  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(uniqueMessage(error), 409)`)
+  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(${uniqueMessageExpr(entity)}, 409)`)
   lines.push('    throw error')
   lines.push('  }')
   lines.push('}')
@@ -278,18 +278,27 @@ function buildSetEnabledFn(pascal, table, companyScoped, errorClass, entity, rel
   // A disabled record is invisible to getById, so re-enabling has no "before" to read.
   lines.push(`  const before = enabled ? null : await get${pascal}ById({ companyId: ${companyScoped ? 'safeCompanyId' : 'null'}, id: safeId })`)
   // Re-enabling can collide with an active record that took the value meanwhile.
-  lines.push('  let updated')
-  lines.push('  try {')
-  lines.push('    updated = await withDbErrorMapping(async () => {')
-  lines.push('      const rows = await prisma.$queryRaw`')
-  lines.push('        UPDATE ' + table + ' SET enabled = ${Boolean(enabled)}, updated_at = now() WHERE id = ${safeId}' + companyWhere + ' RETURNING *')
-  lines.push('      `')
-  lines.push('      return firstRow(rows)')
-  lines.push('    })')
-  lines.push('  } catch (error) {')
-  lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(uniqueMessage(error), 409)`)
-  lines.push('    throw error')
-  lines.push('  }')
+  if (entity.uniques?.length) {
+    lines.push('  let updated')
+    lines.push('  try {')
+    lines.push('    updated = await withDbErrorMapping(async () => {')
+    lines.push('      const rows = await prisma.$queryRaw`')
+    lines.push('        UPDATE ' + table + ' SET enabled = ${Boolean(enabled)}, updated_at = now() WHERE id = ${safeId}' + companyWhere + ' RETURNING *')
+    lines.push('      `')
+    lines.push('      return firstRow(rows)')
+    lines.push('    })')
+    lines.push('  } catch (error) {')
+    lines.push(`    if (isUniqueViolation(error)) throw new ${errorClass}(uniqueMessage(error), 409)`)
+    lines.push('    throw error')
+    lines.push('  }')
+  } else {
+    lines.push('  const updated = await withDbErrorMapping(async () => {')
+    lines.push('    const rows = await prisma.$queryRaw`')
+    lines.push('      UPDATE ' + table + ' SET enabled = ${Boolean(enabled)}, updated_at = now() WHERE id = ${safeId}' + companyWhere + ' RETURNING *')
+    lines.push('    `')
+    lines.push('    return firstRow(rows)')
+    lines.push('  })')
+  }
   lines.push(`  if (!updated) throw new ${errorClass}('Registro no encontrado.', 404)`)
   if (parents.length) lines.push('  await refreshRollupParents(safeCompanyId, updated)')
   lines.push(`  await prisma.auditLog.create({ data: { actorId: actorId ?? null, moduleKey: MODULE_KEY, entityType: '${entityType}', entityId: updated.id, action: '${entity.name}.' + (enabled ? 'enable' : 'disable'), before, after: updated } })`)
@@ -311,7 +320,13 @@ function buildFieldValue(entity, fieldName) {
 
 // Unique constraints are enforced by database indexes; this maps a violation back to the
 // message the Builder declared (or a generic one when the index is not a declared constraint).
+// Entities without declared constraints keep the original generic message and no extra code.
+function uniqueMessageExpr(entity) {
+  return entity.uniques?.length ? 'uniqueMessage(error)' : "'Ya existe un registro con esos datos.'"
+}
+
 function buildUniqueBlock(table, entity) {
+  if (!entity.uniques?.length) return ''
   const uniques = (entity.uniques ?? []).map((unique) => {
     const labels = unique.fields.map((name) => (entity.fields.find((field) => field.name === name)?.label || name).toLowerCase())
     return {
