@@ -9,6 +9,7 @@ export {
   validateModuleDefinition,
 } from './definition.js'
 export { compileModule } from './compiler.js'
+export { requiredFeatures, featureGaps, FEATURE_REMEDIES } from './features.js'
 export { archiveModule } from './archive.js'
 export { DEVELOPER_DOCS_DIR, developerDocFiles, isDeveloperDocPath } from './developer-docs.js'
 export { DEFINITION_FILE, EXTENSIONS_MAX_BYTES, hasExtensions, isExtensionFilePath } from './extensions.js'

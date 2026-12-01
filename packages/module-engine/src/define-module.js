@@ -1,3 +1,4 @@
+import { RME3_FEATURES } from './contracts.js'
 import { MODULE_KINDS } from './constants.js'
 import { ModuleEngineError } from './errors.js'
 import { isModuleIconName } from './module-icons.js'
@@ -166,6 +167,10 @@ function deriveLegacyPwa(manifest) {
 
 export function validateManifest(manifest, options = {}) {
   const errors = []
+  // Engine features the module was built for; this runtime must provide each at that version.
+  for (const [feature, version] of Object.entries(manifest?.requires?.engineFeatures ?? {})) {
+    if ((RME3_FEATURES[feature] ?? 0) < Number(version)) errors.push(`MODULE_REQUIRES_NEWER_RUNTIME: requires engine feature "${feature}" v${version}, this runtime provides ${RME3_FEATURES[feature] ? `v${RME3_FEATURES[feature]}` : 'none'}`)
+  }
 
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     return { valid: false, errors: ['manifest must be a plain object'] }

@@ -1,0 +1,48 @@
+// Which engine features a ModuleDefinition needs, and which of them a toolchain lacks.
+// A toolchain declares what it supports in RME3_ENGINE_CONTRACT.features ({ name: version }).
+// Consumers (Developer Hub validate/import/install, MCP, Marketplace) compare instead of letting a
+// generic compile error say "unsupported type": the gap names the feature, the place and the remedy.
+export const FEATURE_REMEDIES = Object.freeze({
+  expressions: 'Actualiza el toolchain del ERP o quita las expresiones.',
+  formulas: 'Quita los campos calculados (formula) o usa un toolchain con formulas.',
+  rollups: 'Quita los campos de resumen (rollup) o usa un toolchain con rollups.',
+  uniqueConstraints: 'Quita entities[].uniques o usa un toolchain con uniqueConstraints.',
+  checks: 'Quita entities[].checks o usa un toolchain con checks.',
+  actions: 'Quita entities[].actions o usa un toolchain con actions.',
+})
+
+// [{ feature, path, version }] in definition order.
+export function requiredFeatures(definition) {
+  const needs = []
+  const add = (feature, path) => needs.push({ feature, path, version: 1 })
+  ;(definition?.entities ?? []).forEach((entity, entityIndex) => {
+    const base = `entities[${entityIndex}]`
+    ;(entity.fields ?? []).forEach((field, fieldIndex) => {
+      const path = `${base}.fields[${fieldIndex}]`
+      if (field.type === 'formula') { add('formulas', path); add('expressions', path) }
+      if (field.type === 'rollup') add('rollups', path)
+    })
+    if (entity.uniques?.length) add('uniqueConstraints', `${base}.uniques`)
+    if (entity.checks?.length) { add('checks', `${base}.checks`); add('expressions', `${base}.checks`) }
+    if (entity.actions?.length) { add('actions', `${base}.actions`); add('expressions', `${base}.actions`) }
+  })
+  return needs
+}
+
+// Gaps against `available` ({ feature: version }); a missing key or a lower version is a gap.
+export function featureGaps(definition, available = {}) {
+  const seen = new Set()
+  const gaps = []
+  for (const need of requiredFeatures(definition)) {
+    if ((available?.[need.feature] ?? 0) >= need.version) continue
+    const key = `${need.feature}:${need.path}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    gaps.push({
+      path: need.path, code: 'TOOLCHAIN_FEATURE_MISSING', severity: 'error', feature: need.feature, requiredVersion: need.version,
+      availableVersion: available?.[need.feature] ?? null,
+      message: `Este módulo usa «${need.feature}» (v${need.version}) en ${need.path}, que el toolchain no incluye. ${FEATURE_REMEDIES[need.feature] ?? ''}`.trim(),
+    })
+  }
+  return gaps
+}

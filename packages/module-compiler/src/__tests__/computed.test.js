@@ -72,3 +72,26 @@ test('a validation rule cannot read a restricted derived value (the error would 
   }
   assert.deepEqual(errorsOf(definition), ['CHECK_READS_RESTRICTED', 'CHECK_READS_RESTRICTED'])
 })
+
+test('feature gaps name the feature, the place and the remedy; the manifest declares what it requires', async () => {
+  const { featureGaps, requiredFeatures } = await import('../features.js')
+  const { validateManifest } = await import('@runly/module-engine')
+  const definition = compras()
+  assert.deepEqual([...new Set(requiredFeatures(definition).map((n) => n.feature))].sort(), ['checks', 'expressions', 'formulas', 'uniqueConstraints'])
+  const gaps = featureGaps(definition, {})
+  assert.ok(gaps.every((gap) => gap.code === 'TOOLCHAIN_FEATURE_MISSING' && gap.path && gap.message.includes(gap.feature)))
+  assert.ok(gaps.some((gap) => gap.path === 'entities[0].fields[4]' && gap.feature === 'formulas'))
+  assert.deepEqual(featureGaps(definition, { expressions: 1, formulas: 1, uniqueConstraints: 1, checks: 1 }), [])
+  assert.equal(featureGaps(definition, { expressions: 1, formulas: 1, uniqueConstraints: 1, checks: 0 })[0].feature, 'checks')
+
+  const manifest = compileModule(definition).files.find((f) => f.path === 'module.manifest.js').content
+  assert.match(manifest, /requires: \{ engineFeatures: \{[^}]*"formulas":1/)
+  const plain = compileModule(compras({ uniques: undefined, checks: undefined, fields: [field('folio', 'text')] })).files.find((f) => f.path === 'module.manifest.js').content
+  assert.doesNotMatch(plain, /requires:/)
+
+  const base = { key: 'custom.x', name: 'X', version: '1.0.0', kind: 'FEATURE', icon: 'Package', color: '#2563EB', pwa: { shortName: 'X', startPath: '/x' }, dependencies: [], models: [], views: [], permissions: [], navigation: [] }
+  assert.equal(validateManifest({ ...base, requires: { engineFeatures: { formulas: 1 } } }).valid, true)
+  const future = validateManifest({ ...base, requires: { engineFeatures: { formulas: 2, timeTravel: 1 } } })
+  assert.equal(future.valid, false)
+  assert.ok(future.errors.every((message) => message.startsWith('MODULE_REQUIRES_NEWER_RUNTIME')))
+})

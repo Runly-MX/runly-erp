@@ -1,3 +1,4 @@
+import { requiredFeatures } from '../features.js'
 import { toPascal, moduleSlug, entityRouteBase, permKey, toKebab } from './helpers.js'
 import { dashboardFileName } from './dashboard.js'
 import { kanbanFileName } from './kanban.js'
@@ -107,7 +108,7 @@ export default defineRunlyModule({
     shortName: ${JSON.stringify(config.pwa.shortName)},
     startPath: '${config.pwa.startPath}',
   },
-  dependencies: ${JSON.stringify(config.dependencies ?? [{ key: 'runly.core' }])},
+  dependencies: ${JSON.stringify(config.dependencies ?? [{ key: 'runly.core' }])},${requiresBlock(config)}
   models: [
 ${modelPaths}
   ],
@@ -147,4 +148,12 @@ ${navigation}
 
 function buildPermLabel(verb, label) {
   return `${verb} ${label.toLowerCase()}`
+}
+
+// A runtime without these engine features must refuse the module instead of half-installing it.
+function requiresBlock(config) {
+  const features = {}
+  for (const need of requiredFeatures(config)) features[need.feature] = Math.max(features[need.feature] ?? 0, need.version)
+  return Object.keys(features).length ? `
+  requires: { engineFeatures: ${JSON.stringify(features)} },` : ''
 }
