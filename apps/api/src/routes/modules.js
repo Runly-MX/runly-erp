@@ -763,6 +763,10 @@ export function createModulesRouter({
         applySchemaMigration: async ({ plan, actorId }) =>
           schemaMigrationSvc.applyModuleSchemaMigration({ plan, actorId }),
         reconcilePublishedPackage: async ({ key, staged, moduleRow, publicationPlan, actorId }) => {
+          // Computed definitions as they were installed, read before the metadata sync overwrites them.
+          const previousModels = moduleRow?.status === "INSTALLED"
+            ? new Map((await prisma.runlyModel.findMany({ where: { moduleKey: key }, select: { tableName: true, schema: true } })).map((row) => [row.tableName, row.schema]))
+            : null;
           await svc.syncModules({ manifests: [staged.manifest], actorId });
           // syncModuleMetadata only upserts RunlyModel/RunlyField/RunlyView/
           // Blueprint rows — never physical DB schema — so gating it on
@@ -781,7 +785,7 @@ export function createModulesRouter({
             // Connections read the manifest/models just synced above.
             await connectionLifecycle.syncModuleConnections({ moduleKey: key });
             // Rows written before a formula/rollup existed (or changed) get their values now.
-            await computedRefreshSvc.refreshModels({ models: staged.models }).catch((error) => console.warn(`[${key}] computed refresh failed`, error?.message));
+            await computedRefreshSvc.refreshModels({ models: staged.models, previous: previousModels, onProgress: (p) => p.scanned % 5000 === 0 && console.info(`[${key}] computed refresh ${p.table}: ${p.scanned} rows scanned, ${p.updated} updated`) }).catch((error) => console.warn(`[${key}] computed refresh failed`, error?.message));
           }
           const syncResult = await syncDiscoveredModuleDependencies({
             prisma,

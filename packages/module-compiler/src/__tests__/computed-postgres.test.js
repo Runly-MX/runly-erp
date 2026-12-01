@@ -211,12 +211,37 @@ test('refresh backfills formulas and rollups of rows written before they existed
     }))
     const service = createModuleComputedRefreshService({ prisma: { $executeRawUnsafe: async (sql, ...v) => (await pool.query(sql, v)).rowCount, $queryRawUnsafe: async (sql, ...v) => (await pool.query(sql, v)).rows } })
     const report = await service.refreshModels({ models })
-    assert.equal(report.proyectos_demo_proyecto, 1)
+    assert.equal(report.proyectos_demo_proyecto.updated, 1)
     const row = (await pool.query('SELECT * FROM proyectos_demo_proyecto WHERE id = $1', [project.id])).rows[0]
     assert.equal(Number(row.horas_reales), 10)
     assert.equal(Number(row.tareas), 2)
     assert.equal(Number(row.avance), 50)
-    assert.deepEqual(await service.refreshModels({ models }), { proyectos_demo_proyecto: 0 }, 'a second run changes nothing')
+    assert.equal((await service.refreshModels({ models })).proyectos_demo_proyecto.updated, 0, 'a second unconditional run changes nothing')
+
+    // Targeted: the same definition, or a purely visual change, recomputes nothing.
+    const previous = new Map(models.map((m) => [m.tableName, JSON.parse(JSON.stringify(m))]))
+    assert.deepEqual(await service.refreshModels({ models, previous }), {})
+    const relabeled = JSON.parse(JSON.stringify(models))
+    relabeled[0].label = 'Otro nombre'
+    relabeled[0].fields.find((f) => f.name === 'nombre').label = 'Título'
+    assert.deepEqual(await service.refreshModels({ models: relabeled, previous }), {})
+
+    // A changed formula recomputes only that formula (and what reads it), over all existing rows.
+    const edited = JSON.parse(JSON.stringify(models))
+    const avance = edited[0].fields.find((f) => f.name === 'avance')
+    avance.formula = { version: 1, tree: { op: 'mul', args: [{ field: 'horas_reales' }, { value: 2 }] } }
+    const changedReport = await service.refreshModels({ models: edited, previous })
+    assert.deepEqual(changedReport.proyectos_demo_proyecto.formulas, ['avance'])
+    assert.deepEqual(changedReport.proyectos_demo_proyecto.rollups, [])
+    assert.equal(changedReport.proyectos_demo_proyecto.updated, 1)
+    assert.equal(Number((await pool.query('SELECT avance FROM proyectos_demo_proyecto WHERE id = $1', [project.id])).rows[0].avance), 20)
+
+    // A changed rollup recomputes the rollup and the formulas that read it.
+    const rolled = JSON.parse(JSON.stringify(models))
+    rolled[0].fields.find((f) => f.name === 'horas_reales').rollup.aggregate = 'max'
+    const rolledReport = await service.refreshModels({ models: rolled, previous })
+    assert.deepEqual(rolledReport.proyectos_demo_proyecto.rollups, ['horas_reales'])
+    assert.deepEqual(rolledReport.proyectos_demo_proyecto.formulas, ['avance'])
   } finally { await mounted.cleanup() }
 }))
 
