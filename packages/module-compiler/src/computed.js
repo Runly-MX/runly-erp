@@ -6,7 +6,7 @@
 //             checks:  [{ key, expression, message, label? }] }   // expression must evaluate to a boolean
 // The expression source is what people write; the tree is what the engine stores and evaluates.
 import {
-  EXPRESSION_TYPES, EXPRESSION_VERSION, ExpressionError, analyzeExpression, analyzeFormulaFields, fieldTypeMap,
+  EXPRESSION_TYPES, EXPRESSION_VERSION, ExpressionError, analyzeExpression, analyzeFormulaFields, expressionDependencies, fieldTypeMap,
   parseExpression, validateUniques,
 } from '@runly/module-engine/browser'
 
@@ -16,10 +16,15 @@ export const MAX_MESSAGE = 200
 const diagnostic = (path, code, message) => ({ path, code, message, severity: 'error' })
 
 export const isFormula = (field) => field?.type === 'formula'
+export const isRollup = (field) => field?.type === 'rollup'
+// Computed fields are derived by the server; clients can neither write nor default them.
+export const isComputed = (field) => isFormula(field) || isRollup(field)
+export const ROLLUP_AGGREGATES = ['count', 'sum', 'avg', 'min', 'max']
 export const fieldName = (field) => field.key ?? field.name
 
 // How a computed field is shown in tables, details and dashboards: as the type of its result.
 export function displayType(field) {
+  if (isRollup(field)) return field.displayFormat === 'currency' ? 'decimal' : 'number'
   if (!isFormula(field)) return field.type
   if (field.resultType === 'number') return field.displayFormat === 'currency' ? 'decimal' : 'number'
   return ({ date: 'date', boolean: 'boolean' })[field.resultType] ?? 'text'
@@ -30,7 +35,7 @@ export function displayType(field) {
 export function withDisplayTypes(definition) {
   return { ...definition, entities: (definition.entities ?? []).map((entity) => ({
     ...entity,
-    fields: (entity.fields ?? []).map((field) => (isFormula(field) ? { ...field, type: displayType(field), computed: true } : field)),
+    fields: (entity.fields ?? []).map((field) => (isComputed(field) ? { ...field, type: displayType(field), computed: true } : field)),
   })) }
 }
 
@@ -116,4 +121,50 @@ export function normalizeChecks(checks) {
   })
 }
 
-export const entityHasComputed = (entity) => (entity.fields ?? []).some(isFormula) || (entity.checks?.length ?? 0) > 0
+export const entityHasComputed = (entity) => (entity.fields ?? []).some(isComputed) || (entity.checks?.length ?? 0) > 0
+
+// Rollups that read this entity: [{ parent, field (rollup field), via (relation field of this entity) }].
+export function rollupParents(entities, entity) {
+  const key = entity.key ?? entity.name
+  return entities.flatMap((parent) => (parent.fields ?? [])
+    .filter((field) => isRollup(field) && field.rollup?.entity === key)
+    .map((field) => ({ parent, field, via: field.rollup.field })))
+}
+
+// Does a field's value come, directly or through formulas, from a rollup?
+function derivesFromRollup(entity, name, seen = new Set()) {
+  const field = (entity.fields ?? []).find((f) => fieldName(f) === name)
+  if (!field || seen.has(name)) return false
+  seen.add(name)
+  if (isRollup(field)) return true
+  if (!isFormula(field)) return false
+  try { return expressionDependencies(formulaTree(field)).some((dep) => derivesFromRollup(entity, dep, seen)) } catch { return false }
+}
+
+// Rollups aggregate related records: validated against the whole definition.
+export function validateRollups(definition, errors) {
+  const entities = new Map((definition.entities ?? []).map((entity) => [entity.key ?? entity.name, entity]))
+  ;(definition.entities ?? []).forEach((entity, entityIndex) => (entity.fields ?? []).forEach((field, fieldIndex) => {
+    if (!isRollup(field)) return
+    const path = `entities[${entityIndex}].fields[${fieldIndex}]`
+    const fail = (sub, code, message) => errors.push(diagnostic(`${path}.${sub}`, code, message))
+    const r = field.rollup
+    if (field.required) fail('required', 'ROLLUP_NOT_REQUIRED', 'Un campo de resumen no puede ser obligatorio.')
+    if (field.default !== undefined) fail('default', 'FORMULA_NO_DEFAULT', 'Un campo de resumen no admite valor por defecto.')
+    if (field.displayFormat !== undefined && !['currency', 'number'].includes(field.displayFormat)) fail('displayFormat', 'FORMULA_DISPLAY_FORMAT', 'displayFormat debe ser currency o number.')
+    if (!r || typeof r !== 'object') { fail('rollup', 'ROLLUP_INVALID', 'El campo de resumen requiere la configuración rollup.'); return }
+    if (!ROLLUP_AGGREGATES.includes(r.aggregate)) fail('rollup.aggregate', 'ROLLUP_AGGREGATE', `El cálculo debe ser uno de: ${ROLLUP_AGGREGATES.join(', ')}.`)
+    const child = entities.get(r.entity)
+    if (!child) { fail('rollup.entity', 'ROLLUP_ENTITY_NOT_FOUND', `La entidad relacionada «${r.entity}» no existe.`); return }
+    if (child === entity) { fail('rollup.entity', 'ROLLUP_SELF', 'Un resumen no puede leer su propia entidad.'); return }
+    if (entity.companyScoped === false || child.companyScoped === false) fail('rollup.entity', 'ROLLUP_COMPANY_SCOPE', 'Los resúmenes solo funcionan entre entidades de la misma empresa.')
+    const via = (child.fields ?? []).find((f) => fieldName(f) === r.field)
+    if (!via || via.type !== 'relation' || via.targetEntity !== (entity.key ?? entity.name)) fail('rollup.field', 'ROLLUP_RELATION_INVALID', `«${r.field}» debe ser un campo de relación de ${r.entity} hacia ${entity.key ?? entity.name}.`)
+    if (r.aggregate && r.aggregate !== 'count') {
+      const source = (child.fields ?? []).find((f) => fieldName(f) === r.source)
+      const numeric = source && (['number', 'decimal'].includes(source.type) || (isFormula(source) && source.resultType === 'number'))
+      if (!numeric) fail('rollup.source', 'ROLLUP_SOURCE_TYPE', `«${r.source}» debe ser un campo numérico de ${r.entity}.`)
+      else if (derivesFromRollup(child, r.source)) fail('rollup.source', 'EXPR_CYCLE', `«${r.source}» depende de otro resumen: un resumen no puede leer valores derivados de resúmenes.`)
+    }
+  }))
+}

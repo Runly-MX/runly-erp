@@ -1,7 +1,7 @@
 import { toPascal, moduleSlug } from './helpers.js'
 import { isSameModuleRelation } from '../relations.js'
 import { listOrderBy, listRequestedOrderBy } from '../list-config.js'
-import { entityHasComputed } from './computed.js'
+import { entityHasComputed, rollupParents } from '../computed.js'
 import { hasInboundRules, hasRelationsModule, outboundRelations, relationLabelSql } from './relations.js'
 
 function toPascalSimple(str) {
@@ -31,6 +31,9 @@ export function generateService(config, entity) {
   const moduleKeyLine = `const MODULE_KEY = '${config.key}'`
     + (rel.filterFields.length ? '\nconst UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i' : '')
   const computed = entityHasComputed(entity)
+  const parents = rollupParents(config.entities, entity)
+  const parentImports = [...new Set(parents.map((p) => p.parent.name ?? p.parent.key))].map((name) => `\nimport { refreshRollups as refresh${toPascal(name)} } from './${name}-computed.js'`).join('')
+  const parentBlock = parents.length ? `\n\n// Rollups that aggregate this entity: refreshed in the same transaction, owners locked in id order.\nconst ROLLUP_PARENTS = [${[...new Map(parents.map((p) => [`${p.parent.name ?? p.parent.key}:${p.via}`, p])).values()].map((p) => `{ key: '${p.parent.name ?? p.parent.key}', refresh: refresh${toPascal(p.parent.name ?? p.parent.key)}, via: '${p.via}' }`).join(', ')}]\n` : ''
   const computedImport = computed ? `
 import { applyComputed, failedChecks } from './${entity.name}-computed.js'` : ''
   const uniqueBlock = buildUniqueBlock(table, entity)
@@ -49,12 +52,16 @@ import { applyComputed, failedChecks } from './${entity.name}-computed.js'` : ''
     .map((fn) => indent(fn, 2))
     .join('\n\n')
 
-  return `${importLine}${relationsImport}${computedImport}
+  return `${importLine}${relationsImport}${computedImport}${parentImports}
 
-${moduleKeyLine}${uniqueBlock}
+${moduleKeyLine}${uniqueBlock}${parentBlock}
 
 export function create${pascal}Service({ prisma }) {
-${fnBodies}
+${parents.length ? indent(`async function refreshRollupParents(companyId, ...rows) {
+  const targets = new Map()
+  for (const row of rows) for (const { key, refresh, via } of ROLLUP_PARENTS) { const id = row?.[via]; if (id) targets.set(key + ':' + id, { refresh, id }) }
+  for (const { refresh, id } of [...targets.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)))) await refresh(prisma, { companyId, id })
+}`, 2) + '\n\n' : ''}${fnBodies}
 
   return { ${returnedMethods.join(', ')} }
 }
@@ -145,8 +152,14 @@ function buildCreateFn(pascal, table, entity, companyScoped, errorClass, allFiel
     : allFields.map((f) => buildFieldValue(entity, f))
   const entityType = toPascalSimple(entity.name)
   const lines = []
-  lines.push(`async function create${pascal}({ companyId, data, actorId }) {`)
+  const parents = rollupParents(config.entities, entity)
+  lines.push(`async function create${pascal}({ companyId, data, actorId${parents.length ? ', inTransaction = false' : ''} }) {`)
   if (companyScoped) lines.push('  const safeCompanyId = toScopedCompanyUuid(companyId)')
+  if (parents.length) {
+    lines.push('  if (!inTransaction) {')
+    lines.push(`    return prisma.$transaction((tx) => create${pascal}Service({ prisma: tx }).create${pascal}({ companyId, data, actorId, inTransaction: true }))`)
+    lines.push('  }')
+  }
   if (rel.outbound) lines.push(`  await assertRelationTargets(prisma, { companyId: ${companyScoped ? 'safeCompanyId' : 'companyId'}, data })`)
   if (entityHasComputed(entity)) {
     lines.push('  const prepared = applyComputed(null, data)')
@@ -163,6 +176,7 @@ function buildCreateFn(pascal, table, entity, companyScoped, errorClass, allFiel
   lines.push('      `')
   lines.push('      return firstRow(rows)')
   lines.push('    })')
+  if (parents.length) lines.push('    await refreshRollupParents(safeCompanyId, row)')
   lines.push(`    await prisma.auditLog.create({ data: { actorId: actorId ?? null, moduleKey: MODULE_KEY, entityType: '${entityType}', entityId: row?.id ?? null, action: '${entity.name}.create', before: null, after: row } })`)
   lines.push(activityCall(config, entity, { companyExpr: companyScoped ? 'safeCompanyId' : 'companyId', verbExpr: "'create'", rowVar: 'row' }))
   lines.push('    return row')
@@ -187,25 +201,29 @@ function buildUpdateFn(pascal, table, entity, companyScoped, softDelete, errorCl
   })
   const lines = []
   const computed = entityHasComputed(entity)
-  lines.push(`async function update${pascal}({ companyId, id, data, actorId${computed ? ', inTransaction = false' : ''} }) {`)
+  const parents = rollupParents(config.entities, entity)
+  const locked = computed || parents.length > 0
+  lines.push(`async function update${pascal}({ companyId, id, data, actorId${locked ? ', inTransaction = false' : ''} }) {`)
   if (companyScoped) lines.push('  const safeCompanyId = toScopedCompanyUuid(companyId)')
   lines.push(`  const safeId = normalizeRecordId(id, '${notFoundMsg}')`)
   const companyArg = companyScoped ? 'safeCompanyId' : 'null'
-  if (computed) {
+  if (locked) {
     // Computed values derive from the whole record: lock the row, read it, then compute and write in one transaction.
     lines.push('  if (!inTransaction) {')
     lines.push(`    return prisma.$transaction((tx) => create${pascal}Service({ prisma: tx }).update${pascal}({ companyId, id, data, actorId, inTransaction: true }))`)
     lines.push('  }')
     lines.push('  await withDbErrorMapping(() => prisma.$queryRaw`SELECT id FROM ' + table + ' WHERE id = ${safeId}' + companyWhere + ' FOR UPDATE`)')
     lines.push(`  const before = await get${pascal}ById({ companyId: ${companyArg}, id: safeId })`)
-    lines.push('  const prepared = applyComputed(before, data)')
-    lines.push('  data = prepared.data')
-    lines.push(`  const broken = failedChecks(prepared.merged)`)
-    lines.push(`  if (broken.length) throw new ${errorClass}(broken[0], 422)`)
+    if (computed) {
+      lines.push('  const prepared = applyComputed(before, data)')
+      lines.push('  data = prepared.data')
+      lines.push(`  const broken = failedChecks(prepared.merged)`)
+      lines.push(`  if (broken.length) throw new ${errorClass}(broken[0], 422)`)
+    }
   }
   for (const f of allFields) lines.push(`  const has${toPascalSimple(f)} = data.${f} !== undefined`)
   lines.push(`  if (!${hasVars.join(' && !')}) throw new ${errorClass}('No hay campos validos para actualizar.', 400)`)
-  if (!computed) lines.push(`  const before = await get${pascal}ById({ companyId: ${companyArg}, id: safeId })`)
+  if (!locked) lines.push(`  const before = await get${pascal}ById({ companyId: ${companyArg}, id: safeId })`)
   if (rel.outbound) lines.push(`  await assertRelationTargets(prisma, { companyId: ${companyScoped ? 'safeCompanyId' : 'companyId'}, data })`)
   lines.push('  try {')
   lines.push('    const updated = await withDbErrorMapping(async () => {')
@@ -220,6 +238,7 @@ function buildUpdateFn(pascal, table, entity, companyScoped, softDelete, errorCl
   lines.push('      return firstRow(rows)')
   lines.push('    })')
   lines.push(`    if (!updated) throw new ${errorClass}('${notFoundMsg}', 404)`)
+  if (parents.length) lines.push('    await refreshRollupParents(safeCompanyId, before, updated)')
   lines.push(`    await prisma.auditLog.create({ data: { actorId: actorId ?? null, moduleKey: MODULE_KEY, entityType: '${entityType}', entityId: updated.id, action: '${entity.name}.update', before, after: updated } })`)
   // With relations, re-read the row so the diff compares relation labels
   // (<field>__label) instead of raw ids.
@@ -238,9 +257,15 @@ function buildSetEnabledFn(pascal, table, companyScoped, errorClass, entity, rel
   const companyWhere = companyScoped ? ' AND company_id = ${safeCompanyId}' : ''
   const entityType = toPascalSimple(entity.name)
   const lines = []
-  lines.push(`async function set${pascal}Enabled({ companyId, id, enabled, actorId${rel.inbound ? ', inTransaction = false' : ''} }) {`)
+  const parents = rollupParents(config.entities, entity)
+  lines.push(`async function set${pascal}Enabled({ companyId, id, enabled, actorId${rel.inbound || parents.length ? ', inTransaction = false' : ''} }) {`)
   if (companyScoped) lines.push('  const safeCompanyId = toScopedCompanyUuid(companyId)')
   lines.push('  const safeId = normalizeRecordId(id, \'Registro no encontrado.\')')
+  if (parents.length) {
+    lines.push('  if (!inTransaction) {')
+    lines.push(`    return prisma.$transaction((tx) => create${pascal}Service({ prisma: tx }).set${pascal}Enabled({ companyId, id, enabled, actorId, inTransaction: true }))`)
+    lines.push('  }')
+  }
   if (rel.inbound) {
     // Disabling applies the inbound relation rules atomically: the first call
     // opens a transaction and re-enters with the transaction client and
@@ -266,6 +291,7 @@ function buildSetEnabledFn(pascal, table, companyScoped, errorClass, entity, rel
   lines.push('    throw error')
   lines.push('  }')
   lines.push(`  if (!updated) throw new ${errorClass}('Registro no encontrado.', 404)`)
+  if (parents.length) lines.push('  await refreshRollupParents(safeCompanyId, updated)')
   lines.push(`  await prisma.auditLog.create({ data: { actorId: actorId ?? null, moduleKey: MODULE_KEY, entityType: '${entityType}', entityId: updated.id, action: '${entity.name}.' + (enabled ? 'enable' : 'disable'), before, after: updated } })`)
   lines.push(activityCall(config, entity, { companyExpr: companyScoped ? 'safeCompanyId' : 'companyId', verbExpr: "(enabled ? 'enable' : 'disable')", rowVar: 'updated', beforeVar: 'before', indent: '  ' }))
   lines.push('  return updated')

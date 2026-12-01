@@ -29,8 +29,27 @@ export function generateRoutes(config, entity) {
   const filterQueryParams = selectFields.map((f) => '    const ' + f.name + ' = c.req.query(\'' + f.name + '\')').join('\n')
   const filterServiceParams = selectFields.map((f) => ' ' + f.name + ': ' + f.name + ',').join('')
 
+  // A rollup shows an aggregate of another entity: hidden (and not sortable) without that entity's read permission.
+  const rollups = entity.fields.filter((f) => f.type === 'rollup')
+  const rollupMap = Object.fromEntries(rollups.map((f) => [f.name, permKey(slug, f.rollup.entity, 'read')]))
+  const rollupHelpers = rollups.length ? `
+const ROLLUP_READ = ${JSON.stringify(rollupMap)}
+
+function hiddenRollups(c) {
+  const tenant = c.get('tenantContext')
+  if (tenant?.isAdmin) return []
+  return Object.keys(ROLLUP_READ).filter((field) => !tenant?.permissionSet?.has(ROLLUP_READ[field]))
+}
+
+function maskRollups(c, rows) {
+  const hidden = hiddenRollups(c)
+  for (const row of rows) if (row) for (const field of hidden) row[field] = null
+}
+` : ''
+  const maskRows = (expr) => rollups.length ? `      maskRollups(c, ${expr})\n` : ''
+
   const listParams = ['page: c.req.query(\'page\')', 'pageSize: c.req.query(\'pageSize\')', 'search: c.req.query(\'search\')']
-  listParams.push("sortBy: c.req.query('sortBy') ?? null", "sortDir: c.req.query('sortDir') ?? 'asc'")
+  listParams.push(rollups.length ? "sortBy: hiddenRollups(c).includes(c.req.query('sortBy')) ? null : (c.req.query('sortBy') ?? null)" : "sortBy: c.req.query('sortBy') ?? null", "sortDir: c.req.query('sortDir') ?? 'asc'")
   if (filterServiceParams) listParams.push(filterServiceParams.trim().replace(/,$/, ''))
 
   return `import { Hono } from 'hono'
@@ -44,7 +63,7 @@ ${withFiles ? `import { create${pascal}FileRouter, link${pascal}FileFields } fro
 ` : ''}${automations.length ? `import { runRecordAutomations } from './automations.js'
 ` : ''}
 const enabledSchema = z.object({ enabled: z.boolean() })
-
+${rollupHelpers}
 function getValidationErrorMessage(error) {
   const issue = error?.issues?.[0]
   if (!issue) return 'Datos invalidos.'
@@ -83,7 +102,7 @@ ${withFiles ? `  app.route('', create${pascal}FileRouter({ requirePermission, mo
       const companyId = getCompanyIdFromContext(c)
 ${filterQueryParams ? filterQueryParams + '\n' : ''}      const result = await service.list${pascal}s({ companyId, ${listParams.join(', ')} })
 ${withExternal ? `      await withExternalLabels(c, moduleContext, result.data)
-` : ''}      return c.json(result)
+` : ''}${maskRows('result.data')}      return c.json(result)
     } catch (err) {
       return handleRouteError(c, err, { fallbackError: 'No se pudieron listar los registros.', route: '${base}', moduleKey, operation: 'list${pascal}s' })
     }
@@ -94,7 +113,7 @@ ${withExternal ? `      await withExternalLabels(c, moduleContext, result.data)
       const companyId = getCompanyIdFromContext(c)
       const row = await service.get${pascal}ById({ companyId, id: c.req.param('id') })
 ${withExternal ? `      await withExternalLabels(c, moduleContext, [row])
-` : ''}      return c.json({ data: row })
+` : ''}${maskRows('[row]')}      return c.json({ data: row })
     } catch (err) {
       return handleRouteError(c, err, { fallbackError: 'No se pudo obtener el registro.', route: '${base}/:id', moduleKey, operation: 'get${pascal}ById' })
     }
@@ -109,7 +128,7 @@ ${withExternal ? `      await withExternalLabels(c, moduleContext, [row])
       if (!parsed.success) return c.json({ error: getValidationErrorMessage(parsed.error) }, 400)
 ${missingCheck('parsed.data')}${externalAssert}      const created = await service.create${pascal}({ companyId, data: parsed.data, actorId })
 ${withFiles ? `      await link${pascal}FileFields(c, moduleContext, created)
-` : ''}${onCreate ? `      const automations = await runRecordAutomations({ c, moduleContext, entity: '${entity.name}', on: 'create', record: created })
+` : ''}${maskRows('[created]')}${onCreate ? `      const automations = await runRecordAutomations({ c, moduleContext, entity: '${entity.name}', on: 'create', record: created })
       return c.json({ data: created, ...(automations.length ? { automations } : {}) }, 201)` : '      return c.json({ data: created }, 201)'}
     } catch (err) {
       return handleRouteError(c, err, { fallbackError: 'No se pudo crear el registro.', route: '${base}', moduleKey, operation: 'create${pascal}' })
@@ -127,7 +146,7 @@ ${withVisibility ? `      const existing = await service.get${pascal}ById({ comp
 ` : ''}${onUpdate ? `      const previous = ${withVisibility ? 'existing' : `await service.get${pascal}ById({ companyId, id: c.req.param('id') })`}
 ` : ''}${missingCheck('{ ...existing, ...parsed.data }')}${externalAssert}      const updated = await service.update${pascal}({ companyId, id: c.req.param('id'), data: parsed.data, actorId })
 ${withFiles ? `      await link${pascal}FileFields(c, moduleContext, updated)
-` : ''}${onUpdate ? `      const automations = await runRecordAutomations({ c, moduleContext, entity: '${entity.name}', on: 'update', record: updated, previous })
+` : ''}${maskRows('[updated]')}${onUpdate ? `      const automations = await runRecordAutomations({ c, moduleContext, entity: '${entity.name}', on: 'update', record: updated, previous })
       return c.json({ data: updated, ...(automations.length ? { automations } : {}) })` : '      return c.json({ data: updated })'}
     } catch (err) {
       return handleRouteError(c, err, { fallbackError: 'No se pudo actualizar el registro.', route: '${base}/:id', moduleKey, operation: 'update${pascal}' })

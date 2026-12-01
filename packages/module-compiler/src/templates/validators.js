@@ -1,4 +1,5 @@
 import { toPascal, zodFieldSchema } from './helpers.js'
+import { isComputed } from '../computed.js'
 import { conditionalRequiredFields } from '../layout.js'
 
 export function generateEntityValidators(entity) {
@@ -9,7 +10,7 @@ export function generateEntityValidators(entity) {
   const conditional = new Set(conditionalRequiredFields(entity).map((entry) => entry.field))
 
   // Computed fields are never accepted from clients: the server derives them.
-  const writable = fields.filter((f) => f.type !== 'formula')
+  const writable = fields.filter((f) => !isComputed(f))
   const createFields = writable
     .map((f) => `  ${f.name}: ${zodFieldSchema(conditional.has(f.name) ? { ...f, required: false } : f, true)},`)
     .join('\n')

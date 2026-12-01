@@ -5,6 +5,7 @@ import { analyzeFormulaFields } from './expressions.js'
 
 const FIELD_TYPE_SET = new Set(Object.values(FIELD_TYPES))
 const IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/
+export const ROLLUP_AGGREGATES = Object.freeze(['count', 'sum', 'avg', 'min', 'max'])
 
 const MODEL_DEFAULTS = {
   companyScoped: true,
@@ -64,6 +65,15 @@ export function validateModel(model) {
     for (const error of analyzeFormulaFields(model.fields).errors) errors.push(`formula field "${error.field}": ${error.message}`)
   }
   errors.push(...validateUniques(model))
+  if (Array.isArray(model.fields)) {
+    model.fields.forEach((field, i) => {
+      if (field.type !== 'rollup') return
+      const r = field.rollup
+      if (!r || !ROLLUP_AGGREGATES.includes(r.aggregate) || !IDENTIFIER_RE.test(r.table ?? '') || !IDENTIFIER_RE.test(r.field ?? '') || (r.aggregate !== 'count' && !IDENTIFIER_RE.test(r.source ?? ''))) {
+        errors.push(`fields[${i}].rollup must define table, field, aggregate (${ROLLUP_AGGREGATES.join(', ')}) and source`)
+      }
+    })
+  }
 
   if (model.indexes !== undefined && !Array.isArray(model.indexes)) {
     errors.push('indexes must be an array')

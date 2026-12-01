@@ -11,7 +11,7 @@ import { automationConsumes, normalizeAutomations, validateDefinitionAutomations
 import { validateDefinitionDocumentKinds } from './document-kinds.js'
 import { validateDefinitionHomeWidgets } from './home-widgets.js'
 import { externalRelationDependencies, externalTarget } from './external-relations.js'
-import { normalizeChecks, normalizeComputedField, validateEntityComputed, withDisplayTypes } from './computed.js'
+import { normalizeChecks, normalizeComputedField, validateEntityComputed, validateRollups, withDisplayTypes } from './computed.js'
 
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/
 const MODULE_KEY = /^[a-z][a-z0-9]*\.[a-z][a-z0-9_]*$/
@@ -118,6 +118,7 @@ export function validateModuleDefinition(input) {
   })
   // Computed fields are checked on their own, then seen as the value they hold by every generic check below.
   definition.entities.forEach((entity, entityIndex) => validateEntityComputed(entity, `entities[${entityIndex}]`, errors))
+  validateRollups(definition, errors)
   definition = withDisplayTypes(definition)
   validateRelations(definition.entities, errors)
   const viewKeys = new Set()

@@ -10,7 +10,7 @@ export function generateModel(config, entity) {
   const softDelete = entity.softDelete !== false
 
   const fieldLines = entity.fields
-    .map((f) => fieldToDefineModelField(f))
+    .map((f) => fieldToDefineModelField(f, slug))
     .join('\n')
 
   const indexLines = buildDefaultIndexes(entity, companyScoped) + buildComputedLines(entity)
@@ -31,7 +31,7 @@ ${fieldLines}
 `
 }
 
-function fieldToDefineModelField(field) {
+function fieldToDefineModelField(field, slug) {
   const parts = [
     ...(FIELD_ID_RE.test(field.fieldId ?? '') ? [`    id: '${field.fieldId}'`] : []),
     `    name: '${field.name}'`, `    type: '${field.type}'`, `    label: '${field.label || field.name}'`,
@@ -51,6 +51,10 @@ function fieldToDefineModelField(field) {
   if (field.relatedModel) parts.push(`    relatedModel: '${field.relatedModel}'`)
   if (field.type === 'formula') {
     parts.push(`    resultType: ${JSON.stringify(field.resultType)}`, `    formula: ${JSON.stringify(field.formula)}`)
+  }
+  if (field.type === 'rollup') {
+    const { entity: child, ...rest } = field.rollup
+    parts.push(`    rollup: ${JSON.stringify({ ...rest, table: `${slug}_${child}` })}`)
   }
 
   return '  {\n' + parts.map((p) => '  ' + p).join(',\n') + ',\n  },'

@@ -2,7 +2,7 @@ import { moduleSlug, permKey, toKebab } from './helpers.js'
 import { resolveEntityLayout } from '../layout.js'
 import { isSameModuleRelation, resolveLabelField } from '../relations.js'
 import { isExternalRelation } from '../external-relations.js'
-import { displayType } from '../computed.js'
+import { displayType, isComputed } from '../computed.js'
 
 const FORM_TYPES = { textarea: 'textarea', number: 'number', decimal: 'decimal', boolean: 'boolean', select: 'select', multiselect: 'multiselect', date: 'date', datetime: 'datetime', email: 'email', phone: 'phone', relation: 'relation', file: 'file', json: 'json', markdown: 'markdown', color: 'color', richtext: 'richtext' }
 const DETAIL_TYPES = { boolean: 'boolean', date: 'date', datetime: 'datetime', decimal: 'currency', number: 'number', color: 'color', markdown: 'markdown', richtext: 'richtext', file: 'file-asset' }
@@ -144,7 +144,7 @@ function layoutSections(config, entity, layout, fieldSpec, { attachmentsColumn, 
     return {
       ...base,
       columns: section.columns ?? 2,
-      fields: (section.fields ?? []).filter((name) => !(skipComputed && fieldsByName.get(name)?.type === 'formula')).map((name) => {
+      fields: (section.fields ?? []).filter((name) => !(skipComputed && isComputed(fieldsByName.get(name)))).map((name) => {
         const spec = fieldSpec(config, entity, fieldsByName.get(name))
         const rule = section.fieldRules?.[name]
         return rule ? { ...spec, visibleWhen: rule } : spec

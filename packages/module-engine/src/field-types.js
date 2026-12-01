@@ -21,4 +21,6 @@ export const SQL_TYPE_MAP = Object.freeze({
   richtext:    ()  => 'TEXT',
   // Computed on write by the server and stored; the column type follows the declared result type.
   formula:     (f) => ({ number: 'NUMERIC(18,4)', text: `VARCHAR(${f.maxLength ?? 255})`, boolean: 'BOOLEAN', date: 'DATE' })[f.resultType] ?? 'NUMERIC(18,4)',
+  // Aggregate over related records, refreshed in the transaction of every related write.
+  rollup:      (f) => (f.rollup?.aggregate === 'count' ? 'INTEGER' : 'NUMERIC(18,4)'),
 })

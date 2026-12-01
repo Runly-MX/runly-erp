@@ -2,7 +2,7 @@ import { moduleSlug, permKey, toKebab } from './helpers.js'
 import { entityFilePaths, fileFieldProps, generateLayoutDetailView, generateLayoutFormView, getDetailTypeHint, mapFormFieldType, relationLabelField } from './layout-views.js'
 import { isSameModuleRelation } from '../relations.js'
 import { isExternalRelation } from '../external-relations.js'
-import { displayType } from '../computed.js'
+import { displayType, isComputed } from '../computed.js'
 import { listColumns, listSchemaExtras, isListSortableField } from '../list-config.js'
 
 export function generateTableView(config, entity) {
@@ -64,7 +64,7 @@ export function generateFormView(config, entity) {
   const viewKey = `${slug}.${entity.name}.form`
 
   const fields = entity.fields
-    .filter((f) => f.type !== 'formula')
+    .filter((f) => !isComputed(f))
     .map((f) => {
       const lines = [
         `        field: '${f.name}'`,

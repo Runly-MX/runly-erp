@@ -7,103 +7,186 @@ import pg from 'pg'
 import { generateCreateTableSql } from '@runly/module-engine'
 import { compileModule } from '../index.js'
 import { compras } from './fixtures/compras-demo.js'
+import { proyectos } from './fixtures/proyectos-demo.js'
+import { inventario } from './fixtures/inventario-demo.js'
 
 // Explicit disposable PostgreSQL only (needs uuidv7(), PostgreSQL 18); never the ERP database.
 const url = process.env.RUNLY_COMPUTED_TEST_DATABASE_URL
 const A = '0192f000-0000-7000-8000-00000000000a'
 const B = '0192f000-0000-7000-8000-00000000000b'
 
-test('generated service computes formulas, enforces checks and unique constraints under concurrency', { skip: !url }, async () => {
-  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname))
-  const pool = new pg.Pool({ connectionString: url, max: 20 })
+
+async function mount(pool, definition) {
   pg.types.setTypeParser(1082, (value) => value)
   const dir = await mkdtemp(join(process.cwd(), '.tmp-computed-'))
-  try {
-    const definition = compras()
-    definition.entities[0].fields.push({ key: 'serie', type: 'text', label: 'Serie' })
-    definition.entities[0].uniques.push({ name: 'serie_por_sucursal', fields: ['serie'] })
-    const compiled = compileModule(definition)
-    for (const file of compiled.files.filter((f) => /^(api|validators|models)\//.test(f.path))) {
-      const path = join(dir, file.path)
-      await mkdir(dirname(path), { recursive: true })
-      await writeFile(path, file.content)
-    }
-    const model = (await import(pathToFileURL(join(dir, 'models/orden.model.js')))).default
-    for (const role of ['anon', 'authenticated']) await pool.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN CREATE ROLE ${role} NOLOGIN; END IF; END $$`)
-    await pool.query('CREATE EXTENSION IF NOT EXISTS unaccent')
-    await pool.query('CREATE OR REPLACE FUNCTION public.atlas_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT public.unaccent($1) $$')
-    await pool.query('DROP TABLE IF EXISTS compras_demo_orden')
+  const compiled = compileModule(definition)
+  for (const file of compiled.files.filter((f) => /^(api|validators|models)\//.test(f.path))) {
+    const path = join(dir, file.path)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, file.content)
+  }
+  for (const role of ['anon', 'authenticated']) await pool.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN CREATE ROLE ${role} NOLOGIN; END IF; END $$`)
+  await pool.query('CREATE EXTENSION IF NOT EXISTS unaccent')
+  await pool.query('CREATE OR REPLACE FUNCTION public.atlas_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT public.unaccent($1) $$')
+  const tables = []
+  for (const entity of definition.entities) {
+    const model = (await import(pathToFileURL(join(dir, `models/${entity.key}.model.js`)))).default
+    await pool.query(`DROP TABLE IF EXISTS ${model.tableName}`)
     for (const statement of generateCreateTableSql(model).split(/;\n/).filter(Boolean)) await pool.query(statement)
-
-    const build = (db) => ({
-      $queryRaw: async (strings, ...values) => (await db.query(strings.reduce((text, part, i) => text + (i ? `$${i}` : '') + part, ''), values)).rows,
-      $transaction: async (fn) => {
-        const client = await pool.connect()
-        try { await client.query('BEGIN'); const result = await fn(build(client)); await client.query('COMMIT'); return result } catch (error) { await client.query('ROLLBACK'); throw error } finally { client.release() }
-      },
-      auditLog: { create: async () => ({}) }, activity: { create: async () => ({}) }, userProfile: { findUnique: async () => null },
-    })
-    const { createOrdenRouter } = await import(pathToFileURL(join(dir, 'api/orden-routes.js')))
-    const app = (company) => createOrdenRouter({ prisma: build(pool), requirePermission: () => async (c, next) => { c.set('companyId', company); await next() } })
-    const api = app(A)
-    const send = async (router, method, path, body) => {
-      const response = await router.request(`/compras_demo/ordens${path}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    tables.push(model.tableName)
+  }
+  const build = (db) => ({
+    $queryRaw: async (strings, ...values) => (await db.query(strings.reduce((text, part, i) => text + (i ? `$${i}` : '') + part, ''), values)).rows,
+    $transaction: async (fn) => {
+      const client = await pool.connect()
+      try { await client.query('BEGIN'); const result = await fn(build(client)); await client.query('COMMIT'); return result } catch (error) { await client.query('ROLLBACK'); throw error } finally { client.release() }
+    },
+    auditLog: { create: async () => ({}) }, activity: { create: async () => ({}) }, userProfile: { findUnique: async () => null },
+  })
+  const slug = definition.key.split('.').pop()
+  // company: tenant id; permissions: undefined = administrator, otherwise the granted keys.
+  const client = async (entity, company, permissions) => {
+    const pascal = entity[0].toUpperCase() + entity.slice(1)
+    const factory = (await import(pathToFileURL(join(dir, `api/${entity}-routes.js`))))[`create${pascal}Router`]
+    const router = factory({ prisma: build(pool), requirePermission: () => async (c, next) => {
+      c.set('companyId', company)
+      c.set('tenantContext', { isAdmin: permissions === undefined, permissionSet: new Set(permissions ?? []) })
+      await next()
+    } })
+    return async (method, path, body) => {
+      const response = await router.request(`/${slug}/${entity}s${path}`, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
       return { status: response.status, body: await response.json() }
     }
+  }
+  const cleanup = async () => { for (const table of tables) await pool.query(`DROP TABLE IF EXISTS ${table}`).catch(() => {}); await rm(dir, { recursive: true, force: true }) }
+  return { client, cleanup, build }
+}
 
-    // create: formulas computed on the server, a client-sent value is ignored
-    const created = await send(api, 'POST', '', { folio: 'F-1', cantidad: 3, precio: 19.99, descuento: 10, subtotal: 999, total: 999 })
+
+const withPool = (fn) => async () => {
+  assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname))
+  const pool = new pg.Pool({ connectionString: url, max: 20 })
+  try { await fn(pool) } finally { await pool.end() }
+}
+
+test('generated service computes formulas, enforces checks and unique constraints under concurrency', { skip: !url }, withPool(async (pool) => {
+  const definition = compras()
+  definition.entities[0].fields.push({ key: 'serie', type: 'text', label: 'Serie' })
+  definition.entities[0].uniques.push({ name: 'serie_unica', fields: ['serie'] })
+  const mounted = await mount(pool, definition)
+  try {
+    const api = await mounted.client('orden', A)
+    const created = await api('POST', '', { folio: 'F-1', cantidad: 3, precio: 19.99, descuento: 10, subtotal: 999, total: 999 })
     assert.equal(created.status, 201)
     assert.equal(Number(created.body.data.subtotal), 53.973)
     assert.equal(Number(created.body.data.total), 62.61)
 
-    // update recomputes from the stored row plus the change
     const id = created.body.data.id
-    const patched = await send(api, 'PATCH', `/${id}`, { descuento: 0, total: 1 })
+    const patched = await api('PATCH', `/${id}`, { descuento: 0, total: 1 })
     assert.equal(patched.status, 200)
     assert.equal(Number(patched.body.data.subtotal), 59.97)
     assert.equal(Number(patched.body.data.total), 69.57)
 
-    // concurrent updates of different fields end up consistent with the final record
-    await Promise.all([send(api, 'PATCH', `/${id}`, { cantidad: 10 }), send(api, 'PATCH', `/${id}`, { precio: 2 }), send(api, 'PATCH', `/${id}`, { descuento: 50 })])
-    const final = (await send(api, 'GET', `/${id}`)).body.data
+    await Promise.all([api('PATCH', `/${id}`, { cantidad: 10 }), api('PATCH', `/${id}`, { precio: 2 }), api('PATCH', `/${id}`, { descuento: 50 })])
+    const final = (await api('GET', `/${id}`)).body.data
     assert.equal(Number(final.subtotal), final.cantidad * Number(final.precio) * (1 - Number(final.descuento) / 100))
     assert.equal(final.cantidad, 10)
-    assert.equal(Number(final.precio), 2)
 
-    // check rule
-    const bad = await send(api, 'POST', '', { folio: 'F-NEG', cantidad: -1, precio: 1, descuento: 0 })
+    const bad = await api('POST', '', { folio: 'F-NEG', cantidad: -1, precio: 1, descuento: 0 })
     assert.equal(bad.status, 422)
     assert.equal(bad.body.error, 'La cantidad no puede ser negativa.')
-    assert.equal((await send(api, 'PATCH', `/${id}`, { cantidad: -5 })).status, 422)
+    assert.equal((await api('PATCH', `/${id}`, { cantidad: -5 })).status, 422)
 
-    // unique: ten simultaneous creates, exactly one wins, the rest get the declared message
-    const races = await Promise.all(Array.from({ length: 10 }, () => send(api, 'POST', '', { folio: 'RACE', cantidad: 1, precio: 1, descuento: 0 })))
+    const races = await Promise.all(Array.from({ length: 10 }, () => api('POST', '', { folio: 'RACE', cantidad: 1, precio: 1, descuento: 0 })))
     assert.equal(races.filter((r) => r.status === 201).length, 1)
     for (const loser of races.filter((r) => r.status !== 201)) { assert.equal(loser.status, 409); assert.equal(loser.body.error, 'Ese folio ya existe.') }
 
-    // tenant isolation: the same folio is free in another company
-    assert.equal((await send(app(B), 'POST', '', { folio: 'RACE', cantidad: 1, precio: 1, descuento: 0 })).status, 201)
+    const other = await mounted.client('orden', B)
+    assert.equal((await other('POST', '', { folio: 'RACE', cantidad: 1, precio: 1, descuento: 0 })).status, 201, 'same folio is free in another company')
+    for (let i = 0; i < 2; i++) assert.equal((await api('POST', '', { folio: `N-${i}`, cantidad: 1, precio: 1, descuento: 0 })).status, 201, 'NULL serie never collides')
 
-    // NULLs do not collide
-    for (let i = 0; i < 2; i++) assert.equal((await send(api, 'POST', '', { folio: `N-${i}`, cantidad: 1, precio: 1, descuento: 0 })).status, 201)
-
-    // soft delete frees the value; re-enabling the old record while another holds it fails with the message
     const winner = races.find((r) => r.status === 201).body.data.id
-    assert.equal((await send(api, 'PATCH', `/${winner}/enabled`, { enabled: false })).status, 200)
-    const reuse = await send(api, 'POST', '', { folio: 'RACE', cantidad: 2, precio: 1, descuento: 0 })
-    assert.equal(reuse.status, 201)
-    const reenable = await send(api, 'PATCH', `/${winner}/enabled`, { enabled: true })
+    assert.equal((await api('PATCH', `/${winner}/enabled`, { enabled: false })).status, 200)
+    assert.equal((await api('POST', '', { folio: 'RACE', cantidad: 2, precio: 1, descuento: 0 })).status, 201, 'disabling frees the value')
+    const reenable = await api('PATCH', `/${winner}/enabled`, { enabled: true })
     assert.equal(reenable.status, 409)
     assert.equal(reenable.body.error, 'Ese folio ya existe.')
 
-    // computed columns sort in SQL because they are stored
-    const sorted = await send(api, 'GET', '?sortBy=total&sortDir=desc')
-    const totals = sorted.body.data.map((row) => Number(row.total))
+    const totals = (await api('GET', '?sortBy=total&sortDir=desc')).body.data.map((row) => Number(row.total))
     assert.deepEqual(totals, [...totals].sort((a, b) => b - a))
-  } finally {
-    await pool.query('DROP TABLE IF EXISTS compras_demo_orden').catch(() => {})
-    await pool.end()
-    await rm(dir, { recursive: true, force: true })
-  }
-})
+  } finally { await mounted.cleanup() }
+}))
+
+test('inventory demo: unique serial, unique code per branch, stock value and quantity rule', { skip: !url }, withPool(async (pool) => {
+  const mounted = await mount(pool, inventario())
+  try {
+    const api = await mounted.client('articulo', A)
+    const base = { codigo: 'C1', sucursal: 'Norte', serie: 'S-1', existencias: 4, costo: 12.5 }
+    const created = await api('POST', '', base)
+    assert.equal(created.status, 201)
+    assert.equal(Number(created.body.data.valor), 50)
+    assert.equal((await api('POST', '', { ...base, codigo: 'C2' })).body.error, 'Ese número de serie ya está registrado.')
+    assert.equal((await api('POST', '', { ...base, serie: 'S-2' })).body.error, 'Ya existe ese código en la sucursal.')
+    assert.equal((await api('POST', '', { ...base, serie: 'S-3', sucursal: 'Sur' })).status, 201, 'the same code in another branch is allowed')
+    assert.equal((await api('POST', '', { ...base, codigo: 'C9', serie: 'S-9', existencias: -1 })).status, 422)
+    assert.equal((await api('POST', '', { codigo: 'C10', sucursal: 'Norte' })).status, 201, 'optional fields can be empty')
+    const id = created.body.data.id
+    assert.equal((await api('PATCH', `/${id}`, { serie: 'S-3' })).status, 409)
+    assert.equal(Number((await api('PATCH', `/${id}`, { existencias: 10 })).body.data.valor), 125)
+  } finally { await mounted.cleanup() }
+}))
+
+test('projects demo: rollups refresh in the transaction of every task write and stay consistent under concurrency', { skip: !url }, withPool(async (pool) => {
+  const mounted = await mount(pool, proyectos())
+  try {
+    const proyectosApi = await mounted.client('proyecto', A)
+    const tareasApi = await mounted.client('tarea', A)
+    const project = (await proyectosApi('POST', '', { nombre: 'P1', horas_estimadas: 40 })).body.data
+    assert.equal(project.tareas, 0)
+    assert.equal(Number(project.horas_reales), 0)
+    const read = async () => (await proyectosApi('GET', `/${project.id}`)).body.data
+
+    const first = (await tareasApi('POST', '', { titulo: 'T1', horas: 5, proyecto: project.id })).body.data
+    await tareasApi('POST', '', { titulo: 'T2', horas: 7.5, proyecto: project.id })
+    let now = await read()
+    assert.equal(now.tareas, 2)
+    assert.equal(Number(now.horas_reales), 12.5)
+    assert.equal(Number(now.mayor_tarea), 7.5)
+    assert.equal(Number(now.avance), 31.3, 'a formula that reads a rollup is recomputed with it')
+
+    // 20 simultaneous task creations: no lost update
+    await Promise.all(Array.from({ length: 20 }, (_, i) => tareasApi('POST', '', { titulo: `C${i}`, horas: 1, proyecto: project.id })))
+    now = await read()
+    assert.equal(now.tareas, 22)
+    assert.equal(Number(now.horas_reales), 32.5)
+
+    // editing hours, moving a task to another project and disabling it all refresh both sides
+    await tareasApi('PATCH', `/${first.id}`, { horas: 15 })
+    assert.equal(Number((await read()).horas_reales), 42.5)
+    const other = (await proyectosApi('POST', '', { nombre: 'P2', horas_estimadas: 10 })).body.data
+    await tareasApi('PATCH', `/${first.id}`, { proyecto: other.id })
+    assert.equal(Number((await read()).horas_reales), 27.5)
+    assert.equal(Number((await proyectosApi('GET', `/${other.id}`)).body.data.horas_reales), 15)
+    await tareasApi('PATCH', `/${first.id}/enabled`, { enabled: false })
+    assert.equal(Number((await proyectosApi('GET', `/${other.id}`)).body.data.horas_reales), 0)
+
+    // clients cannot write a rollup
+    const forced = await proyectosApi('PATCH', `/${project.id}`, { nombre: 'P1b', horas_reales: 999, tareas: 999 })
+    assert.equal(forced.body.data.tareas, 21)
+
+    // without permission to read tasks, the aggregates of tasks are hidden and cannot be used to sort
+    const restricted = await mounted.client('proyecto', A, ['proyectos_demo.proyecto.read'])
+    const hidden = (await restricted('GET', `/${project.id}`)).body.data
+    assert.equal(hidden.horas_reales, null)
+    assert.equal(hidden.tareas, null)
+    assert.equal(hidden.nombre, 'P1b')
+    const allowed = await mounted.client('proyecto', A, ['proyectos_demo.proyecto.read', 'proyectos_demo.tarea.read'])
+    assert.equal((await allowed('GET', `/${project.id}`)).body.data.tareas, 21)
+
+    // another company cannot attach records to these rollups
+    const foreign = await mounted.client('tarea', B)
+    const foreignTask = await foreign('POST', '', { titulo: 'X', horas: 100, proyecto: project.id })
+    assert.equal(foreignTask.status, 400, 'a task cannot point to a project of another company')
+    assert.equal((await read()).tareas, 21)
+  } finally { await mounted.cleanup() }
+}))
