@@ -48,3 +48,12 @@ test('dashboards refuse a widget over a restricted derived field and answer the 
   assert.equal(allowed.total.status, 'success')
   await assert.rejects(() => assertDerivedAccess({ prisma, moduleKey: 'custom.demo', entity: 'proyecto', definition: { groupBy: 'avance' }, tenant: tenant('demo.proyecto.read') }), { code: 'FORBIDDEN_DERIVED_FIELD' })
 })
+
+test('SUM/AVG accept rollups and numeric formulas (found in the real-stack run: dashboards rejected them)', async () => {
+  const { isNumericModelField } = await import('../module-derived-access.js')
+  const model = { schema: { fields: [{ name: 'f1', type: 'formula', resultType: 'number' }, { name: 'f2', type: 'formula', resultType: 'text' }] } }
+  assert.equal(isNumericModelField(model, { name: 'f1', type: 'formula' }), true)
+  assert.equal(isNumericModelField(model, { name: 'f2', type: 'formula' }), false)
+  assert.equal(isNumericModelField(model, { name: 'r', type: 'rollup' }), true)
+  assert.equal(isNumericModelField(model, { name: 'n', type: 'text' }), false)
+})

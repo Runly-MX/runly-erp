@@ -130,7 +130,7 @@ export function createActionRunner(config) {
 
   async function claim({ companyId, scope, entry }) {
     return prisma.$transaction(async (tx) => {
-      await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', scope)
+      await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text AS locked', scope)
       const existing = await tx.auditLog.findFirst({ where: { moduleKey, companyId, entityType: 'ActionExecution', metadata: { path: ['scope'], equals: scope } }, orderBy: { createdAt: 'desc' } })
       if (existing) {
         const meta = existing.metadata ?? {}

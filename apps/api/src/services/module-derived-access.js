@@ -67,3 +67,10 @@ export async function assertDerivedAccess({ prisma, moduleKey, entity, definitio
     throw Object.assign(new Error(FORBIDDEN_DERIVED), { code: FORBIDDEN_DERIVED })
   }
 }
+
+// Can SUM/AVG run over this field? Stored decimals and integers, rollups, and formulas that return a number.
+export function isNumericModelField(model, field) {
+  if (['number', 'decimal', 'rollup'].includes(field?.type)) return true
+  if (field?.type !== 'formula') return false
+  return (model?.schema?.fields ?? []).find((item) => item.name === field.name)?.resultType === 'number'
+}

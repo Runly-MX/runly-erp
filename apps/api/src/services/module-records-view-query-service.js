@@ -13,6 +13,7 @@ import {
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_RANGE_DAYS = 93
+import { isNumericModelField } from './module-derived-access.js'
 const NUMERIC_TYPES = new Set(['number', 'decimal'])
 const SYSTEM_FIELDS = new Map([
   ['id', { name: 'id', label: 'ID', type: 'text' }],
@@ -127,7 +128,7 @@ export function createModuleRecordsViewQueryService({ prisma }) {
       if (measure.aggregate === 'count') return `COUNT(*)::float8 AS ${quoteIdentifier(measure.key)}`
       const field = where.fields.get(measure.field)
       if (!field) throw fail('UNKNOWN_FIELD')
-      if (['sum', 'avg'].includes(measure.aggregate) && !NUMERIC_TYPES.has(field.type)) throw fail('AGGREGATE_TYPE_MISMATCH')
+      if (['sum', 'avg'].includes(measure.aggregate) && !(NUMERIC_TYPES.has(field.type) || isNumericModelField(model, field))) throw fail('AGGREGATE_TYPE_MISMATCH')
       return `${measure.aggregate.toUpperCase()}(${quoteIdentifier(measure.field)})::float8 AS ${quoteIdentifier(measure.key)}`
     })
     const table = quoteIdentifier(model.tableName)

@@ -17,7 +17,7 @@ function normalizeRows(rows) {
   return rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value])))
 }
 
-import { assertDerivedAccess } from './module-derived-access.js'
+import { assertDerivedAccess, isNumericModelField } from './module-derived-access.js'
 
 export function createModuleDashboardQueryService({ prisma }) {
   async function loadOwnedModel(moduleKey, entity) {
@@ -69,7 +69,7 @@ export function createModuleDashboardQueryService({ prisma }) {
     // QA: the Builder's own "Últimos vehículos" list widget reproduced it.
     const field = source.aggregateField ? where.fields.get(source.aggregateField) : null
     if (widget.type !== 'list' && source.aggregate !== 'count' && !field) throw Object.assign(new Error('AGGREGATE_FIELD_REQUIRED'), { code: 'AGGREGATE_FIELD_REQUIRED' })
-    if (widget.type !== 'list' && ['sum', 'avg'].includes(source.aggregate) && !NUMERIC_TYPES.has(field?.type)) throw Object.assign(new Error('AGGREGATE_TYPE_MISMATCH'), { code: 'AGGREGATE_TYPE_MISMATCH' })
+    if (widget.type !== 'list' && ['sum', 'avg'].includes(source.aggregate) && !(NUMERIC_TYPES.has(field?.type) || isNumericModelField(model, field))) throw Object.assign(new Error('AGGREGATE_TYPE_MISMATCH'), { code: 'AGGREGATE_TYPE_MISMATCH' })
 
     if (widget.type === 'list') {
       const selected = ['id', widget.display?.titleField, widget.display?.subtitleField].filter(Boolean)
