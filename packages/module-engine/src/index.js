@@ -49,6 +49,12 @@ export { normalizeModelSchema,
          AUTO_SAFETY,
          DECIDABLE_SAFETY }             from './schema-diff.js'
 export { columnConversion }             from './schema-conversions.js'
+export { EXPRESSION_VERSION, EXPRESSION_LIMITS, EXPRESSION_TYPES, FIELD_EXPRESSION_TYPE, OPS as EXPRESSION_OPS,
+         ExpressionError, parseExpression, printExpression, analyzeExpression, validateExpression,
+         compileExpressionSource, fieldTypeMap, expressionDependencies, renameFieldInExpression,
+         evaluateExpression, coerceValue, coerceResult, roundHalfAway,
+         analyzeFormulaFields, computeFormulaFields } from './expressions.js'
+
 
 // Additional constants re-exported for module authors
 export { MODULE_KINDS, BLUEPRINT_KINDS,

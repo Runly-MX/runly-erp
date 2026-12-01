@@ -35,6 +35,12 @@ export { MODULE_KINDS, BLUEPRINT_KINDS,
          RESERVED_NAMESPACES,
          RESERVED_TABLE_PREFIXES }       from './constants.js'
 export { SQL_TYPE_MAP }                  from './field-types.js'
+export { EXPRESSION_VERSION, EXPRESSION_LIMITS, EXPRESSION_TYPES, FIELD_EXPRESSION_TYPE, OPS as EXPRESSION_OPS,
+         ExpressionError, parseExpression, printExpression, analyzeExpression, validateExpression,
+         compileExpressionSource, fieldTypeMap, expressionDependencies, renameFieldInExpression,
+         evaluateExpression, coerceValue, coerceResult, roundHalfAway,
+         analyzeFormulaFields, computeFormulaFields } from './expressions.js'
+
 export { MODULE_ICON_NAMES,
          isModuleIconName }              from './module-icons.js'
 export { CONNECTION_KINDS, CONNECTION_DELETE_POLICIES, CONNECTION_SURFACES,
