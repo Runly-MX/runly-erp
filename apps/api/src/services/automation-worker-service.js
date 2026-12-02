@@ -106,6 +106,12 @@ export function createAutomationWorker({ prisma, resolveModulesDir, moduleServic
       await jobs.complete(job.id);
       return "done";
     } catch (error) {
+      // The module was updated while the run waited: never resume under a different definition.
+      if (error?.code === "AUTOMATION_DEFINITION_CHANGED") {
+        await jobs.fail(job, error.message, { permanent: true });
+        await runs.log({ companyId: job.companyId, moduleKey: job.moduleKey, entry: { moduleKey: job.moduleKey, automationKey: job.automationKey, triggerKind: "resume", triggerRef: null, runId: job.runId ?? null, status: "cancelled", error: error.message, steps: [] } }).catch(() => {});
+        return "failed";
+      }
       const final = await jobs.fail(job, error?.message ?? error);
       return final ? "failed" : "retry";
     }

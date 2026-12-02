@@ -20,6 +20,8 @@ import {
   automationServiceKeys,
 } from '@runly/module-compiler'
 import { validateManifest, RESERVED_NAMESPACES } from '@runly/module-engine'
+import { createModuleBuilderLifecycleService, featuresOf, classifyReversibility } from './module-builder-lifecycle-service.js'
+import { diffDefinitions } from '@runly/module-compiler'
 import { resolveModulesDir } from './module-upload-service.js'
 import { createModulePackageWiring } from './module-package-wiring-service.js'
 import { invalidateModuleCaches } from './module-cache-service.js'
@@ -134,6 +136,7 @@ function serializeProject(project) {
     hasUnpublishedChanges: hasUnpublishedChanges(project),
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
+    draftVersion: project.draftVersion ?? 1,
     publishedAt: project.publishedAt,
   }
 }
@@ -142,6 +145,7 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
   const wiring = createModulePackageWiring({ prisma, bundlerSvc, routeLoader, cacheDel })
   const packageSync = createBuilderPackageSync({ prisma })
   const moduleServices = createModuleServices({ prisma })
+  const lifecycle = createModuleBuilderLifecycleService({ prisma })
 
   async function requireProject({ companyId, projectId }) {
     // A malformed :id path param (not a UUID) used to reach Prisma's
@@ -203,8 +207,12 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     return serializeProject(project)
   }
 
-  async function updateDefinition({ companyId, actorId, projectId, definition, name, description }) {
+  async function updateDefinition({ companyId, actorId, projectId, definition, name, description, expectedDraftVersion = null }) {
     const project = await requireProject({ companyId, projectId })
+    // Optimistic concurrency: an editor that holds an older draft is told, never silently merged over newer work.
+    if (expectedDraftVersion !== null && expectedDraftVersion !== project.draftVersion) {
+      throw new ModuleBuilderError('El borrador cambió desde que lo abriste. Revisa los cambios antes de guardar.', { code: 'BUILDER_DRAFT_CONFLICT', statusCode: 409, details: { currentDraftVersion: project.draftVersion, updatedAt: project.updatedAt, serverDefinition: project.definition } })
+    }
     if (project.status === 'PUBLISHED' && project.detachedAt) {
       throw new ModuleBuilderError('Este proyecto está en modo desarrollador (se edita como código) y ya no admite edición visual.', { code: 'BUILDER_PROJECT_DETACHED', statusCode: 409 })
     }
@@ -218,17 +226,23 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     }
     // Keep stable field ids an editor with a stale draft did not send.
     const withIds = assignFieldIds(nextDefinition, [project.definition, project.publishedDefinition])
-    const updated = await prisma.moduleBuilderProject.update({
-      where: { id: project.id },
+    // The version check and the write are one statement: two saves of the same version cannot both win.
+    const swapped = await prisma.moduleBuilderProject.updateMany({
+      where: { id: project.id, draftVersion: project.draftVersion },
       data: {
         definition: withIds.definition,
         name: name ?? project.name,
         description: description !== undefined ? description : project.description,
         status: 'DRAFT',
         updatedById: actorId,
+        draftVersion: { increment: 1 },
       },
     })
-    return serializeProject(updated)
+    if (swapped.count !== 1) {
+      const latest = await prisma.moduleBuilderProject.findUnique({ where: { id: project.id } })
+      throw new ModuleBuilderError('El borrador cambió mientras lo guardabas. Revisa los cambios antes de guardar.', { code: 'BUILDER_DRAFT_CONFLICT', statusCode: 409, details: { currentDraftVersion: latest?.draftVersion, updatedAt: latest?.updatedAt, serverDefinition: latest?.definition } })
+    }
+    return serializeProject(await prisma.moduleBuilderProject.findUnique({ where: { id: project.id } }))
   }
 
   function normalizeAndValidate(rawDefinition) {
@@ -304,6 +318,24 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     }
   }
 
+  // Dry run of an update: what changes (semantic diff), how reversible it is and the verified migration plan
+  // (operations, preflight counts, blockers, drift) for the draft against what is installed. Applies nothing.
+  async function getUpdatePlan({ companyId, projectId, decisions = {} }) {
+    const project = await requireProject({ companyId, projectId })
+    const compiled = compileDefinition(project.definition)
+    const diff = diffDefinitions(project.publishedDefinition ?? { entities: [] }, compiled.definition)
+    const reversibility = classifyReversibility(diff)
+    const modulesDir = await resolveModulesDir()
+    let plan = null
+    if (modulesDir && wiring.packageSvc?.checkZip) {
+      const report = await wiring.packageSvc.checkZip({ key: project.moduleKey, fileBuffer: await archiveModule(compiled), modulesDir, decisions, authority: MODULE_CODE_AUTHORITY.BUILDER_COMPILER })
+      plan = { outcome: report.outcome ?? null, valid: report.valid ?? true, schemaMigration: report.schemaMigration ?? report.preflight?.schemaMigration ?? null, report: { blockers: report.blockers ?? [], warnings: report.warnings ?? [] } }
+    }
+    const blocked = Boolean(plan?.schemaMigration && (plan.schemaMigration.blockers?.length || plan.schemaMigration.drift?.length))
+    const running = await prisma.moduleBuilderUpdateRun.findFirst({ where: { moduleKey: project.moduleKey, status: 'RUNNING' }, select: { id: true, startedAt: true } })
+    return { moduleKey: project.moduleKey, fromVersion: project.publishedDefinition?.version ?? null, toVersion: compiled.definition.version, packageHash: compiled.packageHash, draftVersion: project.draftVersion, diff, reversibility, plan, canApply: !blocked && !running, blockedBy: running ? 'UPDATE_IN_PROGRESS' : blocked ? 'MIGRATION_BLOCKERS' : null }
+  }
+
   // Services the automations call (spec 2026-10-04-builder-automations §4.4):
   // publishing is the consent when the publisher manages modules; otherwise
   // they stay pending for an administrator (Módulos > detalle del módulo).
@@ -317,7 +349,16 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     return { services, pendingGrants: services.filter((key) => !granted.has(key)) }
   }
 
-  async function publishProject({ companyId, actorId, projectId, decisions = {}, canGrant = false }) {
+  // Any failure after the run started (compile errors before it never start one) closes it as FAILED.
+  async function publishProject(args) {
+    const ctx = { run: null }
+    try { return await publishProjectCore(args, ctx) } catch (error) {
+      if (ctx.run) await lifecycle.finishRun(ctx.run, { ok: false, error: error?.message, reversibility: ctx.reversibility }).catch(() => {})
+      throw error
+    }
+  }
+
+  async function publishProjectCore({ companyId, actorId, projectId, decisions = {}, canGrant = false }, ctx) {
     const project = await requireProject({ companyId, projectId })
     if (project.detachedAt) {
       throw new ModuleBuilderError('Este proyecto está en modo desarrollador: instala su código desde Módulos > Subir módulo.', { code: 'BUILDER_PROJECT_DETACHED', statusCode: 409 })
@@ -341,6 +382,11 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     if (!modulesDir) throw new ModuleBuilderError('No hay un directorio de módulos configurado en esta instancia.', { code: 'MODULES_DIR_NOT_CONFIGURED', statusCode: 503 })
     if (!wiring.packageSvc) throw new ModuleBuilderError('El servicio de paquetes de módulos no está disponible.', { code: 'MODULE_PACKAGE_PUBLISH_UNAVAILABLE', statusCode: 503 })
 
+    // One update at a time per module (database-enforced) and a durable record of how far it got.
+    const reversibility = classifyReversibility(diffDefinitions(project.publishedDefinition ?? { entities: [] }, compiled.definition))
+    const run = await lifecycle.startRun({ project, actorId, kind: project.publishedDefinition ? 'UPDATE' : 'PUBLISH', plan: { from: project.publishedDefinition?.version ?? null, to: compiled.definition.version, packageHash: compiled.packageHash, decisions }, planHash: compiled.packageHash })
+    ctx.run = run
+    ctx.reversibility = reversibility.level
     const buffer = await archiveModule(compiled)
     let publishResult
     try {
@@ -354,6 +400,7 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
       })
     }
 
+    await lifecycle.checkpoint(run, 'MIGRATED', { outcome: publishResult.outcome, schemaMigration: publishResult.schemaMigration?.applied ?? null })
     let installResult = null
     if (publishResult.outcome !== 'NO_CHANGES') {
       const moduleRow = await prisma.runlyModule.findUnique({ where: { key: project.moduleKey } })
@@ -374,12 +421,13 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
       }
     }
 
+    await lifecycle.checkpoint(run, 'INSTALLED')
     const previousRevision = await prisma.moduleBuilderRevision.findFirst({
       where: { projectId: project.id },
       orderBy: { revisionNumber: 'desc' },
-      select: { revisionNumber: true },
+      select: { id: true, revisionNumber: true },
     })
-    await prisma.moduleBuilderRevision.create({
+    const published = await prisma.moduleBuilderRevision.create({
       data: {
         projectId: project.id,
         revisionNumber: (previousRevision?.revisionNumber ?? 0) + 1,
@@ -387,6 +435,12 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
         definitionHash: definitionHash(compiled.definition),
         published: true,
         packageHash: compiled.packageHash,
+        kind: 'PUBLISH',
+        name: `Publicada ${compiled.definition.version}`,
+        sourceRevisionId: previousRevision?.id ?? null,
+        contractVersion: 1,
+        requiredFeatures: featuresOf(compiled.definition),
+        draftVersion: project.draftVersion,
         createdById: actorId,
       },
     })
@@ -402,6 +456,7 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
       },
     })
     const grants = await syncAutomationGrants({ moduleKey: project.moduleKey, definition: compiled.definition, actorId, canGrant })
+    await lifecycle.finishRun(run, { ok: true, toRevisionId: published.id, reversibility: reversibility.level })
     return {
       project: serializeProject(updated),
       outcome: publishResult.outcome,
@@ -481,8 +536,10 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     previewProject,
     exportPackage,
     getPublishImpact,
+    getUpdatePlan,
     publishProject,
     listRevisions,
+    lifecycle,
     detachProject,
     reattachProject,
     installedPackage,

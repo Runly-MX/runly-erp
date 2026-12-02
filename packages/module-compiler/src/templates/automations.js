@@ -10,6 +10,7 @@ import { isEmpty, matches, evaluateTree, render, sourceValue, buildArgs, clip, s
 import { requiredPermissions } from '../actions.js'
 import { toRuntimeSteps } from '../automations.js'
 import { moduleSlug } from './helpers.js'
+import { createHash } from 'node:crypto'
 
 // Serialize only trusted official functions; no user code is evaluated.
 function automationRuntimeSource() {
@@ -38,11 +39,15 @@ function withRuntime(config, automation) {
   const guard = automation.trigger.type === 'action'
     ? { entity: automation.trigger.entity, action: automation.trigger.action, requires: requiredPermissions((config.entities ?? []).find((item) => (item.name ?? item.key) === automation.trigger.entity)?.actions?.find((a) => a.key === automation.trigger.action) ?? { steps: [] }, moduleSlug(config.key), automation.trigger.entity) }
     : null
+  const steps = toRuntimeSteps(automation)
+  // Identity of what a run executes: a wait or approval parked under one definition must not resume under another.
+  const hash = createHash('sha256').update(JSON.stringify({ trigger: automation.trigger, steps, guard })).digest('hex').slice(0, 16)
   return {
     ...rest,
+    hash,
     ...(guard ? { guard } : {}),
     ...(entity ? { scan: { table: `${moduleSlug(config.key)}_${entity.name ?? entity.key}`, companyScoped: entity.companyScoped !== false, softDelete: entity.softDelete !== false } } : {}),
-    steps: toRuntimeSteps(automation),
+    steps,
   }
 }
 
@@ -122,7 +127,9 @@ export async function resume({ job, services, log, enqueue, approve, http }) {
   const automation = AUTOMATIONS.find((a) => a.key === job.automationKey)
   if (!automation) throw new Error('La automatización "' + job.automationKey + '" ya no existe en este módulo.')
   if (!automation.enabled) return { key: automation.key, ok: true, skipped: true, steps: [] }
-  const { data, recordId = null, actorId = null, base = null, guard = null } = job.payload ?? {}
+  const { data, recordId = null, actorId = null, base = null, guard = null, defHash = null } = job.payload ?? {}
+  // The definition changed while this run was parked (the module was updated): stop with an explainable state instead of mixing two revisions.
+  if (defHash && automation.hash && defHash !== automation.hash) throw Object.assign(new Error('AUTOMATION_DEFINITION_CHANGED: la automatización "' + automation.key + '" cambió mientras esta ejecución esperaba; no se continúa con una definición distinta.'), { code: 'AUTOMATION_DEFINITION_CHANGED' })
   if (!services) throw new Error('Los servicios no están disponibles en esta instancia.')
   const result = await execute({ moduleKey: MODULE_KEY, automation, services, base, data, recordId, actorId, from: job.fromStep, enqueue, approve, http, log, runId: job.runId ?? null, guard: guard ?? automation.guard ?? null, trigger: 'delayed', ref: recordId })
   if (!result.ok) throw new Error(result.error)

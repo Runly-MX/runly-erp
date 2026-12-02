@@ -78,6 +78,22 @@ export function createBuilderDomain({ request, requestBlob, withAuthHeaders }) {
     listRevisions: (id, token) =>
       request(`${projectPath(id)}/revisions`, { headers: withAuthHeaders(token) }),
 
+    // Lifecycle (phase 5). A 409 BUILDER_DRAFT_CONFLICT carries details.serverDefinition and currentDraftVersion.
+    getRevision: (id, revisionId, token, { definition = false } = {}) =>
+      request(`${projectPath(id)}/revisions/${encodeURIComponent(revisionId)}${definition ? '?definition=1' : ''}`, { headers: withAuthHeaders(token) }),
+    createRevision: (id, { name, description, expectedDraftVersion } , token) =>
+      request(`${projectPath(id)}/revisions`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify({ name, description, expectedDraftVersion }) }),
+    restoreRevision: (id, revisionId, { expectedDraftVersion } = {}, token) =>
+      request(`${projectPath(id)}/revisions/${encodeURIComponent(revisionId)}/restore`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify({ expectedDraftVersion }) }),
+    // from/to: 'draft' | 'published' | revision id.
+    diff: (id, { from = 'published', to = 'draft' } = {}, token) =>
+      request(`${projectPath(id)}/diff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: withAuthHeaders(token) }),
+    // Dry run: semantic diff, reversibility and the verified migration plan. Applies nothing.
+    updatePlan: (id, { decisions } = {}, token) =>
+      request(`${projectPath(id)}/update-plan`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify({ decisions }) }),
+    listUpdateRuns: (id, token) =>
+      request(`${projectPath(id)}/update-runs`, { headers: withAuthHeaders(token) }),
+
     // "Volver al modo visual"; without confirm the API answers 409 with the
     // code that would be lost (error.details.details.lost).
     reattachProject: (id, { confirm = false } = {}, token) =>

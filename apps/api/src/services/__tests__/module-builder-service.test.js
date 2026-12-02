@@ -16,7 +16,7 @@ function fakePrisma({ existingRunlyModuleKeys = [] } = {}) {
   return {
     moduleBuilderProject: {
       create: async ({ data }) => {
-        const row = { id: randomUUID(), createdAt: new Date(), updatedAt: new Date(), publishedAt: null, publishedDefinition: null, publishedPackageHash: null, publishedVersion: null, detachedAt: null, schemaVersion: 1, ...data }
+        const row = { id: randomUUID(), createdAt: new Date(), updatedAt: new Date(), publishedAt: null, publishedDefinition: null, publishedPackageHash: null, publishedVersion: null, detachedAt: null, schemaVersion: 1, draftVersion: 1, ...data }
         projects.set(row.id, row)
         return row
       },
@@ -31,6 +31,15 @@ function fakePrisma({ existingRunlyModuleKeys = [] } = {}) {
         const next = { ...row, ...data, updatedAt: new Date() }
         projects.set(where.id, next)
         return next
+      },
+      // Version-guarded write (optimistic concurrency); `{ increment: n }` like Prisma.
+      updateMany: async ({ where, data }) => {
+        const row = projects.get(where.id)
+        if (!row || (where.draftVersion !== undefined && row.draftVersion !== where.draftVersion)) return { count: 0 }
+        const next = { ...row, updatedAt: new Date() }
+        for (const [key, value] of Object.entries(data)) next[key] = value && typeof value === 'object' && 'increment' in value ? (row[key] ?? 0) + value.increment : value
+        projects.set(where.id, next)
+        return { count: 1 }
       },
       delete: async ({ where }) => {
         const row = projects.get(where.id)
@@ -290,4 +299,13 @@ test('updateDefinition keeps captured React screens when an autosave omits them'
   assert.deepEqual(stale.definition.extensions, extensions)
   const cleared = await svc.updateDefinition({ companyId: 'company-1', actorId: 'user-1', projectId: project.id, definition: { ...project.definition, extensions: { files: [], views: [], navigation: [] } } })
   assert.deepEqual(cleared.definition.extensions.files, [])
+})
+
+test('updateDefinition: a stale draft version is refused with the server draft, and bumps the version when it wins', async () => {
+  const svc = createModuleBuilderService({ prisma: fakePrisma() })
+  const created = await svc.createProject({ companyId: 'c1', actorId: 'u1', name: 'Concurrencia', moduleKey: 'custom.concu' })
+  const first = await svc.updateDefinition({ companyId: 'c1', actorId: 'u1', projectId: created.id, definition: created.definition, name: 'Uno', expectedDraftVersion: created.draftVersion })
+  assert.equal(first.draftVersion, created.draftVersion + 1)
+  await assert.rejects(svc.updateDefinition({ companyId: 'c1', actorId: 'u2', projectId: created.id, definition: created.definition, name: 'Dos', expectedDraftVersion: created.draftVersion }), (error) => error.code === 'BUILDER_DRAFT_CONFLICT' && error.statusCode === 409 && error.details.currentDraftVersion === first.draftVersion && Boolean(error.details.serverDefinition))
+  assert.equal((await svc.getProject({ companyId: 'c1', projectId: created.id })).name, 'Uno')
 })

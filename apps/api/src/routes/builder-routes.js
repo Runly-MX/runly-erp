@@ -16,7 +16,7 @@ import { BuilderAiDraftError, createBuilderAiDraftService } from '../services/bu
 import { buildExternalAiPrompt } from '../services/module-builder-ai-prompt.js'
 
 function handleBuilderError(c, error, fallbackMessage) {
-  if (error instanceof ModuleBuilderError) {
+  if (error instanceof ModuleBuilderError || error?.name === 'LifecycleError') {
     return c.json({ error: error.code, message: error.message, details: error.details }, error.statusCode)
   }
   console.error('[builder-routes]', error?.message, error?.stack)
@@ -158,6 +158,7 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
         definition: body.definition,
         name: body.name,
         description: body.description,
+        expectedDraftVersion: Number.isInteger(body.expectedDraftVersion) ? body.expectedDraftVersion : null,
       })
       return c.json({ data: project })
     } catch (error) {
@@ -268,9 +269,29 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
     },
   )
 
+  // ---- lifecycle (phase 5): revisions, restore, semantic diff, update runs ------------------------------
+  const lifecycleGuard = (c, fallback, fn) => fn().then((data) => c.json({ data })).catch((error) => handleBuilderError(c, error, fallback))
+  const lc = svc.lifecycle
+  const intOrNull = (value) => (Number.isInteger(value) ? value : null)
+  app.get('/module-builder/projects/:id/revisions/:revisionId', requirePermission('core.modules.builder'), (c) => lifecycleGuard(c, 'No se pudo leer la revisión.', () => lc.getRevision({ companyId: c.get('companyId'), projectId: c.req.param('id'), revisionId: c.req.param('revisionId'), withDefinition: c.req.query('definition') === '1' })))
+  app.post('/module-builder/projects/:id/revisions', requirePermission('core.modules.builder'), async (c) => {
+    const body = await c.req.json().catch(() => ({}))
+    return lifecycleGuard(c, 'No se pudo guardar la revisión.', () => lc.createRevision({ companyId: c.get('companyId'), actorId: actor(c), projectId: c.req.param('id'), name: body.name, description: body.description, expectedDraftVersion: intOrNull(body.expectedDraftVersion) }))
+  })
+  app.post('/module-builder/projects/:id/revisions/:revisionId/restore', requirePermission('core.modules.builder'), async (c) => {
+    const body = await c.req.json().catch(() => ({}))
+    return lifecycleGuard(c, 'No se pudo restaurar la revisión como borrador.', () => lc.restoreRevision({ companyId: c.get('companyId'), actorId: actor(c), projectId: c.req.param('id'), revisionId: c.req.param('revisionId'), expectedDraftVersion: intOrNull(body.expectedDraftVersion) }))
+  })
+  app.get('/module-builder/projects/:id/diff', requirePermission('core.modules.builder'), (c) => lifecycleGuard(c, 'No se pudo comparar.', () => lc.diff({ companyId: c.get('companyId'), projectId: c.req.param('id'), from: c.req.query('from') ?? 'published', to: c.req.query('to') ?? 'draft' })))
+  app.post('/module-builder/projects/:id/update-plan', requirePermission('core.modules.builder'), async (c) => {
+    const body = await c.req.json().catch(() => ({}))
+    return lifecycleGuard(c, 'No se pudo preparar el plan de actualización.', () => svc.getUpdatePlan({ companyId: c.get('companyId'), projectId: c.req.param('id'), decisions: body?.decisions && typeof body.decisions === 'object' ? body.decisions : {} }))
+  })
+  app.get('/module-builder/projects/:id/update-runs', requirePermission('core.modules.builder'), (c) => lifecycleGuard(c, 'No se pudo leer el historial de actualizaciones.', () => lc.listRuns({ companyId: c.get('companyId'), projectId: c.req.param('id') })))
+
   app.get('/module-builder/projects/:id/revisions', requirePermission('core.modules.builder'), async (c) => {
     try {
-      return c.json({ data: await svc.listRevisions({ companyId: c.get('companyId'), projectId: c.req.param('id') }) })
+      return c.json({ data: await svc.lifecycle.listRevisions({ companyId: c.get('companyId'), projectId: c.req.param('id') }) })
     } catch (error) {
       return handleBuilderError(c, error, 'No se pudieron cargar las revisiones.')
     }

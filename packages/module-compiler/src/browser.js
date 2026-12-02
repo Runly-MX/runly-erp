@@ -16,3 +16,4 @@ export {
   MAX_ACTIONS, MAX_STEPS as MAX_ACTION_STEPS, MAX_PARAMS, MAX_BULK, DEFAULT_BULK, actionKind, contextTypes, parseTemplate, requiredPermissions, validateEntityActions,
 } from './actions.js'
 export { validatePageView, normalizePageView } from './pages.js'
+export { diffDefinitions, IMPACT_ORDER, DIFF_VERSION } from './semantic-diff.js'

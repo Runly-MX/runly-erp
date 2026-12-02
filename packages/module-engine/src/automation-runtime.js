@@ -129,14 +129,14 @@ export async function runSteps({ automation, services, base, data, recordId = nu
       if (step.type === 'delay') {
         if (!enqueue) throw new Error('Las esperas no están disponibles en esta instancia.')
         const runAt = new Date(Date.now() + step.ms).toISOString()
-        await enqueue({ automationKey: automation.key, fromStep: index + 1, runAt, runId, payload: { data: scope, recordId, actorId, base, guard }, dedupe: base ? base + ':w' + (index + 1) : null })
+        await enqueue({ automationKey: automation.key, fromStep: index + 1, runAt, runId, payload: { data: scope, recordId, actorId, base, guard, defHash: automation.hash ?? null }, dedupe: base ? base + ':w' + (index + 1) : null })
         steps.push({ index, type: 'delay', ok: true, waiting: true, runAt })
         waiting = true
         break
       }
       if (step.type === 'approval') {
         if (!approve) throw new Error('Las aprobaciones no están disponibles en esta instancia.')
-        await approve({ automationKey: automation.key, fromStep: index + 1, runId, approvers: step.approvers, channel: step.channel, message: render(step.message, scope), payload: { data: scope, recordId, actorId, base, guard }, dedupe: base ? base + ':a' + (index + 1) : null })
+        await approve({ automationKey: automation.key, fromStep: index + 1, runId, approvers: step.approvers, channel: step.channel, message: render(step.message, scope), payload: { data: scope, recordId, actorId, base, guard, defHash: automation.hash ?? null }, dedupe: base ? base + ':a' + (index + 1) : null })
         steps.push({ index, type: 'approval', ok: true, waiting: true, approvers: step.approvers.length })
         waiting = true
         break

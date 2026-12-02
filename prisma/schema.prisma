@@ -312,6 +312,7 @@ model ModuleBuilderProject {
   publishedPackageHash String? @map("published_package_hash")
   publishedVersion String? @map("published_version")
   detachedAt DateTime? @map("detached_at")
+  draftVersion Int @default(1) @map("draft_version")
   createdById String? @db.Uuid @map("created_by")
   updatedById String? @db.Uuid @map("updated_by")
   createdAt DateTime @default(now()) @map("created_at")
@@ -321,6 +322,7 @@ model ModuleBuilderProject {
   company   Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdBy UserProfile? @relation("ModuleBuilderProjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
   revisions ModuleBuilderRevision[]
+  updateRuns ModuleBuilderUpdateRun[]
 
   @@index([companyId, status])
   @@map("module_builder_project")
@@ -334,15 +336,50 @@ model ModuleBuilderRevision {
   definitionHash String @map("definition_hash")
   published Boolean @default(false)
   packageHash String? @map("package_hash")
+  name String?
+  description String?
+  kind String @default("PUBLISH")
+  sourceRevisionId String? @db.Uuid @map("source_revision_id")
+  contractVersion Int @default(1) @map("contract_version")
+  requiredFeatures Json @default("{}") @map("required_features")
+  draftVersion Int? @map("draft_version")
   createdById String? @db.Uuid @map("created_by")
   createdAt DateTime @default(now()) @map("created_at")
 
   project   ModuleBuilderProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdBy UserProfile?         @relation("ModuleBuilderRevisionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  source    ModuleBuilderRevision?  @relation("ModuleBuilderRevisionSource", fields: [sourceRevisionId], references: [id], onDelete: SetNull)
+  derived   ModuleBuilderRevision[] @relation("ModuleBuilderRevisionSource")
 
   @@unique([projectId, revisionNumber])
   @@index([projectId, createdAt(sort: Desc)])
   @@map("module_builder_revision")
+}
+
+model ModuleBuilderUpdateRun {
+  id String @id @default(uuid(7)) @db.Uuid
+  projectId String @db.Uuid @map("project_id")
+  companyId String @db.Uuid @map("company_id")
+  moduleKey String @map("module_key")
+  fromRevisionId String? @db.Uuid @map("from_revision_id")
+  toRevisionId String? @db.Uuid @map("to_revision_id")
+  kind String @default("PUBLISH")
+  status String @default("RUNNING")
+  phase String @default("PLANNED")
+  planHash String? @map("plan_hash")
+  plan Json?
+  checkpoints Json @default("[]")
+  reversibility String?
+  error String?
+  startedBy String? @db.Uuid @map("started_by")
+  startedAt DateTime @default(now()) @map("started_at")
+  heartbeatAt DateTime @default(now()) @map("heartbeat_at")
+  finishedAt DateTime? @map("finished_at")
+
+  project ModuleBuilderProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, startedAt(sort: Desc)])
+  @@map("module_builder_update_run")
 }
 
 model Blueprint {
