@@ -368,7 +368,10 @@ export function createRouteLoaderService({ prisma, authMiddleware, requirePermis
     // Staged rollout (phase 6): a company whose activation of this module is pending, held or failed does not run it.
     if (moduleKey && /^custom\./.test(moduleKey) && prisma.moduleCompanyActivation) {
       securedRouter.use('*', async (c, next) => {
-        const companyId = c.get('companyId')
+        // authMiddleware authenticates; the tenant is resolved later by requirePermission, so derive it here from the header and the person's memberships.
+        const header = c.req.header('X-Runly-Company-Id')
+        const memberships = c.get('userContext')?.memberships ?? []
+        const companyId = c.get('companyId') ?? (header && memberships.some((m) => m.companyId === header) ? header : null)
         if (companyId) {
           const row = await prisma.moduleCompanyActivation.findUnique({ where: { companyId_moduleKey: { companyId, moduleKey } }, select: { status: true, error: true } }).catch(() => null)
           if (row && row.status !== 'ACTIVE') return c.json({ error: 'MODULE_ACTIVATION_HELD', message: 'La actualización de este módulo todavía no está activa para tu empresa.', reason: row.error ?? null }, 423)
