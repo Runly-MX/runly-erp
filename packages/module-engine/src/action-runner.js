@@ -26,6 +26,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const HARD_BULK_LIMIT = 100
 const STALE_CLAIM_MS = 5 * 60 * 1000
 
+async function digest(text) {
+  const bytes = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 export function createActionRunner(config) {
   const { moduleKey, slug, entity, actions, services, schemas = {}, names = {}, restricted = {}, prisma, automations = null } = config
   const byKey = new Map(actions.map((action) => [action.key, action]))
@@ -128,12 +133,14 @@ export function createActionRunner(config) {
     return { code: 'ACTION_FAILED', message: 'No se pudo completar la acción para este registro.' }
   }
 
-  async function claim({ companyId, scope, entry }) {
+  async function claim({ companyId, scope, fingerprint, entry }) {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))::text AS locked', scope)
       const existing = await tx.auditLog.findFirst({ where: { moduleKey, companyId, entityType: 'ActionExecution', metadata: { path: ['scope'], equals: scope } }, orderBy: { createdAt: 'desc' } })
       if (existing) {
         const meta = existing.metadata ?? {}
+        // The same key with another request (other records or data) is a client bug, never a replay.
+        if (meta.fingerprint && meta.fingerprint !== fingerprint) throw new ActionError(422, 'IDEMPOTENCY_KEY_REUSED', 'Esa clave de idempotencia ya se usó con otra solicitud. Usa una clave nueva para cada operación distinta.')
         if (meta.status === 'done') return { replay: existing.after ?? null }
         if (Date.now() - new Date(existing.createdAt).getTime() < STALE_CLAIM_MS) throw new ActionError(409, 'ACTION_IN_PROGRESS', 'Esta acción ya se está ejecutando. Espera un momento y vuelve a intentar.')
       }
@@ -162,11 +169,14 @@ export function createActionRunner(config) {
 
     const executionId = uuidv7()
     const mode = distinct.length > 1 ? action.bulk?.mode ?? 'partial' : 'atomic'
-    const scope = idempotencyKey ? `${companyId}:${entity.key}:${key}:${idempotencyKey}` : null
+    // Scoped to the company, the person, the action and the key; the content of the request is fingerprinted.
+    const scope = idempotencyKey ? `${companyId}:${user.id ?? 'anon'}:${entity.key}:${key}:${idempotencyKey}` : null
+    // Only a digest is stored: parameter values never reach the audit trail.
+    const fingerprint = idempotencyKey ? await digest(JSON.stringify([[...distinct].sort(), Object.keys(checked.values).sort().map((name) => [name, checked.values[name]])])) : null
     const base = { moduleKey, companyId, actorId: user.id ?? null, entityType: 'ActionExecution', entityId: executionId, action: `${entity.key}.action.${key}` }
     let claimRow = null
     if (scope) {
-      const claimed = await claim({ companyId, scope, entry: { ...base, before: null, after: null, metadata: { scope, executionId, status: 'running', mode, total: distinct.length } } })
+      const claimed = await claim({ companyId, scope, fingerprint, entry: { ...base, before: null, after: null, metadata: { scope, fingerprint, executionId, status: 'running', mode, total: distinct.length } } })
       if (claimed.replay) return { ...claimed.replay, replayed: true }
       claimRow = claimed.row
     }
@@ -250,7 +260,7 @@ export function createActionRunner(config) {
     }
 
     const summary = { ...body, results: body.results.map(({ id, ok, code }) => ({ id, ok, ...(code ? { code } : {}) })) }
-    const metadata = { scope, executionId, idempotencyKey: idempotencyKey ?? undefined, status: 'done', mode, total: body.total, succeeded, failed, paramKeys: Object.keys(checked.values), ids: results.map((r) => r.id).filter(Boolean).slice(0, HARD_BULK_LIMIT) }
+    const metadata = { scope, fingerprint, executionId, idempotencyKey: idempotencyKey ?? undefined, status: 'done', mode, total: body.total, succeeded, failed, paramKeys: Object.keys(checked.values), ids: results.map((r) => r.id).filter(Boolean).slice(0, HARD_BULK_LIMIT) }
     try {
       if (claimRow) await prisma.auditLog.update({ where: { id: claimRow.id }, data: { metadata, after: body } })
       else await prisma.auditLog.create({ data: { ...base, before: null, after: summary, metadata } })

@@ -83,7 +83,9 @@ test('bulk actions: limits, partial results, all-or-nothing, tenant scope and id
     // atomic: one non-cancelable record rolls everything back
     const fresh = [await make(admin, 200), await make(admin, 201)]
     const rejectedOne = await make(admin, 202, { estado: 'rechazada' })
+    const callsBeforeAtomic = mounted.calls.length
     const atomic = await run(admin, 'cancelar', { ids: [...fresh.map((r) => r.id), rejectedOne.id] })
+    assert.equal(mounted.calls.length, callsBeforeAtomic, 'a rolled back run emits no notification or automation')
     assert.equal(atomic.status, 422)
     assert.equal(atomic.body.data.mode, 'atomic')
     assert.deepEqual(atomic.body.data.results.map((r) => r.code).sort(), ['NOT_AVAILABLE', 'ROLLED_BACK', 'ROLLED_BACK'])
@@ -110,6 +112,9 @@ test('bulk actions: limits, partial results, all-or-nothing, tenant scope and id
     assert.equal(replay.status, 200)
     assert.equal(replay.body.data.replayed, true)
     assert.equal(replay.body.data.executionId, first.body.data.executionId)
+    const reused = await run(admin, 'aprobar', { ids: [rows[1].id], idempotencyKey: key })
+    assert.equal(reused.status, 422)
+    assert.equal(reused.body.code, 'IDEMPOTENCY_KEY_REUSED', 'the same key with another request is refused')
     const racing = await make(admin, 401)
     const race = await Promise.all(Array.from({ length: 6 }, () => run(admin, 'aprobar', { ids: [racing.id], idempotencyKey: 'race-aprobar-401' })))
     const executed = race.filter((r) => r.status === 200 && !r.body.data.replayed)
