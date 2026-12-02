@@ -557,19 +557,29 @@ export function BlueprintCrudScreen() {
             description={pageDescription || undefined}
             className="pb-0"
             actions={
-              canCreate ? (
-                <Button
-                  onClick={() => {
-                    if (isSheetMode) {
-                      crudViewRef.current?.openCreate();
-                    } else if (createPath) {
-                      navigate(createPath);
-                    }
-                  }}
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  {createLabel}
-                </Button>
+              canCreate || entityActions.toolbarActions.length ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {entityActions.toolbarActions.map((action) => (
+                    <Button key={action.key} variant={action.variant === "destructive" ? "destructive" : "outline"} title={action.description ?? undefined} onClick={action.run}>
+                      {action.icon ? <action.icon className="mr-2 h-4 w-4" /> : null}
+                      {action.label}
+                    </Button>
+                  ))}
+                  {canCreate ? (
+                    <Button
+                      onClick={() => {
+                        if (isSheetMode) {
+                          crudViewRef.current?.openCreate();
+                        } else if (createPath) {
+                          navigate(createPath);
+                        }
+                      }}
+                    >
+                      <Plus className="mr-2 h-4 w-4" />
+                      {createLabel}
+                    </Button>
+                  ) : null}
+                </div>
               ) : undefined
             }
           />

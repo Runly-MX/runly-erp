@@ -47,7 +47,7 @@ export function ActionRunDialog({ state, onChange, onCancel, onRun, running }) {
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={running} onClick={onCancel}>Cancelar</Button>
-          <Button type="button" variant={text.destructive ? "destructive" : "default"} disabled={running || overLimit || !eligible.length} onClick={onRun}>
+          <Button type="button" variant={text.destructive ? "destructive" : "default"} disabled={running || overLimit || (!eligible.length && !state.toolbar)} onClick={onRun}>
             {running ? "Ejecutando…" : action.label}
           </Button>
         </DialogFooter>

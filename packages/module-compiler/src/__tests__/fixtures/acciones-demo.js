@@ -30,6 +30,7 @@ export const solicitudes = () => base('custom.solicitudes_demo', 'Solicitudes', 
       confirm: { message: 'Se cancelarán {{selected_count}} solicitud(es).', destructive: true },
       steps: [{ op: 'transition', field: 'estado', from: ['pendiente', 'aprobada'], to: 'cancelada' }], bulk: { mode: 'atomic', max: 20 } },
     { key: 'editar', label: 'Editar', placements: ['row', 'detail'], steps: [{ op: 'openForm', mode: 'edit' }] },
+    { key: 'nueva_rapida', label: 'Nueva rápida', icon: 'Plus', placements: ['toolbar'], params: [{ key: 'folio', label: 'Folio', type: 'text', required: true }], steps: [{ op: 'create', entity: 'solicitud', set: { folio: 'param_folio', estado: '"pendiente"' } }], success: 'Solicitud {{param_folio}} creada.' },
   ],
 }], {
   automations: [{ key: 'avisar_estado', label: 'Avisar cambio de estado', enabled: true, trigger: { type: 'record', entity: 'solicitud', on: 'update', when: { field: 'estado', op: 'changed' } },

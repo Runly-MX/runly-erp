@@ -84,11 +84,13 @@ export function useEntityActions({ enabled, apiBaseUrl, apiPath, token, companyI
   const start = useCallback((action, rows) => {
     remember(rows);
     if (action.kind === "presentation") { present(action, rows[0]); return; }
-    const selection = evaluator.selection(action, rows);
-    if (!selection.eligible.length) { toast.error("La acción no aplica a los registros seleccionados."); return; }
+    // A toolbar action (creates records) has no selection: it runs on its own.
+    const toolbar = rows.length === 0;
+    const selection = toolbar ? { eligible: [], skipped: 0, overLimit: false, max: 1 } : evaluator.selection(action, rows);
+    if (!toolbar && !selection.eligible.length) { toast.error("La acción no aplica a los registros seleccionados."); return; }
     const key = uuidv7();
     if (!evaluator.needsDialog(action) && !selection.overLimit) { void execute(action, selection.eligible, {}, key); return; }
-    setDialog({ action, key, eligible: selection.eligible, skipped: selection.skipped, overLimit: selection.overLimit, max: selection.max, text: evaluator.confirmText(action, selection.eligible), params: evaluator.defaults(action, selection.eligible), errors: null });
+    setDialog({ action, toolbar, key, eligible: selection.eligible, skipped: selection.skipped, overLimit: selection.overLimit, max: selection.max, text: evaluator.confirmText(action, selection.eligible), params: evaluator.defaults(action, selection.eligible), errors: null });
   }, [evaluator, execute, present]);
 
   const run = useCallback(async () => {
@@ -117,6 +119,8 @@ export function useEntityActions({ enabled, apiBaseUrl, apiPath, token, companyI
     });
   }, [descriptor, evaluator, start]);
 
+  const toolbarActions = useMemo(() => actionsFor(descriptor, "toolbar").filter((action) => action.kind === "business").map((action) => ({ key: action.key, label: action.label, icon: iconOf(action.icon), variant: action.variant, description: action.description, run: () => start(action, []) })), [descriptor, start]);
+
   const detailActions = useMemo(() => actionsFor(descriptor, "detail").map((action) => {
     const Icon = iconOf(action.icon);
     return { key: `action:${action.key}`, label: action.label, icon: Icon ? <Icon className="h-4 w-4" /> : undefined, isVisible: (record) => evaluator.availability(action, record).visible && evaluator.availability(action, record).enabled, onClick: (record) => start(action, [record]) };
@@ -128,5 +132,5 @@ export function useEntityActions({ enabled, apiBaseUrl, apiPath, token, companyI
       <ActionResultDialog result={result} labelOf={(id) => rowLabel(rowsById.get(id))} onClose={() => setResult(null)} />
     </>
   );
-  return { extraRowActions, bulkActions, detailActions, dialogs, available: Boolean(descriptor?.actions?.length) };
+  return { extraRowActions, bulkActions, detailActions, toolbarActions, dialogs, available: Boolean(descriptor?.actions?.length) };
 }

@@ -43,6 +43,12 @@ test('actions: individual, parameters, conditions, permissions, automations and 
     assert.deepEqual((await readOnly('GET', '/actions')).body.data.actions, [], 'a reader is offered no business actions')
     const offered = (await limited('GET', '/actions')).body.data.actions.map((a) => a.key).sort()
     assert.deepEqual(offered, ['aprobar', 'cancelar', 'editar', 'rechazar'])
+    assert.ok((await admin('GET', '/actions')).body.data.actions.some((a) => a.key === 'nueva_rapida'), 'the toolbar action needs create permission: only whoever can create is offered it')
+    const quick = await run(admin, 'nueva_rapida', { ids: [], params: { folio: 'T-1' } })
+    assert.equal(quick.status, 200)
+    assert.equal(quick.body.data.message, 'Solicitud T-1 creada.')
+    assert.equal((await run(limited, 'nueva_rapida', { ids: [], params: { folio: 'T-2' } })).status, 403)
+    assert.equal((await run(admin, 'nueva_rapida', { ids: [], params: { folio: 'T-1' } })).status, 422, 'unique folio still enforced through the action')
     assert.equal((await limited('GET', '/actions')).body.data.actions.find((a) => a.key === 'editar').steps[0].op, 'openForm')
 
     // parameters: required, validated on the server, never stored in the audit trail

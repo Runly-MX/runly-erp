@@ -7,6 +7,7 @@ import { createChatDomain } from "./domains/chat.js";
 import { createCallsDomain } from "./domains/calls.js";
 import { createSettingsDomain } from "./domains/settings.js";
 import { createBuilderDomain } from "./domains/builder.js";
+import { createModuleActionsDomain } from "./domains/module-actions.js";
 import { createCanvasDomain } from "./domains/canvas.js";
 import { createStudioDomain } from "./domains/studio.js";
 import { createAttendanceDomain } from "./domains/attendance.js";
@@ -152,6 +153,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     studio: createStudioDomain({ request, requestBlob, withAuthHeaders, toQueryString }),
     settings: createSettingsDomain({ request, withAuthHeaders }),
     builder: createBuilderDomain({ request, requestBlob, withAuthHeaders }),
+    moduleActions: createModuleActionsDomain({ request, withAuthHeaders }),
     support: {
       reportBug: (data, token) =>
         request("/support/report-bug", {
