@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent, Badge, Button, Card, CheckboxField, ComboboxField, ConfirmDialog, DateField, ErrorState, SelectField, TextField } from '@runly/ui';
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent, Badge, Button, Card, CheckboxField, ComboboxField, ConfirmDialog, DateField, ErrorState, SelectField, SwitchField, TextField } from '@runly/ui';
 import { toast } from 'sonner';
 import { runly } from '../../../lib/runly';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -16,10 +16,13 @@ const NUMBERS = [['concurrency', 'Trabajos simultáneos', 1, 4], ['maxPages', 'P
   ['dailyProcessingSeconds','Procesamiento diario por empresa (segundos)',60,86400],['retentionDays','Retención de resultados (días)',1,3650]];
 const OPERATIONAL = { disabled: ['Desactivado', 'secondary'], 'not-installed': ['Worker no instalado', 'secondary'], disconnected: ['Worker desconectado', 'secondary'],
   'paused-manual': ['Pausado manualmente', 'secondary'], 'outside-schedule': ['Fuera del horario autorizado', 'secondary'],
+  'worker-error': ['Error de recursos del worker', 'destructive'],
   'paused-resources': ['Pausado por recursos', 'secondary'], operational: ['Operativo', 'success'] };
 const STATES = { pending:'Pendientes',processing:'Procesando',done:'Texto disponible',partial:'Parciales',empty:'Sin texto',failed:'Fallidos',unsupported:'Omitidos',cancelled:'Cancelados' };
 const MODES = [{value:'all',label:'Todos los elegibles'},{value:'never',label:'Nunca procesados'},{value:'failed',label:'Fallidos'},
   {value:'lowQuality',label:'Confianza baja'},{value:'oldEngine',label:'Motor anterior'}];
+const Section = ({ title, children }) => <section className="space-y-3 border-t pt-4"><h3 className="text-sm font-semibold">{title}</h3>{children}</section>;
+const mib = bytes => `${Math.round(bytes / 1048576)} MiB`;
 
 function PolicyForm({ status, scope, token }) {
   const { activeCompanyId } = useActiveCompany();
@@ -34,8 +37,10 @@ function PolicyForm({ status, scope, token }) {
     key,key==='fromDate'?`${value}T00:00:00.000Z`:key==='toDate'?`${value}T23:59:59.999Z`:value]));
   const client = useQueryClient();
   const update = (key, value) => setConfig(previous => ({ ...previous, [key]: value }));
-  const action = useMutation({ mutationFn: operation => operation === 'save'
-    ? runly.contentIntelligence.configure(scope, { ...config, schedule, languages: languages.split(',').map(value => value.trim()).filter(Boolean),allowedMimeTypes:types.split(',').map(value=>value.trim()).filter(Boolean) }, token)
+  const save = policy => runly.contentIntelligence.configure(scope, { ...policy, schedule, languages: languages.split(',').map(value => value.trim()).filter(Boolean),allowedMimeTypes:types.split(',').map(value=>value.trim()).filter(Boolean) }, token);
+  // An object is a policy to save as-is (the OCR switch saves immediately, before state settles).
+  const action = useMutation({ mutationFn: operation => typeof operation === 'object' ? save(operation)
+    : operation === 'save' ? save(config)
     : operation === 'purge' ? runly.contentIntelligence.purge(token)
       : operation === 'retry' ? runly.contentIntelligence.retry({ quality: filters.quality }, token)
       : runly.contentIntelligence.backfill({ action: operation,filters:filterPayload }, token),
@@ -45,25 +50,48 @@ function PolicyForm({ status, scope, token }) {
   const physical = connected?.capabilities;
   const compatible = physical?.protocol>=2;
   const [operationalLabel, operationalVariant] = OPERATIONAL[status.operational] ?? OPERATIONAL.disabled;
+  const ocrOn = config.profile !== 'OFF';
+  const toggleOcr = value => action.mutate({ ...config, profile: value ? 'SMART' : 'OFF', paused: false });
+  const workerLabel = physical ? (compatible ? 'Worker conectado' : 'Actualizar worker') : status.workers.length ? 'Worker desconectado'
+    : status.installation?.configured ? 'Servicio instalado, sin conexión' : 'Servicio no instalado';
+  const jobMemory = physical?.memoryLimit ? Math.min(status.effective.memoryMiB, Math.floor(physical.memoryLimit * 0.85 / 1048576)) : null;
+  const telemetry = [
+    scope === 'instance' && ['Límite físico', `${physical?.cpuLimit ?? 'sin telemetría'} CPU · ${physical?.memoryLimit ? `${mib(physical.memoryLimit)} RAM` : 'RAM desconocida'}`],
+    scope === 'instance' && jobMemory != null && ['Memoria por trabajo', `${jobMemory} MiB${jobMemory < 384 ? ' (no permite alta precisión)' : ''}`],
+    scope === 'instance' && physical && ['Uso observado', `${mib(physical.memoryUsed ?? 0)} · CPU ${physical.cpuUsedPercent == null ? 'sin muestra' : `${Math.round(physical.cpuUsedPercent)}%`} · ${physical.governor === 'ready' ? 'Disponible' : physical.governor === 'paused' ? 'En pausa por recursos' : 'Recursos sin verificar'}`],
+    scope === 'instance' && physical?.tempFreeBytes != null && ['Temporal libre', mib(physical.tempFreeBytes)],
+    ['Idiomas instalados', physical?.languages?.join(', ') || 'Sin información'],
+    ['Modelos', Object.keys(physical?.models ?? {}).join(', ') || 'Sin información'],
+    connected?.heartbeatAt && ['Último heartbeat', new Date(connected.heartbeatAt).toLocaleString('es-MX')],
+  ].filter(Boolean);
   return <div className="space-y-4">
-    <Badge variant={operationalVariant} role="status">{operationalLabel}</Badge>
-    <div className="flex flex-wrap gap-2"><Badge variant={compatible ? 'success' : 'secondary'}>{physical ? compatible?'Worker conectado':'Actualizar worker':status.workers.length?'Worker desconectado':'Worker no registrado'}</Badge><Badge variant="secondary">{status.engine}</Badge></div>
-    {!compatible && <div className="rounded-lg border border-dashed p-3 text-xs space-y-2"><p>La activación requiere un worker compatible instalado por infraestructura.</p><p>Desde el repositorio, configura el secreto privado en API y worker y ejecuta:</p><code className="block break-words whitespace-pre-wrap">docker compose -f docker-compose.yml -f infra/docker/content.compose.yml --profile content up -d --build content-worker</code><p>En instalaciones sin fuentes utiliza el overlay docker-compose.content.yml con una imagen verificada. No se instala desde este interruptor.</p></div>}
-    <p className="text-xs text-muted-foreground">{scope === 'instance' ? 'Límites de la instancia. Cada empresa debe activar su propia política.' : 'Política de esta empresa. Los límites efectivos se reducen a los autorizados por la instancia.'}</p>
-    <div className="grid gap-4 sm:grid-cols-2">
-      <SelectField label="Perfil" value={config.profile} options={PROFILES} onChange={value => update('profile', value)} />
-      <SelectField label="Calidad OCR" value={config.quality} options={QUALITIES} onChange={value => update('quality', value)} />
-      <TextField label="Idiomas (códigos separados por coma)" value={languages} onChange={e => setLanguages(e.target.value)} />
+    <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+      <SwitchField id={`content-ocr-${scope}`} label="Procesamiento OCR" checked={ocrOn} disabled={action.isPending} onChange={toggleOcr}
+        description={ocrOn ? `Activo con el perfil ${PROFILES.find(item => item.value === config.profile)?.label ?? config.profile}. Extrae texto de PDF escaneados e imágenes para buscarlos.` : 'Desactivado. Actívalo para extraer texto de PDF escaneados e imágenes y poder buscarlos.'} />
+      <div className="flex flex-wrap gap-2">
+        <Badge variant={operationalVariant} role="status">{operationalLabel}</Badge>
+        <Badge variant={compatible ? 'success' : 'secondary'}>{workerLabel}</Badge>
+        <Badge variant="secondary">{status.engine}</Badge>
+      </div>
+      {!compatible && <p className="rounded-md border border-dashed bg-background p-3 text-xs text-muted-foreground">{status.installation?.configured ? 'Servicio instalado por el Installer, pendiente de conexión. Si no conecta, revisa los registros del servicio Content OCR.' : 'El servicio OCR aún no está instalado. Instálalo con la opción Content Intelligence del Installer y vuelve a esta pantalla.'}</p>}
     </div>
-    <div className="grid gap-3 sm:grid-cols-2">
-      {[['paused', 'Pausar procesamiento'], ['searchEnabled', 'Buscar en resultados existentes'], ['automaticProcessing','Procesar archivos nuevos automáticamente'],['digitalExtraction','Extraer texto digital'],['autoOcr','OCR automático'],['manualOcr', 'Permitir OCR manual'],['imageOcr','OCR de imágenes'],['pdfOcr','OCR de PDF escaneados'], ['historical', 'Autorizar indexación histórica']].map(([key, label]) => <CheckboxField key={key} label={label} checked={config[key]} onChange={event => update(key, event.target.checked)} />)}
-    </div>
-    <p className="text-xs text-muted-foreground">LIGHT extrae documentos digitales. SMART, DEDICATED y CUSTOM permiten OCR automático. Los perfiles no instalan el worker ni amplían sus límites físicos.</p>
-    {scope === 'instance' && <p className="text-xs text-muted-foreground">Límite físico observado: {physical?.cpuLimit ?? 'sin telemetría'} CPU · {physical?.memoryLimit ? `${Math.round(physical.memoryLimit / 1048576)} MiB RAM` : 'RAM desconocida'}. Para cambiarlo, actualiza el contenedor desde infraestructura.</p>}
-    {scope==='instance' && physical?.memoryLimit && <p className="text-xs text-muted-foreground">Memoria efectiva máxima por trabajo en este worker: {Math.min(status.effective.memoryMiB,Math.floor(physical.memoryLimit*0.85/1048576))} MiB. {Math.min(status.effective.memoryMiB,Math.floor(physical.memoryLimit*0.85/1048576))<384?'Este presupuesto no permite alta precisión.':'Concurrencia uno es la recomendación inicial conservadora; ampliar solo con mediciones.'}</p>}
-    {scope==='instance' && physical && <p className="text-xs text-muted-foreground">Uso observado del worker: {Math.round((physical.memoryUsed??0)/1048576)} MiB · CPU {physical.cpuUsedPercent==null?'sin muestra':`${Math.round(physical.cpuUsedPercent)}% del límite asignado`} · {physical.governor==='ready'?'Disponible':physical.governor==='paused'?'En pausa por recursos':'Recursos sin verificar'}{physical.tempFreeBytes!=null?` · Temporal libre: ${Math.round(physical.tempFreeBytes/1048576)} MiB`:''}.</p>}
-    <p className="text-xs text-muted-foreground">Idiomas instalados: {physical?.languages?.join(', ')||'Sin información'} · Modelos: {Object.keys(physical?.models??{}).join(', ')||'Sin información'}</p>
-    {connected?.heartbeatAt && <p className="text-xs text-muted-foreground">Último heartbeat: {new Date(connected.heartbeatAt).toLocaleString('es-MX')}</p>}
+    {ocrOn && <>
+    <Section title="Política">
+      <p className="text-xs text-muted-foreground">{scope === 'instance' ? 'Límites de la instancia. Cada empresa debe activar su propia política.' : 'Política de esta empresa. Los límites efectivos se reducen a los autorizados por la instancia.'}</p>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <SelectField label="Perfil" value={config.profile} options={PROFILES} onChange={value => update('profile', value)} />
+        <SelectField label="Calidad OCR" value={config.quality} options={QUALITIES} onChange={value => update('quality', value)} />
+        <TextField label="Idiomas (separados por coma)" value={languages} onChange={e => setLanguages(e.target.value)} />
+      </div>
+      <p className="text-xs text-muted-foreground">Ligero extrae documentos digitales. Inteligente, Dedicado y Personalizado permiten OCR automático. Los perfiles no instalan el worker ni amplían sus límites físicos.</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[['paused', 'Pausar procesamiento'], ['searchEnabled', 'Buscar en resultados existentes'], ['automaticProcessing','Procesar archivos nuevos automáticamente'],['digitalExtraction','Extraer texto digital'],['autoOcr','OCR automático'],['manualOcr', 'Permitir OCR manual'],['imageOcr','OCR de imágenes'],['pdfOcr','OCR de PDF escaneados'], ['historical', 'Autorizar indexación histórica']].map(([key, label]) => <CheckboxField key={key} label={label} checked={config[key]} onChange={event => update(key, event.target.checked)} />)}
+      </div>
+    </Section>
+    <Section title="Worker">
+      <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">{telemetry.map(([label, value]) => <div key={label} className="flex min-w-0 justify-between gap-3 border-b border-border/50 pb-1.5"><dt className="text-muted-foreground">{label}</dt><dd className="truncate text-right font-medium" title={value}>{value}</dd></div>)}</dl>
+      {scope === 'instance' && <p className="text-xs text-muted-foreground">Para cambiar los límites físicos, actualiza el contenedor desde infraestructura. Concurrencia uno es la recomendación inicial conservadora.</p>}
+    </Section>
     <Accordion type="multiple">
       <AccordionItem value="limits"><AccordionTrigger>Presupuestos y límites</AccordionTrigger><AccordionContent><div className="grid gap-4 sm:grid-cols-2">
         {NUMBERS.map(([key,label,min,max])=><TextField key={key} type="number" label={label} value={config[key]} min={min} max={max} onChange={event=>update(key,Number(event.target.value))} />)}
@@ -89,9 +117,11 @@ function PolicyForm({ status, scope, token }) {
         <DateField label="Creado hasta (UTC)" value={filters.toDate} onChange={event=>setFilters(previous=>({...previous,toDate:event.target.value}))} />
       </div></AccordionContent></AccordionItem>}
     </Accordion>
-    <div className="rounded-lg bg-muted/40 p-3 text-xs space-y-1">
+    </>}
+    <Section title="Actividad">
+      {status.counts.length > 0 && <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{status.counts.map(item=><div key={item.state} className="rounded-md border bg-muted/30 px-3 py-2"><dt className="text-xs text-muted-foreground">{STATES[item.state]??item.state}</dt><dd className="text-lg font-semibold tabular-nums">{item.count}</dd></div>)}</dl>}
+    <div className="space-y-1 text-xs text-muted-foreground">
       <p>Concurrencia efectiva: {status.effective.concurrency} · Páginas: {status.effective.maxPages} · Perfil: {status.effective.profile}</p>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{status.counts.map(item=><div key={item.state}><dt>{STATES[item.state]??item.state}</dt><dd className="text-base font-semibold">{item.count}</dd></div>)}</dl>
       <p>Texto y metadatos derivados: {Math.round(status.counts.reduce((n,item)=>n+(item.derivedBytes??0),0)/1024)} KiB. No incluye el tamaño físico de índices.</p>
       {scope==='instance' && Number.isFinite(status.indexBytes) && <p>Índices de contenido de la instancia: {Math.round(status.indexBytes/1024)} KiB.</p>}
       <p>Intentos finalizados (hasta los 1,000 más recientes de 15 minutos): {status.rate?.completed??0}. Última actividad: {status.rate?.lastActivity?new Date(status.rate.lastActivity).toLocaleString('es-MX'):'sin actividad reciente'}.</p>
@@ -104,16 +134,19 @@ function PolicyForm({ status, scope, token }) {
       {status.recent?.filter(item=>item.errorCode).slice(0,5).map((item,index)=><p key={index}>Incidencia: {item.errorCode} · {STATES[item.state]??item.state}</p>)}
       {status.pressure && <p>Presión de la API: {status.pressure.paused?'procesamiento en pausa':'sin pausa'} · Host completo: sin telemetría.</p>}
     </div>
-    <div className="flex flex-wrap gap-2">
-      <Button disabled={action.isPending} onClick={() => action.mutate('save')}>Guardar política</Button>
-      {scope === 'company' && <>
-        <Button variant="outline" disabled={action.isPending} onClick={() => setConfirm('start')}>Iniciar histórico</Button>
-        <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate('pause')}>Pausar histórico</Button>
-        <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate('resume')}>Reanudar histórico</Button>
-        <Button variant="outline" disabled={action.isPending} onClick={() => setConfirm('cancel')}>Cancelar histórico</Button>
-        <Button variant="outline" disabled={action.isPending} onClick={() => setConfirm('retry')}>Reintentar fallidos</Button>
-        <Button variant="destructive" disabled={action.isPending} onClick={() => setConfirm('purge')}>Purgar derivados</Button>
-      </>}
+    </Section>
+    <div className="flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+      {scope === 'company' ? <div className="flex flex-wrap gap-2">
+        {ocrOn && <>
+          <Button type="button" size="sm" variant="outline" disabled={action.isPending} onClick={() => setConfirm('start')}>Iniciar histórico</Button>
+          <Button type="button" size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate('pause')}>Pausar</Button>
+          <Button type="button" size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate('resume')}>Reanudar</Button>
+          <Button type="button" size="sm" variant="outline" disabled={action.isPending} onClick={() => setConfirm('cancel')}>Cancelar histórico</Button>
+          <Button type="button" size="sm" variant="outline" disabled={action.isPending} onClick={() => setConfirm('retry')}>Reintentar fallidos</Button>
+        </>}
+        <Button type="button" size="sm" variant="destructive" disabled={action.isPending} onClick={() => setConfirm('purge')}>Purgar derivados</Button>
+      </div> : <span />}
+      {ocrOn && <Button type="submit" disabled={action.isPending} onClick={() => action.mutate('save')}>Guardar política</Button>}
     </div>
     <ConfirmDialog open={Boolean(confirm)} onOpenChange={open => !open && setConfirm(null)} title={confirm === 'purge' ? '¿Eliminar los resultados derivados?' : confirm === 'cancel' ? '¿Cancelar el recorrido histórico?' : '¿Procesar los archivos históricos?'}
       description={confirm === 'purge' ? 'Se eliminarán los textos e índices de esta empresa. Los originales se conservan.' : 'Esta acción se aplica a la empresa activa. El procesamiento respeta la política guardada.'}
@@ -126,7 +159,7 @@ export function ContentIntelligenceSettings({ scope = 'instance', enabled = true
   const { activeCompanyId } = useActiveCompany();
   const token = session?.access_token;
   const status = useQuery({ queryKey: ['content-admin', scope, userProfile?.id, activeCompanyId], queryFn: () => runly.contentIntelligence.status(scope, token),
-    enabled: Boolean(token) && enabled, refetchInterval: query => query.state.data?.data?.backfill?.some(item => item.state === 'running') || query.state.data?.data?.counts?.some(item => ['pending','processing'].includes(item.state)) ? 15000 : 60000 });
+    enabled: Boolean(token) && enabled, refetchInterval: 15000 });
   if (!enabled) return null;
   return <Card className="min-w-0 p-4 space-y-4" aria-label={`Procesamiento de ${scope==='instance'?'instancia':'empresa'}`}><h2 className="text-base font-semibold">Procesamiento inteligente de archivos · {scope==='instance'?'Instancia':'Empresa'}</h2>
     {status.isError ? <ErrorState message={status.error.message} /> : status.data?.data

@@ -105,5 +105,6 @@ export function operationalState(effective, workers = [], now = new Date()) {
   if (!live) return 'disconnected';
   if (!withinSchedule(effective.schedule, now)) return 'outside-schedule';
   if (live.capabilities?.governor === 'paused') return 'paused-resources';
+  if (live.capabilities?.governor !== 'ready') return 'worker-error';
   return 'operational';
 }

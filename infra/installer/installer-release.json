@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.02.2",
+  "version": "2026.12.02.3",
   "files": {
     ".env.local.example": {
-      "sha256": "815c1379ddc26f8c69c57cea7fcd3e7444f6a0e3479c23a7ca2654830cb09f2a",
+      "sha256": "e35e8101b1214c3441fd0e09fdf3a89e4dfd327bacd1b48bf13ad654f76d718a",
       "modes": [
         "local"
       ],
@@ -39,6 +39,7 @@
         "a4088e4ab02fdfd463aca9d2e1eecfa62c0d9645",
         "ade8e7a5273fe110912a0c531f6c0af7b0f5fbb5",
         "b2f3ba28cfaa4cca68c5e7bc508e9f05186c9b9b",
+        "b6dc5a007bb04dbf97ac9dfd21aa5098a0388a8a",
         "b869ae570a0de3a024d68c840379ed4586d08bcc",
         "c42e81f190179077febf4c29068da9787f1b73c7",
         "c7c61284d07fd6f1e8ff31fb3ef81d910786016b",
@@ -170,6 +171,18 @@
       ],
       "legacyGitBlobs": []
     },
+    "docker-compose.content.yml": {
+      "sha256": "d8955aa3f4a13543475c4b870713597553150388558b0f8ef7c8de889d1e4e9d",
+      "modes": [
+        "local",
+        "external"
+      ],
+      "legacyGitBlobs": [
+        "2b47f9f3ac9515b89680710a755bbd414bc1b5e7",
+        "7f855b9287ea9514bd679c12b83ef2e2f25beb03",
+        "e444b67cf7d81fda26f6a52e67512643039d91c4"
+      ]
+    },
     "docker-compose.yml": {
       "sha256": "cdf8870e748684b63283de1a6d48110b454fa88ca1e64636bd656e67e7d78241",
       "modes": [
@@ -275,13 +288,14 @@
       ]
     },
     "lib/installer-runtime.mjs": {
-      "sha256": "e0b86f348b54672dbdb462ba53e0e13a7089aef65ee644429779d26d425855b6",
+      "sha256": "94bfa41feb7b022320674a2877d93a46e0b3d8db5db0ad8b5164813e5f968c31",
       "modes": [
         "local",
         "external"
       ],
       "legacyGitBlobs": [
         "64685eadb59282a0eeee9900516c846a7bbf0a5a",
+        "75c4bede845b43ab3a9db0e303ad45409c3a7ad9",
         "b4b0bee158e37d9f54ed326c4ff5e54051343e6b",
         "bbbf861e02b440c3c4192e82215fd449b25c3652"
       ]
@@ -328,6 +342,14 @@
         "cb98b2a248c9e9b835c26b196ebb1185dc516d5d",
         "f2b163911327287adb94d1b7004c4e70e0d2cc63"
       ]
+    },
+    "lib/content-config.mjs": {
+      "sha256": "360e47f3d3efdd653b47769b3065ddd20c89367ff76b2ef5ce229b9ce79ab654",
+      "modes": [
+        "local",
+        "external"
+      ],
+      "legacyGitBlobs": []
     },
     "lib/office-config.mjs": {
       "sha256": "044bf367eb6d6a835e620edf72db0865420210d77fa0ab995de69ef8ea87b1a0",
@@ -402,7 +424,7 @@
       ]
     },
     "setup-local.mjs": {
-      "sha256": "0ca38a0ea0d0302f094e9dd3a7ecceed6a2903434133d210ff31615ec42d2bd3",
+      "sha256": "610afde0ba0d64bd7d7e1eb2ae6e62affd90796628c1979821c464cf941329c7",
       "modes": [
         "local"
       ],
@@ -417,6 +439,7 @@
         "172bda3a6439f0165a4fcfa39e49540550ed0fa5",
         "178fab964aef8fd308ddbb4e3a8171e8ba22ea4d",
         "1a70bfd74523b3077e269c38beb0f7c943a58069",
+        "1e2e575f76a3b2036768940bfda7bc171bba1a23",
         "1fe1e24cd27d60b76bf64ba3b5b0814ad1891e90",
         "22f84b4ee6d5de92ce01edfeb93fc5fcad9f0b67",
         "275f439522bbc66aee4acc9037b646291e40ff5c",
@@ -539,12 +562,13 @@
       ]
     },
     "supabase/docker-compose.supabase.yml": {
-      "sha256": "51a7811f41456e27ac6057f2202e3fe752668a45aca9c483da3d4c9f8542a9bb",
+      "sha256": "c1892b70a5671a1e6be8bc7fc2a96f7545fae3bb2f52dfc2b2ea18131c501dfc",
       "modes": [
         "local"
       ],
       "legacyGitBlobs": [
         "04e3805b214c85e856cad9f27c8314aa58869230",
+        "431bb6730200fae1d99c3b5aaaf1a447937e1e49",
         "ec80a1e0e62b98c5b8924a1f15eb00d71439b9ba",
         "ee763a22b988b647b64e86b503a3874ad7fb0295"
       ]
@@ -674,7 +698,7 @@
       "legacyGitBlobs": []
     },
     ".env.external.example": {
-      "sha256": "bf968e9db6b4cd3135d842696ee87be39c37a28cd4f2f28fe4ac3ba414a028a3",
+      "sha256": "b4ed411ba45cec281e6efa8aaf68d467759c6873d3f0be7f47d93ba8b4f6850e",
       "modes": [
         "external"
       ],
@@ -683,6 +707,7 @@
         "00fa0759088954c6ce6a1924a9c472367bd05bfe",
         "0a6ab0d75f96f65387dddfccfa1e1da9369477c5",
         "0bb0fbfa37a8c74530535519e575a2775f02650c",
+        "0ded5235478b1240a270fd2e43aac7c5302062fe",
         "10c707ce80f3e4d55cb668cf49ae9ea267b0fc40",
         "135f62dad243e239a471145adcea7a3889cb01ce",
         "14a6db7aa13dd497af660e47064e654e9f7a519b",
@@ -722,7 +747,7 @@
       ]
     },
     "setup-external.mjs": {
-      "sha256": "14214bf4914bab951f255e0d4e96aa0c2cb194eea72ad83ebfde686cc07eb9fb",
+      "sha256": "85ebf3960733edc8f84424e26385c8225625813f92bb337f88d0ef20acb2ebb8",
       "modes": [
         "external"
       ],
@@ -781,6 +806,7 @@
         "d662134131f8f383a76a4b3686deee7081f34843",
         "ebc1913ae95fed91b2c11b6a2f5a14eb92c4b8a1",
         "ef499e3d1e5b8a84eba1543b9ba6fd42a3925f48",
+        "f17e8c97e404191a11d2035c6c5368fdaed6c158",
         "fa0145d18146a2b2ce104bcd789523a738b42f9c"
       ]
     },

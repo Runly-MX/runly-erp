@@ -8,7 +8,7 @@
 //   --dry-run         with --push/--promote: print the exact docker commands, run none
 //   --promote         point <image>-latest at an already pushed SHA tag (needs the digests recorded by --push)
 // --push and --promote need --confirm=<sha12> equal to the resolved commit, so nothing is published by accident.
-// Only api, web and worker can be selected here (default api,web); DWG, transcriber, TTS and backup stay with build-push.mjs.
+// API, web, worker and content-worker can be selected here (default api,web); DWG, transcriber, TTS and backup stay with build-push.mjs.
 // Records live in .artifacts/releases/<sha12>.json and keep the previous -latest digest for rollback.
 //
 //   node infra/docker/release-selective.mjs --images=api,web --ref=HEAD            # plan
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 // RUNLY_RELEASE_REGISTRY redirects every tag, e.g. to a disposable local registry (localhost:5000/runlyerp).
 export const REGISTRY = process.env.RUNLY_RELEASE_REGISTRY || "raulbellosom/runlyerp";
-export const SELECTABLE = ["api", "web", "worker"];
+export const SELECTABLE = ["api", "web", "worker", "content-worker"];
 
 export function parseArgs(argv) {
   const value = (name) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -91,7 +91,7 @@ function main() {
     must("tar", ["-xf", path.relative(repoRoot, archive).split(path.sep).join("/"), "-C", path.relative(repoRoot, source).split(path.sep).join("/")], { cwd: repoRoot });
     for (const key of options.images) {
       const extra = key === "web" ? ["--build-arg", "VITE_RUNLY_API_URL=http://localhost:4010"] : [];
-      must("docker", ["build", "--pull=false", ...extra, "-f", path.join(source, `infra/docker/${key}.Dockerfile`), "-t", shaTag(key, sha), source], { cwd: repoRoot, stdio: "inherit" });
+      must("docker", ["buildx", "build", "--builder", "runly-multiplatform", "--platform", "linux/amd64", "--load", "--pull=false", "--label", `org.opencontainers.image.revision=${sha}`, ...extra, "-f", path.join(source, `infra/docker/${key}.Dockerfile`), "-t", shaTag(key, sha), source], { cwd: repoRoot, stdio: "inherit" });
       record.images[key] = { ...record.images[key], tag: shaTag(key, sha), localImageId: must("docker", ["inspect", "--format", "{{.Id}}", shaTag(key, sha)]) };
     }
   }

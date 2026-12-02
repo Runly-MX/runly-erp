@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { configureContent } from './lib/content-config.mjs';
 import { backupEnvFile, assertTrustedProxiesEnv, ensureTrustedProxiesDefault } from "./lib/trusted-proxies.mjs";
 import { withRunlyEnvAliases, canonicalizeRunlyEnvText, mergeRunlyEnvText, preserveEnvAssignments, syncMissingEnvFile } from "./lib/env-compat.mjs";
 import { resolveDevKitDir } from './lib/devkit-installer.mjs';
@@ -128,13 +129,11 @@ const SELF_HOSTED_SUPABASE_IMAGES = [
   "supabase/postgres-meta:v0.96.6",
   "supabase/studio:2026.08.03-sha-022b374",
   "kong:3.9.3",
-  "darthsim/imgproxy:v3.8.0",
 ];
 // Everything the app actually needs at runtime — migrate/seed and the
 // Runly profile must wait for these before proceeding.
 const SELF_HOSTED_SUPABASE_REQUIRED_SERVICES = [
   "supabase-db", "supabase-auth", "supabase-rest", "supabase-realtime", "supabase-storage", "supabase-kong",
-  "supabase-imgproxy",
 ];
 // Admin-only (Studio needs Meta); slow to start and never blocks the app.
 const SELF_HOSTED_SUPABASE_BEST_EFFORT_SERVICES = ["supabase-meta", "supabase-studio"];
@@ -1051,10 +1050,8 @@ SUPABASE_S3_ENDPOINT=${supabaseS3Endpoint}
 SUPABASE_S3_ACCESS_KEY_ID=${supabaseS3AccessKeyId}
 SUPABASE_S3_SECRET_ACCESS_KEY=${supabaseS3SecretKey}
 SUPABASE_S3_REGION=${supabaseS3Region}
-# Image thumbnails via Storage transforms (imgproxy). The self-hosted stack
-# ships supabase-imgproxy, so transforms are always on there (this also drops
-# the "off" older installers wrote); "off" signs the original images instead.
-SUPABASE_IMAGE_TRANSFORMS=${supabase.mode === "selfhosted" ? "" : fromLocalEnv("SUPABASE_IMAGE_TRANSFORMS")}
+# P-1 mitigation: serve originals until the Storage decoder is replaced.
+SUPABASE_IMAGE_TRANSFORMS=off
 
 # ── Runly Calls / LiveKit ──────────────────────────────────────────────────
 LIVEKIT_MODE=${liveKit.mode}
@@ -1285,7 +1282,8 @@ async function main() {
     hostNetworkServices: isLinux ? LINUX_HOST_NETWORK_SERVICES : [],
   });
   hairpinHosts = hairpin.hostnames;
-  composeFiles = [...composeFiles, ...hairpin.composeArgs, ...moduleIsolationComposeArgs(installerDir, generatedEnvContent), ...getUserComposeOverrides(installerDir, 'local')];
+  const content = await configureContent({ envFile: localEnvFile, composeEnvFile: path.join(installerDir, ".env") });
+  composeFiles = [...composeFiles, ...hairpin.composeArgs, ...content.composeArgs, ...moduleIsolationComposeArgs(installerDir, generatedEnvContent), ...getUserComposeOverrides(installerDir, 'local')];
   if (supabase.mode === "selfhosted") {
     console.log(`  Supabase gateway (Kong): port ${supabase.ports.kongPort} (bind: ${process.env.RUNLY_PUBLIC_BIND_ADDR || "0.0.0.0"})`);
     console.log(`  Supabase Studio: 127.0.0.1:${supabase.ports.studioPort} (loopback only — use an SSH tunnel)`);
@@ -1319,6 +1317,7 @@ async function main() {
     if (miraiTtsMode === "local") pullWithRetry(ttsImage, "TTS");
     if (dwgMode === "local") pullWithRetry(dwgImage, "DWG");
     if (backup.mode === "enabled") pullWithRetry(backupImage, "Backup");
+    if (content.enabled) pullWithRetry(content.image, "Content OCR");
     if (supabaseMode === "selfhosted") {
       for (const image of SELF_HOSTED_SUPABASE_IMAGES) pullWithRetry(image, image);
     }
@@ -1327,11 +1326,12 @@ async function main() {
     tryRun("docker", ["image", "prune", "-f"]);
   }
 
-  const pinned = verifyRuntimeImages({ cwd: installerDir, mode: 'local', images: { api: resolvedApiImage, worker: resolvedWorkerImage, web: resolvedWebImage } });
+  const pinned = verifyRuntimeImages({ cwd: installerDir, mode: 'local', images: { api: resolvedApiImage, worker: resolvedWorkerImage, web: resolvedWebImage, ...(content.enabled ? { content: content.image } : {}) } });
   resolvedApiImage = pinned.api; resolvedWorkerImage = pinned.worker; resolvedWebImage = pinned.web;
   let migrateNetworkArgs = [];
   if (supabaseMode === "selfhosted") {
     console.log("[6b/8] Starting self-hosted Supabase and waiting for it to become healthy...");
+    run("docker", ["compose", ...composeFiles, "--profile", "image-transforms-disabled", "stop", "supabase-imgproxy"]);
     run("docker", ["compose", ...composeFiles, "up", "-d", ...SELF_HOSTED_SUPABASE_REQUIRED_SERVICES, ...SELF_HOSTED_SUPABASE_BEST_EFFORT_SERVICES]);
     await waitForSelfHostedSupabaseHealthy(identity.containerPrefix);
     assertStudioMigrationsUnblocked(inspectStudioRealtimeFailure(createStudioDatabaseRunner({composeArgs:composeFiles,cwd:installerDir})));
@@ -1404,7 +1404,7 @@ async function main() {
   ];
   const backupProfiles = getBackupComposeProfiles(backup, "local").flatMap((profile) => ["--profile", profile]);
   // Limit forced restarts to Runly/Calls: an unchanged editor must keep its sessions.
-  const services = ["runly-api-local", "runly-worker-local", "runly-web-local",
+  const services = [...content.services, "runly-api-local", "runly-worker-local", "runly-web-local",
     ...(liveKit.mode === "embedded" ? ["livekit-redis", "livekit",
       ...(liveKit.managedTls ? ["livekit-caddy"] : []),
       ...(liveKit.recordingEnabled ? ["egress"] : [])] : []),
@@ -1414,10 +1414,11 @@ async function main() {
     ...(backup.mode === "enabled" ? ["runly-backup-local"] : [])];
   run(
     "docker",
-    ["compose", ...composeFiles, "--profile", "local", ...liveKitProfiles, ...transcriptionProfiles, ...miraiTtsProfiles, ...backupProfiles, ...office.profiles, "up", "-d", "--force-recreate", ...services],
+    ["compose", ...composeFiles, "--profile", "local", ...liveKitProfiles, ...transcriptionProfiles, ...miraiTtsProfiles, ...backupProfiles, ...office.profiles, ...content.profiles, "up", "-d", "--force-recreate", ...services],
     {
       env: {
         ...process.env,
+        ...(content.enabled ? { RUNLY_CONTENT_WORKER_IMAGE: pinned.content } : {}),
         RUNLY_API_LOCAL_IMAGE: resolvedApiImage,
         ATLAS_API_LOCAL_IMAGE: resolvedApiImage,
         RUNLY_WORKER_LOCAL_IMAGE: resolvedWorkerImage,
@@ -1432,7 +1433,7 @@ async function main() {
     }
   );
 
-  if (office.enabled) run("docker", ["compose", ...composeFiles, ...office.profiles, "up", "-d", "collabora"]);
+  if (office.enabled) run("docker", ["compose", ...composeFiles, ...office.profiles, ...content.profiles, "up", "-d", "collabora"]);
   console.log("Waiting for the API to answer /health...");
   {
     const healthEnv = await fs.readFile(localEnvFile, "utf8");

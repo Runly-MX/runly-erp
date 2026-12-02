@@ -1110,3 +1110,48 @@ Este override no hace read-only a la aplicación ni a sus jobs. No usar los
 wrappers de update sobre una base compartida sin revisar su inicialización,
 backups y compatibilidad de ambos consumidores. Procedimiento completo:
 [Runly Studio: despliegue de pruebas](../../docs/deployment/runly-studio-test-upgrade.md).
+
+
+## Content Intelligence OCR opcional
+
+Instalación nueva o existente: ejecuta el setup/bootstrap habitual con
+`RUNLY_CONTENT_MODE=local`. Para una instalación local existente:
+
+```bash
+RUNLY_CONTENT_MODE=local ./update-local.sh
+```
+
+Para el modo externo: `RUNLY_CONTENT_MODE=local ./update-external.sh`.
+El Installer descarga la imagen oficial `content-worker-latest`, añade el overlay
+al proyecto existente y genera un token aleatorio de 48 bytes. El token se guarda
+únicamente en los archivos privados `.env.local`/`.env.external` y `.env`, con modo
+0600 en Linux. No hace falta copiar secretos ni descargar el monorepo. La imagen
+puede fijarse mediante `RUNLY_CONTENT_WORKER_IMAGE=...@sha256:...`, igual que las
+imágenes del ERP; conserva también esa selección en el archivo privado si deseas
+mantener el pin. El Installer registra los IDs verificados en
+`.runly-installer/images.json` antes de migrar. No publiques esos archivos privados.
+
+Se conservan el modo OCR, token, imagen y límites en las siguientes actualizaciones.
+Valores iniciales: 1 CPU, 1 GiB RAM, HEIC apagado, red interna exclusiva con la API,
+sin puertos publicados, sin acceso directo a DB/Storage ni salida a Internet.
+El worker conserva su gobernador de recursos y ejecuta un trabajo a la vez.
+
+Instalar no activa el procesamiento. En **Configuración → General**
+(`/app/m/runly.core/settings`), sección **Procesamiento inteligente de archivos**,
+activa **Procesamiento OCR** en **Instancia** y en **Empresa**. El interruptor
+guarda el cambio inmediatamente. Se selecciona SMART, calidad equilibrada,
+español e inglés y concurrencia uno. Para detenerlo apaga el interruptor; los resultados
+existentes siguen disponibles si la búsqueda continúa habilitada. La pantalla
+muestra instalación configurada, conexión, estado operativo, pausas e incidencias.
+El primer heartbeat puede tardar unos segundos; la pantalla actualiza cada 15 s.
+
+El histórico nunca se inicia automáticamente: autorízalo en ambas políticas y usa
+**Iniciar histórico** en Empresa. En **Archivos**, selecciona **Texto OCR** o
+**Contenido del archivo** al buscar.
+
+Mitigación persistente P-1 en Supabase administrado: Storage tiene
+`ENABLE_IMAGE_TRANSFORMATION=false`, Runly firma originales
+(`SUPABASE_IMAGE_TRANSFORMS=off`), el actualizador detiene el imgproxy antiguo y
+su servicio queda en un perfil inactivo sin red. No se actualiza ni se certifica
+el decoder antiguo. Las listas cargan imágenes originales, con mayor transferencia.
+Una infraestructura Supabase externa no es modificada por el Installer.

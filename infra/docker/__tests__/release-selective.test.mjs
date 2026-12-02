@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { parseArgs, assertConfirmed, shaTag, latestTag, SELECTABLE } from "../release-selective.mjs";
 
-test("only api, web and worker can be selected; DWG and the rest stay out", () => {
+test("api, web, worker and content-worker can be selected; DWG and the rest stay out", () => {
   assert.deepEqual(parseArgs([]).images, ["api", "web"]);
-  assert.deepEqual(SELECTABLE, ["api", "web", "worker"]);
+  assert.deepEqual(SELECTABLE, ["api", "web", "worker", "content-worker"]);
   for (const key of ["dwg", "backup", "tts", "transcriber", "latest"]) assert.throws(() => parseArgs([`--images=${key}`]), /UNSUPPORTED_IMAGES/);
   assert.throws(() => parseArgs(["--images="]), /UNSUPPORTED_IMAGES/);
 });

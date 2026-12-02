@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { configureContent } from './lib/content-config.mjs';
 import { backupEnvFile, assertTrustedProxiesEnv, ensureTrustedProxiesDefault } from "./lib/trusted-proxies.mjs";
 import { canonicalizeRunlyEnvText, preserveEnvAssignments, syncMissingEnvFile } from "./lib/env-compat.mjs";
 import { resolveDevKitDir } from './lib/devkit-installer.mjs';
@@ -1102,6 +1103,7 @@ async function main() {
   await backupEnvFile(envFile);
   const office = await configureOffice({ envFile, composeEnvFile: path.resolve(installerDir, ".env") });
   await configureFirebase({ envFile });
+  const content = await configureContent({ envFile, composeEnvFile: path.join(installerDir, ".env") });
   // Resolve existing optional-service fallbacks first. A new empty declaration
   // must not mask a process value that those resolvers still need to consume.
   await assertTrustedProxiesEnv(envFile);
@@ -1120,7 +1122,7 @@ async function main() {
   // ── 4. Pull images ─────────────────────────────────────────────────────────
   await fs.mkdir(path.resolve(installerDir, "custom-modules"), { recursive: true });
 
-  composeFiles = [...composeFiles, ...moduleIsolationComposeArgs(installerDir, fsSync.readFileSync(envFile, "utf8")), ...getUserComposeOverrides(installerDir, 'external')];
+  composeFiles = [...composeFiles, ...content.composeArgs, ...moduleIsolationComposeArgs(installerDir, fsSync.readFileSync(envFile, "utf8")), ...getUserComposeOverrides(installerDir, 'external')];
   let resolvedApiImage    = apiImage;
   let resolvedWorkerImage = workerImage;
   let resolvedWebImage    = webImage;
@@ -1142,6 +1144,7 @@ async function main() {
     if (miraiTts.mode === "local") pullWithRetry(ttsImage, "TTS");
     if (dwgConverter.mode === "local") pullWithRetry(dwgImage, "DWG");
     if (backup.mode === "enabled") pullWithRetry(backupImage, "Backup");
+    if (content.enabled) pullWithRetry(content.image, "Content OCR");
     // Remove dangling layers left behind when `latest` tags are re-pulled.
     // This prevents disk accumulation on every deploy without touching other projects.
     console.log("     Pruning dangling images...");
@@ -1149,7 +1152,7 @@ async function main() {
   }
 
   // ── 5. Migrate + seed (first install or explicit reset) ───────────────────
-  const pinned = verifyRuntimeImages({ cwd: installerDir, mode: 'external', images: { api: resolvedApiImage, worker: resolvedWorkerImage, web: resolvedWebImage } });
+  const pinned = verifyRuntimeImages({ cwd: installerDir, mode: 'external', images: { api: resolvedApiImage, worker: resolvedWorkerImage, web: resolvedWebImage, ...(content.enabled ? { content: content.image } : {}) } });
   resolvedApiImage = pinned.api; resolvedWorkerImage = pinned.worker; resolvedWebImage = pinned.web;
   const migrationEnv = await fs.readFile(envFile, 'utf8');
   // The Notes Storage gate runs FIRST, on every pass (also --skip-migrate / --up-only),
@@ -1204,7 +1207,7 @@ async function main() {
   ];
   const backupProfiles = getBackupComposeProfiles(backup, "external").flatMap((profile) => ["--profile", profile]);
   // Limit forced restarts to Runly/Calls: an unchanged editor must keep its sessions.
-  const services = ["runly-api-external", "runly-worker-external", "runly-web-external",
+  const services = [...content.services, "runly-api-external", "runly-worker-external", "runly-web-external",
     ...(liveKit.mode === "embedded" ? ["livekit-redis", "livekit",
       ...(liveKit.managedTls ? ["livekit-caddy"] : []),
       ...(liveKit.recordingEnabled ? ["egress"] : [])] : []),
@@ -1214,10 +1217,11 @@ async function main() {
     ...(backup.mode === "enabled" ? ["runly-backup-external"] : [])];
   run(
     "docker",
-    ["compose", ...composeFiles, "--profile", "external", ...liveKitProfiles, ...transcriptionProfiles, ...miraiTtsProfiles, ...backupProfiles, ...office.profiles, "up", "-d", "--force-recreate", ...services],
+    ["compose", ...composeFiles, "--profile", "external", ...liveKitProfiles, ...transcriptionProfiles, ...miraiTtsProfiles, ...backupProfiles, ...office.profiles, ...content.profiles, "up", "-d", "--force-recreate", ...services],
     {
       env: {
         ...process.env,
+        ...(content.enabled ? { RUNLY_CONTENT_WORKER_IMAGE: pinned.content } : {}),
         RUNLY_API_IMAGE:          resolvedApiImage,
         ATLAS_API_IMAGE:          resolvedApiImage,
         RUNLY_WORKER_IMAGE:       resolvedWorkerImage,
@@ -1232,7 +1236,7 @@ async function main() {
     },
   );
 
-  if (office.enabled) run("docker", ["compose", ...composeFiles, ...office.profiles, "up", "-d", "collabora"]);
+  if (office.enabled) run("docker", ["compose", ...composeFiles, ...office.profiles, ...content.profiles, "up", "-d", "collabora"]);
   console.log("Waiting for the API to answer /health...");
   {
     const healthEnv = await fs.readFile(envFile, "utf8");

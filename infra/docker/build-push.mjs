@@ -86,6 +86,11 @@ const NODE_WORKSPACE_INPUTS = [
 // the image. Keep them in sync with the COPY lines of each Dockerfile.
 const ALL_IMAGES = [
   {
+    key: "content-worker", tag: `${REGISTRY}:content-worker-latest`,
+    dockerfile: "infra/docker/content-worker.Dockerfile", label: "Content OCR",
+    inputs: [".dockerignore", "apps/content-worker/", "infra/docker/content-worker.Dockerfile"],
+  },
+  {
     key:        "api",
     tag:        `${REGISTRY}:api-latest`,
     dockerfile: "infra/docker/api.Dockerfile",

@@ -189,8 +189,6 @@ services:
         condition: service_healthy
       supabase-rest:
         condition: service_started
-      supabase-imgproxy:
-        condition: service_started
     healthcheck:
       # Uses the service's own Docker-DNS name, not "localhost": storage-api
       # only binds its IPv4 addresses, and busybox wget's "localhost" tries
@@ -223,10 +221,8 @@ services:
       REGION: ${REGION:-local}
       S3_PROTOCOL_ACCESS_KEY_ID: ${S3_PROTOCOL_ACCESS_KEY_ID}
       S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET}
-      # /render/image/ thumbnails (apps/api/src/lib/image-variants.js presets).
-      # Without it every list thumbnail was the multi-MB original.
-      ENABLE_IMAGE_TRANSFORMATION: "true"
-      IMGPROXY_URL: http://supabase-imgproxy:5001
+      # P-1: disable the legacy decoder, including direct Storage render requests.
+      ENABLE_IMAGE_TRANSFORMATION: "false"
     volumes:
       - supabase-storage-data:/var/lib/storage
 
@@ -234,6 +230,9 @@ services:
   # originals straight from the Storage volume (file backend, same path);
   # read-only, never published to the host.
   supabase-imgproxy:
+    # Retained only so upgrades can stop an existing container. Never started.
+    profiles: [image-transforms-disabled]
+    network_mode: none
     image: darthsim/imgproxy:v3.8.0
     container_name: ${RUNLY_CONTAINER_PREFIX:-runly}-supabase-imgproxy
     restart: unless-stopped

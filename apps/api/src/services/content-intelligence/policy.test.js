@@ -65,4 +65,5 @@ test('operational state is exclusive and ordered', () => {
   assert.equal(operationalState(night, [live], at), 'outside-schedule');
   assert.equal(operationalState(smart, [{ ...live, capabilities: { protocol: 2, governor: 'paused' } }], at), 'paused-resources');
   assert.equal(operationalState(smart, [live], at), 'operational');
+  assert.equal(operationalState(smart, [{ ...live, capabilities: { protocol: 2, governor: 'unknown' } }], at), 'worker-error');
 });

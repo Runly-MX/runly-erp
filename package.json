@@ -40,6 +40,7 @@
     "docker:release:tts": "node infra/docker/build-push.mjs --tts",
     "docker:release:selective": "node infra/docker/release-selective.mjs",
     "docker:release:dwg": "node infra/docker/build-push.mjs --dwg",
+    "docker:release:content-worker": "node infra/docker/build-push.mjs --content-worker",
     "docker:release:backup": "node infra/docker/build-push.mjs --backup",
     "db:migrate": "prisma migrate deploy && prisma generate",
     "db:generate": "prisma generate",

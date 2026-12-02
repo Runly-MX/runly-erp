@@ -34,6 +34,7 @@ COPY --from=native-build /usr/local/lib/python3.13/site-packages/pillow_heif.lib
 COPY --from=native-build /usr/local/lib/python3.13/site-packages/pillow_heif-1.9.0.dist-info /usr/local/lib/python3.13/site-packages/pillow_heif-1.9.0.dist-info
 RUN python -m pip uninstall -y pip && apk info -v > /opt/content-packages.txt && tesseract --version >> /opt/content-packages.txt
 WORKDIR /app
+LABEL io.runly.installer.contract="studio-realtime-1"
 ADD --checksum=sha256:7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/eng.traineddata /opt/content-tessdata-fast/eng.traineddata
 ADD --checksum=sha256:6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/spa.traineddata /opt/content-tessdata-fast/spa.traineddata
 ADD --checksum=sha256:9cf5d576fcc47564f11265841e5ca839001e7e6f38ff7f7aacf46d15a96b00ff https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/osd.traineddata /opt/content-tessdata-fast/osd.traineddata

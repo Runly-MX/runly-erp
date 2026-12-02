@@ -15,6 +15,13 @@ const filtersSchema = z.strictObject({ folderId: z.uuid().optional(), mime: z.st
 export function createContentIntelligenceRouter({ prisma, filesService, supabaseAdmin, authMiddleware, requirePermission, env = process.env }) {
   const app = new Hono();
   const service = createContentIntelligence({ prisma, filesService, supabaseAdmin });
+  const adminStatus = async scope => {
+    const data = await service.status(scope);
+    // Provisioned is an Installer fact; connected/operational require a recent authenticated heartbeat.
+    data.installation = { configured: env.RUNLY_CONTENT_MODE === 'local', registered: data.workers.length > 0 };
+    if (data.operational === 'not-installed' && data.installation.configured) data.operational = 'disconnected';
+    return data;
+  };
   const read = requirePermission('files.assets.read');
   const processFiles = requirePermission('files.assets.update');
   // A middleware that wraps another must return the wrapped middleware's own response (a 403 it produced) and the response of
@@ -55,9 +62,9 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
   app.post('/content/files/:id/searchable-pdf', authMiddleware, processFiles, wrap(async c => c.json({ data: await service.requestSearchable(args(c)) }, 202)));
   app.get('/content/files/:id/searchable-pdf', authMiddleware, read, wrap(async c => c.json({ data: await service.searchableDownload(args(c)) })));
   app.post('/content/files/:id/cancel', authMiddleware, read, wrap(async c => c.json({ data: await service.cancel(args(c)) })));
-  app.get('/content/admin/company', authMiddleware, manageCompany, wrap(async c => c.json({ data: await service.status(c.get('companyId')) })));
+  app.get('/content/admin/company', authMiddleware, manageCompany, wrap(async c => c.json({ data: await adminStatus(c.get('companyId')) })));
   app.put('/content/admin/company', authMiddleware, manageCompany, wrap(async c => c.json({ data: await service.savePolicy(c.get('companyId'), await c.req.json(), tenantActiveContext(c)) })));
-  app.get('/content/admin/instance', authMiddleware, manageInstance, instanceAdmin, wrap(async c => c.json({ data: await service.status('instance') })));
+  app.get('/content/admin/instance', authMiddleware, manageInstance, instanceAdmin, wrap(async c => c.json({ data: await adminStatus('instance') })));
   app.put('/content/admin/instance', authMiddleware, manageInstance, instanceAdmin, wrap(async c => c.json({ data: await service.savePolicy('instance', await c.req.json(), tenantActiveContext(c)) })));
   app.post('/content/admin/backfill', authMiddleware, manageCompany, wrap(async c => {
     const input = z.strictObject({ action: z.enum(['start','pause','resume','cancel']), filters: filtersSchema.optional() }).parse(await c.req.json());
