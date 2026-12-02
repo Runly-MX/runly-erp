@@ -15,3 +15,4 @@ export {
   ACTION_VERSION, ACTION_PLACEMENTS, ACTION_VARIANTS, ACTION_ICON_NAMES, BUSINESS_OPS, PRESENTATION_OPS, PARAM_TYPES, CONTEXT_NAMES,
   MAX_ACTIONS, MAX_STEPS as MAX_ACTION_STEPS, MAX_PARAMS, MAX_BULK, DEFAULT_BULK, actionKind, contextTypes, parseTemplate, requiredPermissions, validateEntityActions,
 } from './actions.js'
+export { validatePageView, normalizePageView } from './pages.js'

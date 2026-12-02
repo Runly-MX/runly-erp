@@ -5,12 +5,13 @@
 import { Button, SelectField, TextField } from "@runly/ui";
 import {
   CalendarDays, Database, GanttChart, Group, Hash, Heading, Image, LayoutDashboard, LayoutGrid,
-  Palette, Plus, SquareKanban, Subtitles, Table2, Tag, Trash2, Type, AlignLeft, Sigma, Gauge,
+  Palette, Plus, SquareKanban, Subtitles, Table2, Tag, Trash2, Type, AlignLeft, Sigma, Gauge, PanelsTopLeft,
 } from "lucide-react";
 import { updateView } from "../../lib/builderHelpers";
 import { FIELD_TYPE_ICONS } from "../../lib/builderFieldIcons";
 
 export const VIEW_KIND_META = {
+  COMPOSED: { label: "Página", icon: PanelsTopLeft, description: "Página diseñada con componentes, datos y acciones." },
   DASHBOARD: { label: "Dashboard", icon: LayoutDashboard, description: "Indicadores y gráficas de una o varias entidades." },
   KANBAN: { label: "Kanban", icon: SquareKanban, description: "Tarjetas en columnas por estado; se mueven arrastrando." },
   CARDS: { label: "Tarjetas", icon: LayoutGrid, description: "Galería de registros con imagen, título y etiqueta." },

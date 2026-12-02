@@ -31,6 +31,7 @@ import { runly } from "../../../lib/runly";
 import { GeneralTab } from "../components/builder/GeneralTab";
 import { EntitiesTab } from "../components/builder/EntitiesTab";
 import { ViewsTab } from "../components/builder/ViewsTab";
+import { PagesTab } from "../components/builder/pages/PagesTab";
 import { NavigationTab } from "../components/builder/NavigationTab";
 import { PermissionsTab } from "../components/builder/PermissionsTab";
 import { PublicLinksTab } from "../components/builder/PublicLinksTab";
@@ -350,6 +351,7 @@ export default function ModuleBuilderEditor() {
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="data">Datos</TabsTrigger>
             <TabsTrigger value="views">Vistas</TabsTrigger>
+            <TabsTrigger value="pages">Páginas</TabsTrigger>
             <TabsTrigger value="navigation">Navegación</TabsTrigger>
             <TabsTrigger value="permissions">Permisos</TabsTrigger>
             <TabsTrigger value="public">Enlaces</TabsTrigger>
@@ -384,6 +386,9 @@ export default function ModuleBuilderEditor() {
           </TabsContent>
           <TabsContent value="views">
             <ViewsTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={Boolean(project.detachedAt)} />
+          </TabsContent>
+          <TabsContent value="pages">
+            <PagesTab definition={definition} onChange={patchDefinition} readOnly={Boolean(project.detachedAt)} />
           </TabsContent>
           <TabsContent value="navigation">
             <NavigationTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={Boolean(project.detachedAt)} />

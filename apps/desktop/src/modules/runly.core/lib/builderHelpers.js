@@ -307,8 +307,11 @@ export function navigationTargets(definition) {
     kind: "PAGE",
   }));
   const custom = (definition.views ?? [])
-    .filter((view) => view.kind === "DASHBOARD" || view.kind === "KANBAN" || RECORDS_VIEW_KINDS.includes(view.kind))
+    .filter((view) => view.kind === "DASHBOARD" || view.kind === "KANBAN" || RECORDS_VIEW_KINDS.includes(view.kind) || (view.kind === "COMPOSED" && !String(view.schema?.path ?? "").includes("/:")))
     .map((view) => {
+      if (view.kind === "COMPOSED") {
+        return { kind: "COMPOSED", label: view.schema?.title || "Página", icon: definition.icon, path: view.schema?.path, page: view.key, permission: view.schema?.permissionKey ?? firstRead };
+      }
       if (RECORDS_VIEW_KINDS.includes(view.kind)) {
         return {
           kind: view.kind,

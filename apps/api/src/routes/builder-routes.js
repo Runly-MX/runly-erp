@@ -79,7 +79,7 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
       data: {
         fieldTypes: Object.values(FIELD_TYPES),
         features: RME3_FEATURES,
-        viewKinds: ['TABLE', 'FORM', 'DETAIL', 'DASHBOARD', 'KANBAN', ...RECORDS_VIEW_KINDS],
+        viewKinds: ['TABLE', 'FORM', 'DETAIL', 'DASHBOARD', 'KANBAN', 'COMPOSED', ...RECORDS_VIEW_KINDS],
         recordsViewDateFieldTypes: RECORDS_VIEW_DATE_FIELD_TYPES,
         iconNames: MODULE_ICON_NAMES,
         kanbanGroupFieldTypes: KANBAN_GROUP_FIELD_TYPES,
