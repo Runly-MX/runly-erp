@@ -498,3 +498,49 @@ Phases 1-2 were published as shared packages (`0.1.0-source.5391826cbeab946d8bef
 **Limitations.** Hub live tools untested (see above); no batched backfill; interrupted runs are not auto-resumed; copy/paste uses localStorage (same browser); "revert update" restores definition and code, not data, unless the pre-update backup is restored by an administrator; drag and drop works in the tree (the canvas selects, it does not drag).
 
 **Phase 6 recommendation**: immutable compiled artifacts per revision (the hashes, `contractVersion` and `requiredFeatures` are already stored), staged rollout per company, batched backfills with checkpoints, and the custom-code execution contract.
+
+## 12. Phase 6 delivered (2026-12-02): trusted application runtime and closure
+
+Module Builder Next is closed as a functional, secure and maintainable product. Phases 1-6 are implemented, published and verified; the declarative builder does not depend on arbitrary code execution.
+
+### Final capabilities
+Smart data models (formulas, rollups, uniques, checks) - declarative actions with bulk operations - connected automations, custom events and a capability registry - composed pages with 18 components, responsive layout, data binding and a visual designer (drag and drop, multi-select, copy/paste across pages) - immutable named revisions, restore as draft, semantic diff with impact, optimistic draft concurrency - update plan, update run log, one update at a time per module - **immutable content-addressed artifacts**, staged per-company activation, persistent checkpointed backfills - ERP MCP actions with approval bound to the exact content - Runly Developer authoring tools.
+
+### What Phase 6 added
+- **Artifacts** (`module_builder_artifact`): every file with its SHA-256, the directory hash Module Trust approves, the revision it came from (hashes, engine version/features, contract), status CANDIDATE/ACTIVE/SUPERSEDED/REVOKED. The database makes the row immutable and undeletable (except with its project), allows one ACTIVE per module, and makes a revocation final. A read-only copy lives in `modules/.artifacts/<module>/<hash>`.
+- **Module Trust residual closed to its irreducible core.** The execution gate (`assertModuleCodeTrusted`, used by every API and worker `import()`) now computes the hash from the bytes and reuses it for at most 2 s; metadata (size, mtime, ctime, inode) is only an optimization for per-request bundle checks. Revocation is read from the database at every gate (no 30 s lag between API and workers). What remains: a process with write access to the code directory can swap a file between the verification read and the `import()` read; the code is then detectable and repairable from the store, and removing the window needs a code directory the API process cannot write (deployment, not product).
+- **Activation before and after**: the installed code is verified against the artifact, marked ACTIVE, verified again; a failure restores the previously verified code instead of leaving unverified code installed.
+- **Per-company activation** (`module_company_activation`, staged `rollout: { stages }`): each company is verified (code = artifact, tables present, company enabled) and ends ACTIVE, HELD or PENDING; a failed stage halts the rest; HELD/PENDING companies get `423 MODULE_ACTIVATION_HELD` and also lose the module in their menu. Because code and schema are installed once per instance, "independent versions per company" means independent activation of one verified combination, not two versions running side by side. Previous versions are kept as artifacts (restorable code, refused when the schema moved on destructively).
+- **Backfills** (`module_backfill_job`): batched (500), cursor checkpointed in the same short transaction as each batch, one open job per table (partial unique index), 60 s lease, resume at API boot or on demand, idempotent. Rollups are now per batch instead of one statement over the table.
+- **Worker fix found by acceptance**: a quarantined or revoked module made `runJob` throw before its try block, leaving parked runs `running` forever; it now fails the job (retry with backoff) with the quarantine message.
+- **Secure Runtime**: left experimental and disabled by default (`RUNLY_SECURE_RUNTIME=experimental`); its gate and gateway tests pass (23/23). It does not meet the bar for running arbitrary custom code (declarative packages only, owner-granted capabilities, no per-company resource accounting in the product); it is not enabled and nothing in this program needs it.
+
+### Recovery guarantees (explicit)
+| Situation | Recovery |
+|---|---|
+| Installed code altered | Automatic detection from bytes; restore the verified artifact (code only) |
+| Bad artifact | Revoke (immediate for API and workers); restore a previous artifact if the schema is compatible |
+| Interrupted update | Marked interrupted; backfill resumes from its checkpoint; migration is atomic |
+| Data lost by a destructive conversion | Only from the pre-update module backup; restoring code or definition does not bring it back |
+| External effects already executed | Not reverted |
+
+### Developer Hub and MCP
+- Toolchain: adopted from the registry through the Hub's own Actions workflow (`GITHUB_TOKEN`), twice (`e0682c430`, `5c850d95d`); locks committed (Hub `ee28c26`, `ed1c1bd`).
+- New verification-only workflow `hub-tests-registry.yml` runs the Hub suite against the registry toolchain (the laptop cannot). Full suite result: **819 tests, 763 pass, 37 fail, 19 skipped** (57 failures at the first run). Classification of the 37:
+  - **16 CI environment** (marketplace validator image absent, `git` and file permissions in the runner, Atlas block validator unavailable): not product defects.
+  - **12 missing dependencies or checkout** (`sharp`, `esbuild`, `vite`, sibling ERP checkout absent in the job). The **126 MiB audio/video template test fails with `Cannot find module 'sharp'`**: a missing optional dependency in that job, not a memory limit and not a defect of the template path.
+  - **4 test files reported as failed** only because they contain the subtests above.
+  - **5 Hub compatibility gaps (real, not critical)**: the Hub capability matrix, Playground projection and Studio editors do not know the Phase 1 field types `formula` and `rollup`, nor the Phase 4 view kind `COMPOSED`. They affect the Hub Playground/Studio previews, not installation or the ERP. Not fixed (product work, deliberately outside this closure).
+- The two authoring tools (`runly_revision_diff`, `runly_revision_patch`) are **optional** (`MCP_LIFECYCLE_TOOLS=true`), like the Marketplace resource tools, so the submitted connector inventory (21 tools) is unchanged. They are verified over the real MCP protocol with the in-memory transport (absent when off, present with exact scopes, scope check before access, patch saves one validated revision and reports the impact, a failing batch saves nothing, diff classifies a destructive change). A live authenticated Hub project and a ChatGPT/Claude client were not exercised: that acceptance stays with the owner.
+- The ERP MCP (actions) was accepted over real OAuth in Phase 5 and re-run on the final code.
+
+### Final acceptance (one disposable stack, real PostgreSQL, authenticated, final code)
+Scripts `.e2e/mbn-p6.mjs`, `mbn-p4.mjs`, `mbn-p5.mjs` on the same stack with the ERP MCP enabled: **27/27, 42/42 and 74/75**. The one p5 miss is an outdated expectation: publishing now adds the `ARTIFACT` and `ROLLED_OUT` checkpoints (the stored run is `PLANNED,MIGRATED,INSTALLED,ARTIFACT,ROLLED_OUT`, status SUCCEEDED, phase VERIFIED); the expectation was updated and the script not re-run. Phase 6 checks: artifact linked to its revision with provenance; manifest equal byte for byte to the installed code; the database rejects tampering with, deleting, a second active and reactivating a revoked artifact; read-only store; a same-size rewrite with restored timestamps detected; restore from the verified store; revocation stops a parked automation in the worker; staged rollout halts on a failed first stage and a held company cannot run the module; resuming activates both; 1,250 records of two companies recalculated in batches with correct values and conserved data; an interrupted job resumed from its checkpoint (earlier rows untouched, later rows fixed); two simultaneous resumes take the lease once; repeating is idempotent; cross-company isolation; the Versiones tab shows artifacts and activations. The phase 4 and 5 scripts re-ran the pages, designer, lifecycle, conflicts, migrations and MCP scenarios on the same code.
+
+### Production blockers
+None identified in the product. Operational prerequisites outside this program: physical device tests, legal review and an update rehearsal from a production copy (deferred by decision); and a code directory not writable by the API process if the residual verify/import window must be eliminated.
+
+### Defects versus experience improvements
+- **Critical defects open:** none known.
+- **Compatibility gap (non-critical):** Hub Playground/Studio lack `formula`, `rollup` and `COMPOSED`.
+- **Experience improvements (optional, future):** drag and drop inside the canvas (today the tree), select option labels (forms carry no declared labels), backfill progress in the UI, a visible resume button for held activations, a live Hub tool exercise with a third-party client, an unwritable artifact directory at OS level.

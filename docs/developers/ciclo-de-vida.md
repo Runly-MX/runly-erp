@@ -44,3 +44,35 @@ Una espera o aprobación guarda el hash de la definición con la que empezó (`d
 ## Para IA (Runly Developer)
 
 `runly_revision_diff` compara dos revisiones guardadas y devuelve el impacto; `runly_revision_patch` aplica de 1 a 50 operaciones `set`/`add`/`remove` direccionadas por identidad (`{key}`, `{id}`, `{fieldId}`, `{name}`) y guarda una revisión nueva validada, con `expectedRevision` para detectar conflictos. No hay otro formato: la definición es la misma que edita el Constructor.
+
+## Artefactos inmutables y confianza (Fase 6)
+
+Cada publicación registra un **artefacto**: el código exacto instalado, archivo por archivo (SHA-256 de sus bytes), su huella de directorio (la misma que aprueba Module Trust), la revisión de la que salió (`revisionId`, `definitionHash`, `packageHash`), la versión del motor y de los contratos y las capacidades que exige (`requiredFeatures`). La fila no cambia nunca (la base lo impide); solo su estado: `CANDIDATE → ACTIVE → SUPERSEDED`, o `REVOKED` (definitivo). Solo puede haber uno `ACTIVE` por módulo. Una copia de solo lectura vive en `modules/.artifacts/<módulo>/<huella>`.
+
+- **Integridad desde los bytes.** Ejecutar código (todo `import()` del API y del worker) exige una huella calculada leyendo los archivos; los metadatos (tamaño, fechas, inodo) ya no deciden nada. El resultado se reutiliza como máximo 2 s.
+- **Antes y después de activar.** Se verifica el código instalado contra el manifiesto, se marca `ACTIVE` y se verifica otra vez; si algo no coincide no se activa y se restaura el código verificado anterior.
+- **Revocación efectiva.** Revocar un artefacto (`POST /module-builder/projects/:id/artifacts/:artifactId/revoke`) pone el módulo en cuarentena en el API y en los workers a la vez: la compuerta consulta la base en cada ejecución. Las esperas de automatización de ese módulo fallan con un mensaje claro y se reintentan; republicar el mismo código revocado no lo reactiva.
+- **Restaurar código.** `POST .../artifacts/:artifactId/restore-code` reinstala los bytes de un artefacto verificado desde el almacén. Solo código: el esquema y los datos no cambian, y se rechaza si el esquema instalado ya cambió de forma destructiva respecto de ese artefacto.
+- **Riesgo residual.** Con permisos de escritura en el disco del servidor, un proceso podría reemplazar un archivo entre la lectura de verificación y la lectura del `import()`. Se redujo a esa ventana de milisegundos (ya no depende de metadatos falsificables) y el código se puede reparar desde el almacén; eliminarla exige un usuario o contenedor sin escritura sobre el código, que es despliegue y no producto.
+
+## Activación por empresa
+
+El código y el esquema se instalan una vez por instancia. La **activación por empresa** (`module_company_activation`) registra qué artefacto verificado corre cada empresa. `POST .../publish` acepta `rollout: { stages: [[empresaId...], ...] }` (canario primero). Cada empresa se verifica (código = artefacto, tablas presentes, empresa activa): si pasa queda `ACTIVE`; si no, `HELD` y la etapa se detiene, y las siguientes quedan `PENDING`. Una empresa `HELD`/`PENDING` no ejecuta el módulo (`423 MODULE_ACTIVATION_HELD`), así que nunca corre una combinación sin verificar. `POST .../activations/rollout` continúa el reparto cuando se corrige el motivo. Conservar versiones anteriores significa conservar sus artefactos; no hay dos versiones del mismo módulo en ejecución a la vez.
+
+## Recálculos por lotes (backfills)
+
+Los campos calculados nuevos o cambiados se recalculan con un **trabajo persistente** (`module_backfill_job`): lotes de 500 registros, el cursor se guarda en la misma transacción corta que el lote, solo se escriben los valores que cambian, y la base permite un solo trabajo abierto por tabla. Un proceso caído deja el trabajo `RUNNING` sin latido: se reanuda desde su cursor al arrancar el API o con `POST .../backfills/resume` (concesión de 60 s, dos reanudaciones simultáneas no se pisan; repetir es idempotente). Los datos solo se calculan; nunca se borran.
+
+## Qué se recupera y qué no
+
+| Situación | Recuperación |
+|---|---|
+| Código alterado en disco | Automática: se detecta por bytes y se restaura el artefacto verificado |
+| Artefacto malo | Revocarlo corta la ejecución; restaurar el anterior si el esquema es compatible |
+| Actualización interrumpida | Se marca interrumpida; el recálculo se reanuda; la migración es atómica |
+| Datos perdidos por una conversión destructiva | Solo con el respaldo del módulo que la actualización crea; restaurar código o definición no los devuelve |
+| Efectos externos ya ejecutados | No se revierten |
+
+## Secure Runtime
+
+Sigue **experimental y deshabilitado** (`RUNLY_SECURE_RUNTIME=experimental` para activarlo; solo paquetes declarativos con bytes confiables, capacidades concedidas por el propietario). Sus pruebas de compuerta y pasarela pasan (23/23). El Constructor declarativo no depende de él y no ejecuta código arbitrario.
