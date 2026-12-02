@@ -327,6 +327,15 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
     if (routeLoader) await routeLoader.reloadModule(artifact.moduleKey).catch(() => null)
     return { restored: result.ok, note: 'Solo se restauró el código; el esquema y los datos no cambian.' }
   })
+  // Re-runs the staged activation of the ACTIVE artifact (e.g. after fixing what held a company).
+  artifactRoute({ method: 'POST', url: '/module-builder/projects/:id/activations/rollout' }, 'core.modules.manage', 'No se pudo continuar la activación.', async (c, artifacts) => {
+    await projectOf(c)
+    const body = await c.req.json().catch(() => ({}))
+    const project = await prisma.moduleBuilderProject.findFirst({ where: { id: c.req.param('id') }, select: { moduleKey: true } })
+    const artifact = await prisma.moduleBuilderArtifact.findFirst({ where: { moduleKey: project.moduleKey, status: 'ACTIVE' } })
+    if (!artifact) throw Object.assign(new Error('No hay un artefacto activo.'), { name: 'ArtifactError', code: 'NO_ACTIVE_ARTIFACT', statusCode: 404 })
+    return artifacts.rollout({ artifact, stages: Array.isArray(body?.stages) ? body.stages : null })
+  })
   app.get('/module-builder/projects/:id/activations', requirePermission('core.modules.builder'), async (c) => {
     try {
       const project = await prisma.moduleBuilderProject.findFirst({ where: { id: c.req.param('id'), companyId: c.get('companyId') }, select: { moduleKey: true } })

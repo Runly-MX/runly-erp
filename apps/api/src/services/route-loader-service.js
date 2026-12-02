@@ -362,9 +362,20 @@ export function createRouteLoaderService({ prisma, authMiddleware, requirePermis
     })
   }
 
-  function wrapWithAuth(moduleRouter) {
+  function wrapWithAuth(moduleRouter, moduleKey = null) {
     const securedRouter = new Hono()
     securedRouter.use('*', authMiddleware)
+    // Staged rollout (phase 6): a company whose activation of this module is pending, held or failed does not run it.
+    if (moduleKey && /^custom\./.test(moduleKey) && prisma.moduleCompanyActivation) {
+      securedRouter.use('*', async (c, next) => {
+        const companyId = c.get('companyId')
+        if (companyId) {
+          const row = await prisma.moduleCompanyActivation.findUnique({ where: { companyId_moduleKey: { companyId, moduleKey } }, select: { status: true, error: true } }).catch(() => null)
+          if (row && row.status !== 'ACTIVE') return c.json({ error: 'MODULE_ACTIVATION_HELD', message: 'La actualización de este módulo todavía no está activa para tu empresa.', reason: row.error ?? null }, 423)
+        }
+        await next()
+      })
+    }
     securedRouter.route('/', moduleRouter)
     return securedRouter
   }
@@ -469,7 +480,7 @@ export function createRouteLoaderService({ prisma, authMiddleware, requirePermis
       })
     }
 
-    const securedRouter = wrapWithAuth(moduleRouter)
+    const securedRouter = wrapWithAuth(moduleRouter, moduleKey)
     const routeMatcher = createRouteMatcher(routeSignatures)
     routerMap.set(moduleKey, {
       moduleKey,
