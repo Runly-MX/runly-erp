@@ -1,5 +1,7 @@
 # Runly ERP v2 — GitHub Copilot Instructions
 
+Follow `AGENTS.md` (permanent multi-agent policy: git, coordination, storage, Docker, testing, scope). It takes precedence over this file.
+
 ## Module system
 
 ERP features live under `modules/custom/<moduleKey>/` as self-contained **RME3 modules**.

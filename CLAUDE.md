@@ -2,6 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Follow the permanent multi-agent development policy in `AGENTS.md` (git, session
+coordination, storage thresholds, Docker/labs, testing strategy, artifacts, task
+closing report, scope). It is the single source and overrides anything below that
+conflicts (including push and branch/worktree guidance).
+
 Follow the public repository privacy rules in `AGENTS.md` and
 `docs/REPOSITORY_PRIVACY.md`. Never copy private infrastructure or personal data
 into plans, documentation, fixtures or verification notes. All URLs here are examples.
@@ -299,7 +304,7 @@ When working in this repository, prefer executing required local verification co
 
 Safe commands include:
 
-- git status, git diff, git add, git commit, git push
+- git status, git diff, git add (own files only, by path), git commit; `git push` only with explicit owner authorization (see `AGENTS.md`)
 - pnpm, pnpm.cmd, npm, npx
 - node scripts used for local verification
 - build, lint, test, node --check

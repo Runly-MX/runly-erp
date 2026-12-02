@@ -2,6 +2,8 @@
 
 Actúa como arquitecto full stack senior y desarrolla Runly ERP siguiendo estrictamente esta documentación.
 
+Antes de empezar, lee y cumple `AGENTS.md` (política permanente multiagente: git, coordinación, almacenamiento, Docker, pruebas, cierre y alcance). Prevalece sobre este documento.
+
 ## Producto
 
 Runly ERP es un ERP modular desktop-first construido con React + Vite + Tauri. Aunque se instala como app de escritorio Windows, la arquitectura es full stack y server-backed.
