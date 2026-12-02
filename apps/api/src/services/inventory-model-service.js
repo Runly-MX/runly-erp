@@ -87,8 +87,8 @@ export function createInventoryModelService({ prisma }) {
         })),
       },
       include: INCLUDE,
+      // No cap: the picker and the Catalogs table filter client-side over the full list.
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      take: 500,
     });
     return rows.map(toRow);
   }
