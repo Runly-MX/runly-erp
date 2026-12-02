@@ -32,6 +32,9 @@ import { GeneralTab } from "../components/builder/GeneralTab";
 import { EntitiesTab } from "../components/builder/EntitiesTab";
 import { ViewsTab } from "../components/builder/ViewsTab";
 import { PagesTab } from "../components/builder/pages/PagesTab";
+import { LifecycleTab } from "../components/builder/lifecycle/LifecycleTab";
+import { DraftConflictDialog } from "../components/builder/lifecycle/DraftConflictDialog";
+import { draftConflictOf } from "../lib/draftConflict";
 import { NavigationTab } from "../components/builder/NavigationTab";
 import { PermissionsTab } from "../components/builder/PermissionsTab";
 import { PublicLinksTab } from "../components/builder/PublicLinksTab";
@@ -71,6 +74,9 @@ export default function ModuleBuilderEditor() {
   const [aiPromptOpen, setAiPromptOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [capabilities, setCapabilities] = useState(null);
+  // Version of the server draft this editor last saw: sent with every save so a stale editor gets a conflict, not an overwrite.
+  const draftVersionRef = useRef(null);
+  const [conflict, setConflict] = useState(null);
 
   const projectQuery = useQuery({
     queryKey: ["module-builder-project", id, token],
@@ -80,7 +86,7 @@ export default function ModuleBuilderEditor() {
   const project = projectQuery.data?.data;
 
   useEffect(() => {
-    if (project && definition === null) setDefinition(project.definition);
+    if (project && definition === null) { setDefinition(project.definition); draftVersionRef.current = project.draftVersion ?? null; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project]);
 
@@ -96,14 +102,18 @@ export default function ModuleBuilderEditor() {
       definition: nextDefinition,
       name: nextDefinition?.name?.trim() || undefined,
       description: nextDefinition?.description ?? undefined,
+      expectedDraftVersion: draftVersionRef.current ?? undefined,
     }, token),
     onMutate: () => setSaveStatus("saving"),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (Number.isInteger(res?.data?.draftVersion)) draftVersionRef.current = res.data.draftVersion;
       setSaveStatus("saved");
       queryClient.invalidateQueries({ queryKey: ["module-builder-project", id] });
     },
     onError: (error) => {
       setSaveStatus("error");
+      const found = draftConflictOf(error);
+      if (found) { setConflict(found); return; }
       toast.error(error.message ?? "No se pudo guardar el borrador.");
     },
   });
@@ -352,6 +362,7 @@ export default function ModuleBuilderEditor() {
             <TabsTrigger value="data">Datos</TabsTrigger>
             <TabsTrigger value="views">Vistas</TabsTrigger>
             <TabsTrigger value="pages">Páginas</TabsTrigger>
+            <TabsTrigger value="versions">Versiones</TabsTrigger>
             <TabsTrigger value="navigation">Navegación</TabsTrigger>
             <TabsTrigger value="permissions">Permisos</TabsTrigger>
             <TabsTrigger value="public">Enlaces</TabsTrigger>
@@ -390,6 +401,10 @@ export default function ModuleBuilderEditor() {
           <TabsContent value="pages">
             <PagesTab definition={definition} onChange={patchDefinition} readOnly={Boolean(project.detachedAt)} />
           </TabsContent>
+          <TabsContent value="versions">
+            <LifecycleTab project={project} token={token} readOnly={Boolean(project.detachedAt)} flush={flushPendingSave} draftVersion={() => draftVersionRef.current}
+              onRestored={(res) => { draftVersionRef.current = res.draftVersion; lastSavedRef.current = res.definition; setDefinition(res.definition); }} />
+          </TabsContent>
           <TabsContent value="navigation">
             <NavigationTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={Boolean(project.detachedAt)} />
           </TabsContent>
@@ -407,6 +422,11 @@ export default function ModuleBuilderEditor() {
           </TabsContent>
         </Tabs>
       </div>
+      <DraftConflictDialog conflict={conflict} localDefinition={definition}
+        onClose={() => setConflict(null)}
+        onUseServer={() => { draftVersionRef.current = conflict.currentDraftVersion; lastSavedRef.current = conflict.serverDefinition; setDefinition(conflict.serverDefinition); setSaveStatus("saved"); setConflict(null); }}
+        onKeepMine={() => { draftVersionRef.current = conflict.currentDraftVersion; setConflict(null); lastSavedRef.current = definition; saveMutation.mutate(definition); }}
+        onDownloadMine={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(definition, null, 2)], { type: "application/json" })); const a = document.createElement("a"); a.href = url; a.download = `${project.moduleKey}-mis-cambios.json`; a.click(); URL.revokeObjectURL(url); }} />
 
       <div className="sticky bottom-0 z-10 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))]/95 backdrop-blur px-4 md:px-6 py-2.5 flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))] min-w-0">
