@@ -144,6 +144,39 @@ function reId(node, taken) {
   return copy;
 }
 
+// Fresh ids for a copied subtree (copy/paste within or across pages).
+export function cloneSubtree(root, node) { return reId(node, allIds(root)); }
+
+export function acceptsChild(parentType, type) { return accepts(parentType, type); }
+
+// Paste a copied node: next to / inside the selection where its parent accepts it, else the root.
+export function pasteNode(root, snapshot, selectedId) {
+  if (!snapshot?.type || !PAGE_COMPONENTS[snapshot.type]) return { root, id: null };
+  const target = dropTarget(root, selectedId, snapshot.type);
+  if (!target) return { root, id: null };
+  const copy = cloneSubtree(root, snapshot);
+  const next = insertNode(root, copy, target.parentId, target.index);
+  return { root: next, id: next === root ? null : copy.id };
+}
+
+// Wrap sibling nodes into a new container (section by default), keeping their order and the layout rules.
+export function wrapNodes(root, ids, type = "section") {
+  const hits = ids.map((id) => findNode(root, id)).filter(Boolean);
+  if (hits.length < 1 || hits.length !== ids.length) return { root, id: null };
+  const parentId = hits[0].parent?.id ?? null;
+  if (hits.some((hit) => (hit.parent?.id ?? null) !== parentId)) return { root, id: null };
+  const parentType = hits[0].parent?.type ?? null;
+  if (parentType && !accepts(parentType, type)) return { root, id: null };
+  if (PAGE_COMPONENTS[type]?.parent && !PAGE_COMPONENTS[type].parent.includes(parentType)) return { root, id: null };
+  if (hits.some((hit) => !accepts(type, hit.node.type))) return { root, id: null };
+  const ordered = hits.sort((a, b) => a.index - b.index);
+  const wrapper = { ...createNode(root, type), children: ordered.map((hit) => clone(hit.node)) };
+  let next = root;
+  for (const hit of [...ordered].reverse()) next = removeNode(next, hit.node.id);
+  next = insertNode(next, wrapper, parentId, ordered[0].index);
+  return { root: next, id: wrapper.id };
+}
+
 export function duplicateNode(root, id) {
   const hit = findNode(root, id);
   if (!hit) return { root, id: null };
