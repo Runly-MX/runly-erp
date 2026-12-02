@@ -46,3 +46,39 @@ dentro de la cadena evaluada y conservar solo texto/coordenadas; una copia de
 imagen persistida necesita una justificación adicional. Hasta cerrar esa evaluación,
 la opción compatible es recibir JPEG del dispositivo y conservar intactos los HEIC
 históricos, sin afirmar que ya son buscables por contenido.
+
+## P-8. Soporte seguro de HEIC como capacidad transversal (diseño, sin cambios de código)
+
+Fecha: 2026-12-01. Complementa P-1 y `docs/audits/content-intelligence-heic-iphone.md` (diagnóstico del comportamiento actual, no se repite). Solo documentación: no se habilitó ningún decodificador, no se actualizó imgproxy y no se tocó el worker OCR.
+
+### Estado verificado
+
+| Cadena | Decodifica HEIC/HEVC | Estado de seguridad | Se apaga con |
+|---|---|---|---|
+| imgproxy v3.8.0 (Storage; vistas previas y variantes) | Sí, por contenido (también HEIC renombrado) | P-1: libheif 1.13.0, libde265 1.0.8, libvips 8.13.2 sin mantenimiento | Solo `SUPABASE_IMAGE_TRANSFORMS=off` (todo o nada; no hay ajuste por formato) |
+| sharp del API (`prepareVisionImage`: Inventarios, recibos, MirAI, importación de Ledger) | No: `format.heif` solo anuncia `.avif`; un HEIC real falla con "HEVC ... a suitable decoder plugin is libde265" (comprobado con un archivo generado en la imagen del worker) | Sin superficie añadida; la rueda precompilada excluye HEVC | No aplica |
+| Worker de Content Intelligence (pillow-heif 1.9.0: libheif 1.23.7, libde265 1.1.3, x265 4.3) | Sí, pero apagado | F-13: CVE-2026-62291 sin versión corregida (consulta del 2026-11-26, repetir antes de decidir), x265 sin evaluar, sin escáner que vea las bibliotecas de la rueda | `RUNLY_CONTENT_HEIC=off` (por defecto): las bibliotecas ni se cargan |
+
+Consecuencia: Inventarios inteligentes y MirAI aceptan `image/heic` en formulario y API, pero fallan en `sharp` si reciben un HEIC real. Si llegan JPEG (selector de iOS) funcionan. No se comprobó con un iPhone físico y no se debe asumir que `accept` fuerza JPEG.
+
+### Mecanismo común propuesto
+
+Principio: **un solo decodificador servidor, el del worker de contenido, y solo para originales ya almacenados; ningún otro componente del servidor decodifica HEVC.**
+
+1. **Archivos y Content Intelligence (originales).** El original se conserva intacto. El worker lo decodifica de forma efímera, a resolución original dentro de `maxPixels`, y guarda solo texto y coordenadas. Sin JPEG persistido, sin segundo `FileAsset`. Ya tiene: usuario sin privilegios, sin red salvo la API, sistema de archivos de solo lectura, `RLIMIT_AS`, plazo con muerte del grupo de procesos, píxeles comprobados en la cabecera, solo imagen principal, sin auxiliares. Esto cubre fotos nuevas y el histórico (el recorrido histórico ya filtra por `mime`).
+2. **Inventarios, MirAI, recibos (visión por IA).** No añadir un decodificador al API. Para fotos nuevas, convertir en el navegador a JPEG a resolución completa solo para la llamada de IA cuando el archivo sea HEIC y el navegador lo decodifique (Safari/iOS lo hace con su propio decodificador del sistema; Chromium de escritorio no). El original sigue subiéndose sin cambios. Si el navegador no puede, mostrar un error claro en lugar de fallar en el servidor. Sin copias ni servicios nuevos. Pendiente de prueba física antes de implementar.
+3. **Vista previa en el visor.** Depende de P-1: actualizar imgproxy o `SUPABASE_IMAGE_TRANSFORMS=off`. Con transformaciones apagadas un HEIC se sirve como original y solo Safari lo muestra; el texto reconocido sigue disponible en el panel.
+4. **No** sustituir `sharp` por un libvips propio con HEVC (licencias y superficie nativa duplicada) ni crear un microservicio de conversión.
+
+### Interruptor único y apagado efectivo
+
+Un HEIC no debe entrar por rutas que no pueden decodificarlo ni por rutas apagadas. Rutas a cubrir al decidir: `RUNLY_CONTENT_HEIC` (worker), `SUPABASE_IMAGE_TRANSFORMS` (imgproxy), `supportedFile`/`SUPPORTED_SQL` y el disparador de la migración `20270117` (admisión de `image/heic|heif`), y el fallback por extensión de `files-service.js` (hoy sin HEIC). Hoy la admisión de Content Intelligence acepta HEIC aunque el worker esté apagado; esos trabajos terminan `unsupported` (visible, no perdido). Antes de habilitar, derivar la admisión de la capacidad anunciada por el worker (`capabilities.heif`) para que apagar el worker apague también la cola.
+
+### Orden de trabajo recomendado
+
+1. Plataforma: repetir la consulta de CVE-2026-62291, x265 y libde265 1.1.3; escanear las bibliotecas de la rueda (Scout no las ve); decidir compilar sin x265. Sin esto, HEIC sigue apagado.
+2. Plataforma: P-1 (imgproxy 4.0.26 ya probado en laboratorio con las mismas muestras, no de extremo a extremo; verificar variantes, firma y límites, y escanear).
+3. Content Intelligence (coordinar con su sesión, el worker es suyo): habilitar `RUNLY_CONTENT_HEIC=on` solo tras 1; derivar admisión de la capacidad del worker; aceptar `.heic` con MIME `octet-stream`; aceptación con fotos reales (series exactas, orientación, coordenadas).
+4. Frontend: conversión efímera en navegador para las rutas de IA, tras prueba con iPhone físico.
+
+Pendiente y no comprobado: iPhone físico (selector, cámara, galería), OCR de un HEIC real de iPhone, conteo de HEIC históricos en una instalación real, y evaluación de CVE actualizada.
