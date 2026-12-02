@@ -25,3 +25,24 @@ Content Intelligence (es decir, si es un riesgo de seguridad de la instancia, no
 1. Mecanismo ya soportado por la plataforma que lo neutraliza por completo: `SUPABASE_IMAGE_TRANSFORMS=off` (la API firma el original y deja de pedir transformaciones). Efecto: sin miniaturas reducidas (las listas cargan el original). Es todo o nada: imgproxy v3.8.0 no ofrece apagar solo HEIC.
 2. Corrección de fondo: sustituir la imagen por una versión actual. Se verificó en el laboratorio que `darthsim/imgproxy` actual (4.0.26) conserva el mismo esquema de URL `plain/local://...@jpg`, decodifica las mismas muestras (JPEG, PNG, WebP, HEIC, AVIF, HEIC disfrazado) y trae bibliotecas compartidas mucho más recientes (`libheif.so.1.23.7`, `libde265.so.0.2.3`, `libwebp.so.7.2.0`, `libvips.so.42.20.8`, `libtiff.so.6.3.0`) sobre Ubuntu 26.04; el número de versión de cada biblioteca no se leyó del paquete y debe confirmarse con un escaneo. **No se probó de extremo a extremo con Storage ni se cambió el compose**: es un cambio de plataforma que afecta a todas las instalaciones y requiere su propia verificación (miniaturas por variante, firma, límites de resolución) antes de adoptarlo.
 3. Hasta entonces, no exponer una instancia con subidas no confiables a staging sin una de las dos anteriores.
+
+## Requisito HEIC/iPhone para P-1 y decodificadores nativos
+
+La [revisión del pipeline de fotografías](audits/content-intelligence-heic-iphone.md)
+confirma que no hay un JPEG persistido y vinculado al HEIC que Content Intelligence
+pueda reutilizar. Las variantes de Storage son transformaciones al leer; no usar
+imgproxy pendiente de evaluación para sortear la capacidad HEIC apagada del worker.
+Actualizar/evaluar imgproxy o añadir soporte HEVC a Sharp/libvips es trabajo de
+plataforma, al igual que certificar las bibliotecas HEIC del worker. Esta revisión
+no autoriza activarlos ni confirma que las versiones propuestas anteriormente
+sigan siendo la elección adecuada.
+
+La aceptación debe incluir Storage de extremo a extremo si se cambia imgproxy
+(firma, permisos, negociación de formato, variantes, límites y modo apagado), y
+fotografías reales de iPhone con series y texto pequeño a resolución suficiente,
+orientación y coordenadas verificadas. No aceptar las miniaturas de 256/640/1600 px
+como sustituto universal del original para OCR. Preferir decodificación temporal
+dentro de la cadena evaluada y conservar solo texto/coordenadas; una copia de
+imagen persistida necesita una justificación adicional. Hasta cerrar esa evaluación,
+la opción compatible es recibir JPEG del dispositivo y conservar intactos los HEIC
+históricos, sin afirmar que ya son buscables por contenido.
