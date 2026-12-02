@@ -1,5 +1,245 @@
 # Content Intelligence V1: Release Candidate
 
+## Checklist único de liberación — 2026-12-02
+
+**Preparación de release; autorización de piloto/producción pendiente.** V1 permanece
+congelado. Este checklist prevalece sobre instrucciones operativas históricas de
+este documento, especialmente sobre el SQL destructivo de reversión del laboratorio.
+No exige repetir las 38 comprobaciones funcionales aprobadas ni investigar HEIC.
+
+### Estado y responsables
+
+| Comprobación | Estado y evidencia | Responsable de cierre |
+| --- | --- | --- |
+| Integración funcional | Aprobada: 16 formatos, 4/5 series, siete visores; commits `4b9e57fbf` y `a82b35686`. Se conserva el alcance certificado, sin prometer 5/5. | Content Intelligence, cerrado |
+| Publicación del código | Tras `git fetch origin`, `main` y `origin/main` coinciden en `62db41d45503e8c2e9ef9a72b88549ea96bd5daa`, diferencia 0/0. Ambos commits de integración ya están en remoto. Al empezar esta revisión no había commits pendientes ni cambios de trabajo. El nuevo checklist sí requerirá publicación posterior. | Responsable de release |
+| Privacidad | `pnpm check:privacy`: 8249 archivos, cero hallazgos antes de editar. No había un rango local pendiente de publicación que auditar. Repetir sobre el árbol final; no equivale a una auditoría de secretos de todo el historial. Fotos, términos privados y evidencias operativas permanecen fuera de Git. | Responsable de release |
+| CI automática del SHA publicado | [Quality Gates](https://github.com/Runly-MX/runly-erp/actions/runs/46884808772), [Security Gates](https://github.com/Runly-MX/runly-erp/actions/runs/46884808507), [UUID Policy](https://github.com/Runly-MX/runly-erp/actions/runs/46884808749) y [Supabase Schema Ownership Policy](https://github.com/Runly-MX/runly-erp/actions/runs/46884808589): aprobados para `62db41d4`. Quality usa `fast`; `disposable-stack` está omitido. | CI, aprobación rápida confirmada |
+| Regresión completa del ERP/RME3 | **Bloqueante.** No hay ejecución manual de Quality Gates sobre ese SHA en la consulta de Actions. La última manual encontrada es del 26 de noviembre, otro SHA. La línea base actual de fallos está vacía; el informe de estabilización registra 6916 pruebas, cero fallos y 22 omitidas en una ejecución anterior. Esto no certifica los cambios posteriores de Builder ni sus flujos con DB/navegador. No se afirma una regresión nueva sin prueba ni se dan por resueltas las pendientes con el gate rápido. | Auditoría general / Application Builder y CI |
+| P-1/imgproxy | **Bloqueante de seguridad operativo.** Consultados el registro cerrado de la sesión de plataforma y [sus hallazgos](PLATFORM_FINDINGS_FROM_CONTENT_INTELLIGENCE.md); no existe conformidad activa registrada para este release. Requiere confirmación del responsable de plataforma, sin repetir la investigación desde Content Intelligence. | Auditoría de plataforma |
+| HEIC, P-8 y F-13 | HEIC excluido; `RUNLY_CONTENT_HEIC=off`. Hallazgos de plataforma abiertos, no cerrados por esta exclusión. No habilitar decodificadores ni usar imgproxy pendiente de evaluación. | Auditoría de plataforma; fuera de V1 |
+| Distribución instalable | **Bloqueante.** Fijar y certificar digests de API, worker general y web compatibles, imagen independiente del worker de contenido, y revisión/manifiesto del Installer. El éxito en modo fuente no certifica esos artefactos. La última release de escritorio consultada (`v0.2.0`) no identifica la versión instalada del servidor. | Responsable de distribución/plataforma |
+| Overlay opcional | **Bloqueante de instalación demostrado por configuración.** `infra/installer/docker-compose.content.yml` conecta `runly-worker-local/external` a `content-private` con alias `api`; los servicios API reales del Compose base son `runly-api-local/external`. La imagen del worker de contenido necesita alcanzar estos últimos. Corregir esos dos nombres y validar el Compose efectivo/heartbeat antes de instalar; no añadir otro alias `api` conservando el destino incorrecto. Además, el overlay no figura en `release-files.json`: la actualización estándar no lo distribuye. | Mantenimiento del Installer / distribución |
+| Actualización y reversión de artefactos | **Bloqueante.** Registrar versión realmente instalada, contratos, backup completo recuperable y ensayo dirigido anterior → candidato → reversión compatible en la ventana compartida de plataforma. No reconstruir laboratorio ni repetir integración completa por este checklist. | Operador de la instancia y plataforma |
+| Admisión del piloto | **Pendiente.** Cumplir seguridad, artefactos, regresión, recuperación y mediciones mínimas descritas abajo. | Plataforma + propietario de la instancia |
+
+### Seguridad necesaria para liberar V1 con HEIC excluido
+
+- [ ] Plataforma acepta por escrito una de estas condiciones: imgproxy actualizado y
+  certificado por su auditoría, o transformaciones completamente desactivadas y
+  servicio retirado/aislado de rutas accesibles a entradas no confiables.
+- [ ] En la segunda opción: API con `SUPABASE_IMAGE_TRANSFORMS=off`, Storage con
+  `ENABLE_IMAGE_TRANSFORMATION=false` y verificación de que la ruta directa de
+  renderizado no permite eludir la desactivación. El interruptor de API solo no basta.
+  Registrar la configuración efectiva del Supabase destinatario, también si es externo.
+- [ ] Worker con HEIC apagado. Usar una lista explícita de MIME de los formatos
+  aprobados, excluyendo `image/heic` y `image/heif`, en instancia y empresa piloto.
+  La admisión histórica del esquema acepta esos MIME: sin filtrado pueden aparecer
+  trabajos `unsupported`; esto no significa extracción HEIC ni pérdida del original.
+- [ ] No exponer el token del worker al navegador, logs o Git; red interna solo hacia
+  API, sin credenciales de base ni Storage en el worker; originales conservados.
+
+Estas condiciones permiten considerar V1 sin HEIC para liberación; no constituyen
+una aprobación actual de producción ni cierran P-1/P-8/F-13 a nivel de plataforma.
+
+### Publicación coordinada y CI (comandos preparados, no ejecutados)
+
+- [ ] Reservar ventana con las sesiones de plataforma y Builder. Fijar en el registro
+  privado un SHA completo aprobado y congelar modificaciones durante publicación/CI.
+  Releer `.git/agent-sessions`, `git status` y el rango real; no publicar cambios ajenos
+  automáticamente. Si main avanza, revisar de nuevo el candidato y la autorización.
+- [ ] Desde PowerShell en el repositorio principal, únicamente tras autorizar el push:
+
+```powershell
+git fetch origin
+git status --short
+git rev-list --left-right --count origin/main...main
+git log --oneline origin/main..main
+git diff --stat origin/main..main
+git diff origin/main..main -- docs/CONTENT_INTELLIGENCE_V1_RELEASE_CANDIDATE.md
+pnpm check:privacy
+if ($LASTEXITCODE -ne 0) { throw 'Privacidad pendiente' }
+# RELEASE_SHA debe proceder del registro aprobado, no calcularse para aprobarse solo.
+if ((git branch --show-current) -ne 'main') { throw 'Se requiere main' }
+if ((git status --porcelain)) { throw 'Árbol de trabajo pendiente' }
+if ((git rev-parse HEAD) -ne $env:RELEASE_SHA) { throw 'Candidato distinto' }
+git merge-base --is-ancestor origin/main HEAD
+if ($LASTEXITCODE -ne 0) { throw 'main remoto divergente; coordinar' }
+git push origin HEAD:main
+if ($LASTEXITCODE -ne 0) { throw 'Publicación rechazada; no forzar' }
+```
+
+Si el rango sigue vacío, omitir el push. Nunca usar force. La revisión debe abarcar
+todos los archivos del rango autorizado, no solo el documento del ejemplo.
+
+- [ ] Sobre el `main` publicado y estable, ejecutar estos workflows existentes mediante
+  GitHub Actions. Los siguientes comandos requieren GitHub CLI autenticado en la
+  máquina operadora; no está disponible en esta sesión y no se instaló:
+
+```powershell
+gh workflow run quality-gates.yml --repo Runly-MX/runly-erp --ref main -f tier=release -F full_suite=true
+gh workflow run security-gates.yml --repo Runly-MX/runly-erp --ref main -F disposable_stack=true
+gh run list --repo Runly-MX/runly-erp --branch main --commit $env:RELEASE_SHA --limit 20
+# Repetir para cada RUN_ID identificado por workflow, evento y headSha.
+gh run view $env:RUN_ID --repo Runly-MX/runly-erp --json headSha,event,status,conclusion,jobs,url
+gh run watch $env:RUN_ID --repo Runly-MX/runly-erp --exit-status
+```
+
+- [ ] Exigir `headSha == RELEASE_SHA`, todos los jobs requeridos aprobados y conservar
+  enlaces/resultados. Push dispara además `uuid-policy.yml` y
+  `supabase-schema-ownership-policy.yml`. Un run omitido no es una aprobación.
+  `release + full_suite=true` ejecuta build/presupuestos, seguridad y suite general
+  comparada con la línea base vacía; no escribir una nueva baseline para ocultar fallos.
+- [ ] Revisar omitidas y contratos RME3 de la [aceptación de plataforma](audits/RUNLY_RC_ACCEPTANCE_CHECKLIST.md).
+  La suite general excluye orquestadores de laboratorios y puede omitir DB; el contrato
+  HTTP requiere `RUNLY_CONTRACT_API`. Si no existe entorno configurado, registrar esos
+  escenarios pendientes para la ventana compartida, no declararlos certificados por CI.
+  No ejecutar ahora suites locales pesadas ni repetir el cierre de Content Intelligence.
+- [ ] Los workflows anteriores no distribuyen imágenes ni despliegan. El workflow
+  `shared-packages.yml` publica paquetes y no es un requisito automático de este cierre.
+  La publicación de artefactos del servidor requiere su propia autorización y el
+  [procedimiento existente del Installer](deployment/STUDIO_INSTALLER_CLOSURE_LOCAL.md).
+
+### Actualización, instalación opcional y activación
+
+- [ ] Inventariar versión instalada real, modo `local`/`external`, Compose/overrides,
+  `images.json` y `.runly-installer/state.json` privados. Registrar digests anteriores
+  y nuevos, contrato compatible `studio-realtime-1`, revisión inmutable del Installer
+  y hashes vigentes. No sustituir una imagen rechazada por `latest`. No usar el overlay
+  RC1 que excluye Content Intelligence como si certificara esta entrega.
+- [ ] Backup `complete` verificado de DB, buckets, módulos y configuración; conservar
+  fuera del host claves de recuperación y versiones. Comprobar restauración según
+  [backup/recovery](deployment/backup-recovery.md), RPO/RTO acordados y espacio para
+  originales, derivados, backup y convivencia temporal de imágenes. `database-only`
+  no basta. Coordinar ventana por los índices no concurrentes de `file_asset`.
+- [ ] Mantener Content Intelligence OFF en instancia y empresas. Fijar en la
+  configuración privada las imágenes aprobadas y `RUNLY_INSTALLER_REF` (40 caracteres).
+  Desde la carpeta instalada y con Bash, elegir **solo** el modo ya existente:
+
+```bash
+RUNLY_INSTALLER_REF="$RELEASE_SHA" npm run runly:update:local
+# Alternativa, no ejecutar ambos:
+RUNLY_INSTALLER_REF="$RELEASE_SHA" npm run runly:update:external
+```
+
+`RELEASE_SHA` aquí identifica el commit que contiene el Installer aprobado; si difiere
+del código de producto, registrar ambos. Los wrappers existentes descargan por SHA,
+verifican hashes, conservan entornos y ejecutan pull, preparación, migraciones y
+recreación. El contrato debe pasar antes de migrar; no omitir migraciones ni falsificar
+`_prisma_migrations`. Revisar las seis migraciones de contenido de §5, ausencia de fallos
+y de pendientes en el historial Prisma, y logs/health del setup. No modificar SQL entregado.
+
+- [ ] Antes del worker: comprobar login y Archivos (subir/descargar un archivo sintético),
+  Administración en OFF/sin worker y ausencia de nuevos trabajos. Es el ensayo dirigido
+  del artefacto actualizado; su comportamiento funcional ya fue aprobado en modo fuente.
+- [ ] Resolver primero el bloqueante del overlay y su distribución verificada. Token
+  privado aleatorio de al menos 32 caracteres, igual en el env del servicio API y del
+  worker de contenido; no reutilizar una contraseña de DB. El worker general de Runly
+  y el worker de contenido son servicios distintos. Fijar la imagen de contenido por
+  digest, no construirla ni descargar una variante sin evaluación en la instancia piloto.
+- [ ] Preparar una única invocación Compose que reproduzca **todos** los archivos y
+  perfiles efectivos del setup, sus overrides, proyecto y `--env-file` del modo.
+  Añadir el overlay de contenido corregido/verificado; en Linux conservar
+  `docker-compose.linux.yml`. En Bash, después de configurar el array privado
+  `COMPOSE_ARGS` con esos argumentos exactos, los comandos operativos son:
+
+```bash
+# COMPOSE_ARGS incluye -f docker-compose.yml, overrides y overlay de contenido,
+# --env-file del modo y --profile local O external, además de --profile content.
+test "${#COMPOSE_ARGS[@]}" -gt 0 || exit 1
+docker compose "${COMPOSE_ARGS[@]}" config --quiet
+docker compose "${COMPOSE_ARGS[@]}" pull content-worker
+docker compose "${COMPOSE_ARGS[@]}" up -d --no-deps "$API_SERVICE" content-worker
+docker compose "${COMPOSE_ARGS[@]}" ps "$API_SERVICE" content-worker
+```
+
+`API_SERVICE` debe ser `runly-api-local` o `runly-api-external`. La recreación incorpora
+token/red de la API. Validar DNS privado, heartbeat conectado/protocolo 2 y HEIC falso
+desde Administración. No ejecutar este bloque con el overlay actual defectuoso.
+El array debe quedar registrado privadamente por el operador antes de autorizarlo;
+no se puede fijar aquí sin conocer la instalación y sus overrides.
+
+- [ ] En Administración → Content Intelligence, guardar la política piloto completa
+  primero en instancia y después en empresa; comprobar la política efectiva (se aplica
+  la más restrictiva). Las rutas existentes son GET/PUT `/content/admin/instance` y
+  `/content/admin/company`: no enviar un PATCH parcial al PUT, pues campos omitidos
+  reciben defaults. Conservar la política previa para desactivación/reversión.
+- [ ] Probar un archivo sintético representativo: trabajo terminado, búsqueda con
+  permisos y visor. Mantener histórico apagado hasta aprobar recursos y este smoke.
+  Después habilitar histórico en ambos ámbitos, seleccionar carpeta/fechas y modo
+  `never`; máximo cuatro pendientes. `/content/admin/backfill` admite
+  `start`, `pause`, `resume`, `cancel` con filtros. Comenzar por una carpeta pequeña,
+  observarla y ampliar gradualmente; no activar todo el histórico de una vez.
+
+### Desactivación y reversión segura
+
+- [ ] Para detener admisión/procesamiento: perfil OFF de instancia, histórico apagado
+  y búsqueda desactivada si se quiere retirar la función de los usuarios. Pausar/cancelar
+  recorridos históricos por empresa. OFF no sustituye la terminación de una tarea ya
+  en ejecución: para parada inmediata del proceso, con el mismo array Compose:
+
+```bash
+docker compose "${COMPOSE_ARGS[@]}" stop content-worker
+docker compose "${COMPOSE_ARGS[@]}" ps content-worker
+```
+
+Verificar ausencia de worker activo y nuevos trabajos; Archivos debe seguir permitiendo
+subida/descarga. No usar purge para apagar ni borrar los originales o índices útiles.
+
+- [ ] Reversión ordinaria: mantener OFF y worker detenido; restaurar referencias por
+  digest y configuración anterior de API/worker general/web **solo si su contrato y
+  compatibilidad con el esquema resultante están comprobados**. Reutilizar el Installer
+  fijado correspondiente. Conservar las migraciones aditivas de contenido aplicadas;
+  no ejecutar down migrations, `rollback-4c-4d.sql`, DROP ni borrar historial Prisma.
+  El rollback transaccional de scripts del Installer no revierte la DB ni la aplicación.
+- [ ] Si el conjunto de migraciones de plataforma aplicado impide regresar a esas
+  imágenes, abortar la reversión binaria: restaurar backup completo consistente con
+  versiones anteriores según el runbook, con API y jobs detenidos y aceptación del
+  RPO. No mezclar DB restaurada con Storage actual sin reconciliación. Verificar health,
+  login, originales y flujos RME3 afectados antes de reabrir. Este ensayo sigue pendiente
+  con artefactos reales y se coordina con plataforma, no con otro laboratorio aquí.
+
+### Configuración piloto y capacidad
+
+- [ ] **Base recomendada de planificación, no mínimo certificado:** Linux x86_64 con
+  cgroup v2, Docker Engine/Compose compatibles con el Installer, Node 22 para sus scripts,
+  SSD, 4 vCPU y 8 GiB para una instancia pequeña; reservar además 1 vCPU y 768 MiB para
+  contenido dentro de la capacidad disponible, sin quitar recursos necesarios a DB/API.
+  Dimensionar disco por datos reales y backup; no admitir piloto si falta reserva para
+  originales, índices, derivados y recuperación. No hay capacidad garantizada por usuario
+  o páginas/hora. El host de certificación dedicada existente exige 8 vCPU/16 GB y
+  60 GB libres (100 GB para soak); esos valores no son mediciones de mínimo del piloto.
+- [ ] Worker: `RUNLY_CONTENT_HEIC=off`, `RUNLY_CONTENT_CPUS=1`,
+  `RUNLY_CONTENT_MEMORY=768m`, una réplica, token separado e imagen por digest.
+  Conservar aislamiento, tmpfs 256 MiB, pids 64, read-only, capacidades eliminadas,
+  no-new-privileges y logs rotados 5 MiB × 2 del overlay. El presupuesto interno de
+  512 MiB no sustituye el límite del contenedor.
+- [ ] Política inicial de instancia/empresa: `profile=SMART`, `quality=balanced`,
+  `languages=[spa,eng]`, `concurrency=1`, `threads=1`, `memoryMiB=512`,
+  `cpuBudgetPercent=80`, `dailyProcessingSeconds=1800`, `maxPending=4`,
+  `maxFileBytes=10485760`, `maxPages=10`, `maxPixels=16000000`,
+  `timeoutSeconds=120`, `retries=2`, `historical=false`; extracción digital y OCR
+  de imágenes/PDF habilitados, `autoOcr=true`, `automaticProcessing=true`.
+  Ventanas de baja carga acordadas en `America/Mexico_City`; sin ventanas se procesa
+  todo el día hasta consumir presupuesto. Lista MIME explícita de formatos certificados
+  sin HEIC/HEIF, conservando los tipos reales usados por la instancia. Mantener originales
+  y su retención de Archivos; `retentionDays` de contenido no es una política para borrarlos.
+- [ ] **Indispensable antes de autorizar piloto:** seguridad y recuperación anteriores,
+  métricas basales del host y del ERP, presupuesto de disco, un smoke del artefacto,
+  ausencia de OOM/errores no explicados, cola acotada, parada/reinicio comprobables,
+  responsables/alertas y SLO de latencia/errores acordado. Si no hay margen de recursos,
+  mantener OFF; no tomar los tiempos offline como capacidad del servidor.
+- [ ] Monitorear heartbeat, estado operativo/pausa por recursos, edad/tamaño de cola,
+  intentos, fallos/unsupported, CPU, RSS/límite, OOM/restarts, espacio libre y latencia
+  API/DB. Alertar por desconexión, cola sin progreso y degradación del SLO; no incluir
+  texto extraído ni datos privados en alertas. Ante degradación, aplicar OFF + stop.
+- [ ] **Requiere host dedicado para afirmaciones sostenidas:** rendimiento por perfil,
+  percentiles/throughput estables con carga ERP simultánea, crecimiento de índice y
+  derivados, consumo diario y estabilidad prolongada. No están certificados. La
+  observación del piloto es obligatoria, pero no demuestra capacidad general de perfiles.
+  No convertir Extended, soak o benchmarks generales en trabajo de esta sesión ni
+  reabrir desarrollo funcional para obtener esas mediciones.
+
 ## Estado de adopción actualizado — 2026-12-01
 
 **APTO PARA PRUEBAS AISLADAS. Integración funcional de V1 aprobada; no certificado
