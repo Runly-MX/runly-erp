@@ -2,6 +2,35 @@
 
 Estado: **preparado, no ejecutado.** Cada punto indica el entorno que lo cubre para no repetir instalaciones, builds ni arranques. Marcar `[x]` solo con evidencia y fecha (`Verified: AAAA-MM-DD (...)`).
 
+## Cierre coordinado de Content Intelligence V1 — 2026-12-02
+
+**Desarrollo funcional cerrado e integración real aprobada.** Los commits de
+integración `4b9e57fbf` y `a82b35686` están publicados en `origin/main`. El checklist
+de liberación es [Content Intelligence V1: Release Candidate](../CONTENT_INTELLIGENCE_V1_RELEASE_CANDIDATE.md),
+commit `73a3a4afd`; allí se mantienen los comandos y procedimientos, sin duplicarlos aquí.
+La liberación forma parte del cierre de plataforma y no está autorizada por el cierre funcional.
+
+| Pendiente incorporado a la auditoría general | Responsable | Condición de cierre |
+| --- | --- | --- |
+| [ ] P-1: seguridad de imgproxy | Plataforma / seguridad | Resolver o neutralizar con conformidad de plataforma; verificar también Storage y acceso directo al renderizado. HEIC apagado por sí solo no cierra P-1. |
+| [ ] Regresión completa ERP/RME3 | Plataforma / Application Builder / CI | Quality Gates `tier=release`, `full_suite=true` sobre el SHA coordinado, sin nuevas regresiones; identificar y cubrir los escenarios DB/navegador omitidos que sean necesarios. |
+| [ ] Corrección del overlay de instalación | Mantenimiento del Installer | Conectar `content-private` a `runly-api-local/external`, en lugar de `runly-worker-local/external`; verificar configuración efectiva y comunicación autenticada API–worker. |
+| [ ] Overlay de Content Intelligence en el catálogo | Mantenimiento del Installer / distribución | Incluir el overlay en el catálogo/manifiesto versionado, verificar hashes y entrega en los modos correspondientes. |
+| [ ] Publicación de artefactos certificados | Distribución / plataforma | Publicar, con autorización, imágenes compatibles por digest y revisión del Installer verificadas; incluir la imagen opcional del worker de contenido. |
+| [ ] Ensayo de actualización y reversión | Plataforma / operador de la instancia | Validar versión instalada anterior → candidato y reversión conforme al contrato de migraciones, backup completo recuperable y conservación de originales; no usar el SQL destructivo del antiguo laboratorio como rollback ordinario. |
+| [ ] Certificación operativa y rendimiento sostenido | Plataforma / operaciones | Evidencia con artefactos y configuración destinatarios, límites/monitoreo/desactivación y capacidad sostenida en host dedicado; no extrapolar tiempos offline ni declarar certificados escenarios no ejecutados. |
+
+No reabrir el desarrollo funcional del OCR ni repetir pruebas aprobadas sin una causa
+técnica concreta. **HEIC continúa desactivado**; P-8/F-13 permanecen bajo la auditoría
+de plataforma. Mantener originales y evidencias privadas fuera de Git.
+
+Ejecutar los pendientes en checkpoints compartidos compatibles, respetando AGENTS.md:
+registro de sesiones, trabajo sobre `main`, coordinación de archivos y una sola
+operación pesada a la vez, medición/presupuesto de almacenamiento y limpieza propia.
+No crear clones, ramas, worktrees, laboratorios ni duplicar infraestructura por esta
+incorporación. Los entornos históricos descritos abajo no autorizan esas acciones.
+Priorizar Actions para CI; push y despliegue requieren autorización expresa.
+
 ## Entornos compartidos
 
 | Entorno | Se crea una vez | Cubre |
