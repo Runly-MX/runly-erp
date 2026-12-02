@@ -701,9 +701,15 @@ export function AdvancedFileViewer({
             </ContextMenuContent>
           </ContextMenu>
 
+          {/* Recognized text floats over the file as a glass card (bottom sheet on phones, right card on desktop) instead of
+              shrinking the viewer. */}
           {ready && kind !== "video" && sidePanel && sidePanelOpen && (
-            <div className="max-h-[35dvh] min-h-0 shrink-0 overflow-auto border-t border-[hsl(var(--border))] bg-[hsl(var(--background))]">
-              {sidePanel}
+            <div data-above-viewer="" className={`glass-floating absolute z-20 left-2 right-2 bottom-16 max-h-[50dvh] md:left-auto md:right-4 md:top-16 md:bottom-auto md:w-[380px] md:max-h-[calc(100%-9rem)] flex flex-col overflow-hidden rounded-xl transition-opacity duration-200 ${chromeCls}`}>
+              <button type="button" onClick={hasTextMode ? toggleText : () => setSidePanelOpen(false)} aria-label="Cerrar texto" title="Cerrar"
+                className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.08)] hover:text-[hsl(var(--foreground))]">
+                <X className="h-4 w-4" />
+              </button>
+              <div className="min-h-0 overflow-auto overscroll-contain">{sidePanel}</div>
             </div>
           )}
 

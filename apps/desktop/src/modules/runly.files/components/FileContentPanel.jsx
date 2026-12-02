@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, EmptyState, ErrorState, SearchInput } from '@runly/ui';
+import { ChevronDown, ChevronUp, Loader2, ScanText } from "lucide-react";
 import { toast } from 'sonner';
 import { runly } from '../../../lib/runly';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -45,16 +46,24 @@ export function FileContentPanel({ file,viewer=null }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const noText = !result.isLoading && !result.isError && ['unprocessed', 'cancelled', 'failed', undefined].includes(data?.state);
-  return <section className={viewer ? 'space-y-3 p-3' : 'space-y-3 rounded-xl border p-3'} aria-label="Texto del archivo">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h3 className="text-sm font-semibold">Texto del archivo</h3>
-      {result.isError ? null : <p role="status" className="text-xs text-muted-foreground">{result.isLoading ? 'Consultando…' : LABELS[data?.state] ?? 'Sin procesar'}{data?.state === 'processing' ? ` · ${data.progress}%` : ''}</p>}
-    </div>
+  const busy = ['pending', 'processing'].includes(data?.state);
+  const tone = data?.state === 'done' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : data?.state === 'failed' ? 'bg-destructive/15 text-destructive'
+    : busy ? 'bg-primary/15 text-primary' : 'bg-[hsl(var(--foreground)/0.07)] text-muted-foreground';
+  return <section className={viewer ? 'space-y-3 p-4' : 'space-y-3 rounded-xl border p-3'} aria-label="Texto del archivo">
+    <header className={`flex items-center gap-3 ${viewer ? 'pr-8' : ''}`}>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/12 text-primary"><ScanText className="h-4 w-4" /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-semibold leading-tight">Texto del archivo</h3>
+        {!result.isError && <p role="status" className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`}>
+          {busy && <Loader2 className="h-3 w-3 animate-spin" />}{result.isLoading ? 'Consultando…' : LABELS[data?.state] ?? 'Sin procesar'}{data?.state === 'processing' ? ` · ${data.progress}%` : ''}
+        </p>}
+      </div>
+    </header>
     {result.isError && <ErrorState message={result.error.message} />}
     {data?.state === 'disabled' && <p className="text-xs text-muted-foreground">El reconocimiento de texto no está activado para esta empresa. Un administrador puede activarlo en Configuración.</p>}
     {noText && <p className="text-xs text-muted-foreground">{canProcess ? 'Este archivo aún no tiene texto reconocido. Pulsa Reconocer texto para extraerlo; al terminar podrás seleccionarlo sobre la imagen.' : 'Este archivo aún no tiene texto reconocido.'}</p>}
-    {['pending', 'processing'].includes(data?.state) && <p className="text-xs text-muted-foreground">Reconociendo el texto. Puedes cerrar el visor; el proceso continúa.</p>}
-    <div className="flex flex-wrap gap-2">
+    {busy && <p className="text-xs text-muted-foreground">Reconociendo el texto. Puedes cerrar el visor; el proceso continúa.</p>}
+    <div className="flex flex-wrap gap-1.5">
       {canProcess && <>
         <Button type="button" size="sm" variant={noText ? 'default' : 'outline'} disabled={action.isPending || ['pending','processing','disabled'].includes(data?.state)} onClick={() => action.mutate('balanced')}>{text ? 'Volver a reconocer' : 'Reconocer texto'}</Button>
         <Button size="sm" variant="outline" disabled={action.isPending || ['pending','processing'].includes(data?.state)} onClick={() => action.mutate('accurate')}>Alta precisión</Button>
@@ -72,18 +81,29 @@ export function FileContentPanel({ file,viewer=null }) {
       {pdfCopy?.state === 'done' && <p className="text-xs text-muted-foreground">Copia independiente con texto reconocido ({pdfCopy.ocrPages} de {pdfCopy.pages} páginas reconocidas).{pdfCopy.signed ? ' El original está firmado: la copia no conserva la validez de la firma.' : ''}</p>}
     </div>}
     {text ? <>
-      <SearchInput value={search} onChange={e => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="Buscar en el texto…" />
+      <div className="flex items-center gap-1.5">
+        <SearchInput className="min-w-0 flex-1" value={search} onChange={e => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="Buscar en el texto…" />
+        {viewer && search && <>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground" role="status">{viewer.count ? `${viewer.index + 1}/${viewer.count}` : '0'}</span>
+          <Button type="button" size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label="Coincidencia anterior" disabled={!viewer.count} onClick={() => viewer.navigate(-1)}><ChevronUp className="h-4 w-4" /></Button>
+          <Button type="button" size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label="Coincidencia siguiente" disabled={!viewer.count} onClick={() => viewer.navigate(1)}><ChevronDown className="h-4 w-4" /></Button>
+        </>}
+      </div>
       {viewer?.undisplayable && <p className="text-xs text-muted-foreground" role="note">Fotografía HEIC: se muestra una copia reducida generada por el servidor de imágenes (el original no cambia y se puede descargar). Si esa copia no está disponible en esta instalación, el texto reconocido sigue pudiéndose buscar, leer y copiar aquí.</p>}
       {viewer?.coordinatesMissing && <p className="text-xs text-muted-foreground" role="note">Este resultado se generó sin coordenadas compatibles: el texto se puede buscar y copiar, pero no se señala sobre la imagen. Reprocesa el archivo para obtener la ubicación.</p>}
-      {viewer?.textMode && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Selección de texto reconocido">
-        <Button size="sm" variant="outline" disabled={!viewer.selectionCount} onClick={viewer.copySelection}>Copiar selección ({viewer.selectionCount})</Button>
-        <Button size="sm" variant="outline" onClick={viewer.selectAll}>Seleccionar todo</Button>
-        <Button size="sm" variant="outline" disabled={!viewer.selectionCount} onClick={viewer.clearSelection}>Limpiar</Button>
-        <span className="text-xs text-muted-foreground">Toca o haz clic en las palabras; doble clic selecciona la línea.</span>
+      {viewer?.textMode && <div className="space-y-1.5 rounded-lg bg-[hsl(var(--foreground)/0.05)] p-2" role="group" aria-label="Selección de texto reconocido">
+        <p className="text-[11px] text-muted-foreground">Toca las palabras sobre la imagen para seleccionarlas; doble clic selecciona la línea.</p>
+        <div className="flex flex-wrap gap-1.5">
+          <Button type="button" size="sm" variant={viewer.selectionCount ? 'default' : 'outline'} disabled={!viewer.selectionCount} onClick={viewer.copySelection}>Copiar selección{viewer.selectionCount ? ` (${viewer.selectionCount})` : ''}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={viewer.selectAll}>Seleccionar todo</Button>
+          {viewer.selectionCount > 0 && <Button type="button" size="sm" variant="ghost" onClick={viewer.clearSelection}>Limpiar</Button>}
+        </div>
       </div>}
-      {viewer && <div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={!viewer.count} onClick={()=>viewer.navigate(-1)}>Coincidencia anterior</Button><span className="text-xs" role="status">{viewer.count?`${viewer.index+1} de ${viewer.count}`:'Sin coincidencias'}</span><Button size="sm" variant="outline" disabled={!viewer.count} onClick={()=>viewer.navigate(1)}>Coincidencia siguiente</Button></div>}
-      <div className="max-h-80 space-y-4 overflow-auto text-sm" tabIndex={0}>
-        {pages.map(page => <article key={page.unit}><p className="text-xs text-muted-foreground">{page.reference} · {page.source === 'ocr' ? 'OCR' : 'Texto digital'}{page.confidence != null ? ` · Confianza heurística ${Math.round(page.confidence)}` : ''}</p><p className="whitespace-pre-wrap break-words select-text">{page.text}</p></article>)}
+      <div className={`space-y-2 text-sm ${viewer ? '' : 'max-h-80 overflow-auto'}`} tabIndex={0}>
+        {pages.map(page => <article key={page.unit} className="rounded-lg border border-[hsl(var(--foreground)/0.08)] bg-[hsl(var(--background)/0.45)] p-3">
+          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{page.reference} · {page.source === 'ocr' ? 'OCR' : 'Texto digital'}{page.confidence != null ? ` · Confianza ${Math.round(page.confidence)}` : ''}</p>
+          <p className="whitespace-pre-wrap break-words leading-relaxed select-text">{page.text}</p>
+        </article>)}
         {!pages.length && <EmptyState title="Sin coincidencias en el texto" />}
       </div>
     </> : data?.state === 'empty' ? <EmptyState title="No se detectó texto" /> : null}
