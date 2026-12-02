@@ -9,8 +9,8 @@ import { PERMISSION_CATALOG } from '../../permission-catalog.js';
 
 test('registro: contratos estrictos, scopes declarados y superficie controlada', () => {
   const registry = createCapabilityRegistry({ prisma: {} });
-  assert.equal(registry.tools.length, 64);
-  assert.ok(SCOPES.join(' ').length <= 500);
+  assert.equal(registry.tools.length, 67);
+  assert.ok(SCOPES.join(" ").length <= 640);
   assert.equal(new Set(registry.tools.map(tool => tool.name)).size, registry.tools.length);
   for (const tool of registry.tools) {
     assert.ok(SCOPES.includes(tool.scope));
@@ -41,7 +41,7 @@ test('registro: contratos estrictos, scopes declarados y superficie controlada',
 
 test('sensibilidad declarada por adaptador: misma matriz que la confirmación web', () => {
   const registry = createCapabilityRegistry({ prisma: {} });
-  const sensitive = new Set(['runly.pfm', 'runly.ledger', 'runly.purchases', 'runly.calendar', 'runly.projects']);
+  const sensitive = new Set(['runly.pfm', 'runly.ledger', 'runly.purchases', 'runly.calendar', 'runly.projects', 'runly.core']);
   for (const moduleKey of registry.moduleKeys) {
     const adapter = registry.create(moduleKey);
     if (adapter.actions.length) assert.ok(['boolean', 'function'].includes(typeof adapter.sensitive), `${moduleKey} declara sensitive`);

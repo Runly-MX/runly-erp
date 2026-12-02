@@ -27,4 +27,4 @@ export function oauthParameters(params) {
   return Object.fromEntries(Object.entries(result).filter(([, value]) => value !== ''));
 }
 
-export const oauthScope = z.string().min(1).max(500).regex(/^[\x21\x23-\x5B\x5D-\x7E]+(?: [\x21\x23-\x5B\x5D-\x7E]+)*$/);
+export const oauthScope = z.string().min(1).max(640).regex(/^[\x21\x23-\x5B\x5D-\x7E]+(?: [\x21\x23-\x5B\x5D-\x7E]+)*$/);

@@ -7,7 +7,7 @@ import { PERMISSION_CATALOG } from '../../permission-catalog.js';
 test('adjuntos: destinos explícitos cubren todos los módulos MCP y solo permisos ERP existentes', () => {
   const registry = createCapabilityRegistry({ prisma: {} });
   const modules = new Set(ATTACHMENT_TARGETS.map(target => target.moduleKey));
-  for (const key of ['runly.inventory', ...registry.moduleKeys]) assert.ok(modules.has(key), key);
+  for (const key of ['runly.inventory', ...registry.moduleKeys.filter((key) => key !== 'runly.core')]) assert.ok(modules.has(key), key); // runly.core only runs module actions: nothing to attach files to
   assert.equal(new Set(ATTACHMENT_TARGETS.map(target => target.type)).size, ATTACHMENT_TARGETS.length);
   for (const target of ATTACHMENT_TARGETS) {
     assert.ok(PERMISSION_CATALOG[target.readPermission], target.readPermission);

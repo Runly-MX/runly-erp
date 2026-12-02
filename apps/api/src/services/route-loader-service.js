@@ -714,6 +714,25 @@ export function createRouteLoaderService({ prisma, authMiddleware, requirePermis
     return ComponentRegistry.getModuleComponents(key)
   }
 
+  // Runs a request through the module's own router (same handlers, same permission guards) for a caller that
+  // was already authenticated by another door, e.g. an approved MCP proposal. `vars` are the context keys the
+  // auth middleware would have set (companyId, tenantContext, userContext, userId). Nothing else is bypassed.
+  const invokers = new Map()
+  async function invokeModule(moduleKey, { method = 'GET', path, body, headers = {}, vars = {} }) {
+    const entry = routerMap.get(normalizeModuleKey(moduleKey))
+    if (!entry) return { status: 404, body: { error: 'Módulo no disponible.' } }
+    let wrapper = invokers.get(entry)
+    if (!wrapper) {
+      wrapper = new Hono()
+      wrapper.use('*', async (c, next) => { for (const [key, value] of Object.entries(c.env?.vars ?? {})) c.set(key, value); await next() })
+      wrapper.route('/', entry.router)
+      invokers.set(entry, wrapper)
+    }
+    const request = new Request(`http://internal${path}`, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) })
+    const response = await wrapper.fetch(request, { vars })
+    return { status: response.status, body: await response.json().catch(() => null) }
+  }
+
   function getPublicRouter(moduleKey) {
     return publicRouterMap.get(normalizeModuleKey(moduleKey))?.router ?? null
   }
@@ -722,6 +741,7 @@ export function createRouteLoaderService({ prisma, authMiddleware, requirePermis
     initialize,
     reloadModule,
     getPublicRouter,
+    invokeModule,
     unloadModule,
     syncInstalledModules,
     getLoadedModules,

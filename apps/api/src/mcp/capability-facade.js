@@ -11,9 +11,9 @@ import { createMcpActivity } from './activity.js';
 import { waitForApproval } from './approval-wait.js';
 import { createStudioAccess } from '../routes/studio/studio-access.js';
 
-export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, broadcaster, downloadFile, approvalWaitMs = 0 }) {
+export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, broadcaster, downloadFile, approvalWaitMs = 0, invokeModule = null }) {
   const inventory = createInventoryMcpCapabilities({ prisma, config, oauth });
-  const registry = createCapabilityRegistry({ prisma, supabaseAdmin });
+  const registry = createCapabilityRegistry({ prisma, supabaseAdmin, invokeModule });
   const runtime = createDomainRuntime({ prisma, config, registry });
   const imports = createFileImport({ prisma, config, supabaseAdmin, download: downloadFile });
   async function discovery(name, args, auth) {
