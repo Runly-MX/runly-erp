@@ -84,3 +84,7 @@ Cada ejecución escribe una fila de auditoría (`entityType: "ActionExecution"`,
 ## Compatibilidad
 
 `features.actions` = 1. El Developer Hub con un toolchain sin esa capacidad rechaza la definición con `TOOLCHAIN_FEATURE_MISSING` y la ruta (`entities[0].actions`).
+
+## Fase 3
+
+Los pasos `automation` y `emit` conectan una acción con flujos y eventos propios (ver Automatizaciones y Servicios y eventos). `placements: ['toolbar']` dibuja el botón en el encabezado de la lista; `openRecord` con un campo de relación abre el registro relacionado (requiere permiso de lectura). Desde código: `client.moduleActions.list(token, base)` y `client.moduleActions.run(token, base, clave, { ids, params, idempotencyKey })`. Las acciones no se exponen aún por MCP: necesitarían el mismo flujo de confirmación y el límite de 100 registros.

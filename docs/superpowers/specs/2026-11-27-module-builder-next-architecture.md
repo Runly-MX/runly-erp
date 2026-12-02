@@ -432,3 +432,23 @@ None in Prisma. New: `module.manifest.js` `requires.engineFeatures`; generated `
 ### 8.10 Recommendation for Phase 3
 
 Automation graph v2 on top of what now exists: step outputs (`{{steps.key.field}}`) fed by the structured action results and execution ids, if/else branching using the same condition language, and an `action` trigger so a button can start a multi-step flow with its parameters. Do the capability registry (what the Builder may offer per company) next, since the action designer currently lists only the module's own automations.
+
+## 9. Phase 3 delivered (2026-12-01): connected automations and shared capabilities
+
+Phases 1-2 were published as shared packages (`0.1.0-source.5391826cbeab946d8bef7da9d29c02173c35d93d`, 8 packages, workflow run 46783462580). Hub adoption of that pin is **blocked**: the registry read token available here is rejected (401); the published tarballs were verified functionally instead.
+
+**Delivered** (engine features `automationRefs`, `capabilityRegistry`, `customEvents` = 1, in `RME3_FEATURES` and manifest `requires.engineFeatures`):
+- Step results `steps.<id>.<key>` (typed, lane-scoped, validated at compile time: missing, future, other-lane references rejected; a reference missing at run time fails the step).
+- Conditional branches with the shared expression language (decimal text read as numbers when used numerically).
+- Action trigger: the button starts an automation with only declared context; services run as the person before waits; the worker re-checks permissions on resume (`PERMISSION_REVOKED`).
+- Persistence of results/identity/guard in the pending job; idempotency scoped to company + person + entity + action + key, request content fingerprinted by SHA-256 (`IDEMPOTENCY_KEY_REUSED`), concurrent retries execute once.
+- Side effects: automations start after commit; custom events go through the outbox inside the transaction.
+- Capability registry (`GET /module-builder/capability-registry`, SDK `builder.capabilityRegistry`): projection of the existing service contracts with per-company state; provider availability revalidated per call.
+- Custom events (`customEvents`, `emit` step, namespaced `<moduleKey>:<key>`).
+- Designer: action trigger, step ids, expression branches, reference errors before save, registry-driven service picker. Phase 2 leftovers closed: toolbar placement, `openRecord` for relations, SDK `moduleActions`.
+
+**Verified** with a real authenticated run on a disposable stack (35/35 checks): Builder create/validate/publish, registry states, branch taken/skipped, typed reference reaching a real service, worker killed and restarted mid-wait, permission revoked during a wait, idempotent replay/reuse/4 concurrent retries, outbox events, partial bulk, tenant isolation, reader without action, SDK, audit, Builder and generated module on desktop and emulated phone. The real run found two defects (generated runner dropped action context; numeric text compared as string) fixed in 19a4594d8.
+
+**Limitations**: actions are not exposed through MCP (needs the approval flow and the 100-record limit; no new queue was added); the three demo fixtures with purchases/inventory/projects flows were not added as separate fixtures (the E2E module covers purchases, contacts and notifications); outbox delivery is at-least-once; the execution view shows paths and skipped steps but was not redesigned; custom-event consumers across companies are not covered.
+
+**Phase 4 recommendation**: MCP exposure of actions with the existing approval flow, then the page designer.

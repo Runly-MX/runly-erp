@@ -292,3 +292,11 @@ Con `sourceModule` sabes si un evento de calendario lo creó tu módulo (por eje
 - Si tu handler falla, se reintenta con espera creciente (1, 2, 4… hasta 60 minutos) hasta 8 veces.
 - Los eventos llegan unos segundos después del cambio (los entrega el proceso de fondo de Runly).
 - Si el módulo está desactivado para una empresa, no recibe sus eventos.
+
+## Registro de capacidades y eventos propios (Fase 3)
+
+`GET /module-builder/capability-registry?moduleKey=<clave>` devuelve, por empresa, cada servicio disponible como **descriptor** (`key`, `provider`, `version`, `kind`: read / write / search, `effects`, esquemas de entrada y salida, permiso, si corre sin persona) y su estado: `available`, `provider_missing` (el módulo proveedor no está instalado o activo), `not_granted` (el módulo no tiene la autorización) o `no_permission`. El diseñador solo ofrece lo disponible; el servidor vuelve a comprobar al llamar. El SDK lo expone como `client.builder.capabilityRegistry(...)`.
+
+**Eventos propios.** `customEvents: [{ key, label, version, payload: { campo: 'text' | 'number' | 'boolean' | 'date' } }]` declara eventos que el módulo publica con el nombre `<moduleKey>:<key>`. Una acción los emite con `{ op: 'emit', event, payload: { campo: 'expresión' } }` (hasta 200 por ejecución); otros módulos los escuchan con un disparador por evento. Solo el módulo dueño puede emitir su evento.
+
+`features.customEvents` = 1, `features.capabilityRegistry` = 1, `features.automationRefs` = 1.
