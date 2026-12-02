@@ -737,6 +737,9 @@ importers:
       '@runly/core':
         specifier: workspace:*
         version: link:../core
+      '@runly/module-engine':
+        specifier: workspace:*
+        version: link:../module-engine
       '@tanstack/react-query':
         specifier: ^5.104.0
         version: 5.104.0(react@19.3.1)
