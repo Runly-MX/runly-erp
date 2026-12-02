@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.26.2",
+  "version": "2026.12.02.1",
   "modes": {
     "local": [
       ".env.local.example",
@@ -8,6 +8,7 @@
       "bootstrap-local.ps1",
       "bootstrap-local.sh",
       "docker-compose.linux.yml",
+      "docker-compose.module-isolation.yml",
       "docker-compose.yml",
       "lib/backup-config.mjs",
       "lib/devkit-installer.mjs",
@@ -58,6 +59,7 @@
       "bootstrap-local.ps1",
       "bootstrap-local.sh",
       "docker-compose.linux.yml",
+      "docker-compose.module-isolation.yml",
       "docker-compose.yml",
       "lib/backup-config.mjs",
       "lib/devkit-installer.mjs",

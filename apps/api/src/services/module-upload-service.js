@@ -3,14 +3,20 @@ import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { resolveModuleRoots } from './module-root-resolver.js';
+import { syncModuleCode, workModulesDir } from '../lib/module-code-isolation.js';
 
 const MAX_COMPRESSED_BYTES = 50 * 1024 * 1024;    // 50 MB
 const MAX_UNCOMPRESSED_BYTES = 150 * 1024 * 1024;  // 150 MB
 
-// Returns the resolved authoritative custom-modules root.
+// Where the API writes module code: the custom-modules root, or its own work tree when code installation is
+// isolated (RUNLY_MODULE_CODE_ISOLATION=installer; lib/module-code-isolation.js).
 export async function resolveModulesDir() {
-  const roots = await resolveModuleRoots();
-  return roots.customModulesDir;
+  return workModulesDir() ?? (await resolveModuleRoots()).customModulesDir;
+}
+
+// Where module code is executed from (import): always the custom-modules root. Read-only in isolated mode.
+export async function resolveActiveModulesDir() {
+  return (await resolveModuleRoots()).customModulesDir;
 }
 
 // Returns true if the resolved path stays within targetBase (prevents path traversal).
@@ -151,5 +157,7 @@ export async function purgeModuleFiles(key, modulesDir) {
   const targetBase = path.resolve(modulesDir, key);
   if (!existsSync(targetBase)) return false;
   await fs.rm(targetBase, { recursive: true, force: true });
+  // Isolated mode: the installer drops the active link once the work copy is gone.
+  await syncModuleCode(key);
   return true;
 }

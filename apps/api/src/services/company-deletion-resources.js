@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import { syncModuleCode } from '../lib/module-code-isolation.js'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Prisma } from '@prisma/client'
@@ -122,6 +123,7 @@ export function createCompanyDeletionResources({ supabaseAdmin, modulesDir = res
       if (error) throw new Error('STORAGE_DELETE_FAILED')
       await fs.rm(childPath(bundlesDir, `${key}.js`), { force: true })
       await fs.rm(childPath(await modulesDir(), key), { recursive: true, force: true })
+      await syncModuleCode(key)
       await db.runlyView.deleteMany({ where: { moduleKey: key } })
       await db.moduleMigration.deleteMany({ where: { moduleKey: key } })
       const backups = await db.moduleSchemaBackup.findMany({ where: { moduleKey: key }, select: { tables: true } })

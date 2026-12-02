@@ -61,13 +61,16 @@ async function makeWritable(dir) {
   }
 }
 
-export function createModuleArtifactService({ prisma, modulesDir, now = () => new Date() }) {
+// modulesDir: where the API writes (work tree in isolated mode). installedDir: where code executes from (the active
+// tree); verification always reads the executed bytes. Both are the same directory when isolation is off.
+export function createModuleArtifactService({ prisma, modulesDir, installedDir = modulesDir, now = () => new Date() }) {
   const storeDir = (key, hash) => path.join(modulesDir, STORE, key, hash)
   const moduleDir = (key) => path.join(modulesDir, key)
+  const executedDir = (key) => path.join(installedDir, key)
 
   // Reads the installed bytes, records them as a CANDIDATE artifact and keeps a read-only copy.
   async function createCandidate({ project, revision, actorId = null }) {
-    const dir = moduleDir(project.moduleKey)
+    const dir = executedDir(project.moduleKey)
     const { hash, files } = await manifestModuleDirectory(dir)
     const existing = await prisma.moduleBuilderArtifact.findUnique({ where: { moduleKey_contentHash: { moduleKey: project.moduleKey, contentHash: hash } } })
     if (existing) return existing
@@ -94,7 +97,7 @@ export function createModuleArtifactService({ prisma, modulesDir, now = () => ne
   // { ok, drift } of the installed code against an artifact, from bytes.
   async function verifyInstalled(artifact) {
     let actual
-    try { actual = await manifestModuleDirectory(moduleDir(artifact.moduleKey)) } catch (error) { return { ok: false, reason: error.code ?? 'PACKAGE_UNREADABLE', drift: null } }
+    try { actual = await manifestModuleDirectory(executedDir(artifact.moduleKey)) } catch (error) { return { ok: false, reason: error.code ?? 'PACKAGE_UNREADABLE', drift: null } }
     const same = actual.hash === artifact.contentHash && sameManifest(artifact.fileManifest, actual.files)
     return { ok: same, reason: same ? null : 'CODE_DIFFERS_FROM_ARTIFACT', hash: actual.hash, drift: same ? null : manifestDrift(artifact.fileManifest, actual.files) }
   }

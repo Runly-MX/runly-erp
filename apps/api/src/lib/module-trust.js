@@ -17,6 +17,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { syncModuleCode } from './module-code-isolation.js'
 
 export const MODULE_TRUST_PREFIX = 'module.trust.'
 // Only build output is excluded. node_modules stays hashed: Node resolves a
@@ -226,6 +227,9 @@ export async function trustModulePackage({ key, moduleDir, authority, actorId = 
   const kept = (previous?.state === 'trusted' ? previous.trustedHashes : []).filter((item) => item !== hash)
   const record = { v: 1, state: 'trusted', trustedHashes: [hash, ...kept].slice(0, KEEP_HASHES), authority, actorId, at: new Date(config.now()).toISOString(), reason: null }
   await writeRecord(key, record)
+  // Isolated mode: only now may the installer copy these bytes into the active tree (it re-reads them and checks
+  // the record it just got). A refusal propagates, so a publish rolls back instead of reporting success.
+  await syncModuleCode(key)
   return record
 }
 

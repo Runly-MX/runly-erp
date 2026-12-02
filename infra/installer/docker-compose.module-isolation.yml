@@ -1,0 +1,94 @@
+# Isolated module code install (opt-in, Linux hosts). Applied by setup-local/setup-external when the instance env
+# file sets RUNLY_MODULE_CODE_ISOLATION=installer. Design and verification:
+# docs/superpowers/specs/2026-12-02-module-code-install-isolation-design.md
+#
+#   ./custom-modules       ACTIVE tree: owned by uid 10002, written only by runly-module-installer,
+#                          mounted read-only into the API and the worker (kernel-enforced, even for root).
+#   ./custom-modules-work  API work tree: owned by uid 10001, read-only for the installer.
+#
+# The API keeps every write path in its work tree and asks the installer to activate a module after a code
+# authority trusted it; the installer re-hashes the bytes and activates only hashes the database records as
+# trusted, into immutable .artifacts/<key>/<hash> directories behind an atomic symlink switch.
+x-module-isolation-env: &module-isolation-env
+  RUNLY_MODULE_CODE_ISOLATION: installer
+  RUNLY_MODULES_DIR: /app/modules/custom
+  RUNLY_MODULES_WORK_DIR: /app/modules/work
+
+services:
+  # One-shot: hands each tree to its owner (no chmod, links never followed), then exits.
+  runly-module-ownership:
+    image: ${RUNLY_API_IMAGE:-${RUNLY_API_LOCAL_IMAGE:-raulbellosom/runlyerp:api-latest}}
+    profiles: ["local", "external"]
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p /app/modules/custom /app/modules/work
+        chown -R -h 10002:10002 /app/modules/custom
+        chown -R -h 10001:10001 /app/modules/work
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: none
+    volumes:
+      - ./custom-modules:/app/modules/custom
+      - ./custom-modules-work:/app/modules/work
+    restart: "no"
+
+  runly-module-installer:
+    image: ${RUNLY_API_IMAGE:-${RUNLY_API_LOCAL_IMAGE:-raulbellosom/runlyerp:api-latest}}
+    profiles: ["local", "external"]
+    user: "10002:10002"
+    working_dir: /app
+    entrypoint: ["node", "apps/api/src/module-installer.js"]
+    # The database URL lives in the instance env file; the installer reads only DIRECT_URL/DATABASE_URL from it,
+    # never imports module code and publishes no port.
+    env_file:
+      - path: ./.env.local
+        required: false
+      - path: ./.env.external
+        required: false
+    environment: *module-isolation-env
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    volumes:
+      - ./custom-modules:/app/modules/custom
+      - ./custom-modules-work:/app/modules/work:ro
+    depends_on:
+      runly-module-ownership:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  runly-api-local:
+    environment: *module-isolation-env
+    volumes:
+      - ./custom-modules:/app/modules/custom:ro
+      - ./custom-modules-work:/app/modules/work
+    depends_on:
+      runly-module-ownership:
+        condition: service_completed_successfully
+
+  runly-api-external:
+    environment: *module-isolation-env
+    volumes:
+      - ./custom-modules:/app/modules/custom:ro
+      - ./custom-modules-work:/app/modules/work
+    depends_on:
+      runly-module-ownership:
+        condition: service_completed_successfully
+
+  runly-worker-local:
+    environment:
+      RUNLY_MODULE_CODE_ISOLATION: installer
+      RUNLY_MODULES_DIR: /app/modules/custom
+    volumes:
+      - ./custom-modules:/app/modules/custom:ro
+
+  runly-worker-external:
+    environment:
+      RUNLY_MODULE_CODE_ISOLATION: installer
+      RUNLY_MODULES_DIR: /app/modules/custom
+    volumes:
+      - ./custom-modules:/app/modules/custom:ro
