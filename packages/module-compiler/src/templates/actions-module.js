@@ -53,7 +53,7 @@ export function create${pascal}Actions({ prisma, moduleContext }) {
     prisma,
     automations: ${withAutomations ? `{
       onWrite: ({ c, entity, on, record, previous }) => runRecordAutomations({ c, moduleContext, entity, on, record, previous }),
-      byKey: ({ c, key, record, executionId }) => runAutomationByKey({ c, moduleContext, key, record, executionId }),
+      byKey: ({ c, key, record, executionId, action, input, selectedCount }) => runAutomationByKey({ c, moduleContext, key, record, executionId, action, input, selectedCount }),
     }` : 'null'},
   })
 }

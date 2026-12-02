@@ -92,3 +92,9 @@ test('waits carry the guard so the continuation can recheck permissions', async 
   assert.deepEqual(jobs[0].payload.guard, { requires: ['m.e.update'], entity: 'e' })
   assert.equal(jobs[0].payload.data['steps.uno.ok'], true, 'results persist inside the saved scope')
 })
+
+test('evaluateTree reads stored decimals (text) used as numbers', () => {
+  const tree = { op: 'gt', args: [{ field: 'importe' }, { value: 1000 }] }
+  assert.equal(evaluateTree(tree, { importe: '1500.00000000' }), true)
+  assert.equal(evaluateTree(tree, { importe: '900' }), false)
+})

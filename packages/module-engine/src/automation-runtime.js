@@ -26,7 +26,19 @@ export function matches(when, data, previous = null) {
 
 // Shared-language expression over a scope; any failure counts as "does not hold" (never as a silent success).
 export function evaluateTree(tree, data) {
-  try { return evaluateExpression(tree, data ?? {}) } catch { return null }
+  try {
+    // Stored decimals reach a flow as text: a field used as a number (arithmetic, ordering, or compared with a number) is read as one.
+    const types = new Map()
+    const numeric = new Set(['gt', 'gte', 'lt', 'lte', 'add', 'sub', 'mul', 'div', 'mod', 'neg', 'abs', 'floor', 'ceil', 'round', 'min', 'max'])
+    const walk = (node) => {
+      if (!node || !Array.isArray(node.args)) return
+      const numberLiteral = node.args.some((arg) => typeof arg?.value === 'number')
+      if (numeric.has(node.op) || ((node.op === 'eq' || node.op === 'ne') && numberLiteral)) for (const arg of node.args) if (typeof arg?.field === 'string') types.set(arg.field, 'number')
+      node.args.forEach(walk)
+    }
+    walk(tree)
+    return evaluateExpression(tree, data ?? {}, types.size ? { fieldTypes: types } : {})
+  } catch { return null }
 }
 
 export function render(template, data) {
