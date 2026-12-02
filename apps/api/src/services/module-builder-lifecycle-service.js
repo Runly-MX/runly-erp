@@ -137,7 +137,8 @@ export function createModuleBuilderLifecycleService({ prisma, now = () => new Da
 
   async function diff({ companyId, projectId, from, to }) {
     const project = await requireProject({ companyId, projectId })
-    const [a, b] = [await resolveRef({ project, companyId, ref: from }), await resolveRef({ project, companyId, ref: to })]
+    // Both sides go through the same normalization so a snapshot and a draft restored from it compare as equal.
+    const [a, b] = [safeNormalize(await resolveRef({ project, companyId, ref: from })), safeNormalize(await resolveRef({ project, companyId, ref: to }))]
     const result = diffDefinitions(a, b)
     return { from, to, ...result, reversibility: classifyReversibility(result) }
   }
