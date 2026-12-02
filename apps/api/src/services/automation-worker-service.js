@@ -96,7 +96,12 @@ export function createAutomationWorker({ prisma, resolveModulesDir, moduleServic
         return "failed";
       }
     }
-    const runtime = await loadRuntime(job.moduleKey);
+    // A module whose code is quarantined or revoked must fail its parked runs explainably (and retry later), not take the worker down.
+    let runtime;
+    try { runtime = await loadRuntime(job.moduleKey); } catch (error) {
+      const final = await jobs.fail(job, error?.message ?? error);
+      return final ? "failed" : "retry";
+    }
     if (typeof runtime?.resume !== "function") {
       await jobs.fail(job, "Vuelve a publicar el módulo para que sus esperas funcionen.", { permanent: true });
       return "failed";
