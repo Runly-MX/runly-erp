@@ -23,6 +23,7 @@ function handleBuilderError(c, error, fallbackMessage) {
   return c.json({ error: 'MODULE_BUILDER_UNEXPECTED_ERROR', message: fallbackMessage }, 500)
 }
 
+import { createCapabilityRegistryService } from '../services/module-capability-registry-service.js'
 import { buildAvatarUrlMapByFileIds } from '../lib/avatar-url-map.js'
 export function createBuilderRouter({ prisma, requirePermission, requireAnyPermission = null, supabaseAdmin = null, bundlerSvc = null, routeLoader = null, cacheDel = () => {} }) {
   const app = new Hono()
@@ -64,6 +65,13 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
     let urls = new Map()
     if (supabaseAdmin) urls = await buildAvatarUrlMapByFileIds(rows.map((row) => row.user.avatarFileId).filter(Boolean), 'thumb', { prisma, supabaseAdmin }).catch(() => new Map())
     return c.json({ data: rows.map((row) => ({ id: row.user.id, name: row.user.displayName || row.user.email, email: row.user.email, avatarUrl: urls.get(row.user.avatarFileId) ?? null })) })
+  })
+
+  // What the company's modules offer each other, with its state for this company and caller (the designer only offers 'available').
+  const capabilityRegistry = createCapabilityRegistryService({ prisma })
+  app.get('/module-builder/capability-registry', requirePermission('core.modules.builder'), async (c) => {
+    const data = await capabilityRegistry.list({ companyId: c.get('companyId'), moduleKey: c.req.query('moduleKey') || null, tenant: c.get('tenantContext') })
+    return c.json({ data })
   })
 
   app.get('/module-builder/capabilities', requirePermission('core.modules.builder'), (c) => {

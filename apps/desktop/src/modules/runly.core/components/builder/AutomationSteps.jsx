@@ -3,6 +3,7 @@
 // 2026-10-24-automation-studio-v2-design.md and ...-stage-b-time-design.md).
 // Steps after a wait, and every step of a schedule, only offer services that
 // run without a person.
+import { createContext, useContext } from "react";
 import { Button, SelectField, SwitchField, TextField } from "@runly/ui";
 import { ArrowDown, ArrowUp, Clock, GitBranch, Globe, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { MAX_BRANCHES, MAX_DELAYS, MAX_STEPS, SERVICE_CONTRACTS, automationServices, branchLanes, isApprovalStep, isBranchStep, isDelayStep, isHttpStep, isLoopStep, isPauseStep, laneOwner } from "@runly/module-compiler/browser";
@@ -19,6 +20,16 @@ const OWNER_LABELS = {
   "runly.inventory": "Inventario", "runly.projects": "Proyectos", "runly.ledger": "Libro de cuentas", "runly.fleet": "Flota", "runly.pfm": "Finanzas personales",
   "runly.purchases": "Compras", "runly.hr": "Recursos Humanos", "runly.documents": "Documentos", "runly.identity": "Personas", "runly.chat": "Chat", "runly.calls": "Llamadas",
 };
+// Capability registry of the company (key -> { state, reason }), provided by the Automatizaciones tab. Unknown keys stay offered: the server decides.
+export const CapabilityRegistryContext = createContext(null);
+export function useServiceOptions() {
+  const registry = useContext(CapabilityRegistryContext);
+  return (services) => services.map((service) => {
+    const entry = registry?.get(service.key);
+    const blocked = entry && entry.state !== "available";
+    return { value: service.key, label: blocked ? `${serviceLabel(service.key, service.label)} (no disponible)` : serviceLabel(service.key, service.label), group: service.read ? "Consultar un registro" : "Crear o cambiar algo", disabled: Boolean(blocked), description: blocked ? entry.reason : undefined };
+  });
+}
 export const ownerLabel = (serviceKey) => OWNER_LABELS[serviceKey.split(":")[0]] ?? serviceKey.split(":")[0];
 export const serviceLabel = (key, label) => `${OWNER_LABELS[key.split(":")[0]] ?? key.split(":")[0]} · ${label}`;
 
@@ -92,13 +103,14 @@ export function StepEditor({ step, steps, index, triggerType, recordLink = null,
   if (isLoopStep(step)) {
     return <LoopStepEditor step={step} triggerType={argsTrigger} afterDelay={afterDelay} recordLink={recordLink} fieldOptions={available} readOnly={readOnly} serviceLabel={serviceLabel} onChange={onChange} />;
   }
+  const optionsFor = useServiceOptions();
   const services = automationServices({ trigger: triggerType, afterDelay });
   const outputs = outputsOf(step, index);
   return (
     <div className="space-y-4">
       {withServiceSelect && (
         <InspectorSection title="Acción" description="Qué hace este bloque en otro módulo.">
-          <SelectField label={label} options={services.map((service) => ({ value: service.key, label: serviceLabel(service.key, service.label), group: service.read ? "Consultar un registro" : "Crear o cambiar algo" }))}
+          <SelectField label={label} options={optionsFor(services)}
             value={step.service ?? ""} disabled={readOnly} placeholder="Elige una acción"
             onValueChange={(service) => onChange({ service, args: {} })} />
         </InspectorSection>
@@ -124,6 +136,7 @@ export function StepEditor({ step, steps, index, triggerType, recordLink = null,
 }
 
 export function AutomationSteps({ steps, triggerType, onError, fieldOptions, readOnly, onSteps, onOnError }) {
+  const optionsFor = useServiceOptions();
   const delays = steps.filter(isDelayStep).length;
   const setStep = (index, step) => onSteps(steps.map((item, i) => (i === index ? step : item)));
   const move = (index, delta) => {
@@ -173,7 +186,7 @@ export function AutomationSteps({ steps, triggerType, onError, fieldOptions, rea
                   : http ? <StepTitle icon={Globe}>Llamar a una URL</StepTitle>
                   : (
                   <SelectField label={hasMany ? `Paso ${index + 1}` : "Acción"}
-                    options={services.map((service) => ({ value: service.key, label: serviceLabel(service.key, service.label), group: service.read ? "Consultar un registro" : "Crear o cambiar algo" }))}
+                    options={optionsFor(services)}
                     value={step.service ?? ""} disabled={readOnly} placeholder="Elige una acción"
                     onValueChange={(service) => setStep(index, { service, args: {} })} />
                 )}

@@ -17,6 +17,7 @@
 // to api/events.js handlers by the domain-event dispatcher (the company comes
 // from the event row, never from module code). Only contracts with
 // `system: true` run there; the admin grant is the only authorization.
+import { createCapabilityRegistryService } from '../module-capability-registry-service.js'
 import { validateServiceArgs, IDEMPOTENCY_ARG } from '@runly/module-engine/contracts'
 import { tenantActiveContext } from '../../lib/active-context.js'
 import { ModuleServiceError, SERVICE_KEYS, createServiceCatalog, splitServiceKey } from './service-catalog.js'
@@ -55,6 +56,7 @@ function invalidArgs(label, fields) {
 
 export function createModuleServices({ prisma, filesService = null, broadcaster = null, documentsHub = null }) {
   let catalog = null
+  const capabilities = createCapabilityRegistryService({ prisma })
   const services = () => (catalog ??= createServiceCatalog({ prisma, filesService, broadcaster, documentsHub }))
 
   async function grantedKeys(moduleKey, companyId) {
@@ -87,6 +89,8 @@ export function createModuleServices({ prisma, filesService = null, broadcaster 
     const service = services()[serviceKey]
     if (!service) throw new ModuleServiceError(`Servicio desconocido: ${serviceKey}.`, 404, 'unknown_service')
     if (!ctx.companyId) throw new ModuleServiceError('No hay una empresa activa.', 400, 'company_required')
+    // The provider must still be installed and enabled for this company at the moment of the call (flows can outlive an uninstall).
+    if (!(await capabilities.providerAvailable(serviceKey, ctx.companyId))) throw new ModuleServiceError(`El módulo que ofrece "${service.label}" no está disponible en esta empresa.`, 409, 'provider_unavailable')
     if (ctx.system && !service.system) {
       throw new ModuleServiceError(`"${service.label}" necesita un usuario: no se puede usar desde eventos.`, 403, 'system_not_supported')
     }

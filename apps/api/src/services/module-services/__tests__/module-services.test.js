@@ -15,6 +15,9 @@ function prismaWithGrants(grants) {
     calls,
     moduleServiceGrant: { findMany: async ({ where }) => { calls.push(where); return grants.map((serviceKey) => ({ serviceKey })) } },
     auditLog: { create: async () => ({}) },
+    // Every provider module installed and enabled unless a test says otherwise.
+    runlyModule: { findMany: async () => [...new Set(Object.keys(SERVICE_CONTRACTS).map((key) => key.split(':')[0]))].map((key) => ({ id: key, key })) },
+    companyModule: { findMany: async () => [] },
   }
 }
 
@@ -118,4 +121,12 @@ test('module() exposes the services of one module as methods', () => {
   assert.equal(typeof inventory.items.read, 'function')
   assert.equal(typeof inventory.items.search, 'function')
   assert.equal(typeof api.module('runly.projects').tasks.create, 'function')
+})
+
+test('a call fails when the provider module is no longer installed or was disabled for the company', async () => {
+  const prisma = prismaWithGrants(['runly.contacts:contacts.create'])
+  prisma.runlyModule.findMany = async () => [{ id: 'm-contacts', key: 'runly.contacts' }]
+  prisma.companyModule.findMany = async () => [{ moduleId: 'm-contacts' }]
+  const api = createModuleServices({ prisma }).forRequest(ctx({ isAdmin: true }), 'custom.crm')
+  await assert.rejects(api.call('runly.contacts:contacts.create', { name: 'Ana' }), (error) => error.status === 409 && error.code === 'provider_unavailable')
 })

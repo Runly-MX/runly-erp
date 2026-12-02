@@ -8,10 +8,13 @@ import { useMemo, useState } from "react";
 import { Button, ConfirmDialog, EmptyState } from "@runly/ui";
 import { Globe, Plus, Zap } from "lucide-react";
 import { MAX_AUTOMATIONS, SERVICE_CONTRACTS, automationEvents, stepsOf } from "@runly/module-compiler/browser";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "../../../../auth/AuthProvider";
+import { runly } from "../../../../lib/runly";
 import { AutomationCard } from "./AutomationCard";
 import { AutomationConnectionsDialog } from "./AutomationConnectionsDialog";
 import { AutomationRunsPanel } from "./AutomationRunsPanel";
-import { serviceLabel } from "./AutomationSteps";
+import { CapabilityRegistryContext, serviceLabel } from "./AutomationSteps";
 
 const keyOf = (item) => item.key ?? item.name;
 
@@ -34,6 +37,10 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
   const automations = definition.automations ?? [];
   const entities = definition.entities ?? [];
   const events = useMemo(() => automationEvents(), []);
+  // What the company's modules really offer (installed, authorized, permitted); the designer disables the rest and the server re-checks every call.
+  const { session } = useAuth();
+  const registryQuery = useQuery({ queryKey: ["capability-registry", definition.key, session?.access_token ? "t" : "x"], enabled: Boolean(session?.access_token), staleTime: 60_000, queryFn: () => runly.builder.capabilityRegistry(session.access_token, definition.key) });
+  const registry = useMemo(() => new Map((registryQuery.data?.data ?? []).map((entry) => [entry.key, entry])), [registryQuery.data]);
   const [removeIndex, setRemoveIndex] = useState(null);
   const [hostsOpen, setHostsOpen] = useState(false);
   const used = [...new Set(automations.flatMap((automation) => stepsOf(automation).map((step) => step.service)).filter(Boolean))];
@@ -56,6 +63,7 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
   }]);
 
   return (
+    <CapabilityRegistryContext.Provider value={registry}>
     <div className="space-y-4 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl text-sm text-[hsl(var(--muted-foreground))]">
@@ -108,5 +116,6 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
         onConfirm={() => { setAutomations((list) => list.filter((_, i) => i !== removeIndex)); setRemoveIndex(null); }}
       />
     </div>
+    </CapabilityRegistryContext.Provider>
   );
 }

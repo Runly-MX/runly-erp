@@ -6,6 +6,9 @@ export function createBuilderDomain({ request, requestBlob, withAuthHeaders }) {
 
   return {
     // System entities (Flotilla, Inventario...) a relation field can target.
+    // What the company's modules offer each other and its state for this company and module.
+    capabilityRegistry: (token, moduleKey) =>
+      request(`/module-builder/capability-registry${moduleKey ? `?moduleKey=${encodeURIComponent(moduleKey)}` : ''}`, { headers: withAuthHeaders(token) }),
     listRelationTargets: (token) =>
       request('/relation-targets', { headers: withAuthHeaders(token) }),
 

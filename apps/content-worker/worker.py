@@ -175,6 +175,11 @@ def page_result(unit, reference, text, source="digital", words=None, confidence=
                        **({"analysis": analysis} if analysis else {})}}
 
 
+class Word(dict):
+    """A recognized word; `line` (Tesseract block/paragraph/line) is an attribute, not a serialized key."""
+    line = None
+
+
 def tesseract(image, directory, languages, psm, timeout, quality):
     image_path = Path(directory) / "prepared.png"
     image.save(image_path)
@@ -188,9 +193,10 @@ def tesseract(image, directory, languages, psm, timeout, quality):
         confidence = float(row.get("conf", -1))
         if not text or confidence < 0:
             continue
-        words.append({"text": text[:500], "x": int(row["left"]), "y": int(row["top"]),
-                      "width": int(row["width"]), "height": int(row["height"]), "confidence": min(100, confidence)})
         key = (row.get("block_num"), row.get("par_num"), row.get("line_num"))
+        words.append(Word({"text": text[:500], "x": int(row["left"]), "y": int(row["top"]),
+                           "width": int(row["width"]), "height": int(row["height"]), "confidence": min(100, confidence)}))
+        words[-1].line = key
         lines.setdefault(key, []).append(text)
         if len(words) > 20000:
             raise ProcessingError("LIMIT")
@@ -395,9 +401,15 @@ def find_labels(gray, limit=4):
 
 
 def read_labels(gray, directory, languages, policy, best, details=None):
-    """Re-read each label at up to 4x with the two layouts that suit label blocks (6 uniform block, 3 auto) and merge:
-    words inside a label are replaced by the magnified reading; the extra text is appended so every reading stays searchable."""
-    words, extra = list(best[1]), []
+    """Re-read each label at up to 4x with the two layouts that suit label blocks (6 uniform block, 3 auto). Inside a label the
+    result is the union of readings, never a loss: the best magnified reading wins where words overlap, the other magnified reading
+    and the global reading only contribute words nothing else covers. Label words are put back into top-to-bottom, left-to-right
+    lines at the label's position in the reading order, and the page text is rebuilt from the merged words (no duplicated text)."""
+    center = lambda w: (w["x"] + w["width"] / 2, w["y"] + w["height"] / 2)
+    covers = lambda box, w: box["x"] <= center(w)[0] <= box["x"] + box["width"] and box["y"] <= center(w)[1] <= box["y"] + box["height"]
+    overlaps = lambda a, b: covers(a, b) or covers(b, a)
+    inside = lambda w, box: box[0] <= center(w)[0] <= box[2] and box[1] <= center(w)[1] <= box[3]
+    regions = []  # (box, label words in page coordinates)
     for left, top, right, bottom in find_labels(gray):
         crop = gray.crop((left, top, right, bottom))
         zoom = max(1.0, min(4.0, 2400 / max(crop.size), math.sqrt(policy["maxPixels"] / (crop.width * crop.height))))
@@ -405,13 +417,52 @@ def read_labels(gray, directory, languages, policy, best, details=None):
         readings = [tesseract(crop, directory, languages, psm, min(45, policy["timeoutSeconds"]), policy["quality"]) for psm in (6, 3)]
         if details is not None:
             details["secondPasses"] += len(readings)
-        extra += [reading[0] for reading in readings if reading[0].strip()]
-        top_reading = max(readings, key=recognition_score)
-        words = [w for w in words if not (left <= w["x"] + w["width"] / 2 <= right and top <= w["y"] + w["height"] / 2 <= bottom)]
-        words += [{**w, "x": w["x"] / zoom + left, "y": w["y"] / zoom + top, "width": w["width"] / zoom, "height": w["height"] / zoom} for w in top_reading[1]]
-    if not extra:
+        readings.sort(key=recognition_score, reverse=True)
+        mapped = []
+        for reading in readings:
+            for w in reading[1]:
+                moved = Word({**w, "x": w["x"] / zoom + left, "y": w["y"] / zoom + top, "width": w["width"] / zoom, "height": w["height"] / zoom})
+                if not any(overlaps(moved, kept) for kept in mapped):
+                    mapped.append(moved)
+        regions.append(((left, top, right, bottom), mapped))
+    if not any(mapped for _, mapped in regions):
         return best
-    return "\n".join([best[0], *extra]), words, best[2]
+    merged, placed = [], set()
+    for word in best[1]:
+        owner = next((i for i, (box, _) in enumerate(regions) if inside(word, box)), None)
+        if owner is None:
+            merged.append(word)
+        elif owner not in placed:
+            placed.add(owner)
+            merged.append(owner)  # placeholder: the whole label goes here
+    for i in range(len(regions)):
+        if i not in placed:
+            merged.append(i)
+    result = []
+    for item in merged:
+        if not isinstance(item, int):
+            result.append(item)
+            continue
+        box, label_words = regions[item]
+        group = label_words + [w for w in best[1] if inside(w, box) and not any(overlaps(w, kept) for kept in label_words)]
+        group.sort(key=lambda w: center(w)[1])
+        rows = []
+        for w in group:  # a word joins the current line when its centre falls within 60% of that line's median height
+            if rows and abs(center(w)[1] - rows[-1][0]) < 0.6 * sorted(x["height"] for x in rows[-1][1])[len(rows[-1][1]) // 2]:
+                rows[-1][1].append(w)
+            else:
+                rows.append([center(w)[1], [w]])
+        for number, (_, row) in enumerate(rows):
+            for w in sorted(row, key=lambda word: word["x"]):
+                w.line = ("label", item, number)
+                result.append(w)
+    lines = []
+    for word in result:
+        if lines and lines[-1][0] == word.line:
+            lines[-1][1].append(word["text"])
+        else:
+            lines.append((word.line, [word["text"]]))
+    return "\n".join(" ".join(texts) for _, texts in lines), result, best[2]
 
 
 def rectify(gray, quad, policy):

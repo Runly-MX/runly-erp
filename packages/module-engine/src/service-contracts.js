@@ -328,3 +328,36 @@ export function validateServiceArgs(serviceKey, args) {
   }
   return { ok: Object.keys(errors).length === 0, value, errors }
 }
+
+// ---- Capability registry ----------------------------------------------------------------
+// The service contracts above ARE the catalog of capabilities modules consume; this projects each one
+// into the descriptor the Builder, MCP and compiler share. Version 1: the contract as published.
+export const CAPABILITY_VERSION = 1
+const NOTIFYING = /^(runly\.notifications:|runly\.chat:)/
+const GENERATING = /(documents\.generate|report\.generate|files\.save|minutes\.generate|transcripts\.request)$/
+
+// What happens beyond the data: reads change nothing; writes change records of the provider;
+// notifying services send something to people (not reversible); generating services create files.
+export function capabilityEffects(key, contract) {
+  if (!contract.mutates) return ['reads']
+  return [...new Set(['writes', ...(NOTIFYING.test(key) ? ['notifies'] : []), ...(GENERATING.test(key) ? ['creates-files'] : [])])]
+}
+
+export function capabilityDescriptor(key) {
+  const contract = Object.hasOwn(SERVICE_CONTRACTS, key) ? SERVICE_CONTRACTS[key] : null
+  if (!contract) return null
+  const [provider, operation] = key.split(':')
+  return {
+    key, provider, operation, version: CAPABILITY_VERSION, label: contract.label,
+    kind: contract.mutates ? 'write' : contract.itemReturns ? 'search' : 'read',
+    effects: capabilityEffects(key, contract),
+    input: Object.fromEntries(Object.entries(contract.args ?? {}).map(([name, spec]) => [name, { ...spec }])),
+    output: [...(contract.returns ?? [])], itemOutput: contract.itemReturns ? [...contract.itemReturns] : undefined,
+    // Result values are not typed per field in contract v1: consumers treat them as 'any'.
+    outputTypes: 'any',
+    permission: contract.permission ?? null,
+    runsWithoutPerson: Boolean(contract.system), idempotent: Boolean(contract.mutates), scope: contract.scope ?? 'company',
+    requires: { module: provider },
+  }
+}
+export const listCapabilityDescriptors = () => SERVICE_KEYS.map(capabilityDescriptor)
