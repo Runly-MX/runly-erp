@@ -1,0 +1,590 @@
+{
+  "scope": "offline-only",
+  "workerSha256": "57429b802025faf40a029f94be7c0381a8b56170375854fc7e2a1dcdea83de08",
+  "commonTerm": "ALCANCEFORMATOS",
+  "fixtureBytes": 344127,
+  "rows": [
+    {
+      "kind": "JPEG",
+      "mime": "image/jpeg",
+      "bytes": 31300,
+      "sha256": "cd69d5c0127cb06ffa472444a0972cf0c1986eaeb07fb70cef9f55587aacbfcb",
+      "ok": true,
+      "seconds": 0.649,
+      "sources": [
+        "ocr"
+      ],
+      "references": [
+        "Imagen 1"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Imagen 1",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie JPEGCERT222\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 1500,
+            "height": 500,
+            "coordinateSpace": "exif-oriented-image"
+          }
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "PNG",
+      "mime": "image/png",
+      "bytes": 22474,
+      "sha256": "9617302766bab3da86960c49555d941171899e7a7cba3bb5b0761323cd537f9b",
+      "ok": true,
+      "seconds": 0.5233,
+      "sources": [
+        "ocr"
+      ],
+      "references": [
+        "Imagen 1"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Imagen 1",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie PNGCERT333\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 1500,
+            "height": 500,
+            "coordinateSpace": "exif-oriented-image"
+          }
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "WebP",
+      "mime": "image/webp",
+      "bytes": 12160,
+      "sha256": "4d760981303a71d4b99dccdcfcce2831af4ae81bb8629adf6e531e98e7c8c347",
+      "ok": true,
+      "seconds": 0.4796,
+      "sources": [
+        "ocr"
+      ],
+      "references": [
+        "Imagen 1"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Imagen 1",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie WEBPCERT444\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 1500,
+            "height": 500,
+            "coordinateSpace": "exif-oriented-image"
+          }
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "TIFF",
+      "mime": "image/tiff",
+      "bytes": 38448,
+      "sha256": "1620afc280ac3540c9caa694dcd7c45f23f15d9ea044a3e7f4e90f0e8f3bc3c6",
+      "ok": true,
+      "seconds": 0.9868,
+      "sources": [
+        "ocr",
+        "ocr"
+      ],
+      "references": [
+        "Imagen 1",
+        "Imagen 2"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Imagen 1",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie TIFFFIRST555\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 1500,
+            "height": 500,
+            "coordinateSpace": "exif-oriented-image"
+          }
+        },
+        {
+          "unit": 2,
+          "reference": "Imagen 2",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie TIFFSECOND666\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 1500,
+            "height": 500,
+            "coordinateSpace": "exif-oriented-image"
+          }
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "PDF digital",
+      "mime": "application/pdf",
+      "bytes": 871,
+      "sha256": "795a6d9ef445b8d9031dcc65220ac3e726ff998f4c953e7433dafebaac76e288",
+      "ok": true,
+      "seconds": 0.0439,
+      "sources": [
+        "digital",
+        "digital"
+      ],
+      "references": [
+        "Página 1",
+        "Página 2"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Página 1",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS PDFDIGITAL222",
+          "words": 0,
+          "canvas": null
+        },
+        {
+          "unit": 2,
+          "reference": "Página 2",
+          "source": "digital",
+          "text": "PDFSECOND333",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "PDF escaneado",
+      "mime": "application/pdf",
+      "bytes": 72443,
+      "sha256": "9d825cb90db7209fa76aa7f8d6a9372ae2d169efb06ce2fc7ac452eb714556b9",
+      "ok": true,
+      "seconds": 4.0095,
+      "sources": [
+        "ocr",
+        "ocr"
+      ],
+      "references": [
+        "Página 1",
+        "Página 2"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Página 1",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie PDFSCAN444\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 2625,
+            "height": 3500,
+            "coordinateSpace": "pdf-raster"
+          }
+        },
+        {
+          "unit": 2,
+          "reference": "Página 2",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie PDFSCAN555\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 2625,
+            "height": 3500,
+            "coordinateSpace": "pdf-raster"
+          }
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "PDF híbrido",
+      "mime": "application/pdf",
+      "bytes": 73671,
+      "sha256": "22b531f6ad58aa2d2d349eb3e833156d18d3594a6121ea2856fd44a827e6f9f0",
+      "ok": true,
+      "seconds": 1.9739,
+      "sources": [
+        "digital",
+        "ocr",
+        "digital"
+      ],
+      "references": [
+        "Página 1",
+        "Página 2",
+        "Página 3"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Página 1",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS PDFHYBRID666",
+          "words": 0,
+          "canvas": null
+        },
+        {
+          "unit": 2,
+          "reference": "Página 2",
+          "source": "ocr",
+          "text": "ALCANCEFORMATOS\nSerie PDFHYBRID777\nDocumento sintetico",
+          "words": 5,
+          "canvas": {
+            "width": 2625,
+            "height": 3500,
+            "coordinateSpace": "pdf-raster"
+          }
+        },
+        {
+          "unit": 3,
+          "reference": "Página 3",
+          "source": "digital",
+          "text": "PDFMIXED888",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [
+        "PDFPIXELS999"
+      ],
+      "partial": false
+    },
+    {
+      "kind": "DOCX",
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "bytes": 21412,
+      "sha256": "b603af25678f1935b8856b513fe87ffa97c6872492800133b6593b55542298f9",
+      "ok": true,
+      "seconds": 0.0056,
+      "sources": [
+        "digital",
+        "digital",
+        "digital"
+      ],
+      "references": [
+        "Documento",
+        "Encabezado",
+        "Pie de página"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Documento",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS WORDPAR222\nWORDSECOND333\n\nWORDTABLE444 | TABLERIGHT555",
+          "words": 0,
+          "canvas": null
+        },
+        {
+          "unit": 2,
+          "reference": "Encabezado",
+          "source": "digital",
+          "text": "WORDHEADER666",
+          "words": 0,
+          "canvas": null
+        },
+        {
+          "unit": 3,
+          "reference": "Pie de página",
+          "source": "digital",
+          "text": "WORDFOOTER777",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [
+        "WORDPIXELS888"
+      ],
+      "partial": false
+    },
+    {
+      "kind": "XLSX",
+      "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "bytes": 20611,
+      "sha256": "dc63d6547419135e10bc01552fb466bdb9c1221d45cd698423922f1f1114ff85",
+      "ok": true,
+      "seconds": 0.0007,
+      "sources": [
+        "digital",
+        "digital"
+      ],
+      "references": [
+        "Equipos",
+        "Almacen"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Equipos",
+          "source": "digital",
+          "text": "B2: ALCANCEFORMATOS EXCELSHARED222\nC2: 1250.5\nD2: VERDADERO\nE2: 623",
+          "words": 0,
+          "canvas": null
+        },
+        {
+          "unit": 2,
+          "reference": "Almacen",
+          "source": "digital",
+          "text": "A3: EXCELSECOND333",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [
+        "EXCELPIXELS888",
+        "NOTCALCULATED999",
+        "#DIV/0!"
+      ],
+      "partial": false
+    },
+    {
+      "kind": "PPTX",
+      "mime": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "bytes": 20147,
+      "sha256": "67e5cde382790c91751d039b3fe25b2b4eabc391253493c75180c251901d42e6",
+      "ok": true,
+      "seconds": 0.0005,
+      "sources": [
+        "digital",
+        "digital"
+      ],
+      "references": [
+        "Diapositiva 1",
+        "Diapositiva 2"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Diapositiva 1",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS SLIDEFIRST222",
+          "words": 0,
+          "canvas": null
+        },
+        {
+          "unit": 2,
+          "reference": "Diapositiva 2",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS SLIDESECOND333",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [
+        "SLIDEPIXELS888"
+      ],
+      "partial": false
+    },
+    {
+      "kind": "TXT",
+      "mime": "text/plain",
+      "bytes": 26,
+      "sha256": "f4e39229fa42dfeebdd1bdfee6a57487e04fffa1ccd005f6192f08ecdd98e520",
+      "ok": true,
+      "seconds": 0.0017,
+      "sources": [
+        "digital"
+      ],
+      "references": [
+        "Documento"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Documento",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS\nTXTCERT222",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "CSV",
+      "mime": "text/csv",
+      "bytes": 42,
+      "sha256": "60f687332f5face371db2a0ee15c1bf22e5fd5c1b464b66360019b5a894c42e5",
+      "ok": true,
+      "seconds": 0.0001,
+      "sources": [
+        "digital"
+      ],
+      "references": [
+        "Documento"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Documento",
+          "source": "digital",
+          "text": "etiqueta,serie\nALCANCEFORMATOS,CSVCERT333\n",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "Markdown",
+      "mime": "text/markdown",
+      "bytes": 32,
+      "sha256": "023109ec18d77ceea6a798a1a063480f31fae7b340d466814c57c929eeffddfc",
+      "ok": true,
+      "seconds": 0,
+      "sources": [
+        "digital"
+      ],
+      "references": [
+        "Documento"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Documento",
+          "source": "digital",
+          "text": "# ALCANCEFORMATOS\n**MDCERT444**\n",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "JSON",
+      "mime": "application/json",
+      "bytes": 53,
+      "sha256": "2749ba6d75d885de399d88325f9c03e4440c180dfbfefc22cf9888e2f6fbe202",
+      "ok": true,
+      "seconds": 0,
+      "sources": [
+        "digital"
+      ],
+      "references": [
+        "Documento"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Documento",
+          "source": "digital",
+          "text": "{\"scope\": \"ALCANCEFORMATOS\", \"serial\": \"JSONCERT555\"}",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "XML",
+      "mime": "application/xml",
+      "bytes": 78,
+      "sha256": "0c020d4b7c803045f5a6e29f5d5aec1d0c31c7e0ca611ce117c9463baf3d3907",
+      "ok": true,
+      "seconds": 0.0001,
+      "sources": [
+        "digital"
+      ],
+      "references": [
+        "Documento"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Documento",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS XMLCERT666",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [],
+      "partial": false
+    },
+    {
+      "kind": "SVG",
+      "mime": "image/svg+xml",
+      "bytes": 30359,
+      "sha256": "d2e0b38960705b0aeb10eccb0c9e89cc5e3733c92c438dcff83166f84127af09",
+      "ok": true,
+      "seconds": 0.0004,
+      "sources": [
+        "digital"
+      ],
+      "references": [
+        "Documento"
+      ],
+      "units": [
+        {
+          "unit": 1,
+          "reference": "Documento",
+          "source": "digital",
+          "text": "ALCANCEFORMATOS SVGCERT777",
+          "words": 0,
+          "canvas": null
+        }
+      ],
+      "missing": [],
+      "unexpected": [],
+      "confirmed_absent": [
+        "SVGPIXELS888"
+      ],
+      "partial": false
+    }
+  ]
+}
