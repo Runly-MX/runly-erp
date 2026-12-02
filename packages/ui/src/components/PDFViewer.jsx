@@ -207,7 +207,10 @@ function CustomPdfViewer({ url, renderOverlay, requestedPage }) {
                 loading={null}
                 className="shadow-lg"
               />
-              {renderOverlay?.({ pageNumber, rotation: normalizedRotation })}
+              {/* react-pdf's native text layer has z-index 2; selectable overlays must sit above it. */}
+              {renderOverlay && <div className="pointer-events-none absolute inset-0 z-[3]">
+                {renderOverlay({ pageNumber, rotation: normalizedRotation })}
+              </div>}
             </div>
           )}
         </Document>

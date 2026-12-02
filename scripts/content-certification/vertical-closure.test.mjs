@@ -15,6 +15,10 @@ test('joint acceptance needs all five distinct originals and known terms', () =>
   assert.throws(() => validatePhotos(unknown, process.cwd()));
   const wrong = manifest(); wrong.photos[0].mimeType = 'application/octet-stream';
   assert.throws(() => validatePhotos(wrong, process.cwd()));
+  const known = manifest(); known.photos[0].serial = 'SYNTHETIC 222';
+  assert.equal(validatePhotos(known, process.cwd())[0].serial, 'SYNTHETIC 222');
+  known.photos[0].serial = '';
+  assert.throws(() => validatePhotos(known, process.cwd()));
 });
 
 test('integration fails before any I/O without the existing lab contract', async () => {

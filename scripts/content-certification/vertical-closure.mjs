@@ -7,6 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { docker, labEnv, run, sleep } from './lab.mjs';
 import { verifyLabFidelity } from './lab-fidelity.mjs';
+import { getOfficeFormat } from '../../packages/core/src/office-formats.js';
 
 export const PLAN = {
   mode: 'prepared-not-executed',
@@ -23,7 +24,8 @@ export function validatePhotos(value, base) {
     assert.match(p.mimeType ?? '', /^image\/(jpeg|png|webp|tiff)$/);
     assert.ok(Array.isArray(p.terms) && p.terms.length && p.terms.length <= 20);
     assert.ok(p.terms.every(t => typeof t === 'string' && t.trim().length >= 3 && t.length <= 100));
-    return { path: path.resolve(base, p.path), mime: p.mimeType, terms: p.terms, kind: `real-photo-${i + 1}`, sources: ['ocr'] };
+    if (p.serial != null) assert.ok(typeof p.serial === 'string' && p.serial.trim().length >= 5 && p.serial.length <= 100);
+    return { path: path.resolve(base, p.path), mime: p.mimeType, terms: p.terms, serial: p.serial, kind: `real-photo-${i + 1}`, sources: ['ocr'] };
   });
   assert.equal(new Set(photos.map(p => p.path)).size, 5, 'Photos must be distinct originals');
   return photos;
@@ -92,7 +94,7 @@ export async function execute(env = process.env) {
   const fixtures = JSON.parse((await run('docker', fixtureArgs, { maxBuffer: 8 * 1024 ** 2, timeout: 30000 })).stdout).map(f => ({ ...f, data: Buffer.from(f.data, 'base64') }));
   const cases = [...fixtures, ...photos];
   const tag = `closure-${Date.now()}`;
-  const uploaded = [], checks = [];
+  const uploaded = [], checks = [], serialMatches = [];
   const outDir = path.resolve('.artifacts/content-intelligence/format-closure');
   await mkdir(outDir, { recursive: true });
   let browser, historyStarted = false, failure;
@@ -114,14 +116,24 @@ export async function execute(env = process.env) {
     }
     const toDate = new Date().toISOString();
     // The continuous "new" scanner may already exist: disable automatic intake so only the bounded historical scan claims these inputs.
-    await setPolicy({ profile: 'SMART', paused: false, searchEnabled: true, historical: true, automaticProcessing: false, autoOcr: true, imageOcr: true, pdfOcr: true, digitalExtraction: true, allowedMimeTypes: [], schedule: { timeZone: 'America/Mexico_City', windows: [] }, quality: 'balanced', languages: ['spa', 'eng'], concurrency: 1, maxPending: 30, dailyProcessingSeconds: 3600 });
+    await setPolicy({ profile: 'SMART', paused: true, searchEnabled: true, historical: true, automaticProcessing: false, autoOcr: true, imageOcr: true, pdfOcr: true, digitalExtraction: true, allowedMimeTypes: [], schedule: { timeZone: 'America/Mexico_City', windows: [] }, quality: 'balanced', languages: ['spa', 'eng'], concurrency: 1, maxPending: 4, dailyProcessingSeconds: 3600 });
     await request('/content/admin/backfill', json({ action: 'start', filters: { mode: 'never', fromDate, toDate } }));
     historyStarted = true;
+    await request('/content/admin/backfill', json({ action: 'pause' }));
+    const paused = (await request('/content/admin/company')).data.backfill.find(b => b.kind === 'historical');
+    await sleep(2500);
+    const held = (await request('/content/admin/company')).data.backfill.find(b => b.kind === 'historical');
+    assert.equal(held.state, 'paused');
+    assert.equal(held.discovered, paused.discovered);
+    await request('/content/admin/backfill', json({ action: 'resume' }));
+    await setPolicy({ profile: 'SMART', paused: false, historical: true, automaticProcessing: false, autoOcr: true, imageOcr: true, pdfOcr: true, digitalExtraction: true, allowedMimeTypes: [], quality: 'balanced', languages: ['spa', 'eng'], concurrency: 1, maxPending: 4, dailyProcessingSeconds: 3600 });
+    checks.push({ administrativePauseResume: true, historicalPauseResume: true });
     const deadline = Date.now() + 600000;
     for (const item of uploaded) {
       let result;
       do {
         result = (await request(`/content/files/${item.id}`)).data;
+        assert.ok(Number(await sql("SELECT count(*) FROM runly_content.job WHERE state IN ('pending','processing')")) <= 4, 'Historical queue exceeded configured bound');
         if (['done', 'partial', 'empty', 'failed', 'unsupported', 'cancelled'].includes(result.state)) break;
         assert.ok(Date.now() < deadline, 'Joint processing exceeded ten minutes');
         await sleep(1000);
@@ -138,11 +150,76 @@ export async function execute(env = process.env) {
       checks.push({ format: item.case.kind, ok: true, seconds: Number(result.elapsedMs) / 1000, references: pages.map(p => p.reference) });
       const hits = (await request(`/content/search?q=${encodeURIComponent(item.case.terms.at(-1))}&searchIn=all`)).data;
       assert.ok(hits.some(hit => hit.id === item.id), `${item.case.kind}: content index miss`);
+      assert.ok(hits.find(hit => hit.id === item.id).contentMatch?.snippet, `${item.case.kind}: missing content snippet`);
+      if (item.case.serial) {
+        const matched = text.replace(/\s+/g, '').includes(item.case.serial.replace(/\s+/g, ''));
+        serialMatches.push(matched);
+        if (matched) {
+          for (const [label, query] of [['exact', `"${item.case.serial}"`], ['partial', item.case.serial.slice(0, -3)], ['spaces', `  ${item.case.serial.replace(/\s+/g, '   ')}  `]]) {
+            const result = (await request(`/content/search?q=${encodeURIComponent(query)}&searchIn=ocr`)).data;
+            assert.ok(result.some(hit => hit.id === item.id), `${item.case.kind}: ${label} serial search miss`);
+          }
+        }
+        checks.push({ photo: item.case.kind, serialRecognized: matched, acceptedKnownLimit: !matched });
+      }
+    }
+    if (serialMatches.length) {
+      assert.equal(serialMatches.length, 5, 'Provide known serials for all five originals');
+      assert.ok(serialMatches.filter(Boolean).length >= 4, 'At least the four previously recovered serials must remain recognized');
+      checks.push({ serialsRecognized: serialMatches.filter(Boolean).length, serialsEvaluated: 5 });
     }
     const common = (await request('/content/search?q=ALCANCEFORMATOS&searchIn=all')).data;
     assert.ok(uploaded.slice(0, 16).every(f => common.some(hit => hit.id === f.id)), 'One search must combine digital documents and OCR images');
     const ocr = (await request('/content/search?q=ALCANCEFORMATOS&searchIn=ocr')).data;
     assert.ok(uploaded.filter(f => f.case.sources.includes('ocr') && f.case.name).every(f => ocr.some(hit => hit.id === f.id)));
+    const scanned = uploaded.find(f => f.case.kind === 'PDF escaneado');
+    await request(`/content/files/${scanned.id}/searchable-pdf`, json({}));
+    let pdfState;
+    for (let i = 0; i < 120; i++) {
+      pdfState = (await request(`/content/files/${scanned.id}`)).data.searchablePdf;
+      if (['done', 'failed'].includes(pdfState?.state)) break;
+      await sleep(1000);
+    }
+    assert.equal(pdfState?.state, 'done', 'Searchable PDF generation failed');
+    const link = (await request(`/content/files/${scanned.id}/searchable-pdf`)).data;
+    const response = await fetch(link.url, { signal: AbortSignal.timeout(20000) });
+    assert.ok(response.ok, 'Searchable PDF download failed');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+    // docker cp rejects a read-only rootfs even for this temporary destination; stream to the existing reader instead.
+    const reading = run('docker', ['exec', '-i', env.CI_CONTENT_RUNNING_WORKER, 'pdftotext', '-', '-'], { maxBuffer: 1000000, timeout: 30000 });
+    reading.child.stdin.end(bytes);
+    const text = (await reading).stdout;
+    assert.ok(text.includes('PDFSCAN444') && text.includes('PDFSCAN555'), 'Independent PDF text reader missed OCR text');
+    checks.push({ searchablePdf: true, pages: pdfState.pages, ocrPages: pdfState.ocrPages });
+    if (env.CI_CONTENT_IDENTITY_MANIFEST) {
+      const identities = JSON.parse(await readFile(env.CI_CONTENT_IDENTITY_MANIFEST, 'utf8'));
+      const login = async user => {
+        assert.ok(user.email.endsWith('.example.test'), 'Only synthetic lab identities may be used');
+        const r = await fetch(`${env.CI_CONTENT_KONG_URL}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: settings.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, password: user.password }), signal: AbortSignal.timeout(20000) });
+        assert.ok(r.ok, 'Synthetic identity login failed');
+        return (await r.json()).access_token;
+      };
+      const foreignToken = await login(identities.users[3]);
+      const readerToken = await login(identities.users[2]);
+      const callAs = async (token, companyId, route, options = {}) => {
+        const r = await fetch(`${env.CI_CONTENT_API_URL}${route}`, { ...options, headers: { Authorization: `Bearer ${token}`, 'X-Runly-Company-Id': companyId, ...options.headers }, signal: AbortSignal.timeout(20000) });
+        return { status: r.status, body: await r.json().catch(() => ({})) };
+      };
+      const otherCompany = identities.companies[1].id;
+      assert.ok([403, 404].includes((await callAs(foreignToken, otherCompany, `/content/files/${scanned.id}`)).status));
+      assert.ok([403, 404].includes((await callAs(foreignToken, otherCompany, `/content/files/${scanned.id}/searchable-pdf`)).status));
+      assert.ok([403, 404].includes((await callAs(foreignToken, company, '/content/search?q=ALCANCEFORMATOS&searchIn=all')).status), 'Forged company header must be rejected');
+      const foreignHits = await callAs(foreignToken, otherCompany, '/content/search?q=ALCANCEFORMATOS&searchIn=all');
+      assert.equal(foreignHits.status, 200); assert.equal(foreignHits.body.data.length, 0);
+      assert.ok([403, 404].includes((await callAs(readerToken, company, `/content/files/${scanned.id}`)).status), 'Restricted file must hide text from another member');
+      await request(`/files/${scanned.id}/access`, json({ scope: 'COMPANY' }, 'PATCH'));
+      assert.equal((await callAs(readerToken, company, `/content/files/${scanned.id}`)).status, 200);
+      assert.equal((await callAs(readerToken, company, `/content/files/${scanned.id}/process`, json({ reprocess: true }))).status, 403);
+      assert.equal((await callAs(readerToken, company, '/content/admin/company')).status, 403);
+      assert.equal((await callAs(readerToken, company, '/content/admin/instance')).status, 403);
+      checks.push({ realIdentityPermissions: true, multiCompanyIsolation: true, privateFileVisibility: true });
+    }
     let history;
     do {
       history = (await request('/content/admin/company')).data.backfill.find(b => b.kind === 'historical');
@@ -154,21 +231,29 @@ export async function execute(env = process.env) {
     assert.equal(Number(await sql(`SELECT count(*) FROM runly_content.job WHERE file_id IN (${ids}) AND priority>=40`)), uploaded.length, 'Every input must have been processed through history');
     const { chromium } = await import('playwright');
     browser = await chromium.launch({ headless: true });
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    await context.route('**/*', route => loopback(route.request().url()) ? route.continue() : route.abort());
     const page = await context.newPage();
     await page.goto(`${env.CI_CONTENT_UI_URL}/app/login`);
     await page.locator('#identifier').fill(settings.E2E_USER_EMAIL);
     await page.locator('#password').fill(settings.E2E_USER_PASSWORD);
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).waitFor({ state: 'hidden', timeout: 45000 });
+    // The submit button changes its label while login is pending; wait for authenticated navigation before leaving the page.
+    await page.getByText('Todas las aplicaciones', { exact: false }).waitFor({ timeout: 45000 });
     // Existing viewer acceptance, now in this same run; Office references are checked by the real API above.
     for (const item of uploaded.filter(f => ['PNG', 'PDF escaneado'].includes(f.case.kind) || f.case.kind.startsWith('real-photo-'))) {
       const term = item.case.terms.at(-1);
       await page.goto(`${env.CI_CONTENT_UI_URL}/app/m/runly.files/files?searchIn=ocr&q=${encodeURIComponent(term)}`);
       await page.getByText(item.name, { exact: false }).first().dblclick({ force: true, timeout: 60000 });
-      await page.locator('rect[data-match="active"]').first().waitFor({ timeout: 30000 });
+      await page.locator('[data-ocr-overlay] [data-match="active"]').first().waitFor({ timeout: 30000 });
       await page.getByRole('button', { name: 'Texto reconocido', exact: true }).click();
       await page.getByRole('region', { name: 'Texto del archivo' }).waitFor({ timeout: 10000 });
+      await page.locator('[data-ocr-overlay] [data-match="active"]').first().click();
+      await page.getByRole('button', { name: /Copiar selección \(1\)/ }).click();
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      const result = (await request(`/content/files/${item.id}`)).data;
+      assert.ok(result.pages.some(p => p.words.some(w => w.text === copied)), `${item.case.kind}: selection/copy differs from stored OCR`);
       checks.push({ viewer: item.case.kind, ok: true });
     }
     checks.push({ combinedSearch: true, historical: true, api: true });
@@ -184,7 +269,8 @@ export async function execute(env = process.env) {
         await request(`/files/${item.id}`, { method: 'DELETE' });
         // Office deletion deliberately retains recovery objects. This reserved-lab fixture has no versions or editor session.
         // Remove only this run's disabled, unversioned Office upload; never relax production retention.
-        if (['DOCX', 'XLSX', 'PPTX'].includes(item.case.kind)) {
+        const retainsRecoveryObject = Boolean(getOfficeFormat({ originalName: item.name, mimeType: item.case.mime }));
+        if (retainsRecoveryObject) {
           const rows = JSON.parse(await sql(`SELECT coalesce(json_agg(f),'[]') FROM (SELECT id,bucket,object_key FROM file_asset f WHERE id='${item.id}' AND NOT enabled AND original_name='${item.name}' AND module_key='runly.files' AND office_lock IS NULL AND NOT EXISTS(SELECT 1 FROM file_asset_version v WHERE v.file_id=f.id)) f`));
           assert.equal(rows.length, 1, 'Office fixture was edited or has recovery versions; preserve and report it');
           assert.equal(rows[0].bucket, 'runly-files');
@@ -193,14 +279,14 @@ export async function execute(env = process.env) {
         // Independently clean and verify this run's exact uploaded key, even when the FileAsset row was removed.
         const response = await fetch(`${env.CI_CONTENT_KONG_URL}/storage/v1/object/runly-files`, { method: 'DELETE', headers: { Authorization: `Bearer ${settings.SUPABASE_SERVICE_ROLE_KEY}`, apikey: settings.SUPABASE_SERVICE_ROLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [item.objectKey] }), signal: AbortSignal.timeout(20000) });
         assert.ok(response.ok, 'Fixture Storage cleanup failed');
-        if (['DOCX', 'XLSX', 'PPTX'].includes(item.case.kind)) await sql(`DELETE FROM file_asset WHERE id='${item.id}' AND NOT enabled AND office_lock IS NULL`);
+        if (retainsRecoveryObject) await sql(`DELETE FROM file_asset WHERE id='${item.id}' AND NOT enabled AND office_lock IS NULL`);
         assert.equal(Number(await sql(`SELECT count(*) FROM file_asset WHERE id='${item.id}'`)), 0, 'Fixture row remains');
         assert.equal(Number(await sql(`SELECT count(*) FROM storage.objects WHERE bucket_id='runly-files' AND name='${item.objectKey}'`)), 0, 'Fixture Storage object remains');
       });
     }
     for (const [i, scope] of scopes.entries()) await clean(`restore ${scope} policy`, () => request(`/content/admin/${scope}`, json(original[i].config, 'PUT')));
     // Private evidence contains only labels and counters, never photo text or original paths.
-    await writeFile(path.join(outDir, 'joint-result.json'), JSON.stringify({ mode: 'real-api-and-browser', ok: !failure && !cleanupErrors.length, checks, uploadedBytes: cases.reduce((n, c) => n + c.data.length, 0), cleanupErrors, remainingOwnedIds: cleanupErrors.length ? uploaded.map(f => f.id) : [], failure: failure ? 'Acceptance failed; inspect the local assertion without publishing private input' : null }, null, 2));
+    await writeFile(path.join(outDir, 'joint-result.json'), JSON.stringify({ mode: 'real-api-and-browser', ok: !failure && !cleanupErrors.length, checks, uploadedBytes: cases.reduce((n, c) => n + c.data.length, 0), cleanupErrors, remainingOwnedIds: cleanupErrors.length ? uploaded.map(f => f.id) : [], failure: failure ? { message: failure.message, stack: failure.stack } : null }, null, 2));
     if (cleanupErrors.length) throw Error(`Cleanup incomplete: ${cleanupErrors.join(', ')}. See private joint-result.json`);
   }
   if (failure) throw failure;

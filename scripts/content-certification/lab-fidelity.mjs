@@ -46,13 +46,18 @@ export async function verifyLabFidelity(env = process.env) {
   if (running !== 'true') fail(`API container ${env.CI_CONTENT_API_CONTAINER} is not running`);
   const source = (await docker(['inspect', env.CI_CONTENT_API_CONTAINER, '--format', '{{range .Mounts}}{{if eq .Destination "/app/apps/api/src"}}{{.Source}}{{end}}{{end}}'])).trim();
   const snapshotSha = await readFile(path.join(source, '..', '..', '..', 'SHA'), 'utf8').then(t => t.trim(), () => null);
-  const watched = snapshotSha ? WATCHED.filter(p => p !== 'apps/api/src') : WATCHED;
+  const served = ['apps/api/src', 'prisma', ...['core', 'module-compiler', 'module-engine', 'offline', 'preview-runtime', 'studio-interchange', 'validators'].map(p => `packages/${p}/src`)];
+  const mounts = snapshotSha ? JSON.parse(await docker(['inspect', env.CI_CONTENT_API_CONTAINER, '--format', '{{json .Mounts}}'])) : [];
+  const snapshotRoot = path.resolve(source, '..', '..', '..');
+  const frozen = snapshotSha ? served.filter(p => mounts.some(m => m.Destination === `/app/${p}` && m.RW === false && path.resolve(m.Source) === path.resolve(snapshotRoot, p))) : [];
+  // Other sessions may edit the working tree: only byte-pinned, read-only snapshot mounts can be excluded from the dirty check.
+  const watched = WATCHED.filter(p => !frozen.some(base => p === base || p.startsWith(`${base}/`)));
   report.dirty = (await git('status', '--porcelain', '--', ...watched)).split(String.fromCharCode(10)).filter(Boolean);
   if (report.dirty.length && env.CI_CONTENT_ALLOW_DIRTY !== '1') fail(`uncommitted changes in watched paths (${report.dirty.length}: ${report.dirty.slice(0, 3).join('; ')}); commit them or set CI_CONTENT_ALLOW_DIRTY=1 to record the lab as "tree + local edits"`);
   ok('git', `${report.sha.slice(0, 9)}${report.dirty.length ? ` +${report.dirty.length} local edits` : ' clean'}`);
   if (snapshotSha) {
     // The snapshot serves only these paths; HEAD may have moved for unrelated reasons (other sessions), so compare the served trees.
-    const served = ['apps/api/src', 'prisma', ...['core', 'module-compiler', 'module-engine', 'offline', 'preview-runtime', 'studio-interchange', 'validators'].map(p => `packages/${p}/src`)];
+    if (frozen.length !== served.length) fail(`candidate snapshot is not mounted read-only for ${served.filter(p => !frozen.includes(p)).join(', ')}`);
     const drift = [];
     for (const p of served) if (await git('rev-parse', `${snapshotSha}:${p}`) !== await git('rev-parse', `${report.sha}:${p}`)) drift.push(p);
     if (drift.length) fail(`API serves snapshot ${snapshotSha.slice(0, 9)} but the candidate ${report.sha.slice(0, 9)} differs in ${drift.join(', ')}; run lab-api-snapshot.mjs ${report.sha.slice(0, 9)} and recreate the API container`);
@@ -66,13 +71,16 @@ export async function verifyLabFidelity(env = process.env) {
 
   // Worker image: the files baked into the image must be byte-identical to the tree.
   const wantedWorker = sha(await readFile(path.join(root, 'apps/content-worker/worker.py')));
-  const baked = (await docker(['run', '--rm', '--network', 'none', '--entrypoint', 'sha256sum', env.CI_CONTENT_WORKER_IMAGE, '/app/worker.py'])).split(/\s+/)[0];
+  const baked = (await docker(['run', '--rm', '--pull', 'never', '--network', 'none', '--read-only', '--memory', '64m', '--cpus', '0.25', '--pids-limit', '16',
+    '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--log-opt', 'max-size=10m', '--log-opt', 'max-file=3',
+    '--label', 'project=runly', '--label', 'session=content-certification', '--label', `commit=${report.sha}`, '--label', 'purpose=worker-fidelity',
+    '--label', `expires=${new Date(Date.now() + 3600000).toISOString()}`, '--entrypoint', 'sha256sum', env.CI_CONTENT_WORKER_IMAGE, '/app/worker.py'])).split(/\s+/)[0];
   if (baked !== wantedWorker) fail(`worker image ${env.CI_CONTENT_WORKER_IMAGE} contains worker.py ${baked.slice(0, 12)} but the tree has ${wantedWorker.slice(0, 12)}; rebuild the image`);
   report.workerImage = (await docker(['image', 'inspect', env.CI_CONTENT_WORKER_IMAGE, '--format', '{{.Id}}'])).trim();
   report.workerSha = baked; ok('worker', `image ${report.workerImage.slice(0, 19)}, worker.py ${baked.slice(0, 12)} matches the tree`);
 
   // Effective worker configuration: HEIC must be off (the shipped default) and the contract protocol must be one the API accepts.
-  const workerEnv = new Map((await readFile(path.resolve('.artifacts/content-intelligence/stage2-erp/worker.env'), 'utf8')).split(/\r?\n/).filter(Boolean).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  const workerEnv = new Map((await readFile(path.resolve(env.CI_CONTENT_WORKER_ENV_FILE ?? '.artifacts/content-intelligence/stage2-erp/worker.env'), 'utf8')).split(/\r?\n/).filter(Boolean).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
   if ((workerEnv.get('RUNLY_CONTENT_HEIC') ?? 'off') !== 'off' && env.CI_CONTENT_ALLOW_HEIC !== '1') fail('worker.env enables HEIC; the lab must run the shipped default (off)');
   if ((workerEnv.get('RUNLY_CONTENT_WORKER_TOKEN') ?? '').length < 32) fail('worker token shorter than 32 characters');
   const protocol = Number(/'protocol':\s*(\d+)/.exec(await readFile(path.join(root, 'apps/content-worker/worker.py'), 'utf8'))?.[1]);
