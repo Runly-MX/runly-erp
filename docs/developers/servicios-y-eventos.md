@@ -300,3 +300,9 @@ Con `sourceModule` sabes si un evento de calendario lo creó tu módulo (por eje
 **Eventos propios.** `customEvents: [{ key, label, version, payload: { campo: 'text' | 'number' | 'boolean' | 'date' } }]` declara eventos que el módulo publica con el nombre `<moduleKey>:<key>`. Una acción los emite con `{ op: 'emit', event, payload: { campo: 'expresión' } }` (hasta 200 por ejecución); otros módulos los escuchan con un disparador por evento. Solo el módulo dueño puede emitir su evento.
 
 `features.customEvents` = 1, `features.capabilityRegistry` = 1, `features.automationRefs` = 1.
+
+## Garantías de entrega y efectos externos
+
+- La bandeja de salida entrega **al menos una vez**, no exactamente una: un evento puede llegar dos veces tras un fallo o un reintento.
+- Los consumidores que Runly provee ya son seguros ante repeticiones: las automatizaciones del módulo y de la empresa derivan su clave de idempotencia de `<automatización>:<eventId>`, los servicios entre módulos respetan `idempotencyKey` (el mismo resultado en vez de otro registro, notificación o llamada) y las automatizaciones de empresa no vuelven a correr un evento que ya procesaron.
+- Un handler propio en `api/events.js` recibe `eventId`: úsalo como clave de idempotencia al crear registros, enviar notificaciones o iniciar flujos. Los efectos de una acción empiezan después de confirmar la transacción y los eventos propios se escriben en la misma transacción.

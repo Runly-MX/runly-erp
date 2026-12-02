@@ -29,6 +29,8 @@ El servidor **no puede firmar, publicar, aprobar reviews ni moderar**. Esas acci
 | `runly_review_request` | Pedir review oficial o enviar a moderación | Solicitar reviews | **Sí** |
 | `runly_marketplace_search`, `runly_marketplace_get` | Marketplace público | Leer Marketplace | No |
 
+Para pantallas, Runly Developer genera y edita las mismas **páginas compuestas** (`views[]` con `kind: "COMPOSED"`, ver Páginas compuestas) que dibuja el diseñador visual, además de fórmulas, resúmenes, valores únicos, reglas, acciones, parámetros, automatizaciones, eventos propios y capacidades requeridas; un módulo generado así se abre y se edita en el Constructor. Las acciones de los módulos instaladas se ejecutan desde el MCP del ERP, no desde este (ver Acciones).
+
 También publica **recursos** de solo lectura: esta documentación (`runly-hub://v1/docs/...`), la toolchain y contratos vigentes, y por proyecto la metadata, las revisiones, los diagnósticos y las releases. Search/get consultan la misma fuente que los Resources; no hay una segunda copia de los documentos.
 
 Antes de escribir una definición declarativa, busca `ModuleDefinition` y lee **runly-hub://v1/contracts/module-definition**. El compiler vigente no exporta un JSON Schema: esta referencia expone un ejemplo normalizado, catálogos y el validador canónico, con referencias a sus contratos auxiliares. Usa `runly_validate` para comprobar tu definición en el proyecto; una lectura de docs no ejecuta ni valida un módulo.

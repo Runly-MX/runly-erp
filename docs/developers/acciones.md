@@ -88,3 +88,13 @@ Cada ejecución escribe una fila de auditoría (`entityType: "ActionExecution"`,
 ## Fase 3
 
 Los pasos `automation` y `emit` conectan una acción con flujos y eventos propios (ver Automatizaciones y Servicios y eventos). `placements: ['toolbar']` dibuja el botón en el encabezado de la lista; `openRecord` con un campo de relación abre el registro relacionado (requiere permiso de lectura). Desde código: `client.moduleActions.list(token, base)` y `client.moduleActions.run(token, base, clave, { ids, params, idempotencyKey })`. Las acciones no se exponen aún por MCP: necesitarían el mismo flujo de confirmación y el límite de 100 registros.
+
+## Acciones desde el MCP del ERP (Fase 4)
+
+Los clientes de IA conectados al MCP de Runly (no el de Developer) descubren y ejecutan las acciones declarativas de los módulos propios de la empresa con el dominio `runly_core_*` (alcance `core:read` / `core:write`):
+
+- `module_actions_list`: acciones que la identidad puede ejecutar hoy (entidad, parámetros, ubicaciones, límite, confirmación, si es destructiva).
+- `module_action_eligible`: registros recientes (máx. 100) sobre los que la identidad puede ejecutarla ahora, con las condiciones reales.
+- `module_action_run`: propuesta → aprobación humana en Runly → ejecución. La aprobación queda ligada al contenido exacto: módulo, entidad, acción, registros (con su versión), parámetros, identidad y empresa. Si algo cambia, la aprobación se invalida y hay que preparar otra. Antes de ejecutar se revalidan permisos y condiciones.
+
+La ejecución pasa por la ruta del propio módulo con la identidad que aprobó: el ejecutor de acciones vuelve a comprobar permisos, condiciones, el máximo de 100 registros, la idempotencia (clave derivada del contenido, por lo que un reintento no duplica) y la bitácora. No existe una ruta privilegiada alterna: el MCP no puede hacer lo que esa persona no podría hacer desde la interfaz.
