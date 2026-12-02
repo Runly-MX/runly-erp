@@ -43,9 +43,9 @@ export async function moduleRevision(moduleDir) {
 // (see module-import-hooks.js).
 export async function importModuleFile(filePath, moduleDir) {
   // Quarantined or unknown code never runs (module-trust.js).
-  await assertModuleCodeTrusted(filePath)
+  const executable = await assertModuleCodeTrusted(filePath)
   ensureHooks()
-  const url = new URL(pathToFileURL(filePath).href)
+  const url = new URL(pathToFileURL(executable).href)
   url.searchParams.set('runly-rev', await moduleRevision(moduleDir))
   return import(url.href)
 }

@@ -46,10 +46,10 @@ export function createDomainEventDispatcher({ prisma, resolveModulesDir, importH
     const file = path.join(dir, moduleKey, 'api', 'events.js')
     const stat = await fs.stat(file).catch(() => null)
     if (!stat) return null
-    const cacheKey = `${file}:${stat.mtimeMs}`
-    await assertModuleCodeTrusted(file)
+    const executable = await assertModuleCodeTrusted(file)
+    const cacheKey = `${executable}:${stat.mtimeMs}`
     if (!handlerCache.has(cacheKey)) {
-      const mod = await import(`${pathToFileURL(file).href}?v=${stat.mtimeMs}`)
+      const mod = await import(`${pathToFileURL(executable).href}?v=${stat.mtimeMs}`)
       handlerCache.set(cacheKey, mod.handlers ?? mod.default ?? null)
     }
     return handlerCache.get(cacheKey)

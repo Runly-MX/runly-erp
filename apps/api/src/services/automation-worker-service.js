@@ -38,9 +38,9 @@ export function createAutomationWorker({ prisma, resolveModulesDir, moduleServic
     const file = path.join(dir, moduleKey, "api", "automations.js");
     const stat = await fs.stat(file).catch(() => null);
     if (!stat) return null;
-    const cacheKey = `${file}:${stat.mtimeMs}`;
-    await assertModuleCodeTrusted(file);
-    if (!runtimeCache.has(cacheKey)) runtimeCache.set(cacheKey, await import(`${pathToFileURL(file).href}?v=${stat.mtimeMs}`));
+    const executable = await assertModuleCodeTrusted(file);
+    const cacheKey = `${executable}:${stat.mtimeMs}`;
+    if (!runtimeCache.has(cacheKey)) runtimeCache.set(cacheKey, await import(`${pathToFileURL(executable).href}?v=${stat.mtimeMs}`));
     return runtimeCache.get(cacheKey);
   }
   const loadRuntime = importRuntime ?? defaultImport;

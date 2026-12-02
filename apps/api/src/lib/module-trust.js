@@ -17,7 +17,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { syncModuleCode } from './module-code-isolation.js'
+import { codeIsolationEnabled, syncModuleCode } from './module-code-isolation.js'
 
 export const MODULE_TRUST_PREFIX = 'module.trust.'
 // Only build output is excluded. node_modules stays hashed: Node resolves a
@@ -176,7 +176,9 @@ export function installedModuleOf(filePath) {
   if (!config?.modulesDir) return null
   const relative = path.relative(config.modulesDir, path.resolve(filePath))
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null
-  const [key] = relative.split(path.sep)
+  const [key, ...rest] = relative.split(path.sep)
+  // Isolated install: an immutable artifact directory .artifacts/<key>/<hash> is that module's executed code.
+  if (key === '.artifacts' && /^[\w.-]+$/.test(rest[0] ?? '') && /^[0-9a-f]{64}$/.test(rest[1] ?? '')) return { key: rest[0], dir: path.join(config.modulesDir, key, rest[0], rest[1]) }
   if (!key || key.startsWith('.')) return null
   return { key, dir: path.join(config.modulesDir, key) }
 }
@@ -197,12 +199,23 @@ export async function moduleTrustStatus(key, moduleDir, { verifyBytes = false } 
   return { state: 'trusted', reason: null, hash, record }
 }
 
+// Returns the path to import. In isolated mode that is the real path inside the immutable artifact the active link
+// points to: the bytes there never change, the whole module loads from that one directory, and Node's per-process
+// realpath cache cannot keep serving the target of a link that has since been switched.
 export async function assertModuleCodeTrusted(filePath) {
-  if (!isModuleTrustConfigured()) return
-  const installed = installedModuleOf(filePath)
-  if (!installed) return
+  if (!isModuleTrustConfigured()) return filePath
+  let target = filePath
+  const declared = installedModuleOf(filePath)
+  if (declared && codeIsolationEnabled()) {
+    target = await fs.realpath(filePath).catch(() => null)
+    const resolved = target && installedModuleOf(target)
+    if (!resolved || resolved.key !== declared.key || resolved.dir === declared.dir) throw new ModuleQuarantinedError(declared.key, 'ACTIVE_LINK_INVALID')
+  }
+  const installed = installedModuleOf(target)
+  if (!installed) return filePath
   const status = await moduleTrustStatus(installed.key, installed.dir, { verifyBytes: true })
   if (status.state !== 'trusted') throw new ModuleQuarantinedError(installed.key, status.reason)
+  return target
 }
 
 // For code served outside import() (browser bundles): true when an installed
