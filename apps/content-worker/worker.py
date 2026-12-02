@@ -342,6 +342,78 @@ def find_quad(gray):
     return [(x * scale, y * scale) for x, y in best[1]] if best else None
 
 
+def find_labels(gray, limit=4):
+    """Bright rectangular patches (stickers/labels) covering 1-50% of a photo, as padded boxes in `gray` coordinates.
+    A whole page is deliberately excluded (a scan is already read at full size). Small text on a label inside a larger photo is
+    where a single global pass loses identifiers, so these boxes get their own magnified reading. Paper is the brightest surface
+    (Otsu alone would count brown cardboard as bright), so the cutoff is relative to the 99th percentile; a strict and a lenient
+    cutoff are both tried because dim or glued-together labels only separate at one of them."""
+    thumb = gray.copy()
+    thumb.thumbnail((200, 200))
+    width, height = thumb.size
+    if width < 40 or height < 40:
+        return []
+    scale = gray.width / width
+    histogram, seen_pixels, p99 = thumb.histogram(), 0, 255
+    for level in range(255, -1, -1):
+        seen_pixels += histogram[level]
+        if seen_pixels >= width * height * 0.01:
+            p99 = level
+            break
+    pixels = list(thumb.getdata())
+    boxes = []
+    for factor in (0.85, 0.72):
+        threshold = max(otsu(histogram, width * height), int(p99 * factor), 120)
+        mask = bytearray(1 if value > threshold else 0 for value in pixels)
+        seen = bytearray(width * height)
+        for start in range(width * height):
+            if not mask[start] or seen[start]:
+                continue
+            stack, count, box = [start], 0, [width, height, 0, 0]
+            seen[start] = 1
+            while stack:
+                index = stack.pop()
+                x, y = index % width, index // width
+                count += 1
+                box = [min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)]
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= nx < width and 0 <= ny < height and mask[ny * width + nx] and not seen[ny * width + nx]:
+                        seen[ny * width + nx] = 1
+                        stack.append(ny * width + nx)
+            area = (box[2] - box[0] + 1) * (box[3] - box[1] + 1)
+            if not (width * height * 0.01 <= count <= width * height * 0.5 and count >= area * 0.45 and min(box[2] - box[0], box[3] - box[1]) >= 8):
+                continue
+            def inside(a, b):  # fraction of box a covered by box b
+                w, h = min(a[2], b[2]) - max(a[0], b[0]) + 1, min(a[3], b[3]) - max(a[1], b[1]) + 1
+                return max(0, w) * max(0, h) / ((a[2] - a[0] + 1) * (a[3] - a[1] + 1))
+            if not any(inside(box, other) > 0.8 or inside(other, box) > 0.8 for other in boxes):
+                boxes.append(box)
+    pad = 3
+    return [(max(0, int((b[0] - pad) * scale)), max(0, int((b[1] - pad) * scale)),
+             min(gray.width, int((b[2] + 1 + pad) * scale)), min(gray.height, int((b[3] + 1 + pad) * scale)))
+            for b in boxes[:limit]]
+
+
+def read_labels(gray, directory, languages, policy, best, details=None):
+    """Re-read each label at up to 4x with the two layouts that suit label blocks (6 uniform block, 3 auto) and merge:
+    words inside a label are replaced by the magnified reading; the extra text is appended so every reading stays searchable."""
+    words, extra = list(best[1]), []
+    for left, top, right, bottom in find_labels(gray):
+        crop = gray.crop((left, top, right, bottom))
+        zoom = max(1.0, min(4.0, 2400 / max(crop.size), math.sqrt(policy["maxPixels"] / (crop.width * crop.height))))
+        crop = ImageOps.autocontrast(crop.resize((int(crop.width * zoom), int(crop.height * zoom)), Image.Resampling.LANCZOS))
+        readings = [tesseract(crop, directory, languages, psm, min(45, policy["timeoutSeconds"]), policy["quality"]) for psm in (6, 3)]
+        if details is not None:
+            details["secondPasses"] += len(readings)
+        extra += [reading[0] for reading in readings if reading[0].strip()]
+        top_reading = max(readings, key=recognition_score)
+        words = [w for w in words if not (left <= w["x"] + w["width"] / 2 <= right and top <= w["y"] + w["height"] / 2 <= bottom)]
+        words += [{**w, "x": w["x"] / zoom + left, "y": w["y"] / zoom + top, "width": w["width"] / zoom, "height": w["height"] / zoom} for w in top_reading[1]]
+    if not extra:
+        return best
+    return "\n".join([best[0], *extra]), words, best[2]
+
+
 def rectify(gray, quad, policy):
     top, bottom = math.dist(quad[0], quad[1]), math.dist(quad[3], quad[2])
     left, right = math.dist(quad[0], quad[3]), math.dist(quad[1], quad[2])
@@ -453,6 +525,9 @@ def recognize(image, directory, policy, details=None):
                     best, chain = alternative, transforms + [("perspective", coefficients)]
                     if details is not None:
                         details['perspective'] = "applied"
+
+    if policy["quality"] != "fast" and chain is transforms and min(gray.size) >= 200:  # rotated/rectified readings live in another space
+        best = read_labels(gray, directory, languages, policy, best, details)
 
     def inverse(x, y):
         for transform in reversed(chain):

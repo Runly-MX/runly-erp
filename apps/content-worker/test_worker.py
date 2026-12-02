@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 import zipfile
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance
-from worker import ProcessingError, build_searchable_pdf, cgroup_number, command, extract, resources, safe_xml, next_cpu_debt
+from worker import ProcessingError, find_labels, build_searchable_pdf, cgroup_number, command, extract, resources, safe_xml, next_cpu_debt
 FONT = next(str(path) for path in [Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),Path('/usr/share/fonts/ttf-dejavu/DejaVuSans.ttf'),Path('/usr/share/fonts/dejavu/DejaVuSans.ttf')] if path.exists())
 
 POLICY = {"quality": "balanced", "languages": ["spa", "eng"], "allowOcr": True,
@@ -288,6 +288,13 @@ class Corpus(unittest.TestCase):
             make_pdf(self.path, ["text"])
             build_searchable_pdf(self.path, out, [], POLICY, self.temp.name)
         self.assertEqual(digital_only.exception.code, "NOT_NEEDED")
+
+    def test_small_label_inside_a_photo_is_found_but_a_full_page_is_not(self):
+        photo = Image.new("L", (1280, 960), 90)
+        ImageDraw.Draw(photo).rectangle((100, 700, 420, 860), fill=240)
+        boxes = find_labels(photo)
+        self.assertTrue(any(left <= 100 and top <= 700 and right >= 420 and bottom >= 860 and right - left < 500 for left, top, right, bottom in boxes))
+        self.assertEqual(find_labels(Image.new("L", (1280, 960), 250)), [])
 
     def test_canvas_is_the_original_bitmap_even_when_orientation_or_perspective_changes_the_working_image(self):
         from worker import recognize
