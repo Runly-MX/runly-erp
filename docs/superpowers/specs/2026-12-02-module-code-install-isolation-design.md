@@ -1,7 +1,51 @@
 # Module code install isolation (closing the verify/import window)
 
-Status: design ready, not implemented, not deployed. The verify/import race stays **open** until the
-implementation below lands and its verification passes. Date: 2026-12-02.
+Status: **implemented and verified in real containers (opt-in, not deployed).** Date: 2026-12-02.
+With `RUNLY_MODULE_CODE_ISOLATION=installer` the verify/import window is closed: no executing process can
+write the code it executes. Without the flag the previous single-tree behavior is unchanged.
+
+## As built (differences from the design below)
+
+- **Queue without a migration.** Instead of a `module_code_install_job` table, the API writes
+  `{ v, id, key }` to `WORK/.install-requests/<id>.json` and the installer answers in
+  `ACTIVE/.install-results/<id>.json` (read-only for the API). The request names only the module: the
+  installer reads the bytes and the trust record itself, so the API cannot choose a hash, a path or an
+  authority. Extra fields, bad ids and keys outside `^(custom|community)\.[\w-]{1,64}$` get `FAILED`.
+- **Work tree instead of an inbox.** `RUNLY_MODULES_WORK_DIR` (`custom-modules-work/`, uid 10001) is where
+  every existing API write path runs unchanged (staging, swap/backup, locks, artifact records, restore).
+  `resolveModulesDir()` returns it; executors use `resolveActiveModulesDir()`.
+- **Single hook.** `trustModulePackage()` (the point every install, update, NO_CHANGES republish, artifact
+  restore and owner approval goes through) requests the sync after writing the trust record; publish
+  rollback, uninstall/purge and company deletion request it after changing the work copy. A refusal makes the
+  publish roll back.
+- **What the installer accepts.** Regular files and directories only (lstat, no links/devices), at most
+  20 000 files / 300 MiB / depth 32, `module.manifest.js` at the root, hash computed from exactly the bytes it
+  copies (one read), hash present in the `module.trust.<key>` record with state `trusted`, and no
+  `REVOKED` artifact with that hash. Artifacts are 0444/0555, owned by 10002, six kept per module.
+- **Executors import the artifact, not the link.** Node caches realpath per process, so importing through the
+  link kept loading the previous target after a switch (found by the container verification). The gate
+  (`assertModuleCodeTrusted`) now resolves the link, requires `.artifacts/<same key>/<64-hex hash>`, verifies
+  that immutable directory and returns the path that every executor imports.
+- **Deployment.** `infra/installer/docker-compose.module-isolation.yml`: one-shot `runly-module-ownership`
+  (root, only `CAP_CHOWN`, no network), `runly-module-installer` (uid 10002, read-only root filesystem, no
+  capabilities, no port, refuses to run as root), API and worker with the active tree `:ro`;
+  `drop-privileges.sh` claims only the work tree and bundles in this mode. Applied by setup-local/external
+  when the env file sets the flag (Linux only); installer release `2026.12.02.2`.
+
+## Verification (2026-12-02)
+
+- `node --test apps/api/src/services/__tests__/module-code-installer.test.js` (Linux): 3/3; affected suites
+  with the flag off: 90/90.
+- `node scripts/verify-module-isolation.mjs --image <candidate api image>`: **57/57** on PostgreSQL 17 and
+  named volumes (real ownership). API (uid 10001 via drop-privileges), worker (uid 10001) and root with the
+  API capabilities: write through the link, write/append/chmod/chown/create in the artifact, unlink or replace
+  the link, rename the artifact, remove the tree and forge a result are all refused by the kernel
+  (`EROFS`/`EACCES`). Install, update, rollback to a kept hash, removal and reinstall; untrusted bytes
+  (`NOT_TRUSTED`), a revoked hash (`ARTIFACT_REVOKED`) and a request carrying a client-chosen hash
+  (`REQUEST_INVALID`) are refused and leave the active code unchanged; a legacy directory is adopted and stays
+  quarantined until approved; the installer refuses to start as root; every active file is owned by 10002.
+
+## Original design (kept for reference)
 
 ## Problem
 

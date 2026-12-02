@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.02.1",
+  "version": "2026.12.02.2",
   "files": {
     ".env.local.example": {
-      "sha256": "f14fce75ddc7c65eaf60eb3742c6e71e84089a135415aed5ddda8004089ace2a",
+      "sha256": "815c1379ddc26f8c69c57cea7fcd3e7444f6a0e3479c23a7ca2654830cb09f2a",
       "modes": [
         "local"
       ],
@@ -46,6 +46,7 @@
         "e01c040c73786927ad5141fe2bc4a90f5ee6780b",
         "e4dda466897ec796fbe6212bc649ad9bb7cbfd1a",
         "e7d2040adc15fe46ebebeb936e744091f1edf382",
+        "e9e014792f0b14697faa78adf832f3d83973d622",
         "f4bb2fdbcfdbd6a616082e193c9384296ee3151b",
         "fa1219bd5c0c67cf4c6d6be0e2e856d816cf339f"
       ]
@@ -673,7 +674,7 @@
       "legacyGitBlobs": []
     },
     ".env.external.example": {
-      "sha256": "71899d6c5dc36d80d934919a60528146276bf7cd85f2b89f25cc455197626b0d",
+      "sha256": "bf968e9db6b4cd3135d842696ee87be39c37a28cd4f2f28fe4ac3ba414a028a3",
       "modes": [
         "external"
       ],
@@ -716,7 +717,8 @@
         "f0266566bf20a17d780473a89af47e7e04d38906",
         "f21801c6f26ba29146de85c96f09e911148a54b1",
         "f6a6ae68ea2ec438565cc720e172f3b7372ab36c",
-        "fceed73ca21396717566c25aa15c90b51e81c0fb"
+        "fceed73ca21396717566c25aa15c90b51e81c0fb",
+        "fed8dd1b198f44149844354db076cd3f41c245de"
       ]
     },
     "setup-external.mjs": {

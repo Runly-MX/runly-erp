@@ -808,6 +808,25 @@ para eliminar layers huerfanos sin tocar imagenes de otros proyectos en el mismo
 Carpeta host: `custom-modules/`
 Ruta en API/worker: `/app/modules/custom`
 
+### Instalación aislada del código de módulos (opcional, solo Linux)
+
+Con `RUNLY_MODULE_CODE_ISOLATION=installer` en `.env.local` / `.env.external`, el setup añade
+`docker-compose.module-isolation.yml`:
+
+- `custom-modules/` pasa a ser el árbol **activo**: dueño uid 10002, escrito solo por el servicio
+  `runly-module-installer`, montado de solo lectura en el API y el worker. Ni sus procesos ni el código de
+  los módulos pueden modificarlo, cambiarle permisos o dueño.
+- `custom-modules-work/` es el árbol de trabajo del API (uid 10001). El API sigue publicando, actualizando y
+  restaurando ahí; el instalador copia solo bytes cuyo hash la base registró como confiables a
+  `.artifacts/<módulo>/<hash>` (inmutable) y cambia el enlace `<módulo>` de forma atómica.
+- Al arrancar, el instalador adopta los directorios existentes como artefactos; el código que no estaba
+  aprobado sigue en cuarentena hasta aprobarlo o republicarlo.
+- Para volver al modo anterior: quitar la variable y ejecutar el setup; el código activo sigue en
+  `custom-modules/` (enlaces a `.artifacts/`).
+
+Diseño y verificación: `docs/superpowers/specs/2026-12-02-module-code-install-isolation-design.md` y
+`node scripts/verify-module-isolation.mjs --image <imagen api>`.
+
 ### Workflow basico
 
 ```bash
