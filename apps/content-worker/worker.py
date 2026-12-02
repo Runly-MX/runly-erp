@@ -348,7 +348,7 @@ def find_quad(gray):
     return [(x * scale, y * scale) for x, y in best[1]] if best else None
 
 
-def find_labels(gray, limit=4):
+def find_labels(gray, limit=4, valid=None):
     """Bright rectangular patches (stickers/labels) covering 1-50% of a photo, as padded boxes in `gray` coordinates.
     A whole page is deliberately excluded (a scan is already read at full size). Small text on a label inside a larger photo is
     where a single global pass loses identifiers, so these boxes get their own magnified reading. Paper is the brightest surface
@@ -360,17 +360,21 @@ def find_labels(gray, limit=4):
     if width < 40 or height < 40:
         return []
     scale = gray.width / width
-    histogram, seen_pixels, p99 = thumb.histogram(), 0, 255
+    # `valid` marks real photo pixels: the white fill that deskew/rotation adds is not paper and must never look like a label.
+    real = valid.resize(thumb.size, Image.Resampling.NEAREST).point(lambda p: 255 if p > 128 else 0) if valid is not None else None
+    histogram, seen_pixels, p99 = thumb.histogram(real), 0, 255
+    counted = sum(histogram)
     for level in range(255, -1, -1):
         seen_pixels += histogram[level]
-        if seen_pixels >= width * height * 0.01:
+        if seen_pixels >= counted * 0.01:
             p99 = level
             break
     pixels = list(thumb.getdata())
+    real_pixels = list(real.getdata()) if real is not None else None
     boxes = []
     for factor in (0.85, 0.72):
-        threshold = max(otsu(histogram, width * height), int(p99 * factor), 120)
-        mask = bytearray(1 if value > threshold else 0 for value in pixels)
+        threshold = max(otsu(histogram, counted), int(p99 * factor), 120)
+        mask = bytearray(1 if value > threshold and (real_pixels is None or real_pixels[i]) else 0 for i, value in enumerate(pixels))
         seen = bytearray(width * height)
         for start in range(width * height):
             if not mask[start] or seen[start]:
@@ -400,30 +404,27 @@ def find_labels(gray, limit=4):
             for b in boxes[:limit]]
 
 
-def read_labels(gray, directory, languages, policy, best, details=None):
+def read_labels(gray, directory, languages, policy, best, details=None, valid=None):
     """Re-read each label at up to 4x with the two layouts that suit label blocks (6 uniform block, 3 auto). Inside a label the
-    result is the union of readings, never a loss: the best magnified reading wins where words overlap, the other magnified reading
-    and the global reading only contribute words nothing else covers. Label words are put back into top-to-bottom, left-to-right
+    result is the union of the three readings (global, layout 6, layout 3), arbitrated word by word: where readings overlap the most
+    confident word wins, so a magnified misreading never displaces a clean global one. Label words are put back into top-to-bottom, left-to-right
     lines at the label's position in the reading order, and the page text is rebuilt from the merged words (no duplicated text)."""
     center = lambda w: (w["x"] + w["width"] / 2, w["y"] + w["height"] / 2)
     covers = lambda box, w: box["x"] <= center(w)[0] <= box["x"] + box["width"] and box["y"] <= center(w)[1] <= box["y"] + box["height"]
     overlaps = lambda a, b: covers(a, b) or covers(b, a)
     inside = lambda w, box: box[0] <= center(w)[0] <= box[2] and box[1] <= center(w)[1] <= box[3]
     regions = []  # (box, label words in page coordinates)
-    for left, top, right, bottom in find_labels(gray):
+    for left, top, right, bottom in find_labels(gray, valid=valid):
         crop = gray.crop((left, top, right, bottom))
-        zoom = max(1.0, min(4.0, 2400 / max(crop.size), math.sqrt(policy["maxPixels"] / (crop.width * crop.height))))
+        zoom = max(1.0, min(4.0, 1600 / max(crop.size), math.sqrt(policy["maxPixels"] / (crop.width * crop.height))))
         crop = ImageOps.autocontrast(crop.resize((int(crop.width * zoom), int(crop.height * zoom)), Image.Resampling.LANCZOS))
         readings = [tesseract(crop, directory, languages, psm, min(45, policy["timeoutSeconds"]), policy["quality"]) for psm in (6, 3)]
         if details is not None:
             details["secondPasses"] += len(readings)
-        readings.sort(key=recognition_score, reverse=True)
         mapped = []
         for reading in readings:
-            for w in reading[1]:
-                moved = Word({**w, "x": w["x"] / zoom + left, "y": w["y"] / zoom + top, "width": w["width"] / zoom, "height": w["height"] / zoom})
-                if not any(overlaps(moved, kept) for kept in mapped):
-                    mapped.append(moved)
+            mapped += [Word({**w, "x": w["x"] / zoom + left, "y": w["y"] / zoom + top, "width": w["width"] / zoom, "height": w["height"] / zoom})
+                       for w in reading[1]]
         regions.append(((left, top, right, bottom), mapped))
     if not any(mapped for _, mapped in regions):
         return best
@@ -444,18 +445,34 @@ def read_labels(gray, directory, languages, policy, best, details=None):
             result.append(item)
             continue
         box, label_words = regions[item]
-        group = label_words + [w for w in best[1] if inside(w, box) and not any(overlaps(w, kept) for kept in label_words)]
-        group.sort(key=lambda w: center(w)[1])
-        rows = []
-        for w in group:  # a word joins the current line when its centre falls within 60% of that line's median height
-            if rows and abs(center(w)[1] - rows[-1][0]) < 0.6 * sorted(x["height"] for x in rows[-1][1])[len(rows[-1][1]) // 2]:
-                rows[-1][1].append(w)
+        group = []  # greedy arbitration: the most confident reading of each place wins, whichever pass produced it
+        # The global reading has page context, so a magnified one must beat it by a clear margin (5 points), not by a rounding error.
+        candidates = [(w["confidence"], w) for w in label_words] + [(w["confidence"] + 5, w) for w in best[1] if inside(w, box)]
+        for _, w in sorted(candidates, key=lambda pair: -pair[0]):
+            if not any(overlaps(w, kept) for kept in group):
+                group.append(w)
+        # Reading order: columns left to right (a vertical gap no word crosses, wider than 3 line heights), then lines top to bottom,
+        # then words left to right, so text from side-by-side blocks is not interleaved row by row.
+        typical = sorted(w["height"] for w in group)[len(group) // 2] if group else 0
+        columns, edge = [], None
+        for w in sorted(group, key=lambda word: word["x"]):
+            if columns and w["x"] - edge <= 3 * typical:
+                columns[-1].append(w)
+                edge = max(edge, w["x"] + w["width"])
             else:
-                rows.append([center(w)[1], [w]])
-        for number, (_, row) in enumerate(rows):
-            for w in sorted(row, key=lambda word: word["x"]):
-                w.line = ("label", item, number)
-                result.append(w)
+                columns.append([w])
+                edge = w["x"] + w["width"]
+        for column_number, column in enumerate(columns):
+            rows = []
+            for w in sorted(column, key=lambda word: center(word)[1]):  # a word joins the current line when its centre is within 60% of that line's median height
+                if rows and abs(center(w)[1] - rows[-1][0]) < 0.6 * sorted(x["height"] for x in rows[-1][1])[len(rows[-1][1]) // 2]:
+                    rows[-1][1].append(w)
+                else:
+                    rows.append([center(w)[1], [w]])
+            for number, (_, row) in enumerate(rows):
+                for w in sorted(row, key=lambda word: word["x"]):
+                    w.line = ("label", item, column_number, number)
+                    result.append(w)
     lines = []
     for word in result:
         if lines and lines[-1][0] == word.line:
@@ -487,10 +504,12 @@ def recognize(image, directory, policy, details=None):
     ambiguous = None
     orientation = 0  # clockwise quarter turns (degrees) needed to read the page upright: the direction the text runs in the canvas
     # Map processed boxes back to the displayed original (after EXIF orientation).
+    valid = Image.new("L", image.size, 255)  # real photo pixels, replayed through every transform below
     def rotate(angle):
-        nonlocal image
+        nonlocal image, valid
         before = image.size
         image = image.rotate(angle, expand=True, fillcolor="white", resample=Image.Resampling.BICUBIC)
+        valid = valid.rotate(angle, expand=True, fillcolor=0)
         transforms.append(("rotate", angle, before, image.size))
     if policy["quality"] != "fast" and min(image.size) >= 200:
         image.save(Path(directory) / "orientation.png")
@@ -531,12 +550,14 @@ def recognize(image, directory, policy, details=None):
     if bounds and (bounds[2]-bounds[0]) * (bounds[3]-bounds[1]) < gray.width * gray.height * 0.25:
         left, top = max(0, bounds[0]-24), max(0, bounds[1]-24)
         gray = gray.crop((left, top, min(gray.width, bounds[2]+24), min(gray.height, bounds[3]+24)))
+        valid = valid.crop((left, top, min(valid.width, bounds[2]+24), min(valid.height, bounds[3]+24)))
         transforms.append(('crop', left, top))
     scale = min(2.0 if min(gray.size) < 1000 else 1.0,
                 math.sqrt(policy["maxPixels"] / (gray.width * gray.height)))
     if scale > 1.01:
         before = gray.size
         gray = gray.resize((int(gray.width * scale), int(gray.height * scale)), Image.Resampling.LANCZOS)
+        valid = valid.resize(gray.size, Image.Resampling.NEAREST)
         transforms.append(("scale", before, gray.size))
     languages = "+".join(policy["languages"])
     best = tesseract(gray, directory, languages, 3, min(45, policy["timeoutSeconds"]), policy["quality"])
@@ -578,7 +599,7 @@ def recognize(image, directory, policy, details=None):
                         details['perspective'] = "applied"
 
     if policy["quality"] != "fast" and chain is transforms and min(gray.size) >= 200:  # rotated/rectified readings live in another space
-        best = read_labels(gray, directory, languages, policy, best, details)
+        best = read_labels(gray, directory, languages, policy, best, details, valid)
 
     def inverse(x, y):
         for transform in reversed(chain):

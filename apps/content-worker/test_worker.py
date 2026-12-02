@@ -296,6 +296,26 @@ class Corpus(unittest.TestCase):
         self.assertTrue(any(left <= 100 and top <= 700 and right >= 420 and bottom >= 860 and right - left < 500 for left, top, right, bottom in boxes))
         self.assertEqual(find_labels(Image.new("L", (1280, 960), 250)), [])
 
+    def test_rotation_fill_is_never_mistaken_for_a_label_and_label_words_keep_their_reading_order(self):
+        photo = Image.new("L", (1280, 960), 90)
+        ImageDraw.Draw(photo).rectangle((900, 0, 1280, 200), fill=255)  # looks like paper, but the mask says it is fill
+        valid = Image.new("L", photo.size, 255)
+        ImageDraw.Draw(valid).rectangle((900, 0, 1280, 200), fill=0)
+        self.assertEqual(find_labels(photo, valid=valid), [])
+        label = Image.new("RGB", (900, 500), "white")
+        draw = ImageDraw.Draw(label)
+        for row, text in enumerate(("Model CW9176I", "Serial WVN30220Y0C")):
+            draw.text((40, 60 + row * 120), text, fill="black", font=ImageFont.truetype(FONT, 34))
+        canvas = Image.new("RGB", (1400, 1000), (120, 85, 50))
+        canvas.paste(label, (250, 250))
+        with tempfile.TemporaryDirectory() as folder:
+            canvas.save(Path(folder) / "photo.jpg")
+            page = extract(str(Path(folder) / "photo.jpg"), "image/jpeg", POLICY)["pages"][0]
+        self.assertIn("WVN30220Y0C", page["text"])
+        self.assertEqual(sorted(page["text"].split()), sorted(word["text"] for word in page["words"]))
+        order = [word["text"] for word in page["words"]]
+        self.assertLess(order.index("Model"), order.index("Serial"))
+
     def test_canvas_is_the_original_bitmap_even_when_orientation_or_perspective_changes_the_working_image(self):
         from worker import recognize
         source = label().rotate(90, expand=True)              # OSD will turn it back: working image differs from the canvas
