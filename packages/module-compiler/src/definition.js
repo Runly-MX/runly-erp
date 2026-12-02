@@ -1,5 +1,6 @@
 import { FIELD_TYPES, KANBAN_GROUP_FIELD_TYPES, KANBAN_MAX_COLUMNS, RESERVED_NAMESPACES, isModuleIconName, validateDashboardSchema, validateKanbanSchema } from '@runly/module-engine/browser'
 import { moduleSlug, permKey, toKebab } from './templates/helpers.js'
+import { normalizePageView, validatePageView } from './pages.js'
 import { isRecordsViewKind, normalizeRecordsView, validateRecordsView } from './records-views.js'
 import { validateEntityLayout, validateFileFieldOptions } from './layout.js'
 import { validateEntityList } from './list-config.js'
@@ -125,10 +126,11 @@ export function validateModuleDefinition(input) {
   definition = withDisplayTypes(definition)
   validateRelations(definition.entities, errors)
   const viewKeys = new Set()
+  const pageViewsToCheck = []
   for (const [viewIndex, view] of (definition.views ?? []).entries()) {
     if (viewKeys.has(view.key)) errors.push(diagnostic(`views[${viewIndex}].key`, 'DUPLICATE_VIEW_KEY', `Duplicate view key "${view.key}".`))
     viewKeys.add(view.key)
-    if (!['DASHBOARD', 'KANBAN'].includes(view.kind) && !entityKeys.has(view.entity ?? view.schema?.entity)) errors.push(diagnostic(`views[${viewIndex}].entity`, 'VIEW_ENTITY_NOT_FOUND', `View entity "${view.entity}" does not exist.`))
+    if (!['DASHBOARD', 'KANBAN', 'COMPOSED'].includes(view.kind) && !entityKeys.has(view.entity ?? view.schema?.entity)) errors.push(diagnostic(`views[${viewIndex}].entity`, 'VIEW_ENTITY_NOT_FOUND', `View entity "${view.entity}" does not exist.`))
     if (view.kind === 'DASHBOARD') {
       const normalizedView = { ...view, schema: dashboardSchemaFromView(view, definition) }
       const dashboard = validateDashboardSchema(normalizedView.schema)
@@ -136,6 +138,7 @@ export function validateModuleDefinition(input) {
       validateDashboardReferences(normalizedView, definition.entities, viewIndex, errors)
     }
     if (isRecordsViewKind(view.kind)) validateRecordsView(view, definition, viewIndex, errors)
+    if (view.kind === 'COMPOSED') pageViewsToCheck.push([view, viewIndex])
     if (view.kind === 'KANBAN') {
       const normalizedView = { ...view, schema: kanbanSchemaFromView(view, definition) }
       for (const message of validateKanbanSchema(normalizedView.schema).errors) errors.push(diagnostic(`views[${viewIndex}]`, kanbanDiagnosticCode(message), message))
@@ -148,6 +151,7 @@ export function validateModuleDefinition(input) {
   // Actions see the entities as authored (computed fields keep their real type).
   const actionViewKeys = new Set([...viewKeys, ...input.entities.flatMap((entity) => ['table', 'form', 'detail', 'page'].map((kind) => `${moduleSlug(input.key)}.${entity.key ?? entity.name}.${kind}`))])
   input.entities.forEach((entity, entityIndex) => validateEntityActions(entity, `entities[${entityIndex}]`, errors, { entities: input.entities, definition: input, permissionKeys, viewKeys: actionViewKeys }))
+  for (const [view, viewIndex] of pageViewsToCheck) validatePageView(view, definition, viewIndex, errors, { permissionKeys, viewKeys, views: definition.views })
   validateExtensions(definition, permissionKeys, errors)
   validatePublicLinks(definition, permissionKeys, errors)
   validateDefinitionConnections(definition, errors)
@@ -249,7 +253,7 @@ export function normalizeModuleDefinition(input) {
   const generatedViewKeys = new Set(generatedViews.map((view) => view.key))
   const customViews = (input.views ?? [])
     .filter((view) => !generatedViewKeys.has(view.key))
-    .map((view) => view.kind === 'DASHBOARD' ? normalizeDashboardView(view, definition) : view.kind === 'KANBAN' ? normalizeKanbanView(view, definition) : isRecordsViewKind(view.kind) ? normalizeRecordsView(view, definition) : view)
+    .map((view) => view.kind === 'DASHBOARD' ? normalizeDashboardView(view, definition) : view.kind === 'KANBAN' ? normalizeKanbanView(view, definition) : view.kind === 'COMPOSED' ? normalizePageView(view, definition) : isRecordsViewKind(view.kind) ? normalizeRecordsView(view, definition) : view)
   definition.views = [...generatedViews, ...customViews]
   if (input.extensions) definition.extensions = input.extensions
   if (input.customEvents?.length) definition.customEvents = input.customEvents.map((event) => ({ key: event.key, label: event.label, ...(event.description ? { description: event.description } : {}), version: 1, payload: event.payload ?? {} }))

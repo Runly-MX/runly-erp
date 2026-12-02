@@ -3,6 +3,7 @@ import { requiredFeatures } from '../features.js'
 import { toPascal, moduleSlug, entityRouteBase, permKey, toKebab } from './helpers.js'
 import { dashboardFileName } from './dashboard.js'
 import { kanbanFileName } from './kanban.js'
+import { composedFileName } from '../pages.js'
 import { recordsViewFileName } from './records-view.js'
 import { isRecordsViewKind } from '../records-views.js'
 import { generatePublicResources, publicLinkViewFile } from '../public-links.js'
@@ -30,6 +31,7 @@ export function generateManifest(config) {
     ])
     .concat(config.preset === 'crud-custom' ? [`  './views/dashboard.custom.js',`] : [])
     .concat((config.views ?? []).filter((view) => view.kind === 'DASHBOARD').map((view) => `  './${dashboardFileName(view)}',`))
+    .concat((config.views ?? []).filter((view) => view.kind === 'COMPOSED').map((view) => `  './${composedFileName(view)}',`))
     .concat((config.views ?? []).filter((view) => view.kind === 'KANBAN').map((view) => `  './${kanbanFileName(view)}',`))
     .concat((config.views ?? []).filter((view) => isRecordsViewKind(view.kind)).map((view) => `  './${recordsViewFileName(view)}',`))
     .concat((config.publicLinks ?? []).map((link) => `  './${publicLinkViewFile(link)}',`))

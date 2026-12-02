@@ -19,6 +19,7 @@ export const BLUEPRINT_KINDS = Object.freeze({
   DETAIL:    'DETAIL',
   PAGE:      'PAGE',
   DASHBOARD: 'DASHBOARD',
+  COMPOSED:  'COMPOSED',
   KANBAN:    'KANBAN',
   CARDS:     'CARDS',
   CALENDAR:  'CALENDAR',

@@ -17,6 +17,7 @@ import { generateApiIndex } from './templates/api-index.js'
 import { generateValidatorsIndex } from './templates/validators-index.js'
 import { dashboardFileName, generateDashboardView } from './templates/dashboard.js'
 import { generateKanbanView, kanbanFileName } from './templates/kanban.js'
+import { generateComposedView, composedFileName } from './pages.js'
 import { generateRecordsView, recordsViewFileName } from './templates/records-view.js'
 import { isRecordsViewKind } from './records-views.js'
 import { generatePublicApi, generatePublicLinkView, publicLinkViewFile } from './public-links.js'
@@ -75,6 +76,7 @@ export function compileModule(rawDefinition) {
   for (const view of definition.views.filter((item) => item.kind === 'DASHBOARD')) {
     add(dashboardFileName(view), generateDashboardView(view))
   }
+  for (const view of definition.views.filter((item) => item.kind === 'COMPOSED')) add(composedFileName(view), generateComposedView(view))
   for (const view of definition.views.filter((item) => item.kind === 'KANBAN')) add(kanbanFileName(view), generateKanbanView(view))
   for (const view of definition.views.filter((item) => isRecordsViewKind(item.kind))) add(recordsViewFileName(view), generateRecordsView(view))
   if (definition.publicLinks?.length) {

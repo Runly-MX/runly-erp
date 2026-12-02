@@ -10,6 +10,7 @@ export const FEATURE_REMEDIES = Object.freeze({
   rollups: 'Quita los campos de resumen (rollup) o usa un toolchain con rollups.',
   uniqueConstraints: 'Quita entities[].uniques o usa un toolchain con uniqueConstraints.',
   checks: 'Quita entities[].checks o usa un toolchain con checks.',
+  pages: 'Quita las vistas COMPOSED (páginas compuestas) o usa un toolchain con pages.',
   actions: 'Quita entities[].actions o usa un toolchain con actions.',
 })
 
@@ -29,6 +30,7 @@ export function requiredFeatures(definition) {
     if (entity.actions?.length) { add('actions', `${base}.actions`); add('expressions', `${base}.actions`) }
     ;(entity.actions ?? []).forEach((action, i) => { if ((action.steps ?? []).some((step) => step?.op === 'emit')) add('customEvents', `${base}.actions[${i}]`) })
   })
+  ;(definition?.views ?? []).forEach((view, i) => { if (view?.kind === 'COMPOSED') { add('pages', `views[${i}]`); if (JSON.stringify(view.schema ?? view).includes('"when"')) add('expressions', `views[${i}]`) } })
   if (definition?.customEvents?.length) add('customEvents', 'customEvents')
   ;(definition?.automations ?? []).forEach((automation, i) => {
     const steps = automation.steps ?? []

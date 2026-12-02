@@ -25,6 +25,8 @@ export { validateDashboardSchema, DASHBOARD_WIDGET_TYPES, DASHBOARD_CHART_TYPES,
          DASHBOARD_DEFAULT_LIST_LIMIT, DASHBOARD_MAX_LIST_LIMIT } from './dashboard-schema.js'
 export { DATA_VIEW_FILTER_OPERATORS, DATA_VIEW_MAX_FILTER_VALUES,
          validateDataViewFilters, validateDataViewOrder } from './data-view-schema.js'
+export { validatePageSchema, describePageComponents, walkPageNodes, pagePathParams, pageNodeAsWidget, validatePageAction,
+         PAGE_COMPONENTS, PAGE_COMPONENT_TYPES, PAGE_DEVICES, PAGE_LIMITS, PAGE_PARAM_TYPES, PAGE_ACTION_TYPES, PAGE_VERSION } from './page-schema.js'
 export { validateKanbanSchema, KANBAN_GROUP_FIELD_TYPES, KANBAN_MAX_COLUMNS,
          KANBAN_DEFAULT_LIMIT, KANBAN_MAX_LIMIT } from './kanban-schema.js'
 export { validateRecordsViewSchema, RECORDS_VIEW_KINDS, RECORDS_VIEW_DATE_FIELD_TYPES,
