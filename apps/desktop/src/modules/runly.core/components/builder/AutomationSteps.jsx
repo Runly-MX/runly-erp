@@ -10,8 +10,9 @@ import { AutomationConditions } from "./AutomationConditions";
 import { AutomationArgsEditor } from "./AutomationArgsEditor";
 import { ApprovalStepEditor, HttpStepEditor } from "./AutomationStepEditors";
 import { LoopStepEditor } from "./LoopStepEditor";
-import { insertStep, moveStep, outputsOf, removeStep, withStepOutputs } from "../../lib/flowModel";
+import { argsToDisplay, argsToStored, checkFlowExpression, insertStep, moveStep, outputsOf, removeStep, stableRef, stepIdOf, withStepOutputs } from "../../lib/flowModel";
 import { InspectorSection } from "./InspectorSection";
+import { ExpressionEditor } from "./ExpressionEditor";
 
 const OWNER_LABELS = {
   "runly.calendar": "Calendario", "runly.files": "Archivos", "runly.notifications": "Notificaciones", "runly.contacts": "Contactos",
@@ -57,13 +58,26 @@ export function StepEditor({ step, steps, index, triggerType, recordLink = null,
   const argsTrigger = triggerType === "schedule" ? "event" : triggerType;
   // The trigger's data plus what the blocks before this one return.
   const available = withStepOutputs(fieldOptions, steps, index, ownerLabel);
+  const conditionList = Array.isArray(step.when) ? step.when : step.when ? [step.when] : [];
+  const expressionMode = isBranchStep(step) && conditionList.some((condition) => condition?.expression !== undefined);
+  const expressionFields = available.map((option) => ({ key: stableRef(option.value, steps), label: option.label, type: option.type === "id" ? "text" : option.type ?? "text" }));
+  const expressionCheck = checkFlowExpression(conditionList[0]?.expression, expressionFields.map((field) => field.key));
   const section = (title, description, body) => (withServiceSelect ? <InspectorSection title={title} description={description}>{body}</InspectorSection> : body);
 
   if (isBranchStep(step)) {
     return section("Qué comprobar", "Si se cumplen todas las condiciones el flujo sigue por «Sí»; si no, por «No». Los dos caminos se juntan después.",
       <div className="space-y-3">
-        <AutomationConditions trigger={{ type: "event", when: step.when }} heading="Si..." fieldOptions={available} readOnly={readOnly}
-          onChange={(when) => onChange({ ...step, when: when ?? [] })} />
+        {expressionMode ? (
+          <ExpressionEditor label="Condición avanzada" rows={2} value={conditionList[0]?.expression ?? ""} readOnly={readOnly} placeholder='steps.consulta.total > 1000 AND estado == "pendiente"'
+            fields={expressionFields} check={expressionCheck} expectLabel="verdadero o falso"
+            hint="Usa los datos del disparador y los resultados de pasos anteriores. Si un resultado no existe, la condición no se cumple."
+            onChange={(expression) => onChange({ ...step, when: [{ expression }] })} />
+        ) : (
+          <AutomationConditions trigger={{ type: "event", when: step.when }} heading="Si..." fieldOptions={available} readOnly={readOnly}
+            onChange={(when) => onChange({ ...step, when: when ?? [] })} />
+        )}
+        {!readOnly && <SwitchField label="Escribir la condición como expresión" description="Permite combinar datos con Y / O, comparar números y usar resultados de pasos anteriores." checked={expressionMode}
+          onChange={(on) => onChange({ ...step, when: on ? [{ expression: "" }] : [] })} />}
         <p className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/50 px-3 py-2 text-xs text-[hsl(var(--muted-foreground))]">
           Camino «Sí»: {step.yes} {step.yes === 1 ? "bloque" : "bloques"} · camino «No»: {step.no} {step.no === 1 ? "bloque" : "bloques"}. Agrega bloques con el «+» de cada camino en el lienzo, o aquí con «Agregar paso».
         </p>
@@ -90,8 +104,14 @@ export function StepEditor({ step, steps, index, triggerType, recordLink = null,
         </InspectorSection>
       )}
       {SERVICE_CONTRACTS[step.service] && section("Datos que se envían", "Para cada dato, elige de dónde sale su valor.",
-        <AutomationArgsEditor contract={SERVICE_CONTRACTS[step.service]} args={step.args ?? {}} triggerType={argsTrigger} recordLink={recordLink}
-          fieldOptions={available} readOnly={readOnly} onChange={(args) => onChange({ ...step, args })} />)}
+        <AutomationArgsEditor contract={SERVICE_CONTRACTS[step.service]} args={argsToDisplay(step.args ?? {}, steps)} triggerType={argsTrigger} recordLink={recordLink}
+          fieldOptions={available} readOnly={readOnly} onChange={(args) => onChange({ ...step, args: argsToStored(args, steps) })} />)}
+      {withServiceSelect && SERVICE_CONTRACTS[step.service] && (
+        <InspectorSection title="Identificador del paso" description={`Para usar sus resultados en pasos posteriores: steps.${stepIdOf(step, index)}.<dato>. Se conserva aunque cambies el orden.`}>
+          <TextField aria-label="Identificador del paso" value={step.id ?? ""} disabled={readOnly} placeholder={`paso${index + 1}`} maxLength={31}
+            onChange={(event) => onChange({ ...step, id: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") || undefined })} />
+        </InspectorSection>
+      )}
       {withServiceSelect && outputs.length > 0 && (
         <InspectorSection title="Lo que devuelve" description="Los bloques que van después pueden usar estos datos.">
           <ul className="flex flex-wrap gap-1.5">
@@ -170,7 +190,7 @@ export function AutomationSteps({ steps, triggerType, onError, fieldOptions, rea
           </div>
         );
       })}
-      {triggerType !== "record" && (
+      {triggerType !== "record" && triggerType !== "action" && (
         <p className="text-xs text-[hsl(var(--muted-foreground))]">
           {triggerType === "schedule"
             ? "Un horario corre en segundo plano, sin una persona que guarde; por eso solo aparecen las acciones que pueden correr así."

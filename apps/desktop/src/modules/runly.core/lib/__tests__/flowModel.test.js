@@ -178,3 +178,23 @@ test("a condition shows what it checks and its paths", () => {
   assert.deepEqual(stepIssues({ type: "branch", when: [], yes: 1, no: 1 }), ["Elige qué comprobar"]);
   assert.deepEqual(stepIssues(branch()), []);
 });
+
+import { argsToDisplay, argsToStored, fieldOptionsFor, legacyName, stableRef, describeTrigger } from "../flowModel.js";
+
+test("results are stored as stable typed references and shown with the picker's names", () => {
+  const steps = [{ id: "contacto", service: "runly.contacts:contacts.read", args: {} }, { service: "runly.contacts:contacts.create", args: {} }];
+  assert.equal(stableRef("paso1_name", steps), "steps.contacto.name");
+  assert.equal(stableRef("paso2_id", steps), "steps.paso2.id");
+  assert.equal(stableRef("folio", steps), "folio");
+  assert.equal(legacyName("steps.contacto.name", steps), "paso1_name");
+  const stored = argsToStored({ id: { from: "field", field: "paso1_id" }, name: { from: "field", field: "folio" }, note: { from: "field", field: "input.nota" } }, steps);
+  assert.deepEqual(stored, { id: { from: "ref", ref: "steps.contacto.id" }, name: { from: "field", field: "folio" }, note: { from: "ref", ref: "input.nota" } });
+  assert.deepEqual(argsToDisplay(stored, steps).id, { from: "field", field: "paso1_id" });
+});
+
+test("a flow started by a button offers the record, the button's inputs and the execution", () => {
+  const entities = [{ key: "orden", label: "Orden", fields: [{ key: "folio", label: "Folio", type: "text" }], actions: [{ key: "aprobar", label: "Aprobar", params: [{ key: "nota", label: "Nota", type: "text" }], steps: [] }] }];
+  const options = fieldOptionsFor({ type: "action", entity: "orden", action: "aprobar" }, entities);
+  assert.deepEqual(options.map((option) => option.value), ["folio", "input.nota", "action.executionId", "action.key", "selected.count", "user.id", "company.id"]);
+  assert.equal(describeTrigger({ type: "action", entity: "orden", action: "aprobar" }, { entities }).title, "Cuando alguien usa «Aprobar»");
+});

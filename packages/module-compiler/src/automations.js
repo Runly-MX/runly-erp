@@ -134,7 +134,7 @@ export function conditionsOf(when) {
 // event triggers need system ones. `search: true` lists the ones a loop can go over.
 export function automationServices({ trigger = 'record', afterDelay = false, search = false } = {}) {
   return Object.entries(SERVICE_CONTRACTS)
-    .filter(([, contract]) => (search ? isSearchService(contract) : contract.mutates || isRecordRead(contract)) && ((trigger === 'record' && !afterDelay) || contract.system))
+    .filter(([, contract]) => (search ? isSearchService(contract) : contract.mutates || isRecordRead(contract)) && (((trigger === 'record' || trigger === 'action') && !afterDelay) || contract.system))
     .map(([key, contract]) => ({ key, label: contract.label, args: contract.args, system: Boolean(contract.system), ...(contract.mutates ? {} : { read: true }) }))
 }
 

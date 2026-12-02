@@ -67,7 +67,7 @@ export function sourceOptions({ required, triggerType, type = "string", name = "
     ...(isPeople ? [] : [{ value: "field", label: "Un dato disponible" }]),
     ...(isText ? [{ value: "template", label: "Texto con datos" }] : []),
     ...(isPeople || type.endsWith("[]") || !(isText || type === "uuid") ? [] : [{ value: "recordId", label: triggerType === "event" ? "Id del registro del sistema" : "Id del registro" }]),
-    ...(triggerType === "record" ? [{ value: "actor", label: "Usuario que guarda" }] : []),
+    ...(triggerType === "record" || triggerType === "action" ? [{ value: "actor", label: "Usuario que guarda" }] : []),
   ];
 }
 

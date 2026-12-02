@@ -10,6 +10,7 @@ export { fieldOptionsFor, keyOf } from "../../lib/flowModel";
 
 const TRIGGER_TYPES = [
   { value: "record", label: "Cuando se guarda un registro de este módulo" },
+  { value: "action", label: "Cuando alguien usa un botón (acción) del módulo" },
   { value: "event", label: "Cuando pasa algo en Runly" },
   { value: "schedule", label: "En un horario" },
   { value: "webhook", label: "Cuando otro sistema me envía datos" },
@@ -137,7 +138,10 @@ export function TriggerEditor({ automation, entities, events, allowedTriggers, r
   const setTrigger = (patch) => onPatch({ trigger: { ...trigger, ...patch } });
   const changeType = (type) => {
     if (type === "record") onPatch({ trigger: { type, entity: keyOf(entities[0] ?? {}), on: "create" }, steps: emptySteps });
-    else if (type === "event") onPatch({ trigger: { type, event: events[0]?.key }, steps: emptySteps });
+    else if (type === "action") {
+      const owner = entities.find((item) => (item.actions ?? []).some((action) => action.steps?.some((step) => !["openForm", "openRecord", "openView", "navigate", "message", "refresh"].includes(step.op)))) ?? entities[0] ?? {};
+      onPatch({ trigger: { type, entity: keyOf(owner), action: (owner.actions ?? [])[0]?.key ?? "" }, steps: emptySteps });
+    } else if (type === "event") onPatch({ trigger: { type, event: events[0]?.key }, steps: emptySteps });
     else if (type === "webhook") onPatch({ trigger: { type, fields: [] }, steps: emptySteps });
     else if (type === "date") onPatch({ trigger: { type, source: DATE_SOURCES[0]?.key, offsetDays: -3, at: "08:00" }, steps: emptySteps });
     else onPatch({ trigger: { type, every: "day", at: "08:00" }, steps: emptySteps });
@@ -152,6 +156,15 @@ export function TriggerEditor({ automation, entities, events, allowedTriggers, r
             onValueChange={(value) => onPatch({ trigger: { type: "record", entity: value, on: trigger.on }, steps: resetSteps(steps) })} />
           <SelectField label="Momento" options={ON_OPTIONS} value={trigger.on} disabled={readOnly}
             onValueChange={(on) => setTrigger({ on, ...(on === "create" ? { when: dropChanged(trigger.when) } : {}) })} />
+        </>
+      )}
+      {trigger.type === "action" && (
+        <>
+          <SelectField label="Entidad" options={entities.filter((item) => (item.actions ?? []).length).map((item) => ({ value: keyOf(item), label: item.label ?? keyOf(item) }))} value={trigger.entity ?? ""} disabled={readOnly} placeholder="Entidad con acciones"
+            onValueChange={(value) => onPatch({ trigger: { type: "action", entity: value, action: (entities.find((item) => keyOf(item) === value)?.actions ?? [])[0]?.key ?? "" }, steps: resetSteps(steps) })} />
+          <SelectField label="Botón" options={(entities.find((item) => keyOf(item) === trigger.entity)?.actions ?? []).map((action) => ({ value: action.key, label: action.label }))} value={trigger.action ?? ""} disabled={readOnly} placeholder="Elige el botón"
+            onValueChange={(action) => onPatch({ trigger: { type: "action", entity: trigger.entity, action }, steps: resetSteps(steps) })} />
+          <p className="text-xs text-[hsl(var(--muted-foreground))] sm:col-span-2">Agrega a ese botón el paso «Iniciar una automatización» con esta automatización. El flujo recibe el registro, los datos que pide el botón y la identidad de la ejecución; actúa con los permisos de quien lo usa.</p>
         </>
       )}
       {trigger.type === "event" && (

@@ -2,6 +2,7 @@
 // moving and removing steps while keeping the rules the compiler enforces
 // (docs/developers/automatizaciones.md), and the texts shown on each node.
 // No React in here so it can be unit tested.
+import { ExpressionError, analyzeExpression, parseExpression } from "@runly/module-engine/browser";
 import { argLabel } from "./argLabels.js";
 import { MAX_BRANCHES, MAX_DELAYS, MAX_STEPS, SERVICE_CONTRACTS, automationDateSources, branchLanes, conditionsOf, isApprovalStep, isBranchStep, isDelayStep, isHttpStep, isLoopStep, isPauseStep, laneOwner, stepOutputKeys } from "@runly/module-compiler/browser";
 
@@ -256,6 +257,11 @@ const DATE_SOURCES = automationDateSources();
 export const dateSourceOf = (trigger) => (trigger?.type === "date" ? DATE_SOURCES.find((source) => source.key === trigger.source) ?? null : null);
 
 export function describeTrigger(trigger, { entities = [], events = [] } = {}) {
+  if (trigger.type === "action") {
+    const owner = entities.find((item) => (item.key ?? item.name) === trigger.entity);
+    const action = (owner?.actions ?? []).find((item) => item.key === trigger.action);
+    return { title: action ? `Cuando alguien usa «${action.label}»` : "Elige una acción", detail: owner ? `Botón de ${owner.label ?? owner.key}` : "Botón del módulo" };
+  }
   if (trigger.type === "date") {
     const source = dateSourceOf(trigger);
     const days = Math.abs(Number(trigger.offsetDays) || 0);
@@ -303,7 +309,7 @@ export function stepKindLabel(step) {
 }
 
 export function triggerKindLabel(trigger) {
-  return { record: "Disparador · registro", event: "Disparador · evento", schedule: "Disparador · horario", webhook: "Disparador · webhook", date: "Disparador · fecha" }[trigger.type] ?? "Disparador";
+  return { action: "Disparador · botón", record: "Disparador · registro", event: "Disparador · evento", schedule: "Disparador · horario", webhook: "Disparador · webhook", date: "Disparador · fecha" }[trigger.type] ?? "Disparador";
 }
 
 // Spanish wording for the diagnostics the API returns when an automation does not
@@ -373,7 +379,25 @@ export function pickerOptions(fieldOptions = []) {
 
 // Fields a block can read from the trigger: the entity's fields, the event payload
 // or the fields a webhook announces.
+// What a flow started by a button can read: the record, the validated inputs and the execution (nothing else of the request).
+export const ACTION_CONTEXT_OPTIONS = [
+  { value: "action.executionId", label: "Identificador de la ejecución", type: "id" },
+  { value: "action.key", label: "Clave de la acción" },
+  { value: "selected.count", label: "Registros seleccionados", type: "number" },
+  { value: "user.id", label: "Persona que usó el botón", type: "id" },
+  { value: "company.id", label: "Empresa", type: "id" },
+];
+
 export function fieldOptionsFor(trigger, entities = [], events = []) {
+  if (trigger.type === "action") {
+    const entity = entities.find((item) => keyOf(item) === trigger.entity);
+    const action = (entity?.actions ?? []).find((item) => item.key === trigger.action);
+    return [
+      ...(entity?.fields ?? []).map((field) => ({ value: keyOf(field), label: field.label ?? friendlyLabel(keyOf(field)), type: field.type, group: "Del registro" })),
+      ...(action?.params ?? []).map((param) => ({ value: `input.${param.key}`, label: param.label ?? friendlyLabel(param.key), type: param.type, group: "Datos que pidió el botón" })),
+      ...ACTION_CONTEXT_OPTIONS.map((option) => ({ ...option, group: "De la ejecución" })),
+    ];
+  }
   if (trigger.type === "webhook") return (trigger.fields ?? []).map((field) => ({ value: field.key, label: field.label || friendlyLabel(field.key) }));
   if (trigger.type === "date") return (dateSourceOf(trigger)?.fields ?? []).map((item) => ({ value: item.key, label: item.label, description: item.description, example: item.example, type: item.type }));
   if (trigger.type === "event") {
@@ -482,4 +506,36 @@ export function uiAfterMove(ui, from, to) {
 export function uiFit(ui, count) {
   if (!ui?.steps || ui.steps.length <= count) return ui;
   return cleanUi({ ...ui, steps: ui.steps.slice(0, count) });
+}
+
+// Results used to be named paso<N>_<key>; new references point at the step's stable id (steps.<id>.<key>) and keep their type.
+export const stepIdOf = (step, index) => step?.id ?? `paso${index + 1}`;
+export function stableRef(name, steps = []) {
+  const match = /^paso(\d+)_(.+)$/.exec(String(name ?? ""));
+  return match && steps[Number(match[1]) - 1] ? `steps.${stepIdOf(steps[Number(match[1]) - 1], Number(match[1]) - 1)}.${match[2]}` : name;
+}
+// Display side: a stored reference shown with the name the pickers list.
+export function legacyName(ref, steps = []) {
+  const match = /^steps\.([a-z0-9_]+)\.(.+)$/.exec(String(ref ?? ""));
+  const index = match ? steps.findIndex((step, at) => stepIdOf(step, at) === match[1]) : -1;
+  return index >= 0 ? `paso${index + 1}_${match[2]}` : ref;
+}
+// Arguments as the pickers edit them (field sources) -> as stored (typed references), and back.
+export const argsToStored = (args = {}, steps = []) => Object.fromEntries(Object.entries(args).map(([name, source]) => {
+  if (source?.from === "field" && (source.field.includes(".") || /^paso\d+_/.test(source.field))) return [name, { from: "ref", ref: stableRef(source.field, steps) }];
+  return [name, source];
+}));
+export const argsToDisplay = (args = {}, steps = []) => Object.fromEntries(Object.entries(args).map(([name, source]) => (source?.from === "ref" ? [name, { from: "field", field: legacyName(source.ref, steps) }] : [name, source])));
+
+// Expression of a condition, checked against what exists at that point of the flow (same engine as the server).
+export function checkFlowExpression(source, names) {
+  if (!String(source ?? "").trim()) return { ok: false, empty: true, dependencies: [], error: { message: "Escribe la condición." } };
+  try {
+    const { type, dependencies } = analyzeExpression(parseExpression(source), { fields: new Set(names) });
+    if (type !== "any" && type !== "boolean") return { ok: false, dependencies, error: { message: "La condición debe dar verdadero o falso." } };
+    return { ok: true, type, dependencies };
+  } catch (error) {
+    if (error instanceof ExpressionError) return { ok: false, dependencies: [], error: { message: error.code === "EXPR_UNKNOWN_FIELD" ? `${error.message} (solo están disponibles los datos del disparador y los resultados de pasos anteriores por un camino que siempre se ejecuta)` : error.message, position: error.position } };
+    throw error;
+  }
 }
