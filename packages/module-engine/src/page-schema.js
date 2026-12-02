@@ -45,7 +45,7 @@ export const PAGE_COMPONENTS = Object.freeze({
   chart: { category: 'data', label: 'Gráfico', data: 'series', props: { title: { ...str(80), required: true }, chart: { ...oneOf('bar', 'line', 'pie', 'donut'), required: true } }, children: null },
   recordList: { category: 'data', label: 'Lista de registros', data: 'records', props: { title: str(80), titleField: { ...str(60), required: true }, subtitleField: str(60), emptyText: str(120), open: { type: 'link' } }, children: null },
   recordTable: { category: 'data', label: 'Tabla de registros', data: 'table', actions: ['row', 'bulk', 'toolbar'], props: { title: str(80), columns: { ...fieldList(PAGE_LIMITS.maxTableColumns), required: true }, emptyText: str(120), open: { type: 'link' } }, children: null },
-  recordDetail: { category: 'data', label: 'Detalle de registro', data: 'record', context: 'recordParam', props: { fields: fieldList(24), title: str(80) }, children: null },
+  recordDetail: { category: 'data', label: 'Detalle de registro', data: 'record', context: 'recordParam', actions: ['detail'], props: { fields: fieldList(24), title: str(80) }, children: null },
   form: { category: 'data', label: 'Formulario', data: 'form', props: { mode: { ...oneOf('create', 'edit'), required: true }, title: str(80), onSuccess: { type: 'link' } }, children: null },
   actionButton: { category: 'action', label: 'Botón de acción', actions: ['single'], props: { label: { ...str(60), required: true }, variant: oneOf('primary', 'secondary', 'outline', 'ghost') }, children: null },
 })

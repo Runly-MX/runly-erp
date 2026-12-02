@@ -54,3 +54,14 @@ test('unsafe or unknown page content is rejected with stable codes, navigation c
   ok.navigation = [{ label: 'Resumen', page: 'agenda.resumen', path: '/app/m/custom.agenda/resumen', permission: 'agenda.cita.read' }]
   assert.deepEqual(codes(ok), [])
 })
+
+test('the assets and maintenance demo application is a valid, compilable definition using every phase', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const definition = JSON.parse(await readFile(new URL('./fixtures/assets-maintenance.definition.json', import.meta.url), 'utf8'))
+  const result = validateModuleDefinition(definition)
+  assert.deepEqual(result.errors, [])
+  const used = new Set(featureGaps(definition, {}).map((g) => g.feature))
+  for (const feature of ['formulas', 'rollups', 'uniqueConstraints', 'checks', 'actions', 'customEvents', 'automationRefs', 'pages']) assert.ok(used.has(feature), feature)
+  const compiled = compileModule(definition)
+  assert.equal(compiled.files.filter((f) => /page-composed\.js$/.test(f.path)).length, 3)
+})

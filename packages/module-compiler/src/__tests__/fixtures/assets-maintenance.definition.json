@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "key": "custom.activosmant",
+  "name": "Activos y mantenimiento",
+  "version": "1.0.0",
+  "icon": "Wrench",
+  "color": "#0EA5E9",
+  "pwa": { "shortName": "Activos", "startPath": "/resumen" },
+  "preset": "crud",
+  "entities": [
+    {
+      "key": "categoria", "label": "Categoría", "pluralLabel": "Categorías",
+      "fields": [
+        { "key": "nombre", "type": "text", "label": "Nombre", "required": true },
+        { "key": "codigo", "type": "text", "label": "Código", "required": true },
+        { "key": "activos_total", "type": "rollup", "label": "Activos", "rollup": { "entity": "activo", "field": "categoria", "aggregate": "count" } }
+      ],
+      "uniques": [{ "name": "codigo", "fields": ["codigo"], "message": "Ya existe una categoría con ese código." }]
+    },
+    {
+      "key": "activo", "label": "Activo", "pluralLabel": "Activos",
+      "fields": [
+        { "key": "codigo", "type": "text", "label": "Código", "required": true },
+        { "key": "nombre", "type": "text", "label": "Nombre", "required": true },
+        { "key": "categoria", "type": "relation", "label": "Categoría", "targetEntity": "categoria" },
+        { "key": "estado", "type": "select", "label": "Estado", "required": true, "options": [{ "value": "operativo", "label": "Operativo" }, { "value": "en_mantenimiento", "label": "En mantenimiento" }, { "value": "baja", "label": "Baja" }] },
+        { "key": "fecha_compra", "type": "date", "label": "Fecha de compra" },
+        { "key": "costo", "type": "decimal", "label": "Costo" },
+        { "key": "vida_util_meses", "type": "number", "label": "Vida útil (meses)" },
+        { "key": "costo_mensual", "type": "formula", "label": "Costo mensual", "resultType": "number", "expression": "IF(vida_util_meses > 0, costo / vida_util_meses, 0)", "displayFormat": "currency" },
+        { "key": "ordenes_total", "type": "rollup", "label": "Órdenes", "rollup": { "entity": "orden", "field": "activo", "aggregate": "count" } },
+        { "key": "costo_mantenimiento", "type": "rollup", "label": "Costo de mantenimiento", "rollup": { "entity": "orden", "field": "activo", "aggregate": "sum", "source": "costo" } },
+        { "key": "costo_total", "type": "formula", "label": "Costo total", "resultType": "number", "expression": "COALESCE(costo, 0) + COALESCE(costo_mantenimiento, 0)", "displayFormat": "currency" }
+      ],
+      "uniques": [{ "name": "codigo", "fields": ["codigo"], "message": "Ya existe un activo con ese código." }],
+      "checks": [
+        { "key": "costo_no_negativo", "expression": "COALESCE(costo, 0) >= 0", "message": "El costo no puede ser negativo." },
+        { "key": "baja_sin_fecha_futura", "expression": "estado != \"baja\" OR COALESCE(vida_util_meses, 1) > 0", "message": "Un activo dado de baja necesita una vida útil válida." }
+      ],
+      "actions": [
+        { "key": "a_mantenimiento", "label": "Enviar a mantenimiento", "icon": "RefreshCw", "variant": "primary", "placements": ["row", "detail", "bulk"], "visibleWhen": "estado == \"operativo\"",
+          "params": [{ "key": "motivo", "label": "Motivo", "type": "text", "required": true }],
+          "steps": [{ "op": "transition", "field": "estado", "from": ["operativo"], "to": "en_mantenimiento" }, { "op": "automation", "key": "aviso_mantenimiento" }, { "op": "emit", "event": "activo_en_mantenimiento", "payload": { "codigo": "codigo", "nombre": "nombre" } }],
+          "success": "Activo {{codigo}} enviado a mantenimiento.", "bulk": { "mode": "partial", "max": 100 } },
+        { "key": "dar_de_baja", "label": "Dar de baja", "icon": "Trash2", "variant": "destructive", "placements": ["row", "detail", "bulk"], "visibleWhen": "estado != \"baja\"",
+          "confirm": { "title": "Dar de baja {{codigo}}", "message": "El activo dejará de estar disponible.", "destructive": true },
+          "steps": [{ "op": "transition", "field": "estado", "from": ["operativo", "en_mantenimiento"], "to": "baja" }],
+          "success": "Activo {{codigo}} dado de baja.", "bulk": { "mode": "partial", "max": 100 } },
+        { "key": "alta_rapida", "label": "Alta rápida", "icon": "Plus", "placements": ["toolbar"],
+          "params": [{ "key": "codigo", "label": "Código", "type": "text", "required": true }, { "key": "nombre", "label": "Nombre", "type": "text", "required": true }],
+          "steps": [{ "op": "create", "entity": "activo", "set": { "codigo": "param_codigo", "nombre": "param_nombre", "estado": "\"operativo\"" } }],
+          "success": "Activo creado." }
+      ]
+    },
+    {
+      "key": "orden", "label": "Orden de mantenimiento", "pluralLabel": "Órdenes de mantenimiento",
+      "fields": [
+        { "key": "folio", "type": "text", "label": "Folio", "required": true },
+        { "key": "activo", "type": "relation", "label": "Activo", "required": true, "targetEntity": "activo" },
+        { "key": "tipo", "type": "select", "label": "Tipo", "required": true, "options": [{ "value": "preventivo", "label": "Preventivo" }, { "value": "correctivo", "label": "Correctivo" }] },
+        { "key": "estado", "type": "select", "label": "Estado", "required": true, "options": [{ "value": "abierta", "label": "Abierta" }, { "value": "cerrada", "label": "Cerrada" }] },
+        { "key": "fecha", "type": "date", "label": "Fecha" },
+        { "key": "costo", "type": "decimal", "label": "Costo" },
+        { "key": "descripcion", "type": "textarea", "label": "Descripción" }
+      ],
+      "uniques": [{ "name": "folio", "fields": ["folio"], "message": "Ya existe una orden con ese folio." }],
+      "checks": [{ "key": "costo_orden", "expression": "COALESCE(costo, 0) >= 0", "message": "El costo no puede ser negativo." }],
+      "actions": [
+        { "key": "cerrar", "label": "Cerrar orden", "icon": "Check", "placements": ["row", "detail", "bulk"], "visibleWhen": "estado == \"abierta\"",
+          "steps": [{ "op": "transition", "field": "estado", "from": ["abierta"], "to": "cerrada" }], "success": "Orden {{folio}} cerrada.", "bulk": { "mode": "partial", "max": 100 } }
+      ]
+    }
+  ],
+  "customEvents": [{ "key": "activo_en_mantenimiento", "label": "Activo enviado a mantenimiento", "version": 1, "payload": { "codigo": "text", "nombre": "text" } }],
+  "automations": [
+    { "key": "aviso_mantenimiento", "label": "Avisar mantenimiento", "enabled": true, "trigger": { "type": "action", "entity": "activo", "action": "a_mantenimiento" },
+      "steps": [{ "id": "aviso", "service": "runly.notifications:notifications.send", "args": { "userIds": { "from": "actor" }, "title": { "from": "template", "template": "Activo {{codigo}} en mantenimiento: {{input.motivo}}" } } }] }
+  ],
+  "views": [
+    { "key": "activosmant.resumen", "kind": "COMPOSED", "schema": {
+      "title": "Resumen de activos", "description": "Estado general de activos y mantenimiento.", "path": "/app/m/custom.activosmant/resumen", "layout": { "maxWidth": "xl" },
+      "root": [
+        { "id": "encabezado", "type": "heading", "props": { "text": "Resumen de activos", "level": 1, "description": "Estado general de activos y mantenimiento." } },
+        { "id": "indicadores", "type": "row", "props": { "stack": "md" }, "children": [
+          { "id": "col_total", "type": "column", "props": { "span": { "base": 12, "md": 4 } }, "children": [{ "id": "k_total", "type": "stat", "props": { "label": "Activos" }, "source": { "entity": "activo", "aggregate": "count" } }] },
+          { "id": "col_mant", "type": "column", "props": { "span": { "base": 12, "md": 4 } }, "children": [{ "id": "k_mant", "type": "stat", "props": { "label": "En mantenimiento" }, "source": { "entity": "activo", "aggregate": "count", "filters": [{ "field": "estado", "operator": "eq", "value": "en_mantenimiento" }] } }] },
+          { "id": "col_costo", "type": "column", "props": { "span": { "base": 12, "md": 4 } }, "children": [{ "id": "k_costo", "type": "stat", "props": { "label": "Costo de adquisición", "format": "currency" }, "source": { "entity": "activo", "aggregate": "sum", "aggregateField": "costo" } }] }
+        ] },
+        { "id": "analisis", "type": "row", "children": [
+          { "id": "col_grafico", "type": "column", "props": { "span": { "base": 12, "md": 6 } }, "children": [{ "id": "g_estado", "type": "chart", "props": { "title": "Activos por estado", "chart": "donut" }, "source": { "entity": "activo", "aggregate": "count", "groupBy": "estado" } }] },
+          { "id": "col_ordenes", "type": "column", "props": { "span": { "base": 12, "md": 6 } }, "visible": { "devices": ["tablet", "desktop"] }, "children": [{ "id": "l_ordenes", "type": "recordList", "props": { "title": "Órdenes recientes", "titleField": "folio", "subtitleField": "estado" }, "source": { "entity": "orden", "limit": 5, "orderBy": { "field": "created_at", "direction": "desc" } } }] }
+        ] },
+        { "id": "acciones", "type": "row", "children": [
+          { "id": "col_btn", "type": "column", "props": { "span": 12 }, "children": [
+            { "id": "b_nuevo", "type": "actionButton", "props": { "label": "Nuevo activo" }, "actions": { "type": "navigate", "page": "activosmant.nuevo_activo" } }
+          ] }
+        ] },
+        { "id": "t_activos", "type": "recordTable", "props": { "title": "Activos", "columns": ["codigo", "nombre", "estado", "costo", "costo_total"], "open": { "page": "activosmant.activo_detalle", "params": { "activoId": "id" } } },
+          "source": { "entity": "activo", "pageSize": 10, "orderBy": { "field": "created_at", "direction": "desc" } },
+          "actions": { "row": [{ "type": "entityAction", "entity": "activo", "action": "a_mantenimiento" }, { "type": "entityAction", "entity": "activo", "action": "dar_de_baja" }], "bulk": [{ "type": "entityAction", "entity": "activo", "action": "a_mantenimiento" }], "toolbar": [{ "type": "entityAction", "entity": "activo", "action": "alta_rapida" }] } }
+      ] } },
+    { "key": "activosmant.activo_detalle", "kind": "COMPOSED", "schema": {
+      "title": "Detalle del activo", "path": "/app/m/custom.activosmant/activo/:activoId", "params": [{ "name": "activoId", "type": "uuid" }], "layout": { "maxWidth": "xl" },
+      "root": [
+        { "id": "d_activo", "type": "recordDetail", "props": { "title": "Activo", "fields": ["codigo", "nombre", "estado", "costo", "costo_mensual", "ordenes_total", "costo_mantenimiento", "costo_total"] }, "source": { "entity": "activo", "recordParam": "activoId" },
+          "actions": { "detail": [{ "type": "entityAction", "entity": "activo", "action": "a_mantenimiento" }, { "type": "entityAction", "entity": "activo", "action": "dar_de_baja" }] } },
+        { "id": "pestanas", "type": "tabs", "children": [
+          { "id": "tab_ordenes", "type": "tab", "props": { "label": "Órdenes" }, "children": [
+            { "id": "t_ordenes", "type": "recordTable", "props": { "title": "Órdenes del activo", "columns": ["folio", "tipo", "estado", "costo"] },
+              "source": { "entity": "orden", "pageSize": 10, "filters": [{ "field": "activo", "operator": "eq", "value": { "param": "activoId" } }] },
+              "actions": { "row": [{ "type": "entityAction", "entity": "orden", "action": "cerrar" }], "bulk": [{ "type": "entityAction", "entity": "orden", "action": "cerrar" }] } }
+          ] },
+          { "id": "tab_editar", "type": "tab", "props": { "label": "Editar" }, "children": [
+            { "id": "f_editar", "type": "form", "props": { "mode": "edit", "title": "Editar activo" }, "source": { "entity": "activo", "recordParam": "activoId" } }
+          ] }
+        ] },
+        { "id": "volver", "type": "actionButton", "props": { "label": "Volver al resumen", "variant": "outline" }, "actions": { "type": "navigate", "page": "activosmant.resumen" } }
+      ] } },
+    { "key": "activosmant.nuevo_activo", "kind": "COMPOSED", "schema": {
+      "title": "Nuevo activo", "path": "/app/m/custom.activosmant/nuevo", "layout": { "maxWidth": "lg" },
+      "root": [
+        { "id": "h_nuevo", "type": "heading", "props": { "text": "Nuevo activo", "level": 1 } },
+        { "id": "f_nuevo", "type": "form", "props": { "mode": "create", "onSuccess": { "page": "activosmant.activo_detalle", "params": { "activoId": "id" } } }, "source": { "entity": "activo" } }
+      ] } }
+  ],
+  "navigation": [
+    { "label": "Resumen", "icon": "Wrench", "path": "/app/m/custom.activosmant/resumen", "page": "activosmant.resumen", "permission": "activosmant.activo.read", "generated": false }
+  ]
+}
