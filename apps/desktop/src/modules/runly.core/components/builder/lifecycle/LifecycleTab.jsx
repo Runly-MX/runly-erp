@@ -113,8 +113,8 @@ export function LifecycleTab({ project, token, readOnly, flush, draftVersion, on
               <Badge variant={planData.canApply ? "secondary" : "destructive"}>{planData.canApply ? "Se puede aplicar" : planData.blockedBy === "UPDATE_IN_PROGRESS" ? "Hay una actualización en curso" : "Hay bloqueos"}</Badge>
             </div>
             <p className="text-sm">{planData.reversibility.summary}</p>
-            {planData.plan?.schemaMigration?.blockers?.length ? <ul className="list-disc pl-5 text-sm text-red-700">{planData.plan.schemaMigration.blockers.map((b, i) => <li key={i}>{b.reason}</li>)}</ul> : null}
-            {planData.plan?.schemaMigration?.operations?.length ? <p className="text-xs text-[hsl(var(--muted-foreground))]">{planData.plan.schemaMigration.operations.length} operaciones de esquema · seguridad: {planData.plan.schemaMigration.safety}</p> : null}
+            {planData.plan?.blockers?.length ? <ul className="list-disc pl-5 text-sm text-red-700" data-testid="plan-blockers">{planData.plan.blockers.map((b, i) => <li key={i}>{b}</li>)}</ul> : null}
+            {planData.plan?.changes?.length ? <ul className="list-disc pl-5 text-sm">{planData.plan.changes.slice(0, 20).map((change, i) => <li key={i}>{typeof change === "string" ? change : change.label ?? change.message ?? JSON.stringify(change)}</li>)}</ul> : null}
             <DiffView diff={planData.diff} />
           </div>
         ) : null}

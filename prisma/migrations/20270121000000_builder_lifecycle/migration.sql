@@ -23,6 +23,15 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+-- Nor can it be deleted one by one; it only goes away together with its project (the project row is already gone when the cascade runs).
+CREATE OR REPLACE FUNCTION module_builder_revision_no_delete() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public."module_builder_project" WHERE "id" = OLD."project_id") THEN
+    RAISE EXCEPTION 'MODULE_BUILDER_REVISION_IMMUTABLE' USING ERRCODE = '23000';
+  END IF;
+  RETURN OLD;
+END $$;
+CREATE TRIGGER "module_builder_revision_no_delete_v1" BEFORE DELETE ON "module_builder_revision" FOR EACH ROW EXECUTE FUNCTION module_builder_revision_no_delete();
 CREATE TRIGGER "module_builder_revision_immutable_v1" BEFORE UPDATE ON "module_builder_revision" FOR EACH ROW EXECUTE FUNCTION module_builder_revision_immutable();
 
 CREATE TABLE "module_builder_update_run" (

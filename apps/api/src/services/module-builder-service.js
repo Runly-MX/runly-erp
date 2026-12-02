@@ -329,9 +329,9 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     let plan = null
     if (modulesDir && wiring.packageSvc?.checkZip) {
       const report = await wiring.packageSvc.checkZip({ key: project.moduleKey, fileBuffer: await archiveModule(compiled), modulesDir, decisions, authority: MODULE_CODE_AUTHORITY.BUILDER_COMPILER })
-      plan = { outcome: report.outcome ?? null, valid: report.valid ?? true, schemaMigration: report.schemaMigration ?? report.preflight?.schemaMigration ?? null, report: { blockers: report.blockers ?? [], warnings: report.warnings ?? [] } }
+      plan = { blocked: Boolean(report.blocked), blockers: report.blockers ?? [], changes: report.changes ?? [], warnings: report.warnings ?? [], structure: report.structure ?? null, decisionsPending: Boolean(report.decisionsPending), noChanges: Boolean(report.noChanges), versionNotIncreased: Boolean(report.versionNotIncreased) }
     }
-    const blocked = Boolean(plan?.schemaMigration && (plan.schemaMigration.blockers?.length || plan.schemaMigration.drift?.length))
+    const blocked = Boolean(plan?.blocked)
     const running = await prisma.moduleBuilderUpdateRun.findFirst({ where: { moduleKey: project.moduleKey, status: 'RUNNING' }, select: { id: true, startedAt: true } })
     return { moduleKey: project.moduleKey, fromVersion: project.publishedDefinition?.version ?? null, toVersion: compiled.definition.version, packageHash: compiled.packageHash, draftVersion: project.draftVersion, diff, reversibility, plan, canApply: !blocked && !running, blockedBy: running ? 'UPDATE_IN_PROGRESS' : blocked ? 'MIGRATION_BLOCKERS' : null }
   }
