@@ -1,4 +1,59 @@
-# Content Intelligence V1: Release Candidate (etapa 4D)
+# Content Intelligence V1: Release Candidate
+
+## Estado de adopción actualizado — 2026-12-01
+
+**APTO PARA PRUEBAS AISLADAS. Integración funcional de V1 aprobada; no certificado
+para staging, piloto ni producción.** El desarrollo continúa congelado salvo
+defectos reproducibles durante integración.
+
+Se ejecutó `vertical-closure.mjs --run` con la API real de Archivos, Storage,
+Auth, PostgreSQL, worker y Chromium: **16 formatos y cinco fotos privadas**,
+4/5 series recuperadas, búsqueda exacta/parcial/con espacios, fragmentos,
+búsqueda combinada de imágenes/PDF/Office, histórico con cola máxima de cuatro,
+pausa/reanudación, permisos e aislamiento multiempresa. Se generó y descargó un
+PDF buscable de dos páginas y otro lector extrajo su texto. Los siete casos de
+visor (PNG, PDF escaneado y cinco fotos) pasaron resaltado, selección y copia.
+Resultado final: 38 registros agrupados aprobados y limpieza sin errores.
+
+Se corrigió **un defecto de producto**: la capa nativa de texto PDF interceptaba
+los clics del overlay OCR. El overlay compartido se coloca ahora por encima,
+conservando el paso de eventos cuando no es interactivo. No se cambió el motor
+para forzar 5/5 ni se ampliaron formatos, Office incrustado o PDF mixto.
+Commit de corrección y arnés: `4b9e57fbf`.
+
+API/Prisma se fijaron en `5c850d95d221`; frontend de esa base más la corrección
+PDF; worker con `0757ade43` y `0dc5ecad4`. Se verificaron código, contrato,
+306 migraciones y topología del laboratorio. No se mezclaron cambios ajenos
+sin confirmar. Es una ejecución en modo fuente con dependencias reutilizadas,
+no una certificación de imágenes de release ni de todos los cambios posteriores
+de Application Builder.
+
+En el mismo entorno pasaron funcionamiento sin worker y OFF por defecto,
+subida/descarga normal sin crear trabajos, activación/desactivación, presión
+de memoria acotada con pausa y recuperación sin pérdida, límites y recuperación
+de resultado/búsqueda tras reiniciar worker y API. Los tiempos observados por
+formato y todos los límites están en el
+[informe de certificación actualizado](CONTENT_INTELLIGENCE_V1_CERTIFICATION_REPORT.md).
+No se ejecutaron otra vez el corpus offline, Extended, soak ni benchmarks generales.
+
+**Bloqueantes reales para ampliar la clasificación:** P-1 de plataforma y la
+configuración segura de la instalación destinataria; regresión completa del ERP;
+actualización/reversión con los artefactos publicados. P-8 y F-13 siguen fuera del
+alcance funcional: HEIC permaneció apagado. En el laboratorio no hubo imgproxy y
+se desactivaron las transformaciones tanto en Storage como en la API; esto no
+certifica ni actualiza el servicio del instalador. El ensayo previo de migraciones
+se conserva como evidencia de DB, sin presentarlo como actualización completa.
+La capacidad sostenida por perfil requiere host dedicado.
+
+Regresión preparada en el workflow existente **Quality Gates**, ejecución manual
+`tier=release`, `full_suite=true`, sobre el SHA de publicación coordinado. No se
+activó el workflow, no se hizo push ni despliegue. El laboratorio, sus volúmenes,
+redes, imagen temporal y snapshots regenerables se retiraron; solo se conservaron
+evidencias/drivers privados pequeños y las fotos originales intactas. No quedan
+recursos temporales de infraestructura pendientes de cierre.
+
+Las secciones históricas siguientes describen etapas anteriores; las afirmaciones
+de fotografías pendientes quedan actualizadas por este cierre.
 
 Estado del alcance: **congelado**. Desde esta etapa solo se admiten seguridad, estabilidad, compatibilidad, privacidad, corrección de defectos y preparación de lanzamiento.
 No se incorporó reconocimiento de objetos, QR, códigos de barras, embeddings, modelos generativos, autocompletado de Inventarios ni servicios externos.

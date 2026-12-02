@@ -1,4 +1,188 @@
-# Content Intelligence V1: informe de certificación (etapa 5 y 5.1)
+# Content Intelligence V1: informe de certificación
+
+## Cierre de integración real — 2026-12-01
+
+**Clasificación actual: APTO PARA PRUEBAS AISLADAS.** La integración funcional
+está aprobada; no se declara staging, piloto ni producción certificados. El
+alcance de V1 permanece congelado, salvo defectos reproducibles de integración.
+
+Se ejecutó `scripts/content-certification/vertical-closure.mjs --run` contra una
+API, Storage, Auth y PostgreSQL reales, más Chromium y el worker existente. La
+ejecución final terminó con **38 registros de comprobación aprobados**, sin
+errores de limpieza: 16 formatos, cinco fotografías privadas, siete casos de
+visor, búsqueda, histórico y permisos. Son registros agrupados del driver, no
+38 suites independientes. No se repitió el corpus offline ni se añadieron formatos.
+
+La base de código de API/Prisma fue `5c850d95d221`, fijada con `git archive` y
+montajes de solo lectura, con 306 migraciones aplicadas y los seis sentinelas de
+Content Intelligence presentes. El frontend usó esa misma base más la corrección
+de PDF de `4b9e57fbf`; el worker contiene las mejoras `0757ade43` y `0dc5ecad4`.
+El API y frontend se ejecutaron en modo fuente con dependencias locales
+reutilizadas: **no son una certificación de dos imágenes publicadas ni de todos
+los cambios posteriores de Application Builder**. Los cambios concurrentes de
+otras sesiones no se incluyeron en los snapshots ni se modificaron.
+
+### Resultados mediante la API real de Archivos
+
+Todos los archivos se subieron con procesamiento OFF, sin trabajos OCR, y se
+procesaron después mediante un histórico acotado a su intervalo de creación.
+Se comprobaron términos exclusivos ausentes del nombre, referencias y origen de
+extracción por unidad, fragmentos de coincidencia, búsqueda por contenido y
+ausencia de texto inventado de imágenes incrustadas.
+
+| Formato | Extracción verificada | Referencias reales | Segundos de procesamiento |
+|---|---|---|---:|
+| JPEG | OCR | Imagen 1 | 0.737 |
+| PNG | OCR | Imagen 1 | 0.733 |
+| WebP | OCR | Imagen 1 | 0.673 |
+| TIFF | OCR, dos fotogramas | Imagen 1–2 | 1.227 |
+| PDF digital | Directa, dos páginas | Página 1–2 | 0.152 |
+| PDF escaneado | OCR, dos páginas | Página 1–2 | 4.664 |
+| PDF híbrido | Directa / OCR / directa | Página 1–3 | 2.360 |
+| DOCX | Párrafos, tabla, encabezado y pie | Documento, Encabezado, Pie de página | 0.111 |
+| XLSX | Dos hojas, nombres, celdas y valores guardados | Equipos, Almacen; referencias de celda | 0.082 |
+| PPTX | Texto de dos diapositivas | Diapositiva 1–2 | 0.078 |
+| TXT | Texto UTF-8 | Documento | 0.064 |
+| CSV | Texto UTF-8 | Documento | 0.064 |
+| Markdown | Texto y sintaxis | Documento | 0.063 |
+| JSON | Texto, claves y valores | Documento | 0.110 |
+| XML | Texto de elementos | Documento | 0.109 |
+| SVG | Nodos de texto | Documento | 0.097 |
+
+Tiempos observados del trabajo, sin espera en cola ni subida; una muestra por
+formato, calidad balanced. **No son un benchmark ni capacidad de producción.**
+Las cinco fotos tardaron 4.850, 4.849, 6.489, 6.391 y 5.797 s. Se recuperaron las
+mismas **4/5 series**; se aceptó la quinta limitación sin modificar el motor ni
+forzar una lectura. Se verificaron búsqueda exacta, parcial y normalización de
+espacios de las series reconocidas. Fotos, series, nombres originales y rutas
+privadas no se publican; los datos de verdad conocida permanecen fuera de Git.
+
+Se aceptan los límites ya documentados: Office no hace OCR de imágenes
+incrustadas; una página PDF con texto digital no recibe además OCR de sus
+imágenes; XLSX lee valores cacheados y no calcula fórmulas. La integración no
+amplió esos contratos.
+
+### Visor, seguridad de acceso e histórico
+
+- Una búsqueda reunió imágenes OCR, PDF y Office; también se verificó el filtro
+  OCR y los fragmentos de coincidencia.
+- Chromium abrió PNG, PDF escaneado y las cinco fotografías desde resultados;
+  en los siete casos se resaltó texto, se seleccionó una palabra y la copia al
+  portapapeles coincidió con una palabra guardada por la API. Se admiten tanto
+  rectángulos como polígonos de palabras.
+- Se generó un PDF buscable de dos páginas OCR y se descargó con autorización;
+  `pdftotext` leyó independientemente ambos términos exclusivos. La lectura se
+  hizo por stdin, conservando el filesystem de solo lectura del worker.
+- Con identidades sintéticas reales: otra empresa no pudo leer contenido ni el
+  derivado; un encabezado de empresa falsificado fue rechazado y la búsqueda
+  ajena quedó vacía. Un miembro no pudo leer un archivo restringido; al
+  compartirlo con la empresa pudo leerlo, pero no procesarlo ni administrar
+  políticas sin los permisos correspondientes.
+- Pausa/reanudación administrativa e histórica aprobadas. El descubrimiento
+  permaneció detenido durante la pausa y los 21 trabajos se procesaron como
+  históricos, con **máximo configurado y comprobado de cuatro trabajos pendientes
+  o en proceso**. El histórico terminó y los originales de prueba se eliminaron.
+
+### Defecto corregido y comprobaciones del arnés
+
+**Defecto de producto reproducido:** la capa de texto nativa de react-pdf
+(`z-index: 2`) interceptaba los clics sobre palabras OCR en PDF. El contenedor
+del overlay de `@runly/ui` ahora está encima y deja pasar eventos cuando no hay
+contenido interactivo. La misma selección/copia que fallaba pasó en Chromium
+sin `force` ni eventos simulados. PNG también pasó. No cambió OCR ni se alteraron
+los documentos originales.
+
+Se corrigieron fallos del arnés que impedían completar o diagnosticar la prueba:
+espera de autenticación antes de navegar, selectores compatibles con polígonos,
+lectura del PDF derivado sin `docker cp` sobre un rootfs de solo lectura, limpieza
+del CSV que la plataforma retiene como Office y conservación privada de la
+causa de fallo. La fidelidad ahora lee el archivo de configuración del worker de
+esta sesión y solo excluye cambios ajenos del control de árbol sucio cuando
+verifica los montajes inmutables del snapshot. No se desactivaron compuertas.
+
+Los intentos fallidos se debieron al defecto PDF y a preparación/arnés; la
+ejecución final pasó y verificó ausencia de filas/objetos propios. Pasaron cuatro
+pruebas dirigidas de invocación RME3/aislamiento de eventos y precondiciones del
+driver; lint de PDFViewer y del caso puntual de `expressions.js`. React Doctor
+en caché no detectó problemas en el cambio (nota global del paquete: 79/100;
+no significa certificación de toda la UI). No se ejecutó la suite completa.
+
+### Comprobación operativa real en el mismo laboratorio
+
+| Comprobación | Resultado |
+|---|---|
+| Instalación desde vacío | 306 migraciones del candidato aplicadas; cliente Prisma generado, API y autenticación operativas |
+| Worker opcional y OFF por defecto | API/Archivos funcionaron antes de iniciar el worker; subida y descarga exacta, sin crear trabajo |
+| Activación/desactivación | OFF rechazó procesamiento nuevo; búsqueda deshabilitada ocultó el resultado y lo recuperó al reactivarla |
+| Presión de memoria del worker | Asignación temporal acotada de 640 MiB: pausa observada por encima del 80 %, trabajo pendiente durante la pausa y finalizado tras liberar memoria |
+| Reinicio de worker | Resultado conservado |
+| Reinicio de API | API recuperada; resultado y búsqueda conservados |
+| Límites | Worker 1 CPU, 768 MiB, 64 PID, rootfs de solo lectura y tmpfs acotado; logs con rotación; comprobados en Docker |
+| Actualización del ERP con artefactos publicados | **Pendiente**; no se confunde reinicio con actualización. Se conserva el ensayo anterior de migraciones, sin repetirlo |
+| Rendimiento sostenido / perfiles dedicados | **Pendiente de host dedicado**; no se ejecutaron Extended, soak, histórico masivo ni benchmark general |
+
+### Estado compartido y adopción
+
+P-1 continúa abierto en la plataforma: este laboratorio **no incluyó imgproxy**,
+Storage tuvo las transformaciones desactivadas y la API usó
+`SUPABASE_IMAGE_TRANSFORMS=off`. Esto evita esa ruta en la prueba, pero no actualiza
+ni certifica el imgproxy del instalador. P-8 y F-13 siguen en plataforma; HEIC
+permaneció apagado y el worker anunció `heif: false`. No se investigó ni habilitó
+otra cadena de decodificación.
+
+Se verificó la red interna del worker y la sonda de acceso a API, DB por nombre/IP,
+Storage e Internet. La sonda heredada de Kong usa el nombre del laboratorio
+anterior; no se contabiliza como comprobación directa del gateway de esta
+ejecución. La configuración sí separó al worker de la red del gateway. No se
+declara seguridad completa.
+
+El fallo puntual de lint P-7 no se reprodujo; eso no equivale a aprobar todas las
+regresiones de RME3 o del ERP. La regresión completa está preparada mediante el
+workflow existente **Quality Gates**, ejecución manual con `tier=release` y
+`full_suite=true` sobre el SHA coordinado. **No se disparó Actions, no hubo push
+ni despliegue.** Antes de ampliar la clasificación faltan P-1/configuración segura
+de la instalación destinataria, regresión completa y actualización/reversión con
+los artefactos que se vayan a publicar. No se crea otra fase de desarrollo OCR.
+
+### Recursos y almacenamiento de esta ejecución
+
+Se reservó una ventana pesada en `.git/agent-sessions/`. La pila temporal de
+Studio que se observó al principio fue retirada por su propia sesión antes de
+crear el laboratorio de contenido. No se tocaron sus recursos ni los de Developer
+Hub/Collabora. Se usó **un único laboratorio a la vez**, con retirada completa
+de los intentos de preparación fallidos antes del siguiente arranque.
+
+Presupuesto autorizado: 20 GiB; estimación inicial exclusiva: menos de 4 GiB.
+Se reutilizaron imágenes/dependencias locales sin pull ni instalaciones nuevas.
+La única imagen creada fue una capa de fuente del worker: **94 532 bytes
+adicionales**, sobre capas nativas compartidas. Antes de limpiar, la base ocupaba
+105 413 944 bytes y Storage 4 096 bytes; los uploads propios ya estaban retirados.
+El API tenía 40 517 632 bytes de capa escribible y los artefactos temporales
+aproximadamente 100 MB. Estos tamaños no se suman a las imágenes base como si
+fueran bytes exclusivos nuevos.
+
+Se verificó la retirada de contenedores, redes y volúmenes propios, la imagen
+temporal y sus snapshots/configuraciones regenerables. La limpieza recursiva con
+force fue rechazada por política automática; se completó de forma más acotada,
+eliminando archivos propios validados y después directorios vacíos, sin force.
+Solo permanecen unas decenas de KiB de evidencia y drivers privados útiles para
+reproducir el cierre; las fotografías originales siguen intactas. No quedan
+laboratorios ni trabajos temporales abandonados.
+
+Espacio libre Windows inicial → después de limpiar: **C: 217.293 → 199.104 GiB;
+D: 199.151 → 199.264 GiB**. La caída global de C no se atribuye al volumen de
+datos propio: se observaron otros procesos y un pagefile de Windows de 35 953 MiB
+asignados, sin medición inicial que permita atribuir su crecimiento. El consumo
+exclusivo identificado del trabajo fue inferior a 1 GiB. Eliminar datos/volúmenes
+en Linux no implica recuperar esos bytes del VHDX en Windows; **no se compactó
+ni se interrumpió Docker/WSL**. La evidencia privada final está en
+`.artifacts/content-intelligence/final-closure/final-evidence.json` y el resultado
+del driver en `.artifacts/content-intelligence/format-closure/joint-result.json`.
+
+## Historial de certificación — etapas 5 y 5.1
+
+Las secciones siguientes conservan sus fechas y limitaciones históricas; el
+cierre anterior actualiza el estado de fotografías, formatos e integración.
 
 Candidato: `f5cf7f228704c1ed0d7d7bb9f4900ae87173f5ba` (HEAD al iniciar; cambios de etapa 5 en el commit que sigue a este SHA, ver §22).
 Entorno: laboratorio aislado en una laptop Windows (16 hilos, 31.6 GB), Docker con 4 CPU / 4.8 GB compartido con la pila de otro proyecto (inactiva).
