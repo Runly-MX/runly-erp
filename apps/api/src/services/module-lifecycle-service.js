@@ -1491,8 +1491,8 @@ export function createModuleLifecycleService({ prisma }) {
       return { ran: false, reason: 'no seed.js found' }
     }
 
-    await assertModuleCodeTrusted(seedPath)
-    const url = new URL(pathToFileURL(seedPath).href)
+    const seedExecutable = await assertModuleCodeTrusted(seedPath)
+    const url = new URL(pathToFileURL(seedExecutable).href)
     url.searchParams.set('t', Date.now())
     const mod = await import(url.href)
     const seedFn = mod.default
@@ -1534,8 +1534,8 @@ export function createModuleLifecycleService({ prisma }) {
       return { ran: false, reason: 'no teardown.js found' }
     }
 
-    await assertModuleCodeTrusted(teardownPath)
-    const url = new URL(pathToFileURL(teardownPath).href)
+    const teardownExecutable = await assertModuleCodeTrusted(teardownPath)
+    const url = new URL(pathToFileURL(teardownExecutable).href)
     url.searchParams.set('t', Date.now())
     const mod = await import(url.href)
     const teardownFn = mod.default

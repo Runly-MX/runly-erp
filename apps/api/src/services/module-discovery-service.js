@@ -194,8 +194,8 @@ function toPageAsView(pageDeclaration) {
 }
 
 async function importLocalModule(filePath) {
-  await assertModuleCodeTrusted(filePath)
-  const url = new URL(pathToFileURL(filePath).href)
+  const executable = await assertModuleCodeTrusted(filePath)
+  const url = new URL(pathToFileURL(executable).href)
   url.searchParams.set('t', Date.now())
   return import(url.href)
 }
