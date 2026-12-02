@@ -22,6 +22,7 @@ import {
 import { validateManifest, RESERVED_NAMESPACES } from '@runly/module-engine'
 import { createModuleBuilderLifecycleService, featuresOf, classifyReversibility } from './module-builder-lifecycle-service.js'
 import { diffDefinitions } from '@runly/module-compiler'
+import { createModuleArtifactService } from './module-artifact-service.js'
 import { resolveModulesDir } from './module-upload-service.js'
 import { createModulePackageWiring } from './module-package-wiring-service.js'
 import { invalidateModuleCaches } from './module-cache-service.js'
@@ -358,7 +359,7 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     }
   }
 
-  async function publishProjectCore({ companyId, actorId, projectId, decisions = {}, canGrant = false }, ctx) {
+  async function publishProjectCore({ companyId, actorId, projectId, decisions = {}, canGrant = false, rollout = null }, ctx) {
     const project = await requireProject({ companyId, projectId })
     if (project.detachedAt) {
       throw new ModuleBuilderError('Este proyecto está en modo desarrollador: instala su código desde Módulos > Subir módulo.', { code: 'BUILDER_PROJECT_DETACHED', statusCode: 409 })
@@ -455,6 +456,23 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
         updatedById: actorId,
       },
     })
+    // The installed bytes become an immutable artifact tied to this revision; nothing counts as active before it verifies.
+    let artifact = null, rolled = null
+    if (publishResult.outcome !== 'NO_CHANGES' || !(await prisma.moduleBuilderArtifact.findFirst({ where: { moduleKey: project.moduleKey, status: 'ACTIVE' }, select: { id: true } }))) {
+      const artifacts = createModuleArtifactService({ prisma, modulesDir })
+      const previous = await prisma.moduleBuilderArtifact.findFirst({ where: { moduleKey: project.moduleKey, status: 'ACTIVE' } })
+      try {
+        artifact = await artifacts.createCandidate({ project, revision: published, actorId })
+        await lifecycle.checkpoint(run, 'ARTIFACT', { artifactId: artifact.id, contentHash: artifact.contentHash })
+        artifact = await artifacts.activate(artifact)
+        rolled = await artifacts.rollout({ artifact, stages: Array.isArray(rollout?.stages) ? rollout.stages : null })
+        await lifecycle.checkpoint(run, rolled.halted ? 'ROLLOUT_HALTED' : 'ROLLED_OUT', { companies: rolled.companies.length })
+      } catch (error) {
+        // Failed verification: put the previous verified code back instead of leaving unverified code installed.
+        if (previous && previous.id !== artifact?.id) await artifacts.restoreCode({ artifact: previous, actorId }).catch(() => {})
+        throw error
+      }
+    }
     const grants = await syncAutomationGrants({ moduleKey: project.moduleKey, definition: compiled.definition, actorId, canGrant })
     await lifecycle.finishRun(run, { ok: true, toRevisionId: published.id, reversibility: reversibility.level })
     return {
@@ -465,6 +483,8 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
       publicationPlan: publishResult.publicationPlan,
       schemaMigration: publishResult.schemaMigration,
       installed: Boolean(installResult),
+      artifact: artifact ? { id: artifact.id, contentHash: artifact.contentHash, status: artifact.status } : null,
+      rollout: rolled,
     }
   }
 
@@ -538,6 +558,8 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     getPublishImpact,
     getUpdatePlan,
     publishProject,
+    artifacts: () => createModuleArtifactService({ prisma, modulesDir: null }),
+    artifactService: async () => createModuleArtifactService({ prisma, modulesDir: await resolveModulesDir() }),
     listRevisions,
     lifecycle,
     detachProject,

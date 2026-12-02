@@ -91,6 +91,14 @@ export function createBuilderDomain({ request, requestBlob, withAuthHeaders }) {
     // Dry run: semantic diff, reversibility and the verified migration plan. Applies nothing.
     updatePlan: (id, { decisions } = {}, token) =>
       request(`${projectPath(id)}/update-plan`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify({ decisions }) }),
+    // Phase 6: immutable artifacts, per-company activation and recalculation jobs.
+    listArtifacts: (id, token) => request(`${projectPath(id)}/artifacts`, { headers: withAuthHeaders(token) }),
+    verifyArtifact: (id, artifactId, token) => request(`${projectPath(id)}/artifacts/${encodeURIComponent(artifactId)}/verify`, { method: 'POST', headers: withAuthHeaders(token) }),
+    revokeArtifact: (id, artifactId, { reason } = {}, token) => request(`${projectPath(id)}/artifacts/${encodeURIComponent(artifactId)}/revoke`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify({ reason }) }),
+    restoreArtifactCode: (id, artifactId, token) => request(`${projectPath(id)}/artifacts/${encodeURIComponent(artifactId)}/restore-code`, { method: 'POST', headers: withAuthHeaders(token) }),
+    listActivations: (id, token) => request(`${projectPath(id)}/activations`, { headers: withAuthHeaders(token) }),
+    listBackfills: (id, token) => request(`${projectPath(id)}/backfills`, { headers: withAuthHeaders(token) }),
+    resumeBackfills: (id, token) => request(`${projectPath(id)}/backfills/resume`, { method: 'POST', headers: withAuthHeaders(token) }),
     listUpdateRuns: (id, token) =>
       request(`${projectPath(id)}/update-runs`, { headers: withAuthHeaders(token) }),
 
