@@ -132,7 +132,8 @@ export function AdvancedFileViewer({
   const [actionsOpen, setActionsOpen] = useState(false);
   const [chromeHidden, setChromeHidden] = useState(false);
   const [hlsDownloading, setHlsDownloading] = useState(false);
-  const [sidePanelOpen, setSidePanelOpen] = useState(true);
+  // null = per-kind default: video transcripts start open; recognized text (image/pdf) only opens on request.
+  const [sidePanelPref, setSidePanelOpen] = useState(null);
 
   // Touch: the content area receives the gestures; `slideRef` is what moves
   // when swiping between files or down to close.
@@ -332,7 +333,12 @@ export function AdvancedFileViewer({
   const showEditImage = canEditImage || hostEditsImage;
   const isMedia = kind === "video" || kind === "audio";
   const mediaReady = Boolean(signedUrl) && !loading;
+  const sidePanelOpen = sidePanelPref ?? kind === "video";
+  const hasTextMode = Boolean(textMode) && ["image", "pdf"].includes(kind);
+  // One control for recognized text: the overlay and its panel (status, "Reconocer texto", search) open and close together.
+  const toggleText = () => { setSidePanelOpen(!textMode.active); textMode.onToggle(); };
   const actions = [
+    hasTextMode && { key: "text", group: "file", label: textMode.active ? "Ocultar texto" : "Texto del archivo", icon: ScanText, onSelect: toggleText },
     kind === "image" && { key: "copy", shortcut: "copy", group: "file", label: "Copiar imagen", icon: Copy, onSelect: copyImage, disabled: !signedUrl },
     { key: "download", shortcut: "download", group: "file", label: isHlsSource ? "Descargar MP4" : "Descargar", icon: Download, onSelect: downloadCurrent, disabled: !signedUrl || hlsDownloading },
     canShareFiles && !isHlsSource && { key: "share", group: "file", label: "Compartir", icon: Share2, onSelect: shareFile, disabled: !signedUrl },
@@ -456,15 +462,15 @@ export function AdvancedFileViewer({
                   manifest TEXT — opening/sharing it would hand the user
                   "#EXTM3U..." mislabeled as a video. Download stays: it
                   remuxes HLS to a real .mp4 client-side. */}
-              {textMode && ["image", "pdf"].includes(kind) && (
-                <button type="button" onClick={textMode.onToggle} aria-label="Texto reconocido" aria-pressed={textMode.active}
-                  title={textMode.active ? "Ocultar texto reconocido" : "Mostrar y seleccionar texto reconocido"} className={`${barBtn} ${textMode.active ? "bg-white/20" : ""}`}>
+              {hasTextMode && (
+                <button type="button" onClick={toggleText} aria-label="Texto del archivo" aria-pressed={textMode.active}
+                  title={textMode.active ? "Ocultar texto" : "Ver y seleccionar el texto del archivo"} className={`${barBtn} ${textMode.active ? "bg-white/20" : ""}`}>
                   <ScanText className="h-3.5 w-3.5" />
                 </button>
               )}
-              {sidePanel && (
+              {sidePanel && !hasTextMode && (
                 <button type="button"
-                  onClick={() => setSidePanelOpen((v) => !v)}
+                  onClick={() => setSidePanelOpen(!sidePanelOpen)}
                   aria-label={sidePanelOpen ? "Ocultar panel lateral" : "Mostrar panel lateral"}
                   aria-pressed={sidePanelOpen}
                   title={sidePanelOpen ? "Ocultar texto" : "Mostrar texto"}

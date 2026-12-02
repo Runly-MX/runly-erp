@@ -44,12 +44,19 @@ export function FileContentPanel({ file,viewer=null }) {
     const link = document.createElement('a'); link.href = url; link.download = `${file.originalName}.txt`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  return <section className="space-y-3 rounded-xl border p-3" aria-label="Texto del archivo">
-    <h3 className="text-sm font-semibold">Texto del archivo</h3>
-    {result.isError ? <ErrorState message={result.error.message} /> : <p role="status" className="text-xs text-muted-foreground">{result.isLoading ? 'Consultando…' : LABELS[data?.state] ?? 'Sin procesar'}{data?.state === 'processing' ? ` · ${data.progress}%` : ''}</p>}
+  const noText = !result.isLoading && !result.isError && ['unprocessed', 'cancelled', 'failed', undefined].includes(data?.state);
+  return <section className={viewer ? 'space-y-3 p-3' : 'space-y-3 rounded-xl border p-3'} aria-label="Texto del archivo">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <h3 className="text-sm font-semibold">Texto del archivo</h3>
+      {result.isError ? null : <p role="status" className="text-xs text-muted-foreground">{result.isLoading ? 'Consultando…' : LABELS[data?.state] ?? 'Sin procesar'}{data?.state === 'processing' ? ` · ${data.progress}%` : ''}</p>}
+    </div>
+    {result.isError && <ErrorState message={result.error.message} />}
+    {data?.state === 'disabled' && <p className="text-xs text-muted-foreground">El reconocimiento de texto no está activado para esta empresa. Un administrador puede activarlo en Configuración.</p>}
+    {noText && <p className="text-xs text-muted-foreground">{canProcess ? 'Este archivo aún no tiene texto reconocido. Pulsa Reconocer texto para extraerlo; al terminar podrás seleccionarlo sobre la imagen.' : 'Este archivo aún no tiene texto reconocido.'}</p>}
+    {['pending', 'processing'].includes(data?.state) && <p className="text-xs text-muted-foreground">Reconociendo el texto. Puedes cerrar el visor; el proceso continúa.</p>}
     <div className="flex flex-wrap gap-2">
       {canProcess && <>
-        <Button size="sm" variant="outline" disabled={action.isPending || ['pending','processing'].includes(data?.state)} onClick={() => action.mutate('balanced')}>Reconocer texto</Button>
+        <Button type="button" size="sm" variant={noText ? 'default' : 'outline'} disabled={action.isPending || ['pending','processing','disabled'].includes(data?.state)} onClick={() => action.mutate('balanced')}>{text ? 'Volver a reconocer' : 'Reconocer texto'}</Button>
         <Button size="sm" variant="outline" disabled={action.isPending || ['pending','processing'].includes(data?.state)} onClick={() => action.mutate('accurate')}>Alta precisión</Button>
       </>}
       {canCancel && ['pending','processing'].includes(data?.state) && <Button size="sm" variant="outline" disabled={action.isPending} onClick={() => action.mutate('cancel')}>Cancelar</Button>}
