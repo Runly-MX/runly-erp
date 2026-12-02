@@ -1,6 +1,6 @@
 import { Component, forwardRef, useEffect, useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RunlyCrudView, RunlyDashboard, RunlyKanban, ErrorState, extractBlueprintFields, RuntimeAdaptersProvider } from '@runly/ui/preview';
+import { RunlyCrudView, RunlyDashboard, RunlyKanban, RunlyPage, ErrorState, extractBlueprintFields, RuntimeAdaptersProvider } from '@runly/ui/preview';
 import { diagnoseBlueprints } from './contracts.js';
 export { PREVIEW_RUNTIME_CONTRACT, diagnoseBlueprints } from './contracts.js';
 export { createRuntimeSession } from './session.js';
@@ -26,6 +26,7 @@ export const BlueprintRenderer = forwardRef(function BlueprintRenderer({ kind = 
   let view;
   if (kind === 'DASHBOARD') view = <RunlyDashboard {...props} />;
   else if (kind === 'KANBAN') view = <RunlyKanban {...props} />;
+  else if (kind === 'COMPOSED') view = <RunlyPage {...props} />;
   else if (['TABLE', 'FORM', 'DETAIL', 'PAGE'].includes(kind)) view = <RunlyCrudView ref={ref} {...props} />;
   else view = <ErrorState title="Vista no soportada" description={kind} />;
   return adapters ? <RuntimeAdaptersProvider value={adapters}>{view}</RuntimeAdaptersProvider> : view;

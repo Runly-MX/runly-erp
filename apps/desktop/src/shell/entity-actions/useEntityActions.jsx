@@ -110,7 +110,7 @@ export function useEntityActions({ enabled, apiBaseUrl, apiPath, token, companyI
     return (row) => actions.flatMap((action) => {
       const state = evaluator.availability(action, row);
       if (!state.visible) return [];
-      return [{ label: action.label, icon: iconOf(action.icon), variant: action.variant === "destructive" ? "destructive" : undefined, disabled: !state.enabled, title: state.reason ?? action.description ?? undefined, onClick: () => start(action, [row]) }];
+      return [{ key: action.key, label: action.label, icon: iconOf(action.icon), variant: action.variant === "destructive" ? "destructive" : undefined, disabled: !state.enabled, title: state.reason ?? action.description ?? undefined, onClick: () => start(action, [row]) }];
     });
   }, [descriptor, evaluator, start]);
 
@@ -119,7 +119,7 @@ export function useEntityActions({ enabled, apiBaseUrl, apiPath, token, companyI
     if (!actions.length) return undefined;
     return actions.map((action) => (rows) => {
       const selection = evaluator.selection(action, rows);
-      return { label: action.label, icon: iconOf(action.icon), variant: action.variant === "destructive" ? "destructive" : undefined, hidden: selection.eligible.length === 0 && rows.length > 0 && selection.skipped === rows.length, disabled: selection.eligible.length === 0, title: selection.skipped ? `${selection.skipped} registro(s) no aplican y se omitirán` : action.description ?? undefined, onClick: (selected) => start(action, selected) };
+      return { key: action.key, label: action.label, icon: iconOf(action.icon), variant: action.variant === "destructive" ? "destructive" : undefined, hidden: selection.eligible.length === 0 && rows.length > 0 && selection.skipped === rows.length, disabled: selection.eligible.length === 0, title: selection.skipped ? `${selection.skipped} registro(s) no aplican y se omitirán` : action.description ?? undefined, onClick: (selected) => start(action, selected) };
     });
   }, [descriptor, evaluator, start]);
 

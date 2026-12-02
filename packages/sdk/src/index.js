@@ -395,6 +395,13 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
       },
       getAvailable: (token) =>
         request("/modules/available", { headers: withAuthHeaders(token) }),
+      queryPage: (key, payload, token) =>
+        request(`/modules/${encodeURIComponent(key)}/pages/query`, {
+          method: "POST",
+          headers: withAuthHeaders(token),
+          body: JSON.stringify(payload),
+          onlineOnly: true,
+        }),
       queryDashboard: (key, payload, token) =>
         request(`/modules/${encodeURIComponent(key)}/dashboard/query`, {
           method: "POST",

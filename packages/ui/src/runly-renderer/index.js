@@ -4,6 +4,7 @@ export { RunlyDetail, RunlyDetail as AtlasDetail } from "./RunlyDetail.jsx";
 export { RunlyCrudView, RunlyCrudView as AtlasCrudView } from "./RunlyCrudView.jsx";
 export { RunlyCardView, RunlyCardView as AtlasCardView } from "./RunlyCardView.jsx";
 export { RunlyDashboard, dashboardWidgetRegistry } from "./RunlyDashboard.jsx";
+export { RunlyPage } from "./RunlyPage.jsx";
 export { RunlyKanban } from "./RunlyKanban.jsx";
 export { RunlyRecordsView, RECORDS_VIEW_KINDS as RUNLY_RECORDS_VIEW_KINDS } from "./RunlyRecordsView.jsx";
 export { RunlyCardsView } from "./RunlyCardsView.jsx";

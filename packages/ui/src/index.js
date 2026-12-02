@@ -161,6 +161,7 @@ export {
   TableCell,
   TableCaption,
 } from "./components/Table.jsx";
+export { matchPagePath, buildPagePath, DEVICE_WIDTHS } from "./runly-renderer/page-render-utils.js";
 export { DataTable } from "./components/DataTable.jsx";
 export { MediaGallery, MediaThumb, FileTile } from "./components/MediaGallery.jsx";
 export { useGridZoom, defaultGridColumns, gridZoomBounds } from "./hooks/useGridZoom.js";
@@ -385,6 +386,7 @@ export {
   RunlyCrudView,
   RunlyCardView,
   RunlyDashboard,
+  RunlyPage,
   RunlyKanban,
   RunlyRecordsView,
   RUNLY_RECORDS_VIEW_KINDS,

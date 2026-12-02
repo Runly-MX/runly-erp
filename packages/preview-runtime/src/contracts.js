@@ -3,7 +3,7 @@ export const PREVIEW_RUNTIME_CONTRACT = Object.freeze({
   implementation: 'rme3-preview-contract3',
   scope: 'trusted-declarative-and-isolated-custom',
   transportContract: 'fetch-response-v1',
-  views: Object.freeze(['TABLE', 'FORM', 'DETAIL', 'PAGE', 'DASHBOARD', 'KANBAN']),
+  views: Object.freeze(['TABLE', 'FORM', 'DETAIL', 'PAGE', 'DASHBOARD', 'KANBAN', 'COMPOSED']),
   adapters: Object.freeze(['transport.fetch', 'preferences', 'resources']),
   // CUSTOM bundles are loaded through custom-bundles.js only by a host that
   // provides its own isolation; the declarative renderer never executes them.

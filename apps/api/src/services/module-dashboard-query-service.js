@@ -44,7 +44,7 @@ export function createModuleDashboardQueryService({ prisma }) {
       if (!fields.has(filter.field) || filter.field === 'company_id') throw Object.assign(new Error('UNKNOWN_FIELD'), { code: 'UNKNOWN_FIELD' })
       const field = quoteIdentifier(filter.field)
       const operators = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }
-      if (operators[filter.operator]) clauses.push(`${field} ${operators[filter.operator]} ${pushValue(filter.value)}`)
+      if (operators[filter.operator]) clauses.push(`${field} ${operators[filter.operator]} ${pushValue(filter.value)}${filter.field === 'id' ? '::uuid' : ''}`)
       else if (filter.operator === 'isNull') clauses.push(`${field} IS ${filter.value === false ? 'NOT ' : ''}NULL`)
       else if (filter.operator === 'in') {
         if (!Array.isArray(filter.value) || !filter.value.length || filter.value.length > 100) throw Object.assign(new Error('INVALID_FILTER'), { code: 'INVALID_FILTER' })
@@ -52,6 +52,20 @@ export function createModuleDashboardQueryService({ prisma }) {
       } else throw Object.assign(new Error('INVALID_FILTER_OPERATOR'), { code: 'INVALID_FILTER_OPERATOR' })
     }
     return { sql: clauses.length ? ` WHERE ${clauses.join(' AND ')}` : '', values, fields }
+  }
+
+  // Paged record rows for composed pages: named columns only, bounded page size, exact total.
+  async function executeTable({ widget, source, model, table, where }) {
+    const columns = [...new Set(['id', ...(widget.display?.columns ?? [])])]
+    for (const name of columns) if (!where.fields.has(name)) throw Object.assign(new Error('UNKNOWN_FIELD'), { code: 'UNKNOWN_FIELD' })
+    const orderField = source.orderBy?.field ?? 'created_at'
+    if (!where.fields.has(orderField)) throw Object.assign(new Error('UNKNOWN_FIELD'), { code: 'UNKNOWN_FIELD' })
+    const size = Math.min(source.pageSize ?? DASHBOARD_DEFAULT_LIST_LIMIT, DASHBOARD_MAX_LIST_LIMIT)
+    const offset = Math.max(0, Number.isInteger(source.page) ? (source.page - 1) * size : 0)
+    const direction = source.orderBy?.direction === 'asc' ? 'ASC' : 'DESC'
+    const sql = `SELECT ${columns.map(quoteIdentifier).join(', ')} FROM ${table}${where.sql} ORDER BY ${quoteIdentifier(orderField)} ${direction}, "id" LIMIT ${size} OFFSET ${offset}`
+    const [rows, [count]] = await Promise.all([prisma.$queryRawUnsafe(sql, ...where.values), prisma.$queryRawUnsafe(`SELECT COUNT(*)::float8 AS total FROM ${table}${where.sql}`, ...where.values)])
+    return { kind: 'records', rows: normalizeRows(rows), total: count?.total ?? 0, page: source.page ?? 1, pageSize: size }
   }
 
   async function executeWidget({ moduleKey, widget, companyId, tenant = null }) {
@@ -68,6 +82,7 @@ export function createModuleDashboardQueryService({ prisma }) {
     // regardless of its actual (valid) declaration. Found during golden-path
     // QA: the Builder's own "Últimos vehículos" list widget reproduced it.
     const field = source.aggregateField ? where.fields.get(source.aggregateField) : null
+    if (widget.type === 'table') return executeTable({ widget, source, model, table, where })
     if (widget.type !== 'list' && source.aggregate !== 'count' && !field) throw Object.assign(new Error('AGGREGATE_FIELD_REQUIRED'), { code: 'AGGREGATE_FIELD_REQUIRED' })
     if (widget.type !== 'list' && ['sum', 'avg'].includes(source.aggregate) && !(NUMERIC_TYPES.has(field?.type) || isNumericModelField(model, field))) throw Object.assign(new Error('AGGREGATE_TYPE_MISMATCH'), { code: 'AGGREGATE_TYPE_MISMATCH' })
 

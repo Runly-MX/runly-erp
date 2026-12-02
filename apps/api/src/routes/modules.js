@@ -63,6 +63,7 @@ import { invalidateModuleCaches } from "../services/module-cache-service.js";
 import { createModulePackageService, PREVIEW_TTL_MS, previewBundlePath } from "../services/module-package-service.js";
 import { createModuleSchemaMigrationService } from "../services/module-schema-migration-service.js";
 import { createModuleDashboardQueryService } from "../services/module-dashboard-query-service.js";
+import { createModulePageQueryService, pageReadEntities } from "../services/module-page-query-service.js";
 import { createModuleKanbanQueryService } from "../services/module-kanban-query-service.js";
 import { registerRecordsViewRoutes } from "./module-records-view-routes.js";
 import { createBuilderPackageSync } from "../services/module-builder-package-sync.js";
@@ -634,6 +635,7 @@ export function createModulesRouter({
   const migrationSvc = createModuleMigrationService({ prisma });
   const schemaMigrationSvc = createModuleSchemaMigrationService({ prisma });
   const dashboardQuerySvc = createModuleDashboardQueryService({ prisma });
+  const pageQuerySvc = createModulePageQueryService({ dashboardQuery: dashboardQuerySvc });
   const kanbanQuerySvc = createModuleKanbanQueryService({ prisma });
 
   app.post('/:key/dashboard/query', authMiddleware, async (c) => {
@@ -666,6 +668,32 @@ export function createModulesRouter({
       if (error instanceof SyntaxError) return c.json({ error: 'JSON inválido.' }, 400)
       console.error('[modules.dashboard.query]', error?.message)
       return c.json({ error: 'No se pudo consultar el dashboard.' }, 500)
+    }
+  })
+
+  // Composed pages: one authorized request per page for every data component.
+  app.post('/:key/pages/query', authMiddleware, async (c) => {
+    try {
+      const moduleKey = c.req.param('key')
+      const body = await c.req.json()
+      const view = await prisma.runlyView.findFirst({ where: { moduleKey, key: body?.viewKey, type: 'COMPOSED', enabled: true }, select: { key: true, schema: true } })
+      if (!view) return c.json({ error: 'Página no encontrada.' }, 404)
+      const nodeIds = Array.isArray(body?.nodes) ? body.nodes.filter((id) => typeof id === 'string').slice(0, 24) : null
+      const slug = moduleKey.split('.').at(-1)
+      const permissions = new Set([...(view.schema.permissionKey ? [view.schema.permissionKey] : []), ...pageReadEntities(view.schema, nodeIds).map((entity) => `${slug}.${entity}.read`)])
+      for (const permission of permissions) {
+        let allowed = false
+        const denial = await requirePermission(permission)(c, async () => { allowed = true })
+        if (!allowed) return denial
+      }
+      const data = await pageQuerySvc.executePage({ moduleKey, schema: view.schema, nodeIds, params: body?.params, paging: body?.paging, companyId: c.get('companyId'), tenant: c.get('tenantContext') })
+      return c.json({ data })
+    } catch (error) {
+      if (error instanceof SyntaxError) return c.json({ error: 'JSON inválido.' }, 400)
+      if (error?.code === 'UNKNOWN_NODE') return c.json({ error: 'Componente desconocido.' }, 422)
+      if (error?.code === 'INVALID_PAGE') return c.json({ error: 'Página inválida.', details: error.details }, 422)
+      console.error('[modules.pages.query]', error?.message)
+      return c.json({ error: 'No se pudo consultar la página.' }, 500)
     }
   })
 

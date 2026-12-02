@@ -29,6 +29,8 @@ import { isModuleAvailable } from "../lib/runtimeModules";
 import { componentRegistry } from "../lib/moduleComponentRegistry";
 import { resolveBlueprintPresentation } from "./blueprint-layout-resolver.js";
 import { normalizePath } from '../lib/pathUtils'
+import { ComposedPageScreen } from "./ComposedPageScreen.jsx";
+import { matchPagePath } from "@runly/ui/preview";
 import { useRecordShareAction } from "./useRecordShareAction.jsx";
 import { CustomViewHost } from "./CustomViewHost.jsx";
 
@@ -134,6 +136,17 @@ export function BlueprintCrudScreen() {
   const dashboardBlueprint = useMemo(() => {
     const normalizedPathname = normalizePath(location.pathname)
     return moduleRows.find((row) => getBlueprintKind(row) === 'DASHBOARD' && normalizePath(row?.schema?.path) === normalizedPathname) ?? null
+  }, [moduleRows, location.pathname])
+
+  // Composed pages: the path may carry parameters (/:id), so match by pattern instead of equality.
+  const composed = useMemo(() => {
+    const pathname = normalizePath(location.pathname)
+    for (const row of moduleRows) {
+      if (getBlueprintKind(row) !== 'COMPOSED') continue
+      const params = matchPagePath(normalizePath(row?.schema?.path), pathname)
+      if (params) return { blueprint: row, params }
+    }
+    return null
   }, [moduleRows, location.pathname])
 
   const kanbanBlueprint = useMemo(() => {
@@ -465,6 +478,10 @@ export function BlueprintCrudScreen() {
         blueprints={moduleRows}
       />
     )
+  }
+
+  if (composed) {
+    return <ComposedPageScreen blueprint={composed.blueprint} params={composed.params} moduleRows={moduleRows} moduleKey={moduleKey} token={token} companyId={activeCompanyId} userProfile={userProfile} adapters={adapters} apiBaseUrl={API_BASE_URL} />
   }
 
   if (dashboardBlueprint) {
