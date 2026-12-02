@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.11.26.2",
+  "version": "2026.12.02.1",
   "files": {
     ".env.local.example": {
       "sha256": "f14fce75ddc7c65eaf60eb3742c6e71e84089a135415aed5ddda8004089ace2a",
@@ -161,6 +161,14 @@
         "fe005b73acb6a588c00f5d2b5e85b9d4e2b4023f"
       ]
     },
+    "docker-compose.module-isolation.yml": {
+      "sha256": "49ad74528d55b8ba66ff6a03ad8de2c89cd717654c6fa1e8d678b6fec0ec0c84",
+      "modes": [
+        "local",
+        "external"
+      ],
+      "legacyGitBlobs": []
+    },
     "docker-compose.yml": {
       "sha256": "cdf8870e748684b63283de1a6d48110b454fa88ca1e64636bd656e67e7d78241",
       "modes": [
@@ -266,12 +274,13 @@
       ]
     },
     "lib/installer-runtime.mjs": {
-      "sha256": "29aedb6ab5d27b0abccf72f52c71e2e44d1c768432795da757c93e9009ec2308",
+      "sha256": "e0b86f348b54672dbdb462ba53e0e13a7089aef65ee644429779d26d425855b6",
       "modes": [
         "local",
         "external"
       ],
       "legacyGitBlobs": [
+        "64685eadb59282a0eeee9900516c846a7bbf0a5a",
         "b4b0bee158e37d9f54ed326c4ff5e54051343e6b",
         "bbbf861e02b440c3c4192e82215fd449b25c3652"
       ]
@@ -392,12 +401,13 @@
       ]
     },
     "setup-local.mjs": {
-      "sha256": "a56f35c7e4890ffbecf9f86a23f415d7ef2d2721160297825055e08a93874ca3",
+      "sha256": "0ca38a0ea0d0302f094e9dd3a7ecceed6a2903434133d210ff31615ec42d2bd3",
       "modes": [
         "local"
       ],
       "legacyGitBlobs": [
         "01703e1da41bb6d2e0baac1de56a51fdbc804507",
+        "079157f7b17970c9843eb13c39fd375b125db46f",
         "08f856acde59314cc26442a797b8df4d3458536a",
         "0e20cab57707839c5f21b6b313a5792d4530d11c",
         "120cf101ee58cf717612811897ee0cf96877a531",
@@ -710,7 +720,7 @@
       ]
     },
     "setup-external.mjs": {
-      "sha256": "020697ac36a9f770cb9a5787024ae290838636f58473ff8e05434d54fe06abaa",
+      "sha256": "14214bf4914bab951f255e0d4e96aa0c2cb194eea72ad83ebfde686cc07eb9fb",
       "modes": [
         "external"
       ],
@@ -741,6 +751,7 @@
         "766c74ffebab2cf96f194770af95b9e7258e2f1b",
         "771c6ab1f90fb92896c9cbe88603bd5e38e8c86e",
         "7751d6a87cd43a049f9a4d5c8c006a47188eeff1",
+        "7a185dd9003ac9b14d7c6159a10a26b9ec957886",
         "7bcbc7fbd62b8cfb28e91e6edbb7fe49e93d2fba",
         "879e18e934054188f9edb292834ea77b1704e09d",
         "916b0f1ec602e148edf0b223f1dbabdc4535e158",

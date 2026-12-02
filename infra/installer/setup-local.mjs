@@ -31,7 +31,7 @@ import { buildTranscriberDatabaseUrl, generateTranscriberPassword } from "./lib/
 import { resolveBackupConfig, getBackupComposeProfiles } from "./lib/backup-config.mjs";
 import { createStudioDatabaseRunner, prepareStudioRealtimeOwner, inspectStudioRealtimeFailure, assertStudioMigrationsUnblocked } from './lib/studio-realtime-db.mjs';
 import { prepareExternalStudioRealtime } from './lib/studio-realtime-external.mjs';
-import { applyStoredImageSelections, acquireInstallerDeployment, verifyRuntimeImages, getUserComposeOverrides, resolveComposeMigrationNetwork } from './lib/installer-runtime.mjs';
+import { applyStoredImageSelections, acquireInstallerDeployment, verifyRuntimeImages, getUserComposeOverrides, moduleIsolationComposeArgs, resolveComposeMigrationNetwork } from './lib/installer-runtime.mjs';
 
 const argv = new Set(process.argv.slice(2));
 const skipComposeUp = argv.has("--skip-compose-up");
@@ -1285,7 +1285,7 @@ async function main() {
     hostNetworkServices: isLinux ? LINUX_HOST_NETWORK_SERVICES : [],
   });
   hairpinHosts = hairpin.hostnames;
-  composeFiles = [...composeFiles, ...hairpin.composeArgs, ...getUserComposeOverrides(installerDir, 'local')];
+  composeFiles = [...composeFiles, ...hairpin.composeArgs, ...moduleIsolationComposeArgs(installerDir, generatedEnvContent), ...getUserComposeOverrides(installerDir, 'local')];
   if (supabase.mode === "selfhosted") {
     console.log(`  Supabase gateway (Kong): port ${supabase.ports.kongPort} (bind: ${process.env.RUNLY_PUBLIC_BIND_ADDR || "0.0.0.0"})`);
     console.log(`  Supabase Studio: 127.0.0.1:${supabase.ports.studioPort} (loopback only — use an SSH tunnel)`);

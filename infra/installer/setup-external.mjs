@@ -3,7 +3,7 @@ import { backupEnvFile, assertTrustedProxiesEnv, ensureTrustedProxiesDefault } f
 import { canonicalizeRunlyEnvText, preserveEnvAssignments, syncMissingEnvFile } from "./lib/env-compat.mjs";
 import { resolveDevKitDir } from './lib/devkit-installer.mjs';
 import { prepareExternalStudioRealtime } from './lib/studio-realtime-external.mjs';
-import { applyStoredImageSelections, acquireInstallerDeployment, verifyRuntimeImages, getUserComposeOverrides, externalMigrationNetwork } from './lib/installer-runtime.mjs';
+import { applyStoredImageSelections, acquireInstallerDeployment, verifyRuntimeImages, getUserComposeOverrides, moduleIsolationComposeArgs, externalMigrationNetwork } from './lib/installer-runtime.mjs';
 import { configureOffice, checkOfficeRuntime } from "./lib/office-config.mjs";
 import { configureFirebase } from "./lib/firebase-config.mjs";
 import { resolveInstanceIdentity, renderInstanceIdentityEnv } from "./lib/instance-identity.mjs";
@@ -1120,7 +1120,7 @@ async function main() {
   // ── 4. Pull images ─────────────────────────────────────────────────────────
   await fs.mkdir(path.resolve(installerDir, "custom-modules"), { recursive: true });
 
-  composeFiles = [...composeFiles, ...getUserComposeOverrides(installerDir, 'external')];
+  composeFiles = [...composeFiles, ...moduleIsolationComposeArgs(installerDir, fsSync.readFileSync(envFile, "utf8")), ...getUserComposeOverrides(installerDir, 'external')];
   let resolvedApiImage    = apiImage;
   let resolvedWorkerImage = workerImage;
   let resolvedWebImage    = webImage;

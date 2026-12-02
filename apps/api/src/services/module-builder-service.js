@@ -23,7 +23,7 @@ import { validateManifest, RESERVED_NAMESPACES } from '@runly/module-engine'
 import { createModuleBuilderLifecycleService, featuresOf, classifyReversibility } from './module-builder-lifecycle-service.js'
 import { diffDefinitions } from '@runly/module-compiler'
 import { createModuleArtifactService } from './module-artifact-service.js'
-import { resolveModulesDir } from './module-upload-service.js'
+import { resolveActiveModulesDir, resolveModulesDir } from './module-upload-service.js'
 import { createModulePackageWiring } from './module-package-wiring-service.js'
 import { invalidateModuleCaches } from './module-cache-service.js'
 import { buildDefinitionFromTemplate, BUILDER_TEMPLATE_CATALOG, BUILDER_TEMPLATE_KEYS } from './module-builder-templates.js'
@@ -459,7 +459,7 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     // The installed bytes become an immutable artifact tied to this revision; nothing counts as active before it verifies.
     let artifact = null, rolled = null
     if (publishResult.outcome !== 'NO_CHANGES' || !(await prisma.moduleBuilderArtifact.findFirst({ where: { moduleKey: project.moduleKey, status: 'ACTIVE' }, select: { id: true } }))) {
-      const artifacts = createModuleArtifactService({ prisma, modulesDir })
+      const artifacts = createModuleArtifactService({ prisma, modulesDir, installedDir: await resolveActiveModulesDir() })
       const previous = await prisma.moduleBuilderArtifact.findFirst({ where: { moduleKey: project.moduleKey, status: 'ACTIVE' } })
       try {
         artifact = await artifacts.createCandidate({ project, revision: published, actorId })
@@ -559,7 +559,7 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     getUpdatePlan,
     publishProject,
     artifacts: () => createModuleArtifactService({ prisma, modulesDir: null }),
-    artifactService: async () => createModuleArtifactService({ prisma, modulesDir: await resolveModulesDir() }),
+    artifactService: async () => createModuleArtifactService({ prisma, modulesDir: await resolveModulesDir(), installedDir: await resolveActiveModulesDir() }),
     listRevisions,
     lifecycle,
     detachProject,

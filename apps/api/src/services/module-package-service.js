@@ -30,6 +30,7 @@ import { invalidateModuleCaches } from './module-cache-service.js'
 import { acquireModuleLock as acquireModuleLockWithRecovery, ModulePackageLockBusyError } from './module-package-lock-service.js'
 import { isModuleCodeAuthority } from '../lib/module-code-authority.js'
 import { trustModulePackage } from '../lib/module-trust.js'
+import { syncModuleCode } from '../lib/module-code-isolation.js'
 
 export class ModulePackagePublishError extends Error {
   constructor(message, details = {}) {
@@ -419,6 +420,8 @@ export function createModulePackageService({
           previousPackageRestored = previousPackageExisted
             ? await exists(currentDir)
             : !(await exists(currentDir))
+          // Isolated mode: the active link goes back to the previous (still trusted) hash, or away for a new install.
+          await syncModuleCode(key)
           await bundlerSvc.restorePublishedBundle(key, bundleSnapshot)
           bundleRestored = true
           if (previousPackageExisted) {

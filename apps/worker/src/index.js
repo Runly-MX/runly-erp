@@ -24,7 +24,8 @@ import { createAutomationWorker } from '../../api/src/services/automation-worker
 import { purgeExpiredEvidence } from '../../api/src/routes/attendance/attendance-evidence.js'
 import { createLmsSessionService } from '../../api/src/routes/lms/lms-session-service.js'
 import { createLmsNotifier } from '../../api/src/routes/lms/lms-notify.js'
-import { resolveModulesDir } from '../../api/src/services/module-upload-service.js'
+// Workers only execute module code: always the active tree (read-only in isolated mode).
+import { resolveActiveModulesDir as resolveModulesDir } from '../../api/src/services/module-upload-service.js'
 import { configureModuleTrust } from '../../api/src/lib/module-trust.js'
 import { resolveGoogleCalendarConfig } from '../../api/src/routes/calendar/google/google-config.js'
 import { createGoogleTokenCrypto } from '../../api/src/routes/calendar/google/google-token-crypto.js'

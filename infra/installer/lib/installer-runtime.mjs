@@ -3,6 +3,14 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 export const INSTALLER_CONTRACT = 'studio-realtime-1'
+// Isolated module code install (docker-compose.module-isolation.yml) when the instance env file opts in.
+// Linux only: the split relies on host uids owning the bind-mounted trees.
+export function moduleIsolationComposeArgs(cwd, envText, { platform = process.platform } = {}) {
+  if (!/^RUNLY_MODULE_CODE_ISOLATION=installer\s*$/m.test(envText ?? '')) return []
+  if (platform !== 'linux') throw Error('RUNLY_MODULE_CODE_ISOLATION=installer requires a Linux host')
+  mkdirSync(join(cwd, 'custom-modules-work'), { recursive: true })
+  return ['-f', join(cwd, 'docker-compose.module-isolation.yml')]
+}
 export function getUserComposeOverrides(cwd, mode) {
   return ['docker-compose.override.yml', `docker-compose.${mode}.override.yml`].filter(file => existsSync(join(cwd, file))).flatMap(file => ['-f', join(cwd, file)])
 }

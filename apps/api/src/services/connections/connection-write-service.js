@@ -9,7 +9,7 @@ import path from 'node:path'
 import { Prisma } from '@prisma/client'
 import { SQL_TYPE_MAP } from '@runly/module-engine'
 import { importModuleFile } from '../../lib/module-import-revision.js'
-import { resolveModulesDir } from '../module-upload-service.js'
+import { resolveActiveModulesDir as resolveModulesDir } from '../module-upload-service.js'
 import { can, createConnectionCatalog, entityPermission, surfaceFields } from './connection-catalog.js'
 
 export class ConnectionWriteError extends Error {

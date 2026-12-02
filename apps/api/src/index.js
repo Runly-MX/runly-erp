@@ -158,7 +158,8 @@ import { flagQuarantinedModules } from "./lib/quarantine-flags.js";
 import { createSecureRuntimeIntegration } from "./secure-runtime/integration.js";
 import { createSupervisorClient } from "./secure-runtime/supervisor-client.js";
 import { startGatewayServer } from "./secure-runtime/gateway/server.js";
-import { resolveModulesDir as resolveCustomModulesDir } from "./services/module-upload-service.js";
+import { resolveActiveModulesDir as resolveCustomModulesDir } from "./services/module-upload-service.js";
+import { codeIsolationEnabled, seedWorkFromActive } from "./lib/module-code-isolation.js";
 import { createModuleServices } from "./services/module-services/module-services.js";
 import { createModuleFilesCapability } from "./services/module-files-service.js";
 import { createModuleAiCapability } from "./services/ai/module-ai-capability.js";
@@ -238,6 +239,10 @@ const prismaAdapter = new PrismaPg(pgPool);
 const prisma = withAccentInsensitiveSearch(new PrismaClient({ adapter: prismaAdapter }));
 // Before any custom module is discovered or loaded: untrusted code stays quarantined (F1B.1).
 configureModuleTrust({ prisma, modulesDir: await resolveCustomModulesDir() });
+if (codeIsolationEnabled()) {
+  const seeded = await seedWorkFromActive({ activeDir: await resolveCustomModulesDir() });
+  console.log(`[module-code] isolated install: active tree read-only, work tree seeded with ${seeded.length} module(s)`);
+}
 
 const getAllActivePermissionKeys = createPermissionKeysCache({
   prisma,

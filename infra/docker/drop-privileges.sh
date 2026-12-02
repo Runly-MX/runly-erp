@@ -10,6 +10,12 @@ set -eu
 RUNLY_UID=10001
 RUNLY_GID=10001
 WRITABLE="/app/modules/custom /app/apps/api/bundles"
+# Isolated module code install (RUNLY_MODULE_CODE_ISOLATION=installer): the active tree belongs to the installer
+# (uid 10002) and is mounted read-only here; this process only owns its work tree. Both sets are fixed paths.
+if [ "${RUNLY_MODULE_CODE_ISOLATION:-}" = "installer" ]; then
+  WRITABLE="/app/apps/api/bundles"
+  if [ -n "${RUNLY_MODULES_WORK_DIR:-}" ]; then WRITABLE="/app/modules/work $WRITABLE"; fi
+fi
 
 if [ "$(id -u)" = "0" ]; then
   for dir in $WRITABLE; do

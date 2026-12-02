@@ -1,4 +1,5 @@
 import { assertModuleCodeTrusted } from '../lib/module-trust.js'
+import { codeIsolationEnabled } from '../lib/module-code-isolation.js'
 import { isOfficialCoreModuleKey, isOfficialModuleKey } from './module-manifests-service.js'
 import { getPermissionPresentation } from '../permission-catalog.js'
 import { getModuleHandler } from './module-cleanup-registry.js'
@@ -930,6 +931,8 @@ export function createModuleLifecycleService({ prisma }) {
   }
 
   async function repairManifestChecksums({ moduleDir, migrations }) {
+    // Isolated install: executed code is read-only and immutable; a wrong checksum is fixed by republishing.
+    if (codeIsolationEnabled()) return 0
     const manifestPath = path.join(moduleDir, 'module.manifest.js')
     let source
     try {
