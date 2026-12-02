@@ -5,6 +5,7 @@ import { restrictedFields } from '../computed.js'
 import { toPascal, moduleSlug } from './helpers.js'
 import { hasAutomations } from './automations.js'
 import { toKebab } from './helpers.js'
+import { customEventRuntime } from '../custom-events.js'
 
 export const hasActions = (entity) => entityActions(entity).length > 0
 
@@ -44,6 +45,7 @@ export function create${pascal}Actions({ prisma, moduleContext }) {
     slug: ${JSON.stringify(slug)},
     entity: { key: ${JSON.stringify(entity.name)}, table: ${JSON.stringify(`${slug}_${entity.name}`)}, companyScoped: ${entity.companyScoped !== false}, softDelete: ${entity.softDelete !== false}, fields: ${JSON.stringify(fields)} },
     names: ${JSON.stringify(Object.fromEntries(involved.map((key) => [key, toPascal(key)])))},
+    events: ${JSON.stringify(customEventRuntime(config))},
     actions: ACTIONS,
     restricted: ${JSON.stringify(restricted)},
     services: (db) => ({ ${involved.map((key) => `${key}: create${toPascal(key)}Service({ prisma: db })`).join(', ')} }),

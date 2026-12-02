@@ -4,6 +4,8 @@
 // generic compile error say "unsupported type": the gap names the feature, the place and the remedy.
 export const FEATURE_REMEDIES = Object.freeze({
   expressions: 'Actualiza el toolchain del ERP o quita las expresiones.',
+  customEvents: 'Quita customEvents y los pasos emit, o usa un toolchain con customEvents.',
+  automationRefs: 'Quita las referencias steps.<id>, las condiciones por expresión y los disparadores de acción, o usa un toolchain con automationRefs.',
   formulas: 'Quita los campos calculados (formula) o usa un toolchain con formulas.',
   rollups: 'Quita los campos de resumen (rollup) o usa un toolchain con rollups.',
   uniqueConstraints: 'Quita entities[].uniques o usa un toolchain con uniqueConstraints.',
@@ -25,6 +27,13 @@ export function requiredFeatures(definition) {
     if (entity.uniques?.length) add('uniqueConstraints', `${base}.uniques`)
     if (entity.checks?.length) { add('checks', `${base}.checks`); add('expressions', `${base}.checks`) }
     if (entity.actions?.length) { add('actions', `${base}.actions`); add('expressions', `${base}.actions`) }
+    ;(entity.actions ?? []).forEach((action, i) => { if ((action.steps ?? []).some((step) => step?.op === 'emit')) add('customEvents', `${base}.actions[${i}]`) })
+  })
+  if (definition?.customEvents?.length) add('customEvents', 'customEvents')
+  ;(definition?.automations ?? []).forEach((automation, i) => {
+    const steps = automation.steps ?? []
+    const usesRefs = automation.trigger?.type === 'action' || steps.some((step) => step?.id !== undefined || JSON.stringify(step).includes('"ref"') || JSON.stringify(step.when ?? null).includes('expression'))
+    if (usesRefs) { add('automationRefs', `automations[${i}]`); add('expressions', `automations[${i}]`) }
   })
   return needs
 }

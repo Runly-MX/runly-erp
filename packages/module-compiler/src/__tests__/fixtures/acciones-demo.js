@@ -28,11 +28,12 @@ export const solicitudes = () => base('custom.solicitudes_demo', 'Solicitudes', 
       steps: [{ op: 'transition', field: 'estado', from: ['pendiente'], to: 'rechazada' }, { op: 'update', set: { motivo: 'param_motivo' } }] },
     { key: 'cancelar', label: 'Cancelar', icon: 'Ban', variant: 'outline', placements: ['row', 'bulk'], visibleWhen: 'estado == "pendiente" OR estado == "aprobada"',
       confirm: { message: 'Se cancelarán {{selected_count}} solicitud(es).', destructive: true },
-      steps: [{ op: 'transition', field: 'estado', from: ['pendiente', 'aprobada'], to: 'cancelada' }], bulk: { mode: 'atomic', max: 20 } },
+      steps: [{ op: 'transition', field: 'estado', from: ['pendiente', 'aprobada'], to: 'cancelada' }, { op: 'emit', event: 'solicitud_cancelada', payload: { folio: 'folio', importe: 'importe' } }], bulk: { mode: 'atomic', max: 20 } },
     { key: 'editar', label: 'Editar', placements: ['row', 'detail'], steps: [{ op: 'openForm', mode: 'edit' }] },
     { key: 'nueva_rapida', label: 'Nueva rápida', icon: 'Plus', placements: ['toolbar'], params: [{ key: 'folio', label: 'Folio', type: 'text', required: true }], steps: [{ op: 'create', entity: 'solicitud', set: { folio: 'param_folio', estado: '"pendiente"' } }], success: 'Solicitud {{param_folio}} creada.' },
   ],
 }], {
+  customEvents: [{ key: 'solicitud_cancelada', label: 'Solicitud cancelada', version: 1, payload: { folio: 'text', importe: 'number' } }],
   automations: [{ key: 'avisar_estado', label: 'Avisar cambio de estado', enabled: true, trigger: { type: 'record', entity: 'solicitud', on: 'update', when: { field: 'estado', op: 'changed' } },
     action: { service: 'runly.notifications:notifications.send', args: { userIds: { from: 'actor' }, title: { from: 'template', template: 'Solicitud {{folio}}: {{estado}}' } } } }],
 })

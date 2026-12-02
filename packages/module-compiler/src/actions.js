@@ -22,7 +22,7 @@ import { isComputed, isRollup, isFormula, fieldName, restrictedFields } from './
 export const ACTION_VERSION = 1
 export const ACTION_PLACEMENTS = ['row', 'detail', 'bulk', 'toolbar']
 export const ACTION_VARIANTS = ['primary', 'secondary', 'outline', 'destructive', 'ghost']
-export const BUSINESS_OPS = ['update', 'transition', 'setEnabled', 'delete', 'create', 'automation']
+export const BUSINESS_OPS = ['update', 'transition', 'setEnabled', 'delete', 'create', 'automation', 'emit']
 export const PRESENTATION_OPS = ['openForm', 'openRecord', 'openView', 'navigate', 'message', 'refresh']
 export const PARAM_TYPES = ['text', 'textarea', 'number', 'decimal', 'boolean', 'select', 'date']
 // Lucide icons the renderer resolves for action buttons.
@@ -200,6 +200,18 @@ export function validateEntityActions(entity, base, errors, context) {
           else if (automation.trigger?.entity !== (entity.key ?? entity.name) || !(automation.trigger.type === 'record' || (automation.trigger.type === 'action' && automation.trigger.action === action.key))) sfail('key', 'ACTION_AUTOMATION_TRIGGER', 'Solo se pueden iniciar automatizaciones de registro de esta entidad, o las que tienen esta acción como disparador.')
           break
         }
+        case 'emit': {
+          // Emits an event the module declared (definition.customEvents); the payload must match its declared fields and types.
+          const declared = (context.definition.customEvents ?? []).find((event) => event.key === step.event)
+          if (!declared) { sfail('event', 'ACTION_EVENT_NOT_FOUND', `El evento «${step.event}» no está declarado en customEvents.`); break }
+          const payload = step.payload ?? {}
+          for (const [name, type] of Object.entries(declared.payload ?? {})) {
+            if (!Object.hasOwn(payload, name)) sfail('payload', 'ACTION_EVENT_PAYLOAD', `Falta el dato «${name}» del evento.`)
+            else check(payload[name], typesWithParams, type, `${at}.payload.${name}`, errors)
+          }
+          for (const name of Object.keys(payload)) if (!Object.hasOwn(declared.payload ?? {}, name)) sfail(`payload.${name}`, 'ACTION_EVENT_PAYLOAD', `«${name}» no es un dato declarado del evento.`)
+          break
+        }
         case 'openForm': if (!['create', 'edit'].includes(step.mode)) sfail('mode', 'INVALID_STEP', 'mode: create o edit.'); break
         case 'openRecord': {
           if (step.field === undefined) break
@@ -257,6 +269,7 @@ export function compileAction(entity, action, { slug, resolveView = () => null, 
     steps: (action.steps ?? []).map((step) => ({
       ...step,
       ...(step.when ? { when: tree(step.when) } : {}),
+      ...(step.payload ? { payload: Object.fromEntries(Object.entries(step.payload).map(([name, text]) => [name, tree(text)])) } : {}),
       ...(step.set ? { set: Object.fromEntries(Object.entries(step.set).map(([name, text]) => [name, tree(text)])) } : {}),
       ...(step.text !== undefined ? { text: template(step.text) } : {}),
       ...(step.op === 'openView' ? { path: resolveView(step.view) } : {}),

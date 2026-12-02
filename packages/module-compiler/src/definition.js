@@ -12,6 +12,7 @@ import { validateDefinitionDocumentKinds } from './document-kinds.js'
 import { validateDefinitionHomeWidgets } from './home-widgets.js'
 import { externalRelationDependencies, externalTarget } from './external-relations.js'
 import { validateEntityActions } from './actions.js'
+import { validateCustomEvents } from './custom-events.js'
 import { normalizeChecks, normalizeComputedField, validateEntityComputed, validateRollups, withDisplayTypes } from './computed.js'
 
 const IDENTIFIER = /^[a-z][a-z0-9_]*$/
@@ -120,6 +121,7 @@ export function validateModuleDefinition(input) {
   // Computed fields are checked on their own, then seen as the value they hold by every generic check below.
   definition.entities.forEach((entity, entityIndex) => validateEntityComputed(entity, `entities[${entityIndex}]`, errors))
   validateRollups(definition, errors)
+  validateCustomEvents(definition, errors)
   definition = withDisplayTypes(definition)
   validateRelations(definition.entities, errors)
   const viewKeys = new Set()
@@ -250,6 +252,7 @@ export function normalizeModuleDefinition(input) {
     .map((view) => view.kind === 'DASHBOARD' ? normalizeDashboardView(view, definition) : view.kind === 'KANBAN' ? normalizeKanbanView(view, definition) : isRecordsViewKind(view.kind) ? normalizeRecordsView(view, definition) : view)
   definition.views = [...generatedViews, ...customViews]
   if (input.extensions) definition.extensions = input.extensions
+  if (input.customEvents?.length) definition.customEvents = input.customEvents.map((event) => ({ key: event.key, label: event.label, ...(event.description ? { description: event.description } : {}), version: 1, payload: event.payload ?? {} }))
   if (input.publicLinks?.length) definition.publicLinks = input.publicLinks
   if (input.connections?.length) definition.connections = input.connections
   if (input.documentKinds?.length) definition.documentKinds = input.documentKinds

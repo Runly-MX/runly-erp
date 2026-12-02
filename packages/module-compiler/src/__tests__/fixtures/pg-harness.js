@@ -24,6 +24,8 @@ export async function mount(pool, definition) {
   await pool.query('CREATE EXTENSION IF NOT EXISTS unaccent')
   await pool.query('CREATE OR REPLACE FUNCTION public.atlas_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT public.unaccent($1) $$')
   const tables = []
+  await pool.query('CREATE TABLE IF NOT EXISTS domain_event_outbox (id uuid PRIMARY KEY DEFAULT uuidv7(), company_id uuid, event text NOT NULL, payload jsonb, created_at timestamptz NOT NULL DEFAULT now())')
+  await pool.query('TRUNCATE domain_event_outbox')
   for (const entity of definition.entities) {
     const model = (await import(pathToFileURL(join(dir, `models/${entity.key}.model.js`)))).default
     await pool.query(`DROP TABLE IF EXISTS ${model.tableName}`)
@@ -46,6 +48,8 @@ export async function mount(pool, definition) {
       update: async ({ where, data }) => Object.assign(audit.find((row) => row.id === where.id), data),
       findFirst: async ({ where }) => audit.filter((row) => row.entityType === where.entityType && row.companyId === where.companyId && row.metadata?.scope === where.metadata?.equals).at(-1) ?? null,
     },
+    // A real table, so the outbox write rolls back with the transaction it belongs to.
+    domainEventOutbox: { create: async ({ data }) => (await db.query('INSERT INTO domain_event_outbox (company_id, event, payload) VALUES ($1, $2, $3) RETURNING *', [data.companyId, data.event, JSON.stringify(data.payload)])).rows[0] },
     activity: { create: async () => ({}) }, userProfile: { findUnique: async () => null },
   })
   const services = { forRequest: () => ({ call: async (key, args) => { calls.push({ key, args }); return { ok: true } } }) }
@@ -67,7 +71,8 @@ export async function mount(pool, definition) {
     }
   }
   const cleanup = async () => { for (const table of tables) await pool.query(`DROP TABLE IF EXISTS ${table}`).catch(() => {}); await rm(dir, { recursive: true, force: true }) }
-  return { client, cleanup, build, audit, calls }
+  const outbox = async () => (await pool.query('SELECT event, payload, company_id FROM domain_event_outbox ORDER BY created_at, id')).rows
+  return { client, cleanup, build, audit, calls, outbox }
 }
 
 

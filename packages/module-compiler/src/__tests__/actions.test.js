@@ -104,3 +104,31 @@ test('openRecord can open the related record of a relation; it resolves its rout
   definition.entities[1].actions.at(-1).steps[0].field = 'titulo'
   assert.ok(codes(definition).includes('INVALID_STEP'), 'only a relation to another entity of the module')
 })
+
+test('custom events: declared by the producer, emitted by an action step, consumed through a namespaced trigger', () => {
+  const producer = solicitudes()
+  producer.customEvents.push({ key: 'solicitud_aprobada', label: 'Solicitud aprobada', version: 1, payload: { folio: 'text', importe: 'number' } })
+  producer.entities[0].actions = producer.entities[0].actions.map((a) => (a.key === 'aprobar' ? { ...a, steps: [...a.steps, { op: 'emit', event: 'solicitud_aprobada', payload: { folio: 'folio', importe: 'importe' } }] } : a))
+  assert.deepEqual(codes(producer), [])
+  const files = compileModule(producer).files
+  assert.match(files.find((f) => f.path === 'module.manifest.js').content, /events: \{[^}]*emits: \[[^\]]*"custom\.solicitudes_demo:solicitud_aprobada"[^\]]*\]/)
+  assert.match(files.find((f) => f.path === 'api/solicitud-actions.js').content, /"name":"custom\.solicitudes_demo:solicitud_aprobada"/)
+  const bad = (mutate) => { const d = structuredClone(producer); mutate(d); return codes(d) }
+  assert.ok(bad((d) => { d.customEvents[0].key = 'Bad Key' }).includes('INVALID_EVENT_KEY'))
+  assert.ok(bad((d) => { d.customEvents[0].payload.x = 'object' }).includes('INVALID_EVENT_PAYLOAD'))
+  assert.ok(bad((d) => { delete d.entities[0].actions.find((a) => a.key === 'aprobar').steps.at(-1).payload.importe }).includes('ACTION_EVENT_PAYLOAD'), 'every declared field must be filled')
+  assert.ok(bad((d) => { d.entities[0].actions.find((a) => a.key === 'aprobar').steps.at(-1).payload.folio = 'importe' }).includes('EXPR_RESULT_MISMATCH'), 'types follow the declaration')
+  assert.ok(bad((d) => { d.entities[0].actions.find((a) => a.key === 'aprobar').steps.at(-1).event = 'otro' }).includes('ACTION_EVENT_NOT_FOUND'), 'only declared events can be emitted')
+
+  const consumer = solicitudes()
+  delete consumer.automations
+  consumer.key = 'custom.consumidor'
+  consumer.automations = [{ key: 'al_aprobar', label: 'Al aprobar', enabled: true, trigger: { type: 'event', event: 'custom.solicitudes_demo:solicitud_aprobada', fields: ['folio', 'importe'] },
+    steps: [{ service: 'runly.notifications:notifications.send', args: { userIds: { from: 'value', value: ['0192f000-0000-7000-8000-0000000000aa'] }, title: { from: 'template', template: 'Aprobada {{folio}} por {{importe}}' } } }] }]
+  assert.deepEqual(codes(consumer), [])
+  assert.match(compileModule(consumer).files.find((f) => f.path === 'module.manifest.js').content, /subscribes: \["custom\.solicitudes_demo:solicitud_aprobada"\]/)
+  consumer.automations[0].trigger.fields = []
+  assert.ok(codes(consumer).includes('AUTOMATION_TRIGGER_INVALID'))
+  consumer.automations[0].trigger = { type: 'event', event: 'custom.solicitudes_demo:no es un nombre', fields: ['x'] }
+  assert.ok(codes(consumer).includes('AUTOMATION_EVENT_UNKNOWN'), 'only official or namespaced events')
+})

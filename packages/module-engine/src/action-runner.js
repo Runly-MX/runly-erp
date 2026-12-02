@@ -16,7 +16,7 @@
 //  - Audit: one AuditLog row per execution (who, company, action, affected ids, outcome, execution id);
 //    parameter VALUES are never stored, only their keys.
 import { actionContext, actionFieldTypes, evaluateCondition, renderTemplate, uuidv7, validateActionParams } from './action-runtime.js'
-import { evaluateExpression } from './expressions.js'
+import { coerceResult, evaluateExpression } from './expressions.js'
 
 export class ActionError extends Error {
   constructor(status, code, message, details = null) { super(message); this.name = 'ActionError'; this.status = status; this.code = code; this.details = details }
@@ -24,6 +24,7 @@ export class ActionError extends Error {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const HARD_BULK_LIMIT = 100
+export const MAX_EMITS_PER_EXECUTION = 200
 const STALE_CLAIM_MS = 5 * 60 * 1000
 
 async function digest(text) {
@@ -32,7 +33,7 @@ async function digest(text) {
 }
 
 export function createActionRunner(config) {
-  const { moduleKey, slug, entity, actions, services, schemas = {}, names = {}, restricted = {}, prisma, automations = null } = config
+  const { moduleKey, slug, entity, actions, events = {}, services, schemas = {}, names = {}, restricted = {}, prisma, automations = null } = config
   const byKey = new Map(actions.map((action) => [action.key, action]))
   const can = (tenant, key) => Boolean(tenant?.isAdmin || tenant?.permissionSet?.has(key))
   const typesFor = (action) => actionFieldTypes(entity.fields, action.params)
@@ -110,6 +111,20 @@ export function createActionRunner(config) {
         afterCommit.push({ kind: 'automation', key: step.key, record, action: action.key, input: params, selectedCount: ctx.base.selectedCount })
         return { op: 'automation', key: step.key, record }
       }
+      case 'emit': {
+        // Written to the outbox inside this transaction: a change that rolls back emits nothing.
+        const declared = events[step.event]
+        if (!declared) fail('EVENT_NOT_DECLARED', 'El evento no está declarado por el módulo.')
+        if (++ctx.emitted > MAX_EMITS_PER_EXECUTION) fail('EVENT_LIMIT', `Una ejecución emite como máximo ${MAX_EMITS_PER_EXECUTION} eventos.`)
+        const values = {}
+        for (const [name, type] of Object.entries(declared.payload)) {
+          const raw = evalSet({ [name]: step.payload?.[name] }, context(), types)[name]
+          const value = coerceResult(raw, type)
+          values[name] = value
+        }
+        await db.domainEventOutbox.create({ data: { companyId, event: declared.name, payload: { ...values, _event: { version: declared.version, module: moduleKey, action: action.key, executionId, recordId: record.id ?? null } } } })
+        return { op: 'emit', event: declared.name, record }
+      }
       default: fail('INVALID_STEP', 'Paso no ejecutable en el servidor.')
     }
   }
@@ -183,7 +198,7 @@ export function createActionRunner(config) {
 
     const types = typesFor(action)
     const ctxBase = { user: { id: user.id, name: user.name, isAdmin: Boolean(tenant?.isAdmin) }, companyId, params: checked.values, selectedCount: Math.max(distinct.length, 1), today: today(), hidden: hiddenFor(tenant) }
-    const ctx = { base: ctxBase, types }
+    const ctx = { base: ctxBase, types, emitted: 0 }
     const afterCommit = []
 
     async function processRecord(db, id) {

@@ -1,3 +1,4 @@
+import { customEventNames } from '../custom-events.js'
 import { requiredFeatures } from '../features.js'
 import { toPascal, moduleSlug, entityRouteBase, permKey, toKebab } from './helpers.js'
 import { dashboardFileName } from './dashboard.js'
@@ -139,9 +140,8 @@ ${navigation}
   homeWidgets: ${JSON.stringify(manifestHomeWidgets(config), null, 2).replace(/\n/g, '\n  ')},` : ''}${config.publicLinks?.length ? `
   publicResources: ${JSON.stringify(generatePublicResources(config), null, 2).replace(/\n/g, '\n  ')},` : ''}${config.automations?.length ? `
   // Derived from the Builder automations (api/automations.js).
-  consumes: ${JSON.stringify(automationConsumes(config))},${automationEventKeys(config).length ? `
-  events: { subscribes: ${JSON.stringify(automationEventKeys(config))} },` : ''}${automationSchedules(config).length ? `
-  schedules: ${JSON.stringify(automationSchedules(config))},` : ''}` : ''}
+  consumes: ${JSON.stringify(automationConsumes(config))},${automationSchedules(config).length ? `
+  schedules: ${JSON.stringify(automationSchedules(config))},` : ''}` : ''}${manifestEvents(config)}
 })
 `
 }
@@ -156,4 +156,13 @@ function requiresBlock(config) {
   for (const need of requiredFeatures(config)) features[need.feature] = Math.max(features[need.feature] ?? 0, need.version)
   return Object.keys(features).length ? `
   requires: { engineFeatures: ${JSON.stringify(features)} },` : ''
+}
+
+// Events this module listens to (from its automations) and the ones it declares and emits.
+function manifestEvents(config) {
+  const subscribes = config.automations?.length ? automationEventKeys(config) : []
+  const emits = customEventNames(config)
+  if (!subscribes.length && !emits.length) return ''
+  return `
+  events: { ${[subscribes.length ? `subscribes: ${JSON.stringify(subscribes)}` : '', emits.length ? `emits: ${JSON.stringify(emits)}` : ''].filter(Boolean).join(', ')} },`
 }

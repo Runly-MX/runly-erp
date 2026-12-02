@@ -4,6 +4,7 @@
 // Validated against the shared service contract; the manifest's `consumes` and
 // `events.subscribes` are derived from them (never written by hand).
 import { ExpressionError, analyzeExpression, parseExpression } from '@runly/module-engine/browser'
+import { CUSTOM_EVENT_NAME } from './custom-events.js'
 import { DATE_SOURCES, DOMAIN_EVENTS, DOMAIN_EVENT_PAYLOADS, EVENT_CATALOG, MAX_DATE_OFFSET_DAYS, SERVICE_CONTRACTS, validateServiceArgs } from '@runly/module-engine/contracts'
 
 export const MAX_AUTOMATIONS = 20
@@ -356,6 +357,11 @@ export function validateDefinitionAutomations(definition, errors, { allowWebhook
       else if (!declared) errors.push(diagnostic(`${base}.trigger.action`, 'AUTOMATION_ACTION_NOT_FOUND', `Entity "${trigger.entity}" has no action "${trigger.action}".`))
       else if (!(declared.steps ?? []).some((step) => step?.op === 'automation' && step.key === automation.key)) errors.push(diagnostic(`${base}.trigger.action`, 'AUTOMATION_ACTION_NOT_LINKED', `Action "${trigger.action}" must contain a step { op: "automation", key: "${automation.key}" } to start this automation.`))
       if (entity) fieldNames = new Set([...(entity.fields ?? []).map(fieldKey), ...(declared?.params ?? []).map((param) => `input.${param.key}`), ...ACTION_CONTEXT_NAMES])
+    } else if (trigger.type === 'event' && CUSTOM_EVENT_NAME.test(String(trigger.event ?? ''))) {
+      // An event another module declared ("<module>:<event>"): its payload is declared here by the consumer, never guessed.
+      const fields = trigger.fields
+      if (!Array.isArray(fields) || !fields.length || fields.length > 20 || fields.some((name) => !/^[a-z][a-z0-9_]{0,30}$/.test(String(name)))) errors.push(diagnostic(`${base}.trigger.fields`, 'AUTOMATION_TRIGGER_INVALID', 'An event of another module needs the list of payload fields this automation reads (1 to 20 names).'))
+      fieldNames = new Set(Array.isArray(fields) ? fields.map(String) : [])
     } else if (trigger.type === 'event') {
       if (!Object.hasOwn(DOMAIN_EVENTS, trigger.event ?? '')) errors.push(diagnostic(`${base}.trigger.event`, 'AUTOMATION_EVENT_UNKNOWN', `Unknown event "${trigger.event}".`))
       fieldNames = new Set(Object.hasOwn(DOMAIN_EVENT_PAYLOADS, trigger.event ?? '') ? DOMAIN_EVENT_PAYLOADS[trigger.event] : [])
@@ -567,7 +573,7 @@ function normalizeTrigger(trigger, condition) {
     }
   }
   if (trigger.type === 'date') return { type: 'date', source: trigger.source, offsetDays: trigger.offsetDays, at: trigger.at, ...condition }
-  return { type: 'event', event: trigger.event, ...condition }
+  return { type: 'event', event: trigger.event, ...(CUSTOM_EVENT_NAME.test(String(trigger.event ?? '')) ? { fields: trigger.fields } : {}), ...condition }
 }
 
 export function normalizeAutomations(list) {

@@ -96,7 +96,13 @@ test('bulk actions: limits, partial results, all-or-nothing, tenant scope and id
     assert.equal(atomic.body.data.mode, 'atomic')
     assert.deepEqual(atomic.body.data.results.map((r) => r.code).sort(), ['NOT_AVAILABLE', 'ROLLED_BACK', 'ROLLED_BACK'])
     for (const row of fresh) assert.equal((await admin('GET', `/${row.id}`)).body.data.estado, 'pendiente', 'nothing was applied')
+    assert.deepEqual(await mounted.outbox(), [], 'the rolled back run left no event in the outbox')
     assert.equal((await run(admin, 'cancelar', { ids: fresh.map((r) => r.id) })).body.data.succeeded, 2)
+    const emitted = await mounted.outbox()
+    assert.deepEqual(emitted.map((row) => row.event), ['custom.solicitudes_demo:solicitud_cancelada', 'custom.solicitudes_demo:solicitud_cancelada'], 'one event per cancelled request, committed with the change')
+    assert.deepEqual([emitted[0].payload.folio, Number(emitted[0].payload.importe)], ['S-200', 200])
+    assert.equal(emitted[0].payload._event.module, 'custom.solicitudes_demo')
+    assert.equal(emitted[0].company_id, A)
 
     // scope: limits, duplicates, malformed ids and other companies
     const many = Array.from({ length: 21 }, (_, i) => `0192f000-0000-7000-8000-${String(i).padStart(12, '0')}`)
