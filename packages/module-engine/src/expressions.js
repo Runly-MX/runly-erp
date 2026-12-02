@@ -4,7 +4,7 @@
 //   * source: what a person writes ("cantidad * precio * (1 - descuento / 100)").
 //   * tree:   the internal, serializable form the engine evaluates and stores.
 //       { field: 'x' } | { value: literal } | { op: 'mul', args: [tree, ...] }
-// parseExpression() turns source into a tree; printExpression() does the reverse.
+// Names may be dotted (steps.consulta.total, input.motivo): scopes of automations and actions. parseExpression() turns source into a tree; printExpression() does the reverse.
 // Only trees are ever evaluated. There is no eval, no Function and no property
 // access: a tree can read declared record fields and call allowlisted operations.
 //
@@ -133,7 +133,7 @@ function tokenize(source) {
       tokens.push({ t: 'str', v: out, p: i }); i = j + 1; continue
     }
     if (/[A-Za-z_]/.test(ch)) {
-      const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(source.slice(i))
+      const m = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*/.exec(source.slice(i))
       tokens.push({ t: 'id', v: m[0], p: i }); i += m[0].length; continue
     }
     const two = source.slice(i, i + 2)

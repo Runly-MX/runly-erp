@@ -32,4 +32,4 @@ export const RME3_ENGINE_CONTRACT = Object.freeze({
   legacyAlias: '@atlas/module-engine',
 })
 
-export { isEmpty, matches, render, sourceValue, buildArgs, clip, safe, runSteps, runEntry, execute } from './automation-runtime.js'
+export { isEmpty, matches, evaluateTree, render, sourceValue, buildArgs, clip, safe, runSteps, runEntry, execute } from './automation-runtime.js'

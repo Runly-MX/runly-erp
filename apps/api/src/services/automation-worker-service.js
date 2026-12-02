@@ -4,6 +4,7 @@
 // domain event dispatcher imports api/events.js, and run with the system
 // services of the module (no user behind them).
 // Spec docs/superpowers/specs/2026-10-24-automation-studio-v2-stage-b-time-design.md.
+import { resolveCompanyPermissions, hasCompanyPermission } from "../lib/company-scoped-permissions.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -81,6 +82,19 @@ export function createAutomationWorker({ prisma, resolveModulesDir, moduleServic
       const waited = now().getTime() - new Date(job.runAt).getTime();
       await jobs.fail(job, "El módulo o la empresa están desactivados.", { permanent: waited > DISABLED_GRACE_MS });
       return "skipped";
+    }
+    // A flow started by a person's button keeps acting for them only while they still hold what the button needed:
+    // permissions captured at the start are not trusted across a wait or an approval.
+    const guard = job.payload?.guard;
+    if (guard?.requires?.length) {
+      const actorId = job.payload?.actorId;
+      const standing = actorId ? await resolveCompanyPermissions({ prisma, profileId: actorId, companyId: job.companyId }).catch(() => null) : null;
+      const missing = standing ? guard.requires.filter((key) => !hasCompanyPermission(standing, key)) : guard.requires;
+      if (missing.length) {
+        await jobs.fail(job, "PERMISSION_REVOKED: la persona que inició el flujo ya no tiene permiso para continuarlo.", { permanent: true });
+        await runs.log({ companyId: job.companyId, moduleKey: job.moduleKey, entry: { moduleKey: job.moduleKey, automationKey: job.automationKey, triggerKind: "resume", triggerRef: null, runId: job.runId ?? null, status: "failed", steps: [], error: "PERMISSION_REVOKED", durationMs: 0, input: null } }).catch(() => null);
+        return "failed";
+      }
     }
     const runtime = await loadRuntime(job.moduleKey);
     if (typeof runtime?.resume !== "function") {

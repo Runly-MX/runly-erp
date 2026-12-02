@@ -197,7 +197,7 @@ export function validateEntityActions(entity, base, errors, context) {
         case 'automation': {
           const automation = (context.definition.automations ?? []).find((a) => a.key === step.key)
           if (!automation) sfail('key', 'ACTION_AUTOMATION_NOT_FOUND', `La automatización «${step.key}» no existe en el módulo.`)
-          else if (automation.trigger?.type !== 'record' || automation.trigger.entity !== (entity.key ?? entity.name)) sfail('key', 'ACTION_AUTOMATION_TRIGGER', 'Solo se pueden iniciar automatizaciones de registro de esta entidad.')
+          else if (automation.trigger?.entity !== (entity.key ?? entity.name) || !(automation.trigger.type === 'record' || (automation.trigger.type === 'action' && automation.trigger.action === action.key))) sfail('key', 'ACTION_AUTOMATION_TRIGGER', 'Solo se pueden iniciar automatizaciones de registro de esta entidad, o las que tienen esta acción como disparador.')
           break
         }
         case 'openForm': if (!['create', 'edit'].includes(step.mode)) sfail('mode', 'INVALID_STEP', 'mode: create o edit.'); break

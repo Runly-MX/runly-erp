@@ -70,7 +70,7 @@ export function createActionRunner(config) {
     fail('INVALID_VALUE', `${label}: ${(issue?.path ?? []).join('.') || 'valor'} — ${issue?.message ?? 'inválido'}.`)
   }
 
-  async function runStep({ step, record, ctx, db, svc, afterCommit, executionId, c, tenant, user, companyId }) {
+  async function runStep({ step, action, params, record, ctx, db, svc, afterCommit, executionId, c, tenant, user, companyId }) {
     const P = names[entity.key]
     const types = ctx.types
     const context = () => actionContext({ ...ctx.base, record })
@@ -102,7 +102,7 @@ export function createActionRunner(config) {
       }
       case 'automation': {
         if (!automations?.byKey) fail('AUTOMATION_UNAVAILABLE', 'La automatización no está disponible en esta instancia.')
-        afterCommit.push({ kind: 'automation', key: step.key, record })
+        afterCommit.push({ kind: 'automation', key: step.key, record, action: action.key, input: params, selectedCount: ctx.base.selectedCount })
         return { op: 'automation', key: step.key, record }
       }
       default: fail('INVALID_STEP', 'Paso no ejecutable en el servidor.')
@@ -187,7 +187,7 @@ export function createActionRunner(config) {
       let current = record
       const steps = []
       for (const step of action.steps) {
-        const result = await runStep({ step, record: current, ctx, db, svc, afterCommit, executionId, c, tenant, user, companyId })
+        const result = await runStep({ step, action, params: checked.values, record: current, ctx, db, svc, afterCommit, executionId, c, tenant, user, companyId })
         current = result.record ?? current
         steps.push({ op: result.op, ...(result.skipped ? { skipped: true } : {}), ...(result.createdId ? { createdId: result.createdId } : {}) })
       }
@@ -232,7 +232,7 @@ export function createActionRunner(config) {
           const outcome = await automations.onWrite({ c, entity: effect.entity, on: effect.on, record: effect.record, previous: effect.previous })
           for (const r of outcome) { ran.add(`${r.key}:${effect.record?.id}`); triggered.push({ ...r, entity: effect.entity }) }
         }
-        if (effect.kind === 'automation' && !ran.has(`${effect.key}:${effect.record?.id}`)) triggered.push(...(await automations.byKey({ c, key: effect.key, record: effect.record, executionId })))
+        if (effect.kind === 'automation' && !ran.has(`${effect.key}:${effect.record?.id}`)) triggered.push(...(await automations.byKey({ c, key: effect.key, record: effect.record, executionId, action: effect.action, input: effect.input, selectedCount: effect.selectedCount })))
       } catch (error) { triggered.push({ key: effect.key ?? effect.entity, ok: false, error: 'No se pudo iniciar la automatización.' }); console.error(`[${moduleKey}] action ${key} automation failed`, error?.message) }
     }
 

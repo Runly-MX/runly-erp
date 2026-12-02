@@ -1,9 +1,13 @@
+import { evaluateExpression } from './expressions.js'
+
 export const isEmpty = (value) => value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)
 
 // `when` is one condition or a list that must all hold. Self-contained: the
 // compiler inlines this function into generated modules.
 export function matches(when, data, previous = null) {
   if (!when) return true
+  // An expression of the shared language over the scope (trigger fields, input.*, steps.<id>.<key>).
+  if (when.tree) return evaluateTree(when.tree, data) === true
   if (Array.isArray(when)) return when.every((condition) => matches(condition, data, previous))
   const value = data?.[when.field]
   if (when.op === 'filled') return !isEmpty(value)
@@ -20,8 +24,13 @@ export function matches(when, data, previous = null) {
   return false
 }
 
+// Shared-language expression over a scope; any failure counts as "does not hold" (never as a silent success).
+export function evaluateTree(tree, data) {
+  try { return evaluateExpression(tree, data ?? {}) } catch { return null }
+}
+
 export function render(template, data) {
-  return String(template).replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) => (data?.[key] === undefined || data?.[key] === null ? '' : String(data[key])))
+  return String(template).replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_, key) => (data?.[key] === undefined || data?.[key] === null ? '' : String(data[key])))
 }
 
 export function sourceValue(source, ctx) {
@@ -29,6 +38,8 @@ export function sourceValue(source, ctx) {
   if (source.from === 'field') return ctx.data?.[source.field]
   if (source.from === 'template') return render(source.template, ctx.data)
   if (source.from === 'recordId') return ctx.data?.id
+  // A reference keeps the original type of what it points to (number, boolean, id...).
+  if (source.from === 'ref') return ctx.data?.[source.ref]
   if (source.from === 'actor') return ctx.actorId
   return undefined
 }
@@ -41,6 +52,8 @@ export function buildArgs(automation, ctx) {
   const args = {}
   for (const [name, source] of Object.entries(step.args)) {
     let value = sourceValue(source, ctx)
+    // A reference to something that was never produced (a skipped branch, a step that did not run) is an error, not an empty value.
+    if (source.from === 'ref' && value === undefined) throw new Error('La referencia «' + source.ref + '» no está disponible: el paso no se ejecutó o no devolvió ese dato.')
     if (isEmpty(value)) continue
     if (runtime.arrayArgs.includes(name) && !Array.isArray(value)) value = [value]
     args[name] = value
@@ -70,7 +83,7 @@ export async function safe(fn, entry) {
 // (default) the steps after a failure are skipped. A wait or approval step queues
 // the continuation and ends this pass: the run stays "waiting" until the worker
 // resumes it.
-export async function runSteps({ automation, services, base, data, recordId = null, actorId = null, from = 0, enqueue = null, approve = null, http = null, runId = null }) {
+export async function runSteps({ automation, services, base, data, recordId = null, actorId = null, from = 0, enqueue = null, approve = null, http = null, runId = null, guard = null }) {
   const steps = []
   let failed = false
   let waiting = false
@@ -104,14 +117,14 @@ export async function runSteps({ automation, services, base, data, recordId = nu
       if (step.type === 'delay') {
         if (!enqueue) throw new Error('Las esperas no están disponibles en esta instancia.')
         const runAt = new Date(Date.now() + step.ms).toISOString()
-        await enqueue({ automationKey: automation.key, fromStep: index + 1, runAt, runId, payload: { data: scope, recordId, actorId, base }, dedupe: base ? base + ':w' + (index + 1) : null })
+        await enqueue({ automationKey: automation.key, fromStep: index + 1, runAt, runId, payload: { data: scope, recordId, actorId, base, guard }, dedupe: base ? base + ':w' + (index + 1) : null })
         steps.push({ index, type: 'delay', ok: true, waiting: true, runAt })
         waiting = true
         break
       }
       if (step.type === 'approval') {
         if (!approve) throw new Error('Las aprobaciones no están disponibles en esta instancia.')
-        await approve({ automationKey: automation.key, fromStep: index + 1, runId, approvers: step.approvers, channel: step.channel, message: render(step.message, scope), payload: { data: scope, recordId, actorId, base }, dedupe: base ? base + ':a' + (index + 1) : null })
+        await approve({ automationKey: automation.key, fromStep: index + 1, runId, approvers: step.approvers, channel: step.channel, message: render(step.message, scope), payload: { data: scope, recordId, actorId, base, guard }, dedupe: base ? base + ':a' + (index + 1) : null })
         steps.push({ index, type: 'approval', ok: true, waiting: true, approvers: step.approvers.length })
         waiting = true
         break
@@ -149,7 +162,7 @@ export async function runSteps({ automation, services, base, data, recordId = nu
           }
         }
         const detail = { iterations: items.length, done, found: typeof found?.total === 'number' ? found.total : items.length, errors: errors.slice(0, 3) }
-        scope = { ...scope, ['paso' + (index + 1) + '_count']: done }
+        scope = { ...scope, ['paso' + (index + 1) + '_count']: done, ['steps.' + (step.id ?? 'paso' + (index + 1)) + '.count']: done, ['steps.' + (step.id ?? 'paso' + (index + 1)) + '.ok']: true }
         if (errors.length) {
           const failure = new Error(errors.length + ' de ' + items.length + ' elementos fallaron: ' + errors[0].error)
           failure.status = errors[0].status
@@ -169,9 +182,13 @@ export async function runSteps({ automation, services, base, data, recordId = nu
         if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) output[key] = value
       }
       scope = { ...scope }
-      for (const [key, value] of Object.entries(output)) scope['paso' + (index + 1) + '_' + key] = value
+      // Stable references: steps.<id>.<key> (id defaults to paso<N>); typed, and only present once the step ran.
+      const id = step.id ?? 'paso' + (index + 1)
+      for (const [key, value] of Object.entries(output)) { scope['paso' + (index + 1) + '_' + key] = value; scope['steps.' + id + '.' + key] = value }
+      scope['steps.' + id + '.ok'] = true
       steps.push({ index, service: step.service, ok: true, ms: Date.now() - startedAt, args: clip(args), output: clip(output, 1000) })
     } catch (error) {
+      scope = { ...scope, ['steps.' + (step.id ?? 'paso' + (index + 1)) + '.ok']: false }
       if (!failed && automation.onError !== 'continue') stoppedAt = index
       failed = true
       console.error('[automatizaciones] ' + automation.key + ' paso ' + (index + 1) + ':', error?.message ?? error)
@@ -197,14 +214,14 @@ export function runEntry(moduleKey, result, { trigger, ref, startedAt, runId = n
 // their run row first so the continuation can find and finish it. `retry` (optional)
 // gets a run that stopped at a failed step; when it answers { status: 'retrying' }
 // the run is logged as such and a later continuation finishes it.
-export async function execute({ moduleKey, automation, services, base, data, recordId, actorId, from = 0, enqueue, approve, http, log, runId = null, trigger, ref, retry = null }) {
+export async function execute({ moduleKey, automation, services, base, data, recordId, actorId, from = 0, enqueue, approve, http, log, runId = null, trigger, ref, retry = null, guard = null }) {
   const startedAt = Date.now()
   let id = runId
   if (!id && (retry || automation.steps.some((step) => step.type === 'delay' || step.type === 'approval'))) {
     const row = await safe(log, { moduleKey, automationKey: automation.key, triggerKind: trigger, triggerRef: ref ?? null, status: 'running', steps: [], error: null, durationMs: 0, input: clip(data, 4000) })
     id = row?.id ?? null
   }
-  const result = await runSteps({ automation, services, base, data, recordId, actorId, from, enqueue, approve, http, runId: id })
+  const result = await runSteps({ automation, services, base, data, recordId, actorId, from, enqueue, approve, http, runId: id, guard })
   let entry = runEntry(moduleKey, result, { trigger, ref, startedAt, runId: id, input: from ? undefined : clip(data, 4000) })
   if (retry && !result.ok && result.stoppedAt !== null) {
     const plan = await safe(retry, { result, runId: id, base, recordId, actorId })

@@ -3,10 +3,15 @@
 // mapping. Spec docs/superpowers/specs/2026-10-04-builder-automations-design.md.
 // Validated against the shared service contract; the manifest's `consumes` and
 // `events.subscribes` are derived from them (never written by hand).
+import { ExpressionError, analyzeExpression, parseExpression } from '@runly/module-engine/browser'
 import { DATE_SOURCES, DOMAIN_EVENTS, DOMAIN_EVENT_PAYLOADS, EVENT_CATALOG, MAX_DATE_OFFSET_DAYS, SERVICE_CONTRACTS, validateServiceArgs } from '@runly/module-engine/contracts'
 
 export const MAX_AUTOMATIONS = 20
-export const AUTOMATION_ARG_SOURCES = Object.freeze(['value', 'field', 'template', 'recordId', 'actor'])
+export const AUTOMATION_ARG_SOURCES = Object.freeze(['value', 'field', 'template', 'recordId', 'actor', 'ref'])
+export const STEP_ID = /^[a-z][a-z0-9_]{1,30}$/
+// What an action-triggered automation can read besides the record: the validated inputs and the execution.
+export const ACTION_CONTEXT_NAMES = Object.freeze(['action.key', 'action.executionId', 'selected.count', 'user.id', 'company.id'])
+export const stepIdOf = (step, index) => step?.id ?? `paso${index + 1}`
 export const RECORD_TRIGGER_ON = Object.freeze(['create', 'update', 'save'])
 export const CONDITION_OPS = Object.freeze(['equals', 'not_equals', 'contains', 'not_contains', 'gt', 'gte', 'lt', 'lte', 'changed', 'filled', 'empty'])
 export const MAX_STEPS = 12
@@ -189,6 +194,17 @@ function validateCondition(when, { base, fieldNames, trigger, errors, path = `${
   list.forEach((condition, index) => {
     const at = Array.isArray(when) ? `${path}[${index}]` : path
     if (!condition || typeof condition !== 'object' || Array.isArray(condition)) { errors.push(diagnostic(at, 'AUTOMATION_CONDITION_INVALID', 'Condition must be an object.')); return }
+    if (condition.expression !== undefined) {
+      // An expression of the shared language over what is available at this point; it must give true or false.
+      try {
+        const { type } = analyzeExpression(parseExpression(String(condition.expression)), { fields: fieldNames })
+        if (type !== 'any' && type !== 'boolean') errors.push(diagnostic(`${at}.expression`, 'AUTOMATION_CONDITION_INVALID', 'The expression must evaluate to true or false.'))
+      } catch (error) {
+        if (!(error instanceof ExpressionError)) throw error
+        errors.push(diagnostic(`${at}.expression`, error.code === 'EXPR_UNKNOWN_FIELD' ? 'AUTOMATION_REF_UNAVAILABLE' : 'AUTOMATION_CONDITION_INVALID', error.message))
+      }
+      return
+    }
     if (!fieldNames.has(condition.field)) errors.push(diagnostic(`${at}.field`, 'AUTOMATION_FIELD_NOT_FOUND', `Field "${condition.field}" is not available for this trigger.`))
     if (!CONDITION_OPS.includes(condition.op)) errors.push(diagnostic(`${at}.op`, 'AUTOMATION_CONDITION_INVALID', `Condition must be one of ${CONDITION_OPS.join(', ')}.`))
     if (condition.op === 'changed' && (trigger.type !== 'record' || trigger.on === 'create')) {
@@ -232,9 +248,10 @@ function validateWindow(automation, { base, fieldNames, errors, allowed }) {
 // One argument source ({ from: value | field | template | recordId | actor }).
 function validateSource(source, { path, fieldNames, trigger, errors, literal }) {
   if (!source || !AUTOMATION_ARG_SOURCES.includes(source.from)) { errors.push(diagnostic(path, 'AUTOMATION_ARG_INVALID', `Source must be one of ${AUTOMATION_ARG_SOURCES.join(', ')}.`)); return }
+  if (source.from === 'ref' && !fieldNames.has(source.ref)) errors.push(diagnostic(path, 'AUTOMATION_REF_UNAVAILABLE', `"${source.ref}" is not available here: it must come from the trigger, the input or an earlier step that always runs on this path.`))
   if (source.from === 'field' && !fieldNames.has(source.field)) errors.push(diagnostic(path, 'AUTOMATION_FIELD_NOT_FOUND', `Field "${source.field}" is not available for this trigger.`))
   if (source.from === 'template') validateTemplate(source.template, { path, fieldNames, errors, max: 1000, code: 'AUTOMATION_ARG_INVALID' })
-  if (source.from === 'actor' && trigger.type !== 'record') errors.push(diagnostic(path, 'AUTOMATION_ARG_INVALID', 'The current user is only known when a record is saved.'))
+  if (source.from === 'actor' && trigger.type !== 'record' && trigger.type !== 'action') errors.push(diagnostic(path, 'AUTOMATION_ARG_INVALID', 'The current user is only known when a record is saved.'))
   if (source.from === 'value') {
     const problem = literal(source.value)
     if (problem) errors.push(diagnostic(path, 'AUTOMATION_ARG_INVALID', `Value: ${problem}.`))
@@ -246,7 +263,7 @@ function validateTemplate(template, { path, fieldNames, errors, max, code }) {
     errors.push(diagnostic(path, code, `Template must be a single line of text (max ${max}).`))
     return
   }
-  for (const [, ref] of template.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)) {
+  for (const [, ref] of template.matchAll(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g)) {
     if (!fieldNames.has(ref) && ref !== 'id') errors.push(diagnostic(path, 'AUTOMATION_FIELD_NOT_FOUND', `Template field "${ref}" is not available for this trigger.`))
   }
 }
@@ -331,6 +348,14 @@ export function validateDefinitionAutomations(definition, errors, { allowWebhook
       if (!entity) errors.push(diagnostic(`${base}.trigger.entity`, 'AUTOMATION_ENTITY_NOT_FOUND', `Entity "${trigger.entity}" does not exist.`))
       else fieldNames = new Set((entity.fields ?? []).map(fieldKey))
       if (!RECORD_TRIGGER_ON.includes(trigger.on)) errors.push(diagnostic(`${base}.trigger.on`, 'AUTOMATION_TRIGGER_INVALID', `on must be one of ${RECORD_TRIGGER_ON.join(', ')}.`))
+    } else if (trigger.type === 'action') {
+      // A button of the module starts it: the flow only receives the record, the validated inputs and the execution identity.
+      const entity = entities.get(trigger.entity)
+      const declared = (entity?.actions ?? []).find((action) => action.key === trigger.action)
+      if (!entity) errors.push(diagnostic(`${base}.trigger.entity`, 'AUTOMATION_ENTITY_NOT_FOUND', `Entity "${trigger.entity}" does not exist.`))
+      else if (!declared) errors.push(diagnostic(`${base}.trigger.action`, 'AUTOMATION_ACTION_NOT_FOUND', `Entity "${trigger.entity}" has no action "${trigger.action}".`))
+      else if (!(declared.steps ?? []).some((step) => step?.op === 'automation' && step.key === automation.key)) errors.push(diagnostic(`${base}.trigger.action`, 'AUTOMATION_ACTION_NOT_LINKED', `Action "${trigger.action}" must contain a step { op: "automation", key: "${automation.key}" } to start this automation.`))
+      if (entity) fieldNames = new Set([...(entity.fields ?? []).map(fieldKey), ...(declared?.params ?? []).map((param) => `input.${param.key}`), ...ACTION_CONTEXT_NAMES])
     } else if (trigger.type === 'event') {
       if (!Object.hasOwn(DOMAIN_EVENTS, trigger.event ?? '')) errors.push(diagnostic(`${base}.trigger.event`, 'AUTOMATION_EVENT_UNKNOWN', `Unknown event "${trigger.event}".`))
       fieldNames = new Set(Object.hasOwn(DOMAIN_EVENT_PAYLOADS, trigger.event ?? '') ? DOMAIN_EVENT_PAYLOADS[trigger.event] : [])
@@ -370,7 +395,7 @@ export function validateDefinitionAutomations(definition, errors, { allowWebhook
         fieldNames = new Set(fields.map((field) => field?.key).filter(Boolean))
       }
     } else {
-      errors.push(diagnostic(`${base}.trigger.type`, 'AUTOMATION_TRIGGER_INVALID', 'Trigger type must be record, event or schedule.'))
+      errors.push(diagnostic(`${base}.trigger.type`, 'AUTOMATION_TRIGGER_INVALID', 'Trigger type must be record, action, event or schedule.'))
     }
     validateCondition(trigger.when, { base, fieldNames, trigger, errors })
     validateWindow(automation, { base, fieldNames, errors, allowed: allowWebhook })
@@ -395,9 +420,24 @@ export function validateDefinitionAutomations(definition, errors, { allowWebhook
     validateUi(automation.ui, { base, errors, stepCount: steps.length })
     // Each service step also offers its results (paso1_id...) to the steps after it.
     const available = new Set(fieldNames)
+    // Results of the steps inside a branch lane exist only inside that lane: they leave scope where the paths join.
+    const laneScoped = new Map()
+    const seenIds = new Set()
     let afterDelay = false
     steps.forEach((step, stepIndex) => {
       const stepBase = usesSteps ? `${base}.steps[${stepIndex}]` : `${base}.action`
+      for (const [end, names] of laneScoped) if (stepIndex >= end) { for (const name of names) available.delete(name); laneScoped.delete(end) }
+      if (step?.id !== undefined) {
+        const reserved = /^paso\d+$/.test(step.id) && step.id !== `paso${stepIndex + 1}`
+        if (!STEP_ID.test(String(step.id)) || reserved || seenIds.has(step.id)) errors.push(diagnostic(`${stepBase}.id`, 'AUTOMATION_STEP_ID_INVALID', 'A step id is unique, lowercase snake_case (2-31 characters) and cannot reuse the paso<N> of another position.'))
+        seenIds.add(step.id)
+      }
+      const exposeSteps = (stepId, names) => {
+        const owner = laneOwner(steps, stepIndex)
+        const scoped = names.map((name) => `steps.${stepId}.${name}`)
+        for (const name of scoped) available.add(name)
+        if (owner >= 0) { const end = branchLanes(steps[owner], owner).no[1]; laneScoped.set(end, [...(laneScoped.get(end) ?? []), ...scoped]) }
+      }
       if (isDelayStep(step)) {
         const ms = delayMs(step)
         if (!Number.isInteger(step.amount) || step.amount < 1 || !Object.hasOwn(DELAY_UNITS, step.unit ?? '') || ms < 60_000 || ms > MAX_DELAY_MS) {
@@ -445,7 +485,7 @@ export function validateDefinitionAutomations(definition, errors, { allowWebhook
         const contract = Object.hasOwn(SERVICE_CONTRACTS, key ?? '') ? SERVICE_CONTRACTS[key] : null
         if (!contract) { errors.push(diagnostic(`${path}.service`, 'AUTOMATION_SERVICE_UNKNOWN', `Unknown service "${key}".`)); return null }
         if (!allow(contract)) errors.push(diagnostic(`${path}.service`, 'AUTOMATION_SERVICE_READONLY', 'Automations can only call services that create or change records, or read one record.'))
-        if ((trigger.type !== 'record' || afterDelay) && !contract.system) {
+        if (((trigger.type !== 'record' && trigger.type !== 'action') || afterDelay) && !contract.system) {
           errors.push(diagnostic(`${path}.service`, 'AUTOMATION_SERVICE_NEEDS_USER', `"${contract.label}" needs a person and cannot run ${afterDelay ? 'after a wait' : trigger.type === 'schedule' ? 'on a schedule' : 'from a system event'}.`))
         }
         return contract
@@ -470,12 +510,14 @@ export function validateDefinitionAutomations(definition, errors, { allowWebhook
           if (contract) validateArgs(action, { base: actionBase, fieldNames: inside, trigger, contract, errors })
         })
         available.add(`paso${stepIndex + 1}_count`)
+        exposeSteps(stepIdOf(step, stepIndex), ['count', 'ok'])
         return
       }
       const contract = serviceOf(step?.service, stepBase, (item) => item.mutates || isRecordRead(item))
       if (!contract) return
       validateArgs(step, { base: stepBase, fieldNames: available, trigger, contract, errors })
       for (const name of stepOutputKeys(stepIndex, contract)) available.add(name)
+      exposeSteps(stepIdOf(step, stepIndex), [...stepOutputKeys(stepIndex, contract).map((name) => name.replace(/^paso\d+_/, '')), 'ok'])
     })
   })
 }
@@ -485,19 +527,27 @@ function normalizeWhen(when) {
   return Array.isArray(when) && when.length === 1 ? when[0] : when
 }
 
+// Expression conditions carry their parsed tree, so the runtime never parses text.
+function withTrees(when) {
+  if (when === undefined || when === null) return when
+  const map = (condition) => (condition?.expression !== undefined ? { expression: String(condition.expression), tree: parseExpression(String(condition.expression)) } : condition)
+  return Array.isArray(when) ? when.map(map) : map(when)
+}
+
 function normalizeStep(step) {
   if (isDelayStep(step)) return { type: 'delay', amount: step.amount, unit: step.unit }
   if (isHttpStep(step)) return { type: 'http', method: step.method, url: step.url, body: step.body ?? {} }
   if (isApprovalStep(step)) return { type: 'approval', approvers: step.approvers, message: step.message.trim(), ...(step.channel?.trim() ? { channel: step.channel.trim() } : {}) }
-  if (isBranchStep(step)) return { type: 'branch', when: normalizeWhen(step.when), yes: step.yes, no: step.no }
+  if (isBranchStep(step)) return { type: 'branch', when: normalizeWhen(withTrees(step.when)), yes: step.yes, no: step.no }
   if (isLoopStep(step)) {
-    const when = conditionsOf(step.when)
-    return { type: 'loop', service: step.service, args: step.args ?? {}, ...(when.length ? { when: normalizeWhen(when) } : {}), do: step.do.map((action) => ({ service: action.service, args: action.args ?? {} })) }
+    const when = conditionsOf(withTrees(step.when))
+    return { ...(step.id ? { id: step.id } : {}), type: 'loop', service: step.service, args: step.args ?? {}, ...(when.length ? { when: normalizeWhen(when) } : {}), do: step.do.map((action) => ({ service: action.service, args: action.args ?? {} })) }
   }
-  return { service: step.service, args: step.args ?? {} }
+  return { ...(step.id ? { id: step.id } : {}), service: step.service, args: step.args ?? {} }
 }
 
 function normalizeTrigger(trigger, condition) {
+  if (trigger.type === 'action') return { type: 'action', entity: trigger.entity, action: trigger.action, ...condition }
   if (trigger.type === 'record') return { type: 'record', entity: trigger.entity, on: trigger.on, ...condition }
   if (trigger.type === 'schedule') {
     return {
@@ -522,7 +572,7 @@ function normalizeTrigger(trigger, condition) {
 
 export function normalizeAutomations(list) {
   return list.map((automation) => {
-    const when = automation.trigger.when
+    const when = withTrees(automation.trigger.when)
     const condition = Array.isArray(when) ? (when.length ? { when: when.length === 1 ? when[0] : when } : {}) : (when ? { when } : {})
     return {
       key: automation.key,
@@ -547,8 +597,8 @@ export function toRuntimeSteps(automation) {
     if (isDelayStep(step)) return { type: 'delay', amount: step.amount, unit: step.unit, ms: delayMs(step) }
     if (isHttpStep(step)) return { type: 'http', method: step.method, url: step.url, body: step.body ?? {} }
     if (isApprovalStep(step)) return { type: 'approval', approvers: step.approvers, message: step.message, ...(step.channel?.trim() ? { channel: step.channel.trim() } : {}) }
-    if (isBranchStep(step)) return { type: 'branch', when: step.when, yes: step.yes, no: step.no }
-    if (isLoopStep(step)) return { ...serviceRuntime(step), type: 'loop', outputs: [], ...(step.when ? { when: step.when } : {}), max: MAX_LOOP_ITEMS, do: step.do.map(serviceRuntime) }
+    if (isBranchStep(step)) return { type: 'branch', when: withTrees(step.when), yes: step.yes, no: step.no }
+    if (isLoopStep(step)) return { ...serviceRuntime(step), ...(step.id ? { id: step.id } : {}), type: 'loop', outputs: [], ...(step.when ? { when: step.when } : {}), max: MAX_LOOP_ITEMS, do: step.do.map(serviceRuntime) }
     return serviceRuntime(step)
   })
 }
@@ -556,6 +606,7 @@ export function toRuntimeSteps(automation) {
 function serviceRuntime(step) {
   const args = SERVICE_CONTRACTS[step.service]?.args ?? {}
   return {
+    ...(step.id ? { id: step.id } : {}),
     service: step.service,
     args: step.args ?? {},
     outputs: (SERVICE_CONTRACTS[step.service]?.returns ?? []).filter((key) => typeof key === 'string' && key !== 'items' && key !== 'total'),
