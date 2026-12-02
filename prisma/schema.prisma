@@ -323,6 +323,7 @@ model ModuleBuilderProject {
   createdBy UserProfile? @relation("ModuleBuilderProjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
   revisions ModuleBuilderRevision[]
   updateRuns ModuleBuilderUpdateRun[]
+  artifacts ModuleBuilderArtifact[]
 
   @@index([companyId, status])
   @@map("module_builder_project")
@@ -380,6 +381,71 @@ model ModuleBuilderUpdateRun {
 
   @@index([projectId, startedAt(sort: Desc)])
   @@map("module_builder_update_run")
+}
+
+model ModuleBuilderArtifact {
+  id String @id @default(uuid(7)) @db.Uuid
+  projectId String @db.Uuid @map("project_id")
+  moduleKey String @map("module_key")
+  revisionId String? @db.Uuid @map("revision_id")
+  contentHash String @map("content_hash")
+  fileManifest Json @map("file_manifest")
+  fileCount Int @map("file_count")
+  provenance Json
+  contractVersion Int @default(1) @map("contract_version")
+  requiredFeatures Json @default("{}") @map("required_features")
+  status String @default("CANDIDATE")
+  createdBy String? @db.Uuid @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  activatedAt DateTime? @map("activated_at")
+  revokedAt DateTime? @map("revoked_at")
+  revokedReason String? @map("revoked_reason")
+
+  project ModuleBuilderProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  activations ModuleCompanyActivation[]
+
+  @@unique([moduleKey, contentHash], map: "module_builder_artifact_module_hash")
+  @@index([projectId, createdAt(sort: Desc)], map: "module_builder_artifact_project_idx")
+  @@map("module_builder_artifact")
+}
+
+model ModuleCompanyActivation {
+  id String @id @default(uuid(7)) @db.Uuid
+  companyId String @db.Uuid @map("company_id")
+  moduleKey String @map("module_key")
+  artifactId String? @db.Uuid @map("artifact_id")
+  status String @default("PENDING")
+  stage Int @default(0)
+  error String?
+  verifiedAt DateTime? @map("verified_at")
+  updatedAt DateTime @default(now()) @map("updated_at")
+
+  artifact ModuleBuilderArtifact? @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, moduleKey], map: "module_company_activation_company_module")
+  @@map("module_company_activation")
+}
+
+model ModuleBackfillJob {
+  id String @id @default(uuid(7)) @db.Uuid
+  moduleKey String @map("module_key")
+  tableName String @map("table_name")
+  formulas Json @default("[]")
+  rollups Json @default("[]")
+  rollupsDone Boolean @default(false) @map("rollups_done")
+  cursor String? @db.Uuid
+  scanned Int @default(0)
+  updated Int @default(0)
+  batchSize Int @default(500) @map("batch_size")
+  status String @default("PENDING")
+  attempts Int @default(0)
+  error String?
+  createdAt DateTime @default(now()) @map("created_at")
+  heartbeatAt DateTime @default(now()) @map("heartbeat_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([moduleKey, createdAt(sort: Desc)], map: "module_backfill_job_module_idx")
+  @@map("module_backfill_job")
 }
 
 model Blueprint {

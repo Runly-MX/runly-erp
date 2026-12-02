@@ -56,6 +56,13 @@ export function LifecycleTab({ project, token, readOnly, flush, draftVersion, on
     onSuccess: (res) => { toast.success("Revisión restaurada como borrador. No se ha publicado nada."); setRestoreTarget(null); onRestored(res.data); refresh(); },
     onError: (e) => { setRestoreTarget(null); toast.error(messageOf(e, "No se pudo restaurar.")); },
   });
+  const artifacts = useQuery({ queryKey: ["builder-artifacts", id], queryFn: () => runly.builder.listArtifacts(id, token), enabled: Boolean(token) });
+  const activations = useQuery({ queryKey: ["builder-activations", id], queryFn: () => runly.builder.listActivations(id, token), enabled: Boolean(token) });
+  const verify = useMutation({
+    mutationFn: (artifact) => runly.builder.verifyArtifact(id, artifact.id, token),
+    onSuccess: (res) => toast[res.data.installed.ok ? "success" : "error"](res.data.installed.ok ? "El código instalado coincide con el artefacto." : "El código instalado NO coincide con el artefacto."),
+    onError: (e) => toast.error(messageOf(e, "No se pudo verificar.")),
+  });
   const planData = plan.data?.data;
 
   return (
@@ -132,6 +139,27 @@ export function LifecycleTab({ project, token, readOnly, flush, draftVersion, on
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold">Artefactos instalados</h3>
+        <p className="text-sm text-[hsl(var(--muted-foreground))]">Cada publicación registra el código exacto instalado (huella SHA-256 de sus bytes) y lo vincula a su revisión. Un artefacto no cambia; si se revoca, el módulo deja de ejecutarse.</p>
+        {!(artifacts.data?.data ?? []).length ? <p className="text-sm text-[hsl(var(--muted-foreground))]">Todavía no hay artefactos.</p> : (
+          <ul className="divide-y divide-[hsl(var(--border))] rounded-md border border-[hsl(var(--border))]" data-testid="artifact-list">
+            {artifacts.data.data.map((artifact) => (
+              <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="min-w-0">{artifact.contentHash.slice(0, 12)} · {artifact.fileCount} archivos<span className="block text-xs text-[hsl(var(--muted-foreground))]">{when(artifact.createdAt)} · revisión {artifact.provenance?.revisionNumber ?? "—"} · motor {artifact.provenance?.engineVersion ?? "—"}</span></span>
+                <span className="flex items-center gap-2"><Badge variant={artifact.status === "ACTIVE" ? "secondary" : artifact.status === "REVOKED" ? "destructive" : "warning"}>{artifact.status}</Badge>
+                  {artifact.status === "ACTIVE" ? <Button type="button" size="sm" variant="outline" onClick={() => verify.mutate(artifact)}>Verificar</Button> : null}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {(activations.data?.data ?? []).length ? (
+          <ul className="divide-y divide-[hsl(var(--border))] rounded-md border border-[hsl(var(--border))]" data-testid="activation-list">
+            {activations.data.data.map((a) => <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><span>Empresa {a.companyId.slice(0, 8)} · etapa {a.stage + 1}{a.error ? ` · ${a.error}` : ""}</span><Badge variant={a.status === "ACTIVE" ? "secondary" : "destructive"}>{a.status}</Badge></li>)}
+          </ul>
+        ) : null}
       </section>
 
       <ConfirmDialog open={Boolean(restoreTarget)} onOpenChange={(open) => { if (!open) setRestoreTarget(null); }} tone="primary" title={`Restaurar la revisión #${restoreTarget?.revisionNumber ?? ""} como borrador`}

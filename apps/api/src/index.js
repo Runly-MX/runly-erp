@@ -945,6 +945,8 @@ app.route('/', createHealthRoutes({ readiness, formatLogTimestamp, getConfigured
 await routeLoader.initialize(app);
 await bundlerService.restoreModuleBundlesOnBoot();
 moduleRuntimeInitialized = true;
+// Recalculations an earlier process left unfinished resume from their checkpoint (module_backfill_job).
+import("./services/module-computed-refresh-service.js").then(({ createModuleComputedRefreshService }) => createModuleComputedRefreshService({ prisma }).resumePending()).then((r) => r.length && console.info(`[backfill] resumed ${r.length} job(s)`)).catch((error) => console.error("[backfill] resume failed:", error?.message));
 // The dev watcher holds an open fs.watch handle that keeps the process alive
 // indefinitely — desired for `node --watch src/index.js`, but it would
 // prevent the opt-in cross-tenant test suite (which imports this module,

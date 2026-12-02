@@ -253,7 +253,7 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
         const decisions = body?.decisions && typeof body.decisions === 'object' && !Array.isArray(body.decisions) ? body.decisions : {}
         const user = c.get('userContext')
         const canGrant = Boolean(user?.isAdmin || user?.permissionSet?.has?.('core.modules.manage'))
-        const result = await svc.publishProject({ companyId: c.get('companyId'), actorId: actor(c), projectId: c.req.param('id'), decisions, canGrant })
+        const result = await svc.publishProject({ companyId: c.get('companyId'), actorId: actor(c), projectId: c.req.param('id'), decisions, canGrant, rollout: body?.rollout && typeof body.rollout === 'object' ? body.rollout : null })
         const { actorName } = getActivityContext(c)
         await publishActivityFromContext(prisma, c, {
           type: 'core.module.builder.publish',
@@ -286,6 +286,70 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
   app.post('/module-builder/projects/:id/update-plan', requirePermission('core.modules.builder'), async (c) => {
     const body = await c.req.json().catch(() => ({}))
     return lifecycleGuard(c, 'No se pudo preparar el plan de actualización.', () => svc.getUpdatePlan({ companyId: c.get('companyId'), projectId: c.req.param('id'), decisions: body?.decisions && typeof body.decisions === 'object' ? body.decisions : {} }))
+  })
+  // ---- artifacts (phase 6): immutable content-addressed code of a published revision ----------------------------
+  const artifactRoute = (path, permission, fallback, fn) => app.on(path.method, path.url, requirePermission(permission), async (c) => {
+    try { return c.json({ data: await fn(c, await svc.artifactService()) }) } catch (error) {
+      if (error?.name === 'ArtifactError') return c.json({ error: error.code, message: error.message, details: error.details }, error.statusCode)
+      return handleBuilderError(c, error, fallback)
+    }
+  })
+  const projectOf = async (c) => (await svc.lifecycle.listRevisions({ companyId: c.get('companyId'), projectId: c.req.param('id'), limit: 1 }), c.req.param('id'))
+  artifactRoute({ method: 'GET', url: '/module-builder/projects/:id/artifacts' }, 'core.modules.builder', 'No se pudieron leer los artefactos.', async (c, artifacts) => artifacts.listArtifacts({ projectId: await projectOf(c) }))
+  artifactRoute({ method: 'POST', url: '/module-builder/projects/:id/artifacts/:artifactId/verify' }, 'core.modules.builder', 'No se pudo verificar el artefacto.', async (c, artifacts) => {
+    await projectOf(c)
+    const artifact = await prisma.moduleBuilderArtifact.findFirst({ where: { id: c.req.param('artifactId'), projectId: c.req.param('id') } })
+    if (!artifact) throw Object.assign(new Error('Artefacto no encontrado.'), { name: 'ArtifactError', code: 'ARTIFACT_NOT_FOUND', statusCode: 404 })
+    return { installed: await artifacts.verifyInstalled(artifact), store: await artifacts.verifyStore(artifact) }
+  })
+  artifactRoute({ method: 'POST', url: '/module-builder/projects/:id/artifacts/:artifactId/revoke' }, 'core.modules.manage', 'No se pudo revocar el artefacto.', async (c, artifacts) => {
+    await projectOf(c)
+    const body = await c.req.json().catch(() => ({}))
+    const artifact = await prisma.moduleBuilderArtifact.findFirst({ where: { id: c.req.param('artifactId'), projectId: c.req.param('id') } })
+    if (!artifact) throw Object.assign(new Error('Artefacto no encontrado.'), { name: 'ArtifactError', code: 'ARTIFACT_NOT_FOUND', statusCode: 404 })
+    const revoked = await artifacts.revoke({ artifactId: artifact.id, reason: body?.reason })
+    if (routeLoader) await routeLoader.reloadModule(artifact.moduleKey).catch(() => null)
+    return { id: revoked.id, status: revoked.status }
+  })
+  artifactRoute({ method: 'POST', url: '/module-builder/projects/:id/artifacts/:artifactId/restore-code' }, 'core.modules.manage', 'No se pudo restaurar el código.', async (c, artifacts) => {
+    await projectOf(c)
+    const artifact = await prisma.moduleBuilderArtifact.findFirst({ where: { id: c.req.param('artifactId'), projectId: c.req.param('id') } })
+    if (!artifact) throw Object.assign(new Error('Artefacto no encontrado.'), { name: 'ArtifactError', code: 'ARTIFACT_NOT_FOUND', statusCode: 404 })
+    // Code only. Refused when the schema moved on in a way the older code cannot run against (destructive or incompatible change).
+    const project = await prisma.moduleBuilderProject.findUnique({ where: { id: c.req.param('id') } })
+    const target = (await prisma.moduleBuilderRevision.findUnique({ where: { id: artifact.revisionId ?? '' } }).catch(() => null))?.definition
+    if (target && project?.publishedDefinition) {
+      const { diffDefinitions } = await import('@runly/module-compiler')
+      const d = diffDefinitions(target, project.publishedDefinition)
+      if (d.destructive) throw Object.assign(new Error('El esquema instalado cambió de forma incompatible con ese código; restaurar solo el código lo dejaría roto.'), { name: 'ArtifactError', code: 'SCHEMA_INCOMPATIBLE_WITH_ARTIFACT', statusCode: 409, details: { impact: d.impact } })
+    }
+    const result = await artifacts.restoreCode({ artifact, actorId: actor(c) })
+    if (routeLoader) await routeLoader.reloadModule(artifact.moduleKey).catch(() => null)
+    return { restored: result.ok, note: 'Solo se restauró el código; el esquema y los datos no cambian.' }
+  })
+  app.get('/module-builder/projects/:id/activations', requirePermission('core.modules.builder'), async (c) => {
+    try {
+      const project = await prisma.moduleBuilderProject.findFirst({ where: { id: c.req.param('id'), companyId: c.get('companyId') }, select: { moduleKey: true } })
+      if (!project) return c.json({ error: 'BUILDER_PROJECT_NOT_FOUND' }, 404)
+      return c.json({ data: await (await svc.artifactService()).listActivations({ moduleKey: project.moduleKey }) })
+    } catch (error) { return handleBuilderError(c, error, 'No se pudieron leer las activaciones.') }
+  })
+
+  app.get('/module-builder/projects/:id/backfills', requirePermission('core.modules.builder'), async (c) => {
+    try {
+      const project = await prisma.moduleBuilderProject.findFirst({ where: { id: c.req.param('id'), companyId: c.get('companyId') }, select: { moduleKey: true } })
+      if (!project) return c.json({ error: 'BUILDER_PROJECT_NOT_FOUND' }, 404)
+      const { createModuleComputedRefreshService } = await import('../services/module-computed-refresh-service.js')
+      return c.json({ data: await createModuleComputedRefreshService({ prisma }).listJobs({ moduleKey: project.moduleKey }) })
+    } catch (error) { return handleBuilderError(c, error, 'No se pudieron leer los recálculos.') }
+  })
+  app.post('/module-builder/projects/:id/backfills/resume', requirePermission('core.modules.manage'), async (c) => {
+    try {
+      const project = await prisma.moduleBuilderProject.findFirst({ where: { id: c.req.param('id'), companyId: c.get('companyId') }, select: { moduleKey: true } })
+      if (!project) return c.json({ error: 'BUILDER_PROJECT_NOT_FOUND' }, 404)
+      const { createModuleComputedRefreshService } = await import('../services/module-computed-refresh-service.js')
+      return c.json({ data: await createModuleComputedRefreshService({ prisma }).resumePending({ moduleKey: project.moduleKey }) })
+    } catch (error) { return handleBuilderError(c, error, 'No se pudo reanudar el recálculo.') }
   })
   app.get('/module-builder/projects/:id/update-runs', requirePermission('core.modules.builder'), (c) => lifecycleGuard(c, 'No se pudo leer el historial de actualizaciones.', () => lc.listRuns({ companyId: c.get('companyId'), projectId: c.req.param('id') })))
 

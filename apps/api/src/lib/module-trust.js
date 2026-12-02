@@ -25,6 +25,9 @@ const SKIPPED_DIRS = new Set(['.bundle', '.git'])
 const KEEP_HASHES = 10 // rollback/backup restore of a recently trusted revision stays allowed
 const RECORD_TTL_MS = 30_000
 const HASH_MAX_AGE_MS = 60_000
+// Executing code (import) trusts only a hash computed from the bytes themselves, never from file metadata.
+// The result is reused for at most this long so loading a module's many files does not re-read it each time.
+const BYTE_VERIFIED_MS = 2_000
 
 export class ModuleQuarantinedError extends Error {
   constructor(key, reason) {
@@ -58,9 +61,34 @@ export async function hashModuleDirectory(directory) {
   return hash.digest('hex')
 }
 
+// Per-file digests and the directory hash from ONE read of the bytes: what an artifact records.
+export async function manifestModuleDirectory(directory) {
+  const files = []
+  async function walk(current) {
+    for (const entry of await fs.readdir(current, { withFileTypes: true })) {
+      const absolute = path.join(current, entry.name)
+      if (entry.isSymbolicLink()) throw Object.assign(new Error('SYMLINK_IN_PACKAGE'), { code: 'SYMLINK_IN_PACKAGE' })
+      if (entry.isDirectory()) { if (!SKIPPED_DIRS.has(entry.name)) await walk(absolute) } else if (entry.isFile()) files.push(absolute)
+      else throw Object.assign(new Error('UNSUPPORTED_FILE_IN_PACKAGE'), { code: 'UNSUPPORTED_FILE_IN_PACKAGE' })
+    }
+  }
+  await walk(directory)
+  const hash = createHash('sha256')
+  const manifest = []
+  for (const file of files.sort()) {
+    const bytes = await fs.readFile(file)
+    const relative = `/${path.relative(directory, file).split(path.sep).join('/')}`
+    hash.update(relative)
+    hash.update(bytes)
+    manifest.push({ path: relative, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length })
+  }
+  return { hash: hash.digest('hex'), files: manifest }
+}
+
 let config = null
 const records = new Map() // key -> { value, at }
 const hashes = new Map() // dir -> { rev, hash }
+const byteHashes = new Map() // dir -> { hash, at }: result of a full read of the bytes, reused for BYTE_VERIFIED_MS only
 
 // Called once at API boot (index.js) before any module is discovered or loaded.
 // Unconfigured (unit tests that build fixtures outside the modules dir) the
@@ -69,6 +97,7 @@ export function configureModuleTrust({ prisma, modulesDir, now = () => Date.now(
   config = { prisma, modulesDir: modulesDir ? path.resolve(modulesDir) : null, now }
   records.clear()
   hashes.clear()
+  byteHashes.clear()
 }
 
 export function isModuleTrustConfigured() {
@@ -119,6 +148,17 @@ async function revisionOf(directory) {
   return createHash('sha256').update(parts.sort().join('|')).digest('hex')
 }
 
+// Full read of the bytes. Metadata (size, mtime, ctime, inode) plays no part in this answer.
+export async function byteVerifiedModuleHash(moduleDir) {
+  const dir = path.resolve(moduleDir)
+  const now = config?.now?.() ?? Date.now()
+  const cached = byteHashes.get(dir)
+  if (cached && now - cached.at < BYTE_VERIFIED_MS) return cached.hash
+  const hash = await hashModuleDirectory(dir)
+  byteHashes.set(dir, { hash, at: now })
+  return hash
+}
+
 export async function currentModuleHash(moduleDir) {
   const dir = path.resolve(moduleDir)
   const rev = await revisionOf(dir)
@@ -140,14 +180,19 @@ export function installedModuleOf(filePath) {
   return { key, dir: path.join(config.modulesDir, key) }
 }
 
-export async function moduleTrustStatus(key, moduleDir) {
-  const record = await readModuleTrust(key)
+export async function moduleTrustStatus(key, moduleDir, { verifyBytes = false } = {}) {
+  const record = verifyBytes ? await readModuleTrust(key, { fresh: true }) : await readModuleTrust(key)
   let hash = null, hashError = null
-  try { hash = await currentModuleHash(moduleDir) } catch (error) { hashError = error?.code ?? 'PACKAGE_UNREADABLE' }
+  try { hash = verifyBytes ? await byteVerifiedModuleHash(moduleDir) : await currentModuleHash(moduleDir) } catch (error) { hashError = error?.code ?? 'PACKAGE_UNREADABLE' }
   if (hashError) return { state: 'quarantined', reason: hashError, hash: null, record }
   if (!record) return { state: 'quarantined', reason: 'NO_TRUST_RECORD', hash, record: null }
   if (record.state !== 'trusted') return { state: 'quarantined', reason: record.reason ?? 'QUARANTINED_BY_OWNER', hash, record }
   if (!hash || !record.trustedHashes.includes(hash)) return { state: 'quarantined', reason: 'CODE_CHANGED_SINCE_TRUSTED', hash, record }
+  // A revoked artifact stops executing everywhere at once: API and workers read this from the database, not from a cache.
+  if (verifyBytes && config?.prisma?.moduleBuilderArtifact) {
+    const revoked = await config.prisma.moduleBuilderArtifact.findFirst({ where: { moduleKey: key, contentHash: hash, status: 'REVOKED' }, select: { id: true } }).catch(() => null)
+    if (revoked) return { state: 'quarantined', reason: 'ARTIFACT_REVOKED', hash, record }
+  }
   return { state: 'trusted', reason: null, hash, record }
 }
 
@@ -155,7 +200,7 @@ export async function assertModuleCodeTrusted(filePath) {
   if (!isModuleTrustConfigured()) return
   const installed = installedModuleOf(filePath)
   if (!installed) return
-  const status = await moduleTrustStatus(installed.key, installed.dir)
+  const status = await moduleTrustStatus(installed.key, installed.dir, { verifyBytes: true })
   if (status.state !== 'trusted') throw new ModuleQuarantinedError(installed.key, status.reason)
 }
 
@@ -175,7 +220,8 @@ export function installedModuleDir(key) {
 // After a package passed a code authority and was swapped into place.
 export async function trustModulePackage({ key, moduleDir, authority, actorId = null }) {
   if (!config?.prisma?.instanceConfig) return null
-  const hash = await currentModuleHash(moduleDir)
+  byteHashes.delete(path.resolve(moduleDir))
+  const hash = await byteVerifiedModuleHash(moduleDir)
   const previous = await readModuleTrust(key, { fresh: true })
   const kept = (previous?.state === 'trusted' ? previous.trustedHashes : []).filter((item) => item !== hash)
   const record = { v: 1, state: 'trusted', trustedHashes: [hash, ...kept].slice(0, KEEP_HASHES), authority, actorId, at: new Date(config.now()).toISOString(), reason: null }

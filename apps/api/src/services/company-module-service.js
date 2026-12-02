@@ -33,6 +33,11 @@ export function createCompanyModuleService({ prisma }) {
     for (const mod of modules) {
       if (!byModuleId.has(mod.id) && !isOfficialModuleKey(mod.key)) disabled.add(mod.id)
     }
+    // A company whose activation of an updated module is held or pending does not run it (phase 6 staged rollout).
+    if (prisma.moduleCompanyActivation) {
+      const blocked = new Set((await prisma.moduleCompanyActivation.findMany({ where: { companyId, status: { in: ['PENDING', 'HELD', 'FAILED'] } }, select: { moduleKey: true } })).map((r) => r.moduleKey))
+      for (const mod of modules) if (blocked.has(mod.key)) disabled.add(mod.id)
+    }
     return disabled
   }
 

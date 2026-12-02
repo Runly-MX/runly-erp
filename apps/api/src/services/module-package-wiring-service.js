@@ -82,7 +82,7 @@ export function createModulePackageWiring({ prisma, bundlerSvc, routeLoader, cac
             // Connections read the manifest/models just synced above.
             await connectionLifecycle.syncModuleConnections({ moduleKey: key })
             // Rows written before a formula/rollup existed (or changed) get their values now.
-            await computedRefreshSvc.refreshModels({ models: staged.models, previous: previousModels, onProgress: (p) => p.scanned % 5000 === 0 && console.info(`[${key}] computed refresh ${p.table}: ${p.scanned} rows scanned, ${p.updated} updated`) }).catch((error) => console.warn(`[${key}] computed refresh failed`, error?.message))
+            await computedRefreshSvc.refreshModels({ moduleKey: key, models: staged.models, previous: previousModels, onProgress: (p) => p.scanned % 5000 === 0 && console.info(`[${key}] computed refresh ${p.table}: ${p.scanned} rows scanned, ${p.updated} updated`) }).catch((error) => console.warn(`[${key}] computed refresh failed`, error?.message))
           }
           const syncResult = await syncDiscoveredModuleDependencies({ prisma, moduleKey: key, dependencies: staged.manifest.dependencies ?? [] })
           if (syncResult.error?.code === 'DEPENDENCY_CYCLE_DETECTED') {
