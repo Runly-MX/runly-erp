@@ -452,3 +452,23 @@ Phases 1-2 were published as shared packages (`0.1.0-source.5391826cbeab946d8bef
 **Limitations**: actions are not exposed through MCP (needs the approval flow and the 100-record limit; no new queue was added); the three demo fixtures with purchases/inventory/projects flows were not added as separate fixtures (the E2E module covers purchases, contacts and notifications); outbox delivery is at-least-once; the execution view shows paths and skipped steps but was not redesigned; custom-event consumers across companies are not covered.
 
 **Phase 4 recommendation**: MCP exposure of actions with the existing approval flow, then the page designer.
+
+## 10. Phase 4 delivered (2026-12-02): visual application designer
+
+**Toolchain in the Hub.** Not adopted from the registry: the read token available here (gh `repo`/`workflow` scopes, `~/.npmrc` entries) gets 401 from GitHub Packages and `gh` lacks `read:packages`; no other legitimate credential exists. The Hub still runs the `fd16dc5` pin. The 8 tarballs of the official run for `f8974f924` were downloaded from the workflow artifact, but installing them also needs the registry for their aliased deps, so only local compatibility is claimed (Hub contracts mirror `pages`; MCP docs synced). Effective adoption needs a reader token for `@runly-mx` and `pnpm shared:adopt --manifest` after the Phase 4 packages are published.
+
+**Contract.** View kind `COMPOSED`, engine feature `pages` = 1 (`requires.engineFeatures.pages`). Serializable node tree (no JS/CSS/SQL), 18 components in one registry (`PAGE_COMPONENTS`, `describePageComponents()`), route parameters (`/:id`), per-device `visible`, responsive `span/order/columns {base,md,lg}`, data via the dashboard source contract, actions via `entities[].actions`. Existing 11 view kinds untouched; no migration. Reference validation in the compiler (entities, fields, actions/placements, target pages, parameters). Doc: `docs/developers/paginas.md`.
+
+**Runtime.** One renderer (`RunlyPage`) for installed module, Builder preview and designer. One authorized request per page (`POST /modules/:key/pages/query`) reusing the dashboard query service (company scope, derived-field guard, bounded limits, server paging); typed params. Pages outside the menu are authorized through manifest `routePermissions` -> `authorizedRoutes`.
+
+**Designer.** Builder tab "Paginas" (lazy chunk ~34 kB): palette, tree, canvas with desktop/tablet/mobile, registry-driven inspector (data, filters, actions, visibility), undo/redo, live validation list. Preview uses synthetic data; no mutations.
+
+**MCP.** ERP MCP domain `runly_core_*` (`core:read|write`): `module_actions_list`, `module_action_eligible`, `module_action_run`. Prepare -> web approval -> commit through the existing flow; the approval fingerprint covers module, entity, action, records (with versions), parameters, identity, company; execution goes through the module's own route (permissions, conditions, 100-record cap, idempotency key derived from content, audit). Runly Developer authors the same `COMPOSED` structure.
+
+**Events.** At-least-once documented; consumers use `<automation>:<eventId>` / `idempotencyKey`.
+
+**Verified** (real authenticated run on a disposable stack, 42/42, `.e2e/mbn-p4.mjs`): import and validate the demo app (assets and maintenance: formulas, rollups, uniques, checks, actions, automation, custom event, 3 pages), unsafe page rejected and unpublishable, publish, unique/check/formula/rollup behaviour, page data in one request, route params, SQL-injection param, paging, tenant isolation, single/replayed/partial-bulk actions, outbox event, components refresh, limited identity (403 / no derived data / no action), definition round trip, Builder designer in the real shell (tablet/mobile canvas, insert+undo, preview), installed pages at 1440/820/390 without horizontal overflow, device-based visibility. Defects found by the run and fixed: pages outside the menu were "Acceso restringido".
+
+**Limitations.** Not run end to end: ERP MCP over OAuth with a real client (unit-tested with a stubbed module route); Hub adoption from the registry; designer drag-and-drop (insertion is by button/selection plus up/down); no multi-select or copy between pages; select values show humanized option values (forms carry no labels); `openForm` buttons navigate to the entity create route; designer does not show the Hub playground; Hub full suite has unrelated failures in 126 MiB Atlas template tests (not investigated).
+
+**Phase 5 recommendation**: revisions/rollback of applications, migrations, Hub toolchain adoption with a reader token, AI-assisted authoring loop over the preview.

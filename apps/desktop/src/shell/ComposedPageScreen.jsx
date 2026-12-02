@@ -33,9 +33,26 @@ export function ComposedPageScreen({ blueprint, params, moduleRows, moduleKey, t
       labels.set(key, found);
       return found;
     };
+    // Select values show their option label (en_mantenimiento -> En mantenimiento), from the entity's own blueprints.
+    const optionsOf = new Map();
+    const valueLabel = (entity, field, value) => {
+      const key = `${entity}.${field}`;
+      if (!optionsOf.has(key)) {
+        let found = null;
+        const walk = (node) => {
+          if (found || !node || typeof node !== "object") return;
+          if (!Array.isArray(node) && [node.field, node.name, node.key].includes(field) && Array.isArray(node.options) && node.options.length) found = new Map(node.options.map((o) => [String(o.value ?? o), o.label ?? String(o.value ?? o).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())]));
+          for (const item of Object.values(node)) walk(item);
+        };
+        for (const row of moduleRows) if (row?.schema?.entity === entity) walk(row.schema);
+        optionsOf.set(key, found);
+      }
+      return optionsOf.get(key)?.get(String(value));
+    };
     return {
       navigate,
       fieldLabel: labelOf,
+      valueLabel,
       openForm: (entity) => { const table = entityTable(moduleRows, entity); const base = normalizePath(table?.schema?.path ?? ""); if (base) navigate(`${base}/new`); },
       // The renderer calls this like a hook, always in the same order for the same page.
       useEntityActions: (entity, { onChanged } = {}) => {

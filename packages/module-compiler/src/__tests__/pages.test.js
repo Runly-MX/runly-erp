@@ -65,3 +65,12 @@ test('the assets and maintenance demo application is a valid, compilable definit
   const compiled = compileModule(definition)
   assert.equal(compiled.files.filter((f) => /page-composed\.js$/.test(f.path)).length, 3)
 })
+
+test('a page with route parameters is authorized through routePermissions, not the menu', () => {
+  const definition = withPages(
+    page([{ id: 'h', type: 'heading', props: { text: 'x' } }]),
+    { key: 'agenda.detalle', kind: 'COMPOSED', schema: { title: 'D', path: '/app/m/custom.agenda/detalle/:citaId', root: [{ id: 'x', type: 'separator' }] } },
+  )
+  const manifest = compileModule(definition).files.find((f) => f.path === 'module.manifest.js').content
+  assert.match(manifest, /routePermissions: \[.*"path":"\/detalle\/:citaId","permissions":\["agenda\.cita\.read"\]/)
+})

@@ -148,7 +148,7 @@ function TableNode({ node }) {
                     return (
                       <TableRow key={row.id} className={href ? 'cursor-pointer' : undefined} onClick={href && !page.designing ? () => page.runtime?.navigate?.(href) : undefined}>
                         {bulkKeys.length ? <TableCell onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label="Seleccionar fila" checked={selected.has(row.id)} onChange={(e) => setSelected((s) => { const n = new Set(s); e.target.checked ? n.add(row.id) : n.delete(row.id); return n })} /></TableCell> : null}
-                        {columns.map((column) => <TableCell key={column} className="max-w-[16rem] truncate">{formatCell(row[column])}</TableCell>)}
+                        {columns.map((column) => <TableCell key={column} className="max-w-[16rem] truncate">{page.runtime?.valueLabel?.(entity, column, row[column]) ?? formatCell(row[column])}</TableCell>)}
                         {rowKeys.length ? <TableCell onClick={(e) => e.stopPropagation()}>{items.length ? <ActionMenu items={page.designing ? [] : items} /> : null}</TableCell> : null}
                       </TableRow>
                     )
@@ -187,7 +187,7 @@ function DetailNode({ node }) {
           const items = (actions?.detailActions ?? []).filter((a) => (node.actions?.detail ?? []).some((d) => `action:${d.action}` === a.key) && a.isVisible?.(row))
           return (
             <div className="space-y-4">
-              <dl className="grid gap-3 sm:grid-cols-2">{node.props.fields.map((field) => <div key={field} className="min-w-0"><dt className="text-xs text-[hsl(var(--muted-foreground))]">{page.runtime?.fieldLabel?.(entity, field) ?? humanize(field)}</dt><dd className="truncate text-sm">{formatCell(row[field])}</dd></div>)}</dl>
+              <dl className="grid gap-3 sm:grid-cols-2">{node.props.fields.map((field) => <div key={field} className="min-w-0"><dt className="text-xs text-[hsl(var(--muted-foreground))]">{page.runtime?.fieldLabel?.(entity, field) ?? humanize(field)}</dt><dd className="truncate text-sm">{page.runtime?.valueLabel?.(entity, field, row[field]) ?? formatCell(row[field])}</dd></div>)}</dl>
               {items.length ? <div className="flex flex-wrap gap-2">{items.map((item) => <Button key={item.key} size="sm" variant="outline" onClick={page.designing ? undefined : () => item.onClick?.(row)}>{item.label}</Button>)}</div> : null}
             </div>
           )

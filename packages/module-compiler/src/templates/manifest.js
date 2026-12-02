@@ -111,7 +111,7 @@ export default defineRunlyModule({
     shortName: ${JSON.stringify(config.pwa.shortName)},
     startPath: '${config.pwa.startPath}',
   },
-  dependencies: ${JSON.stringify(config.dependencies ?? [{ key: 'runly.core' }])},${requiresBlock(config)}
+  dependencies: ${JSON.stringify(config.dependencies ?? [{ key: 'runly.core' }])},${requiresBlock(config)}${routePermissionsBlock(config)}
   models: [
 ${modelPaths}
   ],
@@ -158,6 +158,20 @@ function requiresBlock(config) {
   for (const need of requiredFeatures(config)) features[need.feature] = Math.max(features[need.feature] ?? 0, need.version)
   return Object.keys(features).length ? `
   requires: { engineFeatures: ${JSON.stringify(features)} },` : ''
+}
+
+// Composed pages that are not menu entries (route parameters, or reached only from buttons and links) are
+// authorized by the shell through routePermissions (the API filters them per person into authorizedRoutes).
+function routePermissionsBlock(config) {
+  const first = (config.entities ?? [])[0]
+  const prefix = `/app/m/${config.key}`
+  const inMenu = new Set((config.navigation ?? []).map((item) => item.path))
+  const routes = (config.views ?? []).filter((view) => view.kind === 'COMPOSED' && (String(view.schema?.path ?? '').includes('/:') || !inMenu.has(view.schema?.path))).map((view) => ({
+    path: view.schema.path.slice(prefix.length) || '/',
+    permissions: [view.schema.permissionKey ?? (first ? permKey(moduleSlug(config.key), first.name, 'read') : null)].filter(Boolean),
+  }))
+  return routes.length ? `
+  routePermissions: ${JSON.stringify(routes)},` : ''
 }
 
 // Events this module listens to (from its automations) and the ones it declares and emits.
