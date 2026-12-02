@@ -91,3 +91,16 @@ test('generated list views opt in to actions and openView is resolved to a modul
   assert.doesNotMatch(plain.find((f) => f.path === 'views/solicitud.table.js').content, /entityActions/)
 })
 function compileFixtureWithoutActions() { const d = solicitudes(); delete d.entities[0].actions; return d }
+
+test('openRecord can open the related record of a relation; it resolves its route and needs the right to read it', () => {
+  const definition = proyectosAcciones()
+  definition.entities[1].actions.push({ key: 'ver_proyecto', label: 'Ver proyecto', placements: ['row'], steps: [{ op: 'openRecord', field: 'proyecto' }] })
+  assert.deepEqual(codes(definition), [])
+  const runtime = compileModule(definition).files.find((f) => f.path === 'api/tarea-actions.js').content
+  const compiled = JSON.parse(runtime.slice(runtime.indexOf('export const ACTIONS = ') + 'export const ACTIONS = '.length, runtime.indexOf('\n\nexport function')))
+  const action = compiled.find((a) => a.key === 'ver_proyecto')
+  assert.equal(action.steps[0].path, '/app/m/custom.proyectos_acc/proyectos_acc-proyectos')
+  assert.ok(action.requires.includes('proyectos_acc.proyecto.read'))
+  definition.entities[1].actions.at(-1).steps[0].field = 'titulo'
+  assert.ok(codes(definition).includes('INVALID_STEP'), 'only a relation to another entity of the module')
+})

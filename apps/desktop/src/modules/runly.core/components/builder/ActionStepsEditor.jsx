@@ -65,6 +65,9 @@ function StepFields({ step, patch, definition, entity, action, readOnly }) {
     case "setEnabled": return <SwitchField label={step.enabled ? "Activa el registro" : "Desactiva el registro"} checked={Boolean(step.enabled)} disabled={readOnly} onChange={(enabled) => patch({ enabled })} />;
     case "automation": return <SelectField label="Automatización de esta entidad" placeholder="Selecciona" options={(definition.automations ?? []).filter((a) => a.trigger?.type === "record" && a.trigger.entity === entity.key).map((a) => ({ value: a.key, label: a.label ?? a.key }))} value={step.key ?? ""} disabled={readOnly} onValueChange={(key) => patch({ key })} />;
     case "openForm": return <SelectField label="Formulario" options={[{ value: "edit", label: "Editar el registro" }, { value: "create", label: "Crear uno nuevo" }]} value={step.mode ?? "edit"} disabled={readOnly} onValueChange={(mode) => patch({ mode })} />;
+    case "openRecord": return (
+      <SelectField label="Qué registro" options={[{ value: "", label: "El registro actual" }, ...(entity.fields ?? []).filter((f) => f.type === "relation" && f.targetEntity && !f.targetExternal).map((f) => ({ value: f.key, label: `El relacionado en «${f.label}»` }))]} value={step.field ?? ""} disabled={readOnly} onValueChange={(field) => patch({ field: field || undefined })} />
+    );
     case "openView": return <SelectField label="Vista" placeholder="Selecciona la vista" options={[...new Set([...(definition.views ?? []).map((v) => v.key)])].map((key) => ({ value: key, label: key }))} value={step.view ?? ""} disabled={readOnly} onValueChange={(view) => patch({ view })} />;
     case "navigate": return <TextField label="Ruta dentro del módulo" placeholder={`/app/m/${definition.key}/...`} value={step.path ?? ""} disabled={readOnly} onChange={(e) => patch({ path: e.target.value })} />;
     case "message": return (

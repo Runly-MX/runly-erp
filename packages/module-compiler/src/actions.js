@@ -201,7 +201,12 @@ export function validateEntityActions(entity, base, errors, context) {
           break
         }
         case 'openForm': if (!['create', 'edit'].includes(step.mode)) sfail('mode', 'INVALID_STEP', 'mode: create o edit.'); break
-        case 'openRecord': if (step.field !== undefined) sfail('field', 'INVALID_STEP', 'openRecord abre el registro actual; abrir un registro relacionado todavía no está disponible.'); break
+        case 'openRecord': {
+          if (step.field === undefined) break
+          const relation = (entity.fields ?? []).find((f) => fieldName(f) === step.field)
+          if (!relation || relation.type !== 'relation' || relation.targetExternal || !relation.targetEntity || !context.entities.some((e) => (e.key ?? e.name) === relation.targetEntity)) sfail('field', 'INVALID_STEP', 'field debe ser una relación a otra entidad de este módulo (los registros de módulos del sistema se abren desde su ficha).')
+          break
+        }
         case 'openView': if (!context.viewKeys.has(step.view)) sfail('view', 'ACTION_VIEW_NOT_FOUND', `La vista «${step.view}» no existe en el módulo.`); break
         case 'navigate': if (typeof step.path !== 'string' || !step.path.startsWith(`/app/m/${context.definition.key}/`) || step.path.includes('..') || !SAFE_MODULE_PATH.test(step.path)) sfail('path', 'UNSAFE_ROUTE_PATH', `Solo se puede navegar dentro del módulo (${`/app/m/${context.definition.key}/...`}).`); break
         case 'message': checkTemplate(step.text, typesWithParams, `${at}.text`, errors); if (step.tone !== undefined && !['success', 'info', 'warning', 'error'].includes(step.tone)) sfail('tone', 'INVALID_STEP', 'tone: success, info, warning o error.'); break
@@ -228,13 +233,15 @@ export function requiredPermissions(action, slug, entityKey) {
     if (['setEnabled', 'delete'].includes(step.op)) set.add(`${slug}.${entityKey}.delete`)
     if (step.op === 'create') set.add(`${slug}.${step.entity}.create`)
     if (step.op === 'openForm') set.add(`${slug}.${entityKey}.${step.mode === 'create' ? 'create' : 'update'}`)
+    // Opening a related record needs the right to read that entity (the destination page checks it again).
+    if (step.op === 'openRecord' && step.related) set.add(`${slug}.${step.related}.read`)
   }
   if (action.permission) set.add(action.permission)
   return [...set]
 }
 
 // What the server executes and the client renders: texts parsed into trees, nothing else.
-export function compileAction(entity, action, { slug, resolveView = () => null }) {
+export function compileAction(entity, action, { slug, resolveView = () => null, relatedPath = () => null }) {
   const entityKey = entity.key ?? entity.name
   const tree = (text) => (text ? parseExpression(String(text)) : null)
   const template = (text) => (text === undefined ? null : parseTemplate(text).map((part) => (part.expression !== undefined ? { tree: parseExpression(part.expression), source: part.expression } : part)))
@@ -253,6 +260,7 @@ export function compileAction(entity, action, { slug, resolveView = () => null }
       ...(step.set ? { set: Object.fromEntries(Object.entries(step.set).map(([name, text]) => [name, tree(text)])) } : {}),
       ...(step.text !== undefined ? { text: template(step.text) } : {}),
       ...(step.op === 'openView' ? { path: resolveView(step.view) } : {}),
+      ...(step.op === 'openRecord' && step.field ? { path: relatedPath(step.field) } : {}),
     })),
   }
   return compiled

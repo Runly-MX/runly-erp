@@ -46,7 +46,11 @@ export function useEntityActions({ enabled, apiBaseUrl, apiPath, token, companyI
     const context = actionContext({ record: row ?? {}, user, companyId, today });
     for (const step of action.steps ?? []) {
       if (step.op === "openForm") step.mode === "create" ? crudRef.current?.openCreate() : crudRef.current?.openEdit(row?.id);
-      else if (step.op === "openRecord") crudRef.current?.openDetail(row?.id);
+      else if (step.op === "openRecord") {
+        // A relation opens the related record in its own page; without a value there is nothing to open.
+        if (step.field) { const target = row?.[step.field]; if (target && step.path) navigate?.(`${step.path}/${encodeURIComponent(String(target))}`); else toast.info("Este registro no tiene un registro relacionado."); }
+        else crudRef.current?.openDetail(row?.id);
+      }
       else if (step.op === "openView" || step.op === "navigate") navigate?.(step.path);
       else if (step.op === "message") toast[step.tone === "error" ? "error" : step.tone === "warning" ? "warning" : step.tone === "info" ? "message" : "success"](renderTemplate(step.text, context, types));
       else if (step.op === "refresh") onChanged?.();

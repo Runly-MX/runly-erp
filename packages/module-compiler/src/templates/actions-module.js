@@ -18,7 +18,11 @@ export function generateActionsModule(config, entity) {
     const generated = /^[^.]+\.([a-z][a-z0-9_]*)\.(?:table|form|detail|page)$/.exec(key)
     return generated ? `/app/m/${config.key}/${slug}-${toKebab(generated[1])}s` : null
   }
-  const compiled = entityActions(entity).map((action) => compileAction(entity, action, { slug, resolveView }))
+  const relatedPath = (field) => {
+    const target = entity.fields.find((f) => f.name === field)?.targetEntity
+    return target ? `/app/m/${config.key}/${slug}-${toKebab(target)}s` : null
+  }
+  const compiled = entityActions(entity).map((action) => compileAction(entity, withRelated(entity, action), { slug, resolveView, relatedPath }))
   // Entities a "create" step writes into: their services and create schemas are needed too.
   const targets = [...new Set(compiled.flatMap((action) => action.steps.filter((step) => step.op === 'create').map((step) => step.entity)))].filter((key) => key !== entity.name)
   const involved = [entity.name, ...targets]
@@ -52,4 +56,9 @@ export function create${pascal}Actions({ prisma, moduleContext }) {
   })
 }
 `
+}
+
+// openRecord on a relation also needs the read permission of the related entity.
+function withRelated(entity, action) {
+  return { ...action, steps: action.steps.map((step) => (step.op === 'openRecord' && step.field ? { ...step, related: entity.fields.find((f) => f.name === step.field)?.targetEntity } : step)) }
 }
