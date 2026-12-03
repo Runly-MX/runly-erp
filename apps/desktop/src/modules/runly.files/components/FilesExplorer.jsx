@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -15,6 +15,8 @@ import { columnLayout, useElementWidth, useFilesColumns } from "../hooks/useFile
 import { FilesListHeader } from "./FilesListHeader";
 import { FilesListRow } from "./FilesListRow";
 import { FilesTile } from "./FilesTile";
+import { useFilesWindow } from '../hooks/useFilesWindow';
+import { filesInArea } from '../lib/files-window';
 
 const MAX_FILES = 50; // bulk download limit; the selection of files is capped to it
 const isCoarse = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
@@ -59,6 +61,17 @@ export function FilesExplorer({
   const layout = columnLayout(width, coarse);
   const columns = useFilesColumns();
   const childCounts = useMemo(() => subfolderCounts(allFolders), [allFolders]);
+  const windowColumns = view === 'list' ? 1 : zoom.columns;
+  const contentWidth = Math.max(1, (width || 1024) - 8);
+  const rowHeight = view === 'list' ? (files.some(file => file.contentMatch) ? 80 : 56) : Math.max(1, (contentWidth - (windowColumns - 1) * 2) / windowColumns) + 2;
+  const windowed = useFilesWindow({ count: items.length, columns: windowColumns, rowHeight, enabled: view !== 'mosaic' });
+  const windowRef = windowed.ref;
+  const zoomRef = zoom.containerProps.ref;
+  const setGridRef = useCallback(node => { windowRef.current = node; zoomRef?.(node); }, [windowRef, zoomRef]);
+  const [dragged, setDragged] = useState(null);
+  const visibleItems = items.slice(windowed.start, windowed.end).map((item, offset) => ({ item, index: windowed.start + offset }));
+  // Native drag must keep its original DOM node while the viewport moves.
+  if (dragged && view !== 'mosaic' && !visibleItems.some(entry => entry.item.id === dragged.item.id)) visibleItems.push(dragged);
   const anchor = useRef(null);
   const cursor = useRef(null);
 
@@ -90,6 +103,7 @@ export function FilesExplorer({
 
   const canDragItem = (i) => (i.type === "folder" ? canManageFolder(i.data) : canMoveFile(i.data));
   const marquee = useMarqueeSelect({
+    hitTest: view === 'mosaic' ? undefined : area => filesInArea(items, windowColumns, rowHeight, contentWidth, area, 4, view === 'grid' ? 2 : 0),
     ignoreSelector: "button,[role=checkbox],input,a,[role=menu],[role=columnheader],[data-drag-zone],[data-item-id][data-selected=true]",
     getSelectedIds: () => selected.map((i) => i.id),
     onSelect: (ids) => {
@@ -117,6 +131,7 @@ export function FilesExplorer({
   function onDragStart(item, e) {
     const drag = dragPayload(item);
     if (!drag) return e.preventDefault();
+    setDragged({ item, index: items.findIndex(entry => entry.id === item.id) });
     startItemDrag(e, drag.payload, drag.label);
   }
   // Touch has no HTML5 DnD: the grip handle runs a pointer drag with a floating
@@ -177,6 +192,7 @@ export function FilesExplorer({
   // Tiles per row, measured from the rendered tiles (for ↑/↓ in grid and mosaic).
   function perRow() {
     if (view === "list") return 1;
+    if (view === 'grid') return zoom.columns;
     const els = [...marquee.containerRef.current.querySelectorAll("[data-item-id]")];
     if (!els.length) return 1;
     const top = els[0].getBoundingClientRect().top;
@@ -201,7 +217,8 @@ export function FilesExplorer({
         anchor.current = items[next].id;
         setSelection([items[next]]);
       }
-      marquee.containerRef.current.querySelector(`[data-item-id="${items[next].id}"]`)?.scrollIntoView({ block: "nearest" });
+      if (view === 'mosaic') marquee.containerRef.current.querySelector(`[data-item-id="${items[next].id}"]`)?.scrollIntoView({ block: "nearest" });
+      else windowed.scrollTo(next);
     } else if (e.key === "Escape") setSelection([]);
     else if (e.key === "Enter" && one) onOpen(one);
     else if (e.key === "F2" && one) onRename(one);
@@ -227,15 +244,22 @@ export function FilesExplorer({
 
   const body =
     view === "list" ? (
-      items.map((item) => <FilesListRow key={item.id} {...common(item)} layout={layout} widths={columns.widths} />)
+      <div ref={windowed.ref} style={{ height: windowed.height, position: 'relative' }}>
+        {visibleItems.map(({ item, index }) => <div key={item.id} style={{ position: 'absolute', top: index * rowHeight, width: '100%' }}>
+          <FilesListRow {...common(item)} position={index + 1} layout={layout} widths={columns.widths} rowHeight={rowHeight} />
+        </div>)}
+      </div>
     ) : (
       <div
         {...zoom.containerProps}
-        className={cn("overflow-hidden rounded-xl [touch-action:pan-y]", view === "grid" && "grid gap-0.5")}
-        style={view === "grid" ? { gridTemplateColumns: `repeat(${zoom.columns}, minmax(0, 1fr))` } : { columnCount: zoom.columns, columnGap: "2px" }}
+        ref={setGridRef}
+        className="relative overflow-hidden rounded-xl [touch-action:pan-y]"
+        style={view === "grid" ? { height: Math.max(0, windowed.height - 2) } : { columnCount: zoom.columns, columnGap: "2px" }}
       >
-        {items.map((item) => (
-          <FilesTile key={item.id} {...common(item)} coarse={coarse} selecting={selected.length > 0} captions={view === "grid"} mosaic={view === "mosaic"} />
+        {visibleItems.map(({ item, index }) => (
+          <div key={item.id} className={view === 'mosaic' ? 'contents' : undefined} style={view === 'grid' ? { position: 'absolute', top: Math.floor(index / windowColumns) * rowHeight, left: (index % windowColumns) * rowHeight, width: rowHeight - 2 } : undefined}>
+            <FilesTile {...common(item)} position={index + 1} size={items.length} coarse={coarse} selecting={selected.length > 0} captions={view === "grid"} mosaic={view === "mosaic"} />
+          </div>
         ))}
       </div>
     );
@@ -243,7 +267,9 @@ export function FilesExplorer({
   return (
     <div
       ref={wrapRef}
+      onDragEnd={() => setDragged(null)}
       role={view === "list" ? "grid" : "listbox"}
+      aria-rowcount={view === 'list' ? items.length + 1 : undefined}
       aria-multiselectable="true"
       className={cn(view === "list" && "rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]")}
     >

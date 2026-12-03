@@ -1,5 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { lazy, Suspense } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge,
@@ -9,6 +10,8 @@ import {
   ErrorState,
   PageHeader,
   useOfficeActions,
+  cachedUrl,
+  forgetUrl,
 } from "@runly/ui";
 import { getOfficeFormat } from "@runly/core";
 import { FolderOpen, FolderPlus, Loader2, SearchX, Upload } from "lucide-react";
@@ -29,7 +32,7 @@ import { FileInvitations } from "../components/FileInvitations";
 import { FilesSelectionBar } from "../components/FilesSelectionBar";
 import { getFileKind } from "@runly/ui";
 import { FileDetailPanel } from "../components/FileDetailPanel";
-import { FilesContentViewer } from '../components/FilesContentViewer';
+const FilesContentViewer = lazy(() => import('../components/FilesContentViewer').then(module => ({ default: module.FilesContentViewer })));
 import { FileRenameModal } from "../components/FileRenameModal";
 import { FilesUploadDialog } from "../components/FilesUploadDialog";
 import { FILES_WORKSPACES } from "../components/FilesSidebar";
@@ -127,7 +130,7 @@ export default function FilesScreen() {
     setMoveFileIds(fileIds);
     setMoveFolderIds(folderIds);
   };
-  const folderApi = useFilesFolders({ token, userId: session?.user?.id, enabled: canReadFiles });
+  const folderApi = useFilesFolders({ token, userId: session?.user?.id, companyId: activeCompanyId, enabled: canReadFiles });
   const currentFolder = inFolders && folder !== ROOT_FOLDER ? folderApi.folders.find((f) => f.id === folder) : null;
   const dropTarget = inFolders ? (currentFolder ? `«${currentFolder.name}»` : "Mis carpetas") : "Mis archivos";
   const [folderDialog, setFolderDialog] = useState(null);
@@ -147,12 +150,8 @@ export default function FilesScreen() {
   const [detailFile, setDetailFile] = useState(null);
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameValue, setRenameValue] = useState("");
-  const [previewMap, setPreviewMap] = useState(() => new Map());
-  const signedUrlCacheRef = useRef(new Map());
-  // Grid/card/table thumbnails: resized "preview" URLs, kept apart from the
-  // full-resolution cache that opening/downloading a file uses.
-  const thumbUrlCacheRef = useRef(new Map());
-  const previewFetchPendingRef = useRef(new Set());
+  const mediaScope = useMemo(() => ({ token, companyId: activeCompanyId }), [token, activeCompanyId]);
+  const [renameThumbnail, setRenameThumbnail] = useState(null);
 
   function getApiErrorMessage(error, fallback) {
     try {
@@ -164,10 +163,10 @@ export default function FilesScreen() {
 
   const contentSearch = Boolean(queryParams.q && queryParams.searchIn !== 'metadata');
   const filesQuery = useInfiniteQuery({
-    queryKey: ["files-list", session?.user?.id, queryParams],
-    queryFn: ({ pageParam }) => contentSearch
-      ? runly.contentIntelligence.search({ ...queryParams, cursor: typeof pageParam === 'string' ? pageParam : '' }, token)
-      : runly.files.list({ ...queryParams, page: pageParam, pageSize: PAGE_SIZE }, token),
+    queryKey: ["files-list", session?.user?.id, activeCompanyId, queryParams],
+    queryFn: ({ pageParam, signal }) => contentSearch
+      ? runly.contentIntelligence.search({ ...queryParams, cursor: typeof pageParam === 'string' ? pageParam : '' }, token, signal)
+      : runly.files.list({ ...queryParams, signedUrls: '0', page: pageParam, pageSize: PAGE_SIZE }, token, { signal }),
     initialPageParam: 1,
     getNextPageParam: (last) =>
       contentSearch ? last?.nextCursor ?? undefined : last?.pagination && last.pagination.page < last.pagination.totalPages ? last.pagination.page + 1 : undefined,
@@ -304,16 +303,12 @@ export default function FilesScreen() {
   const resolveSignedUrl = useCallback(
     async (file) => {
       if (!file?.id || !token) return null;
-      const cached = signedUrlCacheRef.current.get(file.id);
-      if (cached) return cached;
-      const response = await runly.files.getSignedUrl(file.id, token);
-      const url = response?.data?.signedUrl;
-      if (url) {
-        signedUrlCacheRef.current.set(file.id, url);
-      }
-      return url || null;
+      return cachedUrl(`${file.id}|${file.contentRevision ?? 1}|full`, async () => {
+        const response = await runly.files.getSignedUrl(file.id, token);
+        return response?.data?.signedUrl ?? null;
+      }, mediaScope);
     },
-    [token],
+    [token, mediaScope],
   );
 
   // Image editor "Reemplazar original": the server keeps the previous content
@@ -322,7 +317,7 @@ export default function FilesScreen() {
     async (edited, source) => {
       try {
         await runly.files.replaceImage(source.id, edited, token);
-        signedUrlCacheRef.current.delete(source.id);
+        forgetUrl(`${source.id}|${source.contentRevision ?? 1}|full`, mediaScope);
         await queryClient.invalidateQueries({ queryKey: ["files-list"] });
         toast.success("Imagen reemplazada");
       } catch (err) {
@@ -330,78 +325,18 @@ export default function FilesScreen() {
         throw err;
       }
     },
-    [token, queryClient],
+    [token, queryClient, mediaScope],
   );
 
+  // Rename needs one preview only; the explorer resolves visible thumbnails itself.
   useEffect(() => {
-    if (!explorer.filteredFiles.length || !token) return;
-
-    const imageFiles = explorer.filteredFiles
-      .filter((file) => getFileKind(file.mimeType) === "image")
-      .slice(0, 24);
-
-    // Apply cached URLs immediately without a network request.
-    for (const file of imageFiles) {
-      if (!file?.id) continue;
-      const cached = thumbUrlCacheRef.current.get(file.id);
-      if (cached) {
-        setPreviewMap((prev) => {
-          if (prev.get(file.id) === cached) return prev;
-          const next = new Map(prev);
-          next.set(file.id, cached);
-          return next;
-        });
-      }
-    }
-
-    const uncachedIds = imageFiles
-      .filter(
-        (f) =>
-          f?.id &&
-          !thumbUrlCacheRef.current.has(f.id) &&
-          !previewFetchPendingRef.current.has(f.id),
-      )
-      .map((f) => f.id);
-
-    if (uncachedIds.length === 0) return;
-
-    for (const id of uncachedIds) previewFetchPendingRef.current.add(id);
-
-    runly.files
-      .batchSignedUrls(uncachedIds, token, { variant: "preview" })
-      .then((response) => {
-        const urlMap = response?.data ?? {};
-        setPreviewMap((prev) => {
-          const next = new Map(prev);
-          for (const [id, url] of Object.entries(urlMap)) {
-            if (url) {
-              thumbUrlCacheRef.current.set(id, url);
-              next.set(id, url);
-            }
-          }
-          return next;
-        });
-      })
-      .catch(() => {
-        // Ignore thumbnail prefetch failures.
-      })
-      .finally(() => {
-        for (const id of uncachedIds) previewFetchPendingRef.current.delete(id);
-      });
-  }, [explorer.filteredFiles, token]);
-
-  // AdvancedFileViewer's filmstrip uses thumbnailUrl directly (no +/-3-file
-  // window limit) — reuse the previewMap this screen already resolves for
-  // its own grid/card/table thumbnails instead of leaving the viewer to
-  // re-fetch each one through its own narrower window.
-  const viewerFiles = useMemo(
-    () =>
-      explorer.filteredFiles.map((file) => ({
-        ...file,
-        thumbnailUrl: previewMap.get(file.id) ?? null,
-      })),
-    [explorer.filteredFiles, previewMap],
-  );
+    if (!renameTarget || !token || getFileKind(renameTarget.mimeType) !== "image") return undefined;
+    let cancelled = false;
+    runly.files.getSignedUrl(renameTarget.id, token, { variant: 'preview' }).then(response => {
+      if (!cancelled) setRenameThumbnail({ id: renameTarget.id, scope: mediaScope, url: response?.data?.signedUrl });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [renameTarget, token, mediaScope]);
 
   useEffect(() => {
     if (routeQuery.data?.data) {
@@ -566,14 +501,14 @@ export default function FilesScreen() {
   // Lazy thumbnails for every tile/row (the explorer batches the ids it needs).
   const resolveThumbs = useCallback(
     async (ids, variant) => {
-      if (!token) return {};
+      if (!token || !activeCompanyId) return {};
       try {
         return (await runly.files.batchSignedUrls(ids, token, { variant }))?.data ?? {};
       } catch {
         return {};
       }
     },
-    [token],
+    [token, activeCompanyId],
   );
   const backgroundMenu = [
     ...(canUploadFiles ? [{ label: "Subir archivos aquí", icon: Upload, onClick: () => setShowUpload(true) }] : []),
@@ -710,6 +645,7 @@ export default function FilesScreen() {
               />
             )}
             <FilesToolbar
+              key={`${activeCompanyId}|${workspace}|${folder}`}
               search={explorer.search}
               onSearchChange={explorer.setSearch}
               filters={explorer.filters}
@@ -859,11 +795,12 @@ export default function FilesScreen() {
         canRetry={uploads.canRetry}
       />
 
-      <FilesContentViewer
+      {viewerOpen && <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin" />}><FilesContentViewer
+        key={`${session?.user?.id}|${activeCompanyId}`}
         initialQuery={contentSearch ? queryParams.q : ''}
         open={viewerOpen}
         onOpenChange={setViewerOpen}
-        files={viewerFiles}
+        files={explorer.filteredFiles}
         activeIndex={explorer.activeIndex}
         onIndexChange={explorer.setActiveIndex}
         onResolveSignedUrl={resolveSignedUrl}
@@ -871,7 +808,7 @@ export default function FilesScreen() {
         canOpenInOffice={(f) => f?.enabled !== false}
         onSaveEditedImage={canUploadFiles ? (edited) => uploads.handleUploadFiles([edited]) : null}
         onReplaceEditedImage={hasPermission("files.assets.update") ? handleReplaceEditedImage : null}
-      />
+      /></Suspense>}
 
       <FileDetailPanel
         onShare={(file) => {
@@ -898,7 +835,7 @@ export default function FilesScreen() {
         onOpenChange={(v) => !v && setRenameTarget(null)}
         file={renameTarget}
         previewUrl={
-          renameTarget ? (previewMap.get(renameTarget.id) ?? null) : null
+          renameThumbnail?.id === renameTarget?.id && renameThumbnail?.scope === mediaScope ? renameThumbnail.url : null
         }
         value={renameValue}
         onChange={setRenameValue}

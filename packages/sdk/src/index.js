@@ -1111,7 +1111,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
       getPublic: (linkToken) => request(`/public/files/${encodeURIComponent(linkToken)}`, { onlineOnly: true }),
       getPublicFolder: (linkToken, folderId) => request(`/public/folders/${encodeURIComponent(linkToken)}${toQueryString({ folder: folderId })}`, { onlineOnly: true }),
       folders: {
-        tree: (token) => request('/files/folders', { headers: withAuthHeaders(token), onlineOnly: true }),
+        tree: (token, signal) => request('/files/folders', { headers: withAuthHeaders(token), onlineOnly: true, signal }),
         records: (moduleKey, token) => request(`/files/folders/records${toQueryString({ moduleKey })}`, { headers: withAuthHeaders(token), onlineOnly: true }),
         members: (id, token) => request(`/files/folders/${encodeURIComponent(id)}/members`, { headers: withAuthHeaders(token), onlineOnly: true }),
         memberCandidates: (id, q, token) => request(`/files/folders/${encodeURIComponent(id)}/candidates${toQueryString({ q })}`, { headers: withAuthHeaders(token), onlineOnly: true }),
@@ -1159,7 +1159,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
       },
       replaceImage: (id, file, token) => postImageEdit("replace", id, file, token),
       copyImage: (id, file, token) => postImageEdit("copy", id, file, token),
-      list: (params = {}, token) => {
+      list: (params = {}, token, { signal } = {}) => {
         const search = new URLSearchParams();
         for (const [key, value] of Object.entries(params)) {
           if (value === undefined || value === null || value === "") continue;
@@ -1168,6 +1168,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
         const query = search.toString();
         return request(query ? `/files?${query}` : "/files", {
           headers: withAuthHeaders(token),
+          signal,
         });
       },
       get: (id, token) =>

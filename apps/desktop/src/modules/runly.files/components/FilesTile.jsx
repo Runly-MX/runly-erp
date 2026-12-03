@@ -22,6 +22,8 @@ const HOVER =
 // cells are the drag source; an unselected press starts a marquee.
 export function FilesTile({
   item,
+  position,
+  size,
   selected,
   selecting,
   coarse,
@@ -52,7 +54,9 @@ export function FilesTile({
       data-item-id={item.id}
       data-selected={selected}
       data-drop-id={isFolder && onDropItems ? item.id : undefined}
-      role="gridcell"
+      role="option"
+      aria-posinset={position}
+      aria-setsize={size}
       aria-selected={selected}
       draggable={!coarse && selected && canDrag}
       onDragStart={onDragStart}
@@ -88,7 +92,7 @@ export function FilesTile({
           <>
             {isImage ? (
               <MediaThumb
-                item={{ fileAssetId: data.id, mimeType: data.mimeType }}
+                item={{ fileAssetId: data.id, mimeType: data.mimeType, contentRevision: data.contentRevision }}
                 resolveSignedUrl={thumbResolver}
                 variant={mosaic ? "tilefit" : "tile"}
                 fit={mosaic}

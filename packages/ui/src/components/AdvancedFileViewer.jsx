@@ -220,7 +220,7 @@ export function AdvancedFileViewer({
       if (fKind !== "video" && fKind !== "image") continue;
       // Images that already carry a pre-built thumbnailUrl never need this
       // network round trip.
-      if (fKind === "image" && f.thumbnailUrl) continue;
+      if (fKind === "image" && (f.thumbnailUrl || onResolveImageVariant)) continue;
       if (mediaThumbUrls[f.id] || mediaThumbFetching.current.has(f.id)) continue;
       mediaThumbFetching.current.add(f.id);
       // onResolveSignedUrl may be sync (a blob-URL resolver) or async —
@@ -238,7 +238,7 @@ export function AdvancedFileViewer({
     // mediaThumbUrls intentionally omitted: it's only read as an
     // already-fetched guard; mediaThumbFetching prevents duplicate requests.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, activeIndex, files, filmstripOpen, onResolveSignedUrl]);
+  }, [open, activeIndex, files, filmstripOpen, onResolveSignedUrl, onResolveImageVariant]);
 
   useEffect(() => {
     if (!open || !onResolveImageVariant) return;

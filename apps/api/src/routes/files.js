@@ -7,15 +7,15 @@ import { FilesServiceError } from "../services/files-service.js";
 import { FileAccessError } from "../services/files/access.js";
 import { getActivityContext, publishActivityFromContext } from "../services/activity-publisher.js";
 import { tenantActiveContext } from "../lib/active-context.js";
-import { IMAGE_VARIANTS, publicUrlWithVariant, signedUrlWithVariant } from "../lib/image-variants.js";
+import { IMAGE_VARIANTS, imageTransformsEnabled, publicUrlWithVariant, signedUrlWithVariant } from "../lib/image-variants.js";
 
 export function createFilesRouter({ prisma, supabaseAdmin, filesService, authMiddleware, requirePermission, broadcaster = null }) {
   const app = new Hono();
-  // Any successful write under /files tells the company's open Files screens to refetch.
+  // Successful writes tell open Files screens to refetch; signing is a read.
   // The payload carries no data; each client re-reads through its own authorized queries.
   app.use("/files/*", async (c, next) => {
     await next();
-    if (c.req.method === "GET" || c.res.status >= 300) return;
+    if (c.req.method === "GET" || c.req.path === '/files/batch-signed-urls' || c.res.status >= 300) return;
     const companyId = c.get("companyId");
     if (companyId) Promise.resolve(broadcaster?.broadcastToCompany?.(companyId, "files.changed", {})).catch(() => {});
   });
@@ -189,6 +189,7 @@ app.get(
       const result = await filesService.list({
         authUserId,
         activeContext: tenantActiveContext(c),
+        includeSignedUrls: c.req.query('signedUrls') !== '0',
         query: {
           q: c.req.query("q"),
           kind: c.req.query("kind"),
@@ -379,6 +380,12 @@ app.post(
       const urlMap = {};
       await Promise.all(
         [...byBucket.entries()].map(async ([bucket, bucketAssets]) => {
+          if (IMAGE_VARIANTS[variant] && !imageTransformsEnabled()) {
+            const images = bucketAssets.filter(isImage);
+            await Promise.all(images.map(async asset => { urlMap[asset.id] = await filesService.resolvePreview(asset, variant, c.get('userId')); }));
+            bucketAssets = bucketAssets.filter(asset => !isImage(asset));
+            if (!bucketAssets.length) return;
+          }
           if (bucket === WEBSITE_BUCKET_NAME) {
             for (const a of bucketAssets) {
               urlMap[a.id] = publicUrlWithVariant(supabaseAdmin, bucket, a.objectKey, variant && isImage(a) ? variant : "full")

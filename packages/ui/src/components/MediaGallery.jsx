@@ -95,9 +95,11 @@ export function FileTile({ item, className, compact }) {
 }
 
 export function MediaThumb({ item, resolveSignedUrl, variant = "card", className, fit = false }) {
+  const cacheKey = `media|${item.fileAssetId}|${item.contentRevision ?? item.updatedAt ?? ''}|${variant}`;
   const [ref, near] = useNearViewport();
-  const [url, setUrl] = useState(null);
-  const [ready, setReady] = useState(false);
+  const [resolved, setResolved] = useState(null);
+  const url = resolved?.scope === resolveSignedUrl && resolved?.key === cacheKey ? resolved.url : null;
+  const [ready, setReady] = useState(null);
   const [ratio, setRatio] = useState(() => ratioCache.get(item.fileAssetId) ?? 1);
   const [attempt, setAttempt] = useState(0);
   const image = isImage(item);
@@ -106,11 +108,13 @@ export function MediaThumb({ item, resolveSignedUrl, variant = "card", className
   useEffect(() => {
     if (!image || !near || !item.fileAssetId) return undefined;
     let cancelled = false;
-    cachedUrl(`media|${item.fileAssetId}|${variant}`, () => resolveSignedUrl(item.fileAssetId, variant)).then((next) => {
-      if (!cancelled && next) setUrl(next);
+    let retry;
+    cachedUrl(cacheKey, () => resolveSignedUrl(item.fileAssetId, variant), resolveSignedUrl).then((next) => {
+      if (!cancelled && next) setResolved({ key: cacheKey, scope: resolveSignedUrl, url: next });
+      else if (!cancelled && attempt < 2) retry = setTimeout(() => setAttempt(value => value + 1), 500 * (attempt + 1));
     });
-    return () => { cancelled = true; };
-  }, [image, near, item.fileAssetId, resolveSignedUrl, variant, attempt]);
+    return () => { cancelled = true; clearTimeout(retry); };
+  }, [image, near, item.fileAssetId, cacheKey, resolveSignedUrl, variant, attempt]);
 
   const show = image && near && url;
   return (
@@ -122,22 +126,23 @@ export function MediaThumb({ item, resolveSignedUrl, variant = "card", className
           decoding="async"
           draggable={false}
           onLoad={(e) => {
-            setReady(true);
+            setReady(url);
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
             if (fit && w && h) {
               const next = Math.min(3, Math.max(1 / 3, w / h));
               ratioCache.set(item.fileAssetId, next);
+              if (ratioCache.size > 512) ratioCache.delete(ratioCache.keys().next().value);
               setRatio(next);
             }
           }}
           onError={() => {
             // Expired or failed URL: ask again once instead of staying blank.
-            forgetUrl(`media|${item.fileAssetId}|${variant}`);
-            setUrl(null);
-            setReady(false);
+            forgetUrl(cacheKey, resolveSignedUrl);
+            setResolved(null);
+            setReady(null);
             setAttempt((n) => (n < 2 ? n + 1 : n));
           }}
-          className={cn("h-full w-full object-cover transition-opacity duration-200", ready ? "opacity-100" : "opacity-0")}
+          className={cn("h-full w-full object-cover transition-opacity duration-200", ready === url ? "opacity-100" : "opacity-0")}
         />
       ) : (
         <Icon className="h-1/3 w-1/3 min-h-4 min-w-4 opacity-60" aria-hidden="true" />

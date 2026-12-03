@@ -49,9 +49,11 @@ export function MenuEntries({ entries }) {
 // starts a rubber-band selection.
 export function FilesListRow({
   item,
+  position,
   selected,
   layout,
   widths,
+  rowHeight,
   canDrag,
   summary,
   thumbResolver,
@@ -77,12 +79,13 @@ export function FilesListRow({
       data-item-id={item.id}
       data-drop-id={isFolder && onDropItems ? item.id : undefined}
       role="row"
+      aria-rowindex={position == null ? undefined : position + 1}
       aria-selected={selected}
       {...drop.props}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
-      style={{ gridTemplateColumns: gridTemplate(layout, widths) }}
+      style={{ gridTemplateColumns: gridTemplate(layout, widths), height: rowHeight }}
       className={cn(
         "grid min-h-14 select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm [-webkit-touch-callout:none]",
         HOVER,
@@ -101,7 +104,7 @@ export function FilesListRow({
           </span>
         ) : isImage ? (
           <MediaThumb
-            item={{ fileAssetId: data.id, mimeType: data.mimeType }}
+            item={{ fileAssetId: data.id, mimeType: data.mimeType, contentRevision: data.contentRevision }}
             resolveSignedUrl={thumbResolver}
             variant="card"
             className="pointer-events-none h-10 w-10 shrink-0 rounded-lg"

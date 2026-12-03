@@ -4,15 +4,28 @@ import { useEffect, useRef, useState } from "react";
 // re-sorting or re-rendering never asks again, and share in-flight requests.
 const URL_TTL_MS = 50 * 60 * 1000;
 const urlCache = new Map();
+const scopedCaches = new WeakMap();
+const MAX_URLS = 512;
+function cacheFor(scope) {
+  if (!scope) return urlCache;
+  if (!scopedCaches.has(scope)) scopedCaches.set(scope, new Map());
+  return scopedCaches.get(scope);
+}
 
-export function cachedUrl(key, load) {
-  const hit = urlCache.get(key);
+// scope is a stable resolver function or identity object. Replace it whenever
+// identity/company changes; include the file revision and variant in key.
+export function cachedUrl(key, load, scope) {
+  const cache = cacheFor(scope);
+  const hit = cache.get(key);
   if (hit && Date.now() - hit.at < URL_TTL_MS) return hit.promise;
-  const promise = load().then((url) => {
-    if (!url) urlCache.delete(key);
+  const promise = Promise.resolve().then(load).catch(() => null).then((url) => {
+    if (!url && cache.get(key)?.promise === promise) cache.delete(key);
     return url;
   });
-  urlCache.set(key, { at: Date.now(), promise });
+  for (const [id, entry] of cache) if (Date.now() - entry.at >= URL_TTL_MS) cache.delete(id);
+  cache.delete(key);
+  while (cache.size >= MAX_URLS) cache.delete(cache.keys().next().value);
+  cache.set(key, { at: Date.now(), promise });
   return promise;
 }
 
@@ -35,8 +48,8 @@ export function useInView(rootMargin = "200px") {
   return [ref, inView];
 }
 
-export function forgetUrl(key) {
-  urlCache.delete(key);
+export function forgetUrl(key, scope) {
+  cacheFor(scope).delete(key);
 }
 
 // One shared IntersectionObserver per margin (a grid can hold thousands of
@@ -79,6 +92,7 @@ export function useNearViewport(rootMargin = "600px") {
 // the files API accepts 50). Returns (id, variant) => Promise<url | null>.
 export function createUrlBatcher(fetchMany, { delay = 20, size = 50 } = {}) {
   const queues = new Map();
+  const pending = new Map();
   const flush = (variant) => {
     const queue = queues.get(variant);
     queues.delete(variant);
@@ -86,19 +100,30 @@ export function createUrlBatcher(fetchMany, { delay = 20, size = 50 } = {}) {
     const ids = [...queue.keys()];
     for (let i = 0; i < ids.length; i += size) {
       const chunk = ids.slice(i, i + size);
-      Promise.resolve(fetchMany(chunk, variant))
+      Promise.resolve().then(() => fetchMany(chunk, variant))
         .then((map) => chunk.forEach((id) => queue.get(id).forEach((waiter) => waiter.resolve(map?.[id] ?? null))))
         .catch(() => chunk.forEach((id) => queue.get(id).forEach((waiter) => waiter.resolve(null))));
     }
   };
-  return (id, variant) => new Promise((resolve) => {
-    let queue = queues.get(variant);
-    if (!queue) {
-      queue = new Map();
-      queues.set(variant, queue);
-      setTimeout(() => flush(variant), delay);
-    }
-    if (!queue.has(id)) queue.set(id, []);
-    queue.get(id).push({ resolve });
-  });
+  return (id, variant) => {
+    let inFlight = pending.get(variant);
+    if (!inFlight) { inFlight = new Map(); pending.set(variant, inFlight); }
+    if (inFlight.has(id)) return inFlight.get(id);
+    const promise = new Promise((resolve) => {
+      let queue = queues.get(variant);
+      if (!queue) {
+        queue = new Map();
+        queues.set(variant, queue);
+        setTimeout(() => flush(variant), delay);
+      }
+      if (!queue.has(id)) queue.set(id, []);
+      queue.get(id).push({ resolve });
+    });
+    inFlight.set(id, promise);
+    promise.finally(() => {
+      inFlight.delete(id);
+      if (!inFlight.size) pending.delete(variant);
+    });
+    return promise;
+  };
 }

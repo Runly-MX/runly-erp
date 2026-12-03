@@ -6,11 +6,11 @@ import { filesError } from "../lib/files-error";
 
 // Folder tree (+ virtual per-module folders) and the folder mutations. Every
 // mutation toasts its own outcome and refreshes the tree and the file list.
-export function useFilesFolders({ token, userId, enabled }) {
+export function useFilesFolders({ token, userId, companyId, enabled }) {
   const queryClient = useQueryClient();
   const treeQuery = useQuery({
-    queryKey: ["files-folders", userId],
-    queryFn: () => runly.files.folders.tree(token),
+    queryKey: ["files-folders", userId, companyId],
+    queryFn: ({ signal }) => runly.files.folders.tree(token, signal),
     enabled: Boolean(token) && enabled,
     staleTime: 30_000,
   });

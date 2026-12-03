@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AdvancedFileViewer } from '@runly/ui';
+import { AdvancedFileViewer, createUrlBatcher } from '@runly/ui';
 import { toast } from 'sonner';
 import { useAuth } from '../../../auth/AuthProvider';
+import { useActiveCompany } from '../../../company/ActiveCompanyProvider';
 import { runly } from '../../../lib/runly';
 import { useFileContent } from '../hooks/useFileContent';
 import { findMatches, lineRange, selectionText } from '../lib/content-overlay';
@@ -15,13 +16,16 @@ export function FilesContentViewer({ initialQuery = '', ...props }) {
   const file = props.files?.[props.activeIndex];
   const { session } = useAuth();
   const token = session?.access_token;
-  // Browsers other than Safari cannot decode HEIC. The existing image-transform service (imgproxy) already serves a 1600 px copy that
-  // every browser shows; the original stays untouched and downloadable. Other formats keep the traditional viewer path (null).
+  const { activeCompanyId } = useActiveCompany();
+  const variants = useMemo(() => createUrlBatcher(async (ids, variant) => {
+    if (!token || !activeCompanyId) return {};
+    return (await runly.files.batchSignedUrls(ids, token, { variant }))?.data ?? {};
+  }), [token, activeCompanyId]);
+  // The viewer requests a medium image and only its nearby filmstrip thumbnails.
   const resolveVariant = useCallback(async (item, variant) => {
-    if (variant !== 'content' || !isHeif(item) || !token) return null;
-    const response = await runly.files.getSignedUrl(item.id, token, { variant: 'content' });
-    return response?.data?.signedUrl ?? null;
-  }, [token]);
+    if (!['content', 'card'].includes(variant) || !/^image\//i.test(item?.mimeType ?? '') || !token) return null;
+    return variants(item.id, variant);
+  }, [token, variants]);
   const content = useFileContent(file, props.open);
   const [selection, setSelection] = useState({ fileId: null, query: '', index: 0 });
   const [textMode, setTextMode] = useState(false);

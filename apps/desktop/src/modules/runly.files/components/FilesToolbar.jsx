@@ -9,6 +9,7 @@ import {
   cn,
 } from "@runly/ui";
 import { ArrowUpDown, Boxes, Check, CheckSquare, Columns3, File, LayoutGrid, List, PanelRight, ToggleRight, ZoomIn, ZoomOut } from "lucide-react";
+import { useEffect, useRef, useState } from 'react';
 
 
 const VIEWS = [
@@ -97,6 +98,18 @@ export function FilesToolbar({
   onSortChange,
   moduleOptions = [],
 }) {
+  const [draft, setDraft] = useState(search);
+  const timer = useRef(null);
+  useEffect(() => {
+    clearTimeout(timer.current);
+    setDraft(search);
+  }, [search]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  function changeSearch(value) {
+    setDraft(value);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onSearchChange(value), 300);
+  }
   const specs = [...FILTERS, { key: "moduleKey", label: "Módulo", icon: Boxes, options: moduleOptions }].filter(
     (filter) => filter.options?.length,
   );
@@ -106,9 +119,9 @@ export function FilesToolbar({
     <FilterToolbar
       search={
         <SearchInput
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          onClear={() => onSearchChange("")}
+          value={draft}
+          onChange={(e) => changeSearch(e.target.value)}
+          onClear={() => { clearTimeout(timer.current); setDraft(''); onSearchChange(''); }}
           placeholder="Buscar archivo..."
         />
       }

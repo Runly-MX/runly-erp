@@ -5,7 +5,9 @@ import JSZip from "jszip";
 import { publishDomainEvent } from "./domain-events/events.js";
 import { fileKindWhere } from "./files/query.js";
 import { toLocalIso, getOfficeFormat, OFFICE_FORMATS } from "@runly/core";
-import { signedUrlWithVariant, publicUrlWithVariant } from "../lib/image-variants.js";
+import { IMAGE_VARIANTS, imageTransformsEnabled, signedUrlWithVariant, publicUrlWithVariant } from "../lib/image-variants.js";
+import { escapeLike, normalizeSearchText } from '../lib/search-tokens.js';
+import { createFilePreviews } from './files/previews.js';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const SIGNED_URL_SECONDS = 3600;
@@ -220,6 +222,7 @@ function getUniqueZipEntryName(originalName, usedNames) {
 }
 
 export function createFilesService({ prisma, supabaseAdmin }) {
+  const previews = createFilePreviews({ supabaseAdmin });
   const access = createFileAccess({ prisma });
   const visibility = createFileVisibility({ prisma });
   async function mutateUnlockedFile(id, data) {
@@ -236,7 +239,7 @@ export function createFilesService({ prisma, supabaseAdmin }) {
   async function getCompanyAssets({ authUserId, activeContext, fileIds }) {
     const context = await getUserCompanyContext(authUserId, activeContext);
       const { companyId } = context;
-    return prisma.fileAsset.findMany({ where: { id: { in: fileIds }, entityId: companyId, enabled: true, entityType: { in: ALLOWED_FILE_ENTITY_TYPES }, AND: [await visibility.listWhere(context)] }, select: { id: true, bucket: true, objectKey: true, mimeType: true } });
+    return prisma.fileAsset.findMany({ where: { id: { in: fileIds }, entityId: companyId, enabled: true, entityType: { in: ALLOWED_FILE_ENTITY_TYPES }, AND: [await visibility.listWhere(context)] }, select: { id: true, entityId: true, bucket: true, objectKey: true, mimeType: true, sizeBytes: true, contentRevision: true, checksum: true } });
   }
   // activeContext: { profileId, companyId, isAdmin, permissionSet } already
   // resolved by the API's tenant middleware (c.get("userId") /
@@ -494,6 +497,7 @@ export function createFilesService({ prisma, supabaseAdmin }) {
   }
 
   return {
+    resolvePreview: previews.resolve,
     async upload({ authUserId, activeContext, file, fields = {}, staging }) {
       const context = await getUserCompanyContext(authUserId, activeContext);
       return storeAsset(context, file, fields, staging);
@@ -587,12 +591,17 @@ export function createFilesService({ prisma, supabaseAdmin }) {
       }
 
       if (q) {
-        where.OR = [
-          { originalName: { contains: q, mode: "insensitive" } },
-          { objectKey: { contains: q, mode: "insensitive" } },
-          { moduleKey: { contains: q, mode: "insensitive" } },
-          { entityType: { contains: q, mode: "insensitive" } },
-        ];
+        // One company-scoped lookup avoids four searches per read and the
+        // generic accent extension's 5,000-match truncation. ACL stays below.
+        const pattern = `%${escapeLike(normalizeSearchText(q))}%`;
+        const matches = await prisma.$queryRaw`
+          SELECT id FROM file_asset WHERE entity_id = ${companyId}::uuid AND (
+            atlas_unaccent(lower(coalesce(original_name, ''))) LIKE ${pattern} ESCAPE '\\' OR
+            atlas_unaccent(lower(coalesce(object_key, ''))) LIKE ${pattern} ESCAPE '\\' OR
+            atlas_unaccent(lower(coalesce(module_key, ''))) LIKE ${pattern} ESCAPE '\\' OR
+            atlas_unaccent(lower(coalesce(entity_type, ''))) LIKE ${pattern} ESCAPE '\\'
+          )`;
+        where.AND.push({ id: { in: matches.map(row => row.id) } });
       }
 
       const [total, rows] = await prisma.$transaction([
@@ -806,6 +815,10 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         context,
         includeDisabled: false,
       });
+
+      if (!imageTransformsEnabled() && IMAGE_VARIANTS[variant] && file.mimeType.startsWith('image/')) {
+        return { signedUrl: await previews.resolve(file, variant, context.profileId), expiresIn: SIGNED_URL_SECONDS };
+      }
 
       if (file.visibility === "PUBLIC" || file.bucket === WEBSITE_BUCKET_NAME) {
         const publicUrl = publicUrlWithVariant(supabaseAdmin, file.bucket, file.objectKey, variant)

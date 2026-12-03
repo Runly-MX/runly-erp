@@ -19,13 +19,14 @@ export function useMarqueeSelect({
   idAttr = "itemId",
   ignoreSelector = "button,[role=checkbox],input,a,[role=menu]",
   getSelectedIds,
+  hitTest,
   onSelect,
   disabled = false,
 }) {
   const containerRef = useRef(null);
   const [rect, setRect] = useState(null);
   const latest = useRef({});
-  latest.current = { getSelectedIds, onSelect, itemSelector, idAttr };
+  latest.current = { getSelectedIds, onSelect, itemSelector, idAttr, hitTest };
   const scrollerRef = useRef(null);
   const cleanup = useRef(null);
 
@@ -55,8 +56,8 @@ export function useMarqueeSelect({
         active = true;
         setRect(area);
         const { itemSelector: sel, idAttr: attr } = latest.current;
-        const hit = [];
-        box.querySelectorAll(sel).forEach((el) => {
+        const hit = latest.current.hitTest ? latest.current.hitTest(area) : [];
+        if (!latest.current.hitTest) box.querySelectorAll(sel).forEach((el) => {
           const b = el.getBoundingClientRect();
           if (b.left - r.left < area.left + area.width && b.right - r.left > area.left && b.top - r.top < area.top + area.height && b.bottom - r.top > area.top) {
             const id = el.dataset[attr];

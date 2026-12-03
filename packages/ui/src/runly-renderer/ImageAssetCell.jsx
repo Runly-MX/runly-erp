@@ -69,9 +69,9 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
         }
       };
       // The full-size viewer URL is not cached: it is only fetched on demand.
-      return size ? cachedUrl(`${companyId ?? ""}|${apiBaseUrl}|${path}`, load) : load();
+      return size ? cachedUrl(`${token ?? ''}|${companyId ?? ""}|${row?.contentRevision ?? row?.updatedAt ?? ''}|${apiBaseUrl}|${path}`, load) : load();
     },
-    [apiBaseUrl, token, companyId, column?.signedUrlPath],
+    [apiBaseUrl, token, companyId, column?.signedUrlPath, row?.contentRevision, row?.updatedAt],
   );
 
   useEffect(() => {
