@@ -23,10 +23,12 @@ import { signedPayload } from './catalog-crypto.js'
 import { RESOURCE_CATALOG_PUBLIC_KEYS } from './catalog-resource-public-key.js'
 import { resourceReleaseBytes, resourceSnapshotBytes } from './catalog-resource-contract.js'
 
-// The production community key has not been generated yet. Until it is
-// provisioned and pinned here (with a Runly release), community trust only
-// exists in tests that inject keys; admins may add managed keys instead.
-export const COMMUNITY_CATALOG_PUBLIC_KEYS = Object.freeze([])
+// Owner-custodied Community identity, separate from Official and resource keys.
+// Only the public pin ships with Runly; publisher activation remains a separate gate.
+export const COMMUNITY_CATALOG_PUBLIC_KEYS = Object.freeze([Object.freeze({
+  publicKey: 'MCowBQYDK2VwAyEApI1WjP2Zq/LXIq3DclzV/KjsBuofxlJJ0EUmlmdDdag=',
+  state: 'active', notAfter: null,
+})])
 export const KEY_STATES = Object.freeze(['active', 'retiring', 'revoked'])
 
 export class CatalogTrustError extends Error {
