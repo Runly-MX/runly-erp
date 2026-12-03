@@ -1,0 +1,1787 @@
+[
+  {
+    "run": 1,
+    "homeVisibleMs": 24356,
+    "homeUsableMs": 24410,
+    "wallMs": 30418,
+    "fcp": 520,
+    "lcp": 24508,
+    "cls": 0,
+    "inpLab": 0,
+    "tbt": 760,
+    "longTasks": 7,
+    "maxLongTask": 362,
+    "heapMB": 17.2,
+    "nodes": 1340,
+    "listeners": 439,
+    "scriptSec": 1.46,
+    "taskSec": 6.25,
+    "websockets": 1,
+    "errors": [],
+    "requests": 549,
+    "jsFiles": 499,
+    "jsKB": 1683,
+    "totalKB": 2229,
+    "apiCalls": 26,
+    "apiKB": 261,
+    "duplicates": [
+      [
+        "GET /instance/status",
+        2
+      ],
+      [
+        "GET /user/me",
+        2
+      ],
+      [
+        "GET /help/resolve",
+        2
+      ]
+    ],
+    "phases": {
+      "userMe": {
+        "startMs": 6397,
+        "ms": 448,
+        "kb": 0.7
+      },
+      "memberships": {
+        "startMs": 20162,
+        "ms": 1187,
+        "kb": 2.3
+      },
+      "runtimeModules": {
+        "startMs": 22011,
+        "ms": 912,
+        "kb": 15.9
+      },
+      "homeWidgetsPref": null,
+      "homeWidgets": null,
+      "notifications": {
+        "startMs": 22018,
+        "ms": 619,
+        "kb": 0.5
+      },
+      "miraiStatus": {
+        "startMs": 22070,
+        "ms": 397,
+        "kb": 0.4
+      },
+      "syncPull": {
+        "startMs": 26168,
+        "ms": 1898,
+        "kb": 198.9
+      }
+    },
+    "api": [
+      {
+        "u": "GET /runly/runly-loader.html",
+        "startMs": 5575,
+        "ms": 198,
+        "kb": 3.4
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 5559,
+        "ms": 725,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 6397,
+        "ms": 448,
+        "kb": 0.7
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 6422,
+        "ms": 547,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /realtime/revision",
+        "startMs": 20166,
+        "ms": 184,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /memberships/me",
+        "startMs": 20162,
+        "ms": 1187,
+        "kb": 2.3
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 21367,
+        "ms": 493,
+        "kb": 8.9
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 22070,
+        "ms": 397,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /notifications/dnd",
+        "startMs": 22082,
+        "ms": 477,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /profile/status",
+        "startMs": 22076,
+        "ms": 484,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /notifications/summary",
+        "startMs": 22018,
+        "ms": 619,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /companies/deletions",
+        "startMs": 22097,
+        "ms": 632,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /chat/conversations",
+        "startMs": 22063,
+        "ms": 821,
+        "kb": 4.2
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 22011,
+        "ms": 912,
+        "kb": 15.9
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 22089,
+        "ms": 1276,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /profile/me/preferences/chat_prefs",
+        "startMs": 22124,
+        "ms": 1257,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /instance/config",
+        "startMs": 22145,
+        "ms": 1236,
+        "kb": 0.6
+      },
+      {
+        "u": "GET /chat/external/inbox",
+        "startMs": 22113,
+        "ms": 1345,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /blueprints",
+        "startMs": 22132,
+        "ms": 1417,
+        "kb": 13.4
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 22174,
+        "ms": 1649,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /files/office/status",
+        "startMs": 22185,
+        "ms": 1638,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22162,
+        "ms": 1779,
+        "kb": 3
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22346,
+        "ms": 1972,
+        "kb": 2.4
+      },
+      {
+        "u": "POST /realtime/presence",
+        "startMs": 22716,
+        "ms": 1982,
+        "kb": 0.6
+      },
+      {
+        "u": "GET /calls/current",
+        "startMs": 23827,
+        "ms": 996,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /sync/pull",
+        "startMs": 26168,
+        "ms": 1898,
+        "kb": 198.9
+      }
+    ],
+    "jsTop": [
+      [
+        "/app/assets",
+        497,
+        1682
+      ],
+      [
+        "/app/pwa-bootstrap.js",
+        1,
+        1
+      ],
+      [
+        "/app/runtime-config.js",
+        1,
+        0
+      ]
+    ]
+  },
+  {
+    "run": 2,
+    "homeVisibleMs": 24372,
+    "homeUsableMs": 24421,
+    "wallMs": 30438,
+    "fcp": 512,
+    "lcp": 24608,
+    "cls": 0,
+    "inpLab": 0,
+    "tbt": 820,
+    "longTasks": 7,
+    "maxLongTask": 377,
+    "heapMB": 17.3,
+    "nodes": 1340,
+    "listeners": 439,
+    "scriptSec": 1.64,
+    "taskSec": 6.65,
+    "websockets": 1,
+    "errors": [],
+    "requests": 549,
+    "jsFiles": 499,
+    "jsKB": 1683,
+    "totalKB": 2227,
+    "apiCalls": 26,
+    "apiKB": 261,
+    "duplicates": [
+      [
+        "GET /instance/status",
+        2
+      ],
+      [
+        "GET /user/me",
+        2
+      ],
+      [
+        "GET /help/resolve",
+        2
+      ]
+    ],
+    "phases": {
+      "userMe": {
+        "startMs": 6398,
+        "ms": 450,
+        "kb": 0.7
+      },
+      "memberships": {
+        "startMs": 20206,
+        "ms": 1163,
+        "kb": 2.3
+      },
+      "runtimeModules": {
+        "startMs": 22053,
+        "ms": 909,
+        "kb": 15.9
+      },
+      "homeWidgetsPref": null,
+      "homeWidgets": null,
+      "notifications": {
+        "startMs": 22062,
+        "ms": 613,
+        "kb": 0.5
+      },
+      "miraiStatus": {
+        "startMs": 22130,
+        "ms": 376,
+        "kb": 0.4
+      },
+      "syncPull": {
+        "startMs": 26231,
+        "ms": 1920,
+        "kb": 198.9
+      }
+    },
+    "api": [
+      {
+        "u": "GET /runly/runly-loader.html",
+        "startMs": 5567,
+        "ms": 187,
+        "kb": 3.4
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 5551,
+        "ms": 732,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 6398,
+        "ms": 450,
+        "kb": 0.7
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 6424,
+        "ms": 542,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /realtime/revision",
+        "startMs": 20210,
+        "ms": 171,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /memberships/me",
+        "startMs": 20206,
+        "ms": 1163,
+        "kb": 2.3
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 21391,
+        "ms": 505,
+        "kb": 8.9
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 22130,
+        "ms": 376,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /profile/status",
+        "startMs": 22137,
+        "ms": 453,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /notifications/dnd",
+        "startMs": 22146,
+        "ms": 452,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /notifications/summary",
+        "startMs": 22062,
+        "ms": 613,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /companies/deletions",
+        "startMs": 22163,
+        "ms": 587,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /chat/conversations",
+        "startMs": 22121,
+        "ms": 810,
+        "kb": 4.2
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 22053,
+        "ms": 909,
+        "kb": 15.9
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 22153,
+        "ms": 1258,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /profile/me/preferences/chat_prefs",
+        "startMs": 22189,
+        "ms": 1238,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /instance/config",
+        "startMs": 22208,
+        "ms": 1218,
+        "kb": 0.6
+      },
+      {
+        "u": "GET /chat/external/inbox",
+        "startMs": 22178,
+        "ms": 1331,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /blueprints",
+        "startMs": 22197,
+        "ms": 1514,
+        "kb": 13.4
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 22234,
+        "ms": 1631,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /files/office/status",
+        "startMs": 22243,
+        "ms": 1623,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22223,
+        "ms": 1751,
+        "kb": 3
+      },
+      {
+        "u": "POST /realtime/presence",
+        "startMs": 22786,
+        "ms": 1922,
+        "kb": 0.8
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22389,
+        "ms": 2331,
+        "kb": 2.4
+      },
+      {
+        "u": "GET /calls/current",
+        "startMs": 23872,
+        "ms": 911,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /sync/pull",
+        "startMs": 26231,
+        "ms": 1920,
+        "kb": 198.9
+      }
+    ],
+    "jsTop": [
+      [
+        "/app/assets",
+        497,
+        1682
+      ],
+      [
+        "/app/pwa-bootstrap.js",
+        1,
+        1
+      ],
+      [
+        "/app/runtime-config.js",
+        1,
+        0
+      ]
+    ]
+  },
+  {
+    "run": 3,
+    "homeVisibleMs": 36782,
+    "homeUsableMs": 36822,
+    "wallMs": 42824,
+    "fcp": 520,
+    "lcp": 36532,
+    "cls": 0,
+    "inpLab": 0,
+    "tbt": 1115,
+    "longTasks": 13,
+    "maxLongTask": 440,
+    "heapMB": 17.7,
+    "nodes": 1338,
+    "listeners": 439,
+    "scriptSec": 2.23,
+    "taskSec": 7.54,
+    "websockets": 1,
+    "errors": [],
+    "requests": 579,
+    "jsFiles": 499,
+    "jsKB": 1683,
+    "totalKB": 2021,
+    "apiCalls": 56,
+    "apiKB": 55,
+    "duplicates": [
+      [
+        "GET /instance/status",
+        2
+      ],
+      [
+        "GET /user/me",
+        2
+      ],
+      [
+        "GET /memberships/me",
+        2
+      ],
+      [
+        "GET /notifications/summary",
+        2
+      ],
+      [
+        "GET /companies/deletions",
+        2
+      ],
+      [
+        "GET /chat/conversations",
+        2
+      ],
+      [
+        "GET /instance/config",
+        2
+      ],
+      [
+        "GET /profile/me/preferences/app.view",
+        18
+      ],
+      [
+        "GET /blueprints",
+        2
+      ],
+      [
+        "GET /profile/me/preferences/chat_prefs",
+        2
+      ],
+      [
+        "GET /chat/external/inbox",
+        2
+      ],
+      [
+        "GET /help/resolve",
+        3
+      ],
+      [
+        "GET /calls/config",
+        5
+      ],
+      [
+        "POST /realtime/presence",
+        2
+      ]
+    ],
+    "phases": {
+      "userMe": {
+        "startMs": 6409,
+        "ms": 446,
+        "kb": 0.7
+      },
+      "memberships": {
+        "startMs": 20262,
+        "ms": 1182,
+        "kb": 2.3
+      },
+      "runtimeModules": {
+        "startMs": 22162,
+        "ms": 1241,
+        "kb": 15.9
+      },
+      "homeWidgetsPref": null,
+      "homeWidgets": null,
+      "notifications": {
+        "startMs": 22171,
+        "ms": 614,
+        "kb": 0.5
+      },
+      "miraiStatus": {
+        "startMs": 22240,
+        "ms": 381,
+        "kb": 0.4
+      },
+      "syncPull": null
+    },
+    "api": [
+      {
+        "u": "GET /runly/runly-loader.html",
+        "startMs": 5547,
+        "ms": 185,
+        "kb": 3.4
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 5531,
+        "ms": 745,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 6409,
+        "ms": 446,
+        "kb": 0.7
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 6446,
+        "ms": 549,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /realtime/revision",
+        "startMs": 20266,
+        "ms": 176,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /memberships/me",
+        "startMs": 20262,
+        "ms": 1182,
+        "kb": 2.3
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 21464,
+        "ms": 493,
+        "kb": 8.9
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 22240,
+        "ms": 381,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /profile/status",
+        "startMs": 22247,
+        "ms": 450,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /notifications/dnd",
+        "startMs": 22254,
+        "ms": 451,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /notifications/summary",
+        "startMs": 22171,
+        "ms": 614,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /companies/deletions",
+        "startMs": 22266,
+        "ms": 589,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /chat/conversations",
+        "startMs": 22231,
+        "ms": 771,
+        "kb": 4.2
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 22162,
+        "ms": 1241,
+        "kb": 15.9
+      },
+      {
+        "u": "GET /instance/config",
+        "startMs": 22314,
+        "ms": 1137,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 22259,
+        "ms": 1194,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /blueprints",
+        "startMs": 22300,
+        "ms": 1166,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/chat_prefs",
+        "startMs": 22291,
+        "ms": 1177,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/external/inbox",
+        "startMs": 22280,
+        "ms": 1202,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22331,
+        "ms": 1244,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 22343,
+        "ms": 1279,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /files/office/status",
+        "startMs": 22356,
+        "ms": 1266,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22523,
+        "ms": 1355,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /instance/config",
+        "startMs": 24478,
+        "ms": 170,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 24480,
+        "ms": 199,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /blueprints",
+        "startMs": 24485,
+        "ms": 195,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/chat_prefs",
+        "startMs": 24486,
+        "ms": 331,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/external/inbox",
+        "startMs": 24494,
+        "ms": 357,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 24631,
+        "ms": 221,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 24815,
+        "ms": 174,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 24901,
+        "ms": 180,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 26003,
+        "ms": 161,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 26225,
+        "ms": 176,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 26897,
+        "ms": 176,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 27413,
+        "ms": 174,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 27631,
+        "ms": 179,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 28825,
+        "ms": 182,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 29059,
+        "ms": 182,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 30248,
+        "ms": 176,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 30473,
+        "ms": 184,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 31082,
+        "ms": 172,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 31663,
+        "ms": 177,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 31898,
+        "ms": 170,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 33081,
+        "ms": 180,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 33295,
+        "ms": 177,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 34480,
+        "ms": 174,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 34684,
+        "ms": 171,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 35863,
+        "ms": 598,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 39263,
+        "ms": 466,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /calls/current",
+        "startMs": 39733,
+        "ms": 980,
+        "kb": 0.4
+      },
+      {
+        "u": "POST /realtime/presence",
+        "startMs": 40270,
+        "ms": 913,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /companies/deletions",
+        "startMs": 41200,
+        "ms": 165,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /notifications/summary",
+        "startMs": 41352,
+        "ms": 638,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /chat/conversations",
+        "startMs": 41399,
+        "ms": 793,
+        "kb": 4.2
+      },
+      {
+        "u": "GET /memberships/me",
+        "startMs": 41194,
+        "ms": 1061,
+        "kb": 2.3
+      },
+      {
+        "u": "POST /realtime/presence",
+        "startMs": 41364,
+        "ms": 900,
+        "kb": 0.8
+      }
+    ],
+    "jsTop": [
+      [
+        "/app/assets",
+        497,
+        1682
+      ],
+      [
+        "/app/pwa-bootstrap.js",
+        1,
+        1
+      ],
+      [
+        "/app/runtime-config.js",
+        1,
+        0
+      ]
+    ]
+  },
+  {
+    "run": 4,
+    "homeVisibleMs": 35749,
+    "homeUsableMs": 35786,
+    "wallMs": 41800,
+    "fcp": 524,
+    "lcp": 35564,
+    "cls": 0.028,
+    "inpLab": 0,
+    "tbt": 1130,
+    "longTasks": 13,
+    "maxLongTask": 516,
+    "heapMB": 17.7,
+    "nodes": 1324,
+    "listeners": 438,
+    "scriptSec": 2.35,
+    "taskSec": 7.45,
+    "websockets": 1,
+    "errors": [],
+    "requests": 593,
+    "jsFiles": 499,
+    "jsKB": 1683,
+    "totalKB": 2001,
+    "apiCalls": 70,
+    "apiKB": 35,
+    "duplicates": [
+      [
+        "GET /instance/status",
+        2
+      ],
+      [
+        "GET /user/me",
+        2
+      ],
+      [
+        "GET /runtime/modules",
+        9
+      ],
+      [
+        "GET /chat/conversations",
+        2
+      ],
+      [
+        "GET /chat/mirai/status",
+        12
+      ],
+      [
+        "GET /profile/status",
+        2
+      ],
+      [
+        "GET /notifications/dnd",
+        2
+      ],
+      [
+        "GET /profile/me/preferences/app.view",
+        18
+      ],
+      [
+        "GET /chat/external/inbox",
+        2
+      ],
+      [
+        "GET /profile/me/preferences/chat_prefs",
+        2
+      ],
+      [
+        "GET /blueprints",
+        2
+      ],
+      [
+        "GET /instance/config",
+        2
+      ],
+      [
+        "GET /help/resolve",
+        3
+      ],
+      [
+        "GET /calls/config",
+        5
+      ]
+    ],
+    "phases": {
+      "userMe": {
+        "startMs": 6388,
+        "ms": 465,
+        "kb": 0.7
+      },
+      "memberships": {
+        "startMs": 20202,
+        "ms": 1244,
+        "kb": 2.3
+      },
+      "runtimeModules": {
+        "startMs": 22026,
+        "ms": 173,
+        "kb": 0.1
+      },
+      "homeWidgetsPref": null,
+      "homeWidgets": null,
+      "notifications": null,
+      "miraiStatus": {
+        "startMs": 22110,
+        "ms": 179,
+        "kb": 0.1
+      },
+      "syncPull": null
+    },
+    "api": [
+      {
+        "u": "GET /runly/runly-loader.html",
+        "startMs": 5540,
+        "ms": 197,
+        "kb": 3.4
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 5524,
+        "ms": 741,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 6388,
+        "ms": 465,
+        "kb": 0.7
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 6424,
+        "ms": 550,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /realtime/revision",
+        "startMs": 20206,
+        "ms": 175,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /memberships/me",
+        "startMs": 20202,
+        "ms": 1244,
+        "kb": 2.3
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 21471,
+        "ms": 314,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 22026,
+        "ms": 173,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/conversations",
+        "startMs": 22100,
+        "ms": 179,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 22110,
+        "ms": 179,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/status",
+        "startMs": 22120,
+        "ms": 170,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /notifications/dnd",
+        "startMs": 22133,
+        "ms": 167,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 22145,
+        "ms": 165,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/external/inbox",
+        "startMs": 22167,
+        "ms": 191,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/chat_prefs",
+        "startMs": 22181,
+        "ms": 255,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /blueprints",
+        "startMs": 22196,
+        "ms": 272,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /instance/config",
+        "startMs": 22221,
+        "ms": 247,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22244,
+        "ms": 225,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 22261,
+        "ms": 223,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 22627,
+        "ms": 599,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 23381,
+        "ms": 187,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/conversations",
+        "startMs": 23384,
+        "ms": 185,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 23386,
+        "ms": 260,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/status",
+        "startMs": 23389,
+        "ms": 351,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /notifications/dnd",
+        "startMs": 23391,
+        "ms": 364,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 23408,
+        "ms": 410,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/external/inbox",
+        "startMs": 23428,
+        "ms": 483,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/chat_prefs",
+        "startMs": 23471,
+        "ms": 456,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /blueprints",
+        "startMs": 23518,
+        "ms": 470,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /instance/config",
+        "startMs": 23520,
+        "ms": 544,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 23537,
+        "ms": 542,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 23953,
+        "ms": 174,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 23960,
+        "ms": 197,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 24239,
+        "ms": 183,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 25132,
+        "ms": 172,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 25174,
+        "ms": 177,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 25355,
+        "ms": 184,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 25579,
+        "ms": 176,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 26090,
+        "ms": 179,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 26561,
+        "ms": 175,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 26769,
+        "ms": 170,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 26775,
+        "ms": 180,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 26779,
+        "ms": 176,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 27944,
+        "ms": 180,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 27961,
+        "ms": 177,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 27964,
+        "ms": 175,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 28164,
+        "ms": 173,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 29345,
+        "ms": 174,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 29544,
+        "ms": 178,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 29548,
+        "ms": 173,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 30212,
+        "ms": 168,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 30277,
+        "ms": 180,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 30730,
+        "ms": 173,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 30731,
+        "ms": 172,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 30945,
+        "ms": 170,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 30952,
+        "ms": 179,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 30958,
+        "ms": 173,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 32128,
+        "ms": 174,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 32145,
+        "ms": 173,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 32147,
+        "ms": 172,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 32342,
+        "ms": 177,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 33530,
+        "ms": 175,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 33737,
+        "ms": 181,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 33743,
+        "ms": 174,
+        "kb": 0.1
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 34928,
+        "ms": 474,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 34927,
+        "ms": 566,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 34394,
+        "ms": 1584,
+        "kb": 15.9
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 38464,
+        "ms": 458,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /calls/current",
+        "startMs": 38928,
+        "ms": 1009,
+        "kb": 0.4
+      },
+      {
+        "u": "POST /realtime/presence",
+        "startMs": 40212,
+        "ms": 842,
+        "kb": 0.7
+      }
+    ],
+    "jsTop": [
+      [
+        "/app/assets",
+        497,
+        1682
+      ],
+      [
+        "/app/pwa-bootstrap.js",
+        1,
+        1
+      ],
+      [
+        "/app/runtime-config.js",
+        1,
+        0
+      ]
+    ]
+  },
+  {
+    "run": 5,
+    "homeVisibleMs": 25176,
+    "homeUsableMs": 25226,
+    "wallMs": 31227,
+    "fcp": 504,
+    "lcp": 25200,
+    "cls": 0,
+    "inpLab": 0,
+    "tbt": 801,
+    "longTasks": 7,
+    "maxLongTask": 409,
+    "heapMB": 17.3,
+    "nodes": 1340,
+    "listeners": 439,
+    "scriptSec": 1.56,
+    "taskSec": 6.85,
+    "websockets": 1,
+    "errors": [],
+    "requests": 551,
+    "jsFiles": 499,
+    "jsKB": 1683,
+    "totalKB": 2228,
+    "apiCalls": 28,
+    "apiKB": 262,
+    "duplicates": [
+      [
+        "GET /instance/status",
+        2
+      ],
+      [
+        "GET /user/me",
+        2
+      ],
+      [
+        "GET /realtime/revision",
+        2
+      ],
+      [
+        "GET /help/resolve",
+        2
+      ],
+      [
+        "POST /realtime/presence",
+        2
+      ]
+    ],
+    "phases": {
+      "userMe": {
+        "startMs": 6413,
+        "ms": 464,
+        "kb": 0.7
+      },
+      "memberships": {
+        "startMs": 20192,
+        "ms": 1570,
+        "kb": 2.3
+      },
+      "runtimeModules": {
+        "startMs": 22831,
+        "ms": 931,
+        "kb": 15.9
+      },
+      "homeWidgetsPref": null,
+      "homeWidgets": null,
+      "notifications": {
+        "startMs": 22840,
+        "ms": 674,
+        "kb": 0.5
+      },
+      "miraiStatus": {
+        "startMs": 22936,
+        "ms": 409,
+        "kb": 0.4
+      },
+      "syncPull": {
+        "startMs": 27053,
+        "ms": 2068,
+        "kb": 198.9
+      }
+    },
+    "api": [
+      {
+        "u": "GET /runly/runly-loader.html",
+        "startMs": 5563,
+        "ms": 195,
+        "kb": 3.4
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 5547,
+        "ms": 747,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 6413,
+        "ms": 464,
+        "kb": 0.7
+      },
+      {
+        "u": "GET /instance/status",
+        "startMs": 6445,
+        "ms": 554,
+        "kb": 0.9
+      },
+      {
+        "u": "GET /realtime/revision",
+        "startMs": 20196,
+        "ms": 168,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /memberships/me",
+        "startMs": 20192,
+        "ms": 1570,
+        "kb": 2.3
+      },
+      {
+        "u": "GET /user/me",
+        "startMs": 21778,
+        "ms": 904,
+        "kb": 8.9
+      },
+      {
+        "u": "GET /chat/mirai/status",
+        "startMs": 22936,
+        "ms": 409,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /profile/status",
+        "startMs": 22944,
+        "ms": 479,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /notifications/dnd",
+        "startMs": 22951,
+        "ms": 479,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /notifications/summary",
+        "startMs": 22840,
+        "ms": 674,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /companies/deletions",
+        "startMs": 22966,
+        "ms": 625,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /runtime/modules",
+        "startMs": 22831,
+        "ms": 931,
+        "kb": 15.9
+      },
+      {
+        "u": "GET /chat/conversations",
+        "startMs": 22927,
+        "ms": 960,
+        "kb": 4.2
+      },
+      {
+        "u": "GET /profile/me/preferences/app.view",
+        "startMs": 22958,
+        "ms": 1006,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /profile/me/preferences/chat_prefs",
+        "startMs": 22994,
+        "ms": 970,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /instance/config",
+        "startMs": 23020,
+        "ms": 959,
+        "kb": 0.6
+      },
+      {
+        "u": "GET /chat/external/inbox",
+        "startMs": 22984,
+        "ms": 1073,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /realtime/revision",
+        "startMs": 23057,
+        "ms": 1090,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /calls/config",
+        "startMs": 23050,
+        "ms": 1355,
+        "kb": 0.4
+      },
+      {
+        "u": "GET /files/office/status",
+        "startMs": 23066,
+        "ms": 1346,
+        "kb": 0.5
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 23034,
+        "ms": 1960,
+        "kb": 3
+      },
+      {
+        "u": "GET /help/resolve",
+        "startMs": 23206,
+        "ms": 1865,
+        "kb": 2.4
+      },
+      {
+        "u": "GET /blueprints",
+        "startMs": 23005,
+        "ms": 2120,
+        "kb": 13.4
+      },
+      {
+        "u": "GET /calls/current",
+        "startMs": 24411,
+        "ms": 984,
+        "kb": 0.4
+      },
+      {
+        "u": "POST /realtime/presence",
+        "startMs": 24833,
+        "ms": 1078,
+        "kb": 0.6
+      },
+      {
+        "u": "GET /sync/pull",
+        "startMs": 27053,
+        "ms": 2068,
+        "kb": 198.9
+      },
+      {
+        "u": "POST /realtime/presence",
+        "startMs": 30198,
+        "ms": 831,
+        "kb": 0.7
+      }
+    ],
+    "jsTop": [
+      [
+        "/app/assets",
+        497,
+        1682
+      ],
+      [
+        "/app/pwa-bootstrap.js",
+        1,
+        1
+      ],
+      [
+        "/app/runtime-config.js",
+        1,
+        0
+      ]
+    ]
+  }
+]

@@ -38,14 +38,14 @@ function ResultRow({ item, id, selected, onRun, onHover, highlightId, delay }) {
       onMouseMove={selected ? undefined : onHover}
       style={delay ? { animationDelay: `${delay}ms` } : undefined}
       className={cn(
-        "relative isolate flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-left",
+        "relative isolate flex min-h-11 items-center gap-3 rounded-xl px-2.5 py-2 text-left",
         "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150",
         item.blocked ? "cursor-not-allowed opacity-40" : "cursor-pointer",
       )}
     >
       {/* One highlight per list that glides to the selected row (keyboard and pointer). */}
       {selected && !item.blocked && (
-        <motion.span layoutId={highlightId} transition={SPRING_SNAP} aria-hidden className="absolute inset-0 -z-10 rounded-md bg-(--brand-primary)/12" />
+        <motion.span layoutId={highlightId} transition={SPRING_SNAP} aria-hidden className="fluid-pill absolute inset-0 -z-10 rounded-xl" />
       )}
       {item.kind === "module" && !item.blocked ? (
         <ModuleIcon module={item.module} size="sm" />
@@ -181,22 +181,21 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
       style={{ transformOrigin: dock ? "bottom center" : "top center" }}
       onMouseDown={(e) => e.preventDefault()}
       className={cn(
-        "absolute inset-x-0 z-40 flex flex-col overflow-hidden rounded-lg",
-        // Phones: opaque, it sits over the page content. Desktop: glass over the plain Home background.
-        dock
-          ? "bottom-full mb-2 max-h-[calc(var(--shell-viewport-height,100dvh)-13rem)] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[0_-12px_32px_-16px_rgb(0_0_0/0.35)]"
-          : "glass-floating top-full mt-2 max-h-[calc(100dvh-20rem)]",
+        // Same material as the composer: the results grow out of it (scale from its edge).
+        // Phones use the denser tint, since the panel sits over page content.
+        "fluid-glass absolute inset-x-0 z-40 flex flex-col overflow-hidden rounded-[1.5rem]",
+        dock ? "fluid-glass-strong bottom-full mb-2 max-h-[calc(var(--shell-viewport-height,100dvh)-13rem)]" : "top-full mt-2 max-h-[calc(100dvh-20rem)]",
       )}
     >
       {(modeMeta || notice || searching || searchingContent) && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-[hsl(var(--border))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))]">
+        <div className="flex shrink-0 items-center gap-2 px-4 pb-1 pt-3 text-xs text-[hsl(var(--muted-foreground))]">
           {searching || searchingContent ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Info size={13} aria-hidden />}
           <span className="min-w-0 truncate" aria-live="polite">
             {searching ? "Buscando..." : searchingContent ? "Buscando también dentro de los documentos..." : modeMeta ? `Buscando solo ${modeMeta.hint}. Borra «${modeMeta.prefix}» para volver a todo.` : notice}
           </span>
         </div>
       )}
-      <div id={listId} role="listbox" aria-label="Resultados" className="min-h-0 overflow-y-auto overscroll-contain p-1.5">
+      <div id={listId} role="listbox" aria-label="Resultados" className="min-h-0 overflow-y-auto overscroll-contain p-2">
         {error && (
           <ErrorState className="py-5" title="No se pudo buscar" description="Revisa tu conexión e inténtalo de nuevo." showReport={false} onRetry={retry} />
         )}
@@ -227,17 +226,17 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
         ))}
         {!trimmedQuery && !modeMeta && (
           <div className="px-2.5 pb-2 pt-2">
-            <p className={cn("text-[11px] font-medium text-[hsl(var(--muted-foreground))]", dock && "pb-2")}>
-              {dock ? "Escribe para buscar en tus módulos y registros, o empieza con" : "Escribe para buscar en tus módulos y registros. Enter abre el resultado marcado."}
+            <p className="pb-2 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">
+              Escribe para buscar en tus módulos y registros, o empieza con
             </p>
-            {dock && <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {PREFIXES.map((p) => (
-                <button key={p.prefix} type="button" onClick={() => setPrefix(p.prefix)} className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[hsl(var(--border))] px-2.5 text-xs text-[hsl(var(--foreground))] transition-colors hover:bg-[hsl(var(--muted))]">
+                <button key={p.prefix} type="button" onClick={() => setPrefix(p.prefix)} className="fluid-glass flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs text-[hsl(var(--foreground))] transition-transform duration-150 active:scale-[0.97]">
                   <kbd className="font-mono text-[11px] text-[hsl(var(--muted-foreground))]">{p.prefix}</kbd>
                   {p.label}
                 </button>
               ))}
-            </div>}
+            </div>
           </div>
         )}
         {trimmedQuery && !searching && !error && flat.length === 0 && (
@@ -266,15 +265,12 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
       {dock && panel}
       <div
         className={cn(
-          "group/composer relative border bg-[hsl(var(--card))] transition-[border-color,box-shadow,background-color] duration-200 ease-out",
-          "border-[hsl(var(--border))] hover:border-[hsl(var(--foreground)/0.18)] focus-within:border-(--brand-primary)/50 focus-within:hover:border-(--brand-primary)/50",
-          hasText && "border-(--brand-primary)/40",
-          dock
-            ? "rounded-lg shadow-[0_8px_24px_-12px_rgb(0_0_0/0.25)]"
-            : "rounded-lg shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-18px_rgb(0_0_0/0.22)] focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand-primary)_14%,transparent),0_12px_32px_-18px_rgb(0_0_0/0.22)]",
+          // Organic floating surface: glass, no drawn border; focus lifts it (see .fluid-composer).
+          "fluid-glass fluid-composer group/composer relative",
+          dock ? "rounded-full" : "rounded-[1.75rem]",
         )}
       >
-        <div className={cn("flex items-center gap-3", dock ? "px-3" : "px-4 pt-1")}>
+        <div className={cn("flex items-center gap-3", dock ? "pl-4 pr-1.5" : "pl-5 pr-2.5")}>
           <span className="relative flex h-5 w-5 shrink-0 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors duration-150 group-focus-within/composer:text-(--brand-primary)" aria-hidden>
             <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching ? "scale-75 opacity-0" : "opacity-100")} />
             <Loader2 size={dock ? 17 : 19} className={cn("absolute animate-spin transition-opacity duration-150", searching ? "opacity-100" : "opacity-0")} />
@@ -300,10 +296,10 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
-            placeholder={dock ? "Busca o ve a cualquier parte..." : "Busca una persona, un registro, un folio o una aplicación..."}
+            placeholder={dock ? "Busca o ve a cualquier parte..." : "Busca, escribe o realiza una acción..."}
             className={cn(
               "min-w-0 flex-1 bg-transparent text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]",
-              dock ? "h-12 text-base" : "h-14 text-[17px]",
+              dock ? "h-12 text-base" : "h-[3.75rem] text-[17px]",
             )}
           />
           {query && (
@@ -314,35 +310,30 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
                 setQuery("");
                 inputRef.current?.focus();
               }}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.06)] hover:text-[hsl(var(--foreground))]"
             >
               <X size={16} />
             </button>
           )}
-          {dock && engine.miraiAvailable && (
-            <button type="button" aria-label="Abrir MirAI" title="Abrir MirAI" onClick={() => openMiraiSidebar()} className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-(--brand-primary) hover:bg-(--brand-primary)/10">
-              <Sparkles size={18} aria-hidden />
+          {!dock && !query && (
+            <kbd className="hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] transition-opacity duration-150 group-focus-within/composer:opacity-0 lg:inline">Ctrl K</kbd>
+          )}
+          {engine.miraiAvailable && (
+            <button
+              type="button"
+              aria-label="Preguntar a MirAI"
+              title="Preguntar a MirAI"
+              onClick={() => openMiraiSidebar()}
+              className={cn(
+                "flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-(--brand-primary) transition-[background-color,transform] duration-150 hover:bg-(--brand-primary)/10 active:scale-[0.96]",
+                dock ? "h-10 w-10" : "h-10 px-3.5 text-sm font-medium",
+              )}
+            >
+              <Sparkles size={dock ? 18 : 16} aria-hidden />
+              {!dock && <span className="max-sm:sr-only">MirAI</span>}
             </button>
           )}
         </div>
-        {!dock && (
-          <div className="flex items-center gap-1 border-t border-[hsl(var(--border))]/70 px-2.5 py-2">
-            {PREFIXES.slice(0, 3).map((p) => (
-              <button key={p.prefix} type="button" onClick={() => setPrefix(p.prefix)} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]">
-                <kbd className="font-mono text-[11px]">{p.prefix}</kbd>
-                {p.label}
-              </button>
-            ))}
-            <span className="ml-auto flex items-center gap-2">
-              {engine.miraiAvailable && (
-                <button type="button" onClick={() => openMiraiSidebar()} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-(--brand-primary) transition-colors hover:bg-(--brand-primary)/10">
-                  <Sparkles size={14} aria-hidden /> Preguntar a MirAI
-                </button>
-              )}
-              <kbd className="hidden rounded border border-[hsl(var(--border))] px-1.5 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] lg:inline">Ctrl K</kbd>
-            </span>
-          </div>
-        )}
       </div>
       {!dock && panel}
     </div>

@@ -1,6 +1,7 @@
-// View switcher of Home 2.0. One indicator element moves to the picked tab
-// (motion layoutId, transform only), so the selection reads as a single object
-// travelling, not two states swapping. Arrow keys move between tabs (WAI-ARIA tabs).
+// View switcher of Home 2.0 (Runly Fluid Design). A floating glass capsule; the
+// selection is one soft lens that travels between tabs (motion layoutId, transform
+// only) and takes each tab's own size. Arrow keys move between tabs (WAI-ARIA tabs).
+// `bar`: the phone dock variant (icon over label, compact under 360 px).
 import { useRef } from "react";
 import { motion } from "motion/react";
 import { Home, LayoutGrid, LayoutPanelLeft } from "lucide-react";
@@ -13,7 +14,7 @@ export const HOME_TABS = [
   { id: "apps", label: "Aplicaciones", shortLabel: "Apps", icon: LayoutGrid },
 ];
 
-export function HomeViewTabs({ view, onChange, bar = false }) {
+export function HomeViewTabs({ view, onChange, bar = false, className }) {
   const listRef = useRef(null);
 
   function onKeyDown(e) {
@@ -32,11 +33,7 @@ export function HomeViewTabs({ view, onChange, bar = false }) {
       role="tablist"
       aria-label="Vistas de Inicio"
       onKeyDown={onKeyDown}
-      className={
-        bar
-          ? "grid grid-cols-3"
-          : "inline-flex items-center gap-0.5 rounded-lg border border-[hsl(var(--border))]/70 bg-[hsl(var(--muted))]/70 p-1 shadow-[inset_0_1px_2px_rgb(0_0_0/0.04)]"
-      }
+      className={cn("fluid-glass relative inline-flex items-center rounded-full p-1", bar ? "w-full max-w-[22rem] justify-between" : "gap-0.5", className)}
     >
       {HOME_TABS.map(({ id, label, shortLabel, icon: Icon }) => {
         const active = id === view;
@@ -50,25 +47,20 @@ export function HomeViewTabs({ view, onChange, bar = false }) {
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(id)}
             className={cn(
-              "relative isolate flex cursor-pointer items-center justify-center outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50",
-              bar
-                ? cn("min-h-14 flex-col gap-0.5 text-[11px] font-medium active:scale-[0.96] motion-reduce:active:scale-100", active ? "text-(--brand-primary)" : "text-[hsl(var(--muted-foreground))]")
-                : cn("h-8 gap-1.5 rounded-md px-3.5 text-sm", active ? "font-medium text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"),
+              "relative isolate flex cursor-pointer items-center justify-center rounded-full outline-none transition-[color,transform] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-(--brand-primary)/45 active:scale-[0.96] motion-reduce:active:scale-100",
+              bar ? "h-[3.25rem] flex-1 flex-col gap-0.5 text-[11px] font-medium max-[359px]:h-11 max-[359px]:text-[0px]" : "h-9 gap-1.5 px-4 text-sm",
+              active ? "font-medium text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]",
             )}
           >
-            {active &&
-              (bar ? (
-                <motion.span layoutId="home-tab-bar" transition={SPRING_SNAP} aria-hidden className="absolute top-0 h-0.5 w-10 rounded-full bg-(--brand-primary)" />
-              ) : (
-                <motion.span
-                  layoutId="home-tab-pill"
-                  transition={SPRING_SNAP}
-                  aria-hidden
-                  className="absolute inset-0 -z-10 rounded-md bg-[hsl(var(--card))] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_2px_8px_-4px_rgb(0_0_0/0.12)] dark:bg-[hsl(var(--foreground)/0.1)]"
-                />
-              ))}
-            <Icon size={bar ? 20 : 15} strokeWidth={active ? 2.2 : 1.8} aria-hidden className="transition-[stroke-width] duration-150" />
-            {bar ? shortLabel ?? label : label}
+            {active && <motion.span layoutId={bar ? "home-tab-bar" : "home-tab-pill"} transition={SPRING_SNAP} aria-hidden className="fluid-pill absolute inset-0 -z-10 rounded-full" />}
+            <Icon
+              size={bar ? 20 : 15}
+              strokeWidth={active ? 2.2 : 1.8}
+              aria-hidden
+              className={cn("transition-[stroke-width,color] duration-200", active && bar && "text-(--brand-primary)")}
+            />
+            {/* Under 360 px the dock keeps icons only; the label stays for screen readers. */}
+            <span className={bar ? "max-[359px]:sr-only" : undefined}>{bar ? shortLabel ?? label : label}</span>
           </button>
         );
       })}

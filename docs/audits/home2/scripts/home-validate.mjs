@@ -72,7 +72,9 @@ await page.screenshot({ path: path.join(OUT, "validate-theme.png") });
 await page.getByRole("button", { name: /Cambiar a modo (claro|oscuro)/ }).first().click();
 
 // 4. Classic <-> new Home, persisted.
-await page.getByRole("button", { name: "Volver al Inicio clásico" }).click();
+// H3.1: the classic Home moved into the Home preferences menu.
+await page.getByRole("button", { name: "Preferencias de Inicio" }).click();
+await page.getByRole("menuitem", { name: "Usar Inicio clásico" }).click();
 await page.getByRole("button", { name: /Nuevo Inicio/ }).waitFor({ timeout: 30000 });
 check("classic Home shows its search in the top bar", await topSearchShown());
 await page.waitForTimeout(1500);

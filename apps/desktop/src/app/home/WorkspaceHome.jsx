@@ -19,7 +19,13 @@ import { HomeComposer } from "./HomeComposer";
 import { HomeWidgetsSection } from "./HomeWidgetsSection";
 import { HomeAppCatalog } from "./HomeAppCatalog";
 import { HOME_TABS, HomeViewTabs } from "./HomeViewTabs";
-import { HomeInicioView } from "./HomeInicioView";
+import { HomeInicioView, HomePrefsMenu } from "./HomeInicioView";
+import "./home-fluid.css";
+
+// Glass tier, decided once: very low-end devices get the same shapes with an opaque
+// tint (no backdrop blur). Browsers without these hints keep the full tier.
+const FLUID_TIER =
+  typeof navigator !== "undefined" && ((navigator.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4) ? "lite" : "full";
 
 function ViewHeader({ title, subtitle, children }) {
   return (
@@ -85,6 +91,10 @@ function AppsView({ modules, loading, launcher }) {
 // Phones: the dock is screen-owned bottom chrome. It tells the shell how tall it
 // is (floating launchers stay above it), that it carries MirAI (no edge tab), and
 // when its results take the screen (launchers step aside).
+// No bar: a transparent sticky layer where the content keeps scrolling underneath
+// and melts into a soft edge (.fluid-edge), with two floating capsules on top
+// (composer, view switcher). Only the capsules take touches. Being sticky and last
+// in the flow, it also leaves the end-of-scroll room the content needs.
 function MobileDock({ view, onChangeView, onSearchMode }) {
   const ref = useRef(null);
   const { setBottomReserve, setFloatingSuspended, setMiraiInScreen } = useShellLayoutStore.getState();
@@ -111,9 +121,10 @@ function MobileDock({ view, onChangeView, onSearchMode }) {
   useEffect(() => () => setFloatingSuspended(false), [setFloatingSuspended]);
 
   return (
-    <div ref={ref} className="glass-floating safe-bottom sticky bottom-0 z-30 rounded-none border-x-0 border-b-0">
-      {view === "inicio" && <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} className="px-3 pt-3" />}
-      <HomeViewTabs view={view} onChange={onChangeView} bar />
+    <div ref={ref} className="safe-bottom pointer-events-none sticky bottom-0 z-30 flex flex-col items-center gap-2.5 px-3 pt-2">
+      <div aria-hidden className="fluid-edge" />
+      {view === "inicio" && <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} className="pointer-events-auto relative w-full max-w-[34rem]" />}
+      <HomeViewTabs view={view} onChange={onChangeView} bar className="pointer-events-auto mb-1.5" />
     </div>
   );
 }
@@ -155,10 +166,16 @@ export function WorkspaceHome() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="flex min-h-full flex-col" data-home-view={view}>
+      <div ref={rootRef} className="fluid-home flex min-h-full flex-col" data-home-view={view} data-fluid={FLUID_TIER}>
         {!isMobile && (
-          <div className="flex justify-center px-4 pt-5">
-            <HomeViewTabs view={view} onChange={changeView} />
+          // A floating control: it stays at the top while the content scrolls under its glass.
+          <div className="pointer-events-none sticky top-0 z-30 flex justify-center px-4 pt-4">
+            <HomeViewTabs view={view} onChange={changeView} className="pointer-events-auto" />
+            {view === "inicio" && (
+              <div className="pointer-events-auto absolute right-6 top-4">
+                <HomePrefsMenu appCount={availableModules.length} onShowApps={() => changeView("apps")} onClassic={() => setHomeLayout("classic")} />
+              </div>
+            )}
           </div>
         )}
         <div className="relative flex-1">

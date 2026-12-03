@@ -1,0 +1,143 @@
+/* Runly Fluid Design (Home 2.0, H3.1). Materials of the Home only; the rest of the
+   app keeps its own surfaces. Three tiers:
+   - base: plain readable surfaces (no glass);
+   - .fluid-glass: floating controls (composer, view switcher, dock nav, chips);
+   - .fluid-edge: the bottom scroll edge where content melts under the dock.
+   Full quality uses backdrop-filter; without it (or with reduced transparency, or
+   [data-fluid="lite"] on low-end devices) the same shapes get an opaque tint. */
+
+.fluid-home {
+  --fluid-tint: color-mix(in srgb, var(--brand-primary) 55%, #6d7cff);
+  --fluid-glass-bg: rgb(255 255 255 / 0.62);
+  --fluid-glass-bg-strong: rgb(255 255 255 / 0.8);
+  --fluid-glass-edge: rgb(255 255 255 / 0.7);
+  --fluid-glass-line: rgb(15 23 42 / 0.06);
+  --fluid-glass-shadow: 0 1px 1px rgb(15 23 42 / 0.03), 0 10px 30px -12px rgb(15 23 42 / 0.18);
+  --fluid-pill: rgb(255 255 255 / 0.92);
+  --fluid-pill-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 6px 16px -8px rgb(15 23 42 / 0.25);
+  --fluid-fade: hsl(var(--background));
+  --fluid-blur: 22px;
+  background:
+    radial-gradient(60rem 28rem at 50% -6rem, color-mix(in srgb, var(--fluid-tint) 12%, transparent), transparent 70%),
+    radial-gradient(40rem 22rem at 85% 8%, color-mix(in srgb, #8b5cf6 7%, transparent), transparent 70%),
+    hsl(var(--background));
+}
+
+.dark .fluid-home {
+  --fluid-glass-bg: rgb(255 255 255 / 0.07);
+  --fluid-glass-bg-strong: rgb(30 36 52 / 0.72);
+  --fluid-glass-edge: rgb(255 255 255 / 0.1);
+  --fluid-glass-line: rgb(255 255 255 / 0.06);
+  --fluid-glass-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -18px rgb(0 0 0 / 0.7);
+  --fluid-pill: rgb(255 255 255 / 0.13);
+  --fluid-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 6px 18px -10px rgb(0 0 0 / 0.6);
+  background:
+    radial-gradient(60rem 30rem at 50% -8rem, color-mix(in srgb, var(--fluid-tint) 16%, transparent), transparent 70%),
+    radial-gradient(42rem 24rem at 88% 10%, color-mix(in srgb, #8b5cf6 9%, transparent), transparent 70%),
+    hsl(var(--background));
+}
+
+/* Floating glass: translucent fill, blur + moderate saturation, an inner top
+   highlight and a hairline made of light, not a drawn border. */
+.fluid-glass {
+  background: var(--fluid-glass-bg);
+  -webkit-backdrop-filter: blur(var(--fluid-blur)) saturate(170%);
+  backdrop-filter: blur(var(--fluid-blur)) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 var(--fluid-glass-edge),
+    inset 0 0 0 1px var(--fluid-glass-line),
+    var(--fluid-glass-shadow);
+}
+.fluid-glass-strong {
+  background: var(--fluid-glass-bg-strong);
+}
+
+/* Composer: idle it is almost borderless glass; focused it rises a little, brightens
+   and its hairline warms to the brand color (shadow + background only, no layout). */
+.fluid-composer {
+  transition: box-shadow 200ms ease-out, background-color 200ms ease-out, border-radius 180ms ease-out;
+}
+.fluid-composer:focus-within {
+  background: var(--fluid-glass-bg-strong);
+  box-shadow:
+    inset 0 1px 0 var(--fluid-glass-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 30%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--brand-primary) 10%, transparent),
+    0 18px 44px -18px rgb(15 23 42 / 0.32);
+}
+.dark .fluid-composer:focus-within {
+  box-shadow:
+    inset 0 1px 0 var(--fluid-glass-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--brand-primary) 38%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--brand-primary) 12%, transparent),
+    0 18px 48px -18px rgb(0 0 0 / 0.75);
+}
+
+/* The selected item: a lighter, raised lens that travels (layoutId), no outline. */
+.fluid-pill {
+  background: var(--fluid-pill);
+  box-shadow: var(--fluid-pill-shadow);
+}
+
+/* Bottom scroll edge: content keeps scrolling under the dock and loses definition
+   progressively. Two masked blur layers approximate a progressive blur, a gradient
+   integrates the color. Decorative only: never takes pointer events. */
+.fluid-edge {
+  pointer-events: none;
+  position: absolute;
+  /* Reaches a little above the controls so the fade starts before them. */
+  inset: -2rem 0 0 0;
+}
+.fluid-edge::before,
+.fluid-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.fluid-edge::before {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+}
+.fluid-edge::after {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--fluid-fade) 0%, transparent) 0%,
+    color-mix(in srgb, var(--fluid-fade) 55%, transparent) 45%,
+    color-mix(in srgb, var(--fluid-fade) 82%, transparent) 100%
+  );
+}
+
+/* Horizontal rows (recents, favorites, Pulse) fade out at their edges instead of a hard cut. */
+.fluid-row-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 1rem, #000 calc(100% - 1.5rem), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 1rem, #000 calc(100% - 1.5rem), transparent 100%);
+  scrollbar-width: none;
+}
+.fluid-row-fade::-webkit-scrollbar {
+  display: none;
+}
+
+/* Fallbacks: no backdrop-filter, the OS asks for less transparency, or a low-end device. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fluid-home .fluid-glass { background: var(--fluid-glass-bg-strong); }
+  .fluid-home { --fluid-glass-bg: rgb(255 255 255 / 0.94); }
+  .dark .fluid-home { --fluid-glass-bg: rgb(24 30 44 / 0.96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .fluid-home .fluid-glass,
+  .fluid-home .fluid-edge::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .fluid-home .fluid-glass { background: hsl(var(--card)); }
+}
+.fluid-home[data-fluid="lite"] .fluid-glass,
+.fluid-home[data-fluid="lite"] .fluid-edge::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.fluid-home[data-fluid="lite"] .fluid-glass { background: var(--fluid-glass-bg-strong); }
+.fluid-home[data-fluid="lite"] { --fluid-glass-bg-strong: rgb(255 255 255 / 0.95); }
+.dark .fluid-home[data-fluid="lite"] { --fluid-glass-bg-strong: rgb(26 32 46 / 0.97); }
