@@ -4,14 +4,13 @@
 // expose yet), so this tab shows those as an informational summary and
 // lets the user add/configure the view kinds that DO have a real declarative
 // schema: DASHBOARD, KANBAN and the records views (RecordsViewEditors.jsx).
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { runly } from "../../../../lib/runly";
+import { PreviewBody } from "./PreviewSheet";
 import {
   Button,
   Badge,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
   TextField,
   SelectField,
   ConfirmDialog,
@@ -21,10 +20,12 @@ import {
   DialogTitle,
   DialogFooter,
   EmptyState,
+  ErrorState,
+  Skeleton,
 } from "@runly/ui";
 import {
-  Plus, Trash2, LayoutDashboard, SquareKanban, Table2, Database, Heading, Sigma, Hash, Group, Columns3,
-  BarChart3, LineChart, PieChart, CircleDashed, List, Gauge, Subtitles, Type, ChevronRight, MoreHorizontal,
+  Eye, Plus, Trash2, LayoutDashboard, SquareKanban, Table2, Database, Heading, Sigma, Hash, Group, Columns3,
+  BarChart3, LineChart, PieChart, CircleDashed, List, Gauge, Subtitles, Type,
 } from "lucide-react";
 import { addView, updateView, removeView, CUSTOM_VIEW_KINDS, RECORDS_VIEW_KINDS } from "../../lib/builderHelpers";
 import { RecordsViewEditor, VIEW_KIND_META } from "./RecordsViewEditors";
@@ -238,40 +239,13 @@ function KanbanEditor({ definition, view, onChange, readOnly, capabilities }) {
   );
 }
 
-function ViewCard({ view, definition, onChange, readOnly, capabilities, expanded, onToggle, onDelete }) {
-  const meta = VIEW_KIND_META[view.kind] ?? VIEW_KIND_META.DASHBOARD;
-  const Icon = meta.icon;
-  const entity = definition.entities.find((e) => e.key === view.entity);
+function ViewBody({ view, definition, onChange, readOnly, capabilities }) {
   return (
-    <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
-      <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
-        <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left" aria-expanded={expanded} onClick={onToggle}>
-          <ChevronRight className={`h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))] transition-transform ${expanded ? "rotate-90" : ""}`} />
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--muted))]"><Icon className="h-4 w-4" /></span>
-          <span className="min-w-0">
-            <span className="block truncate font-semibold">{view.title || meta.label}</span>
-            <span className="block truncate text-xs text-[hsl(var(--muted-foreground))]">{meta.label}{entity ? ` · ${entity.label}` : ""}</span>
-          </span>
-        </button>
-        {!readOnly && (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label={`Acciones de ${view.title || meta.label}`}><MoreHorizontal className="h-4 w-4" /></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={onDelete}><Trash2 />Eliminar vista</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
-      {expanded && (
-        <div className="border-t border-[hsl(var(--border))] px-3 py-4 sm:px-4">
-          {view.kind === "DASHBOARD" && <DashboardEditor definition={definition} view={view} onChange={onChange} readOnly={readOnly} />}
-          {view.kind === "KANBAN" && <KanbanEditor definition={definition} view={view} onChange={onChange} readOnly={readOnly} capabilities={capabilities} />}
-          {RECORDS_VIEW_KINDS.includes(view.kind) && <RecordsViewEditor definition={definition} view={view} onChange={onChange} readOnly={readOnly} />}
-        </div>
-      )}
-    </section>
+    <>
+      {view.kind === "DASHBOARD" && <DashboardEditor definition={definition} view={view} onChange={onChange} readOnly={readOnly} />}
+      {view.kind === "KANBAN" && <KanbanEditor definition={definition} view={view} onChange={onChange} readOnly={readOnly} capabilities={capabilities} />}
+      {RECORDS_VIEW_KINDS.includes(view.kind) && <RecordsViewEditor definition={definition} view={view} onChange={onChange} readOnly={readOnly} />}
+    </>
   );
 }
 
@@ -328,78 +302,116 @@ function NewViewDialog({ open, onOpenChange, definition, onCreate }) {
   );
 }
 
-export function ViewsTab({ definition, onChange, capabilities, readOnly }) {
+// Debounced server preview of ONE view: the same builder preview endpoint (synthetic rows from the
+// field types) that the "Vista previa" sheet uses, refreshed after the autosave has persisted a change.
+function ViewPreview({ view, definition, projectId, token }) {
+  const stamp = JSON.stringify(view) + JSON.stringify(definition.entities ?? []);
+  const [settled, setSettled] = useState(stamp);
+  useEffect(() => { const timer = setTimeout(() => setSettled(stamp), 2200); return () => clearTimeout(timer); }, [stamp]);
+  const query = useQuery({
+    queryKey: ["builder-view-preview", projectId, view.key, settled],
+    queryFn: () => runly.builder.previewProject(projectId, view.key, token),
+    enabled: Boolean(projectId && token),
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+  if (query.isError && !query.data) return <ErrorState title="No se pudo generar la vista previa" description="Se genera con el borrador guardado; revisa que la vista esté completa." />;
+  if (!query.data) return <Skeleton className="h-64 w-full" />;
+  return <PreviewBody data={query.data.data} definition={definition} />;
+}
+
+export function ViewsTab({ definition, onChange, capabilities, readOnly, projectId, token, selectedKey = null, onSelectView }) {
   const [addOpen, setAddOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [pane, setPane] = useState("config");
   const customViews = (definition.views ?? []).filter((v) => CUSTOM_VIEW_KINDS.includes(v.kind));
-  const [expandedKeys, setExpandedKeys] = useState(() => new Set(customViews.length <= 2 ? customViews.map((v) => v.key) : []));
-
-  function toggle(key) {
-    setExpandedKeys((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }
+  const view = customViews.find((v) => v.key === selectedKey) ?? null;
 
   function handleCreate({ kind, entityKey }) {
     const next = addView(definition, { kind, entityKey });
     const created = next.views[next.views.length - 1];
     onChange(next);
-    setExpandedKeys((current) => new Set(current).add(created.key));
+    onSelectView(created.key);
     setAddOpen(false);
   }
 
-  return (
-    <div className="space-y-4 pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">Vistas</h2>
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">Formas adicionales de ver los registros. Después, agrégalas al menú en la pestaña Navegación.</p>
-        </div>
-        {!readOnly && (
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Añadir vista
-          </Button>
-        )}
-      </div>
+  const rowOf = (item) => {
+    const meta = VIEW_KIND_META[item.kind] ?? VIEW_KIND_META.DASHBOARD;
+    const Icon = meta.icon;
+    const entity = definition.entities.find((e) => e.key === item.entity);
+    const active = view?.key === item.key;
+    return (
+      <li key={item.key}>
+        <button type="button" aria-current={active ? "true" : undefined} onClick={() => onSelectView(item.key)}
+          className={`flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm hover:bg-[hsl(var(--muted))] [@media(pointer:coarse)]:min-h-11 ${active ? "bg-(--builder-accent-soft) text-(--builder-accent-text)" : ""}`}>
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0"><span className="block truncate font-medium">{item.title || meta.label}</span><span className="block truncate text-xs text-[hsl(var(--muted-foreground))]">{meta.label}{entity ? ` · ${entity.label}` : ""}</span></span>
+        </button>
+      </li>
+    );
+  };
 
-      <div className="flex items-start gap-3 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 px-4 py-3">
+  const list = (
+    <nav aria-label="Vistas" className="space-y-2">
+      {!readOnly && <Button type="button" size="sm" className="w-full" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" />Añadir vista</Button>}
+      <ul className="space-y-0.5">
+        <li>
+          <button type="button" aria-current={!view ? "true" : undefined} onClick={() => onSelectView(null)}
+            className={`flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm hover:bg-[hsl(var(--muted))] [@media(pointer:coarse)]:min-h-11 ${!view ? "bg-(--builder-accent-soft) text-(--builder-accent-text)" : ""}`}>
+            <Table2 className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="font-medium">Vistas incluidas y extensiones</span>
+          </button>
+        </li>
+        {customViews.map(rowOf)}
+      </ul>
+    </nav>
+  );
+
+  const entityMeta = view ? (VIEW_KIND_META[view.kind] ?? VIEW_KIND_META.DASHBOARD) : null;
+  const config = view ? (
+    <div className="space-y-4 p-4 pb-24">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0"><h2 className="truncate text-base font-semibold">{view.title || entityMeta.label}</h2><p className="text-sm text-[hsl(var(--muted-foreground))]">{entityMeta.label}. Después, agrégala al menú en Navegación.</p></div>
+        {!readOnly && <Button type="button" size="sm" variant="ghost" className="shrink-0 text-red-600" onClick={() => setConfirmDelete(view)}><Trash2 className="h-4 w-4" />Eliminar</Button>}
+      </div>
+      <ViewBody view={view} definition={definition} onChange={onChange} readOnly={readOnly} capabilities={capabilities} />
+    </div>
+  ) : (
+    <div className="space-y-4 p-4 pb-24">
+      <div className="flex items-start gap-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 px-4 py-3">
         <Table2 className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
         <div className="min-w-0 space-y-1.5">
           <p className="text-sm">Cada entidad ya incluye automáticamente <span className="font-medium">Página, Tabla, Formulario y Detalle</span>.</p>
-          <div className="flex flex-wrap gap-1.5">
-            {definition.entities.map((entity) => <Badge key={entity.key} variant="outline">{entity.label}</Badge>)}
-          </div>
+          <div className="flex flex-wrap gap-1.5">{definition.entities.map((entity) => <Badge key={entity.key} variant="outline">{entity.label}</Badge>)}</div>
         </div>
       </div>
-
       <CodeExtensionsCard definition={definition} onChange={onChange} readOnly={readOnly} />
-
       {!customViews.length && (
-        <EmptyState
-          icon={LayoutDashboard}
-          title="Sin vistas adicionales"
-          description="Añade tarjetas, un calendario, una línea de tiempo, un reporte, un tablero Kanban o un dashboard."
-          action={!readOnly ? { label: "Añadir vista", onClick: () => setAddOpen(true) } : undefined}
-        />
+        <EmptyState icon={LayoutDashboard} title="Sin vistas adicionales" description="Añade tarjetas, un calendario, una línea de tiempo, un reporte, un tablero Kanban o un dashboard."
+          action={!readOnly ? { label: "Añadir vista", onClick: () => setAddOpen(true) } : undefined} />
       )}
+    </div>
+  );
 
-      {customViews.map((view) => (
-        <ViewCard
-          key={view.key}
-          view={view}
-          definition={definition}
-          onChange={onChange}
-          readOnly={readOnly}
-          capabilities={capabilities}
-          expanded={expandedKeys.has(view.key)}
-          onToggle={() => toggle(view.key)}
-          onDelete={() => setConfirmDelete(view)}
-        />
-      ))}
+  return (
+    <div className="flex min-h-0 flex-1 flex-col md:flex-row" data-testid="views-designer">
+      <aside className="shrink-0 overflow-y-auto border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 md:w-64 md:border-b-0 md:border-r md:pr-3 max-md:max-h-56">{list}</aside>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {view && (
+          <div className="flex gap-1 border-b border-[hsl(var(--border))] px-3 py-2 xl:hidden" role="group" aria-label="Panel de la vista">
+            <Button type="button" size="sm" variant={pane === "config" ? "default" : "outline"} aria-pressed={pane === "config"} onClick={() => setPane("config")}>Configuración</Button>
+            <Button type="button" size="sm" variant={pane === "preview" ? "default" : "outline"} aria-pressed={pane === "preview"} onClick={() => setPane("preview")}>Vista previa</Button>
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1">
+          <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${view && pane === "preview" ? "hidden xl:block" : ""}`}>{config}</div>
+          {view && (
+            <section aria-label="Vista previa" className={`min-h-0 overflow-y-auto border-l border-[hsl(var(--border))] bg-[hsl(var(--muted))]/30 p-4 pb-24 pr-12 xl:block xl:w-[30rem] ${pane === "preview" ? "block w-full" : "hidden"}`}>
+              <p className="mb-3 flex items-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]"><Eye className="h-3.5 w-3.5" />Vista previa con datos de ejemplo del borrador guardado</p>
+              <ViewPreview key={view.key} view={view} definition={definition} projectId={projectId} token={token} />
+            </section>
+          )}
+        </div>
+      </div>
 
       {addOpen && <NewViewDialog open={addOpen} onOpenChange={setAddOpen} definition={definition} onCreate={handleCreate} />}
 
@@ -409,7 +421,7 @@ export function ViewsTab({ definition, onChange, capabilities, readOnly }) {
         title="Eliminar vista"
         description="Esta vista dejará de estar disponible en el módulo y se quitará del menú."
         confirmLabel="Eliminar"
-        onConfirm={() => { onChange((d) => removeView(d, confirmDelete.key)); setConfirmDelete(null); }}
+        onConfirm={() => { onChange((d) => removeView(d, confirmDelete.key)); onSelectView(null); setConfirmDelete(null); }}
       />
     </div>
   );

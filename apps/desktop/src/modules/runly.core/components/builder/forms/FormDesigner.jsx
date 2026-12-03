@@ -174,7 +174,7 @@ export function FormDesigner({ definition, onChange, readOnly, entityKey, onSele
     <div className="flex min-h-0 flex-1 flex-col" data-testid="form-designer">
       <div className="flex flex-wrap items-center gap-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2">
         <div className="w-56 max-w-full">
-          <SelectField label="Entidad" options={entities.map((e) => ({ value: e.key, label: e.label || e.key }))} value={entity.key} onValueChange={(key) => { setActiveSection(null); setSelectedField(null); onSelectEntity(key); }} />
+          <SelectField label={<span className="sr-only">Entidad</span>} options={entities.map((e) => ({ value: e.key, label: e.label || e.key }))} value={entity.key} onValueChange={(key) => { setActiveSection(null); setSelectedField(null); onSelectEntity(key); }} />
         </div>
         <Tabs value={kind} onValueChange={setKind}>
           <TabsList><TabsTrigger value="form">Formulario</TabsTrigger><TabsTrigger value="detail">Detalle</TabsTrigger></TabsList>

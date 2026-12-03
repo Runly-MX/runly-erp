@@ -45,7 +45,7 @@ function targetOf(view) {
   return view.entity ?? DASHBOARDS_TARGET;
 }
 
-function PreviewBody({ data, definition }) {
+export function PreviewBody({ data, definition }) {
   const view = data.view.schema ? { ...data.view.schema, key: data.view.key } : data.view;
   switch (data.view.kind) {
     case "PAGE": {

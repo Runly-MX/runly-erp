@@ -318,7 +318,7 @@ export default function ModuleBuilderEditor() {
   function patchDefinition(next) {
     setDefinition((currentDefinition) => (typeof next === "function" ? next(currentDefinition) : next));
   }
-  const fullBleed = (section === "data" && dataView === "diagram") || section === "forms";
+  const fullBleed = (section === "data" && dataView === "diagram") || section === "forms" || section === "pages" || section === "views";
   const dataInspector = fullBleed && section === "data" ? (
     <Suspense fallback={<Skeleton className="h-40 w-full" />}>
       <DataInspector definition={definition} onChange={patchDefinition} publishedDefinition={project.publishedDefinition} readOnly={readOnly}
@@ -356,9 +356,9 @@ export default function ModuleBuilderEditor() {
       case "forms":
         return <FormDesigner definition={definition} onChange={patchDefinition} readOnly={readOnly} entityKey={item} onSelectEntity={(key) => goSection("forms", key)} />;
       case "views":
-        return <ViewsTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} />;
+        return <ViewsTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} projectId={id} token={token} selectedKey={item} onSelectView={(key) => navigate({ search: workspaceSearch(location.search, "views", key) }, { replace: true })} />;
       case "pages":
-        return <PagesTab definition={definition} onChange={patchDefinition} readOnly={readOnly} initialKey={item} />;
+        return <PagesTab definition={definition} onChange={patchDefinition} readOnly={readOnly} initialKey={item} onSelectPage={(key) => navigate({ search: workspaceSearch(location.search, "pages", key) }, { replace: true })} />;
       case "navigation":
         return <NavigationTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} />;
       case "actions":

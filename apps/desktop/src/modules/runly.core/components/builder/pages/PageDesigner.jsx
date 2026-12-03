@@ -18,7 +18,10 @@ const CLIP_KEY = "runly-page-clipboard";
 const readClipboard = () => { try { const v = JSON.parse(window.localStorage.getItem(CLIP_KEY) ?? "null"); return Array.isArray(v) ? v : []; } catch { return []; } };
 const writeClipboard = (nodes) => { try { window.localStorage.setItem(CLIP_KEY, JSON.stringify(nodes)); } catch { /* storage unavailable: copy stays in this tab only */ } };
 
-export default function PageDesigner({ definition, view, viewIndex, pages, onChangeRoot, projectKey, readOnly, queryPage }) {
+// `fill`: Workspace mode. The designer takes the whole area, every pane scrolls on its own and,
+// below lg, only one pane (components, canvas or properties) shows at a time.
+export default function PageDesigner({ definition, view, viewIndex, pages, onChangeRoot, projectKey, readOnly, queryPage, fill = false }) {
+  const [pane, setPane] = useState("canvas");
   const [history, setHistory] = useState(() => createHistory(view.schema?.root ?? []));
   const [selectedId, setSelectedId] = useState(null);
   const [extraIds, setExtraIds] = useState([]); // multi-selection (ctrl/shift-click in the tree) besides selectedId
@@ -110,8 +113,8 @@ export default function PageDesigner({ definition, view, viewIndex, pages, onCha
   const designing = mode === "edit";
 
   return (
-    <div className="space-y-3" onKeyDown={onKey}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className={fill ? "flex min-h-0 flex-1 flex-col gap-2" : "space-y-3"} onKeyDown={onKey}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${fill ? "px-3 pt-2" : ""}`}>
         <div className="flex items-center gap-1">
           <Button type="button" size="sm" variant="outline" onClick={undo} disabled={!history.past.length || readOnly}><Undo2 className="mr-1 h-4 w-4" />Deshacer</Button>
           <Button type="button" size="sm" variant="outline" onClick={redo} disabled={!history.future.length || readOnly}><Redo2 className="mr-1 h-4 w-4" />Rehacer</Button>
@@ -126,9 +129,17 @@ export default function PageDesigner({ definition, view, viewIndex, pages, onCha
         </div>
       </div>
 
+      {fill && (
+        <div className="flex gap-1 px-3 lg:hidden" role="group" aria-label="Panel del diseñador">
+          {[["components", "Componentes"], ["canvas", "Lienzo"], ["props", "Propiedades"]].map(([id, label]) => (
+            <Button key={id} type="button" size="sm" variant={pane === id ? "default" : "outline"} aria-pressed={pane === id} className="flex-1 [@media(pointer:coarse)]:min-h-11" onClick={() => setPane(id)}>{label}</Button>
+          ))}
+        </div>
+      )}
+
       <DesignerDnd root={root} disabled={readOnly} onDropNew={onDropNew} onMove={onMove}>
-      <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)_20rem]">
-        <aside className="flex flex-col rounded-xl border border-[hsl(var(--border))] lg:max-h-[70vh]">
+      <div className={fill ? "grid min-h-0 flex-1 lg:grid-cols-[16rem_minmax(0,1fr)_22rem]" : "grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)_20rem]"}>
+        <aside className={fill ? `${pane === "components" ? "flex" : "hidden"} min-h-0 flex-col border-y border-[hsl(var(--border))] bg-[hsl(var(--card))] lg:flex lg:border-y-0 lg:border-r` : "flex flex-col rounded-xl border border-[hsl(var(--border))] lg:max-h-[70vh]"}>
           <section className="max-h-[22rem] overflow-y-auto border-b border-[hsl(var(--border))] p-2" aria-label="Componentes">
             <h3 className="px-1 pb-2 text-sm font-semibold">Componentes</h3>
             {Object.entries(CATEGORY).map(([category, title]) => (
@@ -156,14 +167,14 @@ export default function PageDesigner({ definition, view, viewIndex, pages, onCha
           </section>
         </aside>
 
-        <div className="min-w-0 overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3">
+        <div className={fill ? `${pane === "canvas" ? "block" : "hidden"} min-h-0 min-w-0 overflow-auto bg-[hsl(var(--muted))]/40 p-3 pb-24 lg:block` : "min-w-0 overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3"}>
           <div className="mx-auto rounded-lg bg-[hsl(var(--background))] shadow-sm" style={{ width: "100%", maxWidth: DEVICE_WIDTHS[device] }} data-testid="page-canvas" data-device={device}>
             {root.length || !designing ? <RunlyPage blueprint={blueprint} moduleKey={projectKey ?? definition.key} companyId="preview" params={Object.fromEntries(params.map((p) => [p, ""]))} device={device} designing={designing} selectedId={selectedId} onSelect={(id) => select(id)} previewData={previewData} pagePaths={pagePaths} queryPage={queryPage} />
               : <EmptyState title="Página vacía" description="Inserta un componente desde la paleta para empezar." />}
           </div>
         </div>
 
-        <aside className="rounded-xl border border-[hsl(var(--border))] lg:max-h-[70vh] lg:overflow-y-auto">
+        <aside className={fill ? `${pane === "props" ? "block" : "hidden"} min-h-0 overflow-y-auto border-y border-[hsl(var(--border))] bg-[hsl(var(--card))] pb-24 pr-12 lg:block lg:border-y-0 lg:border-l lg:pr-12` : "rounded-xl border border-[hsl(var(--border))] lg:max-h-[70vh] lg:overflow-y-auto"}>
           <PageInspector node={selected} definition={definition} pages={pages} params={params} disabled={readOnly}
             onPatch={(patch) => commit(patchNode(root, selectedId, patch), `${selectedId}:${JSON.stringify(Object.keys(patch.props ?? patch.source ?? patch.visible ?? {}))}`)}
             onDuplicate={() => { const out = duplicateNode(root, selectedId); commit(out.root); setSelectedId(out.id); }}
