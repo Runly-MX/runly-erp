@@ -114,6 +114,9 @@ function SectionSlot({ section, active, onActivate, onDropField, children }) {
       className={cn("rounded-xl", active && "outline outline-2 outline-offset-2 outline-(--builder-accent)", over && "bg-(--builder-accent-soft)")}
     >
       {children}
+      {accepts && !(section.fields ?? []).length && (
+        <p className="mt-1 px-1 text-xs text-amber-700 dark:text-amber-400">Sección vacía: agrégale campos o elimínala, de lo contrario no se podrá publicar.</p>
+      )}
     </div>
   );
 }
