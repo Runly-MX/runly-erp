@@ -1,7 +1,7 @@
 // Module Builder — one collapsible entity card on the Datos tab: entity
 // settings on top, then the "Campos" section (sortable field list + FieldSheet
 // for create/edit). Collapsing keeps long entity lists manageable.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Badge,
@@ -43,11 +43,25 @@ function addFieldFromDraft(definition, entityKey, draft) {
   return updateField(withField, entityKey, created.key, extra);
 }
 
-export function EntityCard({ entity, definition, onChange, publishedDefinition, readOnly, expanded, onToggle, onDelete }) {
+// `bare`: the card body without its collapsible header, used as the Data Designer inspector.
+// `command` ({ type: "edit" | "create", key?, n }) lets the designer open the field sheet for
+// a field picked on the canvas, so the one existing field editor is never duplicated.
+export function EntityCard({ entity, definition, onChange, publishedDefinition, readOnly, expanded, onToggle, onDelete, bare = false, command = null, onCommandHandled, afterFields = null }) {
   const [sheet, setSheet] = useState({ open: false, field: null });
   const [confirmDeleteField, setConfirmDeleteField] = useState(null);
   const [designOpen, setDesignOpen] = useState(false);
   const fields = entity.fields ?? [];
+
+  useEffect(() => {
+    if (!command) return;
+    if (command.type === "create" && !readOnly) setSheet({ open: true, field: null });
+    if (command.type === "edit") {
+      const field = (entity.fields ?? []).find((f) => f.key === command.key);
+      if (field) setSheet({ open: true, field });
+    }
+    onCommandHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [command?.n]);
 
   function patchEntity(patch) {
     onChange((d) => updateEntity(d, entity.key, patch));
@@ -63,8 +77,8 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
   }
 
   return (
-    <section className="rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
-      <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
+    <section className={bare ? "" : "rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]"}>
+      {!bare && <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
         <button
           type="button"
           className="flex flex-1 min-w-0 items-center gap-3 text-left cursor-pointer"
@@ -96,11 +110,11 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-      </div>
+      </div>}
 
-      {expanded && (
-        <div className="space-y-5 border-t border-[hsl(var(--border))] px-3 py-4 sm:px-4">
-          <div className="grid gap-4 md:grid-cols-2">
+      {(expanded || bare) && (
+        <div className={bare ? "space-y-5" : "space-y-5 border-t border-[hsl(var(--border))] px-3 py-4 sm:px-4"}>
+          <div className={bare ? "grid gap-4" : "grid gap-4 md:grid-cols-2"}>
             <TextField
               label="Nombre (singular)"
               icon={Tag}
@@ -152,6 +166,7 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
             </div>
             {fields.length ? (
               <EntityFieldList
+                compact={bare}
                 fields={fields}
                 readOnly={readOnly}
                 onReorder={(next) => patchEntity({ fields: next })}
@@ -167,6 +182,7 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
               />
             )}
           </div>
+          {afterFields}
           {fields.length > 0 && <EntityRulesPanel entity={entity} readOnly={readOnly} onChange={patchEntity} />}
           {fields.length > 0 && <EntityActionsPanel entity={entity} definition={definition} readOnly={readOnly} onChange={patchEntity} />}
           <ArchivedFieldsPanel entity={entity} definition={definition} published={Boolean(publishedDefinition)} readOnly={readOnly} onChange={onChange} />

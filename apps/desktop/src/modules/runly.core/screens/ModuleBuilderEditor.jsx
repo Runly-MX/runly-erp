@@ -7,8 +7,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PageHeader, ErrorState, Skeleton, Alert, AlertTitle, AlertDescription } from "@runly/ui";
-import { Code2 } from "lucide-react";
+import { PageHeader, ErrorState, Skeleton, Alert, AlertTitle, AlertDescription, Button, ConfirmDialog } from "@runly/ui";
+import { Code2, Network } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../../auth/AuthProvider";
 import { runly } from "../../../lib/runly";
@@ -25,6 +25,8 @@ import { projectSummary } from "../lib/builderProjectSummary";
 import { WorkspaceShell } from "../components/builder/workspace/WorkspaceShell";
 import { WorkspaceTopBar } from "../components/builder/workspace/WorkspaceTopBar";
 import { OverviewSection } from "../components/builder/workspace/OverviewSection";
+import { useMediaQuery } from "../components/builder/workspace/useWorkspaceLayout";
+import { removeEntity } from "../lib/builderHelpers";
 import { parseWorkspaceLocation, sectionById, sectionCounts, workspaceSearch } from "../lib/builderWorkspaceNav";
 
 // Each section loads when it is opened: the heavy editors (page designer, automation canvas) stay out of the first paint.
@@ -39,6 +41,8 @@ const PermissionsTab = named(() => import("../components/builder/PermissionsTab"
 const PublicLinksTab = named(() => import("../components/builder/PublicLinksTab"), "PublicLinksTab");
 const ConnectionsTab = named(() => import("../components/builder/ConnectionsTab"), "ConnectionsTab");
 const AutomationsTab = named(() => import("../components/builder/AutomationsTab"), "AutomationsTab");
+const DataDesigner = named(() => import("../components/builder/data/DataDesigner"), "DataDesigner");
+const DataInspector = named(() => import("../components/builder/data/DataInspector"), "DataInspector");
 const ActionsSection = named(() => import("../components/builder/workspace/ActionsSection"), "ActionsSection");
 
 const AUTOSAVE_DELAY_MS = 1200;
@@ -63,6 +67,23 @@ export default function ModuleBuilderEditor() {
   // Sections are history entries: the browser back button walks them, and ?item= opens one entity/page.
   const goSection = (next, nextItem = null) => { if (next) navigate({ search: workspaceSearch(location.search, next, nextItem) }); };
   const [sectionsOpen, setSectionsOpen] = useState(false);
+  // Data Designer: diagram (default on tablet/desktop) or the classic list; selection lives in ?item= (entity) + local state (field).
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const [dataView, setDataViewState] = useState(() => {
+    try { const saved = localStorage.getItem("runly.builder.data.view"); if (saved === "diagram" || saved === "list") return saved; } catch { /* default */ }
+    return window.matchMedia?.("(max-width: 767px)").matches ? "list" : "diagram";
+  });
+  const setDataView = (next) => { setDataViewState(next); try { localStorage.setItem("runly.builder.data.view", next); } catch { /* not remembered */ } };
+  const [selectedField, setSelectedField] = useState(null);
+  const [dataCommand, setDataCommand] = useState(null);
+  const [compactInspector, setCompactInspector] = useState(false);
+  const [confirmEntity, setConfirmEntity] = useState(null);
+  function selectData(entityKey, fieldKey, options = {}) {
+    setSelectedField(entityKey ? fieldKey ?? null : null);
+    navigate({ search: workspaceSearch(location.search, "data", entityKey ?? null) }, { replace: true });
+    if (options.command) setDataCommand({ type: options.command, key: fieldKey, n: Date.now() });
+    if (options.open && entityKey) setCompactInspector(true);
+  }
   const [saveStatus, setSaveStatus] = useState("saved"); // saved | saving | error
   const [diagnostics, setDiagnostics] = useState(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -296,6 +317,13 @@ export default function ModuleBuilderEditor() {
   function patchDefinition(next) {
     setDefinition((currentDefinition) => (typeof next === "function" ? next(currentDefinition) : next));
   }
+  const fullBleed = section === "data" && dataView === "diagram";
+  const dataInspector = fullBleed ? (
+    <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+      <DataInspector definition={definition} onChange={patchDefinition} publishedDefinition={project.publishedDefinition} readOnly={readOnly}
+        selection={{ entity: item, field: selectedField }} onSelect={selectData} command={dataCommand} onCommandHandled={() => setDataCommand(null)} onDeleteEntity={setConfirmEntity} />
+    </Suspense>
+  ) : null;
   const afterFlush = (fn) => () => flushPendingSave().then(fn);
 
   function renderSection() {
@@ -320,6 +348,9 @@ export default function ModuleBuilderEditor() {
           />
         );
       case "data":
+        if (dataView === "diagram") {
+          return <DataDesigner definition={definition} onChange={patchDefinition} readOnly={readOnly} selection={{ entity: item, field: selectedField }} onSelect={selectData} onShowList={() => setDataView("list")} />;
+        }
         return <EntitiesTab definition={definition} onChange={patchDefinition} capabilities={capabilities} publishedDefinition={project.publishedDefinition} readOnly={readOnly} focusKey={item} />;
       case "views":
         return <ViewsTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} />;
@@ -377,8 +408,14 @@ export default function ModuleBuilderEditor() {
         issues={issues}
         navOpen={sectionsOpen}
         onNavOpenChange={setSectionsOpen}
+        fullBleed={fullBleed}
+        inspector={dataInspector}
+        inspectorTitle={item ? "Propiedades de la entidad" : "Modelo de datos"}
+        inspectorWide
+        compactInspectorOpen={compactInspector}
+        onCompactInspectorChange={setCompactInspector}
       >
-        <div className="space-y-4">
+        <div className={fullBleed ? "flex min-h-0 flex-1 flex-col" : "space-y-4"}>
           {readOnly && current.id !== "overview" && (
             <Alert>
               <Code2 className="h-4 w-4" />
@@ -391,13 +428,25 @@ export default function ModuleBuilderEditor() {
             <DiagnosticsPanel diagnostics={diagnostics} definition={definition} onGoToTab={goSection} onDismiss={() => setDiagnostics(null)} />
           )}
 
-          <PageHeader compact eyebrow={current.groupLabel} title={current.label} description={current.hint} />
+          {!fullBleed && (
+            <PageHeader compact eyebrow={current.groupLabel} title={current.label} description={current.hint}
+              actions={current.id === "data" ? <Button type="button" size="sm" variant="outline" onClick={() => setDataView("diagram")}><Network className="h-4 w-4" />Ver diagrama</Button> : undefined} />
+          )}
 
-          <Suspense fallback={<div className="space-y-3"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64 w-full" /></div>}>
+          <Suspense fallback={<div className="space-y-3 p-4"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64 w-full" /></div>}>
             {renderSection()}
           </Suspense>
         </div>
       </WorkspaceShell>
+
+      <ConfirmDialog
+        open={Boolean(confirmEntity)}
+        onOpenChange={(open) => !open && setConfirmEntity(null)}
+        title="Eliminar entidad"
+        description={`Se eliminará "${confirmEntity?.label}", sus vistas y su acceso del menú del borrador. Las relaciones de otras entidades hacia ella deberán ajustarse antes de publicar.`}
+        confirmLabel="Eliminar"
+        onConfirm={() => { patchDefinition((d) => removeEntity(d, confirmEntity.key)); setConfirmEntity(null); selectData(null, null); }}
+      />
 
       <DraftConflictDialog conflict={conflict} localDefinition={definition}
         onClose={() => setConflict(null)}

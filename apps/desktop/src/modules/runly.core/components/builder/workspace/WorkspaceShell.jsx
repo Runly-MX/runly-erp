@@ -10,10 +10,11 @@ import { WorkspaceNav } from "./WorkspaceNav";
 import { NAV_MAX, NAV_MIN, useMediaQuery, useWorkspaceLayout } from "./useWorkspaceLayout";
 import { useBuilderAccent } from "./BuilderScope";
 
-export function WorkspaceShell({ topBar, section, onSelectSection, counts, issues, inspector = null, inspectorTitle = "Propiedades", navOpen, onNavOpenChange, children }) {
+export function WorkspaceShell({ topBar, section, onSelectSection, counts, issues, inspector = null, inspectorTitle = "Propiedades", inspectorWide = false, compactInspectorOpen = false, onCompactInspectorChange, fullBleed = false, navOpen, onNavOpenChange, children }) {
   const [layout, patchLayout] = useWorkspaceLayout();
   const isPhone = useMediaQuery("(max-width: 767px)");
   const isTablet = useMediaQuery("(min-width: 768px) and (max-width: 1023px)");
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const compact = isTablet || (!isPhone && layout.navCollapsed);
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef(null);
@@ -73,26 +74,35 @@ export function WorkspaceShell({ topBar, section, onSelectSection, counts, issue
           </aside>
         )}
 
-        <main id="builder-workspace-main" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto overscroll-contain focus:outline-none">
-          <div className="mx-auto w-full max-w-6xl p-4 pb-[calc(6rem+var(--sab))] md:p-6 md:pb-[calc(1.5rem+var(--sab))]">{children}</div>
+        <main id="builder-workspace-main" tabIndex={-1} className={cn("min-w-0 flex-1 focus:outline-none", fullBleed ? "flex flex-col overflow-hidden" : "overflow-y-auto overscroll-contain")}>
+          {fullBleed ? children : <div className="mx-auto w-full max-w-6xl p-4 pb-[calc(6rem+var(--sab))] md:p-6 md:pb-[calc(1.5rem+var(--sab))]">{children}</div>}
         </main>
 
-        {inspector && !isPhone && (
+        {inspector && isDesktop && (
           layout.inspectorOpen ? (
-            <aside aria-label={inspectorTitle} className="hidden w-80 shrink-0 flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] lg:flex">
+            <aside aria-label={inspectorTitle} className={cn("flex shrink-0 flex-col border-l border-[hsl(var(--border))] bg-[hsl(var(--card))]", inspectorWide ? "w-96" : "w-80")}>
               <div className="flex h-11 items-center justify-between border-b border-[hsl(var(--border))] px-3">
                 <h2 className="text-sm font-semibold">{inspectorTitle}</h2>
                 <Button type="button" size="icon" variant="ghost" aria-label="Plegar propiedades" onClick={() => patchLayout({ inspectorOpen: false })}><PanelRightClose className="h-4 w-4" /></Button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-3">{inspector}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-24 pr-[4.5rem]">{inspector}</div>
             </aside>
           ) : (
-            <div className="hidden border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] p-1.5 lg:block">
+            <div className="border-l border-[hsl(var(--border))] bg-[hsl(var(--card))] p-1.5">
               <Button type="button" size="icon" variant="ghost" aria-label="Mostrar propiedades" onClick={() => patchLayout({ inspectorOpen: true })}><PanelRightOpen className="h-4 w-4" /></Button>
             </div>
           )
         )}
       </div>
+
+      {inspector && !isDesktop && (
+        <Sheet open={compactInspectorOpen} onOpenChange={onCompactInspectorChange}>
+          <SheetContent side={isPhone ? "bottom" : "right"} className={cn("builder-ws p-0", isPhone ? "max-h-[85dvh]" : "w-[26rem] max-w-full")}>
+            <SheetHeader className="px-4 pt-1"><SheetTitle>{inspectorTitle}</SheetTitle></SheetHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[calc(1rem+var(--sab))]">{inspector}</div>
+          </SheetContent>
+        </Sheet>
+      )}
 
       {isPhone && (
         <Sheet open={Boolean(navOpen)} onOpenChange={onNavOpenChange}>

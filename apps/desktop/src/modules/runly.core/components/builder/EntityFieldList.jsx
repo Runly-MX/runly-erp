@@ -21,14 +21,16 @@ import { FIELD_TYPE_LABELS } from "../../lib/builderHelpers";
 import { FIELD_TYPE_ICONS, DEFAULT_FIELD_ICON } from "../../lib/builderFieldIcons";
 
 const ROW_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_10rem_auto] items-center gap-x-3";
+// compact (narrow inspector): no separate type column, the type sits under the field name.
+const ROW_GRID_COMPACT = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3";
 
-function FieldRowContent({ field, readOnly, dragHandleProps, isDragging, onEdit, onDelete }) {
+function FieldRowContent({ field, readOnly, dragHandleProps, isDragging, onEdit, onDelete, compact }) {
   const Icon = FIELD_TYPE_ICONS[field.type] ?? DEFAULT_FIELD_ICON;
   const typeLabel = FIELD_TYPE_LABELS[field.type] ?? field.type;
 
   return (
     <div
-      className={`${ROW_GRID} px-2 sm:px-3 py-2.5 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] transition-colors hover:bg-[hsl(var(--muted))]/40 ${isDragging ? "relative z-10 shadow-lg rounded-lg" : ""}`}
+      className={`${compact ? ROW_GRID_COMPACT : ROW_GRID} px-2 sm:px-3 py-2.5 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] transition-colors hover:bg-[hsl(var(--muted))]/40 ${isDragging ? "relative z-10 shadow-lg rounded-lg" : ""}`}
     >
       {readOnly ? (
         <span className="w-6" />
@@ -54,12 +56,12 @@ function FieldRowContent({ field, readOnly, dragHandleProps, isDragging, onEdit,
           </span>
           <span className="block truncate font-mono text-xs text-[hsl(var(--muted-foreground))]">
             {field.key}
-            <span className="sm:hidden font-sans"> · {typeLabel}</span>
+            <span className={compact ? "font-sans" : "sm:hidden font-sans"}> · {typeLabel}</span>
           </span>
         </span>
       </button>
 
-      <span className="hidden sm:block truncate text-sm text-[hsl(var(--muted-foreground))]">{typeLabel}</span>
+      {!compact && <span className="hidden sm:block truncate text-sm text-[hsl(var(--muted-foreground))]">{typeLabel}</span>}
 
       {/* modal={false}: the menu opens a Sheet/ConfirmDialog, and a modal menu
           closing into a modal dialog can leave body pointer-events locked. */}
@@ -89,15 +91,15 @@ function FieldRowContent({ field, readOnly, dragHandleProps, isDragging, onEdit,
   );
 }
 
-export function EntityFieldList({ fields, readOnly, onReorder, onEdit, onDelete }) {
+export function EntityFieldList({ fields, readOnly, onReorder, onEdit, onDelete, compact = false }) {
   const items = fields.map((field) => ({ id: field.key, field }));
 
   return (
     <div className="overflow-hidden rounded-xl border border-[hsl(var(--border))]">
-      <div className={`${ROW_GRID} px-2 sm:px-3 py-2 bg-[hsl(var(--muted))]/40 text-xs font-medium text-[hsl(var(--muted-foreground))]`}>
+      <div className={`${compact ? ROW_GRID_COMPACT : ROW_GRID} px-2 sm:px-3 py-2 bg-[hsl(var(--muted))]/40 text-xs font-medium text-[hsl(var(--muted-foreground))]`}>
         <span className="w-6" />
         <span>Nombre</span>
-        <span className="hidden sm:block">Tipo</span>
+        {!compact && <span className="hidden sm:block">Tipo</span>}
         <span className="w-9" />
       </div>
       <div>
@@ -110,6 +112,7 @@ export function EntityFieldList({ fields, readOnly, onReorder, onEdit, onDelete 
               readOnly={readOnly}
               dragHandleProps={dragHandleProps}
               isDragging={isDragging}
+              compact={compact}
               onEdit={() => onEdit(field)}
               onDelete={() => onDelete(field)}
             />
