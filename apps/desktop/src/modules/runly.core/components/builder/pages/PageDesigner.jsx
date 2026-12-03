@@ -22,6 +22,17 @@ const writeClipboard = (nodes) => { try { window.localStorage.setItem(CLIP_KEY, 
 // below lg, only one pane (components, canvas or properties) shows at a time.
 export default function PageDesigner({ definition, view, viewIndex, pages, onChangeRoot, projectKey, readOnly, queryPage, fill = false }) {
   const [pane, setPane] = useState("canvas");
+  // Workspace mode: the canvas keeps the real device width and is scaled down to the pane (CSS zoom), so
+  // desktop and tablet previews lay out at their true breakpoints instead of at the pane width.
+  const [paneWidth, setPaneWidth] = useState(0);
+  const paneRef = useRef(null);
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!fill || !el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => setPaneWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fill]);
   const [history, setHistory] = useState(() => createHistory(view.schema?.root ?? []));
   const [selectedId, setSelectedId] = useState(null);
   const [extraIds, setExtraIds] = useState([]); // multi-selection (ctrl/shift-click in the tree) besides selectedId
@@ -167,8 +178,8 @@ export default function PageDesigner({ definition, view, viewIndex, pages, onCha
           </section>
         </aside>
 
-        <div className={fill ? `${pane === "canvas" ? "block" : "hidden"} min-h-0 min-w-0 overflow-auto bg-[hsl(var(--muted))]/40 p-3 pb-24 lg:block` : "min-w-0 overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3"}>
-          <div className="mx-auto rounded-lg bg-[hsl(var(--background))] shadow-sm" style={{ width: "100%", maxWidth: DEVICE_WIDTHS[device] }} data-testid="page-canvas" data-device={device}>
+        <div ref={paneRef} className={fill ? `${pane === "canvas" ? "block" : "hidden"} min-h-0 min-w-0 overflow-auto bg-[hsl(var(--muted))]/40 p-3 pb-24 lg:block` : "min-w-0 overflow-x-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-3"}>
+          <div className="mx-auto rounded-lg bg-[hsl(var(--background))] shadow-sm" style={fill ? { width: DEVICE_WIDTHS[device], maxWidth: "none", zoom: paneWidth ? Math.min(1, (paneWidth - 24) / DEVICE_WIDTHS[device]) : 1 } : { width: "100%", maxWidth: DEVICE_WIDTHS[device] }} data-testid="page-canvas" data-device={device}>
             {root.length || !designing ? <RunlyPage blueprint={blueprint} moduleKey={projectKey ?? definition.key} companyId="preview" params={Object.fromEntries(params.map((p) => [p, ""]))} device={device} designing={designing} selectedId={selectedId} onSelect={(id) => select(id)} previewData={previewData} pagePaths={pagePaths} queryPage={queryPage} />
               : <EmptyState title="Página vacía" description="Inserta un componente desde la paleta para empezar." />}
           </div>
