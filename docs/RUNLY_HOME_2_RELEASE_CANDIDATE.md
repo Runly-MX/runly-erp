@@ -170,3 +170,35 @@ Sin datos sintéticos en el índice ni tocar el OCR de producción; usar una ins
 
 Dispositivo y sistema, navegador, tema, ancho, pasos, esperado frente a obtenido, captura o video. Comportamiento esperado: el Home y los resultados no quedan bajo el teclado, el dock y la × respetan las áreas seguras, el gesto horizontal de Pulse no roba el scroll vertical y con movimiento reducido no hay animaciones.
 
+
+## 19. Publicación (2026-12-03)
+
+Estado: **publicación parcial; adopción del Hub y las imágenes detenidas por un bloqueo de credenciales.**
+
+| Artefacto | Resultado |
+| --- | --- |
+| ERP `main` | Empujado hasta `a8cd67a20c1762fd671df5d809f71b45fdb6f2d1` con `git push origin a8cd67a20:main` (solo los 5 commits de Home; los 4 commits del Constructor de otra sesión, `36c1eeaa6`..`dadc03e7d`, quedan locales). CI: Quality Gates, Security Gates, UUID Policy y Supabase Schema Ownership, todos en verde |
+| Paquetes | Workflow `Shared packages controlled release`, ejecución 47122062129 (`prepare` y `publish` en verde, https://github.com/Runly-MX/runly-erp/actions/runs/47122062129), revisión `a8cd67a20c17...`. Ocho paquetes, todos `0.1.0-source.a8cd67a20c1762fd671df5d809f71b45fdb6f2d1`: `@runly-mx/core`, `module-engine`, `module-compiler`, `ui`, `sdk`, `preview-runtime`, `studio-interchange`, `website-blocks`. Manifiesto: artefacto `published-shared-package-manifest` de esa ejecución |
+| Runly Web | `7339f80` empujado a `main` (sin workflows: no despliega) |
+| Developer Hub | `60aa9ec`, sin cambios. Documentación MCP sincronizada descartada del árbol (se regenera con `sync-mcp-docs` tras adoptar) |
+| Imágenes Docker | **No construidas**: dependen de la compatibilidad con el Hub |
+
+### Bloqueo
+
+`pnpm shared:adopt --manifest <manifest> --check-only` en el Hub falla con `SHARED_REGISTRY_UNAVAILABLE_OR_UNAUTHORIZED`: el token de `~/.npmrc` responde 401 y el de `gh` (sin `read:packages`) 403 ante `npm.pkg.github.com`. Hace falta un PAT clásico con `read:packages` y acceso a los ocho paquetes. No se usó ningún atajo local.
+
+### Pasos que quedan
+
+1. Hub, desde un árbol limpio, con el PAT en `NPM_CONFIG_USERCONFIG` o `~/.npmrc`: `pnpm shared:adopt --manifest <manifest-publicado.json>` (descargar con `gh run download 47122062129 -n published-shared-package-manifest`); revisar y confirmar locks, `shared-packages.lock.json` y el fixture juntos.
+2. Hub: `node scripts/sync-mcp-docs.mjs ../runly-web` y `node --test tests/mcp-documentation.test.js`; después confirmar y empujar el Hub.
+3. Imágenes inmutables (nunca `docker:release`, que mueve `-latest`): `pnpm docker:release:selective --images=api,web --ref=a8cd67a20c1762fd671df5d809f71b45fdb6f2d1` (plan), luego `--build` y `--push --confirm=a8cd67a20c17`. Solo escribe `<imagen>-a8cd67a20c17`; `--promote` (mover `-latest`) es decisión tuya. El registro `.artifacts/releases/<sha12>.json` guarda los digests y el digest previo de `-latest` para rollback.
+4. Actualizar los VPS tú mismo con `./update-local.sh` del release (sin migraciones ni variables nuevas, confirmado).
+
+### Clasificación
+
+| Área | Estado |
+| --- | --- |
+| Publicación de artefactos | Paquetes y Web publicados; imágenes pendientes |
+| Compatibilidad ERP/Hub | **No verificada** (bloqueo de credenciales) |
+| Preparación para actualizar | No lista hasta cerrar Hub e imágenes |
+| Validación física y OCR | Pendientes tuyas (§11, §17) |
