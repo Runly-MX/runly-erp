@@ -14,7 +14,7 @@ Each phase has deliverables, acceptance criteria and a verifiable state. Blockin
 |---|---|---|
 | 1 | Workspace and Visual Foundation | Implemented 2026-12-03, see "Phase 1 status" |
 | 2 | Data and Interface Designer | Implemented 2026-12-03, see "Phase 2 status" |
-| 3 | Logic and Application Lifecycle | Defined, not started |
+| 3 | Logic and Application Lifecycle | Implemented 2026-12-03, see "Phase 3 status" |
 | 4 | Product Acceptance and Release | Defined, not started |
 
 ### Phase 1: Workspace and Visual Foundation
@@ -67,7 +67,7 @@ Contrast (WCAG 2.x, computed with `.e2e/builder-ws/contrast.mjs`): white on `#2B
 
 ### Navigation map and deep links
 
-Section ids are the former tab ids so diagnostics keep working. URL: `/app/m/runly.core/module-builder/:id?section=<id>&item=<key>`. Sections are history entries (the browser back button walks them). `item` opens an entity in Data models and a page in Pages. `?tab=` is still read.
+Section ids are the former tab ids so diagnostics keep working. URL: `/app/m/runly.core/module-builder/:id?section=<id>&item=<key>`. Sections are history entries (the browser back button walks them). `item` opens an entity in Data models, a page in Pages, an automation key in Automatizaciones, `entityKey.actionKey` (or `entityKey.+nueva`) in Acciones, and a pane in Versiones (`overview`, `revisions`, `plan`, `history`, `code`). `?tab=` is still read.
 
 | Group | Section id | Label | Former tab |
 |---|---|---|---|
@@ -115,3 +115,27 @@ Acceptance in real Chromium on the isolated stack (4021/5291, E2E company, "Acti
 Performance (production build, same stack, cold cache, medians): editor open 5550 ms against 5559 ms for the Phase 1 build measured in the same session (the stored 5020 ms baseline drifted +10 percent because the fixture grew; the paired run shows no regression). Designers are lazy chunks: first entry to Data 385 ms, Pages 356 ms, Views 350 ms, warm 30 to 70 ms; autosave 2290 ms including the 1200 ms debounce (2200 before); heap 40 to 48 MB. The ~5 s figure is the application splash, not the Builder.
 
 Limitations: diagram positions are not shared between browsers; Importar is not exercised live (E2E user is not platform owner), covered by a create-from-definition round trip; field hint, read-only and "main field" are not in the RME3 contract and were not invented; dragging from the field library is mouse-only (the "+" button and menus are the touch path); no physical-device touch QA; the compiler rejects an empty form section at publication but the Builder validation does not, so the Form Designer flags empty sections (a contract fix in `packages/module-engine/src/define-view.js`, for Codex in Phase 4); `docs/developers` needed no change because the module contract and API did not change.
+
+## Phase 3 status
+
+Complete with non-blocking limitations (2026-12-03). Local commits, unpushed: Automation and Action designers as master-detail sections, permissions showing required-by, Release Center, grantable services, automation key helper.
+
+Delivered on the existing draft, autosave, revisions and compiler, without engine changes:
+
+- Automatizaciones: list plus the existing canvas and inspector (triggers, conditions, steps, previous-step results, waits, loops, retries, tests and runs), deep link by automation key. Services not yet granted to the module are selectable when the publisher can authorize them (publishing is the consent).
+- Acciones: master-detail over `entity.actions` (same data as Data), inline `ActionDesigner`, explicit save so invalid actions are never autosaved, associated automations (creating one also adds the link step, avoiding `AUTOMATION_ACTION_NOT_LINKED`), required permissions.
+- Permisos: per-entity keys with "Acciones que lo exigen" and the module's own permissions; no RBAC change.
+- Release Center (Versiones): status cards, panes (estado, revisiones, plan, actualizaciones, código instalado), blockers, pending changes, and a recovery panel that separates restoring a definition, restoring code, recovering data (not available: there is no data rollback) and publishing a new revision.
+- Server: only an additive `grantable` flag in `module-capability-registry-service.js`. No shared package changed.
+
+Acceptance in real Chromium on the isolated stack ("Activos y mantenimiento"): 8/8 logic checks, 6/6 lifecycle checks (revision, semantic diff, plan, validation, lab publish, installed runtime), 4/4 installed-app and restricted-user checks (403 on run action, builder and create), 1/1 restore, 48/48 responsive checks (desktop, tablet 820, phone 390, light and dark), no console errors. Evidence: `.e2e/builder-ws/shots/phase3/` and `matrix/index.json` (git-ignored). The lab module was uninstalled afterwards.
+
+Performance (production build, same stack, cold cache, medians, against the Phase 2 build): editor open 5555 vs 5536 ms (+0.3 %), warm section entries 29 to 43 ms in both, canvas selection 30 vs 22 ms, autosave 2212 vs 2371 ms, heap 36 MB both, assets +0.1 %. First entry to Acciones and Automatizaciones is about 350 ms (47 and 91 ms in Phase 2), the same lazy-chunk Suspense fallback delay already accepted for Data, Pages and Views; a hover preload did not change it and was reverted.
+
+Limitations: diagram positions are per browser; Importar not exercised live; the "Instalada" card keeps the version after the lab module is uninstalled (it reads `publishedDefinition`); the phone list pane takes a large share of the screen; no physical-device QA; first-entry lazy delay above.
+
+### Phase 4 pendings
+
+- Mandatory: an empty form section passes Builder validation but fails publish with `AME_INVALID_VIEW` (`packages/module-engine/src/define-view.js`). Claude implements the fix, Codex publishes the packages.
+- Review the additive `grantable` registry flag when packages are published.
+- Make the "Instalada" state reflect the live module status.
