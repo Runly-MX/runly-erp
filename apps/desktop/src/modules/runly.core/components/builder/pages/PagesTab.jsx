@@ -19,9 +19,9 @@ function newPage(definition) {
   }
 }
 
-export function PagesTab({ definition, onChange, readOnly, queryPage }) {
+export function PagesTab({ definition, onChange, readOnly, queryPage, initialKey = null }) {
   const pages = (definition.views ?? []).filter((v) => v.kind === "COMPOSED");
-  const [selectedKey, setSelectedKey] = useState(pages[0]?.key ?? null);
+  const [selectedKey, setSelectedKey] = useState(pages.some((p) => p.key === initialKey) ? initialKey : pages[0]?.key ?? null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const view = pages.find((p) => p.key === selectedKey) ?? pages[0] ?? null;
   const viewIndex = view ? definition.views.findIndex((v) => v.key === view.key) : -1;

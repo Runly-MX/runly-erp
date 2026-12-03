@@ -198,8 +198,9 @@ export function RunlyApp() {
   }, [location.pathname, moduleKeyFromPath]);
 
   // True when the active route is declared fullscreen in the manifest
+  // The Builder workspace (/module-builder/:id) is always fullscreen: it has its own section navigation.
   const isFullscreen = useMemo(
-    () => matchesFullscreenPath(activeModule, normalizedSubPath),
+    () => matchesFullscreenPath(activeModule, normalizedSubPath) || (activeModule?.key === 'runly.core' && /^\/module-builder\/[^/]+/.test(normalizedSubPath ?? '')),
     [activeModule, normalizedSubPath],
   );
 

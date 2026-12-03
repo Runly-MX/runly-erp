@@ -1,45 +1,19 @@
-// Module Builder — main editor shell (No-Code Module Builder MVP). Tabs for
-// General / Datos / Vistas / Navegación / Permisos over one draft
-// ModuleDefinition, autosaved as JSON, plus Preview / Validar / Publicar.
+// Module Builder — editor workspace. One draft ModuleDefinition (single state,
+// single autosave, optimistic concurrency) shown through a fullscreen workspace:
+// top bar, grouped navigation and one section at a time (?section=&item=).
 // Nothing here compiles or installs anything directly — every mutating
 // action calls module-builder-service.js through the SDK, which is the only
 // place @runly/module-compiler and the RME3 lifecycle get invoked.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Button,
-  PageHeader,
-  ErrorState,
-  Skeleton,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  Alert,
-  AlertTitle,
-  AlertDescription,
-} from "@runly/ui";
-import { ArrowLeft, Code2, Download, Eye, ShieldCheck, Rocket, MoreHorizontal, Sparkles, Upload } from "lucide-react";
+import { PageHeader, ErrorState, Skeleton, Alert, AlertTitle, AlertDescription } from "@runly/ui";
+import { Code2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../../auth/AuthProvider";
 import { runly } from "../../../lib/runly";
-import { GeneralTab } from "../components/builder/GeneralTab";
-import { EntitiesTab } from "../components/builder/EntitiesTab";
-import { ViewsTab } from "../components/builder/ViewsTab";
-import { PagesTab } from "../components/builder/pages/PagesTab";
-import { LifecycleTab } from "../components/builder/lifecycle/LifecycleTab";
 import { DraftConflictDialog } from "../components/builder/lifecycle/DraftConflictDialog";
 import { draftConflictOf } from "../lib/draftConflict";
-import { NavigationTab } from "../components/builder/NavigationTab";
-import { PermissionsTab } from "../components/builder/PermissionsTab";
-import { PublicLinksTab } from "../components/builder/PublicLinksTab";
-import { ConnectionsTab } from "../components/builder/ConnectionsTab";
-import { AutomationsTab } from "../components/builder/AutomationsTab";
 import { ExternalAiPromptDialog } from "../components/builder/ExternalAiPromptDialog";
 import { DiagnosticsPanel } from "../components/builder/DiagnosticsPanel";
 import { describeDiagnostic } from "../lib/builderDiagnostics";
@@ -47,8 +21,25 @@ import { PreviewSheet } from "../components/builder/PreviewSheet";
 import { PublishDialog } from "../components/builder/PublishDialog";
 import { DeveloperModeDialog } from "../components/builder/DeveloperModeDialog";
 import { UploadModuleSheet } from "./UploadModuleSheet";
-import { StatusPill } from "../components/builder/BuilderProjectCard";
-import { PROJECT_STATUS, projectSummary } from "../lib/builderProjectSummary";
+import { projectSummary } from "../lib/builderProjectSummary";
+import { WorkspaceShell } from "../components/builder/workspace/WorkspaceShell";
+import { WorkspaceTopBar } from "../components/builder/workspace/WorkspaceTopBar";
+import { OverviewSection } from "../components/builder/workspace/OverviewSection";
+import { parseWorkspaceLocation, sectionById, sectionCounts, workspaceSearch } from "../lib/builderWorkspaceNav";
+
+// Each section loads when it is opened: the heavy editors (page designer, automation canvas) stay out of the first paint.
+const named = (loader, name) => lazy(() => loader().then((module) => ({ default: module[name] })));
+const GeneralTab = named(() => import("../components/builder/GeneralTab"), "GeneralTab");
+const EntitiesTab = named(() => import("../components/builder/EntitiesTab"), "EntitiesTab");
+const ViewsTab = named(() => import("../components/builder/ViewsTab"), "ViewsTab");
+const PagesTab = named(() => import("../components/builder/pages/PagesTab"), "PagesTab");
+const LifecycleTab = named(() => import("../components/builder/lifecycle/LifecycleTab"), "LifecycleTab");
+const NavigationTab = named(() => import("../components/builder/NavigationTab"), "NavigationTab");
+const PermissionsTab = named(() => import("../components/builder/PermissionsTab"), "PermissionsTab");
+const PublicLinksTab = named(() => import("../components/builder/PublicLinksTab"), "PublicLinksTab");
+const ConnectionsTab = named(() => import("../components/builder/ConnectionsTab"), "ConnectionsTab");
+const AutomationsTab = named(() => import("../components/builder/AutomationsTab"), "AutomationsTab");
+const ActionsSection = named(() => import("../components/builder/workspace/ActionsSection"), "ActionsSection");
 
 const AUTOSAVE_DELAY_MS = 1200;
 
@@ -67,7 +58,11 @@ export default function ModuleBuilderEditor() {
   const isPlatformOwner = Boolean(userProfile?.isPlatformOwner);
 
   const [definition, setDefinition] = useState(null);
-  const [activeTab, setActiveTab] = useState("general");
+  const location = useLocation();
+  const { section, item } = parseWorkspaceLocation(location.search);
+  // Sections are history entries: the browser back button walks them, and ?item= opens one entity/page.
+  const goSection = (next, nextItem = null) => { if (next) navigate({ search: workspaceSearch(location.search, next, nextItem) }); };
+  const [sectionsOpen, setSectionsOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState("saved"); // saved | saving | error
   const [diagnostics, setDiagnostics] = useState(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -235,7 +230,7 @@ export default function ModuleBuilderEditor() {
     }
     const first = describeDiagnostic(errors[0], definition);
     setDeveloperOpen(false);
-    setActiveTab(first.tab);
+    goSection(first.tab);
     toast.error(fallback, {
       description: errors.length > 1 ? `${first.text} Y ${errors.length - 1} punto(s) más.` : first.text,
       action: errors.length > 1
@@ -268,12 +263,6 @@ export default function ModuleBuilderEditor() {
     onError: (error) => handleActionError(error, "No se pudo exportar el ZIP."),
   });
 
-  const statusLabel = useMemo(() => ({
-    saving: "Guardando...",
-    saved: "Guardado",
-    error: "Error al guardar",
-  })[saveStatus], [saveStatus]);
-
   // Order matters: a settled-but-failed/empty query must win over the
   // "still loading" branch below. definition stays null forever whenever
   // project never resolves (the effect that hydrates it only runs on
@@ -296,188 +285,125 @@ export default function ModuleBuilderEditor() {
     );
   }
 
-  // Tabs pass either an updater `(current) => next` or an already-computed
-  // next definition. Treating every argument as a function crashed the Datos
-  // and Vistas tabs ("e is not a function") on their first edit.
+  // Sections pass either an updater `(current) => next` or an already-computed next definition.
   const summary = projectSummary({ ...project, definition: definition ?? project.definition });
+  const readOnly = Boolean(project.detachedAt);
+  const current = sectionById(section);
+  const counts = sectionCounts(definition);
+  const issues = {};
+  if (diagnostics && !diagnostics.valid) for (const error of diagnostics.errors) { const tab = describeDiagnostic(error, definition).tab; issues[tab] = (issues[tab] ?? 0) + 1; }
 
   function patchDefinition(next) {
-    setDefinition((current) => (typeof next === "function" ? next(current) : next));
+    setDefinition((currentDefinition) => (typeof next === "function" ? next(currentDefinition) : next));
+  }
+  const afterFlush = (fn) => () => flushPendingSave().then(fn);
+
+  function renderSection() {
+    switch (current.id) {
+      case "overview":
+        return <OverviewSection project={project} summary={summary} definition={definition} diagnostics={diagnostics} token={token} onGo={goSection} onValidate={afterFlush(() => validateMutation.mutate())} validating={validateMutation.isPending} />;
+      case "general":
+        return (
+          <GeneralTab
+            definition={definition}
+            onChange={patchDefinition}
+            capabilities={capabilities}
+            readOnly={readOnly}
+            editingMode={{
+              published: summary.published,
+              publishedVersion: project.publishedVersion,
+              advanced: readOnly,
+              onOpen: () => setDeveloperOpen(true),
+              onDownload: afterFlush(() => exportMutation.mutate()),
+              downloading: exportMutation.isPending,
+            }}
+          />
+        );
+      case "data":
+        return <EntitiesTab definition={definition} onChange={patchDefinition} capabilities={capabilities} publishedDefinition={project.publishedDefinition} readOnly={readOnly} focusKey={item} />;
+      case "views":
+        return <ViewsTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} />;
+      case "pages":
+        return <PagesTab definition={definition} onChange={patchDefinition} readOnly={readOnly} initialKey={item} />;
+      case "navigation":
+        return <NavigationTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} />;
+      case "actions":
+        return <ActionsSection definition={definition} onChange={patchDefinition} readOnly={readOnly} onGo={goSection} />;
+      case "automations":
+        return <AutomationsTab definition={definition} onChange={patchDefinition} readOnly={readOnly} published={summary.published} />;
+      case "connections":
+        return <ConnectionsTab definition={definition} onChange={patchDefinition} readOnly={readOnly} />;
+      case "permissions":
+        return <PermissionsTab definition={definition} published={summary.published} />;
+      case "public":
+        return <PublicLinksTab definition={definition} onChange={patchDefinition} readOnly={readOnly} />;
+      case "versions":
+        return (
+          <LifecycleTab project={project} token={token} readOnly={readOnly} flush={flushPendingSave} draftVersion={() => draftVersionRef.current}
+            onRestored={(res) => { draftVersionRef.current = res.draftVersion; lastSavedRef.current = res.definition; setDefinition(res.definition); }} />
+        );
+      default:
+        return null;
+    }
   }
 
+  const topBar = (
+    <WorkspaceTopBar
+      summary={summary}
+      saveStatus={saveStatus}
+      detached={readOnly}
+      validating={validateMutation.isPending}
+      exporting={exportMutation.isPending}
+      publishDisabled={readOnly}
+      onBack={afterFlush(() => navigate("/app/m/runly.core/module-builder"))}
+      onOpenSections={() => setSectionsOpen(true)}
+      onPreview={afterFlush(() => setPreviewOpen(true))}
+      onValidate={afterFlush(() => validateMutation.mutate())}
+      onPublish={afterFlush(() => setPublishOpen(true))}
+      onExport={afterFlush(() => exportMutation.mutate())}
+      onAiPrompt={afterFlush(() => setAiPromptOpen(true))}
+      onDeveloper={() => setDeveloperOpen(true)}
+      onUpload={afterFlush(() => setUpdateOpen(true))}
+    />
+  );
+
   return (
-    <div className="flex flex-col min-h-full">
-      <div className="flex-1 p-4 md:p-6 space-y-4 pb-24">
-        <PageHeader
-          eyebrow="Constructor de módulos"
-          title={
-            <span className="flex flex-wrap items-center gap-2">
-              {summary.name}
-              <StatusPill status={summary.status} />
-            </span>
-          }
-          description={`v${summary.version} · ${summary.moduleKey} · ${PROJECT_STATUS[summary.status]?.hint ?? ""}${summary.unpublishedChanges ? " · con cambios sin publicar" : ""}`}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {project.detachedAt && (
-                <Button onClick={() => flushPendingSave().then(() => setUpdateOpen(true))}>
-                  <Upload className="h-4 w-4" />
-                  Subir actualización
-                </Button>
-              )}
-              <Button variant="outline" onClick={() => setDeveloperOpen(true)}>
-                <Code2 className="h-4 w-4" />
-                Modo desarrollador
-              </Button>
-              <Button variant="ghost" onClick={() => flushPendingSave().then(() => navigate("/app/m/runly.core/module-builder"))}>
-                <ArrowLeft className="h-4 w-4" />
-                Volver
-              </Button>
-            </div>
-          }
-        />
+    <>
+      <WorkspaceShell
+        topBar={topBar}
+        section={current.id}
+        onSelectSection={(id) => goSection(id)}
+        counts={counts}
+        issues={issues}
+        navOpen={sectionsOpen}
+        onNavOpenChange={setSectionsOpen}
+      >
+        <div className="space-y-4">
+          {readOnly && current.id !== "overview" && (
+            <Alert>
+              <Code2 className="h-4 w-4" />
+              <AlertTitle>Modo desarrollador</AlertTitle>
+              <AlertDescription>Este módulo se edita como código, así que el Builder ya no lo modifica ni lo publica. Abre «Modo desarrollador» desde el menú de la barra superior.</AlertDescription>
+            </Alert>
+          )}
 
-        {project.detachedAt && (
-          <Alert>
-            <Code2 className="h-4 w-4" />
-            <AlertTitle>Modo desarrollador</AlertTitle>
-            <AlertDescription>
-              Este módulo se edita como código (por ejemplo, con pantallas React propias), así que el Constructor ya no lo modifica ni lo publica. Abre "Modo desarrollador" para descargar el ZIP con su guía y ver cómo subirlo.
-            </AlertDescription>
-          </Alert>
-        )}
+          {diagnostics && !diagnostics.valid && (
+            <DiagnosticsPanel diagnostics={diagnostics} definition={definition} onGoToTab={goSection} onDismiss={() => setDiagnostics(null)} />
+          )}
 
-        {diagnostics && !diagnostics.valid && (
-          <DiagnosticsPanel
-            diagnostics={diagnostics}
-            definition={definition}
-            onGoToTab={setActiveTab}
-            onDismiss={() => setDiagnostics(null)}
-          />
-        )}
+          <PageHeader compact eyebrow={current.groupLabel} title={current.label} description={current.hint} />
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList>
-            <TabsTrigger value="general">General</TabsTrigger>
-            <TabsTrigger value="data">Datos</TabsTrigger>
-            <TabsTrigger value="views">Vistas</TabsTrigger>
-            <TabsTrigger value="pages">Páginas</TabsTrigger>
-            <TabsTrigger value="versions">Versiones</TabsTrigger>
-            <TabsTrigger value="navigation">Navegación</TabsTrigger>
-            <TabsTrigger value="permissions">Permisos</TabsTrigger>
-            <TabsTrigger value="public">Enlaces</TabsTrigger>
-            <TabsTrigger value="connections">Conexiones</TabsTrigger>
-            <TabsTrigger value="automations">Automatizaciones</TabsTrigger>
-          </TabsList>
+          <Suspense fallback={<div className="space-y-3"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64 w-full" /></div>}>
+            {renderSection()}
+          </Suspense>
+        </div>
+      </WorkspaceShell>
 
-          <TabsContent value="general">
-            <GeneralTab
-              definition={definition}
-              onChange={patchDefinition}
-              capabilities={capabilities}
-              readOnly={Boolean(project.detachedAt)}
-              editingMode={{
-                published: summary.published,
-                publishedVersion: project.publishedVersion,
-                advanced: Boolean(project.detachedAt),
-                onOpen: () => setDeveloperOpen(true),
-                onDownload: () => flushPendingSave().then(() => exportMutation.mutate()),
-                downloading: exportMutation.isPending,
-              }}
-            />
-          </TabsContent>
-          <TabsContent value="data">
-            <EntitiesTab
-              definition={definition}
-              onChange={patchDefinition}
-              capabilities={capabilities}
-              publishedDefinition={project.publishedDefinition}
-              readOnly={Boolean(project.detachedAt)}
-            />
-          </TabsContent>
-          <TabsContent value="views">
-            <ViewsTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={Boolean(project.detachedAt)} />
-          </TabsContent>
-          <TabsContent value="pages">
-            <PagesTab definition={definition} onChange={patchDefinition} readOnly={Boolean(project.detachedAt)} />
-          </TabsContent>
-          <TabsContent value="versions">
-            <LifecycleTab project={project} token={token} readOnly={Boolean(project.detachedAt)} flush={flushPendingSave} draftVersion={() => draftVersionRef.current}
-              onRestored={(res) => { draftVersionRef.current = res.draftVersion; lastSavedRef.current = res.definition; setDefinition(res.definition); }} />
-          </TabsContent>
-          <TabsContent value="navigation">
-            <NavigationTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={Boolean(project.detachedAt)} />
-          </TabsContent>
-          <TabsContent value="permissions">
-            <PermissionsTab definition={definition} published={summary.published} />
-          </TabsContent>
-          <TabsContent value="public">
-            <PublicLinksTab definition={definition} onChange={patchDefinition} readOnly={Boolean(project.detachedAt)} />
-          </TabsContent>
-          <TabsContent value="connections">
-            <ConnectionsTab definition={definition} onChange={patchDefinition} readOnly={Boolean(project.detachedAt)} />
-          </TabsContent>
-          <TabsContent value="automations">
-            <AutomationsTab definition={definition} onChange={patchDefinition} readOnly={Boolean(project.detachedAt)} published={summary.published} />
-          </TabsContent>
-        </Tabs>
-      </div>
       <DraftConflictDialog conflict={conflict} localDefinition={definition}
         onClose={() => setConflict(null)}
         onUseServer={() => { draftVersionRef.current = conflict.currentDraftVersion; lastSavedRef.current = conflict.serverDefinition; setDefinition(conflict.serverDefinition); setSaveStatus("saved"); setConflict(null); }}
         onKeepMine={() => { draftVersionRef.current = conflict.currentDraftVersion; setConflict(null); lastSavedRef.current = definition; saveMutation.mutate(definition); }}
         onDownloadMine={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(definition, null, 2)], { type: "application/json" })); const a = document.createElement("a"); a.href = url; a.download = `${project.moduleKey}-mis-cambios.json`; a.click(); URL.revokeObjectURL(url); }} />
-
-      <div className="sticky bottom-0 z-10 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))]/95 backdrop-blur px-4 md:px-6 py-2.5 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))] min-w-0">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${saveStatus === "error" ? "bg-red-500" : saveStatus === "saving" ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
-          <span className="truncate">{statusLabel}</span>
-        </span>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => flushPendingSave().then(() => setPreviewOpen(true))}>
-            <Eye className="h-4 w-4" />
-            Preview
-          </Button>
-          <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => flushPendingSave().then(() => validateMutation.mutate())} disabled={validateMutation.isPending}>
-            <ShieldCheck className="h-4 w-4" />
-            {validateMutation.isPending ? "Validando..." : "Validar"}
-          </Button>
-          <Button
-            size="sm"
-            className="bg-(--brand-primary) text-(--brand-primary-foreground) hover:bg-(--brand-primary-hover) shadow-sm"
-            onClick={() => flushPendingSave().then(() => setPublishOpen(true))}
-            disabled={Boolean(project.detachedAt)}
-          >
-            <Rocket className="h-4 w-4" />
-            Publicar
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label="Más acciones">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" side="top">
-              <DropdownMenuItem className="sm:hidden" onSelect={() => flushPendingSave().then(() => setPreviewOpen(true))}>
-                <Eye />
-                Preview
-              </DropdownMenuItem>
-              <DropdownMenuItem className="sm:hidden" disabled={validateMutation.isPending} onSelect={() => flushPendingSave().then(() => validateMutation.mutate())}>
-                <ShieldCheck />
-                Validar
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={exportMutation.isPending} onSelect={() => flushPendingSave().then(() => exportMutation.mutate())}>
-                <Download />
-                Descargar ZIP
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => flushPendingSave().then(() => setAiPromptOpen(true))}>
-                <Sparkles />
-                Preparar para IA externa
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
 
       <ExternalAiPromptDialog
         open={aiPromptOpen}
@@ -494,11 +420,11 @@ export default function ModuleBuilderEditor() {
           setDeveloperOpen(next);
           if (!next) setReattachBlocked(null);
         }}
-        advanced={Boolean(project.detachedAt)}
-        onDownload={() => flushPendingSave().then(() => exportMutation.mutate())}
+        advanced={readOnly}
+        onDownload={afterFlush(() => exportMutation.mutate())}
         downloading={exportMutation.isPending}
         converting={detachMutation.isPending}
-        onConvert={() => flushPendingSave().then(() => detachMutation.mutate(undefined, { onSuccess: () => setDeveloperOpen(false) }))}
+        onConvert={afterFlush(() => detachMutation.mutate(undefined, { onSuccess: () => setDeveloperOpen(false) }))}
         onUpload={isPlatformOwner ? () => {
           setDeveloperOpen(false);
           flushPendingSave().then(() => setUpdateOpen(true));
@@ -532,8 +458,8 @@ export default function ModuleBuilderEditor() {
         // The dialog already saved this version before publishing; marking it
         // as saved keeps autosave from re-saving (which would flip the project
         // back to DRAFT right after the publish).
-        onVersionChange={(version) => setDefinition((current) => {
-          const next = { ...current, version };
+        onVersionChange={(version) => setDefinition((currentDefinition) => {
+          const next = { ...currentDefinition, version };
           lastSavedRef.current = next;
           return next;
         })}
@@ -550,6 +476,6 @@ export default function ModuleBuilderEditor() {
           queryClient.invalidateQueries({ queryKey: ["blueprints"] });
         }}
       />
-    </div>
+    </>
   );
 }

@@ -15,7 +15,7 @@ export function DraftConflictDialog({ conflict, localDefinition, onUseServer, on
           <DialogDescription>Alguien más (o tú en otra pestaña) guardó cambios después de que abriste este borrador. Nada se ha sobrescrito. Estas son las diferencias de tu versión frente a la del servidor.</DialogDescription>
         </DialogHeader>
         <div className="max-h-[50vh] overflow-y-auto pr-1"><DiffView diff={diff} /></div>
-        <DialogFooter className="gap-2">
+        <DialogFooter className="flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onDownloadMine}>Descargar mis cambios</Button>
           <Button type="button" variant="outline" onClick={onUseServer}>Usar la versión del servidor</Button>
           <Button type="button" onClick={onKeepMine}>Conservar mis cambios</Button>

@@ -16,14 +16,14 @@ import { ChevronsDownUp, ChevronsUpDown, Database, Plus } from "lucide-react";
 import { addEntity, removeEntity } from "../../lib/builderHelpers";
 import { EntityCard } from "./EntityCard";
 
-export function EntitiesTab({ definition, onChange, publishedDefinition, readOnly }) {
+export function EntitiesTab({ definition, onChange, publishedDefinition, readOnly, focusKey = null }) {
   const entities = definition.entities ?? [];
   const [addingEntity, setAddingEntity] = useState(false);
   const [newEntityLabel, setNewEntityLabel] = useState("");
   const [confirmDeleteEntity, setConfirmDeleteEntity] = useState(null);
   // Start with everything open only while the list is short; larger modules
   // open collapsed so the tab stays scannable.
-  const [expandedKeys, setExpandedKeys] = useState(() => new Set(entities.length <= 2 ? entities.map((e) => e.key) : []));
+  const [expandedKeys, setExpandedKeys] = useState(() => new Set(focusKey ? [focusKey] : entities.length <= 2 ? entities.map((e) => e.key) : []));
   const allExpanded = entities.length > 0 && entities.every((e) => expandedKeys.has(e.key));
 
   function toggle(key) {

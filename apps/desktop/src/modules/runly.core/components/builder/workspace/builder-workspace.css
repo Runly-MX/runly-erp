@@ -1,0 +1,78 @@
+/* Builder workspace identity: cobalt accent + cool neutral surfaces, light and dark.
+   Scoped to .builder-ws (the workspace) and, for portaled dialogs and menus, to
+   body.builder-ws-accent (accent tokens only, set while the workspace is mounted).
+   Contrast (WCAG, computed in docs/superpowers/specs/RUNLY_BUILDER_WORKSPACE_EXPERIENCE.md):
+   white on #2B64F0 5.0:1; button hover white on #2457D6 6.2:1; #2457D6 text on the soft tint 5.4:1; dark #6B9BFF on #191C23 6.3:1. */
+.builder-ws,
+body.builder-ws-accent {
+  --builder-accent: #2b64f0;
+  --builder-accent-hover: #2457d6;
+  --builder-accent-pressed: #1e49b5;
+  --builder-accent-fg: #ffffff;
+  --builder-accent-text: #2457d6;
+  --builder-accent-soft: #eaf0fe;
+  --builder-focus: #2b64f0;
+  --brand-primary: var(--builder-accent);
+  --brand-primary-hover: var(--builder-accent-hover);
+  --brand-primary-foreground: var(--builder-accent-fg);
+  --brand-soft: rgba(43, 100, 240, 0.12);
+  --ring: 223 87% 55%;
+}
+
+.dark .builder-ws,
+.dark body.builder-ws-accent,
+body.builder-ws-accent.dark {
+  /* Fill stays cobalt (white text 5.0:1); text, icons and focus use the lighter tone. */
+  --builder-accent-hover: #2457d6;
+  --builder-accent-pressed: #1e49b5;
+  --builder-accent-text: #6b9bff;
+  --builder-accent-soft: #1b2742;
+  --builder-focus: #6b9bff;
+  --brand-soft: rgba(107, 155, 255, 0.16);
+  --ring: 221 100% 71%;
+}
+
+.builder-ws {
+  --background: 220 23% 97.5%;
+  --foreground: 222 30% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 30% 12%;
+  --muted: 220 16% 94%;
+  --muted-foreground: 218 14% 35%;
+  --border: 220 14% 89%;
+  --input: 220 14% 76%;
+  --surface-1: 0 0% 100%;
+  --surface-2: 220 20% 96.5%;
+  --surface-3: 220 16% 94%;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.dark .builder-ws {
+  --background: 223 17% 8%;
+  --foreground: 220 20% 94%;
+  --card: 222 17% 12%;
+  --card-foreground: 220 20% 94%;
+  --muted: 221 15% 17%;
+  --muted-foreground: 220 12% 69%;
+  --border: 222 14% 22%;
+  --input: 222 13% 32%;
+  --surface-1: 222 17% 12%;
+  --surface-2: 221 15% 17%;
+  --surface-3: 221 14% 20%;
+}
+
+/* Nav row: flat fill for the active section (Runly radius identity: no ring, glow or pill). */
+.builder-ws .bw-nav-item[aria-current="page"] {
+  background-color: var(--builder-accent-soft);
+  color: var(--builder-accent-text);
+}
+.builder-ws .bw-nav-item:focus-visible,
+.builder-ws .bw-topbar-btn:focus-visible {
+  outline: 2px solid var(--builder-focus);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .builder-ws * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
