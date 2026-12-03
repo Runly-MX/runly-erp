@@ -60,8 +60,8 @@ try {
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
     await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).waitFor({ state: 'hidden', timeout: 45000 });
     await page.getByText('Todas las aplicaciones', { exact: false }).waitFor({ timeout: 45000 });
-    await page.goto(`${ui}/app/m/runly.core/settings`);
-    await page.getByRole('heading', { name: /Procesamiento inteligente de archivos · Instancia/ }).waitFor({ timeout: 60000 }); await sleep(1500);
+    await page.goto(`${ui}/app/m/runly.core/settings/ocr`);
+    await page.getByRole('heading', { name: 'Reconocimiento de texto (OCR)' }).waitFor({ timeout: 60000 }); await sleep(1500);
     await audit(page, `admin-${tag}`);
     await page.goto(`${ui}/app/m/runly.files/files?searchIn=ocr&q=${marker}`);
     await page.getByText(name, { exact: false }).first().waitFor({ timeout: 60000 }); await sleep(800);

@@ -31,8 +31,8 @@ async function shoot(label, { width, height, dark }) {
   await page.waitForURL(u => u.pathname.startsWith('/app/'), { timeout: 45000 });
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).waitFor({ state: 'hidden', timeout: 45000 });
   await page.getByText('Todas las aplicaciones', { exact: false }).waitFor({ timeout: 45000 });
-  await page.goto(`${ui}/app/m/runly.core/settings`);
-  await page.getByRole('heading', { name: /Procesamiento inteligente de archivos · Instancia/ }).waitFor({ timeout: 60000 }).catch(async e => { await page.screenshot({ path: path.join(out, 'failure.png') }); console.error(page.url(), (await page.locator('body').innerText()).slice(0, 400)); throw e; });
+  await page.goto(`${ui}/app/m/runly.core/settings/ocr`);
+  await page.getByRole('heading', { name: /Reconocimiento de texto \(OCR\)/ }).waitFor({ timeout: 60000 }).catch(async e => { await page.screenshot({ path: path.join(out, 'failure.png') }); console.error(page.url(), (await page.locator('body').innerText()).slice(0, 400)); throw e; });
   await sleep(1500);
   await page.screenshot({ path: path.join(out, `${label}.png`), fullPage: true });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

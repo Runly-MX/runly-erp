@@ -1,10 +1,11 @@
 import { NavLink } from "react-router-dom";
-import { BellRing, Mail, Settings } from "lucide-react";
+import { BellRing, Mail, ScanText, Settings } from "lucide-react";
 
 const TABS = [
   { to: "/app/m/runly.core/settings", end: true, icon: Settings, label: "General" },
   { to: "/app/m/runly.core/settings/smtp", icon: Mail, label: "Correo de esta empresa" },
   { to: "/app/m/runly.core/settings/webpush", icon: BellRing, label: "Web Push" },
+  { to: "/app/m/runly.core/settings/ocr", icon: ScanText, label: "Archivos y OCR" },
 ];
 
 // Shared tab strip for the runly.core settings screens.

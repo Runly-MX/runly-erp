@@ -35,8 +35,9 @@ try {
   await context.storageState({path:path.join(output,'browser-state.json')});
   await page.screenshot({path:path.join(output,'home.png')});
   await writeFile(path.join(output,'home-text.txt'),await page.locator('body').innerText());
-  await page.goto(`${ui}/app/m/runly.core/settings`);
-  await page.getByRole('heading',{name:'Procesamiento inteligente de archivos · Instancia',exact:true}).waitFor();
+  await page.goto(`${ui}/app/m/runly.core/settings/ocr`);
+  await page.getByRole('heading',{name:'Reconocimiento de texto (OCR)',exact:true}).waitFor();
+  const pickScope=async scope=>{await page.getByRole('radio',{name:scope==='instancia'?'Instancia':'Esta empresa',exact:true}).click();await page.locator(`[aria-label="Procesamiento de ${scope}"]`).waitFor();};
   const credentials=await page.evaluate(()=>({token:JSON.parse(localStorage.getItem('sb-localhost-auth-token')).access_token,company:localStorage.getItem('runly-active-company')}));
   const headers={Authorization:`Bearer ${credentials.token}`,'X-Runly-Company-Id':credentials.company};
   const request=async(route,options={})=>{
@@ -44,6 +45,7 @@ try {
     const body=await response.json();assert.ok(response.ok,`${route}: ${response.status} ${JSON.stringify(body)}`);return body;
   };
   for (const scope of ['instancia','empresa']) {
+    await pickScope(scope);
     const card=page.locator(`[aria-label="Procesamiento de ${scope}"]`);
     await card.getByRole('button',{name:'Perfil'}).click();
     await page.getByRole('option',{name:'Inteligente',exact:true}).click();
@@ -53,7 +55,8 @@ try {
     assert.equal((await saved).status(),200);
   }
   await page.reload();
-  await page.locator('[aria-label="Procesamiento de empresa"]').getByText('Inteligente',{exact:true}).waitFor();
+  await pickScope('empresa');
+  await page.locator('[aria-label="Procesamiento de empresa"]').getByRole('button',{name:'Perfil'}).getByText('Inteligente',{exact:true}).waitFor();
   for (const width of [1440,768,390,320]) {
     await page.setViewportSize({width,height:1000});
     await page.keyboard.press('Escape');
@@ -176,8 +179,9 @@ try {
       await writeFile(path.join(output,'e2e-result.json'),JSON.stringify({fileId:file.id,state:result.state,ocr:true,pdf:true,exif:true,touch:true,keyboardFocus:true,zoomRotationGeometry:true,settingsPersisted:true,responsive:[1440,768,390,320]},null,2));
       if(process.env.CI_CONTENT_OFFLINE_QA==='1') {
         await page.setViewportSize({width:1440,height:1000});
-        await page.goto(`${ui}/app/m/runly.core/settings`);
+        await page.goto(`${ui}/app/m/runly.core/settings/ocr`);
         for(const scope of ['instancia','empresa']) {
+          await pickScope(scope);
           const card=page.locator(`[aria-label="Procesamiento de ${scope}"]`);
           await card.getByRole('button',{name:'Perfil'}).click();
           await page.getByRole('option',{name:'Desactivado',exact:true}).click();
@@ -197,7 +201,8 @@ try {
         await new Promise(resolve=>setTimeout(resolve,5000));
       }
       await page.reload();
-      await page.locator('[aria-label="Procesamiento de instancia"]').getByText('Worker desconectado',{exact:true}).waitFor();
+      await pickScope('instancia');
+      await page.locator('[aria-label="Procesamiento de instancia"]').getByText('Worker desconectado',{exact:true}).first().waitFor();
       await page.screenshot({path:path.join(output,'settings-disconnected-390.png')});
     }
   }

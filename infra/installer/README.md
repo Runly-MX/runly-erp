@@ -1136,9 +1136,10 @@ Valores iniciales: 1 CPU, 1 GiB RAM, HEIC apagado, red interna exclusiva con la 
 sin puertos publicados, sin acceso directo a DB/Storage ni salida a Internet.
 El worker conserva su gobernador de recursos y ejecuta un trabajo a la vez.
 
-Instalar no activa el procesamiento. En **Configuración → General**
-(`/app/m/runly.core/settings`), sección **Procesamiento inteligente de archivos**,
-activa **Procesamiento OCR** en **Instancia** y en **Empresa**. El interruptor
+Instalar no activa el procesamiento. En **Configuración → Archivos y OCR**
+(`/app/m/runly.core/settings/ocr`), activa **Permitir OCR en la instancia** con el
+alcance **Instancia** y después **Activar OCR en esta empresa** con el alcance
+**Esta empresa**. El interruptor
 guarda el cambio inmediatamente. Se selecciona SMART, calidad equilibrada,
 español e inglés y concurrencia uno. Para detenerlo apaga el interruptor; los resultados
 existentes siguen disponibles si la búsqueda continúa habilitada. La pantalla
