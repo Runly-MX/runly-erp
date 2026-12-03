@@ -171,8 +171,21 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     return projects.map(serializeProject)
   }
 
+  // Real installation state comes from the module registry rows, never from publishedDefinition (the last published revision).
+  async function getInstallation({ companyId, moduleKey }) {
+    const row = await prisma.runlyModule.findUnique({
+      where: { key: moduleKey },
+      select: { id: true, version: true, status: true, enabled: true, hasBundle: true, installedAt: true },
+    })
+    if (!row || row.status === 'UNINSTALLED') return { state: 'not_installed', version: null }
+    const link = await prisma.companyModule.findUnique({ where: { companyId_moduleId: { companyId, moduleId: row.id } }, select: { enabled: true } })
+    const active = row.status === 'INSTALLED' && row.enabled && link?.enabled !== false
+    return { state: active ? 'installed' : 'disabled', status: row.status, version: row.version, hasBundle: row.hasBundle, installedAt: row.installedAt }
+  }
+
   async function getProject({ companyId, projectId }) {
-    return serializeProject(await requireProject({ companyId, projectId }))
+    const project = await requireProject({ companyId, projectId })
+    return { ...serializeProject(project), installation: await getInstallation({ companyId, moduleKey: project.moduleKey }) }
   }
 
   async function createProject({ companyId, actorId, name, moduleKey, description, icon, color, template = 'blank', definition }) {
