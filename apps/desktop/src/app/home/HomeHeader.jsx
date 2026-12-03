@@ -2,27 +2,8 @@ import { forwardRef } from "react";
 import { History, Search, WifiOff, X } from "lucide-react";
 import { Input } from "@runly/ui";
 import { HomeRecentChip } from "./HomeAppTiles";
+import { getGreeting, getSpanishDate } from "../../lib/homeViews";
 
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Buenos días";
-  if (h < 19) return "Buenas tardes";
-  return "Buenas noches";
-}
-
-function getSpanishDate() {
-  try {
-    const str = new Date().toLocaleDateString("es-MX", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-    return str.charAt(0).toUpperCase() + str.slice(1);
-  } catch {
-    return new Date().toLocaleDateString();
-  }
-}
 
 // Light Home header: greeting + compact app search + "Continuar" recents.
 // `actions` renders next to the search (e.g. the widget customizer).

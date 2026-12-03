@@ -47,7 +47,11 @@ export function useAppViewPrefs() {
     viewMode: prefs.viewMode,
     favoritesFirst: prefs.favoritesFirst,
     favorites: prefs.favorites,
+    homeLayout: prefs.homeLayout,
+    homeView: prefs.homeView,
     isLoading,
+    setHomeLayout: (layout) => update({ homeLayout: layout }),
+    setHomeView: (view) => update({ homeView: view }),
     setSortMode: (mode) => update({ sortMode: mode }),
     setViewMode: (mode) => update({ viewMode: mode }),
     toggleFavoritesFirst: () =>

@@ -5,8 +5,8 @@ import { useRef, useState } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button } from "@runly/ui";
-import { GripVertical, MoveDiagonal2, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Button, EmptyState } from "@runly/ui";
+import { GripVertical, LayoutDashboard, MoveDiagonal2, Plus, SlidersHorizontal, X } from "lucide-react";
 import { sizeFromDrag, sizeFromKey } from "../../lib/homeWidgets";
 
 const GRID = "grid grid-cols-1 gap-3 md:grid-cols-2 md:auto-rows-[15rem] xl:grid-cols-3";
@@ -100,13 +100,15 @@ function BoardItem({ widget, module, size, editing, onRemove, onResize }) {
 }
 
 // "Personalizar" toggle and, while editing, the tray with the widgets not yet on the board.
-export function HomeWidgetEditBar({ editing, onToggle, tray, onAdd, where = "Inicio" }) {
+export function HomeWidgetEditBar({ editing, onToggle, tray, onAdd, where = "Inicio", start = null }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-[hsl(var(--muted-foreground))]">
-          {editing ? "Arrastra por el asa para ordenar y usa la esquina para cambiar el tamaño." : ""}
-        </p>
+        {editing || !start ? (
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">
+            {editing ? "Arrastra por el asa para ordenar y usa la esquina para cambiar el tamaño." : ""}
+          </p>
+        ) : start}
         <Button variant={editing ? "default" : "outline"} size="sm" className="gap-1.5" onClick={onToggle} aria-pressed={editing}>
           <SlidersHorizontal size={14} aria-hidden /> {editing ? "Listo" : "Personalizar"}
         </Button>
@@ -140,11 +142,12 @@ export function HomeWidgetBoard({ widgets, modulesByKey, sizeOfId, editing = fal
   );
   if (widgets.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[hsl(var(--border))] px-4 py-10 text-center">
-        <p className="text-sm font-medium text-[hsl(var(--foreground))]">Tu inicio está vacío</p>
-        <p className="max-w-md text-sm text-[hsl(var(--muted-foreground))]">Agrega los resúmenes que quieras ver: tareas, agenda, aprobaciones y los de tus módulos. Solo aparecen los de módulos a los que tienes acceso.</p>
-        {!editing && <Button size="sm" className="gap-1.5" onClick={onEdit}><Plus size={14} aria-hidden /> Agregar widgets</Button>}
-      </div>
+      <EmptyState
+        variant="compact"
+        icon={LayoutDashboard}
+        title="Aún no tienes widgets. Agrega resúmenes de tareas, agenda, aprobaciones y de tus módulos."
+        action={!editing && <Button size="sm" className="gap-1.5" onClick={onEdit}><Plus size={14} aria-hidden /> Agregar widgets</Button>}
+      />
     );
   }
   return (

@@ -6,4 +6,8 @@ export const DEFAULTS = {
   viewMode: "cards",
   favoritesFirst: true,
   favorites: [],
+  // Home 2.0 flag: "workspace" (new Home) or "classic" (previous Home, kept while it is validated).
+  homeLayout: "workspace",
+  // Last Home view: "inicio" | "space" | "apps".
+  homeView: "inicio",
 };
