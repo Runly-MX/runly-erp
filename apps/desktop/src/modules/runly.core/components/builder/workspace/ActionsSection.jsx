@@ -33,12 +33,17 @@ export function ActionsSection({ definition, onChange, readOnly, onGo, selectedK
   }
   const selection = parseSelection(selectedKey, entities);
   const patchEntity = (key, patch) => onChange((current) => ({ ...current, entities: current.entities.map((entity) => (entity.key === key ? { ...entity, ...patch } : entity)) }));
-  const automationsOf = (entity, action) => (definition.automations ?? []).filter((automation) => automation.trigger?.type === "action" && automation.trigger.entity === entity.key && automation.trigger.action === action.key);
+  // An action starts an automation through a step { op: "automation", key }; the automation's trigger points back at the button.
+  const automationsOf = (action) => { const keys = new Set((action.steps ?? []).filter((step) => step.op === "automation").map((step) => step.key)); return (definition.automations ?? []).filter((automation) => keys.has(automation.key)); };
 
   const createAutomation = (entity, action) => {
     const taken = new Set((definition.automations ?? []).map((automation) => automation.key));
     const key = keyFromName(`${action.label} automatica`, taken);
-    onChange((current) => ({ ...current, automations: [...(current.automations ?? []), { key, label: `${action.label}: automatización`, enabled: true, trigger: { type: "action", entity: entity.key, action: action.key }, steps: [{ service: "", args: {} }] }] }));
+    onChange((current) => ({
+      ...current,
+      automations: [...(current.automations ?? []), { key, label: `${action.label}: automatización`, enabled: true, trigger: { type: "action", entity: entity.key, action: action.key }, steps: [{ service: "", args: {} }] }],
+      entities: current.entities.map((item) => (item.key !== entity.key ? item : { ...item, actions: (item.actions ?? []).map((candidate) => (candidate.key === action.key ? { ...candidate, steps: [...(candidate.steps ?? []), { op: "automation", key }] } : candidate)) })),
+    }));
     onGo("automations", key);
   };
 
@@ -76,7 +81,7 @@ export function ActionsSection({ definition, onChange, readOnly, onGo, selectedK
     detail = <div className="p-6"><EmptyState icon={Zap} title="Elige o crea una acción" description="Las acciones son botones en cada fila, en el registro o sobre una selección: Aprobar, Rechazar con motivo, Asignar responsable..." /></div>;
   } else {
     const { entity, action, index } = selection;
-    const linked = action ? automationsOf(entity, action) : [];
+    const linked = action ? automationsOf(action) : [];
     const summary = action ? describeAction(action, definition, entity.key) : null;
     const aside = action && (
       <>

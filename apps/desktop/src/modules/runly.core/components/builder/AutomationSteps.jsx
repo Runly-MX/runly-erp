@@ -26,8 +26,9 @@ export function useServiceOptions() {
   const registry = useContext(CapabilityRegistryContext);
   return (services) => services.map((service) => {
     const entry = registry?.get(service.key);
-    const blocked = entry && entry.state !== "available";
-    return { value: service.key, label: blocked ? `${serviceLabel(service.key, service.label)} (no disponible)` : serviceLabel(service.key, service.label), group: service.read ? "Consultar un registro" : "Crear o cambiar algo", disabled: Boolean(blocked), description: blocked ? entry.reason : undefined };
+    const grantable = entry?.state === "not_granted" && entry.grantable;
+    const blocked = entry && entry.state !== "available" && !grantable;
+    return { value: service.key, label: blocked ? `${serviceLabel(service.key, service.label)} (no disponible)` : serviceLabel(service.key, service.label), group: service.read ? "Consultar un registro" : "Crear o cambiar algo", disabled: Boolean(blocked), description: blocked ? entry.reason : grantable ? "Se autoriza para este módulo al publicarlo." : undefined };
   });
 }
 export const ownerLabel = (serviceKey) => OWNER_LABELS[serviceKey.split(":")[0]] ?? serviceKey.split(":")[0];
