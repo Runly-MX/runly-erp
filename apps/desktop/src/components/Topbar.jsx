@@ -23,6 +23,8 @@ export function Topbar({
 }) {
   const { session, userProfile } = useAuth();
   const { openCommand } = useCommandStore();
+  // The Home composer is the search while it is on screen: no second search box.
+  const homeComposer = useCommandStore((s) => Boolean(s.homeFocus));
   const navigate = useNavigate();
   const token = session?.access_token;
   const isOnline     = useOfflineStore((s) => s.isOnline);
@@ -128,7 +130,7 @@ export function Topbar({
             the grid keeps 3 columns at every breakpoint — `hidden` removes
             the element from grid auto-placement entirely, which would push
             the right cluster into this middle column instead of column 3. */}
-        <div className="flex items-center justify-center min-w-0 px-2 invisible lg:visible">
+        <div className={`flex items-center justify-center min-w-0 px-2 invisible ${homeComposer ? "" : "lg:visible"}`}>
           <button type="button"
             onClick={openCommand}
             className="flex h-9 w-64 max-w-full items-center gap-2 px-3 rounded-xl glass-subtle hover:brightness-105 border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] transition-all duration-150 cursor-pointer"
@@ -151,7 +153,7 @@ export function Topbar({
             onClick={openCommand}
             aria-label="Buscar o ejecutar"
             title="Buscar o ejecutar (Ctrl+K)"
-            className="lg:hidden h-9 w-9 flex items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors duration-150 cursor-pointer"
+            className={`${homeComposer ? "hidden" : "lg:hidden"} h-9 w-9 flex items-center justify-center rounded-lg text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))] transition-colors duration-150 cursor-pointer`}
           >
             <Search size={16} />
           </button>

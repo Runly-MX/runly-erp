@@ -1,43 +1,13 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Search, X, WifiOff, Loader2, Info } from "lucide-react";
 import { ModuleNavIcon, EmptyState, ErrorState } from "@runly/ui";
-import { useCommandStore } from "../stores/command";
-import { useRuntimeModules } from "../app/useRuntimeModules";
-import { useOfflineStore, OFFLINE_MODULES } from "@runly/offline";
-import { useAuth } from "../auth/AuthProvider";
-import { runly } from "../lib/runly";
+import { useCommandStore, isCommandShortcut } from "../stores/command";
 import { ModuleIcon } from "./ModuleCard";
-import { buildCommandItems } from "../lib/commandPalette";
-import {
-  SEARCH_MIN_LENGTH,
-  buildSearchExtras,
-  fallbackNotice,
-  isReallyEmpty,
-  orderGroups,
-  resolveSearchScope,
-} from "../lib/commandSearch";
-import {
-  PALETTE_MODES,
-  filterGroupsForMode,
-  isLocalMode,
-  loadRecents,
-  parseQuery,
-  pushRecent,
-  saveRecents,
-  toRecent,
-} from "../lib/commandQuery";
-import { useCommandSearch } from "../lib/useCommandSearch";
-import { QUICK_ACTIONS } from "../lib/quickActionRegistry";
-import { toast } from "sonner";
-import { buildPaletteCommands } from "../lib/paletteCommands";
+import { PALETTE_MODES } from "../lib/commandQuery";
+import { useCommandEngine } from "../lib/useCommandEngine";
 import { glassTileStyle, itemAccent } from "../lib/paletteAccent";
-import { useThemeStore } from "../stores/theme";
-import { useChatFloatStore } from "../modules/runly.chat/store/chatFloatStore";
-import { useMiraiStatus } from "../modules/runly.chat/hooks/useMirAI";
-import { openMiraiSidebar } from "../modules/runly.chat/lib/miraiPageContext";
-import { isMiraiTabHidden, setMiraiTabHidden, useMiraiTabHidden } from "../modules/runly.chat/lib/miraiTabPreference";
 
 export function CommandPalette({ activeModule }) {
   const { isOpen, closeCommand, openCommand } = useCommandStore();
@@ -46,112 +16,12 @@ export function CommandPalette({ activeModule }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
-  const { availableModules } = useRuntimeModules();
-  const isOnline = useOfflineStore((s) => s.isOnline);
-  const { session } = useAuth();
-  const token = session?.access_token;
-
-  const [widened, setWidened] = useState(false);
-  const scope = resolveSearchScope(activeModule, widened);
-  const { mode, text } = useMemo(() => parseQuery(query), [query]);
-  const modeMeta = mode ? PALETTE_MODES[mode] : null;
-  const trimmedQuery = text.trim();
-  const searchActive =
-    isOpen && isOnline && !isLocalMode(mode) && trimmedQuery.length >= SEARCH_MIN_LENGTH;
-  const { response, loading, error, retry } = useCommandSearch({
-    enabled: searchActive,
-    query: text,
-    moduleKey: scope.moduleKey,
-    token,
-  });
-  const [recents, setRecents] = useState(() => loadRecents());
-  const isDark = useThemeStore((s) => s.isDark);
-  const chatHidden = useChatFloatStore((s) => s.hidden);
-  const miraiTabHidden = useMiraiTabHidden();
-  const { data: miraiStatus } = useMiraiStatus();
-  const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
-  const commands = useMemo(
-    () =>
-      buildPaletteCommands({
-        miraiAvailable,
-        miraiTabHidden,
-        chatAvailable: availableModules.some((m) => m.key === "runly.chat"),
-        chatHidden,
-        isDark,
-        fullscreenEnabled: Boolean(document.fullscreenEnabled),
-        isFullscreen: Boolean(document.fullscreenElement),
-      }),
-    [miraiAvailable, miraiTabHidden, availableModules, chatHidden, isDark, isOpen],
-  );
-
-  const { sections, flat } = useMemo(() => {
-    const base = buildCommandItems({
-      availableModules,
-      activeModule,
-      query: text,
-      isOnline,
-      offlineModuleKeys: OFFLINE_MODULES,
-      searchGroups: filterGroupsForMode(orderGroups(response?.groups ?? [], scope.moduleKey), mode),
-      mode,
-      recents,
-      commands,
-      quickActions: QUICK_ACTIONS,
-    });
-    const extras = buildSearchExtras({ scope, response, searching: searchActive });
-    const all = [...extras.top, ...base.sections, ...extras.bottom];
-    return { sections: all, flat: all.flatMap((sec) => sec.items) };
-  }, [availableModules, activeModule, commands, text, mode, recents, isOnline, response, scope.moduleKey, scope.canWiden, scope.label, searchActive]);
-
-  const notice = fallbackNotice(response, scope.label);
-  const showEmpty = searchActive && !loading && !error && flat.length === 0 && isReallyEmpty(response);
-
-  const searching = searchActive && loading;
-
-  function runCommand(id) {
-    if (id === "mirai-tab") {
-      const hide = !isMiraiTabHidden();
-      setMiraiTabHidden(hide);
-      toast(hide ? "Botón de MirAI oculto. Alt+M para mostrarlo." : "Botón de MirAI visible.");
-    } else if (id === "mirai-open") openMiraiSidebar();
-    else if (id === "chat-float") {
-      const store = useChatFloatStore.getState();
-      const wasHidden = store.hidden;
-      if (wasHidden) store.show();
-      else store.hide();
-      toast(wasHidden ? "Chat flotante visible." : "Chat flotante oculto.");
-    } else if (id === "theme") useThemeStore.getState().toggle();
-    else if (id === "fullscreen") {
-      if (document.fullscreenElement) document.exitFullscreen?.();
-      else document.documentElement.requestFullscreen?.().catch(() => toast.error("El navegador no permitió la pantalla completa."));
-    } else if (id === "copy-link") {
-      navigator.clipboard?.writeText(window.location.href).then(() => toast.success("Enlace copiado."), () => toast.error("No se pudo copiar el enlace."));
-    } else if (id === "reload") window.location.reload();
-  }
+  const {
+    sections, flat, modeMeta, trimmedQuery, scope, widened, setWidened, notice, searching, error, retry, showEmpty, runItem: runEngineItem,
+  } = useCommandEngine({ query, active: isOpen, activeModule });
 
   function runItem(item) {
-    if (!item || item.blocked) return;
-    if (item.kind === "widen") {
-      setWidened(true);
-      return;
-    }
-    if (item.kind === "suggestion" && !item.target) {
-      setQuery(item.text);
-      return;
-    }
-    if (item.kind === "command") {
-      runCommand(item.command);
-      closeCommand();
-      setQuery("");
-      return;
-    }
-    const recent = toRecent(item);
-    if (recent) {
-      const next = pushRecent(recents, recent);
-      setRecents(next);
-      saveRecents(next);
-    }
-    if (item.run) item.run({ navigate });
-    else navigate(item.target);
+    if (runEngineItem(item, { navigate, setQuery }) === "keep") return;
     closeCommand();
     setQuery("");
   }
@@ -162,7 +32,7 @@ export function CommandPalette({ activeModule }) {
 
   useEffect(() => {
     function handleKey(e) {
-      if (e.ctrlKey && e.key === "k") {
+      if (isCommandShortcut(e)) {
         e.preventDefault();
         if (isOpen) closeCommand();
         else openCommand();
