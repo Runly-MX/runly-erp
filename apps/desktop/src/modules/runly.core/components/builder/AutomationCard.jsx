@@ -42,7 +42,7 @@ function ViewSwitch({ value, onChange }) {
 }
 
 // allowedTriggers limits the trigger types (company automations have no records).
-export function AutomationCard({ moduleKey, automation, entities, events, allowedTriggers = null, readOnly, onPatch, onRemove }) {
+export function AutomationCard({ moduleKey, automation, entities, events, allowedTriggers = null, readOnly, fill = false, onPatch, onRemove }) {
   const trigger = automation.trigger;
   const steps = stepsOf(automation);
   const fieldOptions = fieldOptionsFor(trigger, entities, events);
@@ -81,7 +81,7 @@ export function AutomationCard({ moduleKey, automation, entities, events, allowe
         {view === "flow" ? (
           <AutomationCanvasEditor
             automation={automation} entities={entities} events={events} allowedTriggers={allowedTriggers}
-            fieldOptions={fieldOptions} readOnly={readOnly} onPatch={onPatch} className="h-[34rem]"
+            fieldOptions={fieldOptions} readOnly={readOnly} onPatch={onPatch} className={fill ? "h-[max(32rem,calc(100dvh-20rem))]" : "h-[34rem]"}
           />
         ) : (
           <>

@@ -51,7 +51,9 @@ function ParamsEditor({ params, onChange, readOnly }) {
   );
 }
 
-export function ActionDesigner({ open, onOpenChange, definition, entity, action, index, readOnly, onSave }) {
+// `inline` renders the same editor as a docked pane (Workspace > Acciones) instead of a dialog; `aside` adds
+// context (linked automations) next to the summary. Saving is explicit in both: an invalid action is never autosaved.
+export function ActionDesigner({ open, onOpenChange, definition, entity, action, index, readOnly, onSave, inline = false, aside = null }) {
   const [draft, setDraft] = useState(null);
   useEffect(() => { if (open) setDraft(action ? clone(action) : newAction(entity, entity.actions ?? [])); }, [open, action, entity]);
   const errors = useMemo(() => (draft ? validateDraftAction(definition, entity.key, draft, index) : []), [draft, definition, entity.key, index]);
@@ -68,13 +70,7 @@ export function ActionDesigner({ open, onOpenChange, definition, entity, action,
   );
   const setKey = (label) => (action ? draft.key : slugify(label) || draft.key);
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="2xl" scrollable submitOnEnter={false}>
-        <DialogHeader icon={Zap}>
-          <DialogTitle>{action ? "Editar acción" : "Nueva acción"}</DialogTitle>
-          <DialogDescription>Un botón que hace algo con los registros de {entity.pluralLabel ?? entity.label}. El servidor vuelve a comprobar permisos y condiciones al ejecutarlo.</DialogDescription>
-        </DialogHeader>
+  const body = (
         <div className="space-y-4">
           {errors.length > 0 && (
             <ul role="alert" className="space-y-1 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-400" aria-label="Errores de la acción">
@@ -141,9 +137,38 @@ export function ActionDesigner({ open, onOpenChange, definition, entity, action,
             {summary.permissions.length > 0 && <p className="text-xs text-[hsl(var(--muted-foreground))]">Quien la ejecute necesita: {summary.permissions.join(", ")}. El botón no concede permisos.</p>}
           </Section>
         </div>
+  );
+  const save = () => { const { _entity, ...clean } = draft; onSave(clean); onOpenChange?.(false); };
+  const saveDisabled = errors.length > 0 || !draft.label?.trim();
+  if (inline) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-6">
+          <div className="mb-4 flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-(--builder-accent-soft) text-(--builder-accent-text)"><Zap className="h-4 w-4" /></span><div className="min-w-0"><h2 className="truncate text-base font-semibold">{action ? draft.label || "Acción" : "Nueva acción"}</h2><p className="text-sm text-[hsl(var(--muted-foreground))]">Un botón que hace algo con los registros de {entity.pluralLabel ?? entity.label}. El servidor vuelve a comprobar permisos y condiciones al ejecutarlo.</p></div></div>
+          <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="min-w-0">{body}</div>
+            {aside && <div className="min-w-0 space-y-4 2xl:sticky 2xl:top-0 2xl:self-start">{aside}</div>}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--card))] px-4 py-2.5 pr-20">
+          {errors.length > 0 && <span className="mr-auto text-xs text-red-600">{errors.length} problema(s) por resolver para guardar.</span>}
+          {!readOnly && <Button type="button" variant="outline" onClick={() => onOpenChange?.(false)}>Descartar cambios</Button>}
+          {!readOnly && <Button type="button" disabled={saveDisabled} onClick={save}>Guardar acción</Button>}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="2xl" scrollable submitOnEnter={false}>
+        <DialogHeader icon={Zap}>
+          <DialogTitle>{action ? "Editar acción" : "Nueva acción"}</DialogTitle>
+          <DialogDescription>Un botón que hace algo con los registros de {entity.pluralLabel ?? entity.label}. El servidor vuelve a comprobar permisos y condiciones al ejecutarlo.</DialogDescription>
+        </DialogHeader>
+        {body}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{readOnly ? "Cerrar" : "Cancelar"}</Button>
-          {!readOnly && <Button type="button" disabled={errors.length > 0 || !draft.label?.trim()} onClick={() => { const { _entity, ...clean } = draft; onSave(clean); onOpenChange(false); }}>Guardar acción</Button>}
+          {!readOnly && <Button type="button" disabled={saveDisabled} onClick={save}>Guardar acción</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

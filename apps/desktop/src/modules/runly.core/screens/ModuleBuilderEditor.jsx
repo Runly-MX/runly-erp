@@ -318,7 +318,7 @@ export default function ModuleBuilderEditor() {
   function patchDefinition(next) {
     setDefinition((currentDefinition) => (typeof next === "function" ? next(currentDefinition) : next));
   }
-  const fullBleed = (section === "data" && dataView === "diagram") || section === "forms" || section === "pages" || section === "views";
+  const fullBleed = (section === "data" && dataView === "diagram") || section === "forms" || section === "pages" || section === "views" || section === "automations" || section === "actions";
   const dataInspector = fullBleed && section === "data" ? (
     <Suspense fallback={<Skeleton className="h-40 w-full" />}>
       <DataInspector definition={definition} onChange={patchDefinition} publishedDefinition={project.publishedDefinition} readOnly={readOnly}
@@ -362,9 +362,9 @@ export default function ModuleBuilderEditor() {
       case "navigation":
         return <NavigationTab definition={definition} onChange={patchDefinition} capabilities={capabilities} readOnly={readOnly} />;
       case "actions":
-        return <ActionsSection definition={definition} onChange={patchDefinition} readOnly={readOnly} onGo={goSection} />;
+        return <ActionsSection definition={definition} onChange={patchDefinition} readOnly={readOnly} onGo={goSection} selectedKey={item} onSelect={(key) => navigate({ search: workspaceSearch(location.search, "actions", key) }, { replace: true })} />;
       case "automations":
-        return <AutomationsTab definition={definition} onChange={patchDefinition} readOnly={readOnly} published={summary.published} />;
+        return <AutomationsTab definition={definition} onChange={patchDefinition} readOnly={readOnly} published={summary.published} selectedKey={item} onSelect={(key) => navigate({ search: workspaceSearch(location.search, "automations", key) }, { replace: true })} />;
       case "connections":
         return <ConnectionsTab definition={definition} onChange={patchDefinition} readOnly={readOnly} />;
       case "permissions":
