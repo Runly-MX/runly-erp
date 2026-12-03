@@ -165,7 +165,8 @@ export function LoginScreen({ returnTo = '/app' }) {
   }
 
   return (
-    <div className="relative min-h-dvh overflow-x-hidden text-foreground">
+    // html/body are overflow:hidden app-wide (runtime.css), so the login scrolls itself.
+    <div className="relative h-dvh overflow-x-hidden overflow-y-auto overscroll-y-contain text-foreground">
       <LoginAurora />
 
       <div className="relative z-10 min-h-dvh max-w-350 mx-auto flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-10 px-4 sm:px-8 lg:px-14 pt-[calc(var(--sat)+1.25rem)] pb-[calc(var(--sab)+1.25rem)] lg:py-12">
