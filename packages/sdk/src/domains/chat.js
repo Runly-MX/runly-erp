@@ -542,6 +542,9 @@ export function createChatDomain(request, withAuthHeaders, toQueryString, reques
         }),
       deleteThread: (id, token) =>
         request(`/chat/mirai/threads/${encodeURIComponent(id)}`, { method: "DELETE", headers: withAuthHeaders(token) }),
+      // "Detener": stops the running reply of one of the caller's MirAI conversations.
+      cancelTurn: (id, token) =>
+        request(`/chat/mirai/threads/${encodeURIComponent(id)}/cancel`, { method: "POST", headers: withAuthHeaders(token) }),
       // MirAI action proposals — confirmed by the user on a card.
       proposal: (id, token) =>
         request(`/chat/mirai/proposals/${encodeURIComponent(id)}`, { headers: withAuthHeaders(token) }),

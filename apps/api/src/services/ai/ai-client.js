@@ -46,6 +46,7 @@ export async function chatComplete({
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   respectRateLimit = false,
   fetchImpl,
+  signal = null, // caller cancellation (e.g. the person pressed "Detener"): aborts the request, no retry
 }) {
   const fetchFn = fetchImpl ?? globalThis.fetch;
   const body = {
@@ -61,8 +62,11 @@ export async function chatComplete({
   let delay = retryDelayMs;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, delay));
+    if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499 });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onCancel = () => controller.abort();
+    signal?.addEventListener("abort", onCancel, { once: true });
     let res;
     try {
       res = await fetchFn(`${baseUrl}${apiPath}`, {
@@ -75,11 +79,14 @@ export async function chatComplete({
         signal: controller.signal,
       });
     } catch (err) {
-      lastErr = new AiClientError(`No se pudo contactar al proveedor de IA (${provider}): ${err.message}`, { status: 502 });
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onCancel);
+      if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499 });
+      lastErr = new AiClientError(`No se pudo contactar al proveedor de IA (${provider}): ${err.message}`, { status: 502 });
       continue;
     }
     clearTimeout(timer);
+    signal?.removeEventListener("abort", onCancel);
     if (res.status === 429 || res.status >= 500) {
       let retryAfterMs = null;
       if (respectRateLimit && res.status === 429) {

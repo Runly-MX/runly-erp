@@ -9,8 +9,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Button, Textarea, Skeleton, renderRichText } from "@runly/ui";
-import { Sparkles, Send, Paperclip } from "lucide-react";
+import { Sparkles, Send, Paperclip, Square } from "lucide-react";
 import { toast } from "sonner";
+import { runly } from "../../../lib/runly";
+import { useAuth } from "../../../auth/AuthProvider";
 import { useChatMessages, useSendMessage } from "../hooks/useChatMessages";
 import { useChatPresence } from "../hooks/useChatPresence";
 import { useChatUpload } from "../hooks/useChatUpload";
@@ -81,7 +83,10 @@ function Bubble({ role, content }) {
   );
 }
 
-export function MiraiSidebarThread({ conversationId, onSent }) {
+// autoSend: text the person already sent from somewhere else (the Home composer);
+// it is submitted once, through the same path as typing it here.
+export function MiraiSidebarThread({ conversationId, onSent, autoSend = null }) {
+  const { session } = useAuth();
   const location = useLocation();
   const currentRecord = useCurrentMiraiRecord();
   const prompts = miraiPromptsFor(moduleKeyFromPath(location.pathname));
@@ -93,22 +98,33 @@ export function MiraiSidebarThread({ conversationId, onSent }) {
   const { typingUsersList } = useChatPresence(conversationId);
   // Optimistic "escribiendo": shown from the moment the message is sent until
   // MirAI's reply (or a system note) lands, so the wait never looks idle.
-  // Holds the id of the last non-user message seen at send time.
+  // Holds the id of the sent message (or, if unknown, of the last non-user message
+  // seen at send time). Keyed on the sent message, a welcome note that lands late in
+  // a brand-new thread does not count as the reply.
   const [awaitingAfter, setAwaitingAfter] = useState(null);
-  const miraiTyping = typingUsersList.includes(MIRAI_TYPING_SENTINEL) || awaitingAfter !== null;
+  const autoSent = useRef(false);
+  // A handed-over question counts as "thinking" from the first frame until its send settles
+  // (submit sets awaitingAfter before resolving, so the indicator never blinks off in between).
+  const [autoPending, setAutoPending] = useState(Boolean(autoSend));
+  const miraiTyping = typingUsersList.includes(MIRAI_TYPING_SENTINEL) || awaitingAfter !== null || autoPending;
 
   const messages = data?.data ?? [];
   const lastReply = [...messages].reverse().find((m) => m.sender_type !== "user");
   const lastReplyId = lastReply?.id ?? "none";
+  // awaitingAfter: { sentId } or, when the send result carries no id, { replyId }.
+  const sentIdx = awaitingAfter?.sentId ? messages.findIndex((m) => m.id === awaitingAfter.sentId) : -1;
+  const answered = awaitingAfter?.sentId
+    ? sentIdx >= 0 && messages.slice(sentIdx + 1).some((m) => m.sender_type !== "user")
+    : awaitingAfter !== null && lastReplyId !== awaitingAfter.replyId;
   useEffect(() => {
     if (awaitingAfter === null) return undefined;
-    if (lastReplyId !== awaitingAfter) {
+    if (answered) {
       setAwaitingAfter(null);
       return undefined;
     }
     const timer = setTimeout(() => setAwaitingAfter(null), 120_000);
     return () => clearTimeout(timer);
-  }, [awaitingAfter, lastReplyId]);
+  }, [awaitingAfter, answered]);
   const allAttachments = useMemo(() => buildAllAttachments(messages), [messages]);
   const [viewer, setViewer] = useState({ open: false, activeIndex: 0 });
   const [dragging, setDragging] = useState(false);
@@ -120,6 +136,8 @@ export function MiraiSidebarThread({ conversationId, onSent }) {
     if (handed) setDraft((d) => (d.trim() ? d : handed));
   }, [openRequest]);
   const [pendingFiles, setPendingFiles] = useState([]);
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => { if (!miraiTyping) setStopping(false); }, [miraiTyping]);
   const listEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
@@ -137,8 +155,11 @@ export function MiraiSidebarThread({ conversationId, onSent }) {
   const pendingFilesRef = useRef([]);
   useEffect(() => { pendingFilesRef.current = pendingFiles; }, [pendingFiles]);
 
+  // Scroll only the message list: scrollIntoView would also move the page around
+  // the thread (the Home hosts it inside its own scrolling view).
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const scroller = listEndRef.current?.parentElement;
+    scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
   }, [messages.length, miraiTyping]);
 
   // Discard any upload that finished but was never sent (panel closed with
@@ -253,7 +274,7 @@ export function MiraiSidebarThread({ conversationId, onSent }) {
         toast.error("No se pudo enviar el archivo. Intenta de nuevo.");
         return;
       }
-      await send.mutateAsync({
+      const sent = await send.mutateAsync({
         body: body || null,
         messageType: hasFiles && !body ? "file" : "text",
         attachmentIds,
@@ -267,12 +288,32 @@ export function MiraiSidebarThread({ conversationId, onSent }) {
         delete uploadingRef.current[entry.localId];
       }
       setPendingFiles([]);
-      setAwaitingAfter(lastReplyId);
+      const sentId = sent?.data?.id ?? sent?.id ?? null;
+      setAwaitingAfter(sentId ? { sentId } : { replyId: lastReplyId });
       onSent?.();
     } catch (err) {
       toast.error(err?.message ?? "No se pudo enviar el mensaje.");
     }
   }
+
+  // "Detener": the backend aborts the provider call in flight; the thread then gets a short note.
+  async function stop() {
+    if (!conversationId || stopping) return;
+    setStopping(true);
+    try {
+      await runly.chat.mirai.cancelTurn(conversationId, session?.access_token);
+    } catch {
+      setStopping(false);
+      toast.error("No se pudo detener la respuesta.");
+    }
+  }
+
+  useEffect(() => {
+    if (!autoSend || autoSent.current || isLoading || !conversationId) return;
+    autoSent.current = true;
+    submit(autoSend).finally(() => setAutoPending(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend, isLoading, conversationId]);
 
   return (
     <div
@@ -390,15 +431,29 @@ export function MiraiSidebarThread({ conversationId, onSent }) {
             placeholder={`Escribe a ${MIRAI_NAME}...`}
             className="max-h-[7.5rem] min-h-10 flex-1 resize-none py-2"
           />
-          <Button
-            size="icon"
-            className="h-10 w-10 shrink-0"
-            aria-label="Enviar mensaje"
-            disabled={(!draft.trim() && !pendingFiles.length) || send.isPending || !conversationId}
-            onClick={() => submit()}
-          >
-            <Send className="h-4 w-4" />
-          </Button>
+          {miraiTyping && !draft.trim() && !pendingFiles.length ? (
+            <Button
+              size="icon"
+              variant="outline"
+              className="h-10 w-10 shrink-0"
+              aria-label="Detener respuesta"
+              title="Detener respuesta"
+              disabled={stopping || !conversationId}
+              onClick={stop}
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              size="icon"
+              className="h-10 w-10 shrink-0"
+              aria-label="Enviar mensaje"
+              disabled={(!draft.trim() && !pendingFiles.length) || send.isPending || !conversationId}
+              onClick={() => submit()}
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          )}
         </div>
         <p className="mt-1 hidden text-[10px] sm:block text-[hsl(var(--muted-foreground))]">Enter para enviar · Shift+Enter para nueva línea · Pega o arrastra archivos</p>
       </div>

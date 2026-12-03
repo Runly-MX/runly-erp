@@ -1,0 +1,234 @@
+{
+  "checks": [
+    {
+      "name": "intent: Mis mensajes",
+      "ok": true,
+      "detail": {
+        "first": "Abrir mensajes Tus conversaciones · Chat",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Mis chats",
+      "ok": true,
+      "detail": {
+        "first": "Abrir mensajes Tus conversaciones · Chat",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Mensages",
+      "ok": true,
+      "detail": {
+        "first": "Abrir mensajes Tus conversaciones · Chat",
+        "searchRequests": 2
+      }
+    },
+    {
+      "name": "intent: Abrir conversaciones",
+      "ok": true,
+      "detail": {
+        "first": "Abrir mensajes Tus conversaciones · Chat",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Mis tareas",
+      "ok": true,
+      "detail": {
+        "first": "Ver mis tareas Proyectos y tareas · Proyectos",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Tareas pendientes",
+      "ok": true,
+      "detail": {
+        "first": "Ver mis tareas Proyectos y tareas · Proyectos",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Crear nota",
+      "ok": true,
+      "detail": {
+        "first": "Crear nota Bloc de notas rápido · Notas",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Nueva nota",
+      "ok": true,
+      "detail": {
+        "first": "Crear nota Bloc de notas rápido · Notas",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Buscar equipo",
+      "ok": true,
+      "detail": {
+        "first": "Buscar en Inventario Inventario",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Consultar inventario",
+      "ok": true,
+      "detail": {
+        "first": "Consultar inventario Inventario",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Agendar reunión",
+      "ok": true,
+      "detail": {
+        "first": "Programar reunión Fecha, hora e invitaciones · Chat",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "intent: Ver calendario",
+      "ok": true,
+      "detail": {
+        "first": "Ver calendario Calendario",
+        "searchRequests": 0
+      }
+    },
+    {
+      "name": "typing never navigates",
+      "ok": true,
+      "detail": "http://localhost:4185/app/home?view=inicio"
+    },
+    {
+      "name": "command phrase skips the provider fan-out",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "scope intent searches only Inventario for the leftover words",
+      "ok": true,
+      "detail": [
+        "q=cisco&module=runly.inventory&limit=5"
+      ]
+    },
+    {
+      "name": "/ lists the commands",
+      "ok": true,
+      "detail": 36
+    },
+    {
+      "name": "/tar -> Crear tarea",
+      "ok": true
+    },
+    {
+      "name": "/nota with text keeps the text",
+      "ok": true,
+      "detail": "Crear nota «comprar toner» /nota · Crear · Notas"
+    },
+    {
+      "name": "@inv suggests Inventario",
+      "ok": true,
+      "detail": "Buscar en Inventario Filtra la búsqueda por este módulo"
+    },
+    {
+      "name": "Enter pins the Inventario chip",
+      "ok": true
+    },
+    {
+      "name": "chip scopes the search with module=",
+      "ok": true,
+      "detail": [
+        "q=cisco&module=runly.inventory&limit=5"
+      ]
+    },
+    {
+      "name": "Backspace on an empty input removes the chip",
+      "ok": true
+    },
+    {
+      "name": "@Inventario Cisco searches Inventario only",
+      "ok": true,
+      "detail": [
+        "q=cisco&module=runly.inventory&limit=5"
+      ]
+    },
+    {
+      "name": "@ana asks only the people providers",
+      "ok": true,
+      "detail": [
+        "q=ana&limit=5&sources=contacts,users,employees"
+      ]
+    },
+    {
+      "name": "free text offers note / task drafts",
+      "ok": true,
+      "detail": [
+        "Crear nota «revisar contrato de renta con ana» Abre el editor, no guarda nada · Notas",
+        "Crear tarea «revisar contrato de renta con ana» Abre el editor, no guarda nada · Proyectos",
+        "Preguntar a MirAI Abre MirAI con este texto, sin enviarlo · Chat"
+      ]
+    },
+    {
+      "name": "task draft opens the real form with the text",
+      "ok": true,
+      "detail": {
+        "opened": true,
+        "value": "revisar contrato de renta con ana",
+        "url": "/app/m/runly.projects"
+      }
+    },
+    {
+      "name": "closing the draft writes nothing",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "@MirAI opens the panel and sends nothing",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "MirAI draft prefills the composer without sending",
+      "ok": true,
+      "detail": {
+        "prefilled": false,
+        "homeMode": true,
+        "sent": 0
+      }
+    },
+    {
+      "name": "Ctrl+K resolves the same intent",
+      "ok": true,
+      "detail": "Ver mis tareas Proyectos y tareas · Proyectos"
+    },
+    {
+      "name": "zero AI requests during the run",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "320px: chip + results without horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "390px dark: chip + results without horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "768px: chip + results without horizontal overflow",
+      "ok": true
+    },
+    {
+      "name": "1920px dark: chip + results without horizontal overflow",
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "keystrokeToRowMs": {
+    "p50": 16,
+    "p95": 35,
+    "max": 35
+  }
+}

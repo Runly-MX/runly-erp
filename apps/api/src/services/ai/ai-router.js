@@ -60,10 +60,10 @@ export function createAiRouter({ env = process.env, fetchImpl } = {}) {
 
   async function runTask({
     task, model, messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort,
-    timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, validateResponse,
+    timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, validateResponse, signal,
   }) {
     const resolved = resolve({ task, explicitModel: model });
-    const shared = { messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl };
+    const shared = { messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal };
 
     if (resolved.provider !== "ollama") {
       return chatComplete({ ...resolved, ...shared });
@@ -80,6 +80,8 @@ export function createAiRouter({ env = process.env, fetchImpl } = {}) {
       localFailStreak = 0;
       return result;
     } catch (err) {
+      // A cancelled turn is not a local failure: no circuit trip, no Groq fallback.
+      if (signal?.aborted) throw err;
       console.warn(`[ai-router] intento local fallido para "${task}": ${err?.message ?? err}`);
       localFailStreak += 1;
       if (localFailStreak === LOCAL_FAIL_THRESHOLD) {

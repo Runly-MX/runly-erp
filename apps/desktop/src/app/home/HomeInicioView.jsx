@@ -2,7 +2,7 @@
 // composer, real shortcuts as soft icon tiles, recents and favorites.
 // The entrance plays once per page load (first Inicio mount); later visits,
 // counters, server data and typing never replay it.
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { Clock3, History, LayoutGrid, SlidersHorizontal, Star } from "lucide-react";
@@ -16,6 +16,9 @@ import { glassTileStyle } from "../../lib/paletteAccent";
 import { LAYOUT_GLIDE, fadeRise, staggerChildren } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { HomeComposer } from "./HomeComposer";
+
+// The conversation (chat thread, attachments, viewer) loads only when a MirAI chat starts.
+const HomeMiraiConversation = lazy(() => import("./HomeMiraiConversation").then((m) => ({ default: m.HomeMiraiConversation })));
 
 const ROW_LIMIT = 6;
 let entranceDone = false;
@@ -88,7 +91,7 @@ export function HomePrefsMenu({ appCount, onShowApps, onClassic }) {
   );
 }
 
-export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic }) {
+export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent }) {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
   const { favorites } = useAppViewPrefs();
@@ -104,6 +107,17 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
     [favorites, recent, byKey],
   );
   const shortcuts = useMemo(() => buildHomeShortcuts(modules.map((m) => m.key), QUICK_ACTIONS), [modules]);
+
+  // A MirAI conversation takes the Inicio: the greeting and shortcuts cede their place.
+  if (mirai) {
+    return (
+      <div className="px-3 pb-3 pt-3 md:px-6 md:pt-4">
+        <Suspense fallback={<div className="fluid-glass mx-auto h-40 w-full max-w-3xl rounded-[1.75rem]" aria-busy="true" />}>
+          <HomeMiraiConversation conversation={mirai} onClose={onMiraiClose} onSent={onMiraiSent} />
+        </Suspense>
+      </div>
+    );
+  }
 
   return (
     <motion.section
@@ -138,7 +152,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {!isMobile && (
         // layout="position": when the greeting steps aside, the composer glides up instead of jumping.
         <motion.div variants={fadeRise} layout="position" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", !searchMode && "mt-10")}>
-          <HomeComposer variant="hero" onActiveChange={onSearchMode} />
+          <HomeComposer variant="hero" onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} />
         </motion.div>
       )}
 

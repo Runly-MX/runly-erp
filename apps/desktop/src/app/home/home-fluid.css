@@ -73,6 +73,17 @@
     0 18px 48px -18px rgb(0 0 0 / 0.75);
 }
 
+/* MirAI mode: the same surface takes the assistant's tint (hairline + a faint glow),
+   enough to say "this goes to the AI" without turning the screen purple. Static. */
+.fluid-composer-mirai,
+.fluid-composer-mirai:focus-within {
+  box-shadow:
+    inset 0 1px 0 var(--fluid-glass-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--fluid-tint) 45%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--fluid-tint) 12%, transparent),
+    0 18px 44px -18px color-mix(in srgb, var(--fluid-tint) 40%, rgb(15 23 42 / 0.4));
+}
+
 /* The selected item: a lighter, raised lens that travels (layoutId), no outline. */
 .fluid-pill {
   background: var(--fluid-pill);

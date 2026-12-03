@@ -58,6 +58,18 @@ export function createMiraiRoutes({ requirePermission, miraiService, resolveProf
     catch (err) { return threadError(c, err, "No se pudo eliminar la conversacion."); }
   });
 
+  // "Detener": stops the running turn of one of the caller's MirAI conversations.
+  // The model call in flight is aborted and no further tool runs; see cancelTurn.
+  r.post("/chat/mirai/threads/:id/cancel", requirePermission("chat.mirai.use"), async (c) => {
+    try {
+      const conversationId = c.req.param("id");
+      if (!/^[0-9a-f-]{36}$/i.test(conversationId) || !(await assertConversationMember(c.get("authUserId"), conversationId))) {
+        return c.json({ error: "Conversacion no encontrada." }, 404);
+      }
+      return c.json({ data: miraiService.cancelTurn(conversationId) });
+    } catch (err) { return threadError(c, err, "No se pudo detener la respuesta."); }
+  });
+
   // "Leer en voz alta" — deliberately NOT gated by chat.mirai.use (nor any
   // other permission): it's a generic capability now, usable on any message
   // in any conversation, not just MirAI's own replies (see

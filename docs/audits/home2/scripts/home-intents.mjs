@@ -201,9 +201,13 @@ check("/nota with text keeps the text", /Crear nota «comprar toner»/.test(awai
   if (await ask.count()) {
     await ask.first().click();
     await page.waitForTimeout(2500);
+    // H4: on the Home the composer itself switches to MirAI mode keeping the text;
+    // elsewhere (Ctrl+K) the side panel opens prefilled. Either way nothing is sent.
     const prefilled = await page.evaluate(() => [...document.querySelectorAll("textarea")].some((t) => t.value === "cuantos equipos tengo asignados"));
+    const homeMode = (await page.getByRole("button", { name: "Salir del modo MirAI" }).count()) === 1
+      && (await composer(page).inputValue()) === "cuantos equipos tengo asignados";
     const sent = since(t0, MODEL_PATHS).filter((r) => r.method !== "GET");
-    check("MirAI draft prefills the composer without sending", prefilled && sent.length === 0, { prefilled, sent: sent.length });
+    check("MirAI draft prefills the composer without sending", (prefilled || homeMode) && sent.length === 0, { prefilled, homeMode, sent: sent.length });
     await page.screenshot({ path: path.join(OUT, "mirai-draft.png") });
   } else {
     check("MirAI draft prefills the composer without sending", null, "MirAI not available on this instance");

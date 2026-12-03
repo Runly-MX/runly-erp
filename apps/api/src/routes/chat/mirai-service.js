@@ -31,6 +31,8 @@ const HISTORY_TOTAL_MAX_CHARS = 10_000;
 const RATE_MAX = 20;
 const RATE_WINDOW_MS = 60_000;
 const GROQ_TIMEOUT_MS = 25_000;
+// Reply left in the thread when the person stops a turn ("Detener").
+const CANCELLED_TEXT = "Detuviste la respuesta. Puedes volver a preguntar cuando quieras.";
 const TOOL_RESULT_MAX_BYTES = 8_000;
 const BOT_EMAIL_DOMAIN = "bots.runly.local";
 // Spec 4 — per-turn model routing.
@@ -281,6 +283,7 @@ export function createMiraiService({
   const liveBuckets = new Map();    // actorProfileId -> number[]  (Spec 4: `live` sub-limit)
   const channelCooldowns = new Map(); // conversationId -> last @MirAI reply epoch ms (Spec 3)
   const inFlight = new Set();       // conversationId currently being processed
+  const turnAborts = new Map();     // conversationId -> Set<AbortController> of its pending direct turns
   let routerFailStreak = 0;         // Spec 4: classifier circuit breaker
   const channelRunners = buildChannelToolRunners({ prisma, callTranscriptService });
 
@@ -393,9 +396,9 @@ export function createMiraiService({
   // the one piece of behavior that's specific to MirAI: translating a
   // rate-limited Groq response into ChatServiceError when the caller asked
   // to respect the provider's rate limit (answerWithTools's respectRateLimit).
-  async function callGroqRaw({ task, model: m, messages, tools, toolChoice, maxTokens = 1000, timeoutMs = GROQ_TIMEOUT_MS, respectRateLimit = false }) {
+  async function callGroqRaw({ task, model: m, messages, tools, toolChoice, maxTokens = 1000, timeoutMs = GROQ_TIMEOUT_MS, respectRateLimit = false, signal = null }) {
     try {
-      const { message } = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit });
+      const { message } = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal });
       return message;
     } catch (err) {
       if (respectRateLimit && err instanceof AiClientError && err.status === 429) {
@@ -429,7 +432,7 @@ export function createMiraiService({
   // -- Spec 4: turn classifier + web turn -----------------------------
   // Classify the turn in one word (chat | general | live). Never throws — on
   // failure returns { route: "chat" } and trips the circuit breaker.
-  async function classifyTurn({ conversationId, userText }) {
+  async function classifyTurn({ conversationId, userText, signal = null }) {
     if (routerFailStreak >= ROUTER_BREAKER_MAX) return { route: "chat", ms: 0 };
     const started = Date.now();
     try {
@@ -452,12 +455,13 @@ export function createMiraiService({
         { role: "user", content: String(userText).slice(0, 500) },
       ];
       const msg = await callGroqRaw({
-        task: "mirai_classify", messages, maxTokens: ROUTER_MAX_TOKENS, timeoutMs: ROUTER_TIMEOUT_MS,
+        task: "mirai_classify", messages, maxTokens: ROUTER_MAX_TOKENS, timeoutMs: ROUTER_TIMEOUT_MS, signal,
       });
       const word = String(msg?.content ?? "").trim().toLowerCase().split(/[^a-z]+/).filter(Boolean)[0];
       routerFailStreak = 0;
       return { route: ROUTES.includes(word) ? word : "general", ms: Date.now() - started };
     } catch (err) {
+      if (signal?.aborted) return { route: "chat", ms: Date.now() - started, routerError: "cancelled" };
       routerFailStreak += 1;
       return { route: "chat", ms: Date.now() - started, routerError: String(err?.message ?? err).slice(0, 160) };
     }
@@ -483,7 +487,7 @@ export function createMiraiService({
   // Resolve a `live` question. Tavily: search, then one gpt-oss call to phrase
   // the answer in Spanish with the source domain. Compound: a single call to
   // the compound model, which runs its own web tools.
-  async function callWeb({ conversationId, query }) {
+  async function callWeb({ conversationId, query, signal = null }) {
     if (webProvider === "tavily") {
       const data = await tavilySearch(query || "");
       const results = Array.isArray(data?.results) ? data.results.slice(0, 5) : [];
@@ -509,11 +513,11 @@ export function createMiraiService({
       { role: "system", content: liveSystemPrompt() },
       ...(await loadWebHistory(conversationId)),
     ];
-    const m = await callGroqRaw({ task: "mirai_web", model: webModel, messages, maxTokens: 1000, timeoutMs: WEB_TIMEOUT_MS });
+    const m = await callGroqRaw({ task: "mirai_web", model: webModel, messages, maxTokens: 1000, timeoutMs: WEB_TIMEOUT_MS, signal });
     return String(m?.content ?? "").trim();
   }
 
-  async function runTurn({ companyId, conversationId, actorProfileId, actorAuthUserId, triggerMessageId, route = "chat", routerMs = null, routerError = null, userText = "", pageContext = null }) {
+  async function runTurn({ companyId, conversationId, actorProfileId, actorAuthUserId, triggerMessageId, route = "chat", routerMs = null, routerError = null, userText = "", pageContext = null, signal = null }) {
     const startedAt = Date.now();
     const toolLog = [];
     if (routerError) toolLog.push({ routerError });
@@ -536,7 +540,7 @@ export function createMiraiService({
         runError = "live-rate-limited";
       } else {
         try {
-          finalText = (await callWeb({ conversationId, query: userText })) || "Busque pero no encontre un dato confiable ahora mismo.";
+          finalText = (await callWeb({ conversationId, query: userText, signal })) || "Busque pero no encontre un dato confiable ahora mismo.";
         } catch (err) {
           const detail = String(err?.message ?? err);
           // The Groq compound (web-search) model is gated by plan/account and
@@ -561,9 +565,9 @@ export function createMiraiService({
         ...history,
       ];
       const out = await runMiraiToolLoop({
-        callModel: (messages, tools) => callGroqRaw({ task: "mirai_chat", messages, tools, toolChoice: "auto", maxTokens: 1000, timeoutMs: GROQ_TIMEOUT_MS, respectRateLimit: true }),
+        callModel: (messages, tools) => callGroqRaw({ task: "mirai_chat", messages, tools, toolChoice: "auto", maxTokens: 1000, timeoutMs: GROQ_TIMEOUT_MS, respectRateLimit: true, signal }),
         getTools: () => getTools(ctx), runTool,
-        messages: llmMessages, ctx, toolLog, clampToolResult,
+        messages: llmMessages, ctx, toolLog, clampToolResult, signal,
         maxIterations: MAX_TOOL_ITERATIONS,
         tooManyStepsText: "No pude terminar de revisarlo (demasiados pasos). Intenta con algo mas concreto.",
         emptyText: "No pude responder ahora mismo, intentalo de nuevo en un momento.",
@@ -577,6 +581,15 @@ export function createMiraiService({
       toolLog.push({ error: String(err?.message ?? err).slice(0, 200) });
     }
     } // end route !== "live"
+
+    // "Detener": whatever was in progress is dropped; the thread gets a short note
+    // instead of a partial answer, and a proposal prepared mid-turn is not attached.
+    if (signal?.aborted) {
+      finalText = CANCELLED_TEXT;
+      runError = "cancelled";
+      proposalId = null;
+      recordLinks = [];
+    }
 
     let replyInsertError = null;
     try {
@@ -630,6 +643,10 @@ export function createMiraiService({
     emitTyping(conversationId, true);
     const keepAlive = setInterval(() => { emitTyping(conversationId, true); }, 3_000);
     let joined = false;
+    // Every pending turn of the conversation is cancellable (cancelTurn aborts them all).
+    const abort = new AbortController();
+    if (!turnAborts.has(conversationId)) turnAborts.set(conversationId, new Set());
+    turnAborts.get(conversationId).add(abort);
     try {
       // Spec 4: classify the turn (cheap Groq call) using the just-sent message.
       // Any failure falls back to route "chat" (Spec 1 behavior).
@@ -646,7 +663,7 @@ export function createMiraiService({
         pageContext = parseMiraiPageContext(trigger?.metadata?.miraiPageContext);
         if (userText) threads.autoTitle({ conversationId, text: userText }).catch(() => {});
         if (userText) {
-          const c = await classifyTurn({ conversationId, userText });
+          const c = await classifyTurn({ conversationId, userText, signal: abort.signal });
           route = c.route;
           routerMs = c.ms;
           routerError = c.routerError ?? null;
@@ -657,13 +674,16 @@ export function createMiraiService({
 
       // Serialize per conversation so replies stay in order.
       const waitStart = Date.now();
-      while (inFlight.has(conversationId) && Date.now() - waitStart < 30_000) {
+      while (inFlight.has(conversationId) && !abort.signal.aborted && Date.now() - waitStart < 30_000) {
         await new Promise((r) => setTimeout(r, 150));
       }
       inFlight.add(conversationId);
       joined = true;
-      await runTurn({ companyId, conversationId, actorProfileId, actorAuthUserId, triggerMessageId, route, routerMs, routerError, userText, pageContext });
+      await runTurn({ companyId, conversationId, actorProfileId, actorAuthUserId, triggerMessageId, route, routerMs, routerError, userText, pageContext, signal: abort.signal });
     } finally {
+      const pending = turnAborts.get(conversationId);
+      pending?.delete(abort);
+      if (pending?.size === 0) turnAborts.delete(conversationId);
       clearInterval(keepAlive);
       if (joined) inFlight.delete(conversationId);
       await emitTyping(conversationId, false);
@@ -951,8 +971,18 @@ export function createMiraiService({
     throw new ChatServiceError('La consulta requiere demasiados pasos. Haz una pregunta más concreta.', 400);
   }
 
+  // Stops the running direct turn of a MirAI conversation. The route checks that
+  // the caller is a member of that conversation before calling this.
+  function cancelTurn(conversationId) {
+    const pending = turnAborts.get(conversationId);
+    if (!pending?.size) return { cancelled: false };
+    for (const abort of pending) abort.abort();
+    return { cancelled: true };
+  }
+
   return {
     answerWithTools,
+    cancelTurn,
     publicLookup,
     isConfigured,
     isWebEnabled: () => webEnabled,

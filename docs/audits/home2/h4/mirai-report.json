@@ -1,0 +1,141 @@
+{
+  "checks": [
+    {
+      "name": "button enters MirAI mode (chip, placeholder)",
+      "ok": true
+    },
+    {
+      "name": "leaving the mode keeps the text",
+      "ok": true
+    },
+    {
+      "name": "leading @MirAI becomes a removable chip",
+      "ok": true
+    },
+    {
+      "name": "the word MirAI mid-text does not switch modes",
+      "ok": true
+    },
+    {
+      "name": "choosing MirAI in the results enters the mode",
+      "ok": true
+    },
+    {
+      "name": "activation sent no model request and created no thread",
+      "ok": true,
+      "detail": {
+        "model": 0,
+        "threads": 0
+      }
+    },
+    {
+      "name": "greeting cedes to the integrated conversation",
+      "ok": true
+    },
+    {
+      "name": "one thread created and one message sent on explicit send",
+      "ok": true
+    },
+    {
+      "name": "the answer arrives in the Home conversation",
+      "ok": true,
+      "detail": {
+        "bubbles": 3
+      }
+    },
+    {
+      "name": "Detener reaches the backend and stops the turn",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "body": {
+          "cancelled": true
+        }
+      }
+    },
+    {
+      "name": "the thread shows the stop note, not a partial answer",
+      "ok": true
+    },
+    {
+      "name": "back to the normal Home",
+      "ok": true
+    },
+    {
+      "name": "phone light: dock composer in MirAI mode, nothing sent",
+      "ok": true
+    },
+    {
+      "name": "phone dark: dock composer in MirAI mode, nothing sent",
+      "ok": true
+    },
+    {
+      "name": "phone: the thinking state shows right after sending",
+      "ok": true
+    },
+    {
+      "name": "phone conversation fits (dock composer hidden, no overflow)",
+      "ok": true
+    },
+    {
+      "name": "without MirAI: no MirAI button",
+      "ok": true
+    },
+    {
+      "name": "without MirAI: @MirAI stays plain text",
+      "ok": true
+    },
+    {
+      "name": "without MirAI: search still works, no model calls",
+      "ok": true
+    },
+    {
+      "name": "audit rows: one answered turn and one cancelled turn",
+      "ok": true,
+      "detail": [
+        {
+          "route": "general",
+          "router_ms": 450,
+          "latency_ms": 1595,
+          "iterations": 1,
+          "error": null
+        },
+        {
+          "route": "general",
+          "router_ms": 453,
+          "latency_ms": 2170,
+          "iterations": 0,
+          "error": "cancelled"
+        }
+      ]
+    }
+  ],
+  "passed": 20,
+  "total": 20,
+  "timings": {
+    "conversationShownMs": 1827,
+    "thinkingShownMs": 1833,
+    "messagePostedMs": 3364,
+    "firstReplyMs": 5410,
+    "cancelAckMs": 762,
+    "cancelSettledMs": 1582,
+    "secondQuestionToStopMs": 3046
+  },
+  "runs": [
+    {
+      "route": "general",
+      "router_ms": 450,
+      "latency_ms": 1595,
+      "iterations": 1,
+      "error": null
+    },
+    {
+      "route": "general",
+      "router_ms": 453,
+      "latency_ms": 2170,
+      "iterations": 0,
+      "error": "cancelled"
+    }
+  ],
+  "errors": []
+}

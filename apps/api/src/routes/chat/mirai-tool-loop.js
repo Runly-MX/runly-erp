@@ -6,11 +6,13 @@
 // every round so `use_module` can widen the toolset mid-turn.
 export async function runMiraiToolLoop({
   callModel, getTools, runTool, messages, ctx, toolLog, clampToolResult,
-  maxIterations, tooManyStepsText, emptyText,
+  maxIterations, tooManyStepsText, emptyText, signal = null,
 }) {
   for (let iter = 0; iter < maxIterations; iter += 1) {
     const iterations = iter + 1;
     if (iter === maxIterations - 1) return { text: tooManyStepsText, iterations };
+    // Cancelled between rounds: no further model call and no further tool runs.
+    if (signal?.aborted) return { text: "", iterations, cancelled: true };
     const msg = await callModel(messages, getTools());
     const toolCalls = msg?.tool_calls ?? [];
     if (!toolCalls.length) {
@@ -21,6 +23,7 @@ export async function runMiraiToolLoop({
     }
     messages.push({ role: "assistant", content: msg.content ?? "", tool_calls: toolCalls });
     for (const call of toolCalls) {
+      if (signal?.aborted) return { text: "", iterations, cancelled: true };
       const name = call.function?.name;
       let args = {};
       try { args = JSON.parse(call.function?.arguments || "{}"); } catch { args = {}; }

@@ -11,6 +11,8 @@ import { useRuntimeModules } from "../useRuntimeModules";
 import { useModuleLauncher } from "../../hooks/useModuleLauncher";
 import { useAppViewPrefs } from "../../hooks/useAppViewPrefs";
 import { useMiraiStatus } from "../../modules/runly.chat/hooks/useMirAI";
+import { useMiraiThreads } from "../../modules/runly.chat/hooks/useMiraiThreads";
+import { toast } from "sonner";
 import { filterModulesByQuery } from "../../lib/recentModules";
 import { resolveHomeView } from "../../lib/homeViews";
 import { viewSlide } from "../../lib/motion";
@@ -95,7 +97,7 @@ function AppsView({ modules, loading, launcher }) {
 // and melts into a soft edge (.fluid-edge), with two floating capsules on top
 // (composer, view switcher). Only the capsules take touches. Being sticky and last
 // in the flow, it also leaves the end-of-scroll room the content needs.
-function MobileDock({ view, onChangeView, onSearchMode }) {
+function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing }) {
   const ref = useRef(null);
   const { setBottomReserve, setFloatingSuspended, setMiraiInScreen } = useShellLayoutStore.getState();
   const { data: mirai } = useMiraiStatus();
@@ -119,11 +121,20 @@ function MobileDock({ view, onChangeView, onSearchMode }) {
     return () => setMiraiInScreen(false);
   }, [miraiInDock, setMiraiInScreen]);
   useEffect(() => () => setFloatingSuspended(false), [setFloatingSuspended]);
+  // The conversation's own composer sits at the bottom: floating launchers step aside meanwhile.
+  useEffect(() => {
+    if (!conversing) return undefined;
+    setFloatingSuspended(true);
+    return () => setFloatingSuspended(false);
+  }, [conversing, setFloatingSuspended]);
 
   return (
     <div ref={ref} className="safe-bottom pointer-events-none sticky bottom-0 z-30 flex flex-col items-center gap-2.5 px-3 pt-2">
       <div aria-hidden className="fluid-edge" />
-      {view === "inicio" && <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} className="pointer-events-auto relative w-full max-w-[34rem]" />}
+      {/* During a MirAI conversation the thread has its own composer; the dock keeps only the views. */}
+      {view === "inicio" && !conversing && (
+        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} className="pointer-events-auto relative w-full max-w-[34rem]" />
+      )}
       <HomeViewTabs view={view} onChange={onChangeView} bar className="pointer-events-auto mb-1.5" />
     </div>
   );
@@ -139,6 +150,18 @@ export function WorkspaceHome() {
   const modulesByKey = useMemo(() => new Map(availableModules.map((m) => [m.key, m])), [availableModules]);
   const [searchMode, setSearchMode] = useState(false);
   const [direction, setDirection] = useState(1);
+  // MirAI in the Home (H4): { id, text } of the conversation on screen. Sending creates
+  // one of the person's MirAI threads (no model call); the text is sent by the thread itself.
+  const [mirai, setMirai] = useState(null);
+  const miraiThreads = useMiraiThreads({ enabled: false });
+  async function startMirai(text) {
+    try {
+      const thread = await miraiThreads.create.mutateAsync();
+      if (thread?.id) setMirai({ id: thread.id, text });
+    } catch {
+      toast.error("No se pudo abrir la conversación con MirAI.");
+    }
+  }
   const rootRef = useRef(null);
   const scrollByView = useRef({});
   // The first view on screen does not slide in (only later switches do); Inicio plays its own entrance.
@@ -171,7 +194,7 @@ export function WorkspaceHome() {
           // A floating control: it stays at the top while the content scrolls under its glass.
           <div className="pointer-events-none sticky top-0 z-30 flex justify-center px-4 pt-4">
             <HomeViewTabs view={view} onChange={changeView} className="pointer-events-auto" />
-            {view === "inicio" && (
+            {view === "inicio" && !mirai && (
               <div className="pointer-events-auto absolute right-6 top-4">
                 <HomePrefsMenu appCount={availableModules.length} onShowApps={() => changeView("apps")} onClassic={() => setHomeLayout("classic")} />
               </div>
@@ -191,6 +214,10 @@ export function WorkspaceHome() {
                   onSearchMode={setSearchMode}
                   onShowApps={() => changeView("apps")}
                   onClassic={() => setHomeLayout("classic")}
+                  onMiraiSend={startMirai}
+                  mirai={mirai}
+                  onMiraiClose={() => setMirai(null)}
+                  onMiraiSent={() => setMirai((m) => (m ? { ...m, text: null } : m))}
                 />
               )}
               {view === "space" && <SpaceView modulesByKey={modulesByKey} />}
@@ -198,7 +225,7 @@ export function WorkspaceHome() {
             </motion.div>
           </AnimatePresence>
         </div>
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} />}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} />}
       </div>
     </MotionConfig>
   );

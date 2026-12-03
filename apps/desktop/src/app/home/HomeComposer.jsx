@@ -2,16 +2,18 @@
 // (useCommandEngine) and, while mounted, Ctrl+K / Cmd+K, the top bar search and
 // "/" focus it instead of opening the palette over it.
 // variant "hero": desktop, results open below. variant "dock": phones, results open above.
+// MirAI mode (H4): entered with the MirAI button, by choosing MirAI in the results,
+// or by starting the text with "@MirAI ". It runs no search and calls nothing until
+// the person sends; leaving it keeps the text. onMiraiSend(text) starts the chat.
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
-import { Info, Loader2, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
+import { ArrowUp, Info, Loader2, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
 import { ErrorState, ModuleNavIcon, cn } from "@runly/ui";
 import { useCommandStore } from "../../stores/command";
 import { useCommandEngine } from "../../lib/useCommandEngine";
 import { isTypingTarget } from "../../lib/homeViews";
 import { glassTileStyle, itemAccent } from "../../lib/paletteAccent";
-import { openMiraiSidebar } from "../../modules/runly.chat/lib/miraiPageContext";
 import { SPRING_SNAP, panelPop } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { ScopeChip } from "../../components/ScopeChip";
@@ -73,7 +75,10 @@ function ResultRow({ item, id, selected, onRun, onHover, highlightId, delay }) {
 
 // onActiveChange(true) while the box has text: the Home steps its greeting aside for the results.
 // onOpenChange(open): the results panel opened or closed (the phone dock suspends floating launchers).
-export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange }) {
+// Only a leading, explicit "@MirAI " switches modes; the word elsewhere is plain text.
+const MIRAI_PREFIX = /^@mirai\s+/i;
+
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
@@ -81,14 +86,37 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const engine = useCommandEngine({ query, active: open });
+  const [miraiMode, setMiraiMode] = useState(false);
+  const engine = useCommandEngine({ query, active: open && !miraiMode });
   const { modeMeta, trimmedQuery, searching, searchingContent, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
 
   // An empty query shows the prefix hints and the palette recents, not the whole catalog.
   const sections = !trimmedQuery && !modeMeta && !scopeModule ? engine.sections.filter((s) => s.id === "recent") : engine.sections;
   const flat = sections.flatMap((s) => s.items);
-  const hasPanel = open;
+  const canMirai = engine.miraiAvailable && Boolean(onMiraiSend);
+  const mirai = miraiMode && canMirai;
+  const hasPanel = open && !mirai;
+
+  function enterMirai(text) {
+    setMiraiMode(true);
+    setQuery(text);
+    clearScope();
+    inputRef.current?.focus();
+  }
+  function leaveMirai() {
+    setMiraiMode(false);
+    inputRef.current?.focus();
+  }
+  function sendMirai() {
+    const text = query.trim();
+    if (!text) return;
+    onMiraiSend(text);
+    setQuery("");
+    setMiraiMode(false);
+    setOpen(false);
+    inputRef.current?.blur();
+  }
 
   const focusComposer = useRef(() => {});
   focusComposer.current = () => {
@@ -132,6 +160,11 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   }, [selectedIndex]);
 
   function runItem(item) {
+    // Choosing MirAI in the results switches the composer to MirAI mode instead of opening the side panel.
+    if (item.action?.type === "mirai" && canMirai) {
+      enterMirai(item.text ?? "");
+      return;
+    }
     if (engine.runItem(item, { navigate, setQuery }) === "keep") return;
     setQuery("");
     clearScope();
@@ -145,6 +178,16 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   }
 
   function onKeyDown(e) {
+    if (mirai) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMirai();
+      } else if (e.key === "Escape" || (e.key === "Backspace" && !query)) {
+        e.preventDefault();
+        leaveMirai();
+      }
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setOpen(true);
@@ -267,42 +310,59 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
         className={cn(
           // Organic floating surface: glass, no drawn border; focus lifts it (see .fluid-composer).
           "fluid-glass fluid-composer group/composer relative",
+          mirai && "fluid-composer-mirai",
           dock ? "rounded-full" : "rounded-[1.75rem]",
         )}
       >
         <div className={cn("flex items-center gap-3", dock ? "pl-4 pr-1.5" : "pl-5 pr-2.5")}>
-          <span className="relative flex h-5 w-5 shrink-0 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors duration-150 group-focus-within/composer:text-(--brand-primary)" aria-hidden>
-            <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching ? "scale-75 opacity-0" : "opacity-100")} />
-            <Loader2 size={dock ? 17 : 19} className={cn("absolute animate-spin transition-opacity duration-150", searching ? "opacity-100" : "opacity-0")} />
+          <span className={cn("relative flex h-5 w-5 shrink-0 items-center justify-center transition-colors duration-150", mirai && dock && "hidden", mirai ? "text-(--fluid-tint)" : "text-[hsl(var(--muted-foreground))] group-focus-within/composer:text-(--brand-primary)")} aria-hidden>
+            <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching || mirai ? "scale-75 opacity-0" : "opacity-100")} />
+            <Sparkles size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", mirai ? "opacity-100" : "scale-75 opacity-0")} />
+            <Loader2 size={dock ? 17 : 19} className={cn("absolute animate-spin transition-opacity duration-150", searching && !mirai ? "opacity-100" : "opacity-0")} />
           </span>
-          <ScopeChip module={scopeModule} onRemove={() => { clearScope(); inputRef.current?.focus(); }} />
+          {mirai ? (
+            <span className="fluid-pill flex h-7 shrink-0 items-center gap-1 rounded-full pl-2.5 pr-1 text-xs font-semibold text-(--fluid-tint)">
+              MirAI
+              <button type="button" aria-label="Salir del modo MirAI" onClick={leaveMirai} className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-[hsl(var(--foreground)/0.08)]">
+                <X size={12} aria-hidden />
+              </button>
+            </span>
+          ) : (
+            <ScopeChip module={scopeModule} onRemove={() => { clearScope(); inputRef.current?.focus(); }} />
+          )}
           <input
             ref={inputRef}
             role="combobox"
             aria-expanded={hasPanel}
+            aria-description={mirai ? "Modo MirAI: Enter envía la pregunta al asistente" : undefined}
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={activeId}
             aria-label="Buscar o ir a cualquier parte de Runly"
             type="text"
             inputMode="search"
-            enterKeyHint="go"
+            enterKeyHint={mirai ? "send" : "go"}
             autoComplete="off"
             spellCheck={false}
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
+              const value = e.target.value;
+              if (!mirai && canMirai && MIRAI_PREFIX.test(value)) {
+                enterMirai(value.replace(MIRAI_PREFIX, ""));
+                return;
+              }
+              setQuery(value);
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
-            placeholder={dock ? "Busca o ve a cualquier parte..." : "Busca, escribe o realiza una acción..."}
+            placeholder={mirai ? "Pregunta a MirAI..." : dock ? "Busca o ve a cualquier parte..." : "Busca, escribe o realiza una acción..."}
             className={cn(
               "min-w-0 flex-1 bg-transparent text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]",
               dock ? "h-12 text-base" : "h-[3.75rem] text-[17px]",
             )}
           />
-          {query && (
+          {query && !(mirai && dock) && (
             <button
               type="button"
               aria-label="Limpiar"
@@ -315,15 +375,26 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
               <X size={16} />
             </button>
           )}
-          {!dock && !query && (
+          {!dock && !query && !mirai && (
             <kbd className="hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] transition-opacity duration-150 group-focus-within/composer:opacity-0 lg:inline">Ctrl K</kbd>
           )}
-          {engine.miraiAvailable && (
+          {mirai ? (
+            <button
+              type="button"
+              aria-label="Enviar a MirAI"
+              title="Enviar a MirAI"
+              disabled={!query.trim()}
+              onClick={sendMirai}
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-(--fluid-tint) text-white transition-[opacity,transform] duration-150 active:scale-[0.94] disabled:cursor-default disabled:opacity-35"
+            >
+              <ArrowUp size={18} aria-hidden />
+            </button>
+          ) : canMirai && (
             <button
               type="button"
               aria-label="Preguntar a MirAI"
               title="Preguntar a MirAI"
-              onClick={() => openMiraiSidebar()}
+              onClick={() => enterMirai(query)}
               className={cn(
                 "flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-(--brand-primary) transition-[background-color,transform] duration-150 hover:bg-(--brand-primary)/10 active:scale-[0.96]",
                 dock ? "h-10 w-10" : "h-10 px-3.5 text-sm font-medium",
