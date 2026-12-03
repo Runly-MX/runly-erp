@@ -224,12 +224,14 @@ export function buildCommandItems({
     rawSections.push({
       id: "active",
       title: `Acciones — ${activeModule.name}`,
-      items: activeModule.navigation.flatMap((nav) =>
-        expandNav(activeModule, nav, {
-          showModule: false,
-          blocked: isBlocked(activeModule.key),
-        }),
-      ),
+      items: activeModule.navigation
+        .flatMap((nav) =>
+          expandNav(activeModule, nav, {
+            showModule: false,
+            blocked: isBlocked(activeModule.key),
+          }),
+        )
+        .filter((item, i, all) => all.findIndex((other) => other.key === item.key) === i),
     });
   }
 
@@ -239,13 +241,16 @@ export function buildCommandItems({
     items: availableModules.map((m) => moduleItem(m, isBlocked)),
   });
 
+  // A manifest can list the same path twice (a nav entry and its child): one row each.
+  const seenTools = new Set();
   const toolItems = availableModules
     .filter((m) => m.key !== activeModule?.key)
     .flatMap((m) =>
       (m.navigation ?? []).flatMap((nav) =>
         expandNav(m, nav, { showModule: true, blocked: isBlocked(m.key) }),
       ),
-    );
+    )
+    .filter((item) => !seenTools.has(item.key) && seenTools.add(item.key));
   rawSections.push({ id: "tools", title: "Herramientas", items: toolItems });
 
   // Module-contributed quick actions (lib/quickActionRegistry.js), only for

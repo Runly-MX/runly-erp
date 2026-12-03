@@ -3,6 +3,7 @@
 // "/" focus it instead of opening the palette over it.
 // variant "hero": desktop, results open below. variant "dock": phones, results open above.
 import { useEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { Info, Loader2, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
 import { ErrorState, ModuleNavIcon, cn } from "@runly/ui";
@@ -11,6 +12,7 @@ import { useCommandEngine } from "../../lib/useCommandEngine";
 import { isTypingTarget } from "../../lib/homeViews";
 import { glassTileStyle, itemAccent } from "../../lib/paletteAccent";
 import { openMiraiSidebar } from "../../modules/runly.chat/lib/miraiPageContext";
+import { SPRING_SNAP, panelPop } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 
 const PREFIXES = [
@@ -21,7 +23,9 @@ const PREFIXES = [
   { prefix: "?", label: "Ayuda" },
 ];
 
-function ResultRow({ item, id, selected, onRun, onHover }) {
+// Rows animate only when they mount: a row that survives the next keystroke keeps
+// its key and never replays. `delay` staggers the first batch after opening.
+function ResultRow({ item, id, selected, onRun, onHover, highlightId, delay }) {
   return (
     <div
       id={id}
@@ -30,13 +34,18 @@ function ResultRow({ item, id, selected, onRun, onHover }) {
       aria-disabled={item.blocked || undefined}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onRun(item)}
-      onMouseEnter={onHover}
+      onMouseMove={selected ? undefined : onHover}
+      style={delay ? { animationDelay: `${delay}ms` } : undefined}
       className={cn(
-        "flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-left",
+        "relative isolate flex min-h-11 items-center gap-3 rounded-md px-2.5 py-2 text-left",
+        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150",
         item.blocked ? "cursor-not-allowed opacity-40" : "cursor-pointer",
-        selected && !item.blocked ? "bg-(--brand-primary)/12" : !item.blocked && "hover:bg-[hsl(var(--foreground)/0.04)]",
       )}
     >
+      {/* One highlight per list that glides to the selected row (keyboard and pointer). */}
+      {selected && !item.blocked && (
+        <motion.span layoutId={highlightId} transition={SPRING_SNAP} aria-hidden className="absolute inset-0 -z-10 rounded-md bg-(--brand-primary)/12" />
+      )}
       {item.kind === "module" && !item.blocked ? (
         <ModuleIcon module={item.module} size="sm" />
       ) : (
@@ -62,7 +71,8 @@ function ResultRow({ item, id, selected, onRun, onHover }) {
 }
 
 // onActiveChange(true) while the box has text: the Home steps its greeting aside for the results.
-export function HomeComposer({ variant = "hero", className, onActiveChange }) {
+// onOpenChange(open): the results panel opened or closed (the phone dock suspends floating launchers).
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
@@ -107,6 +117,14 @@ export function HomeComposer({ variant = "hero", className, onActiveChange }) {
 
   const hasText = query.trim().length > 0;
   useEffect(() => onActiveChange?.(hasText), [hasText, onActiveChange]);
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
+
+  // Rows rendered right after the panel opens enter in a short cascade; later rows just fade in.
+  const openedAt = useRef(0);
+  useEffect(() => {
+    if (open) openedAt.current = performance.now();
+  }, [open]);
+  const cascade = performance.now() - openedAt.current < 260;
 
   useEffect(() => {
     rootRef.current?.querySelector(`[data-idx="${selectedIndex}"]`)?.scrollIntoView({ block: "nearest" });
@@ -149,12 +167,16 @@ export function HomeComposer({ variant = "hero", className, onActiveChange }) {
   const activeId = hasPanel && flat[selectedIndex] ? `${listId}-o${selectedIndex}` : undefined;
   let running = -1;
 
-  const panel = hasPanel && (
-    <div
+  const panel = (
+    <AnimatePresence>
+    {hasPanel && (
+    <motion.div
+      key="panel"
+      {...panelPop(dock)}
+      style={{ transformOrigin: dock ? "bottom center" : "top center" }}
       onMouseDown={(e) => e.preventDefault()}
       className={cn(
         "absolute inset-x-0 z-40 flex flex-col overflow-hidden rounded-lg",
-        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150",
         // Phones: opaque, it sits over the page content. Desktop: glass over the plain Home background.
         dock
           ? "bottom-full mb-2 max-h-[calc(var(--shell-viewport-height,100dvh)-13rem)] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[0_-12px_32px_-16px_rgb(0_0_0/0.35)]"
@@ -184,7 +206,15 @@ export function HomeComposer({ variant = "hero", className, onActiveChange }) {
               const idx = running;
               return (
                 <div key={item.key} data-idx={idx}>
-                  <ResultRow item={item} id={`${listId}-o${idx}`} selected={idx === selectedIndex} onRun={runItem} onHover={() => setSelectedIndex(idx)} />
+                  <ResultRow
+                    item={item}
+                    id={`${listId}-o${idx}`}
+                    selected={idx === selectedIndex}
+                    onRun={runItem}
+                    onHover={() => setSelectedIndex(idx)}
+                    highlightId={`${listId}-hl`}
+                    delay={cascade ? Math.min(idx, 8) * 18 : 0}
+                  />
                 </div>
               );
             })}
@@ -215,7 +245,9 @@ export function HomeComposer({ variant = "hero", className, onActiveChange }) {
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
+    )}
+    </AnimatePresence>
   );
 
   return (
@@ -229,15 +261,19 @@ export function HomeComposer({ variant = "hero", className, onActiveChange }) {
       {dock && panel}
       <div
         className={cn(
-          "group/composer relative border bg-[hsl(var(--card))] transition-[border-color,box-shadow] duration-150",
-          "border-[hsl(var(--border))] focus-within:border-(--brand-primary)/50",
+          "group/composer relative border bg-[hsl(var(--card))] transition-[border-color,box-shadow,background-color] duration-200 ease-out",
+          "border-[hsl(var(--border))] hover:border-[hsl(var(--foreground)/0.18)] focus-within:border-(--brand-primary)/50 focus-within:hover:border-(--brand-primary)/50",
+          hasText && "border-(--brand-primary)/40",
           dock
             ? "rounded-lg shadow-[0_8px_24px_-12px_rgb(0_0_0/0.25)]"
             : "rounded-lg shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-18px_rgb(0_0_0/0.22)] focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--brand-primary)_14%,transparent),0_12px_32px_-18px_rgb(0_0_0/0.22)]",
         )}
       >
         <div className={cn("flex items-center gap-3", dock ? "px-3" : "px-4 pt-1")}>
-          <Search size={dock ? 18 : 20} className="shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden />
+          <span className="relative flex h-5 w-5 shrink-0 items-center justify-center text-[hsl(var(--muted-foreground))] transition-colors duration-150 group-focus-within/composer:text-(--brand-primary)" aria-hidden>
+            <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching ? "scale-75 opacity-0" : "opacity-100")} />
+            <Loader2 size={dock ? 17 : 19} className={cn("absolute animate-spin transition-opacity duration-150", searching ? "opacity-100" : "opacity-0")} />
+          </span>
           <input
             ref={inputRef}
             role="combobox"

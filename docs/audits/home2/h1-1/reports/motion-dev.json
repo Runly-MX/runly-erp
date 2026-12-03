@@ -1,0 +1,188 @@
+{
+  "flash": [
+    {
+      "name": "inicio",
+      "url": "/app/home?view=inicio",
+      "expect": "hidden-lg",
+      "frames": 468,
+      "shownFrames": 0,
+      "firstShownAt": null,
+      "ok": true
+    },
+    {
+      "name": "inicio-reload",
+      "url": "/app/home?view=inicio",
+      "expect": "hidden-lg",
+      "frames": 946,
+      "shownFrames": 0,
+      "ok": true
+    },
+    {
+      "name": "space",
+      "url": "/app/home?view=space",
+      "expect": "shown",
+      "frames": 466,
+      "shownFrames": 245,
+      "firstShownAt": 4061,
+      "ok": true
+    },
+    {
+      "name": "space-reload",
+      "url": "/app/home?view=space",
+      "expect": "shown",
+      "frames": 948,
+      "shownFrames": 522,
+      "ok": true
+    },
+    {
+      "name": "apps",
+      "url": "/app/home?view=apps",
+      "expect": "shown",
+      "frames": 466,
+      "shownFrames": 246,
+      "firstShownAt": 4068,
+      "ok": true
+    },
+    {
+      "name": "apps-reload",
+      "url": "/app/home?view=apps",
+      "expect": "shown",
+      "frames": 950,
+      "shownFrames": 528,
+      "ok": true
+    },
+    {
+      "name": "module",
+      "url": "/app/m/runly.notes",
+      "expect": "shown",
+      "frames": 532,
+      "shownFrames": 312,
+      "firstShownAt": 4030,
+      "ok": true
+    },
+    {
+      "name": "module-reload",
+      "url": "/app/m/runly.notes",
+      "expect": "shown",
+      "frames": 1084,
+      "shownFrames": 644,
+      "ok": true
+    },
+    {
+      "name": "inicio-remembered",
+      "view": "inicio",
+      "frames": 473,
+      "shownFrames": 0,
+      "ok": true
+    },
+    {
+      "name": "module-to-inicio",
+      "frames": 155,
+      "shownFrames": 17,
+      "lastShownAt": 268,
+      "ok": true
+    }
+  ],
+  "tabs": {
+    "sequence": [
+      {
+        "tab": "Mi espacio",
+        "ms": 945
+      },
+      {
+        "tab": "Aplicaciones",
+        "ms": 952
+      },
+      {
+        "tab": "Inicio",
+        "ms": 994
+      },
+      {
+        "tab": "Aplicaciones",
+        "ms": 113
+      },
+      {
+        "tab": "Mi espacio",
+        "ms": 163
+      },
+      {
+        "tab": "Inicio",
+        "ms": 112
+      },
+      {
+        "tab": "Aplicaciones",
+        "ms": 950
+      }
+    ],
+    "finalView": "apps",
+    "ok": true,
+    "sectionsMounted": 1
+  },
+  "typing": {
+    "typedMs": 839,
+    "value": "inventario cisco",
+    "longTasks": [
+      61
+    ],
+    "ok": true
+  },
+  "mobile320": {
+    "rest": {
+      "bubbleVisible": true,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": false
+    },
+    "focused": {
+      "bubbleVisible": false,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": false
+    },
+    "closed": {
+      "bubbleVisible": true,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": false
+    },
+    "space": {
+      "bubbleVisible": true,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": true
+    }
+  },
+  "mobile390": {
+    "rest": {
+      "bubbleVisible": true,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": false
+    },
+    "focused": {
+      "bubbleVisible": false,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": false
+    },
+    "closed": {
+      "bubbleVisible": true,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": false
+    },
+    "space": {
+      "bubbleVisible": true,
+      "bubbleOverDock": false,
+      "bubbleOverPanel": false,
+      "miraiTabShown": true
+    }
+  },
+  "reduced": {
+    "greetingTransforms": [
+      "none"
+    ],
+    "ok": true
+  },
+  "errors": []
+}

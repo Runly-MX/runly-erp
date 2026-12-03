@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildHomeShortcuts, getGreeting, isTypingTarget, resolveHomeView } from "../homeViews.js";
+import { buildHomeShortcuts, getGreeting, isHomeComposerRoute, isTypingTarget, resolveHomeView } from "../homeViews.js";
 
 test("resolveHomeView: URL first, then the saved view, then inicio", () => {
   assert.equal(resolveHomeView("apps", "space"), "apps");
@@ -30,4 +30,16 @@ test("buildHomeShortcuts only offers modules the person has, using the real quic
   assert.equal(withNotes[0].run, run);
   // Chat installed but its quick action not registered: the link stays, the action is skipped.
   assert.deepEqual(buildHomeShortcuts(["runly.chat"], []).map((s) => s.id), ["messages", "work"]);
+});
+
+test("isHomeComposerRoute: the top bar search hides only on the new Home's Inicio", () => {
+  const base = { pathname: "/app/home", search: "", homeLayout: "workspace", homeView: "inicio" };
+  assert.equal(isHomeComposerRoute(base), true);
+  assert.equal(isHomeComposerRoute({ ...base, search: "?view=apps" }), false);
+  assert.equal(isHomeComposerRoute({ ...base, homeView: "space" }), false);
+  assert.equal(isHomeComposerRoute({ ...base, homeLayout: "classic" }), false);
+  assert.equal(isHomeComposerRoute({ ...base, pathname: "/app/m/runly.notes" }), false);
+  // Preference still loading: the Home renders nothing yet and defaults to the new one.
+  assert.equal(isHomeComposerRoute({ ...base, homeLayout: "classic", homeView: "space", prefsLoading: true }), true);
+  assert.equal(isHomeComposerRoute({ ...base, search: "?view=space", prefsLoading: true }), false);
 });

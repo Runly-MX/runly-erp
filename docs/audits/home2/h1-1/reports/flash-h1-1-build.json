@@ -1,0 +1,87 @@
+{
+  "flash": [
+    {
+      "name": "inicio",
+      "url": "/app/home?view=inicio",
+      "expect": "hidden-lg",
+      "frames": 447,
+      "shownFrames": 0,
+      "firstShownAt": null,
+      "ok": true
+    },
+    {
+      "name": "inicio-reload",
+      "url": "/app/home?view=inicio",
+      "expect": "hidden-lg",
+      "frames": 896,
+      "shownFrames": 0,
+      "ok": true
+    },
+    {
+      "name": "space",
+      "url": "/app/home?view=space",
+      "expect": "shown",
+      "frames": 477,
+      "shownFrames": 281,
+      "firstShownAt": 3508,
+      "ok": true
+    },
+    {
+      "name": "space-reload",
+      "url": "/app/home?view=space",
+      "expect": "shown",
+      "frames": 894,
+      "shownFrames": 502,
+      "ok": true
+    },
+    {
+      "name": "apps",
+      "url": "/app/home?view=apps",
+      "expect": "shown",
+      "frames": 447,
+      "shownFrames": 255,
+      "firstShownAt": 3475,
+      "ok": true
+    },
+    {
+      "name": "apps-reload",
+      "url": "/app/home?view=apps",
+      "expect": "shown",
+      "frames": 896,
+      "shownFrames": 508,
+      "ok": true
+    },
+    {
+      "name": "module",
+      "url": "/app/m/runly.notes",
+      "expect": "shown",
+      "frames": 540,
+      "shownFrames": 358,
+      "firstShownAt": 3299,
+      "ok": true
+    },
+    {
+      "name": "module-reload",
+      "url": "/app/m/runly.notes",
+      "expect": "shown",
+      "frames": 1090,
+      "shownFrames": 698,
+      "ok": true
+    },
+    {
+      "name": "inicio-remembered",
+      "view": "inicio",
+      "frames": 450,
+      "shownFrames": 0,
+      "ok": true
+    },
+    {
+      "name": "module-to-inicio",
+      "frames": 154,
+      "shownFrames": 15,
+      "lastShownAt": 233,
+      "ok": true
+    }
+  ],
+  "errors": []
+}

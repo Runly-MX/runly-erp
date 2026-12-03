@@ -25,6 +25,7 @@ import { ChatPreferencesProvider, useChatPreferences, chatPreferencesStyle } fro
 import { BubbleDropZone } from "../../../components/BubbleDropZone";
 import { isInBubbleDropZone } from "../../../lib/bubbleDropZone";
 import { floatingChatBounds } from '../lib/floatingChatLayout.js';
+import { useShellLayoutStore } from "../../../stores/shellLayout";
 
 function viewportSize() {
   return { width: window.innerWidth, height: window.innerHeight };
@@ -453,7 +454,9 @@ function FloatingChatHubInner() {
 
   const safeArea = useSafeAreaInsets();
   const keyboard = useKeyboardViewport();
-  const { top: viewportTop, bottom: viewportBottom, y: effectiveY } = floatingChatBounds({ height: window.innerHeight, safeArea, keyboard, y: yPx });
+  const bottomReserve = useShellLayoutStore((s) => s.bottomReserve);
+  const suspended = useShellLayoutStore((s) => s.floatingSuspended);
+  const { top: viewportTop, bottom: viewportBottom, y: effectiveY } = floatingChatBounds({ height: window.innerHeight, safeArea, keyboard, y: yPx, reserve: bottomReserve });
   const isMobile = window.innerWidth < 640;
   const maxWins = isMobile ? 0 : 3;
 
@@ -543,7 +546,10 @@ function FloatingChatHubInner() {
 
   const bubbleStyle = dragPos
     ? { position: "fixed", left: dragPos.x - BS / 2, top: dragPos.y - BS / 2, zIndex: Z_BUBBLE }
-    : { position: "fixed", [edge]: `calc(${BM}px + var(--sa${edge === 'right' ? 'r' : 'l'}, 0px))`, top: effectiveY, zIndex: Z_BUBBLE };
+    : { position: "fixed", [edge]: `calc(${BM}px + var(--sa${edge === 'right' ? 'r' : 'l'}, 0px))`, top: effectiveY, zIndex: Z_BUBBLE,
+        // A full-screen screen surface (Home composer results on a phone) has the floor: step aside, come back when it closes.
+        transition: "top 220ms cubic-bezier(0.22,1,0.36,1), opacity 150ms ease-out, transform 150ms ease-out",
+        ...(suspended && !isOpen ? { opacity: 0, transform: "scale(0.9)", pointerEvents: "none" } : null) };
 
   // Panel grows toward whichever side of the bubble has more vertical room —
   // "above" (its bottom pinned to the bubble's bottom, growing upward, the
@@ -608,7 +614,7 @@ function FloatingChatHubInner() {
       {/* Drag-to-close drop zone — appears at bottom-center while dragging */}
       {dragPos && <BubbleDropZone active={overDropZone} label="Ocultar chat" zIndex={Z_BUBBLE - 1} />}
 
-      <div style={bubbleStyle}>
+      <div style={bubbleStyle} inert={(suspended && !isOpen) || undefined}>
         <button
           type="button"
           aria-label={isOpen ? "Cerrar chat" : "Abrir chat"}

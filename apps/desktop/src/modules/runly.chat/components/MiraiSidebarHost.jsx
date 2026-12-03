@@ -21,6 +21,7 @@ import { moduleKeyFromPath, setVisibleMiraiConversation, shouldShowMiraiTab, use
 import { useChatPreferences, chatPreferencesStyle } from "../hooks/useChatPreferences";
 import { isMiraiTabHidden, miraiShortcut, setMiraiTabHidden, useMiraiTabHidden } from "../lib/miraiTabPreference";
 import "../chat-theme.css";
+import { useShellLayoutStore } from "../../../stores/shellLayout";
 
 const LS_KEY = "mirai.sidebar.open";
 
@@ -138,6 +139,8 @@ export function MiraiSidebarHost() {
 
   // Alt+M shows/hides the floating tab, Alt+Shift+M opens/closes the panel.
   const tabHidden = useMiraiTabHidden();
+  // The screen shows its own MirAI button (Home dock) or a full-screen surface: the tab would duplicate or cover it.
+  const tabYielded = useShellLayoutStore((s) => s.miraiInScreen || s.floatingSuspended);
   useEffect(() => {
     if (!visible) return undefined;
     const onShortcut = (e) => {
@@ -167,7 +170,7 @@ export function MiraiSidebarHost() {
 
   return (
     <>
-      {!open && !tabHidden && (
+      {!open && !tabHidden && !tabYielded && (
         <Button
           variant="outline"
           aria-label="Abrir MirAI"

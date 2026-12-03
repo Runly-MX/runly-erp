@@ -355,3 +355,10 @@ test("buildCommandItems: quick actions only for available modules and searchable
   const hit = buildCommandItems({ availableModules: [contacts], quickActions, query: "llamar" });
   assert.equal(hit.flat.some((i) => i.key === "quick:atlas.contacts:a"), true);
 });
+
+test("a manifest listing one path twice yields one tool row (unique React keys)", () => {
+  const mod = { key: "custom.x", name: "X", navigation: [{ label: "Viajes", path: "/trips", children: [{ label: "Viajes", path: "/trips" }] }] };
+  const { sections } = buildCommandItems({ availableModules: [mod] });
+  const keys = sections.find((s) => s.id === "tools").items.map((i) => i.key);
+  assert.deepEqual(keys, ["action:custom.x:/trips"]);
+});

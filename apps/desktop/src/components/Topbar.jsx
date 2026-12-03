@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { useCommandStore } from "../stores/command";
+import { useHomeComposerRoute } from "../hooks/useHomeComposerRoute";
 import { ThemeToggle } from "./ThemeToggle";
 import { CompanySwitcher } from "./CompanySwitcher";
 import { SyncStatusPopover } from "@runly/ui";
@@ -23,8 +24,9 @@ export function Topbar({
 }) {
   const { session, userProfile } = useAuth();
   const { openCommand } = useCommandStore();
-  // The Home composer is the search while it is on screen: no second search box.
-  const homeComposer = useCommandStore((s) => Boolean(s.homeFocus));
+  // On the new Home's Inicio the composer is the search: no second search box.
+  // Derived from route + "app.view", so it is right on the first paint (H1.1).
+  const homeComposer = useHomeComposerRoute();
   const navigate = useNavigate();
   const token = session?.access_token;
   const isOnline     = useOfflineStore((s) => s.isOnline);
@@ -130,7 +132,7 @@ export function Topbar({
             the grid keeps 3 columns at every breakpoint — `hidden` removes
             the element from grid auto-placement entirely, which would push
             the right cluster into this middle column instead of column 3. */}
-        <div className={`flex items-center justify-center min-w-0 px-2 invisible ${homeComposer ? "" : "lg:visible"}`}>
+        <div aria-hidden={homeComposer || undefined} className={`flex items-center justify-center min-w-0 px-2 invisible opacity-0 transition-[opacity,visibility] duration-200 ease-out ${homeComposer ? "" : "lg:visible lg:opacity-100"}`}>
           <button type="button"
             onClick={openCommand}
             className="flex h-9 w-64 max-w-full items-center gap-2 px-3 rounded-xl glass-subtle hover:brightness-105 border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] transition-all duration-150 cursor-pointer"
