@@ -1,5 +1,7 @@
 # Runly: rendimiento cotidiano F3.3/F3.4 — 2026-12-02
 
+Actualización: el [cierre de la segunda intervención](#cierre-cotidiano-segunda-intervencion) añade la comparación móvil final, los componentes compartidos y la referencia nueva para publicación. Se conserva debajo la evidencia de la primera intervención.
+
 Files deja de montar miles de tarjetas: con 10.000 archivos, el DOM de escritorio baja de 136.084 a 1.607 elementos y el heap de 483,6 a 28,8 MiB. El desplazamiento pasa de 15,1 a 60,7 FPS en escritorio. En móvil mejora de 10,5 a 18,8 FPS, pero sigue siendo un pendiente real de fluidez.
 
 Código: **`6cd13c448`** (`perf(files): bound explorer rendering and image preview work`). El commit de este informe contiene la evidencia y el cierre de recursos. Solo commits locales; sin push, publicación, despliegue, cambios de dependencias ni migraciones.
@@ -121,3 +123,151 @@ Se reutilizaron ocho imágenes locales existentes: **cero builds o pulls Docker*
 Eliminados 253.884.868 bytes de builds, scripts privados, estado de autenticación, credenciales, configuraciones, logs y temporales regenerables. Directorios del laboratorio: PostgreSQL 115.724.288 bytes, Storage 21.311.488; capas escribibles de contenedores 41.463.808 bytes, sin sumar capas compartidas de imágenes. Las imágenes preexistentes se conservan para sus otros usos. Solo quedan el código/pruebas y este informe con su JSON de evidencia.
 
 Espacio Windows inicial→final: **C: 210.202.783.744→208.515.780.608 bytes; D: 236.685.918.208→236.674.822.144 bytes**. Son lecturas de las unidades, sujetas a actividad concurrente; retirar datos dentro de Docker no equivale a recuperar ese espacio del VHDX en Windows. No se compactó el VHDX.
+
+<a id="cierre-cotidiano-segunda-intervencion"></a>
+
+## Cierre cotidiano: segunda intervención — 2026-12-02
+
+**Candidato de código nuevo: `f3ca5775a5b646d33a9ff8683b07e4ebcecf23d0`.** Files móvil alcanza 30,5 / 31,2 / 33,0 FPS en las tres repeticiones finales. Escritorio conserva 60,5 FPS. El código y las pruebas están en `f3ca5775a`; el commit que contiene esta ampliación conserva la evidencia y la transferencia. Sin push, publicación de paquetes, imágenes Docker nuevas ni despliegue.
+
+Datos: [JSON completo](perf-f3/data/daily-close-2026-12-02.json), [traza móvil antes](perf-f3/data/daily-close-baseline-mobile.trace.json.gz), [traza móvil después](perf-f3/data/daily-close-candidate-mobile.trace.json.gz) y [cuadrícula móvil seleccionada](perf-f3/data/daily-close-files-mobile.png). Las trazas conservan tiempos, categorías y pistas; se retiraron argumentos, URLs, credenciales y rutas de máquina.
+
+### Condiciones y límites
+
+Comparación incremental contra `c8a399669b848c9d9e3365ce6451c8bd494cc1ca`, que ya contiene `6cd13c448` y `49e142b45`. No se volvió a ejecutar el corpus de 10.000 ni el histórico OCR de la primera intervención. Un único stack aislado, ocho imágenes locales reutilizadas, mismos límites de API/DB, Chromium 153.0.8010.12 y builds Vite de producción. Escritorio 1440×1000; móvil 390×844, DPR 1 y CPU ×4. Corpus: 1.000 archivos lógicos, mitad JPEG y mitad texto, doce originales sintéticos de 1280×960 repetidos entre filas. Inventarios: 1.000 activos y 1.000 medios; Catálogo: 1.000 productos; Compras y Calendario: 100 registros cada uno. No son documentos reales ni 1.000 fotografías únicas.
+
+El scroll medido avanza 200 px por requestAnimationFrame durante 120 frames, con comprobaciones de desplazamiento real, tarjetas visibles e imágenes cargadas. La colección acumulada se inyecta desde páginas autorizadas para separar el scroll de la paginación; la carga incremental real se verifica aparte en Chromium. Se descartó un intento de gesto sintetizado que dejaba el scroll en cero: sus FPS de reposo no cuentan. Los gestos táctiles sí se probaron por separado mediante eventos táctiles reales de Chromium. Estas cifras describen la emulación, sin certificar un teléfono físico ni una sesión de horas. El p95 final de frame aún supera 33,3 ms: las tres medias superan 30 FPS, sin prometer 60 FPS móvil ni ausencia de frames lentos.
+
+Los builds comparativos congelan Home y otros cambios ajenos en `c8a399669` para atribuir la mejora. Después se construyó y comprobó la composición del candidato `f3ca5775a`: frontend con las fuentes fijadas a ese SHA y API/Prisma/paquetes de servidor desde su archivo Git, montados sobre la imagen existente. Incluye Home H2/H3 ya commiteado; no incluye Home H3.1 (`18a4b7284`) ni el trabajo posterior de Mirai. No equivale a certificar las imágenes oficiales que Codex construirá.
+
+### Files: perfil y corrección móvil
+
+| Medida | Antes | Después |
+|---|---:|---:|
+| FPS móvil, tres repeticiones sin profiler | 19,4 / 17,0 / 15,8 | 30,5 / 31,2 / 33,0 |
+| p95 de frame móvil, mismas repeticiones | 111,8 / 119,4 / 128,6 ms | 45,7 / 45,2 / 40,2 ms |
+| FPS escritorio, sin profiler | 60,50 | 60,51 |
+| p95 de frame escritorio | 20,1 ms | 17,7 ms |
+| Tarjetas montadas al final del scroll móvil | 54 | 42 |
+| Renderizados de FilesExplorer durante la traza | 41 | 0 |
+| Renderizados de FilesTile durante la traza | 2.172 | 609 |
+| Tareas largas durante la traza | 39 | 0 |
+
+La traza con profiler da 20,5→29,5 FPS; su sobrecoste no se mezcla con las muestras sin profiler. Son invocaciones instrumentadas de componentes, no tiempos de React Profiler. Tiempos inclusivos de todo el gesto, solapados entre pistas: **Layerize 767→305 ms; Paint 514→470; RasterTask 428→412; UpdateLayoutTree 498→553; Layout 223→242; EventDispatch 78→67**. No mejoraron todos los subsistemas: la reducción principal está en composición y en evitar renderizados repetidos. Decode Image suma 2 ms en la traza inicial y no aparece como evento con duración en la final; IntersectionObserver compute 32,5→25,3 ms y notificación de ResizeObserver 2,5→1,1 ms. No fueron el coste dominante de esta muestra.
+
+Quitar solo el blur en la ablación inicial dio 21,5 FPS; eliminar indiscriminadamente sombras, filtros, transiciones y animaciones dio 25,3. Esa evidencia no justificaba degradar todos los efectos. La corrección concreta:
+
+- Un único menú contextual para la cuadrícula/mosaico, creado al abrirse; se mantienen los menús de lista y sus acciones.
+- Estado del scroll dentro de `WindowedCollection`, celdas retenidas memoizadas y margen móvil de 350 px. El scroll deja de renderizar todo FilesExplorer.
+- Contención de layout/pintura por celda y margen de recorte de 4 px para el foco. Se conserva el nodo de origen durante arrastre nativo o táctil fuera de la ventana.
+- Solo en puntero táctil: controles casi opacos sin backdrop blur y miniaturas sin transición de opacidad. Se conservan dimensiones/calidad de miniaturas, sombras/captions de escritorio y todas las acciones.
+
+Pasan selección, selección por área sobre filas desmontadas, teclado, pinch zoom, pulsación larga, arrastre táctil, menú, lista, zoom por rueda y visores. El mosaico conserva su geometría y no recibe una ventana de altura uniforme.
+
+### Reutilización comprobada
+
+`@runly/ui` incorpora `WindowedCollection` y aloja el hook/geometría antes locales de Files. `MediaGallery` usa la ventana solo en cuadrícula uniforme y **más de 200 elementos por grupo**; las colecciones pequeñas no añaden observadores de viewport. Tarjetas, tabla y masonry mantienen su disposición. `MediaThumb` conserva API y resolución; el visor de MediaGallery e ImageAssetCell se monta al abrirse y usa resolutores estables, con variantes para los vecinos.
+
+Consumidores revisados: MediaGallery en InventoryMediaScreen; MediaThumb en FilesTile y FilesListRow; ImageAssetCell en RunlyTable, RunlyListView y RunlyCardView; utilidades de caché/lotes en FilesExplorer, FilesContentViewer y Catálogo. RunlyTable ya pagina: no se añadió virtualización a sus páginas pequeñas. Inventarios incorpora empresa y revisión de contenido en la identidad de sus miniaturas.
+
+| Galería de Inventarios, 1.000 medios acumulados | Escritorio antes→después | Móvil antes→después |
+|---|---:|---:|
+| Tarjetas montadas | 1.000→42 | 1.000→27 |
+| Elementos DOM de la página | 12.887→1.433 | 12.909→1.262 |
+| Heap después de GC | 37,9→20,8 MiB | 40,1→20,9 MiB |
+| Acumulación con Cargar más, incluida espera del driver | 2.633→1.831 ms | 13.612→2.991 ms |
+
+Catálogo descargaba originales de 1280×960 para celdas pequeñas. Ahora utiliza ImageAssetCell, variantes de 96×96 y lotes acotados. Se mantienen `image_url` para consumidores existentes y las firmas/visores de tamaño completo. La normalización de columnas conserva las nuevas opciones opcionales de resolución y revisión.
+
+La autorización permanece en **`catalog.products.read`**, sin exigir `files.assets.read`: los nuevos endpoints de imágenes solo resuelven portadas de productos habilitados, con producto y archivo habilitados en la empresa activa. IDs validados, lotes de 1–50 y variantes enumeradas. Un lector exclusivo de Catálogo ve sus portadas/visor, recibe 403 de Files y no obtiene archivos sin producto ni portadas de otra empresa. Files y Catálogo comparten una sola fábrica de previews por cliente Storage: caché máxima de 32 MiB/512 entradas y cola/decodificación acotadas; identidad, empresa, archivo, revisión y variante siguen separados, con autorización antes de consultar la caché.
+
+En contextos nuevos, con las diez imágenes de la página cargadas: originales HTTP **4.074.915 bytes→0** en ambos dispositivos; respuestas de miniaturas por lotes **4.798 bytes escritorio / 5.218 móvil**. El móvil se desplazó hasta cargar también las filas inicialmente fuera de vista. Son transferencias de imágenes/lotes, no de toda la aplicación. El ahorro extremo depende de este corpus sintético y repetido; no se extrapola a fotografías únicas. La prueba comprueba diez miniaturas reales de 96 px y que el original solo se solicita al abrir el visor.
+
+### Apertura, navegación repetida y recursos al salir
+
+Un contexto nuevo por recorrido, ocho aperturas por recarga y 20 vueltas SPA por dispositivo, 168 observaciones: unos 4,3 minutos en escritorio y 5,5 en móvil para el candidato, incluido un minuto final en Home. Las recargas conservan la caché HTTP del recorrido; no son ocho navegadores con caché vacía. Files usa la carpeta de 100; Galería mide su página inicial en las transiciones y la acumulación de 1.000 por separado. Cada transición espera el contenido objetivo y dos frames; la espera posterior de 0,5/1 s no forma parte de «disponible». p50/p95 usan rango más próximo sobre 20 transiciones calientes. Recarga es una observación por módulo; no se atribuye causalidad a variaciones de módulos sin cambios.
+
+Escritorio, milisegundos:
+
+| Módulo | Recarga antes→después | Navegación p50 antes→después | p95 antes→después |
+|---|---:|---:|---:|
+| Home | 1200→1144 | 63→49 | 76→66 |
+| Files (100) | 1070→1086 | 135→114 | 166→141 |
+| Inventarios | 1062→1022 | 126→125 | 149→139 |
+| Galería Inventarios | 999→984 | 86→80 | 107→86 |
+| Compras | 1199→967 | 90→91 | 111→100 |
+| Calendario | 1015→944 | 80→74 | 107→105 |
+| Catálogo | 1007→996 | 88→80 | 130→122 |
+| Module Builder | 1485→1590 | 52→50 | 65→56 |
+
+Móvil CPU ×4, milisegundos:
+
+| Módulo | Recarga antes→después | Navegación p50 antes→después | p95 antes→después |
+|---|---:|---:|---:|
+| Home | 4165→2942 | 147→150 | 325→222 |
+| Files (100) | 4467→3513 | 503→419 | 731→504 |
+| Inventarios | 4407→3610 | 546→476 | 803→737 |
+| Galería Inventarios | 3910→2792 | 479→475 | 783→573 |
+| Compras | 3330→2812 | 389→391 | 677→483 |
+| Calendario | 2893→2811 | 296→277 | 512→380 |
+| Catálogo | 3289→2806 | 501→340 | 806→454 |
+| Module Builder | 3026→2721 | 197→168 | 307→203 |
+
+API, p50/p95 en ms, 20 respuestas 200 por endpoint. «Después» corresponde también al código API fijado al SHA candidato; Home mide la proyección de módulos del runtime, no todo su renderizado.
+
+| Proyección | Antes p50/p95 | Candidato p50/p95 |
+|---|---:|---:|
+| Home | 9,8/13,5 | 9,3/11,8 |
+| Inventarios | 13,9/19,3 | 14,6/20,4 |
+| Galería Inventarios | 10,4/20,5 | 9,2/10,6 |
+| Catálogo | 15,1/17,8 | 14,5/16,0 |
+| Compras | 11,7/21,0 | 12,2/23,7 |
+| Calendario | 9,9/12,2 | 10,7/13,1 |
+| Module Builder | 18,1/29,7 | 18,4/26,1 |
+
+Se revisaron familias SQL y sus llamadas mediante pg_stat_statements. Los listados y la firma de portadas trabajan por lote; no se reprodujo un N+1 por fila en estos recorridos. Hay lecturas repetidas de permisos por petición —por ejemplo, 13 pares de consultas en la apertura de Inventarios, unos 6 ms agregados—; se conservan porque no dominan el coste y sirven a la autorización. No se cambió indiscriminadamente la caché, las suscripciones ni los algoritmos de otros módulos.
+
+Al volver a Home y esperar 60 s: heap escritorio 29,2→28,8 MiB y móvil 28,9→28,6 MiB; listeners finales 1.357/1.356 en ambos builds, un WorkerGlobalScope y cero Object URLs pendientes. Durante el calentamiento el heap aumenta aproximadamente 25→29 MiB y después crece más lentamente; no se presenta como memoria completamente liberada ni como prueba de ausencia de fugas durante horas. El pico transitorio móvil de 1.376 listeners vuelve a 1.356 tras reposo. Los cuatro canales de usuario/empresa del shell permanecen, sin canales acumulados por cada módulo.
+
+La composición exacta de `f3ca5775a` añade 8 aperturas y 8 transiciones por dispositivo, sin errores de página. Cuatro cambios A↔B por dispositivo pasan por los controles reales de escritorio y menú/diálogo móvil: 483–583 ms escritorio y 870–1.082 ms móvil, sin filas/imágenes de A en B y sin canales de la empresa anterior al volver a Home. Estas comprobaciones funcionales no sustituyen las comparaciones controladas de rendimiento ni certifican funcionalidades nuevas de Home H3.
+
+### Module Builder y Module Trust
+
+Builder: 100 entidades, 5.000 campos, cinco páginas con 50 componentes cada una; definición válida de unos 527 KB. Se midieron tres autosaves por recorrido, tres vueltas por Datos/Vistas/Páginas/General, serialización, commits React, carga del diseñador y validación real. Apertura móvil se repitió tres veces al resultar más lenta.
+
+| Medida | Escritorio antes→después | Móvil antes→después |
+|---|---:|---:|
+| Nombre disponible, mediana (móvil n=3) | 1590→1588 ms | 3943→4492 ms |
+| Autosave incluido debounce, mediana | 1344→1331 ms | 1459→1444 ms |
+| Validación, acción y respuesta | 133→133 ms | 490→572 ms |
+
+Serialización individual de la muestra principal: máximo 0,8→0,8 ms escritorio y 4,5→4,3 ms móvil; once serializaciones por recorrido. Commits React agregados 119→114 escritorio y 129→133 móvil. Pestañas calientes Datos/Vistas/Páginas/General: 115/97/82/65→116/97/83/63 ms escritorio; 559/351/231/171→529/351/242/174 ms móvil (medianas de tres visitas, incluida la primera). La primera apertura del diseñador escritorio fue 399→848 ms, siguientes 82→83; móvil 592→545, siguientes 213–231→213–242. La carga diferida se conserva.
+
+**No se reclama una mejora de Builder:** su apertura móvil mediana subió de 3.943 a 4.492 ms y la validación mediana de 490 a 572 ms. No se aisló una causa nueva dentro de serialización, autosave o pestañas calientes que justificara modificar el editor; se entrega la variación observada. Todos los PATCH devolvieron la definición guardada y validación válida. El problema ya documentado del botón flotante que intercepta «Más acciones» móvil permanece; se usó teclado para medir validación y no se certifica ese click táctil. Sin rediseño ni cambios RME3.
+
+Module Trust: módulo sintético de 100 archivos/~1 MB, hashing real y lecturas reales de registros de confianza/revocación, 20 comprobaciones frías y 20 dentro del TTL de bytes. p50/p95 **19,52/27,71 ms frío; 1,37/1,74 ms caliente**. Ambas fases hacen 40 lecturas de DB: se conserva la consulta de confianza/revocación. Verificación real Ed25519 (2.000 iteraciones): p50/p95 0,073/0,091 ms; bytes alterados y declaración modificada rechazados. Es una medición del verificador, no del arranque completo de un módulo. El stack usa el modo por defecto sin aislamiento de código de instalador, con Trust activo; los caminos de aislamiento/instalación se verificaron por separado en Linux. No se debilitaron firmas, revocación, hashes ni TTL.
+
+### Verificación y transferencia a Codex
+
+**73 pruebas unitarias/contratos dirigidos aprobados:** 60 de geometría, caché/previews, Files ACL/enlaces, ámbito Inventarios y portadas/estadísticas Catálogo; 9 de Trust/instalación en Linux; 3 de contrato de arranque en host; 1 de cancelación/compatibilidad SDK. El contrato que requiere el código worker se ejecutó en host, porque la imagen API reutilizada no contiene ese código. Cuatro flujos Chromium sin skips, repetidos contra la composición fijada al candidato. No se ejecutó la suite histórica completa del ERP.
+
+También pasan ESLint de archivos propios, build de producción, `pnpm check:company-scope` y `pnpm check:privacy`. React Doctor 0.9.23: cero errores nuevos en archivos propios frente al padre; 13 avisos de exportaciones no componentes en el helper JSX existente. El análisis de archivos completos sigue señalando tres mutaciones de ref preexistentes en MediaGallery: no se presenta como un análisis global sin errores.
+
+Comprobaciones reales adicionales: preview y URL firmada de un archivo restringido negados al usuario/empresa ajenos; descarga de bytes JPEG originales; mover a carpeta privada y compartir con un miembro autorizado; ZIP con cabecera PK; enlace público y revocación. OCR funcional: un PNG sintético procesado por el worker existente, una página/siete palabras y una coincidencia de búsqueda; perfil OFF y worker detenido al terminar. No se repitió el histórico OCR ni se modificó el worker por rendimiento. Selección y visores se comprueban contra imágenes cargadas, sin conformarse con placeholders.
+
+- **Referencia a publicar:** código `f3ca5775a5b646d33a9ff8683b07e4ebcecf23d0`, que incorpora las optimizaciones anteriores y este cierre. Construir desde su archivo Git; HEAD puede contener trabajo posterior de otras sesiones. El RC anterior `a36c993be` y su registro no se modificaron.
+- **Pendiente de push propio:** `f3ca5775a` y el commit de este informe/evidencia. Un fetch de lectura confirmó `origin/main=c8a399669`; en el candidato faltan allí `d1bfffe74`, `03ec8b22b` y `f3ca5775a`. Los dos commits de la primera intervención ya pertenecen a esa referencia remota. No se hizo push de ningún commit.
+- **Paquetes compartidos:** este cierre cambia `@runly/ui`; la suma con la primera intervención cambia `@runly/ui` y `@runly/sdk` (publicación canónica `@runly-mx/ui` / `@runly-mx/sdk`). UI: ventana/hook/geometría, MediaGallery/MediaThumb, visor/caché, selección y ImageAssetCell/normalizador. SDK: cancelación opcional de Files/folders de `6cd13c448`; el candidato también incluye las adiciones SDK ajenas de Home H3. Se preservan firmas existentes y `image_url`; las opciones/revisiones nuevas son aditivas.
+- **Imágenes:** la delta de rendimiento requiere reconstruir **api, worker y web**, porque sus contextos incluyen las fuentes modificadas. El candidato completo frente al RC anterior también requiere **content-worker** por el label de contrato incorporado en `7f8183c73`, ajeno a esta optimización. Backup, TTS, transcriber y DWG no cambian por estas optimizaciones. Cero imágenes construidas/publicadas durante esta sesión; las pruebas con fuentes montadas no certifican esos artefactos futuros.
+- **Dependencias:** ninguna dependencia, lockfile, versión de paquete ni migración nueva por estas optimizaciones. Se reutilizan React, Radix, TanStack y Sharp existentes. El cambio raíz de package.json respecto al RC añade el comando de publicación del content-worker, sin modificar el lockfile.
+- **Developer Hub:** inspección de solo lectura en `dd748f01ad1e99eaa1f97c46a10e505697f52220`; UI/SDK y el toolchain siguen fijados a `0.1.0-source.6640505d9e00299afe1d6efddfd6c5deba46296b`. Las interfaces RME3 y módulos existentes mantienen compatibilidad. Para consumir los exports nuevos, Codex debe publicar el conjunto coherente de paquetes desde el candidato y adoptar esas versiones en el toolchain/Hub antes de generar dependientes que los usen. No se adoptaron versiones inexistentes ni se editó el Hub.
+
+No se publica ningún paquete, release, instalador, APK ni imagen y no se despliega producción. La transferencia prepara una referencia nueva; conserva las decisiones de publicación y los gates oficiales existentes.
+
+### Recursos de esta segunda intervención
+
+Un stack reutilizado durante todos los recorridos, con CPU/RAM limitadas, labels de propietario y logs rotados; sin reiniciar Docker ni WSL. Retirados **8 contenedores, 3 volúmenes, 2 redes y el servidor web**. Verificada ausencia de recursos y procesos propios. Servicios ajenos de Collabora y BuildKit conservados. Los cuatro archivos de evidencia final ocupan 2.239.496 bytes y se conservan para revisión.
+
+Antes de retirar: 41.484.288 bytes de capas escribibles; volúmenes de Storage 10.788.864 bytes, configuración 126.976 y PostgreSQL 108.417.024 (bloques informados por du). Eliminados **462.814.425 bytes** de builds, archivo de fuentes, corpus regenerable, perfiles completos privados, credenciales, estados de sesión, configuraciones y logs. Se conservan las ocho imágenes preexistentes para sus otros usos; cero imágenes/capas nuevas construidas. Las capas compartidas de esas imágenes no se cuentan como bytes exclusivos de la sesión.
+
+Solo permanecen código/pruebas, este informe, JSON agregado, dos trazas saneadas comprimidas y una captura sintética final para revisar el resultado. Espacio Windows inicial→final: **C: 208.292.741.120→206.251.470.848; D: 236.660.883.456→236.624.326.656 bytes**. Son lecturas sujetas a actividad concurrente y crecimiento/cachés del VHDX; no se atribuye la diferencia entera a esta sesión. El espacio liberado dentro de Docker no equivale a espacio recuperado por Windows. No se compactó el VHDX ni se trasladaron datos a otra unidad.
