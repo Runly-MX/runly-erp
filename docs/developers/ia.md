@@ -20,7 +20,7 @@ Si tu asistente soporta MCP remoto, también puede trabajar directamente con tus
 
 ## Crear un módulo nuevo con IA
 
-**Dentro de Runly (MirAI):** Constructor de módulos > **Crear módulo** > **Con IA**. Describe lo que necesitas registrar en lenguaje normal; MirAI arma las entidades, los campos (usando Contactos, Colaboradores, Inventario o Proyectos cuando corresponde) y un Kanban si hay un estado. Revisa el borrador, ajusta nombre y clave, y créalo: se abre en el editor visual. Requiere la IA configurada en la instancia.
+**Dentro de Runly (MirAI):** Constructor de módulos > **Nueva aplicación** > **Con IA**. Describe lo que necesitas registrar en lenguaje normal; MirAI arma las entidades, los campos (usando Contactos, Colaboradores, Inventario o Proyectos cuando corresponde) y un Kanban si hay un estado. Revisa el borrador, ajusta nombre y clave, y créalo: se abre en el editor visual. Requiere la IA configurada en la instancia.
 
 **Con tu propio asistente sobre un módulo existente:** en el editor del Constructor, menú **…** > **Preparar para IA externa**. Runly te da un texto listo con la descripción actual del módulo, qué leer dentro del ZIP, las reglas que no se pueden romper y qué devolver; descarga el ZIP, pega el texto en tu asistente, describe el cambio donde dice `<<Describe aquí...>>` y sube el ZIP que te devuelva en **Módulos > Subir actualización**.
 

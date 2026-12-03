@@ -7,9 +7,9 @@ Un módulo puede dejar que alguien **sin sesión en Runly** abra un enlace para 
 
 **Runly es dueño del enlace y de su seguridad**: token aleatorio de 256 bits, vigencia, revocación, máximo de usos, límite de solicitudes por IP, cuerpo JSON de máximo 64 KB y campo trampa contra bots. Tu módulo solo declara qué se puede exponer e implementa las rutas públicas.
 
-## Sin código: pestaña Enlaces del Constructor
+## Sin código: sección Enlaces públicos de Builder
 
-En el Constructor, pestaña **Enlaces > Nueva página pública**:
+En Builder, sección **Administración > Enlaces públicos > Nueva página pública**:
 
 - **Ficha pública (solo lectura)**: muestra los campos que marques de un registro.
 - **Formulario público**: cada envío crea un registro de otra entidad del módulo, opcionalmente **ligado** al registro compartido (por ejemplo, cada Respuesta ligada a su Encuesta; requiere una relación de la entidad del formulario hacia la compartida).

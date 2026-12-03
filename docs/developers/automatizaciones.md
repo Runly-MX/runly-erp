@@ -23,7 +23,7 @@ Cada automatización se puede editar de dos maneras, y las dos modifican lo mism
 
 ## Crear una automatización
 
-En el módulo **Automatizaciones** (o, para una automatización que viaja con tu módulo, en el Constructor, pestaña **Automatizaciones**) > *Nueva automatización*. La opción *Cuando se guarda un registro de este módulo* existe solo en el Constructor:
+En el módulo **Automatizaciones** (o, para una automatización que viaja con tu módulo, en Builder, sección **Lógica > Automatizaciones**) > *Nueva automatización*. La opción *Cuando se guarda un registro de este módulo* existe solo en el Constructor:
 
 1. **Cuándo**
    - *Cuando se guarda un registro de este módulo*: elige la entidad y el momento (*Al crear*, *Al actualizar* o *Al crear o actualizar*).
@@ -90,7 +90,7 @@ El paso **Llamar a una URL** envía los datos a un servidor externo (por ejemplo
 - Método `POST`, `PUT` o `PATCH`; la dirección es **fija**, `https`, sin usuario, contraseña ni puerto. Los datos (`body`) usan los mismos orígenes que las acciones.
 - El servidor recibe un JSON `{ module, automation, companyId, idempotencyKey, data }` con los encabezados `X-Runly-Idempotency-Key` (para que el receptor evite duplicados) y `X-Runly-Signature: sha256=<HMAC-SHA256 del cuerpo>`. No se pueden definir encabezados propios, porque una definición la ve cualquiera que use el Constructor y no debe llevar credenciales.
 - Para verificar la firma, tu servidor necesita la **clave de firma** (una sola para la instancia): quien administra automatizaciones la ve en **Automatizaciones > Conexiones > Enviar > Clave de firma** (con *Mostrar clave*, *Copiar* y *Generar otra*; al generar otra, la anterior deja de servir). Calcula `sha256=` + HMAC-SHA256 del cuerpo **exacto** que recibiste y compáralo con `X-Runly-Signature`. Por API: `GET /automations/http-secret` y `POST /automations/http-secret/regenerate`.
-- Solo funciona con **destinos permitidos**: quien administra automatizaciones (`automations.manage`) los registra en **Automatizaciones > Conexiones > Enviar** (en la pestaña del Constructor, el mismo botón, con el permiso `core.modules.manage`). Es una sola lista para toda la instancia. Si el servidor no está en la lista, el paso falla con un mensaje claro y la ejecución queda en el Historial.
+- Solo funciona con **destinos permitidos**: quien administra automatizaciones (`automations.manage`) los registra en **Automatizaciones > Conexiones > Enviar** (en la sección del Builder, el mismo botón, con el permiso `core.modules.manage`). Es una sola lista para toda la instancia. Si el servidor no está en la lista, el paso falla con un mensaje claro y la ejecución queda en el Historial.
 - Seguridad: se rechazan direcciones internas o privadas (también si el nombre se resuelve a una), no se siguen redirecciones, hay un límite de 10 segundos y 64 KB, y cualquier respuesta que no sea 2xx cuenta como fallo del paso.
 - Se puede usar en cualquier disparador y después de una espera.
 
@@ -219,7 +219,7 @@ Las esperas y los horarios los ejecuta el **worker** (el proceso en segundo plan
 
 ## Historial de ejecuciones
 
-Cada vez que corre una automatización (al guardar un registro o por un evento) queda una fila en el **Historial** de la pestaña, una vez publicado el módulo: resultado (*Correcta*, *Parcial* si algún paso falló y otro salió bien, *Falló*, *En espera*, *Cancelada*), momento, duración, el error y el resultado de cada paso (ok, falló u omitido). Se puede filtrar por automatización y resultado, y se conservan 90 días. Consultarlo requiere poder administrar módulos. Por API: `GET /modules/:key/automation-runs?automation=&status=&limit=`; las esperas pendientes con `GET /modules/:key/automation-jobs` y se cancelan con `DELETE /modules/:key/automation-jobs/:id`.
+Cada vez que corre una automatización (al guardar un registro o por un evento) queda una fila en el **Historial** de la sección, una vez publicado el módulo: resultado (*Correcta*, *Parcial* si algún paso falló y otro salió bien, *Falló*, *En espera*, *Cancelada*), momento, duración, el error y el resultado de cada paso (ok, falló u omitido). Se puede filtrar por automatización y resultado, y se conservan 90 días. Consultarlo requiere poder administrar módulos. Por API: `GET /modules/:key/automation-runs?automation=&status=&limit=`; las esperas pendientes con `GET /modules/:key/automation-jobs` y se cancelan con `DELETE /modules/:key/automation-jobs/:id`.
 
 ## Automatizaciones de la empresa (sin módulo)
 
@@ -238,7 +238,7 @@ Por API: `GET|POST /automations`, `PUT|DELETE /automations/:key` y `GET /automat
 
 ## Autorización al publicar
 
-La pestaña muestra qué servicios usará el módulo. Al **publicar**:
+La sección muestra qué servicios usará el módulo. Al **publicar**:
 
 - Si puedes administrar módulos (`core.modules.manage`), publicar los autoriza.
 - Si no, el diálogo avisa que quedan **pendientes** y un administrador los autoriza en **Módulos > detalle del módulo**. Mientras tanto la automatización responde `service_not_granted`.
