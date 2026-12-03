@@ -58,7 +58,7 @@ export async function runProviders(providers, ctx, timeoutMs) {
 
 export async function runSearch({
   prisma, providers: staticProviders, dynamicProviders = null, moduleLabels = {}, tenant, actorId, q, moduleKey, limit,
-  timeoutMs = PROVIDER_TIMEOUT_MS, suggest = findSuggestions,
+  sources = null, timeoutMs = PROVIDER_TIMEOUT_MS, suggest = findSuggestions,
 }) {
   const companyId = tenant.companyId;
   // Providers that depend on the installed modules (Builder modules) are resolved per company;
@@ -66,7 +66,9 @@ export async function runSearch({
   const extra = dynamicProviders ? await dynamicProviders(companyId).catch(() => []) : [];
   const providers = extra.length ? [...staticProviders, ...extra] : staticProviders;
   const scope = moduleKey && providers.some((p) => p.moduleKey === moduleKey) ? moduleKey : null;
-  const allowed = providers.filter((p) => tenant.isAdmin || tenant.permissionSet?.has(p.permission));
+  // `sources` only narrows (e.g. people mentions ask contacts/users/employees); it never widens permissions.
+  const only = Array.isArray(sources) && sources.length ? new Set(sources) : null;
+  const allowed = providers.filter((p) => (tenant.isAdmin || tenant.permissionSet?.has(p.permission)) && (!only || only.has(p.source)));
   const base = { prisma, companyId, actorId, q };
   const response = { query: q, scope, scopeLabel: scope ? (moduleLabels[scope] ?? null) : null, fallback: false, groups: [], suggestions: [] };
 

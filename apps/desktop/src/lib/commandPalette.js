@@ -73,7 +73,7 @@ export function scoreItem(query, { title, subtitle, keywords = [] } = {}) {
 
 // ---- descriptors ----------------------------------------------------------
 
-function moduleLaunchTarget(module) {
+export function moduleLaunchTarget(module) {
   const firstNav = module?.navigation?.[0];
   if (firstNav && firstNav.path && firstNav.path !== "/") {
     return `/app/m/${module.key}${firstNav.path}`;

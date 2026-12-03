@@ -21,7 +21,7 @@ import { AttachmentsBlock } from "./MessageAttachments";
 import { ChatAttachmentViewer } from "./ChatAttachmentViewer";
 import { buildAllAttachments } from "../lib/chatUtils";
 import { MIRAI_NAME, MIRAI_TYPING_SENTINEL } from "../lib/mirai";
-import { buildMiraiPageContext, moduleKeyFromPath, useCurrentMiraiRecord } from "../lib/miraiPageContext";
+import { buildMiraiPageContext, moduleKeyFromPath, takeMiraiDraft, useCurrentMiraiRecord, useMiraiOpenRequest } from "../lib/miraiPageContext";
 import { miraiPromptsFor } from "../lib/miraiPrompts";
 import { useChatPreferences, wallpaperLayerProps } from "../hooks/useChatPreferences";
 
@@ -113,6 +113,12 @@ export function MiraiSidebarThread({ conversationId, onSent }) {
   const [viewer, setViewer] = useState({ open: false, activeIndex: 0 });
   const [dragging, setDragging] = useState(false);
   const [draft, setDraft] = useState("");
+  // Text handed over by the Home / Ctrl+K ("Preguntar a MirAI"): prefilled, sent only by the person.
+  const openRequest = useMiraiOpenRequest();
+  useEffect(() => {
+    const handed = takeMiraiDraft();
+    if (handed) setDraft((d) => (d.trim() ? d : handed));
+  }, [openRequest]);
   const [pendingFiles, setPendingFiles] = useState([]);
   const listEndRef = useRef(null);
   const fileInputRef = useRef(null);

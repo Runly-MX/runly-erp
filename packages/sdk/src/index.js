@@ -682,8 +682,9 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
         }),
     },
     search: {
-      global: (q, { limit, module, signal } = {}, token) =>
-        request(`/search${toQueryString({ q, module, limit })}`, {
+      // sources: optional provider sources to ask (e.g. ["contacts", "users"]); narrows, never widens.
+      global: (q, { limit, module, sources, signal } = {}, token) =>
+        request(`/search${toQueryString({ q, module, limit, sources: sources?.length ? sources.join(",") : undefined })}`, {
           signal,
           headers: withAuthHeaders(token),
         }),

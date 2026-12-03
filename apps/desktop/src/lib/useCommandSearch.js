@@ -10,12 +10,15 @@ import {
 } from "./commandSearch";
 
 // Debounced, abortable global search. Late responses never overwrite newer ones.
-export function useCommandSearch({ enabled, query, moduleKey, token }) {
+export function useCommandSearch({ enabled, query, moduleKey, sources = null, token }) {
   const [state, dispatch] = useReducer(searchReducer, initialSearchState);
   const [nonce, setNonce] = useState(0);
   const idRef = useRef(0);
   const trimmed = query.trim();
   const active = enabled && Boolean(token) && trimmed.length >= SEARCH_MIN_LENGTH;
+  // Narrowed providers ("@" people, an email): part of the request identity.
+  const sourcesKey = sources?.length ? sources.join(",") : "";
+  const reqKey = `${moduleKey ?? ""}|${sourcesKey}|${trimmed}`;
 
   useEffect(() => {
     if (!active) {
@@ -25,11 +28,11 @@ export function useCommandSearch({ enabled, query, moduleKey, token }) {
     const controller = new AbortController();
     const id = ++idRef.current;
     const timer = setTimeout(async () => {
-      dispatch({ type: "start", id, key: `${moduleKey ?? ""}|${trimmed}` });
+      dispatch({ type: "start", id, key: reqKey });
       try {
         const data = await runly.search.global(
           trimmed,
-          { limit: SEARCH_LIMIT, module: moduleKey || undefined, signal: controller.signal },
+          { limit: SEARCH_LIMIT, module: moduleKey || undefined, sources: sourcesKey ? sourcesKey.split(",") : undefined, signal: controller.signal },
           token,
         );
         dispatch({ type: "success", id, data: normalizeSearchResponse(data) });
@@ -42,11 +45,11 @@ export function useCommandSearch({ enabled, query, moduleKey, token }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [active, trimmed, moduleKey, token, nonce]);
+  }, [active, trimmed, moduleKey, sourcesKey, token, nonce]);
 
   const retry = useCallback(() => setNonce((n) => n + 1), []);
   // Between typing and the debounce firing, the old data is stale for this query.
-  const pending = active && state.forKey !== `${moduleKey ?? ""}|${trimmed}`;
+  const pending = active && state.forKey !== reqKey;
   return {
     response: active ? state.data : null,
     loading: active && (state.status === "loading" || pending),

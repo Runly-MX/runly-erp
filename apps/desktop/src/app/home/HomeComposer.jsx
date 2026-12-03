@@ -14,10 +14,11 @@ import { glassTileStyle, itemAccent } from "../../lib/paletteAccent";
 import { openMiraiSidebar } from "../../modules/runly.chat/lib/miraiPageContext";
 import { SPRING_SNAP, panelPop } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
+import { ScopeChip } from "../../components/ScopeChip";
 
 const PREFIXES = [
-  { prefix: "/", label: "Módulos" },
-  { prefix: "@", label: "Personas" },
+  { prefix: "/", label: "Comandos" },
+  { prefix: "@", label: "Menciones" },
   { prefix: "#", label: "Registros" },
   { prefix: ">", label: "Acciones" },
   { prefix: "?", label: "Ayuda" },
@@ -81,11 +82,11 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const [open, setOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const engine = useCommandEngine({ query, active: open });
-  const { modeMeta, trimmedQuery, searching, error, retry, showEmpty, notice } = engine;
+  const { modeMeta, trimmedQuery, searching, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
 
   // An empty query shows the prefix hints and the palette recents, not the whole catalog.
-  const sections = !trimmedQuery && !modeMeta ? engine.sections.filter((s) => s.id === "recent") : engine.sections;
+  const sections = !trimmedQuery && !modeMeta && !scopeModule ? engine.sections.filter((s) => s.id === "recent") : engine.sections;
   const flat = sections.flatMap((s) => s.items);
   const hasPanel = open;
 
@@ -133,6 +134,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   function runItem(item) {
     if (engine.runItem(item, { navigate, setQuery }) === "keep") return;
     setQuery("");
+    clearScope();
     setOpen(false);
     inputRef.current?.blur();
   }
@@ -155,8 +157,11 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
         e.preventDefault();
         runItem(flat[selectedIndex]);
       }
+    } else if (e.key === "Backspace" && !query && scopeModule) {
+      clearScope();
     } else if (e.key === "Escape") {
       if (query) setQuery("");
+      else if (scopeModule) clearScope();
       else {
         setOpen(false);
         inputRef.current?.blur();
@@ -240,7 +245,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             <SearchX size={16} className="mt-0.5 shrink-0 text-[hsl(var(--muted-foreground))]" aria-hidden />
             <span>
               <span className="block font-medium text-[hsl(var(--foreground))]">{showEmpty ? `Sin resultados para «${trimmedQuery}»` : "Sigue escribiendo para buscar"}</span>
-              <span className="block text-xs text-[hsl(var(--muted-foreground))]">Usa @ para personas o # para folios y números de serie.</span>
+              <span className="block text-xs text-[hsl(var(--muted-foreground))]">Usa @ para personas o un módulo, / para comandos y # para folios.</span>
             </span>
           </div>
         )}
@@ -274,6 +279,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching ? "scale-75 opacity-0" : "opacity-100")} />
             <Loader2 size={dock ? 17 : 19} className={cn("absolute animate-spin transition-opacity duration-150", searching ? "opacity-100" : "opacity-0")} />
           </span>
+          <ScopeChip module={scopeModule} onRemove={() => { clearScope(); inputRef.current?.focus(); }} />
           <input
             ref={inputRef}
             role="combobox"

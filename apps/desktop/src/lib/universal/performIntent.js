@@ -1,0 +1,33 @@
+// Runs an intent picked from the universal input. Every branch is a closed,
+// known action: a fixed route of an installed module, a registered quick action,
+// a prefilled editor, or opening MirAI without sending. Never a typed route.
+import { toast } from "sonner";
+import { moduleLaunchTarget } from "../commandPalette";
+import { QUICK_ACTIONS } from "../quickActionRegistry";
+import { useQuickNoteStore } from "../../modules/runly.notes/quick/quickNoteStore";
+import { openMiraiSidebar } from "../../modules/runly.chat/lib/miraiPageContext";
+
+export function performIntent(item, { navigate, modules }) {
+  const { action, text = "" } = item;
+  const module = modules.find((m) => m.key === action.moduleKey);
+  if (action.type === "mirai") {
+    openMiraiSidebar(text);
+    return;
+  }
+  if (!module) {
+    toast.error("No tienes acceso a este módulo.");
+    return;
+  }
+  if (action.type === "draft-note") {
+    useQuickNoteStore.getState().openWithDraft(text);
+  } else if (action.type === "draft-task") {
+    const params = new URLSearchParams({ open: "new-task" });
+    if (text) params.set("title", text.slice(0, 200));
+    navigate(`${moduleLaunchTarget(module)}?${params}`);
+  } else if (action.type === "quick") {
+    const quick = QUICK_ACTIONS.find((qa) => qa.moduleKey === module.key && qa.id === action.quickId);
+    if (quick) quick.run({ navigate });
+  } else if (action.type === "open" || action.type === "unread") {
+    navigate(action.path ? `/app/m/${module.key}${action.path}` : moduleLaunchTarget(module));
+  }
+}

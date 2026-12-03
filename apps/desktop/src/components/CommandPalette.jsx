@@ -7,6 +7,7 @@ import { useCommandStore, isCommandShortcut } from "../stores/command";
 import { ModuleIcon } from "./ModuleCard";
 import { PALETTE_MODES } from "../lib/commandQuery";
 import { useCommandEngine } from "../lib/useCommandEngine";
+import { ScopeChip } from "./ScopeChip";
 import { glassTileStyle, itemAccent } from "../lib/paletteAccent";
 
 export function CommandPalette({ activeModule }) {
@@ -17,7 +18,7 @@ export function CommandPalette({ activeModule }) {
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const {
-    sections, flat, modeMeta, trimmedQuery, scope, widened, setWidened, notice, searching, error, retry, showEmpty, runItem: runEngineItem,
+    sections, flat, modeMeta, trimmedQuery, scope, scopeModule, clearScope, widened, setWidened, notice, searching, error, retry, showEmpty, runItem: runEngineItem,
   } = useCommandEngine({ query, active: isOpen, activeModule });
 
   function runItem(item) {
@@ -73,6 +74,7 @@ export function CommandPalette({ activeModule }) {
     }
     setQuery("");
     setWidened(false);
+    clearScope();
     setSelectedIndex(0);
   }, [isOpen]);
 
@@ -108,11 +110,15 @@ export function CommandPalette({ activeModule }) {
                 size={15}
                 className="text-[hsl(var(--muted-foreground))] shrink-0"
               />
+              <ScopeChip module={scopeModule} onRemove={() => { clearScope(); inputRef.current?.focus(); }} />
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Backspace" && !query && scopeModule) clearScope();
+                }}
                 placeholder={scope.moduleKey ? `Buscar en ${scope.label}...` : "Buscar módulos, acciones, páginas..."}
                 className="flex-1 bg-transparent text-sm text-[hsl(var(--foreground))] placeholder:text-[hsl(var(--muted-foreground))] outline-none"
               />

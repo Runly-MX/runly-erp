@@ -14,7 +14,7 @@ const PRIORITY_OPTIONS = [
   { value: 'URGENT', label: 'Urgente' },
 ]
 
-export default function TaskFormModal({ open, onOpenChange, projectId, defaultStatusId, defaultDueDate = null }) {
+export default function TaskFormModal({ open, onOpenChange, projectId, defaultStatusId, defaultDueDate = null, defaultTitle = '' }) {
   const { data: statusesData } = useStatuses(projectId)
   const statuses = statusesData?.data ?? statusesData ?? []
   const { data: usersData } = useWorkspaceUsers(projectId)
@@ -31,7 +31,7 @@ export default function TaskFormModal({ open, onOpenChange, projectId, defaultSt
 
   useEffect(() => {
     if (open) {
-      setTitle('')
+      setTitle(defaultTitle)
       setStatusId(defaultStatusId ?? statuses.find((s) => s.isDefault)?.id ?? statuses[0]?.id ?? '')
       setPriority('NONE')
       setAssigneeId('__none__')

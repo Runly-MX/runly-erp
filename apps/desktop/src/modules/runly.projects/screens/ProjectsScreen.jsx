@@ -104,6 +104,9 @@ export default function ProjectsScreen() {
   // Capture the deep-link value on first render before clearing the URL.
   const initialOpenRef = useRef(searchParams.get("open") ?? null);
   const initialProjectRef = useRef(searchParams.get("project") ?? null);
+  // ?open=new-task&title=...: the Home / Ctrl+K task draft. Prefills the form, never saves on its own.
+  const initialTitleRef = useRef((searchParams.get("title") ?? "").slice(0, 200));
+  const [taskDraftTitle, setTaskDraftTitle] = useState("");
 
   // Clear ?open from the URL immediately so back-navigation doesn't re-trigger.
   useEffect(() => {
@@ -132,6 +135,15 @@ export default function ProjectsScreen() {
         else if (token) runly.projects.getTaskProject(taskId, token).then((res) => { if (res?.projectId) setSelectedId(res.projectId); }).catch(() => {});
         openTask(taskId);
       }
+      return;
+    }
+
+    if (open === "new-task" && !isLoading) {
+      initialOpenRef.current = null;
+      if (effectiveId) {
+        setTaskDraftTitle(initialTitleRef.current);
+        setTaskFormOpen(true);
+      } else toast("Crea un proyecto para agregarle tareas.");
       return;
     }
 
@@ -527,8 +539,12 @@ export default function ProjectsScreen() {
         {effectiveId && (
           <TaskFormModal
             open={taskFormOpen}
-            onOpenChange={setTaskFormOpen}
+            onOpenChange={(next) => {
+              setTaskFormOpen(next);
+              if (!next) setTaskDraftTitle("");
+            }}
             projectId={effectiveId}
+            defaultTitle={taskDraftTitle}
           />
         )}
 

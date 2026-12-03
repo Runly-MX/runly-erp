@@ -34,6 +34,8 @@ import { useChatFloatStore } from "../modules/runly.chat/store/chatFloatStore";
 import { useMiraiStatus } from "../modules/runly.chat/hooks/useMirAI";
 import { openMiraiSidebar } from "../modules/runly.chat/lib/miraiPageContext";
 import { isMiraiTabHidden, setMiraiTabHidden, useMiraiTabHidden } from "../modules/runly.chat/lib/miraiTabPreference";
+import { buildUniversal } from "./universal/universalItems";
+import { performIntent } from "./universal/performIntent";
 
 function runCommand(id) {
   if (id === "mirai-tab") {
@@ -63,18 +65,31 @@ export function useCommandEngine({ query, active, activeModule = null }) {
   const token = session?.access_token;
 
   const [widened, setWidened] = useState(false);
-  const scope = resolveSearchScope(activeModule, widened);
+  // "@Inventario" chip: the person pinned the search to one module.
+  const [scopeKey, setScopeKey] = useState(null);
+  const scopeModule = scopeKey ? availableModules.find((m) => m.key === scopeKey) ?? null : null;
+  const contextModule = scopeModule ?? activeModule;
   const { mode, text } = useMemo(() => parseQuery(query), [query]);
   const modeMeta = mode ? PALETTE_MODES[mode] : null;
   const trimmedQuery = text.trim();
-  const searchActive = active && isOnline && !isLocalMode(mode) && trimmedQuery.length >= SEARCH_MIN_LENGTH;
-  const { response, loading, error, retry } = useCommandSearch({ enabled: searchActive, query: text, moduleKey: scope.moduleKey, token });
+  const { data: miraiStatus } = useMiraiStatus();
+  const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
+  // Deterministic intents, "/" commands, "@" mentions and drafts (no AI), plus the search plan.
+  const universal = useMemo(
+    () => (active ? buildUniversal({ mode, text, modules: availableModules, miraiAvailable, scopeKey }) : null),
+    [active, mode, text, availableModules, miraiAvailable, scopeKey],
+  );
+  const plan = universal?.search ?? { text, moduleKey: null, sources: null, skip: true };
+  const scope = plan.moduleKey && !scopeModule
+    ? { ...resolveSearchScope(availableModules.find((m) => m.key === plan.moduleKey) ?? null, false), canWiden: false }
+    : resolveSearchScope(contextModule, widened);
+  const searchText = plan.text.trim();
+  const searchActive = active && isOnline && !plan.skip && !isLocalMode(mode) && searchText.length >= SEARCH_MIN_LENGTH;
+  const { response, loading, error, retry } = useCommandSearch({ enabled: searchActive, query: searchText, moduleKey: scope.moduleKey, sources: plan.sources, token });
   const [recents, setRecents] = useState(() => loadRecents());
   const isDark = useThemeStore((s) => s.isDark);
   const chatHidden = useChatFloatStore((s) => s.hidden);
   const miraiTabHidden = useMiraiTabHidden();
-  const { data: miraiStatus } = useMiraiStatus();
-  const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
   const commands = useMemo(
     () =>
       buildPaletteCommands({
@@ -94,20 +109,21 @@ export function useCommandEngine({ query, active, activeModule = null }) {
     if (!active) return { sections: [], flat: [] };
     const base = buildCommandItems({
       availableModules,
-      activeModule,
-      query: text,
+      activeModule: contextModule,
+      query: mode === "people" ? "" : text,
       isOnline,
       offlineModuleKeys: OFFLINE_MODULES,
-      searchGroups: filterGroupsForMode(orderGroups(response?.groups ?? [], scope.moduleKey), mode),
+      // "@Inventario cisco" searches records of that module, not people.
+      searchGroups: filterGroupsForMode(orderGroups(response?.groups ?? [], scope.moduleKey), mode === "people" && plan.moduleKey ? null : mode),
       mode,
       recents,
       commands,
       quickActions: QUICK_ACTIONS,
     });
     const extras = buildSearchExtras({ scope, response, searching: searchActive });
-    const all = [...extras.top, ...base.sections, ...extras.bottom];
+    const all = [...(universal?.top ?? []), ...extras.top, ...base.sections, ...(universal?.bottom ?? []), ...extras.bottom];
     return { sections: all, flat: all.flatMap((sec) => sec.items) };
-  }, [active, availableModules, activeModule, commands, text, mode, recents, isOnline, response, scope.moduleKey, scope.canWiden, scope.label, searchActive]);
+  }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, scope.moduleKey, scope.canWiden, scope.label, searchActive, universal, plan.moduleKey]);
 
   const searching = searchActive && loading;
   const showEmpty = searchActive && !loading && !error && flat.length === 0 && isReallyEmpty(response);
@@ -117,7 +133,9 @@ export function useCommandEngine({ query, active, activeModule = null }) {
   function runItem(item, { navigate, setQuery }) {
     if (!item || item.blocked) return "keep";
     if (item.kind === "widen") {
-      setWidened(true);
+      // With an "@Módulo" chip, widening means removing the chip.
+      if (scopeKey) setScopeKey(null);
+      else setWidened(true);
       return "keep";
     }
     if (item.kind === "suggestion" && !item.target) {
@@ -126,6 +144,16 @@ export function useCommandEngine({ query, active, activeModule = null }) {
     }
     if (item.kind === "command") {
       runCommand(item.command);
+      return "done";
+    }
+    if (item.kind === "scope") {
+      setScopeKey(item.scopeKey);
+      setWidened(false);
+      setQuery(item.text ?? "");
+      return "keep";
+    }
+    if (item.kind === "intent") {
+      performIntent(item, { navigate, modules: availableModules });
       return "done";
     }
     const recent = toRecent(item);
@@ -146,6 +174,8 @@ export function useCommandEngine({ query, active, activeModule = null }) {
     modeMeta,
     trimmedQuery,
     scope,
+    scopeModule,
+    clearScope: () => setScopeKey(null),
     widened,
     setWidened,
     notice: fallbackNotice(response, scope.label),

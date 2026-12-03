@@ -20,6 +20,7 @@ export function useQuickNotes({ enabled }) {
   const queryClient = useQueryClient();
   const noteId = useQuickNoteStore((s) => s.noteId);
   const setNoteId = useQuickNoteStore((s) => s.setNoteId);
+  const draft = useQuickNoteStore((s) => s.draft);
   const [creating, setCreating] = useState(false);
   const autoCreatedRef = useRef(false);
   const active = Boolean(enabled && token);
@@ -46,11 +47,11 @@ export function useQuickNotes({ enabled }) {
     if (noteQuery.isError || (note && !isDocumentNote(note))) setNoteId(null);
   }, [noteQuery.isError, note, setNoteId]);
 
-  const createNote = useCallback(async () => {
+  const createNote = useCallback(async (title = "") => {
     if (!token || creating) return;
     setCreating(true);
     try {
-      const res = await runly.notes.create({ title: "", content: "" }, token);
+      const res = await runly.notes.create({ title: typeof title === "string" ? title : "", content: "" }, token);
       const created = res?.note;
       if (created?.id) {
         queryClient.setQueryData(["notes", created.id], { note: created });
@@ -65,14 +66,22 @@ export function useQuickNotes({ enabled }) {
   // First open: continue with the most recent note, or create one when the
   // user has none yet, so typing can start immediately.
   useEffect(() => {
-    if (!active || noteId || !listQuery.isSuccess) return;
+    if (!active || draft || noteId || !listQuery.isSuccess) return;
     if (notes.length > 0) {
       setNoteId(notes[0].id);
     } else if (!autoCreatedRef.current) {
       autoCreatedRef.current = true;
       createNote();
     }
-  }, [active, noteId, listQuery.isSuccess, notes, setNoteId, createNote]);
+  }, [active, draft, noteId, listQuery.isSuccess, notes, setNoteId, createNote]);
+
+  // The person picked "Crear nota" with text: one new note with that title (an explicit action, never while typing).
+  useEffect(() => {
+    if (!active || !draft || creating) return;
+    useQuickNoteStore.getState().clearDraft();
+    autoCreatedRef.current = true;
+    createNote(draft);
+  }, [active, draft, creating, createNote]);
 
   return {
     notes,

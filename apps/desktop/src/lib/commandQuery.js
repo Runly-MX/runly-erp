@@ -4,8 +4,9 @@
 
 export const PALETTE_MODES = {
   actions: { prefix: ">", label: "Acciones", hint: "acciones y herramientas" },
-  modules: { prefix: "/", label: "Módulos", hint: "módulos" },
-  people: { prefix: "@", label: "Personas", hint: "contactos, usuarios y empleados" },
+  // "/" = commands (/nota, /tarea...) and modules; "@" = mentions: people, a module to filter by, or MirAI.
+  modules: { prefix: "/", label: "Comandos", hint: "comandos y módulos" },
+  people: { prefix: "@", label: "Menciones", hint: "personas, módulos y MirAI" },
   records: { prefix: "#", label: "Registros", hint: "folios, números y registros" },
   help: { prefix: "?", label: "Ayuda", hint: "ayuda y guías" },
 };

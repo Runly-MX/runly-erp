@@ -38,10 +38,20 @@ export function useMiraiRecordContext(ctx) {
 // global sidebar without importing MiraiSidebarHost's internal open state.
 let openRequestId = 0;
 const openListeners = new Set();
+let pendingDraft = null;
 
-export function openMiraiSidebar() {
+// `draft` (optional) prefills the sidebar composer; it is never sent on its own.
+export function openMiraiSidebar(draft) {
+  pendingDraft = typeof draft === "string" && draft.trim() ? draft.trim().slice(0, 2000) : null;
   openRequestId += 1;
   openListeners.forEach((l) => l());
+}
+
+// Read once by the sidebar composer: returns the pending draft and clears it.
+export function takeMiraiDraft() {
+  const draft = pendingDraft;
+  pendingDraft = null;
+  return draft;
 }
 
 export function useMiraiOpenRequest() {

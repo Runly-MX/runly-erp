@@ -13,8 +13,12 @@ export const useQuickNoteStore = create(
       bubblePos: null,
       mobileY: null, // phones: panel is full width, only its top is draggable
       noteId: null,
+      // Text typed in the Home/Ctrl+K "Crear nota" draft: the pad creates one note titled with it. Not persisted.
+      draft: null,
 
       open: () => set({ isOpen: true, minimized: false }),
+      openWithDraft: (text) => set({ isOpen: true, minimized: false, draft: String(text ?? "").slice(0, 200) || null }),
+      clearDraft: () => set({ draft: null }),
       close: () => set({ isOpen: false, minimized: false }),
       minimize: () => set({ minimized: true }),
       restore: () => set({ minimized: false }),

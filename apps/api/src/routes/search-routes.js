@@ -18,6 +18,9 @@ export function createSearchRouter({
   dynamicProviders = createCustomProviders({ prisma }),
 }) {
   const app = new Hono();
+  // "contacts,users" -> ["contacts", "users"]; bounded so a long string cannot cost anything.
+  const parseSources = (raw) =>
+    String(raw ?? "").split(",").map((s) => s.trim()).filter((s) => /^[a-z0-9._-]{1,60}$/i.test(s)).slice(0, 20);
 
   app.get("/search", async (c) => {
     const context = await getUserContext(c);
@@ -52,6 +55,7 @@ export function createSearchRouter({
       q,
       moduleKey: String(c.req.query("module") ?? "").trim() || null,
       limit: c.req.query("limit"),
+      sources: parseSources(c.req.query("sources")),
       ...(providerTimeoutMs ? { timeoutMs: providerTimeoutMs } : {}),
       ...(suggest ? { suggest } : {}),
     });
