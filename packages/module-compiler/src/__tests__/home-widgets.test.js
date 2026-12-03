@@ -61,3 +61,13 @@ test('homeSearch and widget pulse flow from the definition into the manifest and
   hostile.homeSearch.commands[0].name = 'mirai'
   assert.ok(codes(hostile).includes('HOME_SEARCH_INVALID'))
 })
+
+test('a toolchain without homeSearch or homeWidgetPulse is told so instead of ignoring them', async () => {
+  const { featureGaps } = await import('../features.js')
+  const def = structuredClone(BASE)
+  def.homeWidgets[0].pulse = { priority: 'high' }
+  def.homeSearch = { intents: [{ id: 'abiertas', title: 'Abiertas', terms: ['orden'], action: { type: 'open' } }] }
+  const gaps = featureGaps(def, { expressions: 1 }).map((gap) => gap.feature)
+  assert.ok(gaps.includes('homeSearch') && gaps.includes('homeWidgetPulse'))
+  assert.deepEqual(featureGaps(def, { homeSearch: 1, homeWidgetPulse: 1, expressions: 1 }), [])
+})

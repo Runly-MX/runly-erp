@@ -235,7 +235,7 @@ Un módulo puede declarar frases, comandos `/` y búsquedas acotadas sin escribi
 - Nombres reservados: los comandos de la plataforma (`nota`, `tarea`, `reunion`, `activo`, `chat`, `archivo`, `calendario`), MirAI (`mirai`, `mira`, `ia`, `ai`, `asistente`) y áreas del sistema (`ayuda`, `ajustes`, `admin`, `usuarios`, `permisos`...). Un manifiesto que los use no se instala. Si dos módulos declaran el mismo nombre, gana el de clave menor y el otro lo pierde en silencio.
 - Solo aparecen mientras el módulo esté instalado, activo y autorizado para la persona; al desinstalarlo o desactivarlo desaparecen sin recompilar la aplicación. Nada de esto usa inteligencia artificial.
 - Los registros de tu módulo se siguen buscando por la búsqueda global con el permiso `<modelo>.read`; los campos cuyo nombre sugiere credenciales (`password`, `token`, `secret`, `api_key`...) nunca se buscan, aunque estén marcados como buscables.
-- Developer Hub y el MCP leen este contrato desde `docs/developers`; no requieren cambios de esquema salvo permitir `homeSearch` en la definición del Constructor, que el compilador ya acepta.
+- Detección de versión: el motor declara `homeSearch: 1` y `homeWidgetPulse: 1` en `RME3_ENGINE_CONTRACT.features`. Un toolchain que no las declare rechaza una definición que las use con un mensaje que nombra la capacidad (no las ignora). El Developer Hub valida con el toolchain que tenga instalado: hasta que adopte la versión que las incluye, una definición con `homeSearch` o `pulse` se rechaza ahí aunque el ERP la acepte.
 
 ## Dejar que cada persona elija tus notificaciones
 
