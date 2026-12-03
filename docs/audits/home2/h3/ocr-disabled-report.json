@@ -1,0 +1,28 @@
+{
+  "checks": [
+    {
+      "name": "content search asked and answered empty",
+      "ok": true,
+      "detail": [
+        {
+          "path": "/content/search",
+          "status": 200,
+          "count": 0
+        }
+      ]
+    },
+    {
+      "name": "no document group and no error state",
+      "ok": true,
+      "detail": [
+        "Ayuda",
+        "Quizá buscabas"
+      ]
+    },
+    {
+      "name": "general search still answered",
+      "ok": true
+    }
+  ],
+  "errors": []
+}

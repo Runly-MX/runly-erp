@@ -82,7 +82,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const [open, setOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const engine = useCommandEngine({ query, active: open });
-  const { modeMeta, trimmedQuery, searching, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
+  const { modeMeta, trimmedQuery, searching, searchingContent, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
 
   // An empty query shows the prefix hints and the palette recents, not the whole catalog.
@@ -188,11 +188,11 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
           : "glass-floating top-full mt-2 max-h-[calc(100dvh-20rem)]",
       )}
     >
-      {(modeMeta || notice || searching) && (
+      {(modeMeta || notice || searching || searchingContent) && (
         <div className="flex shrink-0 items-center gap-2 border-b border-[hsl(var(--border))] px-3 py-2 text-xs text-[hsl(var(--muted-foreground))]">
-          {searching ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Info size={13} aria-hidden />}
+          {searching || searchingContent ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <Info size={13} aria-hidden />}
           <span className="min-w-0 truncate" aria-live="polite">
-            {searching ? "Buscando..." : modeMeta ? `Buscando solo ${modeMeta.hint}. Borra «${modeMeta.prefix}» para volver a todo.` : notice}
+            {searching ? "Buscando..." : searchingContent ? "Buscando también dentro de los documentos..." : modeMeta ? `Buscando solo ${modeMeta.hint}. Borra «${modeMeta.prefix}» para volver a todo.` : notice}
           </span>
         </div>
       )}

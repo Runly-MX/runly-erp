@@ -18,7 +18,7 @@ export function CommandPalette({ activeModule }) {
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const {
-    sections, flat, modeMeta, trimmedQuery, scope, scopeModule, clearScope, widened, setWidened, notice, searching, error, retry, showEmpty, runItem: runEngineItem,
+    sections, flat, modeMeta, trimmedQuery, scope, scopeModule, searchingContent, clearScope, widened, setWidened, notice, searching, error, retry, showEmpty, runItem: runEngineItem,
   } = useCommandEngine({ query, active: isOpen, activeModule });
 
   function runItem(item) {
@@ -166,10 +166,10 @@ export function CommandPalette({ activeModule }) {
               </div>
             )}
 
-            {searching && (
+            {(searching || searchingContent) && (
               <div className="shrink-0 px-4 py-1.5 border-b border-[hsl(var(--border))] flex items-center gap-2 text-[11px] text-[hsl(var(--muted-foreground))]">
                 <Loader2 size={12} className="animate-spin" />
-                Buscando...
+                {searching ? "Buscando..." : "Buscando también dentro de los documentos..."}
               </div>
             )}
 

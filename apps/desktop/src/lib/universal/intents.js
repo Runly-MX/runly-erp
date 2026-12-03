@@ -15,7 +15,7 @@ const SCHEDULE_VERBS = ["agendar", "programar", "planear", "organizar", ...CREAT
 //   scope  -> search only inside the module (the leftover words are the query)
 //   unread -> unread conversations from the Chat cache (H3)
 export const INTENTS = [
-  { id: "unread", moduleKey: "runly.chat", title: "Mensajes sin leer", icon: "MessageSquareDot", verbs: OPEN_VERBS, terms: ["mensaje", "chat", "conversacion"], needs: ["leer", "leido", "nuevo", "pendiente", "unread"], action: { type: "unread", path: "/chat/inbox" } },
+  { id: "unread", moduleKey: "runly.chat", title: "Mensajes sin leer", icon: "MessageSquareDot", verbs: OPEN_VERBS, terms: ["mensaje", "chat", "conversacion"], needs: ["leer", "leido", "nuevo", "pendiente", "unread", "sin"], action: { type: "unread", path: "/chat/inbox" } },
   { id: "messages", moduleKey: "runly.chat", title: "Abrir mensajes", subtitle: "Tus conversaciones", icon: "MessageSquare", verbs: OPEN_VERBS, terms: ["mensaje", "chat", "conversacion", "inbox", "bandeja", "platica"], action: { type: "open", path: "/chat/inbox" } },
   { id: "schedule-meeting", moduleKey: "runly.chat", title: "Programar reunión", subtitle: "Fecha, hora e invitaciones", icon: "CalendarPlus", create: true, verbs: SCHEDULE_VERBS, terms: ["reunion", "junta", "cita", "meeting", "videollamada"], action: { type: "quick", quickId: "meeting-schedule" } },
   { id: "new-note", moduleKey: "runly.notes", title: "Crear nota", subtitle: "Bloc de notas rápido", icon: "StickyNote", create: true, verbs: CREATE_VERBS, terms: ["nota", "apunte"], action: { type: "draft-note" } },

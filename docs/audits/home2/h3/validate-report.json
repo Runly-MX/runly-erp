@@ -1,0 +1,61 @@
+{
+  "checks": [
+    {
+      "name": "login lands on the new Home",
+      "ok": true
+    },
+    {
+      "name": "remembered view after reload",
+      "ok": true
+    },
+    {
+      "name": "top bar search visible on Mi espacio",
+      "ok": true
+    },
+    {
+      "name": "top bar search hidden on Inicio",
+      "ok": true
+    },
+    {
+      "name": "theme toggles with the Home open",
+      "ok": true
+    },
+    {
+      "name": "classic Home shows its search in the top bar",
+      "ok": true
+    },
+    {
+      "name": "classic Home persists after reload",
+      "ok": true
+    },
+    {
+      "name": "back to the new Home",
+      "ok": true
+    },
+    {
+      "name": "company switch with a pending search",
+      "ok": true,
+      "detail": {
+        "composerValue": ""
+      }
+    },
+    {
+      "name": "switched back to the original company",
+      "ok": true
+    },
+    {
+      "name": "view after switching companies back",
+      "ok": true,
+      "detail": "inicio"
+    },
+    {
+      "name": "logout with a pending search reaches the login screen",
+      "ok": true
+    },
+    {
+      "name": "new login returns to the remembered Inicio",
+      "ok": true
+    }
+  ],
+  "errors": []
+}

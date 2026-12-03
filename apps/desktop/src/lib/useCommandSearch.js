@@ -10,7 +10,7 @@ import {
 } from "./commandSearch";
 
 // Debounced, abortable global search. Late responses never overwrite newer ones.
-export function useCommandSearch({ enabled, query, moduleKey, sources = null, token }) {
+export function useCommandSearch({ enabled, query, moduleKey, sources = null, token, companyId = null }) {
   const [state, dispatch] = useReducer(searchReducer, initialSearchState);
   const [nonce, setNonce] = useState(0);
   const idRef = useRef(0);
@@ -18,7 +18,8 @@ export function useCommandSearch({ enabled, query, moduleKey, sources = null, to
   const active = enabled && Boolean(token) && trimmed.length >= SEARCH_MIN_LENGTH;
   // Narrowed providers ("@" people, an email): part of the request identity.
   const sourcesKey = sources?.length ? sources.join(",") : "";
-  const reqKey = `${moduleKey ?? ""}|${sourcesKey}|${trimmed}`;
+  // The company is part of the identity: a switch aborts the request and drops its answer.
+  const reqKey = `${companyId ?? ""}|${moduleKey ?? ""}|${sourcesKey}|${trimmed}`;
 
   useEffect(() => {
     if (!active) {
@@ -45,7 +46,7 @@ export function useCommandSearch({ enabled, query, moduleKey, sources = null, to
       clearTimeout(timer);
       controller.abort();
     };
-  }, [active, trimmed, moduleKey, sourcesKey, token, nonce]);
+  }, [active, trimmed, moduleKey, sourcesKey, token, nonce, reqKey]);
 
   const retry = useCallback(() => setNonce((n) => n + 1), []);
   // Between typing and the debounce firing, the old data is stale for this query.

@@ -113,6 +113,8 @@ test("search plan: skip command phrases, narrow mentions and identifiers", async
   const { buildUniversal } = await import("../universal/universalItems.js");
   const modules = [...ALL].map((key) => ({ key, name: key.split(".").pop(), navigation: [] }));
   assert.equal(buildUniversal({ mode: null, text: "mis mensajes", modules }).search.skip, true);
+  const unread = buildUniversal({ mode: null, text: "mensajes sin leer", modules });
+  assert.deepEqual([unread.search.skip, unread.bottom.length], [true, 0]);
   assert.equal(buildUniversal({ mode: null, text: "notas", modules }).search.skip, false);
   const scoped = buildUniversal({ mode: null, text: "buscar equipo cisco", modules }).search;
   assert.deepEqual([scoped.text, scoped.moduleKey], ["cisco", "runly.inventory"]);

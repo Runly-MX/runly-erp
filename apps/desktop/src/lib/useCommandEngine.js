@@ -3,6 +3,7 @@
 // permission-gated global search (GET /search) and the palette recents.
 // Each surface owns its input, keyboard handling and layout; this owns results.
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useOfflineStore, OFFLINE_MODULES } from "@runly/offline";
 import { useRuntimeModules } from "../app/useRuntimeModules";
@@ -36,6 +37,11 @@ import { openMiraiSidebar } from "../modules/runly.chat/lib/miraiPageContext";
 import { isMiraiTabHidden, setMiraiTabHidden, useMiraiTabHidden } from "../modules/runly.chat/lib/miraiTabPreference";
 import { buildUniversal } from "./universal/universalItems";
 import { performIntent } from "./universal/performIntent";
+import { mergeContentResults, unreadItems, withPeopleActions } from "./universal/contextResults";
+import { useContentSearch } from "./useContentSearch";
+import { useActiveCompany } from "../company/ActiveCompanyProvider";
+import { runly } from "./runly";
+import { getConversationDisplayName } from "../modules/runly.chat/lib/chatUtils";
 
 function runCommand(id) {
   if (id === "mirai-tab") {
@@ -61,8 +67,10 @@ function runCommand(id) {
 export function useCommandEngine({ query, active, activeModule = null }) {
   const { availableModules } = useRuntimeModules();
   const isOnline = useOfflineStore((s) => s.isOnline);
-  const { session } = useAuth();
+  const { session, userProfile } = useAuth();
   const token = session?.access_token;
+  const { activeCompanyId } = useActiveCompany();
+  const hasModule = (key) => availableModules.some((m) => m.key === key);
 
   const [widened, setWidened] = useState(false);
   // "@Inventario" chip: the person pinned the search to one module.
@@ -85,7 +93,19 @@ export function useCommandEngine({ query, active, activeModule = null }) {
     : resolveSearchScope(contextModule, widened);
   const searchText = plan.text.trim();
   const searchActive = active && isOnline && !plan.skip && !isLocalMode(mode) && searchText.length >= SEARCH_MIN_LENGTH;
-  const { response, loading, error, retry } = useCommandSearch({ enabled: searchActive, query: searchText, moduleKey: scope.moduleKey, sources: plan.sources, token });
+  const { response, loading, error, retry } = useCommandSearch({ enabled: searchActive, query: searchText, moduleKey: scope.moduleKey, sources: plan.sources, token, companyId: activeCompanyId });
+  // H3: document content / OCR, after and independent of the general search.
+  const contentActive = searchActive && (mode == null || mode === "records") && !plan.sources && hasModule("runly.files") && (!scope.moduleKey || scope.moduleKey === "runly.files");
+  const content = useContentSearch({ enabled: contentActive, query: searchText, token, companyId: activeCompanyId });
+  // H3: "mensajes sin leer" reads the Chat list cache the top bar badge keeps warm (same key and fetcher,
+  // no history); it only subscribes while that intent is on screen.
+  const wantUnread = Boolean(universal?.top.some((sec) => sec.items.some((it) => it.key === "intent:unread")));
+  const { data: chatList } = useQuery({
+    queryKey: ["chat-conversations"],
+    queryFn: () => runly.chat.listConversations({}, token),
+    enabled: wantUnread && Boolean(token) && hasModule("runly.chat"),
+    staleTime: 30_000,
+  });
   const [recents, setRecents] = useState(() => loadRecents());
   const isDark = useThemeStore((s) => s.isDark);
   const chatHidden = useChatFloatStore((s) => s.hidden);
@@ -121,9 +141,20 @@ export function useCommandEngine({ query, active, activeModule = null }) {
       quickActions: QUICK_ACTIONS,
     });
     const extras = buildSearchExtras({ scope, response, searching: searchActive });
-    const all = [...(universal?.top ?? []), ...extras.top, ...base.sections, ...(universal?.bottom ?? []), ...extras.bottom];
+    const colorOf = (key) => availableModules.find((m) => m.key === key)?.color;
+    const top = [...(universal?.top ?? [])];
+    if (wantUnread) {
+      const items = unreadItems(chatList?.data, { nameOf: (c) => getConversationDisplayName(c, userProfile?.id), color: colorOf("runly.chat") });
+      const at = top.findIndex((sec) => sec.id === "intents") + 1;
+      top.splice(at, 0, items.length
+        ? { id: "unread", title: "Sin leer", items }
+        : { id: "unread", title: "Sin leer", items: [{ key: "unread:none", kind: "intent", title: "No tienes mensajes sin leer", subtitle: "Abrir mensajes · Chat", keywords: [], icon: "CheckCheck", color: colorOf("runly.chat"), action: { type: "open", moduleKey: "runly.chat", path: "/chat/inbox" }, text: "", target: null, blocked: false }] });
+    }
+    let found = withPeopleActions(base.sections, { chatAvailable: hasModule("runly.chat"), color: colorOf("runly.chat") });
+    found = mergeContentResults(found, content.data, { color: colorOf("runly.files") });
+    const all = [...top, ...extras.top, ...found, ...(universal?.bottom ?? []), ...extras.bottom];
     return { sections: all, flat: all.flatMap((sec) => sec.items) };
-  }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, scope.moduleKey, scope.canWiden, scope.label, searchActive, universal, plan.moduleKey]);
+  }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, scope.moduleKey, scope.canWiden, scope.label, searchActive, universal, plan.moduleKey, wantUnread, chatList, userProfile?.id, content.data]);
 
   const searching = searchActive && loading;
   const showEmpty = searchActive && !loading && !error && flat.length === 0 && isReallyEmpty(response);
@@ -153,7 +184,7 @@ export function useCommandEngine({ query, active, activeModule = null }) {
       return "keep";
     }
     if (item.kind === "intent") {
-      performIntent(item, { navigate, modules: availableModules });
+      performIntent(item, { navigate, modules: availableModules, token });
       return "done";
     }
     const recent = toRecent(item);
@@ -180,6 +211,7 @@ export function useCommandEngine({ query, active, activeModule = null }) {
     setWidened,
     notice: fallbackNotice(response, scope.label),
     searching,
+    searchingContent: contentActive && content.loading && !loading,
     error,
     retry,
     showEmpty,

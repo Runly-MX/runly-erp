@@ -159,6 +159,8 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const cursor=query.cursor?decodeCursor(query.cursor,cursorScope):null;
     const source = query.searchIn === 'ocr' ? 'ocr' : null;
     const folderId = query.folderId && query.folderId !== 'root' ? uuid.parse(query.folderId) : null;
+    // Optional smaller page (the Home composer asks a handful): fewer per-candidate ACL checks.
+    const pageSize = Math.min(Math.max(Number.parseInt(query.limit, 10) || 50, 1), 50);
     // Bounded candidates. Current ACL is still checked before returning any text.
     const candidates = await prisma.$queryRaw`WITH matches AS (
       SELECT j.file_id AS id,max(CASE WHEN p.normalized ~ ${`\\m${normalized.replace(/ /g,'\\s+')}\\M`} THEN 100
@@ -183,7 +185,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       AND (${query.workspace !== 'mine'} OR f.uploaded_by_id=${args.activeContext.profileId}::uuid)
       AND (${query.workspace !== 'shared'} OR EXISTS(SELECT 1 FROM file_asset_share s WHERE s.file_id=f.id
         AND s.user_id=${args.activeContext.profileId}::uuid AND s.status='ACCEPTED'))
-      ORDER BY ranked.rank DESC,f.id LIMIT 50`;
+      ORDER BY ranked.rank DESC,f.id LIMIT ${pageSize}`;
     const data = [];
     const recordFilter = query.record ? await recordFilesWhere(prisma, companyId, String(query.record)) : null;
     const candidatePages = candidates.length ? await prisma.$queryRaw`SELECT DISTINCT ON (j.file_id) j.file_id,p.unit,p.reference,p.source,p.text,
@@ -214,7 +216,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     }
     // Never expose that a page of invisible candidates exists. Mixed-visibility
     // broad searches can be incomplete until visibility is pushed into ranking.
-    return { data, nextCursor: data.length === 50 ? encodeCursor(candidates.at(-1),cursorScope) : null };
+    return { data, nextCursor: data.length === pageSize ? encodeCursor(candidates.at(-1),cursorScope) : null };
   }
   // Capped, cached count: never a full scan per dashboard refresh. `capped` means "at least this many".
   const eligibleCache = new Map();
