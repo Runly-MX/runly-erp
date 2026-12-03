@@ -187,7 +187,7 @@ export function ModuleUpdateReview({ moduleKey, file, token, onApplied, onChange
               Este módulo aún no está instalado, así que su API todavía no existe: si tus pantallas consultan datos, en la vista previa verás errores de carga (404). Aplica e instala el módulo para probarlas con datos.
             </p>
           )}
-          <CustomViewPreview moduleKey={moduleKey} previewId={report.preview.id} views={report.customViews} token={token} />
+          <CustomViewPreview moduleKey={moduleKey} previewId={report.preview.id} views={report.customViews} blueprints={report.preview.blueprints} token={token} />
         </section>
       )}
 

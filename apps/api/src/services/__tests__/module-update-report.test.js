@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildUpdateReport, describeOperation, invalidPackageReport } from "../module-update-report.js";
+import { entityApiPath, entityFields } from "../../../../../packages/ui/src/lib/module-runtime/entity-helpers.js";
 
 const staged = {
   manifest: { version: "1.2.0" },
@@ -24,7 +25,10 @@ test("safe changes are listed; unsupported ones and drift block, mirroring publi
   assert.match(report.blockers[0], /eliminaría la columna edad/);
   assert.ok(report.warnings.some((warning) => warning.includes("runly.catalog")));
   assert.deepEqual(report.customViews, [{ key: "x.panel", title: "Panel", component: "custom.x:Panel", path: "/app/m/custom.x/panel" }]);
-  assert.deepEqual(report.preview, { id: "11111111-1111-4111-8111-111111111111" });
+  assert.deepEqual(report.preview, {
+    id: "11111111-1111-4111-8111-111111111111",
+    blueprints: staged.views.map(({ key, kind, schema }) => ({ key, kind, schema })),
+  });
 });
 
 test("a clean update is not blocked but warns when the version did not increase", () => {
@@ -33,6 +37,19 @@ test("a clean update is not blocked but warns when the version did not increase"
   assert.equal(report.versionNotIncreased, true);
   assert.ok(report.warnings.some((warning) => warning.includes("Unexpected token")));
   assert.equal(report.preview, null);
+});
+
+test("a new ZIP preview resolves entity hooks from its own views before installation", () => {
+  const report = buildUpdateReport({
+    staged: { ...staged, views: [...staged.views,
+      { key: "x.table", kind: "TABLE", schema: { entity: "receipt", apiPath: "/x/receipts" } },
+      { key: "x.form", kind: "FORM", schema: { entity: "receipt", sections: [{ fields: [{ field: "name", label: "Nombre", type: "text" }] }] } },
+    ] },
+    moduleRow: null, preflight: {}, preview: { id: "preview" },
+  });
+  assert.equal(report.installed, false);
+  assert.equal(entityApiPath(report.preview.blueprints, "receipt"), "/x/receipts");
+  assert.equal(entityFields(report.preview.blueprints, "receipt")[0].label, "Nombre");
 });
 
 test("invalid packages and operation texts", () => {

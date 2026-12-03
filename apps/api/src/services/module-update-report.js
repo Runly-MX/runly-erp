@@ -126,7 +126,11 @@ export function buildUpdateReport({ staged, moduleRow, preflight, noChanges, pre
     customViews,
     structure: describeStructure(schema),
     decisionsPending: (schema?.blockers ?? []).some((entry) => pendingDecision.has(entry.reason)),
-    preview: preview?.id ? { id: preview.id } : null,
+    preview: preview?.id ? {
+      id: preview.id,
+      // Entity hooks need the ZIP's declarations, including views not installed yet.
+      blueprints: (staged.views ?? []).map(({ key, kind, schema }) => ({ key, kind, schema })),
+    } : null,
     // Static design findings for components/ (module-compiler design-review);
     // informative only, never blockers.
     designReview,
