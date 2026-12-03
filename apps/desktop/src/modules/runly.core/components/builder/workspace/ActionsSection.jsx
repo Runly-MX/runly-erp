@@ -6,7 +6,7 @@ import { Badge, Button, ConfirmDialog, EmptyState } from "@runly/ui";
 import { ArrowRight, Database, KeyRound, Plus, Trash2, Workflow, Zap } from "lucide-react";
 import { MAX_ACTIONS, actionKind } from "@runly/module-compiler/browser";
 import { PLACEMENT_LABELS, describeAction } from "../../../lib/actionHelpers";
-import { keyFromName } from "../../../lib/automationStarters";
+import { keyFromName } from "../../../lib/automationKey";
 import { ActionDesigner } from "../ActionDesigner";
 
 const NEW = "+nueva";
