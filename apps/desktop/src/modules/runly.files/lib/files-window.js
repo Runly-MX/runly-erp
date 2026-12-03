@@ -1,10 +1,3 @@
-export function filesWindow(count, columns, rowHeight, top, bottom, overscan = 600) {
-  const rows = Math.ceil(count / columns);
-  const first = Math.min(rows, Math.max(0, Math.floor((top - overscan) / rowHeight)));
-  const last = Math.min(rows, Math.max(first, Math.ceil((bottom + overscan) / rowHeight)));
-  return { start: first * columns, end: Math.min(count, last * columns), offset: first * rowHeight, height: rows * rowHeight };
-}
-
 // Geometry covers unmounted items too, so scrolling a marquee retains its range.
 export function filesInArea(items, columns, rowHeight, width, area, padding = 4, gap = 0) {
   const cellWidth = (width - (columns - 1) * gap) / columns;

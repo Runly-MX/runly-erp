@@ -1,5 +1,6 @@
 // Lib
 export { cn } from "./lib/utils.js";
+export { WindowedCollection } from "./components/WindowedCollection.jsx";
 export { getSafeAreaInsets } from "./lib/safeArea.js";
 export { useSafeAreaInsets } from "./hooks/useSafeAreaInsets.js";
 

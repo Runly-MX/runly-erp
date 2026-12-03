@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ErrorState, MediaGallery, PageHeader, SearchInput } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider'
+import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { runly } from '../../../lib/runly'
 
 const PAGE_SIZE = 120
@@ -12,6 +13,7 @@ const GROUPINGS = [{ key: 'group', label: 'Por inventario' }]
 
 export default function InventoryMediaScreen() {
   const { session } = useAuth()
+  const { activeCompanyId } = useActiveCompany()
   const navigate = useNavigate()
   const token = session?.access_token
   const [search, setSearch] = useState('')
@@ -25,7 +27,7 @@ export default function InventoryMediaScreen() {
   }, [search])
 
   const query = useInfiniteQuery({
-    queryKey: ['inventory', 'media', debounced, kind, sort],
+    queryKey: ['inventory', 'media', activeCompanyId, debounced, kind, sort],
     queryFn: ({ pageParam }) => runly.inventory.listMedia({ page: pageParam, pageSize: PAGE_SIZE, search: debounced || undefined, kind: kind === 'all' ? undefined : kind, sort }, token),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.pagination.page * last.pagination.pageSize < last.pagination.total ? last.pagination.page + 1 : undefined),
@@ -38,6 +40,7 @@ export default function InventoryMediaScreen() {
     fileAssetId: row.fileAssetId,
     name: row.name,
     mimeType: row.mimeType,
+    contentRevision: row.contentRevision,
     sizeBytes: row.sizeBytes,
     date: row.createdAt,
     groupId: row.itemId,
@@ -45,25 +48,25 @@ export default function InventoryMediaScreen() {
   })), [query.data])
 
   const resolveSignedUrl = useCallback(async (fileAssetId, variant) => {
-    if (!fileAssetId || !token) return null
+    if (!fileAssetId || !token || !activeCompanyId) return null
     try {
       const response = await runly.files.getSignedUrl(fileAssetId, token, variant ? { variant } : {})
       return response?.data?.signedUrl ?? null
     } catch {
       return null
     }
-  }, [token])
+  }, [token, activeCompanyId])
 
   // Thumbnails are looked up in batches of up to 50 (the files API limit).
   const resolveSignedUrls = useCallback(async (ids, variant) => {
-    if (!token) return {}
+    if (!token || !activeCompanyId) return {}
     try {
       const response = await runly.files.batchSignedUrls(ids, token, { variant })
       return response?.data ?? {}
     } catch {
       return {}
     }
-  }, [token])
+  }, [token, activeCompanyId])
 
   async function download(list) {
     const ids = [...new Set(list.map((item) => item.fileAssetId))]

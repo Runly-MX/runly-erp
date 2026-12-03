@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filesWindow, filesInArea } from './files-window.js';
+import { filesInArea } from './files-window.js';
+import { virtualWindow as filesWindow } from '../../../../../../packages/ui/src/lib/virtual-window.js';
 
 test('grid window stays bounded at ten thousand items, aligned to complete rows', () => {
   const range = filesWindow(10000, 6, 102, 60000, 60900);

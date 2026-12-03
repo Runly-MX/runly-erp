@@ -1,7 +1,8 @@
 import { fail } from '../pos/pos-contracts.js';
 // apps/api/src/routes/catalog/catalog-product-service.js
 
-import { publicUrlWithVariant, signedUrlsWithVariant } from '../../lib/image-variants.js'
+import { publicUrlWithVariant, signedUrlsWithVariant, imageTransformsEnabled, IMAGE_VARIANTS } from '../../lib/image-variants.js'
+import { createFilePreviews } from '../../services/files/previews.js'
 
 const PUBLIC_BUCKET  = 'runly-website'
 const SIGNED_URL_TTL = 3600
@@ -20,6 +21,7 @@ export class CatalogRefError extends Error {
 }
 
 export function createCatalogProductService({ prisma, supabaseAdmin }) {
+  const previews = createFilePreviews({ supabaseAdmin })
 
   // Rejects a category/product FK reference that belongs to another company.
   async function assertRowInCompany(table, id, companyId, label) {
@@ -35,7 +37,7 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
 
   // companyId restricts covers to the company's own enabled files; the public
   // storefront always passes it so a foreign asset id can never be signed.
-  async function resolveImageUrls(rows, { companyId = null } = {}) {
+  async function resolveImageUrls(rows, { companyId = null, variant = IMAGE_VARIANT, identity = null } = {}) {
     if (!supabaseAdmin) return rows
     const ids = [...new Set(rows.map((r) => r.cover_asset_id).filter(Boolean))]
     if (!ids.length) return rows
@@ -43,22 +45,28 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
     const placeholders = ids.map((_, i) => `$${i + 1}::uuid`).join(', ')
     const assets = companyId
       ? await prisma.$queryRawUnsafe(
-        `SELECT id, object_key, bucket, visibility FROM file_asset WHERE id IN (${placeholders}) AND entity_id = $${ids.length + 1}::uuid AND enabled = true`,
+        `SELECT id, entity_id, object_key, bucket, visibility, content_revision, mime_type, size_bytes, checksum FROM file_asset WHERE id IN (${placeholders}) AND entity_id = $${ids.length + 1}::uuid AND enabled = true`,
         ...ids, companyId,
       )
       : await prisma.$queryRawUnsafe(
-        `SELECT id, object_key, bucket, visibility FROM file_asset WHERE id IN (${placeholders})`,
+        `SELECT id, object_key, bucket, visibility, content_revision FROM file_asset WHERE id IN (${placeholders})`,
         ...ids,
       )
     if (!assets.length) return rows
 
     const urlMap = new Map()
+    if (identity && companyId && IMAGE_VARIANTS[variant] && !imageTransformsEnabled()) {
+      await Promise.all(assets.map(async a => {
+        const url = await previews.resolve({ id: a.id, entityId: a.entity_id, bucket: a.bucket, objectKey: a.object_key, mimeType: a.mime_type, sizeBytes: Number(a.size_bytes), checksum: a.checksum, contentRevision: a.content_revision }, variant, identity)
+        if (url) urlMap.set(String(a.id), url)
+      }))
+    }
 
-    const publicAssets  = assets.filter((a) => a.bucket === PUBLIC_BUCKET)
-    const privateAssets = assets.filter((a) => a.bucket !== PUBLIC_BUCKET)
+    const publicAssets  = assets.filter((a) => a.bucket === PUBLIC_BUCKET && !urlMap.has(String(a.id)))
+    const privateAssets = assets.filter((a) => a.bucket !== PUBLIC_BUCKET && !urlMap.has(String(a.id)))
 
     for (const a of publicAssets) {
-      const publicUrl = publicUrlWithVariant(supabaseAdmin, a.bucket, a.object_key, IMAGE_VARIANT)
+      const publicUrl = publicUrlWithVariant(supabaseAdmin, a.bucket, a.object_key, variant)
       urlMap.set(String(a.id), publicUrl)
     }
 
@@ -70,17 +78,32 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
       }
       await Promise.all([...byBucket.entries()].map(async ([bucket, batch]) => {
         const paths = batch.map((a) => a.object_key)
-        const signedUrls = await signedUrlsWithVariant(supabaseAdmin, bucket, paths, IMAGE_VARIANT, SIGNED_URL_TTL)
+        const signedUrls = await signedUrlsWithVariant(supabaseAdmin, bucket, paths, variant, SIGNED_URL_TTL)
         batch.forEach((asset, index) => {
           urlMap.set(String(asset.id), signedUrls[index] ?? null)
         })
       }))
     }
 
+    const revisions = new Map(assets.map(asset => [String(asset.id), asset.content_revision]));
     return rows.map((r) => ({
       ...r,
+      ...(revisions.get(String(r.cover_asset_id)) != null ? { cover_content_revision: revisions.get(String(r.cover_asset_id)) } : {}),
       image_url: r.cover_asset_id ? (urlMap.get(String(r.cover_asset_id)) ?? null) : null,
     }))
+  }
+
+  // Catalog readers may resolve only enabled product covers in their company.
+  // This does not grant access to the company's general Files collection.
+  async function resolveProductImageUrls({ companyId, identity, fileIds, variant = 'full' }) {
+    const rows = await prisma.$queryRawUnsafe(
+      `SELECT DISTINCT p.cover_asset_id FROM catalog_product p
+       JOIN file_asset f ON f.id=p.cover_asset_id AND f.entity_id=p.company_id AND f.enabled=true
+       WHERE p.company_id=$1::uuid AND p.enabled=true AND f.id=ANY($2::uuid[])`,
+      companyId, fileIds,
+    )
+    const resolved = await resolveImageUrls(rows, { companyId, identity, variant })
+    return Object.fromEntries(resolved.filter(r => r.image_url).map(r => [r.cover_asset_id, r.image_url]))
   }
 
   async function listCategoriesTree({ companyId }) {
@@ -458,6 +481,7 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
   }
 
   return {
+    resolveProductImageUrls,
     resolveImageUrls,
     listCategoriesTree,
     listCategories,

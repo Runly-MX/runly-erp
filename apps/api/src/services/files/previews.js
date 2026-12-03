@@ -3,10 +3,12 @@ import { IMAGE_VARIANTS } from '../../lib/image-variants.js';
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 const MAX_CACHE_BYTES = 32 * 1024 * 1024;
 const TTL = 50 * 60 * 1000;
+const factories = new WeakMap();
 
 // Authenticated callers supply an already-authorized asset. No disk artifacts,
 // original browser downloads or additional image-proxy service are needed.
 export function createFilePreviews({ supabaseAdmin }) {
+  if (supabaseAdmin && factories.has(supabaseAdmin)) return factories.get(supabaseAdmin);
   const cache = new Map();
   const pending = new Map();
   const queue = [];
@@ -80,5 +82,7 @@ export function createFilePreviews({ supabaseAdmin }) {
     void drain();
     return promise;
   }
-  return { resolve };
+  const previews = { resolve };
+  if (supabaseAdmin) factories.set(supabaseAdmin, previews);
+  return previews;
 }

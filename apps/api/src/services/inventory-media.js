@@ -38,7 +38,7 @@ export async function listInventoryMedia(prisma, companyId, query = {}, scope = 
     prisma.invItemFile.findMany({
       where,
       include: {
-        fileAsset: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true } },
+        fileAsset: { select: { id: true, originalName: true, mimeType: true, sizeBytes: true, contentRevision: true } },
         item: { select: { id: true, name: true, assetTag: true } },
       },
       orderBy: [{ createdAt: query.sort === 'asc' ? 'asc' : 'desc' }, { id: 'asc' }],
@@ -54,6 +54,7 @@ export async function listInventoryMedia(prisma, companyId, query = {}, scope = 
       name: row.label || row.fileAsset.originalName,
       originalName: row.fileAsset.originalName,
       mimeType: row.fileAsset.mimeType,
+      contentRevision: row.fileAsset.contentRevision,
       sizeBytes: row.fileAsset.sizeBytes == null ? null : Number(row.fileAsset.sizeBytes),
       createdAt: row.createdAt,
       isCover: row.isCover,

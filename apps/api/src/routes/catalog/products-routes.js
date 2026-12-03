@@ -6,6 +6,7 @@ import { Hono } from 'hono'
 import { createProductSchema, updateProductSchema } from './validators.js'
 import { id } from './commerce-contracts.js'
 import { parse, fail } from '../pos/pos-contracts.js'
+import { IMAGE_VARIANTS } from '../../lib/image-variants.js'
 import {
   publishActivityFromContext,
   getActivityContext,
@@ -15,6 +16,23 @@ export function createProductsRouter({ productSvc, prisma, requirePermission }) 
   const app = new Hono()
   const writes = createCatalogWriteService({prisma})
   const context = (c) => ({companyId:c.get('companyId'),actorId:getActorId(c)})
+
+  async function imageUrls(c, single) {
+    try {
+      const body = single ? { fileIds: [c.req.param('id')], variant: c.req.query('variant') } : await c.req.json()
+      if (!Array.isArray(body.fileIds) || body.fileIds.length < 1 || body.fileIds.length > 50) fail('VALIDATION_ERROR', 'Se requieren entre 1 y 50 imágenes.', 400)
+      const fileIds = [...new Set(body.fileIds.map(value => parse(id, value)))]
+      const variant = body.variant ?? 'full'
+      if (!Object.hasOwn(IMAGE_VARIANTS, variant)) fail('VALIDATION_ERROR', 'Tamaño de imagen inválido.', 400)
+      const data = await productSvc.resolveProductImageUrls({ companyId: c.get('companyId'), identity: getActorId(c), fileIds, variant })
+      if (single && !data[fileIds[0]]) return c.json({ error: 'Not found' }, 404)
+      return c.json({ data: single ? { signedUrl: data[fileIds[0]] } : data })
+    } catch (err) {
+      return c.json({ error: err?.status && err.status < 500 ? err.message : 'Internal error' }, err?.status && err.status < 500 ? err.status : 500)
+    }
+  }
+  app.post('/catalog/products/image-urls', requirePermission('catalog.products.read'), c => imageUrls(c, false))
+  app.get('/catalog/products/image-urls/:id', requirePermission('catalog.products.read'), c => imageUrls(c, true))
 
   app.get('/catalog/products', requirePermission('catalog.products.read'), async (c) => {
     try {

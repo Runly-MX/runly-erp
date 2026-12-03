@@ -6,7 +6,7 @@ const TYPE_OPTIONS = [
   { value: 'VARIABLE', label: 'Con variantes' },
 ]
 
-export function buildProductsBlueprint({ categoryOptions = [], outletOptions = [] } = {}) {
+export function buildProductsBlueprint({ categoryOptions = [], outletOptions = [], resolveThumbnail } = {}) {
   return {
     key: 'catalog.products.list',
     schema: {
@@ -17,7 +17,7 @@ export function buildProductsBlueprint({ categoryOptions = [], outletOptions = [
       searchable: true,
       searchPlaceholder: 'Buscar por nombre, SKU o código de barras',
       columns: [
-        { field: 'image_url', label: 'Imagen', type: 'image', sortable: false },
+        { field: 'cover_asset_id', label: 'Imagen', type: 'image-asset', signedUrlPath: '/catalog/products/image-urls/:id', revisionField: 'cover_content_revision', resolveThumbnail, sortable: false },
         { field: 'name', label: 'Producto', sortable: false, link: true },
         { field: 'product_type', label: 'Tipo', sortable: false, type: 'select', options: TYPE_OPTIONS, defaultVisible: false },
         { field: 'sku', label: 'SKU', sortable: false },

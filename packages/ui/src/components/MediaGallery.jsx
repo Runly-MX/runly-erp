@@ -17,6 +17,7 @@ import { ViewModeSwitch } from "./ViewModeSwitch.jsx";
 import { ColumnResizeHandle } from "./ColumnResizeHandle.jsx";
 import { useColumnResize } from "../hooks/useColumnResize.js";
 import { useMarqueeSelect } from "../hooks/useMarqueeSelect.jsx";
+import { WindowedCollection } from './WindowedCollection.jsx';
 
 // Reusable multimedia gallery: photos and documents from any record set, with
 // Cuadrícula / Tarjetas / Tabla views, kind filter (todo / imágenes / archivos),
@@ -142,7 +143,7 @@ export function MediaThumb({ item, resolveSignedUrl, variant = "card", className
             setReady(null);
             setAttempt((n) => (n < 2 ? n + 1 : n));
           }}
-          className={cn("h-full w-full object-cover transition-opacity duration-200", ready === url ? "opacity-100" : "opacity-0")}
+          className={cn("h-full w-full object-cover transition-opacity duration-200 [@media(pointer:coarse)]:transition-none", ready === url ? "opacity-100" : "opacity-0")}
         />
       ) : (
         <Icon className="h-1/3 w-1/3 min-h-4 min-w-4 opacity-60" aria-hidden="true" />
@@ -377,8 +378,16 @@ export function MediaGallery({
   const indexById = useMemo(() => new Map(sequence.map((item, i) => [item.id, i])), [sequence]);
 
   const selectedItems = sequence.filter((item) => selected.has(item.id));
+  const grids = useRef(new Map());
   // Drag an area to select tiles (mouse); from any point, including on a tile.
   const marquee = useMarqueeSelect({
+    hitTest: view === 'grid' && layout === 'uniform' ? area => {
+      const origin = marquee.containerRef.current.getBoundingClientRect();
+      return [...grids.current.values()].flatMap(grid => {
+        const box = grid.element.getBoundingClientRect();
+        return grid.hitTest({ ...area, left: area.left - (box.left - origin.left), top: area.top - (box.top - origin.top) });
+      });
+    } : undefined,
     itemSelector: "[data-media-id]",
     idAttr: "mediaId",
     ignoreSelector: "[role=checkbox],input,a,header button,[data-media-id][data-selected=true]",
@@ -426,9 +435,11 @@ export function MediaGallery({
   }
 
   const viewerFiles = useMemo(
-    () => sequence.map((item) => ({ id: item.id, fileAssetId: item.fileAssetId, originalName: item.name, mimeType: item.mimeType, sizeBytes: item.sizeBytes })),
+    () => sequence.map((item) => ({ id: item.id, fileAssetId: item.fileAssetId, originalName: item.name, mimeType: item.mimeType, sizeBytes: item.sizeBytes, contentRevision: item.contentRevision })),
     [sequence],
   );
+  const resolveViewerUrl = useCallback(file => resolveSignedUrl(file?.fileAssetId), [resolveSignedUrl]);
+  const resolveViewerVariant = useCallback((file, variant) => file?.fileAssetId ? thumbResolver(file.fileAssetId, variant) : null, [thumbResolver]);
 
   const segmented = (options, value, onChange) => (
     <div className="inline-flex shrink-0 overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-card">
@@ -503,7 +514,8 @@ export function MediaGallery({
       ))}
     </div>
   ) : (
-    <div className="grid" style={{ gridTemplateColumns: `repeat(${zoom.columns}, minmax(0, 1fr))`, gap }}>{list.map((item) => renderTile(item))}</div>
+    <WindowedCollection items={list} columns={zoom.columns} gap={gap} renderItem={renderTile}
+      ref={grid => { if (grid) grids.current.set(list, grid); else grids.current.delete(list); }} />
   ));
   const renderCard = (item) => withMenu(item, <MediaCard {...tileProps(item)} onOpenGroup={onOpenGroup} openGroupLabel={openGroupLabel} />);
 
@@ -633,14 +645,15 @@ export function MediaGallery({
         </div>
       </div>
       {body()}
-      <AdvancedFileViewer
+      {viewerIndex >= 0 && <AdvancedFileViewer
         open={viewerIndex >= 0}
         onOpenChange={(open) => { if (!open) setViewerIndex(-1); }}
         files={viewerFiles}
         activeIndex={Math.max(0, viewerIndex)}
         onIndexChange={setViewerIndex}
-        onResolveSignedUrl={(file) => resolveSignedUrl(file?.fileAssetId)}
-      />
+        onResolveSignedUrl={resolveViewerUrl}
+        onResolveImageVariant={resolveViewerVariant}
+      />}
     </div>
   );
 }

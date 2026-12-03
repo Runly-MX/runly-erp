@@ -14,6 +14,12 @@ function fixture(bytes) {
 }
 const decode = url => Buffer.from(url.split(',')[1], 'base64');
 
+test('Files and Catalog share one preview queue and memory budget per storage client', () => {
+  const supabaseAdmin = {};
+  assert.equal(createFilePreviews({ supabaseAdmin }), createFilePreviews({ supabaseAdmin }));
+  assert.notEqual(createFilePreviews({ supabaseAdmin }), createFilePreviews({ supabaseAdmin: {} }));
+});
+
 test('encodes bounded raster previews, preserves EXIF orientation and coalesces authorized lookups', async () => {
   const bytes = await sharp({ create: { width: 1200, height: 600, channels: 3, background: '#467c98' } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
   const f = fixture(bytes);

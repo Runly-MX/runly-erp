@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { filesWindow } from '../lib/files-window.js';
+import { virtualWindow as filesWindow } from '../lib/virtual-window.js';
 
-export function useFilesWindow({ count, columns, rowHeight, enabled }) {
+export function useVirtualWindow({ count, columns, rowHeight, enabled, overscan = 600 }) {
   const ref = useRef(null);
   const [viewport, setViewport] = useState({ top: 0, bottom: 1000 });
   useLayoutEffect(() => {
@@ -17,8 +17,8 @@ export function useFilesWindow({ count, columns, rowHeight, enabled }) {
       const top = Math.max(0, clip.top) - box.top;
       const bottom = Math.min(window.innerHeight, clip.bottom) - box.top;
       setViewport(previous => {
-        const a = filesWindow(count, columns, rowHeight, previous.top, previous.bottom);
-        const b = filesWindow(count, columns, rowHeight, top, bottom);
+        const a = filesWindow(count, columns, rowHeight, previous.top, previous.bottom, overscan);
+        const b = filesWindow(count, columns, rowHeight, top, bottom, overscan);
         // Keep the existing overscan while it still covers the viewport. Moving
         // the window every row needlessly rerenders all mounted context menus.
         if (top >= a.offset + 150 && bottom <= Math.min(a.height, Math.ceil(a.end / columns) * rowHeight) - 150) return previous;
@@ -38,8 +38,8 @@ export function useFilesWindow({ count, columns, rowHeight, enabled }) {
       window.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
     };
-  }, [count, columns, rowHeight, enabled]);
-  const range = enabled ? filesWindow(count, columns, rowHeight, viewport.top, viewport.bottom) : { start: 0, end: count };
+  }, [count, columns, rowHeight, enabled, overscan]);
+  const range = enabled ? filesWindow(count, columns, rowHeight, viewport.top, viewport.bottom, overscan) : { start: 0, end: count, height: Math.ceil(count / columns) * rowHeight };
   function scrollTo(index) {
     const node = ref.current;
     if (!node || !enabled) return;

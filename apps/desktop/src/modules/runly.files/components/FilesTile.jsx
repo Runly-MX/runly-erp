@@ -1,9 +1,6 @@
 import { ContentMatchSnippet } from './ContentMatchSnippet';
 import {
   Checkbox,
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuTrigger,
   FileTile,
   MediaThumb,
   cn,
@@ -11,7 +8,6 @@ import {
 } from "@runly/ui";
 import { Folder, GripVertical, Users } from "lucide-react";
 import { useItemDropTarget } from "../lib/dnd";
-import { MenuEntries, afterMenuClose } from "./FilesListRow";
 
 const HOVER =
   "[&[data-drop-hover=true]]:bg-[var(--brand-primary)]/25 [&[data-drop-hover=true]]:ring-2 [&[data-drop-hover=true]]:ring-inset [&[data-drop-hover=true]]:ring-[var(--brand-primary)]";
@@ -32,7 +28,6 @@ export function FilesTile({
   canDrag,
   summary,
   thumbResolver,
-  menu: rawMenu,
   onClick,
   onDoubleClick,
   onToggle,
@@ -43,7 +38,6 @@ export function FilesTile({
   onSpring,
 }) {
   const drop = useItemDropTarget(item.type === "folder" ? onDropItems : null, onSpring);
-  const menu = afterMenuClose(rawMenu);
   const { data } = item;
   const isFolder = item.type === "folder";
   const name = isFolder ? data.name : data.originalName;
@@ -120,7 +114,7 @@ export function FilesTile({
       </div>
       <span
         className={cn(
-          "absolute left-1.5 top-1.5 rounded-md bg-[hsl(var(--background))]/80 p-1 backdrop-blur",
+          "absolute left-1.5 top-1.5 rounded-md bg-[hsl(var(--background))]/80 p-1 backdrop-blur [@media(pointer:coarse)]:backdrop-blur-none [@media(pointer:coarse)]:bg-[hsl(var(--background))]/95",
           selecting || selected ? "opacity-100" : "opacity-0 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
         )}
         onClick={(e) => e.stopPropagation()}
@@ -135,19 +129,12 @@ export function FilesTile({
           disabled={!canDrag}
           onPointerDown={onHandleDown}
           onClick={(e) => e.stopPropagation()}
-          className="absolute right-1.5 top-1.5 flex h-8 w-8 touch-none items-center justify-center rounded-md bg-[hsl(var(--background))]/80 text-[hsl(var(--muted-foreground))] backdrop-blur disabled:opacity-25"
+          className="absolute right-1.5 top-1.5 flex h-8 w-8 touch-none items-center justify-center rounded-md bg-[hsl(var(--background))]/95 text-[hsl(var(--muted-foreground))] disabled:opacity-25"
         >
           <GripVertical className="h-4 w-4" />
         </button>
       )}
     </div>
   );
-  return (
-    <ContextMenu onOpenChange={(open) => open && onContextMenu?.()}>
-      <ContextMenuTrigger asChild>{tile}</ContextMenuTrigger>
-      <ContextMenuContent className="w-56">
-        <MenuEntries entries={menu} />
-      </ContextMenuContent>
-    </ContextMenu>
-  );
+  return tile;
 }

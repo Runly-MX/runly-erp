@@ -133,6 +133,9 @@ export function normalizeColumns(schema) {
         label: normalizeSpanishLabel(entry.label ?? entry.title ?? fieldStr),
         component: entry.component ?? null,
         type: entry.type ?? null,
+        ...(typeof entry.resolveThumbnail === 'function' ? { resolveThumbnail: entry.resolveThumbnail } : {}),
+        ...(typeof entry.revisionField === 'string' ? { revisionField: entry.revisionField } : {}),
+        ...(typeof entry.signedUrlPath === 'string' ? { signedUrlPath: entry.signedUrlPath } : {}),
         options: Array.isArray(entry.options) ? entry.options : null,
         hrefTemplate:
           typeof entry.hrefTemplate === "string" && entry.hrefTemplate.trim()

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -8,14 +8,14 @@ import {
   createUrlBatcher,
   useMarqueeSelect,
   cn,
+  WindowedCollection,
 } from "@runly/ui";
 import { folderSummary, subfolderCounts } from "../lib/folders";
 import { SPRING_MS, startItemDrag } from "../lib/dnd";
 import { columnLayout, useElementWidth, useFilesColumns } from "../hooks/useFilesColumns";
 import { FilesListHeader } from "./FilesListHeader";
-import { FilesListRow } from "./FilesListRow";
+import { FilesListRow, MenuEntries, afterMenuClose } from "./FilesListRow";
 import { FilesTile } from "./FilesTile";
-import { useFilesWindow } from '../hooks/useFilesWindow';
 import { filesInArea } from '../lib/files-window';
 
 const MAX_FILES = 50; // bulk download limit; the selection of files is capped to it
@@ -64,14 +64,10 @@ export function FilesExplorer({
   const windowColumns = view === 'list' ? 1 : zoom.columns;
   const contentWidth = Math.max(1, (width || 1024) - 8);
   const rowHeight = view === 'list' ? (files.some(file => file.contentMatch) ? 80 : 56) : Math.max(1, (contentWidth - (windowColumns - 1) * 2) / windowColumns) + 2;
-  const windowed = useFilesWindow({ count: items.length, columns: windowColumns, rowHeight, enabled: view !== 'mosaic' });
-  const windowRef = windowed.ref;
-  const zoomRef = zoom.containerProps.ref;
-  const setGridRef = useCallback(node => { windowRef.current = node; zoomRef?.(node); }, [windowRef, zoomRef]);
+  const collection = useRef(null);
   const [dragged, setDragged] = useState(null);
-  const visibleItems = items.slice(windowed.start, windowed.end).map((item, offset) => ({ item, index: windowed.start + offset }));
-  // Native drag must keep its original DOM node while the viewport moves.
-  if (dragged && view !== 'mosaic' && !visibleItems.some(entry => entry.item.id === dragged.item.id)) visibleItems.push(dragged);
+  const contextTarget = useRef(null);
+  const [contextItem, setContextItem] = useState(null);
   const anchor = useRef(null);
   const cursor = useRef(null);
 
@@ -139,6 +135,7 @@ export function FilesExplorer({
   function onHandleDown(item, e) {
     const drag = dragPayload(item);
     if (!drag) return;
+    setDragged({ item, index: items.findIndex(entry => entry.id === item.id) });
     const ghost = document.createElement("div");
     ghost.textContent = drag.label;
     ghost.style.cssText =
@@ -174,6 +171,7 @@ export function FilesExplorer({
       mark();
     };
     const end = (ev) => {
+      setDragged(null);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
@@ -218,7 +216,7 @@ export function FilesExplorer({
         setSelection([items[next]]);
       }
       if (view === 'mosaic') marquee.containerRef.current.querySelector(`[data-item-id="${items[next].id}"]`)?.scrollIntoView({ block: "nearest" });
-      else windowed.scrollTo(next);
+      else collection.current?.scrollTo(next);
     } else if (e.key === "Escape") setSelection([]);
     else if (e.key === "Enter" && one) onOpen(one);
     else if (e.key === "F2" && one) onRename(one);
@@ -231,7 +229,7 @@ export function FilesExplorer({
     selected: isSelected(item),
     canDrag: canDragItem(item),
     thumbResolver,
-    menu: buildMenu(item, isSelected(item) ? selected : [item]),
+    menu: view === 'list' ? buildMenu(item, isSelected(item) ? selected : [item]) : undefined,
     onClick: (e) => onItemClick(item, e),
     onDoubleClick: () => !coarse && onOpen(item),
     onToggle: () => toggle(item),
@@ -242,25 +240,22 @@ export function FilesExplorer({
     onSpring: item.type === "folder" && onSpringOpen ? () => onSpringOpen(item.id) : undefined,
   });
 
+  const renderTile = (item, index) => <FilesTile {...common(item)} position={index + 1} size={items.length} coarse={coarse} selecting={selected.length > 0} captions={view === "grid"} mosaic={view === "mosaic"} />;
   const body =
     view === "list" ? (
-      <div ref={windowed.ref} style={{ height: windowed.height, position: 'relative' }}>
-        {visibleItems.map(({ item, index }) => <div key={item.id} style={{ position: 'absolute', top: index * rowHeight, width: '100%' }}>
-          <FilesListRow {...common(item)} position={index + 1} layout={layout} widths={columns.widths} rowHeight={rowHeight} />
-        </div>)}
-      </div>
+      <WindowedCollection ref={collection} items={items} rowHeight={rowHeight} minItems={0} pinnedIndex={dragged?.index}
+        renderItem={(item, index) => <FilesListRow {...common(item)} position={index + 1} layout={layout} widths={columns.widths} rowHeight={rowHeight} />} />
+    ) : view === 'grid' ? (
+      <WindowedCollection {...zoom.containerProps} ref={collection} viewportRef={zoom.containerProps.ref} items={items}
+        columns={windowColumns} rowHeight={rowHeight} gap={2} minItems={0} overscan={coarse ? 350 : 600} pinnedIndex={dragged?.index}
+        className="overflow-hidden rounded-xl [touch-action:pan-y]" renderItem={renderTile} />
     ) : (
       <div
         {...zoom.containerProps}
-        ref={setGridRef}
         className="relative overflow-hidden rounded-xl [touch-action:pan-y]"
-        style={view === "grid" ? { height: Math.max(0, windowed.height - 2) } : { columnCount: zoom.columns, columnGap: "2px" }}
+        style={{ columnCount: zoom.columns, columnGap: "2px" }}
       >
-        {visibleItems.map(({ item, index }) => (
-          <div key={item.id} className={view === 'mosaic' ? 'contents' : undefined} style={view === 'grid' ? { position: 'absolute', top: Math.floor(index / windowColumns) * rowHeight, left: (index % windowColumns) * rowHeight, width: rowHeight - 2 } : undefined}>
-            <FilesTile {...common(item)} position={index + 1} size={items.length} coarse={coarse} selecting={selected.length > 0} captions={view === "grid"} mosaic={view === "mosaic"} />
-          </div>
-        ))}
+        {items.map((item, index) => <div key={item.id} className="contents">{renderTile(item, index)}</div>)}
       </div>
     );
 
@@ -284,7 +279,21 @@ export function FilesExplorer({
         />
       )}
       <div ref={marquee.containerRef} tabIndex={0} onKeyDown={onKeyDown} onPointerDown={marquee.onPointerDown} className="relative p-1 outline-none">
-        {body}
+        {view === 'list' ? body : <ContextMenu onOpenChange={open => {
+          const item = open ? contextTarget.current : null;
+          setContextItem(item);
+          if (item && !isSelected(item)) setSelection([item]);
+        }}>
+          <ContextMenuTrigger asChild>
+            <div onPointerDownCapture={event => { const id = event.target.closest('[data-item-id]')?.dataset.itemId; contextTarget.current = items.find(item => item.id === id) ?? null; }}
+              onContextMenuCapture={event => { const id = event.target.closest('[data-item-id]')?.dataset.itemId; contextTarget.current = items.find(item => item.id === id) ?? null; }}>
+              {body}
+            </div>
+          </ContextMenuTrigger>
+          <ContextMenuContent className="w-56">
+            {contextItem && <MenuEntries entries={afterMenuClose(buildMenu(contextItem, isSelected(contextItem) ? selected : [contextItem]))} />}
+          </ContextMenuContent>
+        </ContextMenu>}
         {/* Empty space under the items: right-click offers upload / new folder here. */}
         <ContextMenu>
           <ContextMenuTrigger asChild disabled={!backgroundMenu?.length}>

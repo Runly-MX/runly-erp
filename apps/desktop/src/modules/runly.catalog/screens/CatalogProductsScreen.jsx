@@ -2,12 +2,13 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, ConfirmDialog, PageHeader, RunlyTable } from '@runly/ui'
+import { Button, ConfirmDialog, PageHeader, RunlyTable, createUrlBatcher } from '@runly/ui'
 import { Boxes, CircleCheck, Eye, EyeOff, FileClock, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { runly } from '../../../lib/runly.js'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
+import { companyFetch } from '../../../lib/companyFetch.js'
 import { CatalogStatStrip } from '../components/CatalogStatCard.jsx'
 import { productCellRegistry } from '../components/ProductListCells.jsx'
 import ProductQuickCreateDialog from '../components/ProductQuickCreateDialog.jsx'
@@ -30,10 +31,20 @@ export default function CatalogProductsScreen() {
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(null)
   const [createOpen, setCreateOpen] = useState(false)
 
+  const resolveThumbnail = useMemo(() => createUrlBatcher(async (ids, variant) => {
+    if (!token || !activeCompanyId) return {};
+    const response = await companyFetch(`${API_BASE_URL}/catalog/products/image-urls`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Runly-Company-Id': activeCompanyId },
+      body: JSON.stringify({ fileIds: ids, variant }),
+    });
+    if (!response.ok) throw new Error('No se pudieron cargar las imágenes');
+    return (await response.json())?.data ?? {};
+  }), [token, activeCompanyId])
   const blueprint = useMemo(() => buildProductsBlueprint({
+    resolveThumbnail,
     categoryOptions: categories.map((c) => ({ value: c.id, label: c.name })),
     outletOptions: outlets.map((o) => ({ value: o.id, label: o.name })),
-  }), [categories, outlets])
+  }), [categories, outlets, resolveThumbnail])
 
   const { data: statsData } = useQuery({
     queryKey: ['catalog-product-stats', token],

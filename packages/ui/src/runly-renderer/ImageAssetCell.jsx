@@ -36,6 +36,8 @@ const VARIANT_CLS = {
 
 export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, column, variant = "thumb" }) {
   const fileAssetId = value ? String(value) : null;
+  const revision = row?.[column?.revisionField] ?? row?.contentRevision ?? row?.updatedAt ?? '';
+  const resolveThumbnail = column?.resolveThumbnail;
   const avatarUserId =
     !fileAssetId && column?.avatarUserField
       ? (row?.[column.avatarUserField] ? String(row[column.avatarUserField]) : null)
@@ -57,6 +59,7 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
       const base = String(column?.signedUrlPath ?? "/files/:id/signed-url").replace(":id", encodeURIComponent(assetId));
       const path = size ? `${base}${base.includes("?") ? "&" : "?"}variant=${encodeURIComponent(size)}` : base;
       const load = async () => {
+        if (size && resolveThumbnail) return resolveThumbnail(assetId, size);
         try {
           const res = await fetch(joinUrl(apiBaseUrl, path), {
             headers: buildApiHeaders(token, companyId),
@@ -69,9 +72,9 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
         }
       };
       // The full-size viewer URL is not cached: it is only fetched on demand.
-      return size ? cachedUrl(`${token ?? ''}|${companyId ?? ""}|${row?.contentRevision ?? row?.updatedAt ?? ''}|${apiBaseUrl}|${path}`, load) : load();
+      return size ? cachedUrl(`${token ?? ''}|${companyId ?? ""}|${revision}|${apiBaseUrl}|${path}`, load, resolveThumbnail) : load();
     },
-    [apiBaseUrl, token, companyId, column?.signedUrlPath, row?.contentRevision, row?.updatedAt],
+    [apiBaseUrl, token, companyId, column?.signedUrlPath, revision, resolveThumbnail],
   );
 
   useEffect(() => {
@@ -196,7 +199,7 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
         )}
       </button>
 
-      <AdvancedFileViewer
+      {open && <AdvancedFileViewer
         open={open}
         onOpenChange={setOpen}
         files={viewerFiles}
@@ -204,7 +207,7 @@ export function ImageAssetCell({ value, row, token, apiBaseUrl, companyId, colum
         onIndexChange={setActiveIndex}
         onResolveSignedUrl={resolveViewerUrl}
         onResolveImageVariant={resolveViewerVariant}
-      />
+      />}
     </>
   );
 }
