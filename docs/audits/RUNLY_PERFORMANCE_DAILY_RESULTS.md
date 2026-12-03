@@ -2,6 +2,8 @@
 
 Actualización: el [cierre de la segunda intervención](#cierre-cotidiano-segunda-intervencion) añade la comparación móvil final, los componentes compartidos y la referencia nueva para publicación. Se conserva debajo la evidencia de la primera intervención.
 
+Publicación oficial 2026-12-03: [versión distribuible, validación del Builder, paquetes, Hub y digests](../releases/RUNLY_PERFORMANCE_RELEASE_2026-12-03.md), desde `d7936207a89fa29710afb93349edfa9a48057795`. Sin despliegue ni promoción de `latest`; las referencias anteriores de este informe se conservan como histórico.
+
 Files deja de montar miles de tarjetas: con 10.000 archivos, el DOM de escritorio baja de 136.084 a 1.607 elementos y el heap de 483,6 a 28,8 MiB. El desplazamiento pasa de 15,1 a 60,7 FPS en escritorio. En móvil mejora de 10,5 a 18,8 FPS, pero sigue siendo un pendiente real de fluidez.
 
 Código: **`6cd13c448`** (`perf(files): bound explorer rendering and image preview work`). El commit de este informe contiene la evidencia y el cierre de recursos. Solo commits locales; sin push, publicación, despliegue, cambios de dependencias ni migraciones.

@@ -1,0 +1,355 @@
+{
+  "date": "2026-12-03",
+  "sourceRevision": "d7936207a89fa29710afb93349edfa9a48057795",
+  "previousCandidate": "f3ca5775a5b646d33a9ff8683b07e4ebcecf23d0",
+  "integratedCommits": [
+    "6cd13c448",
+    "49e142b45",
+    "f3ca5775a",
+    "25dc02d9f",
+    "d7936207a"
+  ],
+  "hubRevision": "60aa9ec72e6d86a139ad6e8932bdb3dc84a9cf55",
+  "version": "0.1.0-source.d7936207a89fa29710afb93349edfa9a48057795",
+  "ci": {
+    "erpRelease": 47094631332,
+    "erpSecurity": 47094601364,
+    "sharedPrepare": 47094637658,
+    "sharedPublish": 47096228902,
+    "hubAdoption": 47096710715,
+    "hubCommittedClean": 47097647205,
+    "hubDirected": 47097652953,
+    "status": "success"
+  },
+  "validation": {
+    "directedUnit": {
+      "pass": 61,
+      "fail": 0
+    },
+    "gateFixTests": {
+      "pass": 4,
+      "fail": 0
+    },
+    "mediaBrowser": {
+      "pass": 4,
+      "fail": 0,
+      "skip": 0,
+      "alsoRerunOnActualImages": true
+    },
+    "hubDirected": {
+      "pass": 65,
+      "fail": 0,
+      "skip": 0
+    },
+    "liveApi": {
+      "checks": [
+        "Catalog-only reader previews and views covers without Files grant; company separation",
+        "restricted previews and signed URLs reauthorize before cache hits; non-cover denied",
+        "original JPEG download",
+        "Storage enforces expiry of correctly signed URL; fresh URL expires in one hour",
+        "ZIP download"
+      ]
+    },
+    "artifactBuilder": {
+      "results": [
+        {
+          "device": "desktop",
+          "autosavePersisted": true,
+          "composedDesignerLoaded": true,
+          "errors": []
+        },
+        {
+          "device": "mobile",
+          "autosavePersisted": true,
+          "composedDesignerLoaded": true,
+          "errors": []
+        }
+      ]
+    },
+    "runtimeHardening": {
+      "sha": "d7936207a89fa29710afb93349edfa9a48057795",
+      "images": {
+        "api": {
+          "tag": "raulbellosom/runlyerp:api-d7936207a89f",
+          "id": "sha256:1b8e43bb2aec2a6de2662fd789a8f8f0e980bcc9f5486fd4724e3b55cc6d8f36",
+          "revision": "d7936207a89fa29710afb93349edfa9a48057795"
+        },
+        "worker": {
+          "tag": "raulbellosom/runlyerp:worker-d7936207a89f",
+          "id": "sha256:0624acc3975bfad29305a015f8b5ea24906b4d30081b930f7dac1d28bc3ce0be",
+          "revision": "d7936207a89fa29710afb93349edfa9a48057795"
+        },
+        "web": {
+          "tag": "raulbellosom/runlyerp:web-d7936207a89f",
+          "id": "sha256:8d7546f8e9f9b4d2b3182ef3de716e15141283f53429ec51fdbff07a67dda916",
+          "revision": "d7936207a89fa29710afb93349edfa9a48057795"
+        }
+      },
+      "previousLatest": {
+        "api": "sha256:9dca8defa220af21bf9ce5d5ea9fb0b2f6a3271e4a1fe09ea47e8dd52296c603",
+        "worker": "sha256:099d44df8339acea4a5844e8417e8f13aeb0ab683f12b35f6beb971037c675b4",
+        "web": "sha256:7d04b74215d59727165a34af391d61fa9a5c31a324883513eb0135c74913ef1c",
+        "content-worker": "sha256:c30d236af991510ba916b7b03ed23d4090e30443b526887b26b936fb5f6316d9"
+      },
+      "apiRuntimeUid": 10001,
+      "workerRuntimeUid": 10001,
+      "workerCodeWritable": false
+    },
+    "hubAdoptionPrivacy": {
+      "changedFiles": 9,
+      "findings": 0,
+      "wholeHubWithErpPolicy": "pre-existing findings outside adoption; not a clean global report"
+    },
+    "ocr": "unchanged inputs/config; prior real OCR evidence reused, no OCR worker started"
+  },
+  "builder": {
+    "sha": "d7936207a89fa29710afb93349edfa9a48057795",
+    "cpu": 4,
+    "viewport": [
+      390,
+      844
+    ],
+    "entities": 100,
+    "fields": 5000,
+    "paired": true,
+    "control": "same committed shell/API; only second performance UI delta restored to parent 03ec8b22b",
+    "runs": [
+      {
+        "variant": "control",
+        "pair": 0,
+        "usableMs": 3349.9103999999998,
+        "errors": [],
+        "dom": 905,
+        "autosaveMs": 1376,
+        "persisted": true
+      },
+      {
+        "variant": "candidate",
+        "pair": 0,
+        "usableMs": 3326.6850000000004,
+        "errors": [],
+        "dom": 950,
+        "autosaveMs": 1355,
+        "persisted": true
+      },
+      {
+        "variant": "candidate",
+        "pair": 1,
+        "usableMs": 3589.0252,
+        "errors": [],
+        "dom": 950
+      },
+      {
+        "variant": "control",
+        "pair": 1,
+        "usableMs": 3329.8796,
+        "errors": [],
+        "dom": 905
+      },
+      {
+        "variant": "control",
+        "pair": 2,
+        "usableMs": 3382.724000000002,
+        "errors": [],
+        "dom": 905
+      },
+      {
+        "variant": "candidate",
+        "pair": 2,
+        "usableMs": 3346.8547,
+        "errors": [],
+        "dom": 950
+      },
+      {
+        "variant": "candidate",
+        "pair": 3,
+        "usableMs": 3202.7523999999976,
+        "errors": [],
+        "dom": 950
+      },
+      {
+        "variant": "control",
+        "pair": 3,
+        "usableMs": 3192.952000000005,
+        "errors": [],
+        "dom": 905
+      },
+      {
+        "variant": "control",
+        "pair": 4,
+        "usableMs": 3164.6152,
+        "errors": [],
+        "dom": 905
+      },
+      {
+        "variant": "candidate",
+        "pair": 4,
+        "usableMs": 3308.0622000000003,
+        "errors": [],
+        "dom": 950
+      },
+      {
+        "variant": "candidate",
+        "pair": 5,
+        "usableMs": 3244.863799999999,
+        "errors": [],
+        "dom": 950
+      },
+      {
+        "variant": "control",
+        "pair": 5,
+        "usableMs": 3233.5095999999976,
+        "errors": [],
+        "dom": 905
+      },
+      {
+        "variant": "control",
+        "pair": 6,
+        "usableMs": 3212.4550000000017,
+        "errors": [],
+        "dom": 905
+      },
+      {
+        "variant": "candidate",
+        "pair": 6,
+        "usableMs": 3315.8623000000007,
+        "errors": [],
+        "dom": 950
+      },
+      {
+        "variant": "candidate",
+        "pair": 7,
+        "usableMs": 3246.5863000000027,
+        "errors": [],
+        "dom": 950
+      },
+      {
+        "variant": "control",
+        "pair": 7,
+        "usableMs": 3232.1582999999955,
+        "errors": [],
+        "dom": 905
+      }
+    ],
+    "excludedPairs": [
+      {
+        "pair": 0,
+        "reason": "initial warmup and concurrent directed unit checks; all other pairs ran sequentially"
+      }
+    ],
+    "validPairs": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "controlFiles": [
+      "packages/ui/src/index.js",
+      "packages/ui/src/components/MediaGallery.jsx",
+      "packages/ui/src/runly-renderer/ImageAssetCell.jsx",
+      "packages/ui/src/runly-renderer/runly-table-helpers.jsx",
+      "apps/desktop/src/modules/runly.files/components/FilesExplorer.jsx",
+      "apps/desktop/src/modules/runly.files/hooks/useFilesWindow.js",
+      "apps/desktop/src/modules/runly.files/lib/files-window.js"
+    ],
+    "controlRef": "03ec8b22b",
+    "summary": {
+      "controlMedianMs": 3232.1582999999955,
+      "candidateMedianMs": 3308.0622000000003,
+      "pairedMedianDeltaMs": 14.42800000000716,
+      "regressionOf550msReproduced": false
+    }
+  },
+  "images": {
+    "sha": "d7936207a89fa29710afb93349edfa9a48057795",
+    "images": {
+      "api": {
+        "tag": "raulbellosom/runlyerp:api-d7936207a89f",
+        "localImageId": "sha256:1b8e43bb2aec2a6de2662fd789a8f8f0e980bcc9f5486fd4724e3b55cc6d8f36",
+        "digest": "sha256:1b8e43bb2aec2a6de2662fd789a8f8f0e980bcc9f5486fd4724e3b55cc6d8f36",
+        "previousLatestDigest": "sha256:9dca8defa220af21bf9ce5d5ea9fb0b2f6a3271e4a1fe09ea47e8dd52296c603",
+        "latestUnchanged": true,
+        "platform": "linux/amd64",
+        "rollbackTag": "raulbellosom/runlyerp:api-before-perf-d7936207a89f"
+      },
+      "worker": {
+        "tag": "raulbellosom/runlyerp:worker-d7936207a89f",
+        "localImageId": "sha256:0624acc3975bfad29305a015f8b5ea24906b4d30081b930f7dac1d28bc3ce0be",
+        "digest": "sha256:0624acc3975bfad29305a015f8b5ea24906b4d30081b930f7dac1d28bc3ce0be",
+        "previousLatestDigest": "sha256:099d44df8339acea4a5844e8417e8f13aeb0ab683f12b35f6beb971037c675b4",
+        "latestUnchanged": true,
+        "platform": "linux/amd64",
+        "rollbackTag": "raulbellosom/runlyerp:worker-before-perf-d7936207a89f"
+      },
+      "web": {
+        "tag": "raulbellosom/runlyerp:web-d7936207a89f",
+        "localImageId": "sha256:8d7546f8e9f9b4d2b3182ef3de716e15141283f53429ec51fdbff07a67dda916",
+        "digest": "sha256:8d7546f8e9f9b4d2b3182ef3de716e15141283f53429ec51fdbff07a67dda916",
+        "previousLatestDigest": "sha256:7d04b74215d59727165a34af391d61fa9a5c31a324883513eb0135c74913ef1c",
+        "latestUnchanged": true,
+        "platform": "linux/amd64",
+        "rollbackTag": "raulbellosom/runlyerp:web-before-perf-d7936207a89f"
+      }
+    },
+    "contentWorkerReused": {
+      "digest": "sha256:c30d236af991510ba916b7b03ed23d4090e30443b526887b26b936fb5f6316d9",
+      "unchanged": true
+    }
+  },
+  "resources": {
+    "initialWindowsFreeBytes": {
+      "C": 201542430720,
+      "D": 236619591680
+    },
+    "containers": 8,
+    "volumes": [
+      86016,
+      126976,
+      107237376
+    ],
+    "networks": 1,
+    "writableLayerBytes": 745472,
+    "imagesBuilt": {
+      "api": {
+        "logicalBytes": 2577767446,
+        "sharedLayers": true
+      },
+      "worker": {
+        "logicalBytes": 2545862224,
+        "sharedLayers": true
+      },
+      "web": {
+        "logicalBytes": 281666996,
+        "sharedLayers": true
+      }
+    },
+    "privateTempBytes": 601658247,
+    "officialSourceBytes": 173145368,
+    "officialArchiveBytes": 180234240,
+    "tempDeletedBytes": 955126250,
+    "cleanup": {
+      "stackContainersRemoved": 8,
+      "volumesRemoved": 3,
+      "networksRemoved": 1,
+      "localReleaseImageTagsRemoved": 3,
+      "ownedRemaining": 0,
+      "sharedBuilderRetained": true,
+      "remoteReleaseAndRollbackTagsRetained": true,
+      "officialRecordBytes": 1744,
+      "dockerWslRestarted": false
+    },
+    "finalWindowsFreeBytes": {
+      "C": 194597347328,
+      "D": 236462297088
+    }
+  },
+  "deployed": {
+    "erp": false,
+    "hub": false
+  },
+  "latestPromoted": false,
+  "fullErpSuiteRepeated": false
+}
