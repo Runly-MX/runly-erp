@@ -1,0 +1,95 @@
+{
+  "checks": [
+    {
+      "name": "Pulse sources: at most one request per endpoint",
+      "ok": true,
+      "detail": {
+        "/notifications/summary": 1,
+        "/calendar/events": 1,
+        "/projects/my-tasks": 1,
+        "/automation-approvals/mine": 1
+      }
+    },
+    {
+      "name": "agenda/tasks/approvals wait until the Home is on screen",
+      "ok": true,
+      "detail": {
+        "afterHomeMs": [
+          11,
+          11,
+          11
+        ]
+      }
+    },
+    {
+      "name": "no AI requests",
+      "ok": true
+    },
+    {
+      "name": "Pulse shows cards from real data",
+      "ok": true
+    },
+    {
+      "name": "cards say why they are there",
+      "ok": true,
+      "detail": "1 de 2: 2 tareas vencidas"
+    },
+    {
+      "name": "ArrowRight moves to the next card",
+      "ok": true,
+      "detail": "2 de 2: 6 mensajes sin leer"
+    },
+    {
+      "name": "the previous button goes back",
+      "ok": true
+    },
+    {
+      "name": "swiping left changes the card",
+      "ok": true,
+      "detail": "2 de 2: 6 mensajes sin leer"
+    },
+    {
+      "name": "dismiss removes that card",
+      "ok": true,
+      "detail": "1 de 1: 6 mensajes sin leer"
+    },
+    {
+      "name": "dismissal holds for the session (reload)",
+      "ok": true,
+      "detail": "1 de 1: 6 mensajes sin leer"
+    },
+    {
+      "name": "opening a card navigates to its resource",
+      "ok": true,
+      "detail": "/app/work"
+    },
+    {
+      "name": "nothing pending: no Pulse section at all",
+      "ok": true
+    },
+    {
+      "name": "phone 390 light: Pulse fits without overflow",
+      "ok": true
+    },
+    {
+      "name": "phone: a touch swipe changes the card (and does not open it)",
+      "ok": true,
+      "detail": "2 de 2: 6 mensajes sin leer"
+    },
+    {
+      "name": "phone 390 dark: Pulse fits without overflow",
+      "ok": true
+    },
+    {
+      "name": "phone 320 light: Pulse fits without overflow",
+      "ok": true
+    },
+    {
+      "name": "reduced motion: changing cards still works",
+      "ok": true
+    }
+  ],
+  "passed": 17,
+  "total": 17,
+  "errors": []
+}

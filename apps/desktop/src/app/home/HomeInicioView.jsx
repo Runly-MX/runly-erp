@@ -16,6 +16,7 @@ import { glassTileStyle } from "../../lib/paletteAccent";
 import { LAYOUT_GLIDE, fadeRise, staggerChildren } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { HomeComposer } from "./HomeComposer";
+import { HomePulse } from "./HomePulse";
 
 // The conversation (chat thread, attachments, viewer) loads only when a MirAI chat starts.
 const HomeMiraiConversation = lazy(() => import("./HomeMiraiConversation").then((m) => ({ default: m.HomeMiraiConversation })));
@@ -189,7 +190,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
         </motion.div>
       )}
 
-      {/* Reserved: Runly Pulse cards (H5) go between the shortcuts and the app rows. */}
+      {!searchMode && <HomePulse modules={modules} />}
 
       <div className={cn("mt-10 flex w-full flex-col gap-6 md:mt-14", searchMode && "hidden")}>
         <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} compact={isMobile} />

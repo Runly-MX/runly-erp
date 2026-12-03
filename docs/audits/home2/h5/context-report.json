@@ -1,0 +1,185 @@
+{
+  "checks": [
+    {
+      "name": "content search for «factura» is progressive and bounded",
+      "ok": true,
+      "detail": {
+        "general": [
+          "/search?q=factura&limit=5",
+          "/content/search?q=factura&limit=6"
+        ],
+        "content": [
+          "/content/search?q=factura&limit=6"
+        ]
+      }
+    },
+    {
+      "name": "«factura»: no file bytes requested",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "content search for «contrato» is progressive and bounded",
+      "ok": true,
+      "detail": {
+        "general": [
+          "/search?q=contrato&limit=5",
+          "/content/search?q=contrato&limit=6"
+        ],
+        "content": [
+          "/content/search?q=contrato&limit=6"
+        ]
+      }
+    },
+    {
+      "name": "«contrato»: no file bytes requested",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "content search for «total» is progressive and bounded",
+      "ok": true,
+      "detail": {
+        "general": [
+          "/search?q=total&limit=5",
+          "/content/search?q=total&limit=6"
+        ],
+        "content": [
+          "/content/search?q=total&limit=6"
+        ]
+      }
+    },
+    {
+      "name": "«total»: no file bytes requested",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "content search for «fecha» is progressive and bounded",
+      "ok": true,
+      "detail": {
+        "general": [
+          "/search?q=fecha&limit=5",
+          "/content/search?q=fecha&limit=6"
+        ],
+        "content": [
+          "/content/search?q=fecha&limit=6"
+        ]
+      }
+    },
+    {
+      "name": "«fecha»: no file bytes requested",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "content search for «cisco» is progressive and bounded",
+      "ok": true,
+      "detail": {
+        "general": [
+          "/search?q=cisco&limit=5",
+          "/content/search?q=cisco&limit=6"
+        ],
+        "content": [
+          "/content/search?q=cisco&limit=6"
+        ]
+      }
+    },
+    {
+      "name": "«cisco»: no file bytes requested",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "index has documents matching one of the terms",
+      "ok": false,
+      "detail": {
+        "terms": [
+          "factura",
+          "contrato",
+          "total",
+          "fecha",
+          "cisco"
+        ],
+        "responses": [
+          {
+            "q": "factura",
+            "status": 200,
+            "count": 0,
+            "sources": []
+          },
+          {
+            "q": "contrato",
+            "status": 200,
+            "count": 0,
+            "sources": []
+          },
+          {
+            "q": "total",
+            "status": 200,
+            "count": 0,
+            "sources": []
+          },
+          {
+            "q": "fecha",
+            "status": 200,
+            "count": 0,
+            "sources": []
+          },
+          {
+            "q": "cisco",
+            "status": 200,
+            "count": 0,
+            "sources": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "fast typing sends at most one content request per pause",
+      "ok": true,
+      "detail": [
+        "/content/search?q=contrato+de+renta&limit=6"
+      ]
+    },
+    {
+      "name": "commands, / and @ never call content search",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "zero AI requests",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "unread intent lists conversations from the cache",
+      "ok": true,
+      "detail": [
+        "conversation"
+      ]
+    },
+    {
+      "name": "unread intent loads no message history",
+      "ok": true,
+      "detail": {
+        "histories": 0,
+        "listFetches": 0
+      }
+    },
+    {
+      "name": "people results offer an explicit message action",
+      "ok": true,
+      "detail": [
+        "user-profile",
+        "message-action"
+      ]
+    },
+    {
+      "name": "typing a person creates no conversation",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": []
+}
