@@ -31,7 +31,7 @@ import { LayoutDetailPanel } from "./LayoutDetailPanel";
 import { RuleDialog } from "./RuleDialog";
 import { LayoutRealPreview } from "./preview/LayoutRealPreview";
 
-function DetailSettings({ draft, entity, readOnly, onChange, onPatchField }) {
+export function DetailSettings({ draft, entity, readOnly, onChange, onPatchField }) {
   const [open, setOpen] = useState(false);
   const hero = draft.detail?.hero;
   const summary = [

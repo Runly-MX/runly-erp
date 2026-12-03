@@ -2,9 +2,11 @@
 // cards (tab = folder card, section = accented card, field = chip) with a
 // small legend so authors understand the hierarchy. Section cards live in
 // LayoutSectionCard.jsx; rules are edited through `onEditRule` (RuleDialog).
+import { useState } from "react";
 import {
   Badge,
   Button,
+  cn,
   TextField,
   DropdownMenu,
   DropdownMenuContent,
@@ -98,7 +100,25 @@ function AddToTabMenu({ layout, tab, relatedOptions, onChange }) {
   );
 }
 
-export function LayoutTree({ layout, entity, readOnly, onChange, onEditRule, relatedOptions = [] }) {
+// Form Designer hooks: a section can be the active target of "Agregar" and accepts a field
+// dragged from the library (native drag and drop; the menus remain the keyboard/touch path).
+function SectionSlot({ section, active, onActivate, onDropField, children }) {
+  const [over, setOver] = useState(false);
+  const accepts = Boolean(onDropField) && section.type !== "attachments" && section.type !== "related";
+  return (
+    <div
+      onClickCapture={onActivate ? () => onActivate(section.key) : undefined}
+      onDragOver={accepts ? (event) => { if (event.dataTransfer.types.includes("application/x-runly-field")) { event.preventDefault(); setOver(true); } } : undefined}
+      onDragLeave={accepts ? () => setOver(false) : undefined}
+      onDrop={accepts ? (event) => { event.preventDefault(); setOver(false); const key = event.dataTransfer.getData("application/x-runly-field"); if (key) onDropField(key, section.key); } : undefined}
+      className={cn("rounded-xl", active && "outline outline-2 outline-offset-2 outline-(--builder-accent)", over && "bg-(--builder-accent-soft)")}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function LayoutTree({ layout, entity, readOnly, onChange, onEditRule, relatedOptions = [], activeSection = null, onActivateSection, onDropField }) {
   const fieldsByKey = new Map((entity.fields ?? []).map((field) => [field.key, field]));
   const targets = fieldSections(layout);
   const unplaced = unplacedFields(layout, entity);
@@ -161,8 +181,8 @@ export function LayoutTree({ layout, entity, readOnly, onChange, onEditRule, rel
           </div>
           <div className="space-y-3 p-3">
             {tab.sections.map((section) => (
+              <SectionSlot key={section.key} section={section} active={activeSection === section.key} onActivate={onActivateSection} onDropField={onDropField}>
               <SectionCard
-                key={section.key}
                 section={section}
                 layout={layout}
                 fieldsByKey={fieldsByKey}
@@ -172,6 +192,7 @@ export function LayoutTree({ layout, entity, readOnly, onChange, onEditRule, rel
                 onEditRule={onEditRule}
                 relatedLabel={section.type === "related" ? relatedLabel(section) : null}
               />
+              </SectionSlot>
             ))}
             {!tab.sections.length && (
               <p className="rounded-xl border border-dashed border-[hsl(var(--border))] px-3 py-4 text-center text-xs text-[hsl(var(--muted-foreground))]">Esta pestaña está vacía.</p>
