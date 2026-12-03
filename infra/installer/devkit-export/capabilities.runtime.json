@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T05:29:35.301Z",
+  "generatedAt": "2026-12-03T11:17:40.819Z",
   "externals": [
     "@atlas/sdk",
     "@atlas/ui",
@@ -70,6 +70,7 @@
     "BulkActionBar",
     "Button",
     "buttonVariants",
+    "cachedUrl",
     "CameraCaptureDialog",
     "captureVideoFrame",
     "CarColorPickerField",
@@ -200,6 +201,7 @@
     "findEntityBlueprint",
     "findFirstUrl",
     "FleetVehicleIcon",
+    "forgetUrl",
     "Form",
     "formatBytes",
     "formatDate",
@@ -447,6 +449,7 @@
     "viewerShareLink",
     "ViewerSharingContext",
     "ViewModeSwitch",
+    "WindowedCollection",
     "WizardSteps",
     "YearField"
   ],
@@ -500,6 +503,7 @@
     "BulkActionBar",
     "Button",
     "buttonVariants",
+    "cachedUrl",
     "CameraCaptureDialog",
     "captureVideoFrame",
     "CarColorPickerField",
@@ -630,6 +634,7 @@
     "findEntityBlueprint",
     "findFirstUrl",
     "FleetVehicleIcon",
+    "forgetUrl",
     "Form",
     "formatBytes",
     "formatDate",
@@ -877,6 +882,7 @@
     "viewerShareLink",
     "ViewerSharingContext",
     "ViewModeSwitch",
+    "WindowedCollection",
     "WizardSteps",
     "YearField"
   ],

@@ -47,12 +47,12 @@ test('a shared-contract-only change selects API, worker and web without publishi
     git(['add', '.']);
     git(['-c', 'user.name=Runly Fixture', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture baseline']);
     const sha = git(['rev-parse', 'HEAD']);
-    const keys = ['api', 'worker', 'web', 'transcriber', 'tts', 'backup'];
+    const keys = ['api', 'worker', 'web', 'content-worker', 'transcriber', 'tts', 'backup'];
     writeFileSync(join(directory, 'infra/docker/.release-state.json'), JSON.stringify(Object.fromEntries(keys.map(key => [key, { sha }]))));
     writeFileSync(join(directory, 'apps/shared/studio/document.js'), 'export const version = 2;\n');
     const output = execFileSync(process.execPath, ['infra/docker/build-push.mjs', '--dry-run'], { cwd: directory, encoding: 'utf8', windowsHide: true });
     assert.match(output, /\[dry-run\] Se publicarian: API, Worker, Web/);
-    for (const label of ['Transcriber', 'TTS', 'Backup']) assert.match(output, new RegExp(`skip\\s+${label}\\s+sin cambios`));
+    for (const label of ['Content OCR', 'Transcriber', 'TTS', 'Backup']) assert.match(output, new RegExp(`skip\\s+${label}\\s+sin cambios`));
     assert.ok(!output.includes('$ docker'));
   } finally {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
