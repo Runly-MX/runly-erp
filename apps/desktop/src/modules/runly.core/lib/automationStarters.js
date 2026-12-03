@@ -3,6 +3,8 @@
 // editor, so incomplete data (a recipient to choose, for example) is flagged on the
 // block instead of blocking the start.
 import { toLocalIso } from "@runly/core";
+import { keyFromName } from "./automationKey.js";
+export { keyFromName };
 
 const inDays = (days) => toLocalIso(new Date(Date.now() + days * 86_400_000));
 
@@ -122,13 +124,3 @@ export const EXAMPLES = [
   },
 ];
 
-// snake_case key for a name, unique among `taken`.
-export function keyFromName(name, taken = new Set()) {
-  const base = String(name ?? "")
-    .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 36);
-  const root = !base ? "automatizacion" : /^[a-z]/.test(base) && base.length >= 2 ? base : `a_${base}`;
-  let key = root;
-  for (let index = 2; taken.has(key); index += 1) key = `${root}_${index}`;
-  return key;
-}
