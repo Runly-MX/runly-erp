@@ -7,6 +7,7 @@ import { getSupabaseClient } from '../lib/supabase'
 import { pickActiveCompany } from './pickActiveCompany.js'
 import { useBootLoader } from '../stores/bootLoader'
 import { clearCompanyQueryCache } from './companyQueryCache.js'
+import { cancelTrackedMiraiTurns } from '../lib/miraiTurns.js'
 import { CompanyAccessScreen } from './CompanyAccessScreen.jsx'
 import { ErrorState, Button } from '@runly/ui'
 import { guardNavigation } from '../lib/navigation-guard.js'
@@ -77,6 +78,7 @@ export function ActiveCompanyProvider({ children }) {
     const previous = revisionRef.current
     revisionRef.current = { companyId: activeCompanyId, revision }
     if (previous?.companyId === activeCompanyId && previous.revision !== revision) {
+      cancelTrackedMiraiTurns()
       clearCompanyQueryCache(queryClient)
       useChatFloatStore.setState({ openChats: [], isOpen: false })
     }
@@ -94,6 +96,8 @@ export function ActiveCompanyProvider({ children }) {
     writeStoredCompanyId(id)
     if (changed) {
       revisionRef.current = null
+      // Each tracked turn is cancelled in the company it started in, not the new active one.
+      cancelTrackedMiraiTurns()
       clearCompanyQueryCache(queryClient)
       useChatFloatStore.setState({ openChats: [], isOpen: false })
     }

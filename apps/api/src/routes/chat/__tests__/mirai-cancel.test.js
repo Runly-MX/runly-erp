@@ -44,3 +44,15 @@ test("cancelTurn on a conversation with no running turn does nothing", () => {
   const { svc } = service(async () => { throw new Error("no call expected"); });
   assert.deepEqual(svc.cancelTurn("other"), { cancelled: false });
 });
+
+test("a cancel sent from another company does not stop the turn; the original company can", async () => {
+  const fetchImpl = (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("aborted"))));
+  const { svc, inserted } = service(fetchImpl);
+  const turn = svc.handleUserMessage({ companyId: "co1", conversationId: "mconv2", actorProfileId: "p1", actorAuthUserId: "a1", triggerMessageId: null });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(svc.cancelTurn("mconv2", "co2"), { cancelled: false });
+  assert.equal(inserted.length, 0);
+  assert.deepEqual(svc.cancelTurn("mconv2", "co1"), { cancelled: true });
+  await turn;
+  assert.match(inserted[0], /Detuviste la respuesta/);
+});

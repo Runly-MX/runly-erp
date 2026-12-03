@@ -140,10 +140,10 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
       error.requestId = details?.requestId;
       throw error;
     }
-    assertCurrentCompany(options.headers);
+    if (!options.allowCompanyChange) assertCurrentCompany(options.headers);
     if (response.status === 204 || response.status === 205) return null;
     const data = await response.json();
-    assertCurrentCompany(options.headers);
+    if (!options.allowCompanyChange) assertCurrentCompany(options.headers);
     return data;
   }
 

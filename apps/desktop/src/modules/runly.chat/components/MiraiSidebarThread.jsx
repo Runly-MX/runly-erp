@@ -16,6 +16,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { useChatMessages, useSendMessage } from "../hooks/useChatMessages";
 import { useChatPresence } from "../hooks/useChatPresence";
 import { useChatUpload } from "../hooks/useChatUpload";
+import { trackMiraiTurn, untrackMiraiTurn } from "../../../lib/miraiTurns";
 import { MiraiRichBody } from "./MiraiRichBody";
 import { MiraiProposalCard } from "./MiraiProposalCard";
 import { EntityReferenceCard } from "./EntityReferenceCard";
@@ -117,13 +118,20 @@ export function MiraiSidebarThread({ conversationId, onSent, autoSend = null }) 
   const answered = awaitingAfter?.sentId
     ? sentIdx >= 0 && messages.slice(sentIdx + 1).some((m) => m.sender_type !== "user")
     : awaitingAfter !== null && lastReplyId !== awaitingAfter.replyId;
+  // Registered while the reply is awaited (not untracked on unmount: moving the thread between
+  // the Home and the panel must not forget a turn that is still running).
+  const waiting = awaitingAfter !== null;
+  useEffect(() => {
+    if (waiting && conversationId) trackMiraiTurn(conversationId, session?.access_token);
+  }, [waiting, conversationId, session?.access_token]);
   useEffect(() => {
     if (awaitingAfter === null) return undefined;
     if (answered) {
+      untrackMiraiTurn(conversationId);
       setAwaitingAfter(null);
       return undefined;
     }
-    const timer = setTimeout(() => setAwaitingAfter(null), 120_000);
+    const timer = setTimeout(() => { untrackMiraiTurn(conversationId); setAwaitingAfter(null); }, 120_000);
     return () => clearTimeout(timer);
   }, [awaitingAfter, answered]);
   const allAttachments = useMemo(() => buildAllAttachments(messages), [messages]);

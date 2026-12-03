@@ -7,7 +7,10 @@ function scopeError(code, message) {
 // For authenticated company API calls only. Public websites, signed storage URLs
 // and resource-scoped guest capabilities use their own transports.
 export function createCompanyFetch({ getBaseUrl, getCompanyId, fetchImpl = (...args) => globalThis.fetch(...args) }) {
-  return async function companyFetch(input, options = {}) {
+  return async function companyFetch(input, rawOptions = {}) {
+    // allowCompanyChange: a clean-up call (cancelling a turn) made on behalf of the company the work
+    // started in, which may no longer be the active one. It must name that company explicitly.
+    const { allowCompanyChange = false, ...options } = rawOptions;
     const baseUrl = new URL(getBaseUrl(), globalThis.location?.origin);
     const url = new URL(input instanceof Request ? input.url : input, baseUrl);
     const basePath = baseUrl.pathname.replace(/\/$/, '');
@@ -19,13 +22,14 @@ export function createCompanyFetch({ getBaseUrl, getCompanyId, fetchImpl = (...a
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(options.headers).forEach((value, key) => headers.set(key, value));
     const requestedCompany = headers.get(COMPANY_HEADER);
-    if (requestedCompany && requestedCompany !== companyId) {
+    const pinned = allowCompanyChange && Boolean(requestedCompany);
+    if (!pinned && requestedCompany && requestedCompany !== companyId) {
       throw scopeError('company_changed', 'La empresa activa cambió. Repite la operación.');
     }
-    headers.set(COMPANY_HEADER, companyId);
+    if (!pinned) headers.set(COMPANY_HEADER, companyId);
     const response = await fetchImpl(input instanceof Request ? input : url.href, { ...options, headers });
     function assertScope() {
-      if (companyId !== getCompanyId()) throw scopeError('company_changed', 'La empresa activa cambió. Repite la operación.');
+      if (!pinned && companyId !== getCompanyId()) throw scopeError('company_changed', 'La empresa activa cambió. Repite la operación.');
     }
     assertScope();
     // Headers may arrive before the body. Recheck after consuming JSON/files as

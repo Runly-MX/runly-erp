@@ -66,7 +66,7 @@ export function createMiraiRoutes({ requirePermission, miraiService, resolveProf
       if (!/^[0-9a-f-]{36}$/i.test(conversationId) || !(await assertConversationMember(c.get("authUserId"), conversationId))) {
         return c.json({ error: "Conversacion no encontrada." }, 404);
       }
-      return c.json({ data: miraiService.cancelTurn(conversationId) });
+      return c.json({ data: miraiService.cancelTurn(conversationId, c.get("companyId") ?? null) });
     } catch (err) { return threadError(c, err, "No se pudo detener la respuesta."); }
   });
 

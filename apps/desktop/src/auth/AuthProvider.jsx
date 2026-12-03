@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
+import { cancelTrackedMiraiTurns } from '../lib/miraiTurns.js'
 import { supabase } from '../lib/supabase'
 import { runly } from '../lib/runly'
 import { getApiUrl } from '../lib/runtimeConfig.js'
@@ -270,7 +271,8 @@ export function AuthProvider({ children }) {
       profileLoading: Boolean(session) && !userProfile && !profileSettled,
       profileCompanyId,
       refreshProfile,
-      logout: () => supabase.auth.signOut()
+      // Cancel the running MirAI turns first: after sign-out there is no token to do it with.
+      logout: async () => { await cancelTrackedMiraiTurns(); return supabase.auth.signOut() }
     }}>
       {children}
     </AuthContext.Provider>

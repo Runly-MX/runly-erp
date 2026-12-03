@@ -139,3 +139,17 @@ test('SDK keeps offline queued mutations scoped without consuming a response', a
   } });
   assert.equal(await client.profile.updateMe({ name: 'Example' }, 'test'), queued);
 });
+
+test('a clean-up call can be pinned to the company the work started in, only when it names it', async () => {
+  let company = 'b';
+  const calls = [];
+  const fetch = createCompanyFetch({ getBaseUrl: () => 'https://api.example.test/v1', getCompanyId: () => company,
+    fetchImpl: async (...args) => { calls.push(args); return new Response('{}'); } });
+  const url = 'https://api.example.test/v1/chat/mirai/threads/x/cancel';
+  await fetch(url, { method: 'POST', allowCompanyChange: true, headers: { 'X-Runly-Company-Id': 'a' } });
+  assert.equal(calls[0][1].headers.get('X-Runly-Company-Id'), 'a');
+  assert.equal(calls[0][1].allowCompanyChange, undefined);
+  await assert.rejects(fetch(url, { method: 'POST', headers: { 'X-Runly-Company-Id': 'a' } }), { code: 'company_changed' });
+  await fetch(url, { method: 'POST', allowCompanyChange: true });
+  assert.equal(calls[1][1].headers.get('X-Runly-Company-Id'), 'b');
+});

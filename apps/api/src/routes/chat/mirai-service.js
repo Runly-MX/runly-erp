@@ -645,6 +645,7 @@ export function createMiraiService({
     let joined = false;
     // Every pending turn of the conversation is cancellable (cancelTurn aborts them all).
     const abort = new AbortController();
+    abort.companyId = companyId ?? null; // a cancel from another company must never stop this turn
     if (!turnAborts.has(conversationId)) turnAborts.set(conversationId, new Set());
     turnAborts.get(conversationId).add(abort);
     try {
@@ -973,11 +974,16 @@ export function createMiraiService({
 
   // Stops the running direct turn of a MirAI conversation. The route checks that
   // the caller is a member of that conversation before calling this.
-  function cancelTurn(conversationId) {
+  function cancelTurn(conversationId, companyId = undefined) {
     const pending = turnAborts.get(conversationId);
     if (!pending?.size) return { cancelled: false };
-    for (const abort of pending) abort.abort();
-    return { cancelled: true };
+    let cancelled = false;
+    for (const abort of pending) {
+      if (companyId !== undefined && abort.companyId !== companyId) continue;
+      abort.abort();
+      cancelled = true;
+    }
+    return { cancelled };
   }
 
   return {
