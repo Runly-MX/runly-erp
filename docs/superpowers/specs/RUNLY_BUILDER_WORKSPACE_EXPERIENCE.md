@@ -13,7 +13,7 @@ Each phase has deliverables, acceptance criteria and a verifiable state. Blockin
 | Phase | Name | State |
 |---|---|---|
 | 1 | Workspace and Visual Foundation | Implemented 2026-12-03, see "Phase 1 status" |
-| 2 | Data and Interface Designer | Defined, not started |
+| 2 | Data and Interface Designer | Implemented 2026-12-03, see "Phase 2 status" |
 | 3 | Logic and Application Lifecycle | Defined, not started |
 | 4 | Product Acceptance and Release | Defined, not started |
 
@@ -74,6 +74,7 @@ Section ids are the former tab ids so diagnostics keep working. URL: `/app/m/run
 | Aplicación | `overview` | Resumen | new, derived from the definition |
 | | `general` | Configuración general | General |
 | Diseño | `data` | Modelos de datos | Datos |
+| | `forms` | Formularios | per-entity layout (Design button of an entity), now a section |
 | | `views` | Vistas | Vistas |
 | | `pages` | Páginas | Páginas |
 | | `navigation` | Navegación | Navegación |
@@ -84,7 +85,7 @@ Section ids are the former tab ids so diagnostics keep working. URL: `/app/m/run
 | | `public` | Enlaces públicos | Enlaces |
 | Publicación | `versions` | Versiones y publicación | Versiones |
 
-Forms are the per-entity layouts designed inside Modelos de datos (the Design button of an entity); there is no separate Forms editor, so none is shown. Validation and publication are top-bar actions plus the Versiones section.
+Since Phase 2, forms have their own section (`forms`, Formularios) that edits the same per-entity layout; the Design button inside Modelos de datos still opens the original sheet. Validation and publication are top-bar actions plus the Versiones section.
 
 ## Post-release backlog (not requirements)
 
@@ -97,3 +98,20 @@ Complete with non-blocking limitations (2026-12-03). Acceptance in real Chromium
 Performance (same stack, production build, cold cache, medians): editor open desktop 5027 to 5042 ms (+0.3 %), throttled phone 10825 to 10904 ms (+0.7 %), cold JS 2218 to 2136 KiB (-3.7 %), SPA list-to-editor 840 to 851 ms (+1.3 %). No regression above the 10 % threshold.
 
 Limitations: Importar not exercised live (the E2E user is not platform owner); runly-web and Hub documentation syncs not run; no physical-device touch QA; the inspector is infrastructure only; no automation `item` deep link.
+
+## Phase 2 status
+
+Complete with non-blocking limitations (2026-12-03). Local commits, unpushed: Data Designer, Form Designer, Pages and Views workspaces, fixes (selected entity expands, field commands target their entity, page canvas scales to its pane, empty form sections are flagged).
+
+Delivered, all on the existing draft, autosave, revisions and validation, with no server or RME3 contract change and no migration:
+
+- Data Designer (`data`, diagram or list): entity nodes with fields, real relation edges (every RME3 relation is many-to-one), pan, zoom, fit, auto-order, keyboard moves, create entity and relation, contextual inspector reusing `EntityCard`, FieldSheet, formulas, rollups, uniques and checks. Positions are per-browser presentation preferences (`runly.builder.diagram.<moduleKey>`); phones default to the list.
+- Form Designer (`forms`): field library with drag and a non-drag "+" path, layout canvas, keyboard reordering, inspector, live preview in desktop, tablet and phone widths; nothing is written until the user changes something.
+- Pages: the existing COMPOSED `PageDesigner` fullscreen with component library, tree, inspector and device preview. Views: master-detail editor with the server preview. Navigation keeps its sortable list and real sidebar preview.
+- Deep links `section` and `item` unchanged; older projects open without PATCH or changes (checked on three projects).
+
+Acceptance in real Chromium on the isolated stack (4021/5291, E2E company, "Activos y mantenimiento"): 13/13 data and form checks, 10/10 page, view, navigation, save, validate, ZIP round trip and previous-project checks, 30/30 responsive checks (desktop, tablet 820, phone 390, light and dark: no horizontal overflow, no control covered by MirAI or the quick menu), and 3/3 publish checks: publish in the lab, installed app opens and matches the design, no console errors; the lab module was uninstalled afterwards. Screenshots and index: `.e2e/builder-ws/shots/phase2/` (git-ignored).
+
+Performance (production build, same stack, cold cache, medians): editor open 5550 ms against 5559 ms for the Phase 1 build measured in the same session (the stored 5020 ms baseline drifted +10 percent because the fixture grew; the paired run shows no regression). Designers are lazy chunks: first entry to Data 385 ms, Pages 356 ms, Views 350 ms, warm 30 to 70 ms; autosave 2290 ms including the 1200 ms debounce (2200 before); heap 40 to 48 MB. The ~5 s figure is the application splash, not the Builder.
+
+Limitations: diagram positions are not shared between browsers; Importar is not exercised live (E2E user is not platform owner), covered by a create-from-definition round trip; field hint, read-only and "main field" are not in the RME3 contract and were not invented; dragging from the field library is mouse-only (the "+" button and menus are the touch path); no physical-device touch QA; the compiler rejects an empty form section at publication but the Builder validation does not, so the Form Designer flags empty sections (a contract fix in `packages/define-view` for Codex in Phase 4); `docs/developers` needed no change because the module contract and API did not change.
