@@ -30,7 +30,9 @@ export function createCapabilityRegistryService({ prisma }) {
       if (!installed.has(descriptor.provider)) { state = 'provider_missing'; reason = `El módulo ${descriptor.provider} no está instalado o está desactivado en esta empresa.` }
       else if (descriptor.permission && !(tenant?.isAdmin || tenant?.permissionSet?.has(descriptor.permission))) { state = 'no_permission'; reason = `Tu usuario no tiene el permiso ${descriptor.permission}.` }
       else if (granted && !granted.has(descriptor.key)) { state = 'not_granted'; reason = 'Un administrador debe autorizar este servicio para el módulo (se hace al instalarlo o desde Módulos).' }
-      return { ...descriptor, state, reason }
+      // Publishing is the consent when the publisher manages modules (syncAutomationGrants), so the designer may offer it to them.
+      const grantable = state === 'not_granted' && Boolean(tenant?.isAdmin || tenant?.permissionSet?.has('core.modules.manage'))
+      return { ...descriptor, state, reason, ...(grantable ? { grantable: true } : {}) }
     })
   }
 

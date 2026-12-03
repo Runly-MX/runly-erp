@@ -81,7 +81,7 @@ export function AutomationCard({ moduleKey, automation, entities, events, allowe
         {view === "flow" ? (
           <AutomationCanvasEditor
             automation={automation} entities={entities} events={events} allowedTriggers={allowedTriggers}
-            fieldOptions={fieldOptions} readOnly={readOnly} onPatch={onPatch} className={fill ? "h-[max(32rem,calc(100dvh-20rem))]" : "h-[34rem]"}
+            fieldOptions={fieldOptions} readOnly={readOnly} onPatch={onPatch} className={fill ? "h-[max(28rem,calc(100dvh-23rem))]" : "h-[34rem]"}
           />
         ) : (
           <>

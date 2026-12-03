@@ -12,7 +12,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../../../auth/AuthProvider";
 import { runly } from "../../../../lib/runly";
 import { AutomationCard } from "./AutomationCard";
-import { NewAutomationDialog } from "./NewAutomationDialog";
 import { describeTrigger } from "../../lib/flowModel";
 import { AutomationConnectionsDialog } from "./AutomationConnectionsDialog";
 import { AutomationRunsPanel } from "./AutomationRunsPanel";
@@ -45,7 +44,6 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
   const registry = useMemo(() => new Map((registryQuery.data?.data ?? []).map((entry) => [entry.key, entry])), [registryQuery.data]);
   const [removeIndex, setRemoveIndex] = useState(null);
   const [hostsOpen, setHostsOpen] = useState(false);
-  const [newOpen, setNewOpen] = useState(false);
   const [pane, setPane] = useState("design");
   const used = [...new Set(automations.flatMap((automation) => stepsOf(automation).map((step) => step.service)).filter(Boolean))];
   // The deep link names one automation; without it the first one is shown (the URL is not rewritten).
@@ -61,12 +59,17 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
   const patchAutomation = (position, patch) => setAutomations((list) => list.map((automation, i) => (
     i === position ? cleaned({ ...automation, ...patch }) : automation
   )));
-  const create = (automation) => { setAutomations((list) => [...list, automation]); onSelect?.(automation.key); setPane("design"); setNewOpen(false); };
+  // Starts as "when a record is created"; the trigger block of the canvas changes it (record, button, event, schedule, webhook, date).
+  const create = () => {
+    const key = uniqueKey(new Set(automations.map((automation) => automation.key)));
+    setAutomations((list) => [...list, { key, label: "Nueva automatización", enabled: true, trigger: { type: "record", entity: keyOf(entities[0] ?? {}), on: "create" }, steps: [{ service: "", args: {} }] }]);
+    onSelect?.(key); setPane("design");
+  };
 
   const list = (
     <nav aria-label="Automatizaciones" className="space-y-2">
       {!readOnly && (
-        <Button type="button" size="sm" className="w-full" onClick={() => setNewOpen(true)} disabled={automations.length >= MAX_AUTOMATIONS || !entities.length}>
+        <Button type="button" size="sm" className="w-full" onClick={create} disabled={automations.length >= MAX_AUTOMATIONS || !entities.length}>
           <Plus className="h-4 w-4" />Nueva automatización
         </Button>
       )}
@@ -106,7 +109,7 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!current ? (
             <div className="p-6"><EmptyState icon={Workflow} title="Sin automatizaciones" description="Crea una para que este módulo agende, notifique o registre información en otros módulos al guardar un registro, usar un botón o cuando pase algo en la empresa."
-              action={!readOnly && entities.length ? { label: "Nueva automatización", onClick: () => setNewOpen(true) } : undefined} /></div>
+              action={!readOnly && entities.length ? { label: "Nueva automatización", onClick: create } : undefined} /></div>
           ) : (
             <>
               <div className="flex gap-1 border-b border-[hsl(var(--border))] px-3 py-2" role="group" aria-label="Panel de la automatización">
@@ -124,7 +127,6 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
             </>
           )}
         </div>
-        {newOpen && <NewAutomationDialog open={newOpen} onOpenChange={setNewOpen} takenKeys={new Set(automations.map((automation) => automation.key))} onCreate={create} />}
         <AutomationConnectionsDialog open={hostsOpen} onOpenChange={setHostsOpen} />
         <ConfirmDialog
           open={removeIndex !== null}
