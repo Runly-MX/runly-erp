@@ -56,6 +56,7 @@ function fakePrisma({ existingRunlyModuleKeys = [] } = {}) {
       findFirst: async ({ where }) => revisions.filter((r) => r.projectId === where.projectId).sort((a, b) => b.revisionNumber - a.revisionNumber)[0] ?? null,
       findMany: async ({ where }) => revisions.filter((r) => r.projectId === where.projectId).sort((a, b) => b.revisionNumber - a.revisionNumber),
     },
+    moduleServiceGrant: { findMany: async () => [] },
     runlyModule: {
       findUnique: async ({ where }) => existingRunlyModuleKeys.includes(where.key) ? { key: where.key, status: 'INSTALLED', version: '1.0.0', manifest: { key: where.key } } : null,
     },
@@ -333,4 +334,26 @@ test('getProject: installation comes from the module registry, not from the publ
   const gone = await read()
   assert.equal(gone.installation.state, 'not_installed')
   assert.equal(gone.publishedVersion, '1.0.0')
+})
+
+test('getPublishImpact: names the services publishing will authorize, or leaves them pending without the manage permission', async () => {
+  const prisma = fakePrisma()
+  const granted = []
+  prisma.runlyModule.findUnique = async () => null
+  prisma.moduleServiceGrant = { findMany: async () => granted.map((serviceKey) => ({ serviceKey })) }
+  const svc = createModuleBuilderService({ prisma })
+  const created = await svc.createProject({ companyId: 'company-1', actorId: 'user-1', name: 'Taller', template: 'blank' })
+  const row = prisma._projects.get(created.id)
+  prisma._projects.set(created.id, { ...row, definition: { ...row.definition, entities: [{ key: 'orden', label: 'Orden', pluralLabel: 'Ordenes', fields: [{ key: 'nombre', type: 'text', label: 'Nombre', required: true }] }], automations: [{ key: 'avisar', label: 'Avisar', enabled: true, trigger: { type: 'record', entity: 'orden', on: 'create' }, steps: [{ service: 'runly.contacts:contacts.create', args: { name: { from: 'value', value: 'Taller' }, type: { from: 'value', value: 'company' } } }] }] } })
+  const keys = (list) => list.map((item) => item.key)
+  const manager = (await svc.getPublishImpact({ companyId: 'company-1', projectId: created.id, canGrant: true })).serviceGrants
+  assert.deepEqual(keys(manager.willAuthorize), ['runly.contacts:contacts.create'])
+  assert.deepEqual(manager.pending, [])
+  const plain = (await svc.getPublishImpact({ companyId: 'company-1', projectId: created.id })).serviceGrants
+  assert.deepEqual(plain.willAuthorize, [])
+  assert.deepEqual(keys(plain.pending), ['runly.contacts:contacts.create'])
+  granted.push('runly.contacts:contacts.create')
+  const done = (await svc.getPublishImpact({ companyId: 'company-1', projectId: created.id, canGrant: true })).serviceGrants
+  assert.deepEqual(done.willAuthorize, [])
+  await assert.rejects(() => svc.getPublishImpact({ companyId: 'other-company', projectId: created.id }))
 })

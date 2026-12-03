@@ -236,7 +236,7 @@ export function createBuilderRouter({ prisma, requirePermission, requireAnyPermi
 
   app.get('/module-builder/projects/:id/publish-impact', requirePermission('core.modules.builder'), async (c) => {
     try {
-      return c.json({ data: await svc.getPublishImpact({ companyId: c.get('companyId'), projectId: c.req.param('id') }) })
+      return c.json({ data: await svc.getPublishImpact({ companyId: c.get('companyId'), projectId: c.req.param('id'), canGrant: Boolean(c.get('userContext')?.isAdmin || c.get('userContext')?.permissionSet?.has?.('core.modules.manage')) }) })
     } catch (error) {
       return handleBuilderError(c, error, 'No se pudo calcular el impacto de publicación.')
     }

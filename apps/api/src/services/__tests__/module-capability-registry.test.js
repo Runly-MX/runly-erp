@@ -35,3 +35,17 @@ test('the registry marks what is available in THIS company for THIS module and c
   const admin = await createCapabilityRegistryService({ prisma: prisma({ grants }) }).list({ companyId: 'c1', moduleKey: 'custom.x', tenant: { isAdmin: true } })
   assert.equal(byKey(admin, 'runly.contacts:contacts.create').state, 'available')
 })
+
+test('grantable is only offered to publishers who can authorize (admin or core.modules.manage), never grants anything', async () => {
+  const run = (tenant, grants = []) => createCapabilityRegistryService({ prisma: prisma({ grants }) }).list({ companyId: 'c1', moduleKey: 'custom.x', tenant })
+  const key = 'runly.contacts:contacts.search'
+  const manager = byKey(await run({ isAdmin: false, permissionSet: new Set(['core.modules.manage', 'contacts.contacts.read']) }), key)
+  assert.equal(manager.state, 'not_granted')
+  assert.equal(manager.grantable, true)
+  const plain = byKey(await run({ isAdmin: false, permissionSet: new Set(['contacts.contacts.read']) }), key)
+  assert.equal(plain.state, 'not_granted')
+  assert.equal(plain.grantable, undefined)
+  const granted = byKey(await run({ isAdmin: true }, [key]), key)
+  assert.equal(granted.state, 'available')
+  assert.equal(granted.grantable, undefined)
+})
