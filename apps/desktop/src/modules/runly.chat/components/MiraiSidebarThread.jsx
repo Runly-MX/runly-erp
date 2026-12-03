@@ -293,6 +293,8 @@ export function MiraiSidebarThread({ conversationId, onSent, autoSend = null }) 
       setAwaitingAfter(sentId ? { sentId } : { replyId: lastReplyId });
       onSent?.();
     } catch (err) {
+      // Give the text back so a failed send is not lost (never over something typed since).
+      setDraft((d) => (d.trim() ? d : body));
       toast.error(err?.message ?? "No se pudo enviar el mensaje.");
     }
   }
