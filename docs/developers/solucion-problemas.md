@@ -58,6 +58,10 @@ order: 8
 - **"Otros registros dependen de este".** Una relación o una conexión con *Impedir la eliminación* apunta al registro. Elimina o reasigna primero esos registros.
 - **Borrar desde tu API.** No borres filas en tus rutas: desactívalas (`enabled = false`) y deja el borrado definitivo a Desactivados, que respeta permisos, empresa y bitácora.
 
+## Una sección de formulario sin campos
+
+Si una sección del formulario (`layout.tabs[].sections[]`) no tiene campos, la validación informa `LAYOUT_EMPTY_SECTION` con la ruta de la sección (por ejemplo `entities[0].layout.tabs[0].sections[1].fields`). Añade un campo a esa sección o elimínala; antes la publicación fallaba con `AME_INVALID_VIEW` sin indicar dónde.
+
 ## Si nada de esto aplica
 
 Usa **Reportar bug** desde la pantalla con el problema e incluye: la versión del módulo, qué hiciste y el mensaje exacto (o una captura de la consola del navegador).
