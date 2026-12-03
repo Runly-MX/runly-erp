@@ -421,9 +421,10 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
 
     await lifecycle.checkpoint(run, 'MIGRATED', { outcome: publishResult.outcome, schemaMigration: publishResult.schemaMigration?.applied ?? null })
     let installResult = null
-    if (publishResult.outcome !== 'NO_CHANGES') {
+    {
+      // An unchanged definition still reinstalls a module that was uninstalled since (publishing is how it comes back).
       const moduleRow = await prisma.runlyModule.findUnique({ where: { key: project.moduleKey } })
-      if (moduleRow && moduleRow.status !== 'INSTALLED') {
+      if (moduleRow && moduleRow.status !== 'INSTALLED' && (publishResult.outcome !== 'NO_CHANGES' || moduleRow.status === 'UNINSTALLED')) {
         const manifestValidation = validateManifest(moduleRow.manifest)
         if (!manifestValidation.valid) {
           throw new ModuleBuilderError('El manifiesto generado no es instalable.', { code: 'INVALID_GENERATED_MANIFEST', statusCode: 500, details: manifestValidation.errors })
