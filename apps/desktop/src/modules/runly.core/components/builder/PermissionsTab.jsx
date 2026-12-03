@@ -5,7 +5,8 @@
 // linked from here rather than duplicated.
 import { useNavigate } from "react-router-dom";
 import { Button, Badge, EmptyState } from "@runly/ui";
-import { Copy, Database, Eye, KeyRound, Menu, Pencil, Plus, Power, Rocket, ShieldCheck, Users } from "lucide-react";
+import { Copy, Database, Eye, KeyRound, Menu, Pencil, Plus, Power, Rocket, ShieldCheck, Users, Zap } from "lucide-react";
+import { requiredPermissions } from "@runly/module-compiler/browser";
 import { toast } from "sonner";
 import { moduleSlug, navigationItems } from "../../lib/builderHelpers";
 
@@ -41,8 +42,20 @@ export function PermissionsTab({ definition, published }) {
     menuUse.get(item.permission).push(item.label);
   }
 
+  // Where else each permission is demanded: business actions (their steps decide which) and custom permissions on pages and views.
+  const actionUse = new Map();
+  for (const entity of entities) {
+    for (const action of entity.actions ?? []) {
+      for (const key of requiredPermissions(action, slug, entity.key)) {
+        if (!actionUse.has(key)) actionUse.set(key, []);
+        actionUse.get(key).push(`${entity.label}: ${action.label}`);
+      }
+    }
+  }
+  const custom = definition.permissions ?? [];
+
   return (
-    <div className="space-y-5 pt-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold">Permisos</h2>
@@ -74,7 +87,7 @@ export function PermissionsTab({ definition, published }) {
       )}
 
       {!entities.length ? (
-        <EmptyState icon={KeyRound} title="Sin permisos todavía" description="Añade entidades en la pestaña Datos para generar sus permisos." />
+        <EmptyState icon={KeyRound} title="Sin permisos todavía" description="Añade entidades en Modelos de datos para generar sus permisos." />
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {entities.map((entity) => {
@@ -95,6 +108,7 @@ export function PermissionsTab({ definition, published }) {
                   {ACTIONS.map(({ action, label, icon: Icon, description }) => {
                     const key = `${slug}.${entity.key}.${action}`;
                     const usedBy = menuUse.get(key) ?? [];
+                    const byActions = actionUse.get(key) ?? [];
                     return (
                       <li key={action} className="flex items-start gap-3 px-4 py-3">
                         <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))]" />
@@ -108,6 +122,9 @@ export function PermissionsTab({ definition, published }) {
                               </Badge>
                             )}
                           </div>
+                          {byActions.length > 0 && (
+                            <p className="flex flex-wrap items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]"><Zap className="h-3 w-3" aria-hidden="true" />Acciones que lo exigen: {byActions.join("; ")}</p>
+                          )}
                           <p className="text-xs text-[hsl(var(--muted-foreground))]">{description(plural)}</p>
                           <p className="truncate font-mono text-xs text-[hsl(var(--muted-foreground))]">{key}</p>
                         </div>
@@ -122,6 +139,26 @@ export function PermissionsTab({ definition, published }) {
             );
           })}
         </div>
+      )}
+      {custom.length > 0 && (
+        <section aria-label="Permisos propios" className="overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))]">
+          <div className="flex items-center gap-3 border-b border-[hsl(var(--border))] px-4 py-3">
+            <KeyRound className="h-4 w-4" aria-hidden="true" /><span className="flex-1 font-semibold">Permisos propios del módulo</span><Badge variant="outline">{custom.length}</Badge>
+          </div>
+          <ul className="divide-y divide-[hsl(var(--border))]">
+            {custom.map((permission) => (
+              <li key={permission.key} className="flex items-start gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-sm font-medium">{permission.name ?? permission.key}</p>
+                  {permission.description && <p className="text-xs text-[hsl(var(--muted-foreground))]">{permission.description}</p>}
+                  {(menuUse.get(permission.key) ?? []).length > 0 && <p className="text-xs text-[hsl(var(--muted-foreground))]">Menú: {menuUse.get(permission.key).join(", ")}</p>}
+                  <p className="truncate font-mono text-xs text-[hsl(var(--muted-foreground))]">{permission.key}</p>
+                </div>
+                <Button size="icon" variant="ghost" className="shrink-0" aria-label={`Copiar ${permission.key}`} onClick={() => copyKey(permission.key)}><Copy className="h-3.5 w-3.5" /></Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );
