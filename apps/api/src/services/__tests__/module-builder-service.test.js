@@ -309,3 +309,28 @@ test('updateDefinition: a stale draft version is refused with the server draft, 
   await assert.rejects(svc.updateDefinition({ companyId: 'c1', actorId: 'u2', projectId: created.id, definition: created.definition, name: 'Dos', expectedDraftVersion: created.draftVersion }), (error) => error.code === 'BUILDER_DRAFT_CONFLICT' && error.statusCode === 409 && error.details.currentDraftVersion === first.draftVersion && Boolean(error.details.serverDefinition))
   assert.equal((await svc.getProject({ companyId: 'c1', projectId: created.id })).name, 'Uno')
 })
+
+test('getProject: installation comes from the module registry, not from the published revision', async () => {
+  const prisma = fakePrisma()
+  let registry = null
+  let link = { enabled: true }
+  prisma.runlyModule.findUnique = async () => registry
+  prisma.companyModule = { findUnique: async () => link }
+  const svc = createModuleBuilderService({ prisma })
+  const created = await svc.createProject({ companyId: 'company-1', actorId: 'user-1', name: 'Taller', template: 'blank' })
+  prisma._projects.set(created.id, { ...prisma._projects.get(created.id), publishedDefinition: { version: '1.0.0' }, publishedVersion: '1.0.0' })
+  const read = () => svc.getProject({ companyId: 'company-1', projectId: created.id })
+
+  assert.equal((await read()).installation.state, 'not_installed')
+  registry = { id: 'm1', version: '1.0.0', status: 'INSTALLED', enabled: true, hasBundle: true }
+  const installed = (await read()).installation
+  assert.equal(installed.state, 'installed')
+  assert.equal(installed.version, '1.0.0')
+  link = { enabled: false }
+  assert.equal((await read()).installation.state, 'disabled')
+  link = { enabled: true }
+  registry = { ...registry, status: 'UNINSTALLED' }
+  const gone = await read()
+  assert.equal(gone.installation.state, 'not_installed')
+  assert.equal(gone.publishedVersion, '1.0.0')
+})

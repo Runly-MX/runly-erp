@@ -93,12 +93,20 @@ export function LifecycleTab({ project, token, readOnly, flush, draftVersion, on
       : { value: `${errorCount} bloqueador(es)`, detail: "Resuélvelos para publicar", icon: XCircle, tone: "text-red-600" };
   const impact = useQuery({ queryKey: ["builder-impact", id, project.draftVersion, Boolean(project.publishedDefinition)], enabled: Boolean(token) && Boolean(project.publishedDefinition) && pane === "overview", queryFn: async () => { await flush(); return runly.builder.diff(id, { from: "published", to: "draft" }, token); } });
   const pending = impact.data?.data;
+  // The registry is the authority on what is installed; refetched on every visit so an uninstall elsewhere never shows stale.
+  const installQuery = useQuery({ queryKey: ["builder-installation", id, token], enabled: Boolean(token), refetchOnMount: "always", staleTime: 0, queryFn: () => runly.builder.getProject(id, token) });
+  const installation = installQuery.data?.data?.installation;
+  const installCard = !installation ? { value: "Consultando…", detail: "Leyendo el registro de módulos" }
+    : installation.state === "installed" ? { value: `Versión ${installation.version}`, detail: installation.hasBundle ? "Instalada en esta empresa · con código activo" : "Instalada en esta empresa" }
+      : installation.state === "disabled" ? { value: `Versión ${installation.version}`, detail: "Instalada pero desactivada" }
+        : { value: "No instalada", detail: project.publishedDefinition ? "Hay una revisión publicada, pero el módulo no está instalado" : "Aún no se publica" };
 
   return (
     <div className="space-y-6" data-testid="release-center">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Estado de la aplicación">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Estado de la aplicación">
         <StatusCard icon={Save} label="Borrador" value={`Versión ${definition?.version ?? project.definition?.version ?? "—"}`} detail={`Edición ${project.draftVersion ?? "—"} · un solo borrador`} />
-        <StatusCard icon={Boxes} label="Instalada" value={project.publishedDefinition ? `Versión ${project.publishedVersion ?? "—"}` : "Sin publicar"} detail={project.publishedDefinition ? "Última versión instalada" : "Aún no se instala"} />
+        <StatusCard icon={Rocket} label="Última publicada" value={project.publishedDefinition ? `Versión ${project.publishedVersion ?? "—"}` : "Sin publicar"} detail={project.publishedDefinition ? "Última revisión publicada" : "Aún no hay revisión publicada"} />
+        <StatusCard icon={Boxes} label="Instalada" value={installCard.value} detail={installCard.detail} />
         <StatusCard icon={History} label="Revisiones" value={`${list.length} guardada(s)`} detail="Copias inmutables" />
         <StatusCard icon={diag.icon} label="Diagnósticos" value={diag.value} detail={diag.detail} tone={diag.tone} />
       </div>
