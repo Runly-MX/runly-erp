@@ -208,6 +208,7 @@ clasificación. Sin push ni despliegue sin autorización.
 | **H4 Mirai en el compositor (V3)** | Chip `@Mirai` + botón; entrega al panel existente; estados sin Groq | E2E: cero llamadas a `/chat/mirai*` hasta enviar; sin clave todo lo demás funciona |
 | **H5 Pulse** | Pila de tarjetas con prioridad, descarte por sesión, sin solicitudes nuevas | Recuento de solicitudes igual o menor que H0 |
 | **H6 RME3 (V4)** | Comandos de navegación declarativos para módulos personalizados, validados contra sus propias rutas; docs de developers actualizados | Tests de validación del contrato; un módulo de prueba |
+| **H7 Consolidación y RC** | Seguridad (ACL de cada proveedor e intención, sin fuga entre empresas, ningún envío a Groq sin confirmación), accesibilidad (combobox ARIA, foco, lector de pantalla, reduced motion, contraste), rendimiento (presupuesto H0 vs H7 en escritorio y `mid`), retirada o permanencia del Home clásico, limpieza de código y documentación final; candidato de versión | Informe RC con matriz de verificación, mediciones con `docs/audits/home2/scripts/home-measure.mjs` y E2E completos |
 | **Después** | Streaming y cancelación de Mirai | Fuera del alcance V1-V3 |
 
 ## 8. Viabilidad
