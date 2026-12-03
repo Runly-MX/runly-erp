@@ -189,3 +189,26 @@ test('generated upload route enforces per-field size and image rules', async () 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('an empty form section is reported at validation with its location, matching what publishing rejects', () => {
+  const layout = structuredClone(VALID_LAYOUT)
+  layout.tabs[0].sections.push({ key: 'vacia', label: 'Vacía', columns: 2, fields: [] })
+  const { errors } = validateModuleDefinition(withLayout(layout))
+  const found = errors.filter((error) => error.code === 'LAYOUT_EMPTY_SECTION')
+  assert.equal(found.length, 1)
+  assert.match(found[0].path, /tabs\[0\]\.sections\[1\]\.fields$/)
+  assert.match(found[0].message, /Vacía/)
+})
+
+test('several filled sections, attachments sections and legacy definitions without layout stay valid', () => {
+  const layout = structuredClone(VALID_LAYOUT)
+  layout.tabs[0].sections.push({ key: 'extra', label: 'Extra', fields: ['notas'] })
+  assert.deepEqual(validateModuleDefinition(withLayout(layout)).errors, [])
+  assert.deepEqual(validateModuleDefinition(structuredClone(BASE)).errors, [])
+})
+
+test('a definition that validates compiles its FORM view (no AME_INVALID_VIEW after validation)', () => {
+  const layout = structuredClone(VALID_LAYOUT)
+  assert.equal(validateModuleDefinition(withLayout(layout)).errors.length, 0)
+  assert.doesNotThrow(() => compileModule(withLayout(layout)))
+})

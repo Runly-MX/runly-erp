@@ -101,6 +101,8 @@ function validateTree(tabs, fields, path, errors, warnings, context) {
         return
       }
       if (type !== 'fields') { errors.push(diagnostic(`${sectionPath}.type`, 'LAYOUT_INVALID_SECTION_TYPE', 'Section type must be fields, attachments or related.')); return }
+      // The published FORM view rejects a fields section without fields (AME_INVALID_VIEW), so fail here with the section located.
+      if (context.form && !(section.fields ?? []).length) errors.push(diagnostic(`${sectionPath}.fields`, 'LAYOUT_EMPTY_SECTION', `Form section "${section.label ?? section.key}" has no fields. Add a field or delete the section.`))
       if (section.columns !== undefined && ![1, 2, 3].includes(section.columns)) errors.push(diagnostic(`${sectionPath}.columns`, 'LAYOUT_INVALID_COLUMNS', 'Section columns must be 1, 2 or 3.'))
       for (const fieldKey of section.fields ?? []) {
         if (!fields.has(fieldKey)) errors.push(diagnostic(`${sectionPath}.fields`, 'LAYOUT_FIELD_NOT_FOUND', `Layout field "${fieldKey}" does not exist.`))
@@ -125,7 +127,7 @@ export function validateEntityLayout(entity, basePath, errors, warnings, entitie
   const fields = new Map((entity.fields ?? []).map((field) => [field.key ?? field.name, field]))
   if (layout.mode !== undefined && !LAYOUT_MODES.has(layout.mode)) errors.push(diagnostic(`${path}.mode`, 'LAYOUT_INVALID_MODE', 'Layout mode must be auto, page or sheet.'))
   const context = { entityKey: entity.key ?? entity.name, entities }
-  validateTree(layout.tabs, fields, `${path}.tabs`, errors, warnings, context)
+  validateTree(layout.tabs, fields, `${path}.tabs`, errors, warnings, { ...context, form: true })
   if (layout.detail?.tabs !== undefined) validateTree(layout.detail.tabs, fields, `${path}.detail.tabs`, errors, warnings, context)
   validateDetail(layout.detail, fields, `${path}.detail`, errors)
 }
