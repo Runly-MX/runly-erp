@@ -143,4 +143,4 @@ cd /opt/runly-developer-hub && git pull && sudo pnpm prod:update
 
 The checkout must be at `302c111` or later (that commit holds the adoption of `0.1.0-source.fd0ef263a...` and the synced MCP docs). Before updating, note the deployed revision with `sudo pnpm prod:status`. The updater builds a new immutable release, drains jobs, backs up, migrates and switches atomically. Rollback: `sudo pnpm prod:rollback` (previous release is kept) or `sudo pnpm prod:rollback --to <previous sha> --yes`. The server must have the registry read credential already in place for the `@runly-mx` packages.
 
-Update order: ERP first or Hub first is safe; the Hub only needs the packages, which are already published, and the ERP does not call the Hub for Builder. Neither update was performed here.
+Update order: no ordering dependency was tested; the Hub only needs the already published packages. Neither update was performed here.
