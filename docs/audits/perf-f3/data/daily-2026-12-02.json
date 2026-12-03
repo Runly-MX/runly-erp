@@ -1,0 +1,2954 @@
+{
+  "date": "2026-12-02",
+  "baseline": "3263772536f0a01343dd27c25cb85c68d2db98b7",
+  "candidateCommit": "6cd13c44882bdba24056d385d0bbbef369e3128f",
+  "methodology": {
+    "browser": "Chromium 153.0.8010.12 headless, production Vite builds",
+    "desktopViewport": [1440, 1000],
+    "mobileViewport": [390, 844],
+    "mobileCpuThrottling": 4,
+    "corpora": [100, 1000, 10000],
+    "imageFraction": 0.5,
+    "syntheticImageObjects": 24,
+    "syntheticImageBytes": 18335677,
+    "navigationSamplesPerRoute": 5,
+    "apiSamplesPerPage": 20,
+    "ocrSamplesPerPhase": 30,
+    "filesUsableMs": "entry includes 800ms settle; accumulated includes 80ms pacing per load-more page and 500ms final settle, not TTI",
+    "scroll": "120 real animation frames moving 200px each; authorized real API pages populated into the existing query to isolate steady scrolling; separate incremental run used actual load-more controls",
+    "network": "scroll requests/bytes are HTTP; incremental resource counts include data URLs; encoded transferred bytes rather than decoded bitmap bytes",
+    "react": "actual function executions of FilesScreen, FilesExplorer, FilesTile and FilesListRow, not profiler durations",
+    "ocrMemory": "end-of-phase cgroup memory.current, not peak RSS",
+    "isolation": "one disposable local stack, synthetic identities and companies; foreign Home/chat changes frozen at baseline in comparison builds; no production access"
+  },
+  "files": {
+    "baseline-desktop": {
+      "cells": [
+        {
+          "name": "files-100-entry",
+          "usableMs": 1912,
+          "heap": 22961596,
+          "nodes": 2541,
+          "listeners": 675,
+          "dom": 1761,
+          "tiles": 50,
+          "commits": 66,
+          "renders": 266,
+          "longTasks": 1,
+          "longMs": 68,
+          "requests": 657,
+          "bytes": 9738039
+        },
+        {
+          "name": "files-100-accumulated",
+          "usableMs": 2589,
+          "heap": 25621848,
+          "nodes": 3388,
+          "listeners": 934,
+          "dom": 2434,
+          "tiles": 100,
+          "commits": 70,
+          "renders": 421,
+          "longTasks": 1,
+          "longMs": 68,
+          "requests": 663,
+          "bytes": 9776856,
+          "complete": true
+        },
+        {
+          "name": "files-1000-entry",
+          "usableMs": 1784,
+          "heap": 22772416,
+          "nodes": 2541,
+          "listeners": 675,
+          "dom": 1761,
+          "tiles": 50,
+          "commits": 64,
+          "renders": 319,
+          "longTasks": 1,
+          "longMs": 77,
+          "requests": 631,
+          "bytes": 9148429
+        },
+        {
+          "name": "files-1000-accumulated",
+          "usableMs": 6050,
+          "heap": 69895712,
+          "nodes": 17788,
+          "listeners": 4534,
+          "dom": 14584,
+          "tiles": 1000,
+          "commits": 160,
+          "renders": 20400,
+          "longTasks": 21,
+          "longMs": 1580,
+          "requests": 675,
+          "bytes": 9887909,
+          "complete": true
+        },
+        {
+          "name": "files-10000-entry",
+          "usableMs": 1852,
+          "heap": 22820128,
+          "nodes": 2541,
+          "listeners": 675,
+          "dom": 1761,
+          "tiles": 50,
+          "commits": 65,
+          "renders": 371,
+          "longTasks": 1,
+          "longMs": 78,
+          "requests": 651,
+          "bytes": 9148585
+        },
+        {
+          "name": "files-10000-accumulated",
+          "usableMs": 222707,
+          "heap": 507129116,
+          "nodes": 161788,
+          "listeners": 40534,
+          "dom": 136084,
+          "tiles": 10000,
+          "commits": 1096,
+          "renders": 2010414,
+          "longTasks": 519,
+          "longMs": 175130,
+          "requests": 1109,
+          "bytes": 16914549,
+          "complete": true
+        }
+      ],
+      "api": [
+        {
+          "page": 1,
+          "p50": 187.88610000000335,
+          "p95": 197.0462000000116,
+          "bytes": 38205
+        },
+        {
+          "page": 100,
+          "p50": 174.70040000000154,
+          "p95": 205.83240000001388,
+          "bytes": 38233
+        },
+        {
+          "page": 200,
+          "p50": 184.65529999998398,
+          "p95": 197.44839999999385,
+          "bytes": 81
+        }
+      ]
+    },
+    "baseline-mobile": {
+      "cells": [
+        {
+          "name": "files-100-entry",
+          "usableMs": 4955,
+          "heap": 22536192,
+          "nodes": 2838,
+          "listeners": 727,
+          "dom": 2067,
+          "tiles": 50,
+          "commits": 56,
+          "renders": 318,
+          "longTasks": 11,
+          "longMs": 2061,
+          "requests": 651,
+          "bytes": 5976718
+        },
+        {
+          "name": "files-100-accumulated",
+          "usableMs": 6062,
+          "heap": 25540768,
+          "nodes": 4085,
+          "listeners": 1036,
+          "dom": 3140,
+          "tiles": 100,
+          "commits": 60,
+          "renders": 473,
+          "longTasks": 14,
+          "longMs": 2380,
+          "requests": 657,
+          "bytes": 6015535,
+          "complete": true
+        },
+        {
+          "name": "files-1000-entry",
+          "usableMs": 4700,
+          "heap": 22543096,
+          "nodes": 2838,
+          "listeners": 727,
+          "dom": 2067,
+          "tiles": 50,
+          "commits": 54,
+          "renders": 318,
+          "longTasks": 12,
+          "longMs": 2307,
+          "requests": 646,
+          "bytes": 3275910
+        },
+        {
+          "name": "files-1000-accumulated",
+          "usableMs": 27081,
+          "heap": 74068016,
+          "nodes": 25685,
+          "listeners": 5536,
+          "dom": 22490,
+          "tiles": 1000,
+          "commits": 153,
+          "renders": 20399,
+          "longTasks": 75,
+          "longMs": 18240,
+          "requests": 694,
+          "bytes": 4016266,
+          "complete": true
+        },
+        {
+          "name": "files-10000-entry",
+          "usableMs": 5058,
+          "heap": 22558344,
+          "nodes": 2838,
+          "listeners": 727,
+          "dom": 2067,
+          "tiles": 50,
+          "commits": 55,
+          "renders": 318,
+          "longTasks": 12,
+          "longMs": 2085,
+          "requests": 646,
+          "bytes": 5385746
+        }
+      ],
+      "api": []
+    },
+    "candidate-desktop": {
+      "cells": [
+        {
+          "name": "files-100-entry",
+          "usableMs": 2440,
+          "heap": 21826148,
+          "nodes": 2356,
+          "listeners": 620,
+          "dom": 1609,
+          "tiles": 36,
+          "commits": 63,
+          "renders": 140,
+          "longTasks": 2,
+          "longMs": 135,
+          "requests": 653,
+          "bytes": 2964743
+        },
+        {
+          "name": "files-100-accumulated",
+          "usableMs": 3118,
+          "heap": 22995528,
+          "nodes": 2353,
+          "listeners": 630,
+          "dom": 1607,
+          "tiles": 36,
+          "commits": 67,
+          "renders": 219,
+          "longTasks": 2,
+          "longMs": 135,
+          "requests": 659,
+          "bytes": 2999994,
+          "complete": true
+        },
+        {
+          "name": "files-1000-entry",
+          "usableMs": 1949,
+          "heap": 21650300,
+          "nodes": 2356,
+          "listeners": 620,
+          "dom": 1609,
+          "tiles": 36,
+          "commits": 58,
+          "renders": 140,
+          "longTasks": 2,
+          "longMs": 214,
+          "requests": 625,
+          "bytes": 263783
+        },
+        {
+          "name": "files-1000-accumulated",
+          "usableMs": 4693,
+          "heap": 24100852,
+          "nodes": 2353,
+          "listeners": 630,
+          "dom": 1607,
+          "tiles": 36,
+          "commits": 134,
+          "renders": 1623,
+          "longTasks": 2,
+          "longMs": 214,
+          "requests": 667,
+          "bytes": 934562,
+          "complete": true
+        },
+        {
+          "name": "files-10000-entry",
+          "usableMs": 1927,
+          "heap": 21735496,
+          "nodes": 2356,
+          "listeners": 620,
+          "dom": 1609,
+          "tiles": 36,
+          "commits": 57,
+          "renders": 140,
+          "longTasks": 3,
+          "longMs": 214,
+          "requests": 647,
+          "bytes": 263835
+        },
+        {
+          "name": "files-10000-accumulated",
+          "usableMs": 26197,
+          "heap": 30216508,
+          "nodes": 2353,
+          "listeners": 630,
+          "dom": 1607,
+          "tiles": 36,
+          "commits": 857,
+          "renders": 15663,
+          "longTasks": 3,
+          "longMs": 214,
+          "requests": 1055,
+          "bytes": 7301711,
+          "complete": true
+        }
+      ],
+      "api": [
+        {
+          "page": 1,
+          "p50": 95.22679999999673,
+          "p95": 125.5547000000006,
+          "bytes": 38535
+        },
+        {
+          "page": 100,
+          "p50": 97.28250000000116,
+          "p95": 105.26440000000002,
+          "bytes": 38537
+        },
+        {
+          "page": 200,
+          "p50": 95.37019999999757,
+          "p95": 102.6244000000006,
+          "bytes": 38536
+        }
+      ]
+    },
+    "candidate-mobile": {
+      "cells": [
+        {
+          "name": "files-100-entry",
+          "usableMs": 5658,
+          "heap": 20507980,
+          "nodes": 2256,
+          "listeners": 613,
+          "dom": 1533,
+          "tiles": 24,
+          "commits": 48,
+          "renders": 59,
+          "longTasks": 11,
+          "longMs": 2426,
+          "requests": 646,
+          "bytes": 2849612
+        },
+        {
+          "name": "files-100-accumulated",
+          "usableMs": 6553,
+          "heap": 21736676,
+          "nodes": 2238,
+          "listeners": 608,
+          "dom": 1531,
+          "tiles": 24,
+          "commits": 52,
+          "renders": 114,
+          "longTasks": 12,
+          "longMs": 2483,
+          "requests": 652,
+          "bytes": 2884863,
+          "complete": true
+        },
+        {
+          "name": "files-1000-entry",
+          "usableMs": 4566,
+          "heap": 20491936,
+          "nodes": 2256,
+          "listeners": 613,
+          "dom": 1533,
+          "tiles": 24,
+          "commits": 47,
+          "renders": 59,
+          "longTasks": 11,
+          "longMs": 2172,
+          "requests": 643,
+          "bytes": 148629
+        },
+        {
+          "name": "files-1000-accumulated",
+          "usableMs": 9206,
+          "heap": 23208152,
+          "nodes": 2238,
+          "listeners": 608,
+          "dom": 1531,
+          "tiles": 24,
+          "commits": 125,
+          "renders": 1086,
+          "longTasks": 25,
+          "longMs": 3093,
+          "requests": 687,
+          "bytes": 819887,
+          "complete": true
+        },
+        {
+          "name": "files-10000-entry",
+          "usableMs": 5159,
+          "heap": 20481748,
+          "nodes": 2256,
+          "listeners": 613,
+          "dom": 1533,
+          "tiles": 24,
+          "commits": 46,
+          "renders": 59,
+          "longTasks": 11,
+          "longMs": 2514,
+          "requests": 642,
+          "bytes": 148681
+        },
+        {
+          "name": "files-10000-accumulated",
+          "usableMs": 40486,
+          "heap": 29317900,
+          "nodes": 2238,
+          "listeners": 608,
+          "dom": 1531,
+          "tiles": 24,
+          "commits": 848,
+          "renders": 10832,
+          "longTasks": 65,
+          "longMs": 5910,
+          "requests": 1052,
+          "bytes": 7187229,
+          "complete": true
+        }
+      ],
+      "api": [
+        {
+          "page": 1,
+          "p50": 97.06979999999749,
+          "p95": 115.19569999999658,
+          "bytes": 38535
+        },
+        {
+          "page": 100,
+          "p50": 94.92840000000433,
+          "p95": 114.44259999999485,
+          "bytes": 38537
+        },
+        {
+          "page": 200,
+          "p50": 94.04899999999907,
+          "p95": 111.34519999999611,
+          "bytes": 38536
+        }
+      ]
+    }
+  },
+  "scroll": {
+    "baseline-desktop": {
+      "count": 10000,
+      "requests": 747,
+      "bytes": 33705201,
+      "initial": 0,
+      "final": 24000,
+      "frames": 120,
+      "fps": 15.090353491531246,
+      "p95FrameMs": 103.20000000018626,
+      "renderCalls": 20004,
+      "tiles": 10000,
+      "dom": 136113,
+      "longTasks": 45,
+      "longMs": 4546,
+      "heap": 519157164,
+      "listeners": 40726,
+      "httpGroups": {
+        "GET /app/m/runly.files": 1,
+        "GET /app/bootstrap.css": 1,
+        "GET /app/pwa-bootstrap.js": 1,
+        "GET /css2": 3,
+        "GET /app/runtime-config.js": 1,
+        "GET /app/assets/*": 568,
+        "GET /app/runly/runly-isotipo-light-sm.png": 1,
+        "GET /app/runly/runly-isotipo-dark-sm.png": 1,
+        "GET /instance/status": 2,
+        "GET /runly/runly-loader.html": 1,
+        "GET /runly/runly-isotipo-light-md.png": 2,
+        "GET /user/me": 2,
+        "GET /s/sora/v17/xMQ9uFFYT72X5wkB_18qmnndmSdSnh2BAfO5mnuyOo1lfiQwV6-x.woff2": 5,
+        "GET /memberships/me": 1,
+        "GET /realtime/revision": 1,
+        "GET /runtime/modules": 1,
+        "GET /notifications/summary": 1,
+        "GET /chat/conversations": 1,
+        "GET /chat/mirai/status": 1,
+        "GET /profile/status": 1,
+        "GET /notifications/dnd": 1,
+        "GET /companies/deletions": 1,
+        "GET /profile/me/preferences/app.view": 1,
+        "GET /chat/external/inbox": 1,
+        "GET /profile/me/preferences/chat_prefs": 1,
+        "GET /blueprints": 1,
+        "GET /instance/config": 1,
+        "GET /help/resolve": 2,
+        "GET /calls/config": 1,
+        "GET /files/office/status": 1,
+        "GET /runly/runly-isotipo-light-sm.png": 1,
+        "GET /runly/runly-isotipo-dark-sm.png": 1,
+        "GET /app/sounds/calls/ringtone.mp3": 1,
+        "GET /app/sounds/calls/join-call-sound.mp3": 1,
+        "GET /app/sounds/calls/exit-call-sound.mp3": 1,
+        "GET /app/sounds/notification.mp3": 1,
+        "GET /trash/providers": 1,
+        "POST /realtime/presence": 2,
+        "GET /files/folders": 41,
+        "GET /files": 762,
+        "POST /files/batch-signed-urls": 41,
+        "GET /s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2": 1,
+        "GET /storage/v1/object/sign/*": 21,
+        "GET /sync/pull": 1
+      }
+    },
+    "baseline-mobile": {
+      "count": 1000,
+      "requests": 113,
+      "bytes": 3873448,
+      "initial": 0,
+      "final": 24000,
+      "frames": 120,
+      "fps": 10.486760464913047,
+      "p95FrameMs": 215.59999999962747,
+      "renderCalls": 3007,
+      "tiles": 1000,
+      "dom": 22504,
+      "longTasks": 45,
+      "longMs": 9611,
+      "heap": 75151728,
+      "listeners": 5468,
+      "httpGroups": {
+        "GET /app/m/runly.files": 1,
+        "GET /app/bootstrap.css": 1,
+        "GET /app/pwa-bootstrap.js": 1,
+        "GET /css2": 3,
+        "GET /app/runtime-config.js": 1,
+        "GET /app/assets/*": 568,
+        "GET /app/runly/runly-isotipo-light-sm.png": 1,
+        "GET /app/runly/runly-isotipo-dark-sm.png": 1,
+        "GET /instance/status": 2,
+        "GET /runly/runly-loader.html": 1,
+        "GET /runly/runly-isotipo-light-md.png": 1,
+        "GET /s/sora/v17/xMQ9uFFYT72X5wkB_18qmnndmSdSnh2BAfO5mnuyOo1lfiQwV6-x.woff2": 5,
+        "GET /user/me": 2,
+        "GET /memberships/me": 1,
+        "GET /realtime/revision": 1,
+        "GET /runtime/modules": 1,
+        "GET /notifications/summary": 1,
+        "GET /chat/conversations": 1,
+        "GET /chat/mirai/status": 1,
+        "GET /profile/status": 1,
+        "GET /notifications/dnd": 1,
+        "GET /companies/deletions": 1,
+        "GET /profile/me/preferences/app.view": 1,
+        "GET /chat/external/inbox": 1,
+        "GET /profile/me/preferences/chat_prefs": 1,
+        "GET /blueprints": 1,
+        "GET /instance/config": 1,
+        "GET /help/resolve": 2,
+        "GET /calls/config": 1,
+        "GET /files/office/status": 1,
+        "GET /runly/runly-isotipo-light-sm.png": 1,
+        "GET /runly/runly-isotipo-dark-sm.png": 1,
+        "GET /app/sounds/calls/ringtone.mp3": 1,
+        "GET /app/sounds/calls/join-call-sound.mp3": 1,
+        "GET /app/sounds/calls/exit-call-sound.mp3": 1,
+        "GET /app/sounds/notification.mp3": 1,
+        "GET /trash/providers": 1,
+        "GET /s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2": 1,
+        "POST /realtime/presence": 2,
+        "GET /files/folders": 9,
+        "GET /files": 115,
+        "POST /files/batch-signed-urls": 8,
+        "GET /storage/v1/object/sign/*": 4,
+        "GET /sync/pull": 1
+      }
+    },
+    "candidate-desktop": {
+      "count": 10000,
+      "requests": 59,
+      "bytes": 1653602,
+      "initial": 0,
+      "final": 24000,
+      "frames": 120,
+      "fps": 60.68574896333085,
+      "p95FrameMs": 18.5,
+      "renderCalls": 2737,
+      "visible": true,
+      "tiles": 78,
+      "dom": 2245,
+      "longTasks": 0,
+      "longMs": 0,
+      "heap": 32028448,
+      "listeners": 793,
+      "httpGroups": {
+        "GET /app/m/runly.files": 1,
+        "GET /app/bootstrap.css": 1,
+        "GET /app/pwa-bootstrap.js": 1,
+        "GET /css2": 3,
+        "GET /app/runtime-config.js": 1,
+        "GET /app/assets/*": 569,
+        "GET /app/runly/runly-isotipo-light-sm.png": 1,
+        "GET /app/runly/runly-isotipo-dark-sm.png": 1,
+        "GET /instance/status": 2,
+        "GET /runly/runly-loader.html": 1,
+        "GET /runly/runly-isotipo-light-md.png": 2,
+        "GET /user/me": 2,
+        "GET /s/sora/v17/xMQ9uFFYT72X5wkB_18qmnndmSdSnh2BAfO5mnuyOo1lfiQwV6-x.woff2": 5,
+        "GET /memberships/me": 1,
+        "GET /realtime/revision": 1,
+        "GET /runtime/modules": 1,
+        "GET /notifications/summary": 1,
+        "GET /chat/conversations": 1,
+        "GET /chat/mirai/status": 1,
+        "GET /profile/status": 1,
+        "GET /notifications/dnd": 1,
+        "GET /companies/deletions": 1,
+        "GET /profile/me/preferences/app.view": 1,
+        "GET /chat/external/inbox": 1,
+        "GET /profile/me/preferences/chat_prefs": 1,
+        "GET /blueprints": 1,
+        "GET /instance/config": 1,
+        "GET /help/resolve": 2,
+        "GET /calls/config": 1,
+        "GET /files/office/status": 1,
+        "GET /runly/runly-isotipo-light-sm.png": 1,
+        "GET /runly/runly-isotipo-dark-sm.png": 1,
+        "GET /app/sounds/calls/ringtone.mp3": 1,
+        "GET /app/sounds/calls/join-call-sound.mp3": 1,
+        "GET /app/sounds/calls/exit-call-sound.mp3": 1,
+        "GET /app/sounds/notification.mp3": 1,
+        "GET /trash/providers": 1,
+        "POST /realtime/presence": 1,
+        "GET /files/folders": 1,
+        "GET /files": 101,
+        "GET /s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2": 1,
+        "POST /files/batch-signed-urls": 60,
+        "GET /sync/pull": 1
+      }
+    },
+    "candidate-mobile": {
+      "count": 1000,
+      "requests": 41,
+      "bytes": 5363055,
+      "initial": 0,
+      "final": 24000,
+      "frames": 120,
+      "fps": 18.768768768769863,
+      "p95FrameMs": 122.80000000074506,
+      "renderCalls": 2213,
+      "visible": true,
+      "tiles": 54,
+      "dom": 2218,
+      "longTasks": 50,
+      "longMs": 3998,
+      "heap": 29183936,
+      "listeners": 754,
+      "httpGroups": {
+        "GET /app/m/runly.files": 1,
+        "GET /app/bootstrap.css": 1,
+        "GET /app/pwa-bootstrap.js": 1,
+        "GET /css2": 3,
+        "GET /app/runtime-config.js": 1,
+        "GET /app/assets/*": 569,
+        "GET /app/runly/runly-isotipo-light-sm.png": 1,
+        "GET /app/runly/runly-isotipo-dark-sm.png": 1,
+        "GET /instance/status": 2,
+        "GET /runly/runly-loader.html": 1,
+        "GET /runly/runly-isotipo-light-md.png": 1,
+        "GET /s/sora/v17/xMQ9uFFYT72X5wkB_18qmnndmSdSnh2BAfO5mnuyOo1lfiQwV6-x.woff2": 5,
+        "GET /user/me": 2,
+        "GET /memberships/me": 1,
+        "GET /realtime/revision": 1,
+        "GET /runtime/modules": 1,
+        "GET /notifications/summary": 1,
+        "GET /chat/conversations": 1,
+        "GET /chat/mirai/status": 1,
+        "GET /profile/status": 1,
+        "GET /notifications/dnd": 1,
+        "GET /companies/deletions": 1,
+        "GET /profile/me/preferences/app.view": 1,
+        "GET /chat/external/inbox": 1,
+        "GET /profile/me/preferences/chat_prefs": 1,
+        "GET /blueprints": 1,
+        "GET /instance/config": 1,
+        "GET /help/resolve": 2,
+        "GET /calls/config": 1,
+        "GET /files/office/status": 1,
+        "GET /runly/runly-isotipo-light-sm.png": 1,
+        "GET /runly/runly-isotipo-dark-sm.png": 1,
+        "GET /app/sounds/calls/ringtone.mp3": 1,
+        "GET /app/sounds/calls/join-call-sound.mp3": 1,
+        "GET /app/sounds/calls/exit-call-sound.mp3": 1,
+        "GET /app/sounds/notification.mp3": 1,
+        "GET /trash/providers": 1,
+        "GET /s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yw.woff2": 1,
+        "POST /realtime/presence": 1,
+        "GET /files/folders": 1,
+        "GET /files": 11,
+        "POST /files/batch-signed-urls": 42,
+        "GET /sync/pull": 1
+      }
+    }
+  },
+  "navigation": {
+    "baseline-desktop": {
+      "files": {
+        "p50": 154,
+        "p95": 349,
+        "runs": [
+          {
+            "name": "files",
+            "round": 0,
+            "usableMs": 349,
+            "requests": 92,
+            "bytes": 5061380,
+            "heap": 22979236,
+            "listeners": 680,
+            "dom": 1766,
+            "renders": 215,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "files",
+            "round": 1,
+            "usableMs": 168,
+            "requests": 15,
+            "bytes": 88312,
+            "heap": 28465244,
+            "listeners": 1412,
+            "dom": 1804,
+            "renders": 417,
+            "longTasks": 1,
+            "longMs": 59
+          },
+          {
+            "name": "files",
+            "round": 2,
+            "usableMs": 124,
+            "requests": 15,
+            "bytes": 2339943,
+            "heap": 29381808,
+            "listeners": 1412,
+            "dom": 1804,
+            "renders": 365,
+            "longTasks": 1,
+            "longMs": 51
+          },
+          {
+            "name": "files",
+            "round": 3,
+            "usableMs": 151,
+            "requests": 15,
+            "bytes": 47056,
+            "heap": 29948732,
+            "listeners": 1412,
+            "dom": 1804,
+            "renders": 365,
+            "longTasks": 1,
+            "longMs": 55
+          },
+          {
+            "name": "files",
+            "round": 4,
+            "usableMs": 154,
+            "requests": 15,
+            "bytes": 47056,
+            "heap": 30225448,
+            "listeners": 1412,
+            "dom": 1804,
+            "renders": 469,
+            "longTasks": 1,
+            "longMs": 53
+          }
+        ]
+      },
+      "inventory": {
+        "p50": 141,
+        "p95": 288,
+        "runs": [
+          {
+            "name": "inventory",
+            "round": 0,
+            "usableMs": 288,
+            "requests": 29,
+            "bytes": 2392844,
+            "heap": 21272276,
+            "listeners": 441,
+            "dom": 1024,
+            "renders": 53,
+            "longTasks": 1,
+            "longMs": 59
+          },
+          {
+            "name": "inventory",
+            "round": 1,
+            "usableMs": 149,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 25937692,
+            "listeners": 1160,
+            "dom": 1048,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "inventory",
+            "round": 2,
+            "usableMs": 134,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 26813520,
+            "listeners": 1160,
+            "dom": 1048,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "inventory",
+            "round": 3,
+            "usableMs": 141,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 27213340,
+            "listeners": 1160,
+            "dom": 1048,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "inventory",
+            "round": 4,
+            "usableMs": 126,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 27500104,
+            "listeners": 1160,
+            "dom": 1048,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "purchases": {
+        "p50": 85,
+        "p95": 231,
+        "runs": [
+          {
+            "name": "purchases",
+            "round": 0,
+            "usableMs": 231,
+            "requests": 10,
+            "bytes": 29236,
+            "heap": 23383928,
+            "listeners": 1153,
+            "dom": 1101,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 58
+          },
+          {
+            "name": "purchases",
+            "round": 1,
+            "usableMs": 88,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26955864,
+            "listeners": 1153,
+            "dom": 1119,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "purchases",
+            "round": 2,
+            "usableMs": 78,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27636140,
+            "listeners": 1153,
+            "dom": 1119,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "purchases",
+            "round": 3,
+            "usableMs": 74,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27934164,
+            "listeners": 1153,
+            "dom": 1119,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "purchases",
+            "round": 4,
+            "usableMs": 85,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 28302924,
+            "listeners": 1153,
+            "dom": 1119,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "calendar": {
+        "p50": 85,
+        "p95": 169,
+        "runs": [
+          {
+            "name": "calendar",
+            "round": 0,
+            "usableMs": 169,
+            "requests": 21,
+            "bytes": 183362,
+            "heap": 24199864,
+            "listeners": 1267,
+            "dom": 1205,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 1,
+            "usableMs": 77,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26621896,
+            "listeners": 1267,
+            "dom": 1210,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 2,
+            "usableMs": 80,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27247208,
+            "listeners": 1267,
+            "dom": 1210,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 3,
+            "usableMs": 85,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27562264,
+            "listeners": 1267,
+            "dom": 1210,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 4,
+            "usableMs": 85,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27881688,
+            "listeners": 1267,
+            "dom": 1210,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "builder": {
+        "p50": 65,
+        "p95": 81,
+        "runs": [
+          {
+            "name": "builder",
+            "round": 0,
+            "usableMs": 81,
+            "requests": 9,
+            "bytes": 1046825,
+            "heap": 25055276,
+            "listeners": 1151,
+            "dom": 885,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 1,
+            "usableMs": 65,
+            "requests": 1,
+            "bytes": 0,
+            "heap": 26259560,
+            "listeners": 1161,
+            "dom": 887,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 2,
+            "usableMs": 65,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26865576,
+            "listeners": 1151,
+            "dom": 885,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 3,
+            "usableMs": 62,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27153084,
+            "listeners": 1151,
+            "dom": 885,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 4,
+            "usableMs": 56,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27505556,
+            "listeners": 1151,
+            "dom": 885,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "home": {
+        "p50": 58,
+        "p95": 64,
+        "runs": [
+          {
+            "name": "home",
+            "round": 0,
+            "usableMs": 59,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 25098456,
+            "listeners": 1199,
+            "dom": 1214,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 1,
+            "usableMs": 53,
+            "requests": 0,
+            "bytes": 947,
+            "heap": 26341336,
+            "listeners": 1199,
+            "dom": 1214,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 2,
+            "usableMs": 56,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26963336,
+            "listeners": 1199,
+            "dom": 1214,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 3,
+            "usableMs": 64,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27276580,
+            "listeners": 1199,
+            "dom": 1214,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 4,
+            "usableMs": 58,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27605992,
+            "listeners": 1199,
+            "dom": 1214,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      }
+    },
+    "baseline-mobile": {
+      "files": {
+        "p50": 758,
+        "p95": 1635,
+        "runs": [
+          {
+            "name": "files",
+            "round": 0,
+            "usableMs": 1635,
+            "requests": 81,
+            "bytes": 481439,
+            "heap": 24015264,
+            "listeners": 993,
+            "dom": 2079,
+            "renders": 211,
+            "longTasks": 6,
+            "longMs": 1097
+          },
+          {
+            "name": "files",
+            "round": 1,
+            "usableMs": 1001,
+            "requests": 8,
+            "bytes": 47728,
+            "heap": 28654052,
+            "listeners": 1465,
+            "dom": 2105,
+            "renders": 313,
+            "longTasks": 4,
+            "longMs": 513
+          },
+          {
+            "name": "files",
+            "round": 2,
+            "usableMs": 758,
+            "requests": 7,
+            "bytes": 47056,
+            "heap": 29371268,
+            "listeners": 1480,
+            "dom": 2105,
+            "renders": 281,
+            "longTasks": 4,
+            "longMs": 526
+          },
+          {
+            "name": "files",
+            "round": 3,
+            "usableMs": 729,
+            "requests": 7,
+            "bytes": 47056,
+            "heap": 30019172,
+            "listeners": 1485,
+            "dom": 2105,
+            "renders": 279,
+            "longTasks": 3,
+            "longMs": 496
+          },
+          {
+            "name": "files",
+            "round": 4,
+            "usableMs": 719,
+            "requests": 7,
+            "bytes": 47056,
+            "heap": 30226260,
+            "listeners": 1475,
+            "dom": 2105,
+            "renders": 319,
+            "longTasks": 2,
+            "longMs": 401
+          }
+        ]
+      },
+      "inventory": {
+        "p50": 533,
+        "p95": 1986,
+        "runs": [
+          {
+            "name": "inventory",
+            "round": 0,
+            "usableMs": 1986,
+            "requests": 34,
+            "bytes": 3180174,
+            "heap": 21151692,
+            "listeners": 472,
+            "dom": 1026,
+            "renders": 53,
+            "longTasks": 4,
+            "longMs": 757
+          },
+          {
+            "name": "inventory",
+            "round": 1,
+            "usableMs": 638,
+            "requests": 3,
+            "bytes": 4143,
+            "heap": 25990424,
+            "listeners": 1191,
+            "dom": 1050,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 164
+          },
+          {
+            "name": "inventory",
+            "round": 2,
+            "usableMs": 533,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 26706756,
+            "listeners": 1191,
+            "dom": 1050,
+            "renders": 27,
+            "longTasks": 1,
+            "longMs": 162
+          },
+          {
+            "name": "inventory",
+            "round": 3,
+            "usableMs": 488,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 27150256,
+            "listeners": 1191,
+            "dom": 1050,
+            "renders": 31,
+            "longTasks": 1,
+            "longMs": 160
+          },
+          {
+            "name": "inventory",
+            "round": 4,
+            "usableMs": 383,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 27396116,
+            "listeners": 1191,
+            "dom": 1050,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 159
+          }
+        ]
+      },
+      "purchases": {
+        "p50": 357,
+        "p95": 1005,
+        "runs": [
+          {
+            "name": "purchases",
+            "round": 0,
+            "usableMs": 1005,
+            "requests": 9,
+            "bytes": 22715,
+            "heap": 23264664,
+            "listeners": 1165,
+            "dom": 1099,
+            "renders": 0,
+            "longTasks": 2,
+            "longMs": 657
+          },
+          {
+            "name": "purchases",
+            "round": 1,
+            "usableMs": 357,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26865764,
+            "listeners": 1165,
+            "dom": 1121,
+            "renders": 0,
+            "longTasks": 2,
+            "longMs": 293
+          },
+          {
+            "name": "purchases",
+            "round": 2,
+            "usableMs": 384,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27495552,
+            "listeners": 1165,
+            "dom": 1121,
+            "renders": 0,
+            "longTasks": 2,
+            "longMs": 234
+          },
+          {
+            "name": "purchases",
+            "round": 3,
+            "usableMs": 325,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27798512,
+            "listeners": 1165,
+            "dom": 1121,
+            "renders": 0,
+            "longTasks": 2,
+            "longMs": 281
+          },
+          {
+            "name": "purchases",
+            "round": 4,
+            "usableMs": 293,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 28174052,
+            "listeners": 1165,
+            "dom": 1121,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 194
+          }
+        ]
+      },
+      "calendar": {
+        "p50": 222,
+        "p95": 711,
+        "runs": [
+          {
+            "name": "calendar",
+            "round": 0,
+            "usableMs": 711,
+            "requests": 22,
+            "bytes": 189883,
+            "heap": 23966760,
+            "listeners": 1233,
+            "dom": 1032,
+            "renders": 0,
+            "longTasks": 4,
+            "longMs": 405
+          },
+          {
+            "name": "calendar",
+            "round": 1,
+            "usableMs": 189,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26226760,
+            "listeners": 1233,
+            "dom": 1037,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 51
+          },
+          {
+            "name": "calendar",
+            "round": 2,
+            "usableMs": 250,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26898132,
+            "listeners": 1233,
+            "dom": 1037,
+            "renders": 0,
+            "longTasks": 2,
+            "longMs": 115
+          },
+          {
+            "name": "calendar",
+            "round": 3,
+            "usableMs": 222,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27199204,
+            "listeners": 1233,
+            "dom": 1037,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 53
+          },
+          {
+            "name": "calendar",
+            "round": 4,
+            "usableMs": 220,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27495648,
+            "listeners": 1233,
+            "dom": 1037,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 51
+          }
+        ]
+      },
+      "builder": {
+        "p50": 140,
+        "p95": 426,
+        "runs": [
+          {
+            "name": "builder",
+            "round": 0,
+            "usableMs": 426,
+            "requests": 9,
+            "bytes": 1046825,
+            "heap": 25054888,
+            "listeners": 1170,
+            "dom": 887,
+            "renders": 0,
+            "longTasks": 2,
+            "longMs": 130
+          },
+          {
+            "name": "builder",
+            "round": 1,
+            "usableMs": 154,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26074276,
+            "listeners": 1170,
+            "dom": 887,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 2,
+            "usableMs": 140,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26751608,
+            "listeners": 1170,
+            "dom": 887,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 3,
+            "usableMs": 140,
+            "requests": 1,
+            "bytes": 672,
+            "heap": 27067128,
+            "listeners": 1170,
+            "dom": 887,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 4,
+            "usableMs": 139,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27354376,
+            "listeners": 1170,
+            "dom": 887,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "home": {
+        "p50": 163,
+        "p95": 168,
+        "runs": [
+          {
+            "name": "home",
+            "round": 0,
+            "usableMs": 166,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 25148176,
+            "listeners": 1211,
+            "dom": 1216,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 1,
+            "usableMs": 168,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26172772,
+            "listeners": 1211,
+            "dom": 1216,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 56
+          },
+          {
+            "name": "home",
+            "round": 2,
+            "usableMs": 163,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26890016,
+            "listeners": 1211,
+            "dom": 1216,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 62
+          },
+          {
+            "name": "home",
+            "round": 3,
+            "usableMs": 150,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27164092,
+            "listeners": 1211,
+            "dom": 1216,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 4,
+            "usableMs": 156,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27488216,
+            "listeners": 1211,
+            "dom": 1216,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 52
+          }
+        ]
+      }
+    },
+    "candidate-desktop": {
+      "files": {
+        "p50": 116,
+        "p95": 229,
+        "runs": [
+          {
+            "name": "files",
+            "round": 0,
+            "usableMs": 229,
+            "requests": 78,
+            "bytes": 592994,
+            "heap": 22198864,
+            "listeners": 624,
+            "dom": 1636,
+            "renders": 178,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "files",
+            "round": 1,
+            "usableMs": 121,
+            "requests": 1,
+            "bytes": 264514,
+            "heap": 27558848,
+            "listeners": 1361,
+            "dom": 1676,
+            "renders": 282,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "files",
+            "round": 2,
+            "usableMs": 115,
+            "requests": 2,
+            "bytes": 265461,
+            "heap": 28525516,
+            "listeners": 1361,
+            "dom": 1676,
+            "renders": 282,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "files",
+            "round": 3,
+            "usableMs": 116,
+            "requests": 1,
+            "bytes": 264514,
+            "heap": 29085864,
+            "listeners": 1361,
+            "dom": 1676,
+            "renders": 282,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "files",
+            "round": 4,
+            "usableMs": 108,
+            "requests": 1,
+            "bytes": 264514,
+            "heap": 29412172,
+            "listeners": 1361,
+            "dom": 1676,
+            "renders": 282,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "inventory": {
+        "p50": 122,
+        "p95": 170,
+        "runs": [
+          {
+            "name": "inventory",
+            "round": 0,
+            "usableMs": 170,
+            "requests": 29,
+            "bytes": 60318,
+            "heap": 20947328,
+            "listeners": 441,
+            "dom": 1025,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "inventory",
+            "round": 1,
+            "usableMs": 122,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 25497972,
+            "listeners": 1160,
+            "dom": 1049,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "inventory",
+            "round": 2,
+            "usableMs": 126,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 26422880,
+            "listeners": 1160,
+            "dom": 1049,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "inventory",
+            "round": 3,
+            "usableMs": 115,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 26832992,
+            "listeners": 1160,
+            "dom": 1049,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "inventory",
+            "round": 4,
+            "usableMs": 63,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 27147920,
+            "listeners": 1160,
+            "dom": 1049,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "purchases": {
+        "p50": 85,
+        "p95": 153,
+        "runs": [
+          {
+            "name": "purchases",
+            "round": 0,
+            "usableMs": 153,
+            "requests": 10,
+            "bytes": 29236,
+            "heap": 23048500,
+            "listeners": 1153,
+            "dom": 1102,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "purchases",
+            "round": 1,
+            "usableMs": 97,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26517780,
+            "listeners": 1153,
+            "dom": 1120,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "purchases",
+            "round": 2,
+            "usableMs": 74,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27278796,
+            "listeners": 1153,
+            "dom": 1120,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "purchases",
+            "round": 3,
+            "usableMs": 81,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27546120,
+            "listeners": 1153,
+            "dom": 1120,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "purchases",
+            "round": 4,
+            "usableMs": 85,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27928168,
+            "listeners": 1153,
+            "dom": 1120,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "calendar": {
+        "p50": 72,
+        "p95": 148,
+        "runs": [
+          {
+            "name": "calendar",
+            "round": 0,
+            "usableMs": 148,
+            "requests": 21,
+            "bytes": 183361,
+            "heap": 23848944,
+            "listeners": 1267,
+            "dom": 1206,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 1,
+            "usableMs": 72,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26194808,
+            "listeners": 1267,
+            "dom": 1211,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 2,
+            "usableMs": 72,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26872132,
+            "listeners": 1267,
+            "dom": 1211,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 3,
+            "usableMs": 64,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27176032,
+            "listeners": 1267,
+            "dom": 1211,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 4,
+            "usableMs": 76,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27491388,
+            "listeners": 1267,
+            "dom": 1211,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "builder": {
+        "p50": 63,
+        "p95": 68,
+        "runs": [
+          {
+            "name": "builder",
+            "round": 0,
+            "usableMs": 68,
+            "requests": 9,
+            "bytes": 1046827,
+            "heap": 24740868,
+            "listeners": 1151,
+            "dom": 886,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 1,
+            "usableMs": 62,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 25776664,
+            "listeners": 1151,
+            "dom": 886,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 2,
+            "usableMs": 61,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26491288,
+            "listeners": 1151,
+            "dom": 886,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 3,
+            "usableMs": 65,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26773716,
+            "listeners": 1151,
+            "dom": 886,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 4,
+            "usableMs": 63,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27127860,
+            "listeners": 1151,
+            "dom": 886,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "home": {
+        "p50": 66,
+        "p95": 75,
+        "runs": [
+          {
+            "name": "home",
+            "round": 0,
+            "usableMs": 75,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 24782428,
+            "listeners": 1199,
+            "dom": 1215,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 1,
+            "usableMs": 63,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 25890380,
+            "listeners": 1199,
+            "dom": 1215,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 2,
+            "usableMs": 65,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26586696,
+            "listeners": 1199,
+            "dom": 1215,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 3,
+            "usableMs": 69,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26893008,
+            "listeners": 1199,
+            "dom": 1215,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 4,
+            "usableMs": 66,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27220732,
+            "listeners": 1199,
+            "dom": 1215,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      }
+    },
+    "candidate-mobile": {
+      "files": {
+        "p50": 373,
+        "p95": 1089,
+        "runs": [
+          {
+            "name": "files",
+            "round": 0,
+            "usableMs": 1089,
+            "requests": 78,
+            "bytes": 477840,
+            "heap": 21442636,
+            "listeners": 598,
+            "dom": 1536,
+            "renders": 86,
+            "longTasks": 4,
+            "longMs": 393
+          },
+          {
+            "name": "files",
+            "round": 1,
+            "usableMs": 617,
+            "requests": 1,
+            "bytes": 83889,
+            "heap": 26776284,
+            "listeners": 1335,
+            "dom": 1576,
+            "renders": 94,
+            "longTasks": 2,
+            "longMs": 430
+          },
+          {
+            "name": "files",
+            "round": 2,
+            "usableMs": 354,
+            "requests": 2,
+            "bytes": 84561,
+            "heap": 27367144,
+            "listeners": 1335,
+            "dom": 1576,
+            "renders": 94,
+            "longTasks": 2,
+            "longMs": 191
+          },
+          {
+            "name": "files",
+            "round": 3,
+            "usableMs": 373,
+            "requests": 1,
+            "bytes": 83889,
+            "heap": 28027684,
+            "listeners": 1335,
+            "dom": 1576,
+            "renders": 94,
+            "longTasks": 2,
+            "longMs": 207
+          },
+          {
+            "name": "files",
+            "round": 4,
+            "usableMs": 333,
+            "requests": 1,
+            "bytes": 83889,
+            "heap": 28278396,
+            "listeners": 1335,
+            "dom": 1576,
+            "renders": 94,
+            "longTasks": 1,
+            "longMs": 138
+          }
+        ]
+      },
+      "inventory": {
+        "p50": 400,
+        "p95": 634,
+        "runs": [
+          {
+            "name": "inventory",
+            "round": 0,
+            "usableMs": 634,
+            "requests": 29,
+            "bytes": 60318,
+            "heap": 20879632,
+            "listeners": 472,
+            "dom": 1027,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 220
+          },
+          {
+            "name": "inventory",
+            "round": 1,
+            "usableMs": 438,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 25560612,
+            "listeners": 1191,
+            "dom": 1051,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 194
+          },
+          {
+            "name": "inventory",
+            "round": 2,
+            "usableMs": 329,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 26234240,
+            "listeners": 1191,
+            "dom": 1051,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 109
+          },
+          {
+            "name": "inventory",
+            "round": 3,
+            "usableMs": 400,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 26667900,
+            "listeners": 1191,
+            "dom": 1051,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 171
+          },
+          {
+            "name": "inventory",
+            "round": 4,
+            "usableMs": 293,
+            "requests": 2,
+            "bytes": 895,
+            "heap": 26914080,
+            "listeners": 1191,
+            "dom": 1051,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 126
+          }
+        ]
+      },
+      "purchases": {
+        "p50": 370,
+        "p95": 555,
+        "runs": [
+          {
+            "name": "purchases",
+            "round": 0,
+            "usableMs": 555,
+            "requests": 10,
+            "bytes": 29236,
+            "heap": 23179624,
+            "listeners": 1165,
+            "dom": 1104,
+            "renders": 0,
+            "longTasks": 3,
+            "longMs": 418
+          },
+          {
+            "name": "purchases",
+            "round": 1,
+            "usableMs": 370,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26441616,
+            "listeners": 1165,
+            "dom": 1122,
+            "renders": 0,
+            "longTasks": 2,
+            "longMs": 297
+          },
+          {
+            "name": "purchases",
+            "round": 2,
+            "usableMs": 308,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27034404,
+            "listeners": 1165,
+            "dom": 1122,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 168
+          },
+          {
+            "name": "purchases",
+            "round": 3,
+            "usableMs": 311,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27342964,
+            "listeners": 1165,
+            "dom": 1122,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 206
+          },
+          {
+            "name": "purchases",
+            "round": 4,
+            "usableMs": 450,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27699332,
+            "listeners": 1165,
+            "dom": 1122,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 276
+          }
+        ]
+      },
+      "calendar": {
+        "p50": 193,
+        "p95": 593,
+        "runs": [
+          {
+            "name": "calendar",
+            "round": 0,
+            "usableMs": 593,
+            "requests": 22,
+            "bytes": 184308,
+            "heap": 23739468,
+            "listeners": 1233,
+            "dom": 1033,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 146
+          },
+          {
+            "name": "calendar",
+            "round": 1,
+            "usableMs": 295,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 25800284,
+            "listeners": 1233,
+            "dom": 1038,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 62
+          },
+          {
+            "name": "calendar",
+            "round": 2,
+            "usableMs": 189,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26432640,
+            "listeners": 1233,
+            "dom": 1038,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 3,
+            "usableMs": 193,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26733144,
+            "listeners": 1233,
+            "dom": 1038,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "calendar",
+            "round": 4,
+            "usableMs": 180,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 27015092,
+            "listeners": 1233,
+            "dom": 1038,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "builder": {
+        "p50": 133,
+        "p95": 345,
+        "runs": [
+          {
+            "name": "builder",
+            "round": 0,
+            "usableMs": 345,
+            "requests": 9,
+            "bytes": 1046827,
+            "heap": 24836128,
+            "listeners": 1170,
+            "dom": 888,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 61
+          },
+          {
+            "name": "builder",
+            "round": 1,
+            "usableMs": 210,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 25627660,
+            "listeners": 1170,
+            "dom": 888,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 51
+          },
+          {
+            "name": "builder",
+            "round": 2,
+            "usableMs": 133,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26302564,
+            "listeners": 1170,
+            "dom": 888,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 3,
+            "usableMs": 119,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26570144,
+            "listeners": 1170,
+            "dom": 888,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "builder",
+            "round": 4,
+            "usableMs": 125,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26893920,
+            "listeners": 1170,
+            "dom": 888,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      },
+      "home": {
+        "p50": 153,
+        "p95": 224,
+        "runs": [
+          {
+            "name": "home",
+            "round": 0,
+            "usableMs": 153,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 24930072,
+            "listeners": 1211,
+            "dom": 1217,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 1,
+            "usableMs": 224,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 25747052,
+            "listeners": 1211,
+            "dom": 1217,
+            "renders": 0,
+            "longTasks": 1,
+            "longMs": 69
+          },
+          {
+            "name": "home",
+            "round": 2,
+            "usableMs": 171,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26427684,
+            "listeners": 1211,
+            "dom": 1217,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 3,
+            "usableMs": 143,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26711872,
+            "listeners": 1211,
+            "dom": 1217,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          },
+          {
+            "name": "home",
+            "round": 4,
+            "usableMs": 148,
+            "requests": 0,
+            "bytes": 0,
+            "heap": 26993456,
+            "listeners": 1211,
+            "dom": 1217,
+            "renders": 0,
+            "longTasks": 0,
+            "longMs": 0
+          }
+        ]
+      }
+    }
+  },
+  "builder": {
+    "baseline-desktop": {
+      "entities": 100,
+      "fields": 5000,
+      "bytes": 600494,
+      "usableMs": 1031,
+      "tabs": [
+        {
+          "name": "Datos",
+          "ms": 139,
+          "dom": 2739
+        },
+        {
+          "name": "Vistas",
+          "ms": 96,
+          "dom": 954
+        },
+        {
+          "name": "Páginas",
+          "ms": 382,
+          "dom": 1124
+        },
+        {
+          "name": "General",
+          "ms": 64,
+          "dom": 947
+        }
+      ],
+      "autosaveMs": 1339,
+      "validationMs": 137,
+      "serializationMs": 2.299999998882413,
+      "serializationCalls": 4,
+      "valid": true,
+      "heap": 22598816,
+      "longTasks": 2,
+      "longMs": 118
+    },
+    "baseline-mobile": {
+      "entities": 100,
+      "fields": 5000,
+      "bytes": 600494,
+      "usableMs": 3255,
+      "tabs": [
+        {
+          "name": "Datos",
+          "ms": 824,
+          "dom": 2741
+        },
+        {
+          "name": "Vistas",
+          "ms": 390,
+          "dom": 956
+        },
+        {
+          "name": "Páginas",
+          "ms": 463,
+          "dom": 1126
+        },
+        {
+          "name": "General",
+          "ms": 109,
+          "dom": 949
+        }
+      ],
+      "autosaveMs": 1388,
+      "validationMs": 443,
+      "mobileActionBlocked": "Corner menu intercepts the footer; opened the existing menu with keyboard for measurement",
+      "serializationMs": 11.400000000372529,
+      "serializationCalls": 4,
+      "valid": true,
+      "heap": 23156628,
+      "longTasks": 14,
+      "longMs": 2426
+    },
+    "candidate-desktop": {
+      "entities": 100,
+      "fields": 5000,
+      "bytes": 600493,
+      "usableMs": 1566,
+      "tabs": [
+        {
+          "name": "Datos",
+          "ms": 137,
+          "dom": 2739
+        },
+        {
+          "name": "Vistas",
+          "ms": 96,
+          "dom": 954
+        },
+        {
+          "name": "Páginas",
+          "ms": 383,
+          "dom": 1124
+        },
+        {
+          "name": "General",
+          "ms": 66,
+          "dom": 947
+        }
+      ],
+      "autosaveMs": 1340,
+      "validationMs": 135,
+      "serializationMs": 2.700000001117587,
+      "serializationCalls": 4,
+      "valid": true,
+      "heap": 22602264,
+      "longTasks": 2,
+      "longMs": 112
+    },
+    "candidate-mobile": {
+      "entities": 100,
+      "fields": 5000,
+      "bytes": 600495,
+      "usableMs": 3415,
+      "tabs": [
+        {
+          "name": "Datos",
+          "ms": 634,
+          "dom": 2741
+        },
+        {
+          "name": "Vistas",
+          "ms": 353,
+          "dom": 956
+        },
+        {
+          "name": "Páginas",
+          "ms": 499,
+          "dom": 1126
+        },
+        {
+          "name": "General",
+          "ms": 110,
+          "dom": 949
+        }
+      ],
+      "autosaveMs": 1368,
+      "validationMs": 511,
+      "mobileActionBlocked": "Corner menu intercepts the footer; opened the existing menu with keyboard for measurement",
+      "serializationMs": 11.099999999627471,
+      "serializationCalls": 4,
+      "valid": true,
+      "heap": 23150928,
+      "longTasks": 13,
+      "longMs": 2437
+    }
+  },
+  "sql": {
+    "baseline": [
+      {
+        "query": "pageSize=50&workspace=mine",
+        "status": 200,
+        "ms": 54.124300000000005,
+        "total": 11100,
+        "bytes": 38535,
+        "sqlCalls": 2,
+        "sqlMs": 10.661937
+      },
+      {
+        "query": "pageSize=50&workspace=mine&q=set10000-",
+        "status": 200,
+        "ms": 195.7609,
+        "total": 5000,
+        "bytes": 38205,
+        "sqlCalls": 10,
+        "sqlMs": 338.43855699999995
+      },
+      {
+        "query": "pageSize=50&workspace=mine&signedUrls=0",
+        "status": 200,
+        "ms": 30.68090000000001,
+        "total": 11100,
+        "bytes": 38535,
+        "sqlCalls": 2,
+        "sqlMs": 11.034913999999999
+      }
+    ],
+    "candidate": [
+      {
+        "query": "pageSize=50&workspace=mine",
+        "status": 200,
+        "ms": 71.6873,
+        "total": 11100,
+        "bytes": 38535,
+        "sqlCalls": 2,
+        "sqlMs": 10.725083999999999
+      },
+      {
+        "query": "pageSize=50&workspace=mine&q=set10000-",
+        "status": 200,
+        "ms": 114.49150000000003,
+        "total": 10000,
+        "bytes": 38535,
+        "sqlCalls": 3,
+        "sqlMs": 42.100647
+      },
+      {
+        "query": "pageSize=50&workspace=mine&signedUrls=0",
+        "status": 200,
+        "ms": 23.989899999999977,
+        "total": 11100,
+        "bytes": 34969,
+        "sqlCalls": 2,
+        "sqlMs": 10.801435999999999
+      }
+    ]
+  },
+  "mobileControl": {
+    "id": 35432,
+    "cpuSeconds": 1318.609375,
+    "workingSetBytes": 2580553728,
+    "privateBytes": 2519969792
+  },
+  "ocr": {
+    "phases": [
+      {
+        "name": "OFF",
+        "durationMs": 15971,
+        "files": {
+          "p50": 11.108299999999872,
+          "p95": 13.068300000000818,
+          "samples": 30
+        },
+        "health": {
+          "p50": 1.8587999999999738,
+          "p95": 2.814300000000003,
+          "samples": 30
+        },
+        "resources": {
+          "runly-api": {
+            "cpuPercent": 1.7983595266420387,
+            "memoryBytes": 358252544,
+            "receivedBytes": 2374539,
+            "sentBytes": 1344523
+          },
+          "supabase-db": {
+            "cpuPercent": 1.3979963684177572,
+            "memoryBytes": 266563584,
+            "receivedBytes": 270946,
+            "sentBytes": 2306396
+          },
+          "supabase-storage": {
+            "cpuPercent": 0.44203869513493205,
+            "memoryBytes": 207949824,
+            "receivedBytes": 0,
+            "sentBytes": 0
+          },
+          "content-worker": null
+        },
+        "jobs": [],
+        "sqlCalls": 60,
+        "sqlMs": 35.120004
+      },
+      {
+        "name": "SMART idle",
+        "durationMs": 15974,
+        "files": {
+          "p50": 10.521699999997509,
+          "p95": 16.613600000000588,
+          "samples": 30
+        },
+        "health": {
+          "p50": 1.797500000000582,
+          "p95": 2.2537999999985914,
+          "samples": 30
+        },
+        "resources": {
+          "runly-api": {
+            "cpuPercent": 3.1559659446600725,
+            "memoryBytes": 357625856,
+            "receivedBytes": 2394082,
+            "sentBytes": 1361081
+          },
+          "supabase-db": {
+            "cpuPercent": 1.3886377864029047,
+            "memoryBytes": 272084992,
+            "receivedBytes": 288335,
+            "sentBytes": 2330473
+          },
+          "supabase-storage": {
+            "cpuPercent": 0.4255978465005634,
+            "memoryBytes": 207785984,
+            "receivedBytes": 182,
+            "sentBytes": 203
+          },
+          "content-worker": {
+            "cpuPercent": 0.481213221484913,
+            "memoryBytes": 29536256,
+            "receivedBytes": 7469,
+            "sentBytes": 8358
+          }
+        },
+        "jobs": [],
+        "sqlCalls": 111,
+        "sqlMs": 34.79590900000001
+      },
+      {
+        "name": "SMART historical",
+        "durationMs": 15992,
+        "files": {
+          "p50": 10.237099999998463,
+          "p95": 13.853900000001886,
+          "samples": 30
+        },
+        "health": {
+          "p50": 1.7692999999999302,
+          "p95": 2.661599999999453,
+          "samples": 30
+        },
+        "resources": {
+          "runly-api": {
+            "cpuPercent": 4.041189344672336,
+            "memoryBytes": 358711296,
+            "receivedBytes": 3174989,
+            "sentBytes": 1584569
+          },
+          "supabase-db": {
+            "cpuPercent": 2.0595235117558777,
+            "memoryBytes": 271429632,
+            "receivedBytes": 551187,
+            "sentBytes": 2663953
+          },
+          "supabase-storage": {
+            "cpuPercent": 0.9162268634317159,
+            "memoryBytes": 207810560,
+            "receivedBytes": 67444,
+            "sentBytes": 542873
+          },
+          "content-worker": {
+            "cpuPercent": 75.48695597798898,
+            "memoryBytes": 97411072,
+            "receivedBytes": 549193,
+            "sentBytes": 91775
+          }
+        },
+        "jobs": [
+          {
+            "state": "pending",
+            "n": 9
+          },
+          {
+            "state": "processing",
+            "n": 1
+          },
+          {
+            "state": "done",
+            "n": 10
+          }
+        ],
+        "sqlCalls": 526,
+        "sqlMs": 59.08195100000001
+      }
+    ],
+    "checks": [
+      "real historical queue processed synthetic PNGs with existing worker limits"
+    ],
+    "searchHits": 6
+  },
+  "browserChecks": {
+    "checks": [
+      {
+        "name": "1,000 loaded with bounded grid DOM"
+      },
+      {
+        "name": "multi-selection retains the 50-file limit"
+      },
+      {
+        "name": "keyboard selection scrolls to unmounted items"
+      },
+      {
+        "name": "native drag source stays mounted outside the viewport"
+      },
+      {
+        "name": "context menu"
+      },
+      {
+        "name": "grid zoom"
+      },
+      {
+        "name": "virtual list geometry"
+      },
+      {
+        "name": "mosaic preserves original proportions",
+        "images": 5
+      },
+      {
+        "name": "lazy image viewer, next file and object URL cleanup"
+      },
+      {
+        "name": "search debounce sends the final term once"
+      },
+      {
+        "name": "four company switches retain company-scoped data and release old WebSocket topics",
+        "transitions": [
+          {
+            "company": "B",
+            "ms": 5832,
+            "total": 0,
+            "oldCompanyTopics": 0,
+            "sentJoinWithoutLeave": 3,
+            "nativeChannels": 4
+          },
+          {
+            "company": "A",
+            "ms": 453,
+            "total": 100,
+            "oldCompanyTopics": 0,
+            "sentJoinWithoutLeave": 0,
+            "nativeChannels": 4
+          },
+          {
+            "company": "B",
+            "ms": 5933,
+            "total": 0,
+            "oldCompanyTopics": 0,
+            "sentJoinWithoutLeave": 3,
+            "nativeChannels": 4
+          },
+          {
+            "company": "A",
+            "ms": 423,
+            "total": 100,
+            "oldCompanyTopics": 0,
+            "sentJoinWithoutLeave": 0,
+            "nativeChannels": 4
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "apiChecks": {
+    "checks": [
+      "optional URL omission preserves rows and legacy default",
+      "native thumbnail response is WebP and forbidden images never expose preview bytes",
+      "restricted file, second company and foreign identity do not receive signed URLs",
+      "accent and literal wildcard search retains ACL and company isolation",
+      "direct downloads return actual stored bytes",
+      "ZIP download",
+      "public link read and revocation"
+    ]
+  },
+  "company": [
+    {
+      "company": "B",
+      "readyMs": 401,
+      "settleMs": 3000,
+      "total": 0,
+      "stale": [],
+      "topics": 4
+    },
+    {
+      "company": "A",
+      "readyMs": 373,
+      "settleMs": 3000,
+      "total": 100,
+      "stale": [],
+      "topics": 4
+    },
+    {
+      "company": "B",
+      "readyMs": 370,
+      "settleMs": 3000,
+      "total": 0,
+      "stale": [],
+      "topics": 4
+    },
+    {
+      "company": "A",
+      "readyMs": 380,
+      "settleMs": 3000,
+      "total": 100,
+      "stale": [],
+      "topics": 4
+    }
+  ],
+  "resources": {
+    "initialFreeBytes": {
+      "C": 210202783744,
+      "D": 236685918208
+    },
+    "beforeCleanup": [
+      {
+        "Name": "C",
+        "Free": 208520798208
+      },
+      {
+        "Name": "D",
+        "Free": 236415762432
+      }
+    ],
+    "imagesBuilt": 0,
+    "imagesPulled": 0,
+    "containersRemoved": 8,
+    "containerWritableBytes": 41463808,
+    "reusedImages": [
+      "runly-content-stage4c:candidate",
+      "runly-rc1r2:api-264cf704309c",
+      "kong/kong:3.9.3",
+      "supabase/gotrue:v2.189.0",
+      "supabase/storage-api:v1.60.4",
+      "supabase/realtime:v2.102.3",
+      "postgrest/postgrest:v14.12",
+      "supabase/postgres:17.6.1.136"
+    ],
+    "databaseLogicalBytes": 48409747,
+    "databaseDirectoryBytes": 115724288,
+    "storageDirectoryBytes": 21311488,
+    "volumesRemoved": 3,
+    "networksRemoved": 2,
+    "temporaryBytesRemoved": 253884868,
+    "afterCleanup": [
+      {
+        "Name": "C",
+        "Free": 208515780608
+      },
+      {
+        "Name": "D",
+        "Free": 236674822144
+      }
+    ],
+    "remainingOwnServices": 0,
+    "remainingOwnVolumes": 0,
+    "remainingOwnNetworks": 0,
+    "vhdxCompacted": false
+  }
+}
