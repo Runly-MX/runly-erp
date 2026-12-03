@@ -1,6 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "../lib/utils.js";
+import { renderEntityToken } from "../lib/entityTokens.jsx";
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -48,18 +49,25 @@ const COMPONENTS = {
 // dropped (tracking/exfiltration) and only absolute http(s)/mailto links stay clickable; any
 // other target (relative paths, javascript:, data:) is shown as plain text.
 const SAFE_HREF = /^(https?:\/\/|mailto:)/i;
-const UNTRUSTED_COMPONENTS = {
+// `entities` (untrusted mode): record tokens already pulled out of the text by the caller; a
+// link "runly-entity:N" renders the chat's own record chip, whose click resolves and
+// authorizes the record on the server. The model never supplies a URL for it.
+const ENTITY_HREF = /^runly-entity:(\d{1,3})$/;
+const untrustedComponents = (entities) => ({
   ...COMPONENTS,
   img: ({ alt }) => (alt ? <span>{alt}</span> : null),
-  a: ({ node, href, children }) =>
-    href && SAFE_HREF.test(href) ? (
+  a: ({ node, href, children }) => {
+    const entity = href && ENTITY_HREF.test(href) ? entities?.[Number(href.slice(14))] : null;
+    if (entity) return renderEntityToken(entity, href);
+    return href && SAFE_HREF.test(href) ? (
       <a href={href} target="_blank" rel="noopener noreferrer nofollow ugc">{children}</a>
     ) : (
       <span>{children}</span>
-    ),
-};
+    );
+  },
+});
 
-export function MarkdownViewer({ value, className, emptyText, accentColor, untrusted = false }) {
+export function MarkdownViewer({ value, className, emptyText, accentColor, untrusted = false, entities }) {
   if (!value?.trim()) {
     if (!emptyText) return null;
     return <p className={cn("text-sm text-muted-foreground italic", className)}>{emptyText}</p>;
@@ -70,8 +78,8 @@ export function MarkdownViewer({ value, className, emptyText, accentColor, untru
       className={cn("mdx-prose text-sm", className)}
       style={accentColor ? { "--md-accent-color": accentColor } : undefined}
     >
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={untrusted ? UNTRUSTED_COMPONENTS : COMPONENTS}
-        urlTransform={untrusted ? (u) => (SAFE_HREF.test(u) ? u : "") : undefined}>
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={untrusted ? untrustedComponents(entities) : COMPONENTS}
+        urlTransform={untrusted ? (u) => (SAFE_HREF.test(u) || ENTITY_HREF.test(u) ? u : "") : undefined}>
         {value}
       </ReactMarkdown>
     </div>

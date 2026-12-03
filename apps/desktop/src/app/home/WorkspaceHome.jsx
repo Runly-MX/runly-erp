@@ -8,6 +8,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Briefcase, Search } from "lucide-react";
 import { Button, Input, useIsMobile } from "@runly/ui";
 import { useRuntimeModules } from "../useRuntimeModules";
+import { useActiveCompany } from "../../company/ActiveCompanyProvider";
 import { useModuleLauncher } from "../../hooks/useModuleLauncher";
 import { useAppViewPrefs } from "../../hooks/useAppViewPrefs";
 import { useMiraiStatus } from "../../modules/runly.chat/hooks/useMirAI";
@@ -153,6 +154,15 @@ export function WorkspaceHome() {
   // MirAI in the Home (H4): { id, text } of the conversation on screen. Sending creates
   // one of the person's MirAI threads (no model call); the text is sent by the thread itself.
   const [mirai, setMirai] = useState(null);
+  // A conversation belongs to one company: switching company closes it so nothing of the previous one stays on screen.
+  const { activeCompanyId } = useActiveCompany();
+  const miraiCompany = useRef(activeCompanyId);
+  useEffect(() => {
+    if (miraiCompany.current !== activeCompanyId) {
+      miraiCompany.current = activeCompanyId;
+      setMirai(null);
+    }
+  }, [activeCompanyId]);
   const miraiThreads = useMiraiThreads({ enabled: false });
   async function startMirai(text) {
     try {
