@@ -16,6 +16,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { useChatMessages, useSendMessage } from "../hooks/useChatMessages";
 import { useChatPresence } from "../hooks/useChatPresence";
 import { useChatUpload } from "../hooks/useChatUpload";
+import { MiraiRichBody } from "./MiraiRichBody";
 import { MiraiProposalCard } from "./MiraiProposalCard";
 import { EntityReferenceCard } from "./EntityReferenceCard";
 import { AttachmentPreviewCard } from "./AttachmentPreviewCard";
@@ -77,7 +78,7 @@ function Bubble({ role, content }) {
             : "bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]",
         ].join(" ")}
       >
-        {renderRichText(content, { paragraphClassName: isUser ? "whitespace-pre-wrap wrap-anywhere" : "text-left whitespace-pre-wrap wrap-anywhere" })}
+        {isUser ? renderRichText(content, { paragraphClassName: "whitespace-pre-wrap wrap-anywhere" }) : <MiraiRichBody text={content} />}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { MiraiRichBody } from "./MiraiRichBody";
 import { useState, useRef, useEffect } from "react";
 import {
   CheckCheck, MoreHorizontal, Copy, Trash2, Forward, EyeOff, CheckSquare,
@@ -1003,7 +1004,7 @@ export function ChatMessageBubble({
                   {isDeleted ? (
                     <span>Mensaje eliminado</span>
                   ) : (
-                    renderRichText(message.body, { highlightQuery: isAssistant ? "" : searchQuery })
+                    isAssistant ? <MiraiRichBody text={message.body} /> : renderRichText(message.body, { highlightQuery: searchQuery })
                   )}
                   {!isDeleted && !isAssistant && message.metadata?.linkPreview !== false && <LinkPreviewCard body={message.body} isOwn={false} />}
                   {!isDeleted && <MessageButtons message={message} />}

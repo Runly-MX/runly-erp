@@ -1,4 +1,5 @@
 // apps/desktop/src/modules/runly.chat/components/MirAIPanel.jsx
+import { MiraiRichBody } from "./MiraiRichBody";
 import { useEffect, useRef, useState } from "react";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -53,7 +54,7 @@ function Bubble({ role, content, ttsEnabled, speech }) {
             : "bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]",
         ].join(" ")}
       >
-        {renderRichText(content, { paragraphClassName: isUser ? "whitespace-pre-wrap wrap-anywhere" : "text-left whitespace-pre-wrap wrap-anywhere" })}
+        {isUser ? renderRichText(content, { paragraphClassName: "whitespace-pre-wrap wrap-anywhere" }) : <MiraiRichBody text={content} />}
       </div>
       {!isUser && ttsEnabled && (
         <button
