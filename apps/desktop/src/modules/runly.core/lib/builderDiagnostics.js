@@ -18,6 +18,7 @@ const TAB_BY_ROOT = {
 export const TAB_LABELS = {
   general: "General",
   data: "Datos",
+  forms: "Formularios",
   views: "Vistas",
   navigation: "Navegación",
   permissions: "Permisos",
@@ -90,6 +91,7 @@ const TEXTS = {
   NAVIGATION_PERMISSION_NOT_FOUND: (m) => `El menú usa el permiso${q(quoted(m))}, que no existe.`,
   LAYOUT_FIELD_NOT_FOUND: (m) => `El diseño usa el campo${q(quoted(m))}, que ya no existe.`,
   LAYOUT_DUPLICATE_FIELD: (m) => `El campo${q(quoted(m))} aparece dos veces en el diseño.`,
+  LAYOUT_EMPTY_SECTION: (m) => `La sección${q(quoted(m))} del formulario no tiene campos. Agrega un campo o elimina la sección.`,
   LAYOUT_UNPLACED_FIELDS: () => "Hay campos que no están colocados en el diseño.",
   LAYOUT_RULE_FIELD_NOT_FOUND: (m) => `Una condición usa el campo${q(quoted(m))}, que ya no existe.`,
   LAYOUT_RULE_FIELD_NOT_PLACED: () => "Una condición depende de un campo que no está en el diseño.",
@@ -134,9 +136,14 @@ const TEXTS = {
 function describeLocation(path, definition) {
   const parts = [];
   const entityMatch = /^entities\[(\d+)\](?:\.fields\[(\d+)\])?/.exec(path);
+  const sectionMatch = /^entities\[(\d+)\]\.layout\.tabs\[(\d+)\]\.sections\[(\d+)\]/.exec(path);
   if (entityMatch) {
     const entity = definition?.entities?.[Number(entityMatch[1])];
     parts.push(`Entidad «${entity?.label || entity?.key || Number(entityMatch[1]) + 1}»`);
+    if (sectionMatch) {
+      const section = entity?.layout?.tabs?.[Number(sectionMatch[2])]?.sections?.[Number(sectionMatch[3])];
+      parts.push(`sección «${section?.label || section?.key || Number(sectionMatch[3]) + 1}»`);
+    }
     if (entityMatch[2] !== undefined) {
       const field = entity?.fields?.[Number(entityMatch[2])];
       parts.push(`campo «${field?.label || field?.key || Number(entityMatch[2]) + 1}»`);
@@ -166,7 +173,7 @@ function describeLocation(path, definition) {
 export function describeDiagnostic(diagnostic, definition) {
   const path = diagnostic?.path ?? "";
   const root = /^[a-zA-Z]+/.exec(path)?.[0] ?? "";
-  const tab = TAB_BY_ROOT[root] ?? "general";
+  const tab = /^entities\[\d+\]\.layout(\.|$)/.test(path) ? "forms" : (TAB_BY_ROOT[root] ?? "general");
   let text = null;
   if (diagnostic?.code === "REQUIRED") text = REQUIRED_BY_PATH.find(([pattern]) => pattern.test(path))?.[1] ?? "Falta un dato obligatorio.";
   else text = TEXTS[diagnostic?.code]?.(diagnostic.message) ?? null;

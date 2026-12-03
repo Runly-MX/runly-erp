@@ -120,7 +120,7 @@ export function ActionsSection({ definition, onChange, readOnly, onGo, selectedK
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row" data-testid="actions-designer">
-      <aside className="shrink-0 overflow-y-auto border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 md:w-72 md:border-b-0 md:border-r max-md:max-h-56">{list}</aside>
+      <aside className="shrink-0 overflow-y-auto border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 md:w-72 md:border-b-0 md:border-r max-md:max-h-40">{list}</aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{detail}</div>
       <ConfirmDialog open={Boolean(confirm)} onOpenChange={(open) => !open && setConfirm(null)} title="Eliminar acción" description={`Se quitará el botón «${confirm?.entity.actions?.[confirm.index]?.label ?? ""}». Los registros no cambian.`} confirmLabel="Eliminar"
         onConfirm={() => { patchEntity(confirm.entity.key, { actions: confirm.entity.actions.filter((_, i) => i !== confirm.index) }); onSelect(null); setConfirm(null); }} />

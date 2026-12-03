@@ -21,3 +21,17 @@ test("describeDiagnostic: unknown codes fall back to the compiler message", () =
   assert.equal(item.text, "Raw message.");
   assert.equal(item.tab, "views");
 });
+
+test("describeDiagnostic: an empty form section is explained in Spanish and located by its entity", () => {
+  const definition = { entities: [{ key: "visita", label: "Visita", fields: [{ key: "nombre", label: "Nombre" }] }] };
+  const item = describeDiagnostic({ path: "entities[0].layout.tabs[0].sections[1].fields", code: "LAYOUT_EMPTY_SECTION", message: 'Form section "Nueva sección" has no fields. Add a field or delete the section.' }, definition);
+  assert.match(item.text, /La sección .*Nueva sección.* del formulario no tiene campos/);
+  assert.match(item.location ?? "", /Visita/);
+});
+
+test("describeDiagnostic: layout problems open Formularios and name the section", () => {
+  const definition = { entities: [{ key: "visita", label: "Visita", fields: [], layout: { tabs: [{ key: "general", label: "General", sections: [{ key: "a", label: "Datos", fields: ["x"] }, { key: "b", label: "Nueva sección", fields: [] }] }] } }] };
+  const item = describeDiagnostic({ path: "entities[0].layout.tabs[0].sections[1].fields", code: "LAYOUT_EMPTY_SECTION", message: 'Form section "Nueva sección" has no fields.' }, definition);
+  assert.equal(item.tab, "forms");
+  assert.equal(item.location, "Entidad «Visita» › sección «Nueva sección»");
+});
