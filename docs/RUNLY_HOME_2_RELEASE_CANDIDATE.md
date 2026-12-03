@@ -202,3 +202,16 @@ Estado: **publicación parcial; adopción del Hub y las imágenes detenidas por 
 | Compatibilidad ERP/Hub | **No verificada** (bloqueo de credenciales) |
 | Preparación para actualizar | No lista hasta cerrar Hub e imágenes |
 | Validación física y OCR | Pendientes tuyas (§11, §17) |
+
+### Imágenes publicadas (2026-12-03)
+
+Construidas con `release-selective` desde `git archive` del SHA exacto (sin los commits del Constructor) y publicadas solo con etiqueta inmutable; `-latest` no se tocó y no se ejecutó `--promote`. Solo `api` y `web`; `worker` no cambia con Home.
+
+| Imagen | Etiqueta | Digest | `-latest` actual (rollback) |
+| --- | --- | --- | --- |
+| api | `raulbellosom/runlyerp:api-a8cd67a20c17` | `sha256:64ca65b6b0346118e9f69aa748340c02ca1ace3654af1ddc68dfea6717b1634b` | `sha256:9dca8defa220af21bf9ce5d5ea9fb0b2f6a3271e4a1fe09ea47e8dd52296c603` |
+| web | `raulbellosom/runlyerp:web-a8cd67a20c17` | `sha256:a2bfe46e1d5311fac75eaf7b0cd2b295cc2ea1662d5bd917d05cc8d7ee38d4fc` | `sha256:7d04b74215d59727165a34af391d61fa9a5c31a324883513eb0135c74913ef1c` |
+
+Arquitectura: la del `--build` de release-selective (una plataforma, la del anfitrión de build). Registro local: `.artifacts/releases/a8cd67a20c17.json` (ignorado por git). Uso sin `-latest`: en el `.env.local` de la instancia, `RUNLY_API_LOCAL_IMAGE=raulbellosom/runlyerp:api-a8cd67a20c17` y `RUNLY_WEB_LOCAL_IMAGE=raulbellosom/runlyerp:web-a8cd67a20c17`, y luego `./update-local.sh`. Rollback: devolver esas dos variables al digest anterior (`raulbellosom/runlyerp:api-latest@sha256:9dca...`) o quitarlas. Sin migraciones ni variables nuevas.
+
+Hub: sigue sin adoptar. Las credenciales npm de este equipo (`~/.npmrc`, `~/.npmrc-runly`) siguen dando 401 en `npm.pkg.github.com`, incluso tras la reconfiguración indicada.
