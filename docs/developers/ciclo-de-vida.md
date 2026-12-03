@@ -9,13 +9,15 @@ El Constructor distingue estas cosas, que no son equivalentes:
 |---|---|---|
 | Borrador | La definición que se edita (`definition`) y su `draftVersion`. | Con cada guardado |
 | Revisión | Copia inmutable del borrador (nombrada), de una publicación o de una restauración. | Nunca |
-| Versión publicada | `publishedDefinition` y su hash de paquete. | Al publicar |
-| Versión instalada | El módulo instalado en la empresa (tablas, vistas, código). | Al publicar/actualizar |
+| Versión publicada | `publishedDefinition` y su hash de paquete: la última revisión publicada, no una prueba de que el módulo siga instalado. | Al publicar |
+| Versión instalada | El módulo instalado en la empresa (tablas, vistas, código). Su fuente es el registro de módulos: `GET /module-builder/projects/:id` devuelve `installation` (`state` `installed`, `disabled` o `not_installed`, `version`, `hasBundle`). | Al publicar, actualizar o desinstalar |
 | Ejecución de actualización | Registro de un intento de publicar (`update-runs`): fases, resultado y reversibilidad. | Una vez |
 
 ## Revisiones
 
 `POST /module-builder/projects/:id/revisions` `{ name, description?, expectedDraftVersion? }` guarda una revisión **inmutable** (`kind` `NAMED`; `PUBLISH` al publicar; `RESTORE` al restaurar). Cada una lleva identificador, número, autor, fecha, hash SHA-256 canónico de la definición, revisión de origen (`sourceRevisionId`), versión del contrato (`contractVersion`) y las capacidades que exige (`requiredFeatures`, la misma tabla que `features`). La base rechaza modificar o borrar una revisión suelta (`MODULE_BUILDER_REVISION_IMMUTABLE`); solo desaparecen con su proyecto.
+
+Si desinstalas el módulo, la revisión publicada se conserva pero `installation.state` pasa a `not_installed`; volver a publicar (incluso la misma definición) lo reinstala.
 
 `POST .../revisions/:revisionId/restore` `{ expectedDraftVersion? }` reemplaza el **borrador** por esa revisión y agrega una revisión `RESTORE`; no publica ni instala nada.
 

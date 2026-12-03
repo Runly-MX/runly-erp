@@ -241,6 +241,8 @@ Por API: `GET|POST /automations`, `PUT|DELETE /automations/:key` y `GET /automat
 La sección muestra qué servicios usará el módulo. Al **publicar**:
 
 - Si puedes administrar módulos (`core.modules.manage`), publicar los autoriza.
+- Elegir un servicio en el editor **no concede nada**: el registro de capacidades marca `grantable` solo a quien puede autorizar, y el servidor vuelve a comprobar el permiso al publicar (el cuerpo de la petición no puede forzarlo).
+- El diálogo de publicación lista de antemano los servicios que se autorizarán (`serviceGrants.willAuthorize` en `GET /module-builder/projects/:id/publish-impact`) o los que quedarán pendientes (`serviceGrants.pending`).
 - Si no, el diálogo avisa que quedan **pendientes** y un administrador los autoriza en **Módulos > detalle del módulo**. Mientras tanto la automatización responde `service_not_granted`.
 
 Al quitar una automatización y volver a publicar, se retira la autorización del servicio que ya no se usa. Lo que ya creó en otros módulos se conserva.
