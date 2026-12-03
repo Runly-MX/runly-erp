@@ -102,3 +102,45 @@ Defect observed and **not fixed**: on a phone, the tab strip of the Release Cent
 ## Resources
 
 Created and removed: the isolated containers and network above, scratch clones and downloads, the lab module `custom.activosimportado` (purged). Kept: the lab Builder project and the E2E module `custom.activosymantenimiento` (uninstalled) in the E2E company, the three local release images, and the git-ignored harness scripts and screenshots. The lab platform owner setting was restored.
+
+## Promotion to `latest` (2026-12-03, authorized for `fd0ef263a9a25d7539084c5830963ef4b8fa478b`)
+
+Only `api`, `web` and `worker` were promoted, with `node infra/docker/release-selective.mjs --images=api,web,worker --ref=fd0ef263a9a25d7539084c5830963ef4b8fa478b --promote --confirm=fd0ef263a9a2`. Nothing was rebuilt, no package republished, and `content-worker`, `transcriber`, `tts`, `dwg` and `backup` were not touched.
+
+Worker verification (closes the gap listed above): a disposable Supabase stack with its own database and queue (never the development one) was created. The published API image applied all 307 migrations from an empty database and ran the seed. The published worker image then started, found a probe row in `domain_event_outbox` and processed it (`processed_at` set, 1 attempt, no error); the container stayed running. The stack, volumes, network and worker container were removed.
+
+Architecture: all three images are `linux/amd64` only, exactly like the previous `latest` images (no arm64 before or after). The repository documents x86_64 as the target; the architecture of each VPS itself was not queried.
+
+Automatic updates: the installer compose files and update scripts contain no watcher, timer or webhook that pulls images. The only timer is the website-domains TLS sync, which does not pull images. Promoting `latest` therefore changes nothing on any instance until an operator runs the update script (or a manual `pull`).
+
+| Image | `latest` before (rollback) | `latest` now (OCI index) | Image it points to (equals the SHA tag) |
+| --- | --- | --- | --- |
+| api | `sha256:9dca8defa220af21bf9ce5d5ea9fb0b2f6a3271e4a1fe09ea47e8dd52296c603` | `sha256:b38d5b74208fe67d255ae228a27ba98e4328a5a9738fc22e62157e13bec20c45` | `sha256:395c6aafae769aad6dc58074c011d3e11ea080b460f60f79f1fc600489bb06e9` |
+| web | `sha256:7d04b74215d59727165a34af391d61fa9a5c31a324883513eb0135c74913ef1c` | `sha256:677c78a69865abdd8c222164acd49030cb9eede590145b1097153fc1ae113845` | `sha256:d2f2290e96f60ecc03cad14845994162591e741dcf4a3cd7cebb375320a53c77` |
+| worker | `sha256:099d44df8339acea4a5844e8417e8f13aeb0ab683f12b35f6beb971037c675b4` | `sha256:beba724631d3f1102ca9c5557caea3013d386f6b9a2e22c539a0c2ba22cb39ef` | `sha256:908a1f488b0d6b13824bf5933dadbe67e17b0291819d4237b942e3ec96129bfd` |
+
+`latest` is an OCI index whose single linux/amd64 manifest is the exact SHA-tagged image, so the index digest differs from the tag digest by construction.
+
+### Manual update: ERP instance
+
+```bash
+cd <installer directory of the instance>
+./update-local.sh        # local install
+./update-external.sh     # external install
+```
+
+Take the instance's normal backup first. The script refreshes the installer from the current `main`, pulls the three `latest` images, runs migrations (none are pending from this release) and recreates the containers. Check afterwards: `curl -fsS http://localhost:4010/health` (or the instance's public API URL) and `docker compose ps`; the running API image should report `sha256:395c6aaf...` under `docker image inspect --format '{{.RepoDigests}}' raulbellosom/runlyerp:api-latest`.
+
+Rollback of an instance: set the previous digests in its `.env.local` (local: `RUNLY_API_LOCAL_IMAGE`, `RUNLY_WORKER_LOCAL_IMAGE`, `RUNLY_WEB_LOCAL_IMAGE`; external: `RUNLY_API_IMAGE`, `RUNLY_WORKER_IMAGE`, `RUNLY_WEB_EXTERNAL_IMAGE`) to `raulbellosom/runlyerp@<digest from the "before" column>` and recreate the services.
+
+Rollback of the registry tags (only if the promotion itself must be undone for every instance): `docker buildx imagetools create -t raulbellosom/runlyerp:<api|web|worker>-latest raulbellosom/runlyerp@<digest from the "before" column>`.
+
+### Manual update: Developer Hub
+
+```bash
+cd /opt/runly-developer-hub && git pull && sudo pnpm prod:update
+```
+
+The checkout must be at `302c111` or later (that commit holds the adoption of `0.1.0-source.fd0ef263a...` and the synced MCP docs). Before updating, note the deployed revision with `sudo pnpm prod:status`. The updater builds a new immutable release, drains jobs, backs up, migrates and switches atomically. Rollback: `sudo pnpm prod:rollback` (previous release is kept) or `sudo pnpm prod:rollback --to <previous sha> --yes`. The server must have the registry read credential already in place for the `@runly-mx` packages.
+
+Update order: ERP first or Hub first is safe; the Hub only needs the packages, which are already published, and the ERP does not call the Hub for Builder. Neither update was performed here.
