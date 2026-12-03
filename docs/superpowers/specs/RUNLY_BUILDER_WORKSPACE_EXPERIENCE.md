@@ -15,7 +15,7 @@ Each phase has deliverables, acceptance criteria and a verifiable state. Blockin
 | 1 | Workspace and Visual Foundation | Implemented 2026-12-03, see "Phase 1 status" |
 | 2 | Data and Interface Designer | Implemented 2026-12-03, see "Phase 2 status" |
 | 3 | Logic and Application Lifecycle | Implemented 2026-12-03, see "Phase 3 status" |
-| 4 | Product Acceptance and Release | Defined, not started |
+| 4 | Product Acceptance and Release | Implemented 2026-12-03, see "Phase 4 status" |
 
 ### Phase 1: Workspace and Visual Foundation
 
@@ -134,8 +134,25 @@ Performance (production build, same stack, cold cache, medians, against the Phas
 
 Limitations: diagram positions are per browser; Importar not exercised live; the "Instalada" card keeps the version after the lab module is uninstalled (it reads `publishedDefinition`); the phone list pane takes a large share of the screen; no physical-device QA; first-entry lazy delay above.
 
-### Phase 4 pendings
+## Phase 4 status
 
-- Mandatory: an empty form section passes Builder validation but fails publish with `AME_INVALID_VIEW` (`packages/module-engine/src/define-view.js`). Claude implements the fix, Codex publishes the packages.
-- Review the additive `grantable` registry flag when packages are published.
-- Make the "Instalada" state reflect the live module status.
+Complete (2026-12-03). Local commits, unpushed: 89bbd96a2, 0806d9a72, 107204417, c93ae79fd, 33c05f436, 2e3b6aa4a, 7c904e007. Handoff for Codex: `docs/superpowers/plans/2026-12-03-builder-workspace-phase-4-release-handoff.md`.
+
+Defects fixed:
+
+- Empty form section: the compiler layout validator now reports `LAYOUT_EMPTY_SECTION` with the path `entities[i].layout.tabs[j].sections[k].fields`, so Builder validation and publish agree (formerly `AME_INVALID_VIEW` only at publish). The Builder explains it in Spanish, opens Formularios and names the section. Detail layouts and legacy definitions are unchanged. Shared package touched: `@runly/module-compiler`.
+- Installation state: `GET /module-builder/projects/:id` returns `installation` ({state installed|disabled|not_installed, status, version, hasBundle, installedAt}) read from the registry (`RunlyModule` plus `CompanyModule`). The Release Center shows Borrador, Última publicada, Instalada (real) and active code separately.
+- Reinstall: publishing an unchanged definition after the module was uninstalled returned NO_CHANGES and did not reinstall; it now reinstalls.
+- Phone list panes use less height; fullBleed sections have a screen-reader `h1`.
+
+Grantable security review: selecting a service does not grant it. `grantable` appears only for administrators or holders of `core.modules.manage`. `publish-impact` returns an additive `serviceGrants {canGrant, willAuthorize, pending}` and the publish dialog names those services before consent. The server recomputes `canGrant` at publish: a publisher whose permission was revoked between edit and publish leaves the services pending; a tampered body grants nothing; other companies cannot see the project or its state; revoked grants deny later execution; no secrets in responses. Soft uninstall keeps grants; only hard purge revokes them.
+
+Acceptance, production build and production-mode API, isolated stack, "Activos y mantenimiento": acc2-a 13/13, acc2-b 10/10, acc3-a 8/8, acc3-b 6/6, acc3-c 4/4, acc3-d 1/1, grants 9/9, state 8/8, import 8/8 (real UI import by a lab platform owner, restored afterwards; invalid ZIP rejected with AMBIGUOUS_ZIP_STRUCTURE; entities, actions and routes preserved; authorization not carried by the ZIP: granted 0, requested 2). Targeted server suites 133 pass, 0 fail, 3 skipped; compiler and engine 358 pass; lib 97 pass; lint exit 0. Evidence: 48 captures (12 screens, desktop and phone, light and dark) with an index, in the git-ignored `.e2e/builder-ws/shots/phase4/final/`.
+
+Performance (production build, production API, same stack, cold cache, medians): editor open Phase 1 5555 ms, Phase 3 5572, Phase 4 5563 (+0.1 % vs Phase 1); JS 2136, 2143, 2143 KiB; autosave 2195, 2186, 2219 ms; heap 40, 40, 38 MB; long tasks 0; warm section entries 30 to 60 ms in all builds; pan/zoom 161, 182, 180 ms (+12 % vs Phase 1, absolute 19 ms, unchanged between Phases 3 and 4, runs overlap in range, below a frame). First entry to a section is about 350 ms since lazy sections were introduced (the accepted Suspense fallback delay). The editor open time is dominated by the Runly splash and session boot, not by Builder: it is equal across all three builds. The earlier 5027 ms figure came from a development-mode API and is not comparable with these production-API runs. No new optimization was made.
+
+Limitations: no physical-device QA; diagram positions are per browser; import verified under a production-mode API with a renamed key (a development-mode API quarantines imported code through autoRepair); soft uninstall keeps grants; the harness scripts depend on fixture order; the pre-Phase 1 build was not rebuilt side by side (Phase 1 build used as baseline); runly-web, Hub, package publication and real-image tests belong to Codex.
+
+## Builder Workspace: four-phase closure
+
+All four phases are implemented locally and accepted in real Chromium on an isolated stack. There is no Phase 5; the post-release backlog above is not a requirement. Whether the candidate can be published and deployed is stated in the Codex handoff.
