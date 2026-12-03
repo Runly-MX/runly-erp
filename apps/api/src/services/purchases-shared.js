@@ -118,6 +118,12 @@ export function cleanText(value, max = 2000) {
   return text ? text.slice(0, max) : null
 }
 
+// "A1, A2; A3\nA4" -> ['A1', 'A2', 'A3', 'A4']: one search box, many serials/folios.
+export function searchTerms(value, max = 50) {
+  const text = typeof value === 'string' ? value : ''
+  return [...new Set(text.split(/[,;\n\r\t]+/).map(term => term.trim().slice(0, 120)).filter(Boolean))].slice(0, max)
+}
+
 export function asMoney(value, fallback = 0) {
   const number = Number(value ?? fallback)
   if (!Number.isFinite(number) || number < 0) throw new PurchasesServiceError('Los importes deben ser números positivos.')

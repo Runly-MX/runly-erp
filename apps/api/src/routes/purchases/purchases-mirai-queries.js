@@ -103,12 +103,12 @@ export function createPurchasesMiraiQueries({ prisma, workflow, procurement, lis
     name: "purchases_search_documents",
     permission: "purchases.read",
     definition: {
-      description: "Busca expedientes, solicitudes, cotizaciones, ordenes, recepciones o facturas de compras por numero, proveedor o estado.",
+      description: "Busca expedientes, solicitudes, cotizaciones, ordenes, recepciones o facturas de compras por numero, proveedor o estado. En ordenes, recepciones y facturas tambien encuentra el documento por el numero de activo, serie, modelo o numero de parte de sus inventarios.",
       parameters: {
         type: "object",
         properties: {
           kind: { type: "string", enum: SEARCHABLE_KINDS, description: "Tipo de documento (por defecto orders)." },
-          search: { type: "string", description: "Texto libre: numero de folio, referencia o notas." },
+          search: { type: "string", description: "Texto libre: folio, referencia, notas, serie o modelo. Varios valores separados por coma devuelven los documentos que coincidan con cualquiera." },
           status: { type: "string", description: "Uno o varios estados separados por coma (ej. DRAFT,ISSUED)." },
           supplierName: { type: "string", description: "Nombre del proveedor." },
         },

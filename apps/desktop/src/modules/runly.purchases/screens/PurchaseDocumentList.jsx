@@ -116,7 +116,7 @@ export default function PurchaseDocumentList() {
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')}
-            placeholder={caps.documentary && WITH_ITEMS.has(config.kind) ? 'Buscar por referencia, folio, proveedor o activo' : WITH_ITEMS.has(config.kind) ? 'Buscar por folio, proveedor, número de activo o serie' : 'Buscar por folio, título o referencia'} className="min-w-48 flex-1" />
+            placeholder={caps.documentary && WITH_ITEMS.has(config.kind) ? 'Referencia, folio o activo; varios separados por coma' : WITH_ITEMS.has(config.kind) ? 'Folio, número de activo, serie o modelo; varios separados por coma' : 'Buscar por folio, título o referencia'} className="min-w-48 flex-1" />
           <div className="hidden items-center gap-2 md:flex">
             {config.supplierFilter ? (
               <SupplierField label={null} value={supplierId} onChange={(id) => setSupplierId(id)} placeholder="Todos los proveedores" className="w-60" />

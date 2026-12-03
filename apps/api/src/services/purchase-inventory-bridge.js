@@ -4,7 +4,7 @@ import { isDocumentary } from './purchase-economic-mode.js'
 // picker candidates and creating inventory items from a purchase line through
 // the official inventory service. Works (degrades) when runly.inventory is off.
 import { STAGE_LABELS, enabledStages } from './purchase-policies.js'
-import { MODULE_KEY, PurchasesServiceError, broadcast, cleanText, dateKey, notFound, num, pagination, writeAudit } from './purchases-shared.js'
+import { MODULE_KEY, PurchasesServiceError, broadcast, cleanText, dateKey, notFound, num, pagination, searchTerms, writeAudit } from './purchases-shared.js'
 
 const TYPE_STAGE = {
   purchase_request: 'REQUEST',
@@ -87,16 +87,18 @@ export function createPurchaseInventoryBridge({ prisma, broadcaster, workflowSer
   async function inventoryCandidates(companyId, query = {}) {
     const { page, pageSize, skip, take } = pagination(query, { defaultSize: 20, max: 50 })
     if (!(await inventoryAvailable(companyId))) return { data: [], total: 0, page, pageSize, available: false }
-    const search = cleanText(query.search, 120)
+    const terms = searchTerms(cleanText(query.search, 4000))
     const where = {
       companyId,
       enabled: true,
-      ...(search ? { OR: [
+      ...(terms.length ? { OR: terms.flatMap(search => [
         { name: { contains: search, mode: 'insensitive' } },
         { assetTag: { contains: search, mode: 'insensitive' } },
         { serialNumber: { contains: search, mode: 'insensitive' } },
+        { model: { contains: search, mode: 'insensitive' } },
+        { partNumber: { contains: search, mode: 'insensitive' } },
         { customValues: { some: { value: { contains: search, mode: 'insensitive' }, field: { enabled: true } } } },
-      ] } : {}),
+      ]) } : {}),
     }
     const [rows, total] = await Promise.all([
       prisma.invItem.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take, select: { id: true, assetTag: true, serialNumber: true, name: true, status: true, category: { select: { name: true } } } }),

@@ -2,7 +2,7 @@ import { createPurchaseEconomicMode, isDocumentary } from './purchase-economic-m
 // Generic, company-scoped list endpoint for every purchase document kind.
 // Envelope: { data, total, page, pageSize, pagination }.
 import { toLocalIso } from '@runly/core'
-import { KINDS, MODULE_KEY, cleanText, dateKey, num, pagination, plain, statusFilter, supplierNames } from './purchases-shared.js'
+import { KINDS, MODULE_KEY, cleanText, dateKey, num, pagination, plain, searchTerms, statusFilter, supplierNames } from './purchases-shared.js'
 import { billingSummary, receiptSummary } from './purchase-order-progress.js'
 
 const SEARCH_FIELDS = {
@@ -17,18 +17,18 @@ const WITH_SUPPLIER = new Set(['cases', 'quotes', 'orders', 'invoices'])
 // Documents that point at inventory items, and the relation type used.
 const ITEM_LINK = { orders: ['purchase_order', 'PURCHASED_IN'], invoices: ['purchase_invoice', 'INVOICED_ITEM'], receipts: ['purchase_receipt', 'RECEIVED_IN'] }
 const ITEM_PREVIEW = 3
+const ITEM_FIELDS = ['assetTag', 'serialNumber', 'name', 'model', 'partNumber', 'folio']
 const DATE_FIELD = { quotes: 'issueDate', orders: 'issueDate', invoices: 'issueDate', receipts: 'receivedAt' }
 
 export function createPurchaseListing({ prisma }) {
   const economics = createPurchaseEconomicMode({ prisma })
-  // Documents whose inventory items match the text by asset number, serial or name.
-  async function documentIdsByItem(kind, companyId, search) {
+  // Documents whose inventory items match any term by asset number, serial, name, model or part number.
+  async function documentIdsByItem(kind, companyId, terms) {
     const link = ITEM_LINK[kind]
     if (!link) return []
-    const contains = { contains: search, mode: 'insensitive' }
     const items = await prisma.invItem.findMany({
-      where: { companyId, enabled: true, OR: [{ assetTag: contains }, { serialNumber: contains }, { name: contains }] },
-      select: { id: true }, take: 100,
+      where: { companyId, enabled: true, OR: terms.flatMap(term => ITEM_FIELDS.map(field => ({ [field]: { contains: term, mode: 'insensitive' } }))) },
+      select: { id: true }, take: 100 * terms.length,
     })
     if (!items.length) return []
     const relations = await prisma.entityRelation.findMany({
@@ -124,7 +124,7 @@ export function createPurchaseListing({ prisma }) {
     const canRead = access.canRead ?? (() => true)
     const def = KINDS[kind]
     const { page, pageSize, skip, take } = pagination(query)
-    const search = cleanText(query.search, 120)
+    const terms = searchTerms(cleanText(query.search, 4000))
     const where = { companyId }
     const status = statusFilter(query.status)
     if (status) where.status = status
@@ -140,11 +140,14 @@ export function createPurchaseListing({ prisma }) {
       const orders = await prisma.purchaseOrder.findMany({ where: { companyId, supplierId: String(query.supplierId) }, select: { id: true } })
       where.orderId = { in: orders.map(order => order.id) }
     }
-    if (search) {
-      where.OR = SEARCH_FIELDS[kind].map(field => ({ [field]: { contains: search, mode: 'insensitive' } }))
-      const byReference = await economics.matchingIds(companyId, search, def.entityType)
+    if (terms.length) {
+      // Comma-separated terms widen the result: a document matches if any term does.
+      where.OR = terms.flatMap(term => SEARCH_FIELDS[kind].map(field => ({ [field]: { contains: term, mode: 'insensitive' } })))
+      const [byReference, byItem] = await Promise.all([
+        Promise.all(terms.map(term => economics.matchingIds(companyId, term, def.entityType))).then(lists => [...new Set(lists.flat())]),
+        documentIdsByItem(kind, companyId, terms),
+      ])
       if (byReference.length) where.OR.push({ id: { in: byReference } })
-      const byItem = await documentIdsByItem(kind, companyId, search)
       if (byItem.length) where.OR.push({ id: { in: byItem } })
     }
     const model = prisma[def.model]
