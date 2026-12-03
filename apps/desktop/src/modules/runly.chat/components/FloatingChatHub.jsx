@@ -456,6 +456,7 @@ function FloatingChatHubInner() {
   const keyboard = useKeyboardViewport();
   const bottomReserve = useShellLayoutStore((s) => s.bottomReserve);
   const suspended = useShellLayoutStore((s) => s.floatingSuspended);
+  useEffect(() => { useShellLayoutStore.getState().setFloatingEdge(edge); }, [edge]);
   const { top: viewportTop, bottom: viewportBottom, y: effectiveY } = floatingChatBounds({ height: window.innerHeight, safeArea, keyboard, y: yPx, reserve: bottomReserve });
   const isMobile = window.innerWidth < 640;
   const maxWins = isMobile ? 0 : 3;

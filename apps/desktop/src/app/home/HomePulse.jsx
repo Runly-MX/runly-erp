@@ -16,6 +16,7 @@ import { NOTIFICATION_SUMMARY_KEY } from "../../lib/notificationSync";
 import { buildPulseCards, withoutDismissed } from "../../lib/pulse";
 import { glassTileStyle } from "../../lib/paletteAccent";
 import { SPRING_SNAP } from "../../lib/motion";
+import { useShellLayoutStore } from "../../stores/shellLayout";
 import { unwrap, useWidgetQuery } from "./widgets/WidgetFrame";
 
 const ICONS = { AlarmClock, CalendarClock, ListChecks, MessageSquareDot, ShieldCheck };
@@ -84,6 +85,8 @@ function usePulseCards(moduleKeys) {
 
 export function HomePulse({ modules }) {
   const navigate = useNavigate();
+  // On a phone the chat bubble floats over this card; keep the dismiss control on the other side.
+  const bubbleEdge = useShellLayoutStore((s) => s.floatingEdge);
   const moduleKeys = useMemo(() => new Set(modules.map((m) => m.key)), [modules]);
   const all = usePulseCards(moduleKeys);
   const [dismissed, setDismissed] = useState(readDismissed);
@@ -145,7 +148,8 @@ export function HomePulse({ modules }) {
             role="group"
             aria-roledescription="tarjeta"
             aria-label={`${i + 1} de ${cards.length}: ${card.title}`}
-            className="fluid-glass fluid-glass-strong relative flex touch-pan-y items-center gap-3 rounded-[1.6rem] p-3 pr-2"
+            className="fluid-glass fluid-glass-strong relative flex touch-pan-y items-center gap-3 rounded-[1.6rem] p-3 pr-2 max-sm:data-[bubble=right]:flex-row-reverse max-sm:data-[bubble=right]:pl-2 max-sm:data-[bubble=right]:pr-3"
+            data-bubble={bubbleEdge}
           >
             <button
               type="button"
