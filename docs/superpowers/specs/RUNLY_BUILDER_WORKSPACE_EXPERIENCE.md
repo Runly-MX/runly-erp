@@ -92,4 +92,8 @@ Inspector content for Phase 2; automation `item` deep link; compact summary char
 
 ## Phase 1 status
 
-See the closing report of the Phase 1 task and `.e2e/builder-ws/` evidence (local, git-ignored). Measurements and results are recorded in the plan.
+Complete with non-blocking limitations (2026-12-03). Acceptance in real Chromium on a production build: 32/32 checks. Unit: 5 navigation tests plus the developer-docs freshness test pass.
+
+Performance (same stack, production build, cold cache, medians): editor open desktop 5027 to 5042 ms (+0.3 %), throttled phone 10825 to 10904 ms (+0.7 %), cold JS 2218 to 2136 KiB (-3.7 %), SPA list-to-editor 840 to 851 ms (+1.3 %). No regression above the 10 % threshold.
+
+Limitations: Importar not exercised live (the E2E user is not platform owner); runly-web and Hub documentation syncs not run; no physical-device touch QA; the inspector is infrastructure only; no automation `item` deep link.
