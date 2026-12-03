@@ -1,6 +1,6 @@
 # Runly Home 2.0 — Release candidate (local)
 
-Fecha: 2026-12-03. Estado: **candidato local**. Nada de esto se ha publicado, empujado ni desplegado.
+Fecha: 2026-12-03. Estado: **cierre H7.1 hecho en local**. Nada se ha publicado, empujado ni desplegado; la publicación de paquetes queda detenida por los bloqueos del §12.
 
 ## 1. Resumen ejecutivo
 
@@ -60,7 +60,7 @@ Piezas compartidas, no duplicadas: un motor para Home y Ctrl+K; un hilo de MirAI
 
 ## 7. Rendimiento
 
-Última medición completa: H5 (escritorio: LCP 4992 ms, TBT 5 ms, CLS 0, 29 llamadas a la API; perfil medio: LCP 25052 ms, TBT 962 ms; API local contra BD remota de desarrollo). **No se repitió en H7.** Hasta +3 consultas aplazadas si módulos declaran `pulse`. LCP móvil condicionado por el arranque general de Runly: problema independiente.
+Medición final (H7.1, API local contra la BD remota de desarrollo: la latencia por consulta es de desarrollo y no representa producción). Escritorio: LCP 4.8-4.96 s, TBT 1-6 ms, CLS 0, 29 llamadas a la API, 1696 KB de JS. Perfil medio: LCP 24.7-25.2 s, TBT 831-1085 ms. Sin regresión material frente a H5 (4992 ms / 5 ms / 29 llamadas; 25052 ms / 962 ms). Cero peticiones a IA en el flujo convencional. El LCP del perfil medio lo fija el arranque general de Runly, no el Home.
 
 ## 8. Seguridad
 
@@ -76,7 +76,15 @@ Hecho (fases anteriores): combobox ARIA, foco y teclado, `aria-live` en Pulse, `
 
 ## 10. Matriz de pruebas
 
-Ver `docs/audits/RUNLY_HOME_2_H7_CONSOLIDATION.md` §1-§5. Resumen: unitarias y de contrato pasan (568/568 en los paquetes tocados); `home-validate` 13/13; suites del navegador de H2-H5 con resultados de sus fases (`home-intents` y `home-pulse` no se re-ejecutaron tras H5.1/H6); OCR real, dispositivos físicos y lectores de pantalla **sin ejecutar**.
+Ejecutadas en H7.1 en una empresa de pruebas (sesiones regeneradas y suites en serie, sin saltarse la autenticación ni guardar estado de sesión en el repositorio):
+
+- Suites del navegador (Inicio, intenciones, Pulse, validación, contexto, cambio de empresa, cierre de sesión): 17/17, 35/35, 13/13 y 16/18. Los 2 fallos son de datos (no hay un usuario de chat que coincida) y del índice OCR (desactivado por diseño); no son regresiones.
+- MirAI con proveedor determinista: render de tablas, enlaces, imágenes y HTML hostil, 16/16.
+- Cancelación de turnos de MirAI: al cambiar de empresa, al cambiar la autorización y al cerrar sesión; un cancelar desde otra empresa no detiene el turno (pruebas del servidor, del SDK y del cliente).
+- Módulo RME3 mínimo instalado de verdad con `homeSearch` y `pulse`: 16 pasos del ciclo de vida (crear, validar, publicar, instalar, aparecer en búsqueda y Pulse, deshabilitar, volver a habilitar, desinstalar con purga). Scripts en `docs/audits/home2/scripts/`.
+- Matriz visual: 8 anchos por claro/oscuro; capturas en `docs/audits/home2/h7/`.
+- Unitarias y de contrato de los paquetes tocados en verde; `pnpm lint` sin hallazgos; `pnpm build:web` correcto.
+- Sin ejecutar: OCR real, dispositivos físicos, lectores de pantalla, la suite de documentación del Hub (§12).
 
 ## 11. Pruebas físicas pendientes (checklist)
 
@@ -98,31 +106,67 @@ iPhone (Safari) y Android (Chrome), en claro y oscuro:
 
 | Elemento | Estado |
 | --- | --- |
-| OCR real con worker | **Bloqueado**: instancia sin worker |
-| Teléfonos físicos y lectores de pantalla | **Bloqueado**: sin dispositivos en esta sesión |
-| Respuestas estructuradas, eventos de ejecución y streaming de MirAI | **No implementados**; fase independiente de MirAI (H5.1 §5 y §7) |
-| Cancelar el turno de MirAI al cambiar de empresa | Abierto |
-| Medición de rendimiento final | No repetida |
-| Matriz visual completa (8 anchos × 2 temas) | No repetida |
-| `mirai-service.js` en 1000 líneas | Extraer antes de añadir lógica |
-| Módulo con `homeSearch` instalado de verdad en el navegador | No probado |
+| OCR real con worker | **Pendiente tuyo**: instancia local sin worker; checklist en el §17 |
+| Teléfonos físicos y lectores de pantalla | **Pendiente tuyo**: checklist en el §11 |
+| Publicación de `@runly-mx/*` | **No hecha**: solo la publica el job protegido de GitHub Actions al empujar `main` del ERP (`pnpm release:shared`, árbol limpio); no se empujó sin tu autorización |
+| Compatibilidad del Hub | **No verificable aquí**: el Hub fija el toolchain `0.1.0-source.d7936207...` y rechazará `homeSearch` y `pulse` hasta adoptar los paquetes nuevos (`pnpm shared:adopt`); `tests/mcp-documentation.test.js` no arranca en esta máquina (`TOOLCHAIN_PACKAGE_VERSION_MISMATCH`: los paquetes del registro no están instalados) |
+| Documentación del Hub | Sincronizada en el árbol de trabajo (`sync-mcp-docs`) y **sin commit** a propósito: describe campos que su validador actual rechaza |
+| Respuestas estructuradas, eventos y streaming de MirAI | No implementados; fuera de alcance |
+| `mirai-service.js` en 1006 líneas | Extraer antes de añadir lógica |
+| Árbol del ERP | 18 archivos ajenos sin confirmar (Constructor y capturas de H7); no se tocaron ni se incluyeron |
 
-## 13. Estrategia de publicación
+## 13. Estrategia de publicación y actualización manual
 
-1. Revisar y autorizar el push de los commits (sin PR, `main`).
-2. Publicar `@runly/module-engine` y `@runly/module-compiler` con el contrato nuevo, sincronizar `runly-web` (`sync-help-content.mjs`) y el Hub (`sync-mcp-docs.mjs`), y actualizar el esquema de definición del Constructor del Hub si lo enumera.
-3. Publicar la imagen con el flujo habitual (`pnpm docker:release`) y actualizar cada VPS (`./update-local.sh`). Esta sesión no lo hace.
-4. Adopción: el Home 2.0 es el predeterminado en el cambio; el Inicio clásico sigue disponible por persona. Recomendación: primero una empresa interna y las pruebas físicas del §11; después general.
-5. Actualización: sin migraciones; el cliente nuevo funciona con la API anterior salvo la validación de los bloques nuevos.
+Decisión: **no se publicó nada**. Los criterios que no se pueden demostrar localmente (compatibilidad del Hub con los paquetes nuevos, CI del job protegido) impiden publicar. Nunca se sobrescribe `latest`. Pasos, en este orden, todos tuyos:
+
+1. Revisar y empujar `main` del ERP (sin PR). El job protegido publica `@runly-mx/*` con versión `0.1.0-source.<sha>`; anota las versiones y el estado de CI.
+2. Hub: `pnpm shared:adopt` con esas versiones, ejecutar sus pruebas (`tests/mcp-documentation.test.js` incluida) y recién entonces confirmar la documentación sincronizada (`node scripts/sync-mcp-docs.mjs ../runly-web`).
+3. Web: empujar `runly-web` (docs ya sincronizadas con `sync-help-content.mjs`).
+4. Imágenes: desde una copia limpia, `pnpm docker:release` y, en cada VPS, `./update-local.sh`. Nunca `-latest` sin comprobar el SHA. Sin migraciones ni variables nuevas.
+5. Si cambia el plugin de Claude/OpenAI: tras desplegar el Hub, reconectar el conector MCP para que relea el esquema y la documentación.
+
+Verificación tras actualizar: `GET /health`; abrir el Inicio, buscar, `/` y `@`; ver «Lo importante ahora»; con la clave de IA, enviar un mensaje a MirAI y detenerlo; instalar un módulo con `homeSearch` y comprobar que aparece en la búsqueda.
 
 ## 14. Rollback
 
 Los commits del Home no añaden migraciones: basta volver a la imagen anterior (otras migraciones del repositorio son ajenas a esta serie). Por persona, «Inicio clásico» en el menú de preferencias. Los bloques `homeSearch` y `pulse` de un módulo se ignoran retirándolos del manifiesto; los hilos de MirAI creados por el Home son hilos normales y siguen visibles en el panel.
 
-## 15. Commits relevantes
+## 15. Commits y repositorios
 
-H3.1 `18a4b7284` · H4 `dfa4ca9c9` · H5 `3eaf4ea65` · H5.1 `aa6426116` (renderizador), `1aed260c7` (solape), `2b759f478` (chips y empresa), `0b9420bd7` (texto tras error + informe) · H6 `3625743c2` · H7: informes y este documento.
+| Repositorio | SHA | Estado |
+| --- | --- | --- |
+| Runly ERP | `be867c96f` (código; este documento va en el commit siguiente) | local, 4+ commits por delante de `origin/main`, sin empujar |
+| Runly Web | `7339f80` | local, 2 por delante, sin empujar |
+| Developer Hub | `60aa9ec` | sin cambios confirmados; docs sincronizadas sin commit |
 
-## 16. Clasificación de aptitud
+Home: H3.1 `18a4b7284`, H4 `dfa4ca9c9`, H5 `3eaf4ea65`, H5.1 `aa6426116` `1aed260c7` `2b759f478` `0b9420bd7`, H6 `3625743c2`, H7 `dd584e022`, cancelación por empresa/cierre de sesión `f1826205c`, ayuda `846eefac8`, banderas de función `be867c96f`. Paquetes publicados: ninguno. Imágenes: ninguna. Migraciones: ninguna. Variables nuevas: ninguna.
 
-**APTO CON CONDICIONES.** Condiciones de cierre antes de la publicación general: (1) QA físico del §11 en iPhone y Android; (2) OCR real en una instancia con worker; (3) re-ejecutar `home-intents`/`home-pulse`, repetir la medición de rendimiento y la matriz visual; (4) publicar el contrato en el Hub y probar un módulo con `homeSearch` instalado; (5) decidir si el cierre del turno de MirAI al cambiar de empresa justifica ampliar el SDK.
+## 16. Clasificación por capacidad
+
+| Capacidad | Clasificación |
+| --- | --- |
+| Compositor, comandos, menciones, búsqueda, Pulse | Apto con condiciones (falta QA físico) |
+| MirAI en el Inicio (render, detener, cancelación por empresa y sesión) | Apto con condiciones |
+| Búsqueda de OCR | No verificado (checklist §17) |
+| Contrato `homeSearch` / `pulse` en el ERP | Apto; verificado con un módulo instalado de verdad |
+| Contrato `homeSearch` / `pulse` en el Hub y plugins | **Bloqueado** hasta publicar y adoptar los paquetes (§12) |
+| Publicación general | No apta hasta cerrar §11, §17 y el §13 |
+
+## 17. Checklist manual de OCR
+
+Sin datos sintéticos en el índice ni tocar el OCR de producción; usar una instancia con worker y Content Intelligence activado.
+
+- [ ] Subir un PDF o imagen escaneada con un texto único que no exista en otro archivo (p. ej. un folio inventado).
+- [ ] Esperar al worker: el archivo pasa a «procesado» y el texto queda indexado.
+- [ ] Buscar el texto único desde el Inicio y desde Ctrl+K: aparece en «Archivos/OCR» con un fragmento del texto.
+- [ ] Abrir el resultado: lleva al archivo correcto.
+- [ ] Con otra persona sin permiso sobre el archivo, la misma búsqueda no lo devuelve.
+- [ ] Con otra empresa activa, tampoco aparece.
+- [ ] Subir el mismo archivo otra vez: un solo resultado (sin duplicado).
+- [ ] Desactivar OCR: los resultados de OCR desaparecen y el resto de la búsqueda sigue igual.
+- Defecto: anotar archivo, texto buscado, hora y la respuesta de `GET /search`.
+
+## 18. Cómo registrar un defecto físico
+
+Dispositivo y sistema, navegador, tema, ancho, pasos, esperado frente a obtenido, captura o video. Comportamiento esperado: el Home y los resultados no quedan bajo el teclado, el dock y la × respetan las áreas seguras, el gesto horizontal de Pulse no roba el scroll vertical y con movimiento reducido no hay animaciones.
+
