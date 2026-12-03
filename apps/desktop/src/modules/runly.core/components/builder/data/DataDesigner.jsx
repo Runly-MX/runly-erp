@@ -50,11 +50,14 @@ export function DataDesigner({ definition, onChange, readOnly, selection, onSele
   const dragRef = useRef(null);
   const swallowClick = useRef(false);
   const pendingReveal = useRef(null);
+  const fromCanvas = useRef(false);
+  // Selecting on the canvas must not move the canvas under the pointer; only outside selections (list, link) pan to the entity.
+  const pick = (entity, field, options) => { fromCanvas.current = true; onSelect(entity, field, options); };
 
   const nodes = useMemo(() => {
-    const placed = placeNodes(definition, saved);
+    const placed = placeNodes(definition, saved, selection.entity);
     return drag ? placed.map((node) => (node.id === drag.id ? { ...node, x: drag.x, y: drag.y } : node)) : placed;
-  }, [definition, saved, drag]);
+  }, [definition, saved, drag, selection.entity]);
   const edges = useMemo(() => routeEdges(diagramEdges(definition), nodes), [definition, nodes]);
   const bounds = useMemo(() => diagramBounds(nodes), [nodes]);
   const { view, animate, viewportRef, fit, zoomBy, reveal, bind } = useCanvasView({ bounds, fitKey: entities.length });
@@ -72,8 +75,11 @@ export function DataDesigner({ definition, onChange, readOnly, selection, onSele
 
   // Bring the selected entity into view (deep link, creation, selection from the list).
   useEffect(() => {
-    const node = nodesRef.current.find((n) => n.id === (pendingReveal.current ?? selection.entity));
+    const target = pendingReveal.current;
     pendingReveal.current = null;
+    if (!target && fromCanvas.current) { fromCanvas.current = false; return; }
+    fromCanvas.current = false;
+    const node = nodesRef.current.find((n) => n.id === (target ?? selection.entity));
     if (node) reveal({ x: node.x, y: node.y, width: node.width, height: node.height }, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection.entity, entities.length]);
@@ -99,7 +105,7 @@ export function DataDesigner({ definition, onChange, readOnly, selection, onSele
       if (d?.moved) { swallowClick.current = true; setDrag((cur) => { if (cur) persist({ ...saved, [cur.id]: { x: cur.x, y: cur.y } }); return null; }); }
     },
     onPointerCancel: () => { dragRef.current = null; setDrag(null); },
-    onClick: () => { if (swallowClick.current) { swallowClick.current = false; return; } onSelect(node.id, null); },
+    onClick: () => { if (swallowClick.current) { swallowClick.current = false; return; } pick(node.id, null); },
     onKeyDown: (event) => {
       const step = event.shiftKey ? 40 : 8;
       const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
@@ -130,7 +136,7 @@ export function DataDesigner({ definition, onChange, readOnly, selection, onSele
   const edgeClick = (event) => {
     const id = event.target.closest?.("[data-edge]")?.getAttribute("data-edge");
     const edge = edges.find((e) => e.id === id);
-    if (edge) onSelect(edge.from, edge.field, { open: true });
+    if (edge) pick(edge.from, edge.field, { open: true });
   };
 
   const tool = "h-8 w-8 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
@@ -156,10 +162,10 @@ export function DataDesigner({ definition, onChange, readOnly, selection, onSele
               selected={selectedId === node.id}
               selectedField={selectedId === node.id ? selection.field : null}
               readOnly={readOnly}
-              onSelect={() => onSelect(node.id, null)}
-              onSelectField={(fieldKey) => onSelect(node.id, fieldKey, { open: true })}
-              onEditField={(fieldKey) => onSelect(node.id, fieldKey, { open: true, command: "edit" })}
-              onAddField={() => onSelect(node.id, null, { open: true, command: "create" })}
+              onSelect={() => pick(node.id, null)}
+              onSelectField={(fieldKey) => pick(node.id, fieldKey, { open: true })}
+              onEditField={(fieldKey) => pick(node.id, fieldKey, { open: true, command: "edit" })}
+              onAddField={() => pick(node.id, null, { open: true, command: "create" })}
               headerProps={headerProps(node)}
             />
           ))}

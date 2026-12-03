@@ -82,7 +82,7 @@ export default function ModuleBuilderEditor() {
   function selectData(entityKey, fieldKey, options = {}) {
     setSelectedField(entityKey ? fieldKey ?? null : null);
     navigate({ search: workspaceSearch(location.search, "data", entityKey ?? null) }, { replace: true });
-    if (options.command) setDataCommand({ type: options.command, key: fieldKey, n: Date.now() });
+    if (options.command) setDataCommand({ type: options.command, key: fieldKey, entity: entityKey, n: Date.now() });
     if (options.open && entityKey) setCompactInspector(true);
   }
   const [saveStatus, setSaveStatus] = useState("saved"); // saved | saving | error

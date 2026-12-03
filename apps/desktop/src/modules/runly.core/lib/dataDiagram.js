@@ -13,9 +13,11 @@ export const FOOT_H = 28;
 const GAP_X = 120;
 const GAP_Y = 56;
 
-export const nodeHeight = (entity) => {
+// The selected entity shows every field (so a new field is never hidden behind "+N más").
+export const nodeHeight = (entity, expanded = false) => {
   const total = entity.fields?.length ?? 0;
-  return HEAD_H + Math.max(1, Math.min(total, MAX_ROWS)) * ROW_H + (total > MAX_ROWS ? FOOT_H : 0) + 8;
+  const shown = expanded ? total : Math.min(total, MAX_ROWS);
+  return HEAD_H + Math.max(1, shown) * ROW_H + (!expanded && total > MAX_ROWS ? FOOT_H : 0) + 8;
 };
 
 // Which relation edges exist between the module's own entities.
@@ -85,11 +87,12 @@ export function autoLayout(definition) {
 }
 
 // Saved positions win; entities without one (new, or from another browser) take the automatic spot.
-export function placeNodes(definition, saved = {}) {
+export function placeNodes(definition, saved = {}, expandedKey = null) {
   const auto = autoLayout(definition);
   return (definition.entities ?? []).map((entity) => {
     const at = saved[entity.key] ?? auto[entity.key] ?? { x: 0, y: 0 };
-    return { id: entity.key, entity, x: at.x, y: at.y, width: NODE_W, height: nodeHeight(entity) };
+    const expanded = entity.key === expandedKey;
+    return { id: entity.key, entity, expanded, x: at.x, y: at.y, width: NODE_W, height: nodeHeight(entity, expanded) };
   });
 }
 
@@ -117,7 +120,7 @@ export function routeEdges(edges, nodes) {
     const to = byId.get(edge.to);
     if (!from || !to) return [];
     if (edge.self) {
-      const y = from.y + HEAD_H + Math.min(edge.index, MAX_ROWS) * ROW_H + ROW_H / 2;
+      const y = from.y + HEAD_H + Math.min(edge.index, from.expanded ? Infinity : MAX_ROWS) * ROW_H + ROW_H / 2;
       const start = { x: from.x + from.width, y };
       const end = { x: from.x + from.width, y: from.y + HEAD_H / 2 };
       return [{ ...edge, loop: true, out: "right", into: "right", start, end, label: { x: start.x + 36, y: (start.y + end.y) / 2 } }];
@@ -125,7 +128,7 @@ export function routeEdges(edges, nodes) {
     const link = connect(from, to);
     let { start } = link;
     if (link.out === "left" || link.out === "right") {
-      const row = edge.index < MAX_ROWS ? HEAD_H + edge.index * ROW_H + ROW_H / 2 : from.height - FOOT_H / 2 - 4;
+      const row = edge.index < (from.expanded ? Infinity : MAX_ROWS) ? HEAD_H + edge.index * ROW_H + ROW_H / 2 : from.height - FOOT_H / 2 - 4;
       start = { x: start.x, y: from.y + row };
     }
     return [{ ...edge, out: link.out, into: link.into, start, end: link.end }];

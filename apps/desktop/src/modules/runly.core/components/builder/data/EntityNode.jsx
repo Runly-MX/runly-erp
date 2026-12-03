@@ -35,7 +35,7 @@ function Row({ entity, field, selected, onSelect, onEdit }) {
 export function EntityNode({ node, selected, selectedField, readOnly, onSelect, onSelectField, onEditField, onAddField, headerProps }) {
   const { entity } = node;
   const fields = entity.fields ?? [];
-  const shown = fields.slice(0, MAX_ROWS);
+  const shown = node.expanded ? fields : fields.slice(0, MAX_ROWS);
   const checks = entity.checks?.length ?? 0;
   return (
     <div
@@ -73,7 +73,7 @@ export function EntityNode({ node, selected, selectedField, readOnly, onSelect, 
       {shown.length ? shown.map((field) => (
         <Row key={field.key} entity={entity} field={field} selected={selected && selectedField === field.key} onSelect={() => onSelectField(field.key)} onEdit={() => onEditField(field.key)} />
       )) : <p className="px-3 text-xs text-[hsl(var(--muted-foreground))]" style={{ height: ROW_H, lineHeight: `${ROW_H}px` }}>Sin campos</p>}
-      {fields.length > MAX_ROWS && (
+      {!node.expanded && fields.length > MAX_ROWS && (
         <button type="button" onClick={onSelect} className="block w-full cursor-pointer px-3 text-left text-xs text-(--builder-accent-text) hover:bg-[hsl(var(--muted))]" style={{ height: FOOT_H }}>
           +{fields.length - MAX_ROWS} más
         </button>

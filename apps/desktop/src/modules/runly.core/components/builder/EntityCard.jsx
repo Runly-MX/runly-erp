@@ -53,7 +53,8 @@ export function EntityCard({ entity, definition, onChange, publishedDefinition, 
   const fields = entity.fields ?? [];
 
   useEffect(() => {
-    if (!command) return;
+    // The command names its entity: a card that is about to be replaced (selection just changed) must not consume it.
+    if (!command || (command.entity && command.entity !== entity.key)) return;
     if (command.type === "create" && !readOnly) setSheet({ open: true, field: null });
     if (command.type === "edit") {
       const field = (entity.fields ?? []).find((f) => f.key === command.key);
