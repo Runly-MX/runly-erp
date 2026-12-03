@@ -70,7 +70,10 @@ const confirmationOf = (e) => `${e.publisher ?? 'runly'}/${e.key}@${e.version}:$
 
 test('v1 official trust anchor is untouched and community keys can never overlap it', () => {
   assert.deepEqual(OFFICIAL_CATALOG_PUBLIC_KEYS, ['MCowBQYDK2VwAyEArvSedcdVX6Ldk6/0O0SdLShYt9TSdNcf/+lBL3ysJfM='])
-  assert.deepEqual(COMMUNITY_CATALOG_PUBLIC_KEYS, [], 'no production community key is pinned yet')
+  assert.equal(COMMUNITY_CATALOG_PUBLIC_KEYS.length, 1)
+  const productionCommunityId = keyIdOf(COMMUNITY_CATALOG_PUBLIC_KEYS[0].publicKey)
+  assert.equal(productionCommunityId, 'eaa61bbd720fe39ab5b6a7adeb905dc9f72688527b136f7a774c62da147c7f91')
+  assert.equal(createTrustStore().categoryOf(productionCommunityId), 'community', 'the production pin never grants Official trust')
   assert.throws(() => createTrustStore({ official: [official.publicKey], community: [official.publicKey] }), /COMMUNITY_KEY_OVERLAPS_OFFICIAL/)
   const store = createTrustStore({ official: [official.publicKey], community: [community.publicKey], managed: [official.publicKey, managed.publicKey] })
   assert.equal(store.categoryOf(keyIdOf(official.publicKey)), 'official', 'a managed copy of the official key stays official-only')
