@@ -3,6 +3,7 @@
 import { classifyQuery, draftActions, resolveIntents, PEOPLE_SOURCES } from "./intents.js";
 import { mentionSuggestions, parseModuleMention, resolveSlash } from "./commands.js";
 import { tokenize } from "./textMatch.js";
+import { moduleContributions } from "./moduleContributions.js";
 
 function moduleOf(modules, key) {
   return modules.find((m) => m.key === key) ?? null;
@@ -82,13 +83,14 @@ const MIRAI_ITEM = {
 // command phrase ("mis mensajes"): no provider fan-out for it.
 export function buildUniversal({ mode, text, modules = [], miraiAvailable = false, scopeKey = null }) {
   const moduleKeys = new Set(modules.map((m) => m.key));
+  const extra = moduleContributions(modules);
   const value = String(text ?? "").trim();
   const search = { text: value, moduleKey: scopeKey, sources: null, skip: false };
   const top = [];
   const bottom = [];
 
   if (mode === "modules") {
-    const items = resolveSlash(value, moduleKeys).map((hit) =>
+    const items = resolveSlash(value, moduleKeys, { extra }).map((hit) =>
       intentItem({
         intent: hit.intent,
         text: hit.text,
@@ -115,7 +117,7 @@ export function buildUniversal({ mode, text, modules = [], miraiAvailable = fals
 
   if (mode || !value) return { top, bottom, search };
 
-  const intents = resolveIntents(value, moduleKeys);
+  const intents = resolveIntents(value, moduleKeys, { extra: extra.intents });
   const best = intents[0];
   if (intents.length) {
     top.push({

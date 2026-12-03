@@ -46,3 +46,9 @@ test('the registry includes chat messages, courses, vehicles and automations wit
   assert.equal(by.fleet_vehicles.permission, 'fleet.vehicles.read')
   assert.equal(by.automations.permission, 'automations.read')
 })
+
+test("credential-like fields are never searchable, even when marked", async () => {
+  const { searchableColumns } = await import("../search/custom-module-providers.js");
+  const schema = { fields: [{ name: "serial", type: "text", searchable: true }, { name: "api_token", type: "text", searchable: true }, { name: "password", type: "text", searchable: true }] };
+  assert.deepEqual(searchableColumns(schema), ["serial"]);
+});

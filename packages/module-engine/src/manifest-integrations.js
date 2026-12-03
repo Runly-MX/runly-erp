@@ -101,6 +101,15 @@ function validateHomeWidgets(manifest, errors) {
     for (const name of ['titleField', 'detailField', 'sortField']) if (widget[name] !== undefined && !COLUMN_RE.test(String(widget[name]))) errors.push(`${base}.${name} must be a column name`)
     if (widget.kind === 'list' && !widget.titleField) errors.push(`${base}.titleField is required for a list`)
     if (widget.sortDir !== undefined && !['asc', 'desc'].includes(widget.sortDir)) errors.push(`${base}.sortDir must be asc or desc`)
+    if (widget.pulse !== undefined) {
+      const pulse = widget.pulse
+      if (widget.kind !== 'count') errors.push(`${base}.pulse is only for count widgets`)
+      else if (!isPlainObject(pulse) || Object.keys(pulse).some((k) => !['reason', 'priority'].includes(k))) errors.push(`${base}.pulse only accepts reason and priority`)
+      else {
+        if (pulse.reason !== undefined && (typeof pulse.reason !== 'string' || !pulse.reason.trim() || pulse.reason.length > 60)) errors.push(`${base}.pulse.reason must be text (max 60 chars)`)
+        if (pulse.priority !== undefined && !['normal', 'high'].includes(pulse.priority)) errors.push(`${base}.pulse.priority must be normal or high`)
+      }
+    }
     if (widget.limit !== undefined && !(Number.isInteger(widget.limit) && widget.limit >= 1 && widget.limit <= 10)) errors.push(`${base}.limit must be 1-10`)
     if (widget.where !== undefined) {
       if (!Array.isArray(widget.where) || widget.where.length > 5) { errors.push(`${base}.where must be a list of at most 5 conditions`); return }

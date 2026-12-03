@@ -68,12 +68,12 @@ function scoreIntent(intent, tokens) {
 
 // "mis mensajes" -> [{ intent: messages, score: 1, exact: true, rest: "" }]. Only
 // intents of modules in `moduleKeys` (installed + authorized) are returned.
-export function resolveIntents(text, moduleKeys, { limit = 3 } = {}) {
+export function resolveIntents(text, moduleKeys, { limit = 3, extra = [] } = {}) {
   const tokens = meaningfulTokens(text);
   if (tokens.length === 0 || tokens.length > 8) return [];
   const allowed = moduleKeys instanceof Set ? moduleKeys : new Set(moduleKeys ?? []);
   const out = [];
-  for (const intent of INTENTS) {
+  for (const intent of [...INTENTS, ...extra]) {
     if (!allowed.has(intent.moduleKey)) continue;
     const res = scoreIntent(intent, tokens);
     if (!res || res.score < MIN_SCORE) continue;

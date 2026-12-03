@@ -48,3 +48,16 @@ test('home widget diagnostics', () => {
   many.homeWidgets = Array.from({ length: 6 }, (_, i) => ({ key: `w${i}x`, label: 'W', entity: 'orden', kind: 'count' }))
   assert.ok(codes(many).includes('HOME_WIDGETS_TOO_MANY'))
 })
+
+test('homeSearch and widget pulse flow from the definition into the manifest and are validated', () => {
+  const def = structuredClone(BASE)
+  def.homeWidgets[0].pulse = { priority: 'high', reason: 'Esperan revisión' }
+  def.homeSearch = { intents: [{ id: 'abiertas', title: 'Órdenes abiertas', terms: ['orden'], verbs: ['ver'], action: { type: 'scope' } }], commands: [{ name: 'ordenes', category: 'Ir a', intentId: 'abiertas' }] }
+  assert.deepEqual(codes(structuredClone(def)), [])
+  assert.equal(manifestHomeWidgets(def)[0].pulse.priority, 'high')
+  const manifest = compileModule(structuredClone(def)).files.find((file) => file.path === 'module.manifest.js').content
+  assert.match(manifest, /homeSearch: \{/)
+  const hostile = structuredClone(def)
+  hostile.homeSearch.commands[0].name = 'mirai'
+  assert.ok(codes(hostile).includes('HOME_SEARCH_INVALID'))
+})

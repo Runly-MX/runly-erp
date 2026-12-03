@@ -6,6 +6,7 @@ import { validateAiManifest } from './ai-manifest.js'
 import { validatePublicResources } from './public-resources-manifest.js'
 import { validateConnections } from './manifest-connections.js'
 import { validateIntegrations } from './manifest-integrations.js'
+import { validateHomeSearch } from './manifest-home-search.js'
 
 const VALID_KINDS = new Set(Object.values(MODULE_KINDS))
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
@@ -227,6 +228,7 @@ export function validateManifest(manifest, options = {}) {
   validatePublicResources(manifest, errors)
   validateConnections(manifest, errors)
   validateIntegrations(manifest, errors)
+  validateHomeSearch(manifest, errors)
 
   if (manifest.navigation !== undefined) {
     if (!Array.isArray(manifest.navigation)) {

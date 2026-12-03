@@ -46,3 +46,15 @@ test("dismissed cards return when their content changes", () => {
   const more = buildPulseCards({ now: NOW, summary: { unreadByCategory: { messages: 4 } } });
   assert.equal(withoutDismissed(more, dismissed).length, 1);
 });
+
+test("module-declared count cards need a positive count and rank below platform rules", async () => {
+  const { modulePulseCards, buildPulseCards } = await import("../pulse.js");
+  const module = { key: "custom.recepcion", name: "Recepción", color: "#2563eb", launchPath: "/app/m/custom.recepcion/pendientes" };
+  const widget = { key: "pend", label: "Recepciones pendientes", kind: "count", pulse: { priority: "high", reason: "Esperan revisión" } };
+  assert.deepEqual(modulePulseCards([{ module, widget, total: 0 }]), []);
+  const [card] = modulePulseCards([{ module, widget, total: 4 }]);
+  assert.equal(card.title, "4 · Recepciones pendientes");
+  assert.equal(card.target, module.launchPath);
+  const all = buildPulseCards({ approvals: [{ id: "a" }], moduleCards: [card] });
+  assert.deepEqual(all.map((c) => c.id), ["approvals", card.id]);
+});

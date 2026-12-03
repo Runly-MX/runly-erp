@@ -8,12 +8,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { AlarmClock, CalendarClock, ChevronLeft, ChevronRight, ListChecks, MessageSquareDot, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
 import { runly } from "../../lib/runly";
 import { NOTIFICATION_SUMMARY_KEY } from "../../lib/notificationSync";
-import { buildPulseCards, withoutDismissed } from "../../lib/pulse";
+import { buildPulseCards, modulePulseCards, MODULE_PULSE_MAX, withoutDismissed } from "../../lib/pulse";
+import { getModuleLaunchPath } from "../../lib/runtimeModules";
 import { glassTileStyle } from "../../lib/paletteAccent";
 import { SPRING_SNAP } from "../../lib/motion";
 import { useShellLayoutStore } from "../../stores/shellLayout";
@@ -42,11 +43,46 @@ function useIdleReady() {
   return ready;
 }
 
-function usePulseCards(moduleKeys) {
+// Count widgets that modules opted into Pulse (manifest homeWidgets[].pulse): same endpoint and
+// cache key as the Mi espacio widget, so the API keeps the permission check; capped and deferred.
+function useModulePulseSources(modules, ready) {
+  const { session } = useAuth();
+  const token = session?.access_token;
+  const declared = useMemo(
+    () => modules
+      .flatMap((module) => (Array.isArray(module.manifest?.homeWidgets) ? module.manifest.homeWidgets : [])
+        .filter((widget) => widget?.kind === "count" && widget.pulse && typeof widget.key === "string")
+        .map((widget) => ({ module, widget })))
+      .sort((a, b) => `${a.module.key}${a.widget.key}`.localeCompare(`${b.module.key}${b.widget.key}`))
+      .slice(0, MODULE_PULSE_MAX),
+    [modules],
+  );
+  const results = useQueries({
+    queries: declared.map(({ module, widget }) => ({
+      queryKey: ["home-widget", "module-widget", module.key, widget.key, token],
+      queryFn: () => runly.modules.homeWidgetData(module.key, widget.key, token),
+      enabled: Boolean(token) && ready,
+      staleTime: 60_000,
+      retry: false,
+    })),
+  });
+  return useMemo(
+    () => modulePulseCards(declared.map(({ module, widget }, i) => ({
+      module: { key: module.key, name: module.name, color: module.color, launchPath: getModuleLaunchPath(module) },
+      widget,
+      total: unwrap(results[i]?.data)?.total ?? 0,
+    }))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [declared, results.map((r) => r.data).join("|")],
+  );
+}
+
+function usePulseCards(moduleKeys, modules) {
   const { session } = useAuth();
   const token = session?.access_token;
   const ready = useIdleReady();
   const has = (k) => moduleKeys.has(k);
+  const moduleCards = useModulePulseSources(modules, ready);
 
   // Same key and fetcher as the top bar's NotificationBell: served from its cache.
   const { data: summary } = useQuery({
@@ -77,9 +113,10 @@ function usePulseCards(moduleKeys) {
       events: unwrap(agenda.data) ?? null,
       tasks: unwrap(tasks.data) ?? null,
       approvals: Array.isArray(approvals) ? approvals : null,
+      moduleCards,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [summary, agenda.data, tasks.data, approvals, moduleKeys],
+    [summary, agenda.data, tasks.data, approvals, moduleKeys, moduleCards],
   );
 }
 
@@ -88,7 +125,7 @@ export function HomePulse({ modules }) {
   // On a phone the chat bubble floats over this card; keep the dismiss control on the other side.
   const bubbleEdge = useShellLayoutStore((s) => s.floatingEdge);
   const moduleKeys = useMemo(() => new Set(modules.map((m) => m.key)), [modules]);
-  const all = usePulseCards(moduleKeys);
+  const all = usePulseCards(moduleKeys, modules);
   const [dismissed, setDismissed] = useState(readDismissed);
   const cards = useMemo(() => withoutDismissed(all, dismissed), [all, dismissed]);
   const [index, setIndex] = useState(0);

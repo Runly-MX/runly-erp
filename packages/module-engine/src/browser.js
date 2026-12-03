@@ -15,6 +15,10 @@ export { defineRunlyModule,
          validateModulePwaIdentity }     from './define-module.js'
 export { defineModel,
          validateModel }                 from './define-model.js'
+export { validateHomeSearch,
+         sanitizeHomeSearch,
+         HOME_SEARCH_LIMITS,
+         RESERVED_COMMAND_NAMES }        from './manifest-home-search.js'
 export { FIELD_TYPES }                   from './constants.js'
 export { defineView,
          validateView }                  from './define-view.js'

@@ -9,11 +9,13 @@ import { defineProvider, tokenSearch, safeTitle, joinParts } from "./helpers.js"
 const IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const TEXT_TYPES = new Set(["text", "textarea", "email", "phone", "url"]);
 const MAX_COLUMNS = 4;
+// Credentials are never searchable, even when a module marks them so (H6 contract).
+const SECRET_FIELD = /pass(word|wd)?|secret|token|api_?key|pin$|cvv|clabe|iban|card_?n/i;
 const CACHE_MS = 60_000;
 
 // Columns of a model that global search looks at (pure; exported for tests).
 export function searchableColumns(schema) {
-  const fields = (Array.isArray(schema?.fields) ? schema.fields : []).filter((field) => IDENT.test(field?.name ?? "") && TEXT_TYPES.has(field.type));
+  const fields = (Array.isArray(schema?.fields) ? schema.fields : []).filter((field) => IDENT.test(field?.name ?? "") && TEXT_TYPES.has(field.type) && !SECRET_FIELD.test(field.name));
   const marked = fields.filter((field) => field.searchable === true);
   return (marked.length ? marked : fields.slice(0, 2)).slice(0, MAX_COLUMNS).map((field) => field.name);
 }

@@ -24,8 +24,30 @@ function timeLabel(iso) {
 //   event later today (within 12 h) . 70
 //   unread messages ................. 60 + count (max +10)
 //   tasks due tomorrow .............. 55
-export function buildPulseCards({ now = Date.now(), summary = null, events = null, tasks = null, approvals = null } = {}) {
-  const cards = [];
+// Cards a module declares through homeWidgets[].pulse (count widgets). `sources` come from
+// the same permission-checked widget endpoint Mi espacio uses: [{ module, widget, total }].
+// Only a positive count shows; at most MODULE_PULSE_MAX sources are ever read, and module
+// cards rank below the platform rules above (high 65, normal 50).
+export const MODULE_PULSE_MAX = 3;
+export function modulePulseCards(sources = []) {
+  return sources
+    .filter((s) => s?.module?.key && s.widget?.key && Number(s.total) > 0)
+    .map(({ module, widget, total }) => ({
+      id: `module:${module.key}:${widget.key}`,
+      signature: String(total),
+      priority: widget.pulse?.priority === "high" ? 65 : 50,
+      reason: widget.pulse?.reason ?? `Pendiente en ${module.name}`,
+      icon: "ListChecks",
+      accent: module.color,
+      moduleKey: module.key,
+      title: `${total} · ${widget.label}`,
+      detail: module.name,
+      target: module.launchPath,
+    }));
+}
+
+export function buildPulseCards({ now = Date.now(), summary = null, events = null, tasks = null, approvals = null, moduleCards = [] } = {}) {
+  const cards = [...moduleCards];
   const today = startOfDay(now);
 
   if (Array.isArray(events)) {

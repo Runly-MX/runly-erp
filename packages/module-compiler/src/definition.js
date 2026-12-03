@@ -11,6 +11,7 @@ import { validateDefinitionConnections } from './connections.js'
 import { automationConsumes, normalizeAutomations, validateDefinitionAutomations } from './automations.js'
 import { validateDefinitionDocumentKinds } from './document-kinds.js'
 import { validateDefinitionHomeWidgets } from './home-widgets.js'
+import { validateHomeSearch } from '@runly/module-engine/browser'
 import { externalRelationDependencies, externalTarget } from './external-relations.js'
 import { validateEntityActions } from './actions.js'
 import { validateCustomEvents } from './custom-events.js'
@@ -158,6 +159,11 @@ export function validateModuleDefinition(input) {
   validateDefinitionAutomations(definition, errors)
   validateDefinitionDocumentKinds(definition, permissionKeys, errors)
   validateDefinitionHomeWidgets(definition, permissionKeys, errors)
+  if (definition.homeSearch !== undefined) {
+    const problems = []
+    validateHomeSearch(definition, problems)
+    for (const message of problems) errors.push({ path: 'homeSearch', code: 'HOME_SEARCH_INVALID', message, severity: 'error' })
+  }
   for (const [permissionIndex, permission] of (definition.permissions ?? []).entries()) {
     const slug = definition.key?.split('.').pop()
     if (!permission.key?.startsWith(`${slug}.`)) errors.push(diagnostic(`permissions[${permissionIndex}].key`, 'PERMISSION_NAMESPACE_ESCAPE', 'Permission must stay inside the module slug namespace.'))
@@ -261,6 +267,7 @@ export function normalizeModuleDefinition(input) {
   if (input.connections?.length) definition.connections = input.connections
   if (input.documentKinds?.length) definition.documentKinds = input.documentKinds
   if (input.homeWidgets?.length) definition.homeWidgets = input.homeWidgets
+  if (input.homeSearch) definition.homeSearch = input.homeSearch
   if (input.automations?.length) definition.automations = normalizeAutomations(input.automations)
   definition.navigation = input.navigation ?? definition.entities.map((entity) => ({
     label: entity.pluralLabel,

@@ -84,6 +84,7 @@ export function manifestHomeWidgets(config) {
       model: widget.entity,
       permission: widget.permission ?? permKey(slug, widget.entity, 'read'),
       ...(conditions.length ? { where: conditions } : {}),
+      ...(widget.kind === 'count' && widget.pulse ? { pulse: widget.pulse } : {}),
       ...(widget.kind === 'list' ? {
         titleField: widget.titleField,
         ...(widget.detailField ? { detailField: widget.detailField } : {}),

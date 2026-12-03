@@ -195,6 +195,48 @@ Un módulo del Builder puede mostrar en **Inicio** un contador o una lista corta
 
 El contrato completo (argumentos, tipos, límites y campos de respuesta) se publica en `@runly/module-engine/contracts` como `SERVICE_CONTRACTS`; el Developer Hub simula los servicios con ese mismo contrato.
 
+### Aparecer en «Lo importante ahora» (Pulse)
+
+Un widget `count` puede pedir una tarjeta en Pulse, la pila de tarjetas de Inicio:
+
+```json
+{ "key": "abiertas", "label": "Órdenes abiertas", "entity": "orden", "kind": "count",
+  "pulse": { "priority": "high", "reason": "Esperan tu revisión" } }
+```
+
+- Solo `count` admite `pulse`. Solo acepta `reason` (texto de hasta 60 caracteres; por omisión «Pendiente en <módulo>») y `priority` (`normal` o `high`).
+- La tarjeta sale únicamente cuando el total es mayor que cero. Usa el mismo endpoint, la misma comprobación de permisos y la misma caché que el widget de Mi espacio; no hay sondeo propio y la consulta espera a que Inicio esté en pantalla.
+- Se leen como máximo 3 contadores de módulos en total (ordenados por clave), y una tarjeta de módulo siempre queda por debajo de las reglas de la plataforma (aprobaciones, tareas vencidas, eventos próximos). Pulse no muestra más de 5 tarjetas.
+- Al tocarla se abre tu módulo. La persona puede descartarla; vuelve si cambia el total.
+- No hay tarjetas de lista, progreso ni recordatorio todavía: es una evolución posterior que requerirá un contrato nuevo.
+
+## Participar en la búsqueda de Inicio y Ctrl+K (`homeSearch`)
+
+Un módulo puede declarar frases, comandos `/` y búsquedas acotadas sin escribir código. Es un bloque cerrado: no existen rutas libres, código, SQL ni HTTP.
+
+```json
+"homeSearch": {
+  "intents": [
+    { "id": "pendientes", "title": "Recepciones pendientes", "subtitle": "Equipos por recibir",
+      "icon": "PackageCheck", "terms": ["recepcion", "equipos"], "verbs": ["ver", "abrir"],
+      "action": { "type": "open", "path": "/pendientes" } },
+    { "id": "serie", "title": "Buscar número de serie", "terms": ["serie"], "verbs": ["buscar"],
+      "action": { "type": "scope" } }
+  ],
+  "commands": [
+    { "name": "recepcion", "aliases": ["recibir"], "category": "Ir a", "intentId": "pendientes", "hint": "/recepcion" }
+  ]
+}
+```
+
+- `intents` (hasta 8): `id` (minúsculas, dígitos, `-` o `_`), `title` y `subtitle` (hasta 60 caracteres), `icon` (nombre de icono Lucide), `create` (una frase con verbo de creación), `terms` (1 a 8 palabras cortas, obligatorio) y `verbs` (hasta 8). `action.type` es `open` (abre el módulo o una ruta propia con `path`) o `scope` (limita la búsqueda a tu módulo; lo que escribe la persona después de la frase es la consulta).
+- `action.path` debe ser una de las rutas de la navegación de tu módulo. Si no lo es, el intent se descarta en ejecución. No se admiten URL ni `..`.
+- `commands` (hasta 6): `name` y `aliases` (hasta 4) de 2 a 16 letras minúsculas o dígitos, `category` (`Crear` o `Ir a`), `intentId` (un intent de este mismo módulo) y `hint`.
+- Nombres reservados: los comandos de la plataforma (`nota`, `tarea`, `reunion`, `activo`, `chat`, `archivo`, `calendario`), MirAI (`mirai`, `mira`, `ia`, `ai`, `asistente`) y áreas del sistema (`ayuda`, `ajustes`, `admin`, `usuarios`, `permisos`...). Un manifiesto que los use no se instala. Si dos módulos declaran el mismo nombre, gana el de clave menor y el otro lo pierde en silencio.
+- Solo aparecen mientras el módulo esté instalado, activo y autorizado para la persona; al desinstalarlo o desactivarlo desaparecen sin recompilar la aplicación. Nada de esto usa inteligencia artificial.
+- Los registros de tu módulo se siguen buscando por la búsqueda global con el permiso `<modelo>.read`; los campos cuyo nombre sugiere credenciales (`password`, `token`, `secret`, `api_key`...) nunca se buscan, aunque estén marcados como buscables.
+- Developer Hub y el MCP leen este contrato desde `docs/developers`; no requieren cambios de esquema salvo permitir `homeSearch` en la definición del Constructor, que el compilador ya acepta.
+
 ## Dejar que cada persona elija tus notificaciones
 
 Declara en el manifiesto los eventos que tu módulo publica como notificación; aparecen agrupados bajo el nombre de tu módulo en **Notificaciones > Configuración > Eventos**, donde cada persona activa o silencia plataforma, correo y push por evento:

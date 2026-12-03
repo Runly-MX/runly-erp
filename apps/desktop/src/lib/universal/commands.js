@@ -24,15 +24,16 @@ const INTENT_BY_ID = new Map(INTENTS.map((i) => [i.id, i]));
 // "nota comprar tóner" -> [{ command: nota, intent, text: "comprar tóner", exact: true }]
 // "re" -> every command whose name/alias starts with "re". Only commands whose
 // intent module is in `moduleKeys`.
-export function resolveSlash(text, moduleKeys) {
+export function resolveSlash(text, moduleKeys, { extra = { intents: [], commands: [] } } = {}) {
   const allowed = moduleKeys instanceof Set ? moduleKeys : new Set(moduleKeys ?? []);
   const raw = String(text ?? "").trimStart();
   const [head = "", ...restWords] = raw.split(/\s+/);
   const word = normalizeText(head);
   const rest = restWords.join(" ").trim();
   const out = [];
-  for (const command of SLASH_COMMANDS) {
-    const intent = INTENT_BY_ID.get(command.intentId);
+  const extraById = new Map(extra.intents.map((i) => [i.id, i]));
+  for (const command of [...SLASH_COMMANDS, ...extra.commands]) {
+    const intent = INTENT_BY_ID.get(command.intentId) ?? extraById.get(command.intentId);
     if (!intent || !allowed.has(intent.moduleKey)) continue;
     let quality = word ? 0 : 0.5;
     for (const name of [command.name, ...command.aliases]) {
