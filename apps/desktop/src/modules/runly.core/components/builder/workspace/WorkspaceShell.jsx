@@ -5,7 +5,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Button, Sheet, SheetContent, SheetHeader, SheetTitle, cn } from "@runly/ui";
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
-import { BUILDER_ICON } from "../../../lib/builderWorkspaceNav";
+import { BUILDER_ICON, sectionById } from "../../../lib/builderWorkspaceNav";
 import { WorkspaceNav } from "./WorkspaceNav";
 import { NAV_MAX, NAV_MIN, useMediaQuery, useWorkspaceLayout } from "./useWorkspaceLayout";
 import { useBuilderAccent } from "./BuilderScope";
@@ -75,7 +75,7 @@ export function WorkspaceShell({ topBar, section, onSelectSection, counts, issue
         )}
 
         <main id="builder-workspace-main" tabIndex={-1} className={cn("min-w-0 flex-1 focus:outline-none", fullBleed ? "flex flex-col overflow-hidden" : "overflow-y-auto overscroll-contain")}>
-          {fullBleed ? children : <div className="mx-auto w-full max-w-6xl p-4 pb-[calc(6rem+var(--sab))] md:p-6 md:pb-[calc(1.5rem+var(--sab))]">{children}</div>}
+          {fullBleed ? <><h1 className="sr-only">{sectionById(section)?.label}</h1>{children}</> : <div className="mx-auto w-full max-w-6xl p-4 pb-[calc(6rem+var(--sab))] md:p-6 md:pb-[calc(1.5rem+var(--sab))]">{children}</div>}
         </main>
 
         {inspector && isDesktop && (

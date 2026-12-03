@@ -93,8 +93,8 @@ export function LifecycleTab({ project, token, readOnly, flush, draftVersion, on
       : { value: `${errorCount} bloqueador(es)`, detail: "Resuélvelos para publicar", icon: XCircle, tone: "text-red-600" };
   const impact = useQuery({ queryKey: ["builder-impact", id, project.draftVersion, Boolean(project.publishedDefinition)], enabled: Boolean(token) && Boolean(project.publishedDefinition) && pane === "overview", queryFn: async () => { await flush(); return runly.builder.diff(id, { from: "published", to: "draft" }, token); } });
   const pending = impact.data?.data;
-  // The registry is the authority on what is installed; refetched on every visit so an uninstall elsewhere never shows stale.
-  const installQuery = useQuery({ queryKey: ["builder-installation", id, token], enabled: Boolean(token), refetchOnMount: "always", staleTime: 0, queryFn: () => runly.builder.getProject(id, token) });
+  // The registry is the authority on what is installed. Same query as the editor, so a publish (which invalidates it) refreshes the card; refetched on every visit so an uninstall elsewhere never shows stale.
+  const installQuery = useQuery({ queryKey: ["module-builder-project", id, token], enabled: Boolean(token), refetchOnMount: "always", queryFn: () => runly.builder.getProject(id, token) });
   const installation = installQuery.data?.data?.installation;
   const installCard = !installation ? { value: "Consultando…", detail: "Leyendo el registro de módulos" }
     : installation.state === "installed" ? { value: `Versión ${installation.version}`, detail: installation.hasBundle ? "Instalada en esta empresa · con código activo" : "Instalada en esta empresa" }
