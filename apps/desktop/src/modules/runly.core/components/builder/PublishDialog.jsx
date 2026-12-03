@@ -200,6 +200,16 @@ export function PublishDialog({ open, onOpenChange, projectId, token, moduleKey,
           </Alert>
         )}
 
+        {impact && !result && (impact.serviceGrants?.willAuthorize?.length > 0 || impact.serviceGrants?.pending?.length > 0) && (
+          <Alert variant="warning" data-testid="publish-service-grants">
+            <AlertTitle>{impact.serviceGrants.canGrant ? "Al publicar se autorizarán estos servicios" : "Servicios que un administrador debe autorizar"}</AlertTitle>
+            <AlertDescription>
+              {(impact.serviceGrants.canGrant ? impact.serviceGrants.willAuthorize : impact.serviceGrants.pending).map((service) => service.label).join(", ")}.{" "}
+              {impact.serviceGrants.canGrant ? "Publicar es tu consentimiento: el módulo podrá usarlos en sus automatizaciones." : "Tu usuario no puede concederlos; las automatizaciones que los usan no funcionarán hasta que se autoricen en Módulos."}
+            </AlertDescription>
+          </Alert>
+        )}
+
         {result && !blocked && (
           <Alert>
             <Rocket className="h-4 w-4" />

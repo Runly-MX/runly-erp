@@ -311,13 +311,18 @@ export function createModuleBuilderService({ prisma, bundlerSvc = null, routeLoa
     return { buffer, filename: `${project.moduleKey}-${compiled.definition.version}.zip`, packageHash: compiled.packageHash }
   }
 
-  async function getPublishImpact({ companyId, projectId }) {
+  async function getPublishImpact({ companyId, projectId, canGrant = false }) {
     const project = await requireProject({ companyId, projectId })
     const compiled = compileDefinition(project.definition)
     const existingModule = await prisma.runlyModule.findUnique({ where: { key: project.moduleKey } })
+    // Services the automations call that are not authorized yet: publishing authorizes them only for publishers who manage modules.
+    const services = automationServiceKeys(compiled.definition)
+    const granted = new Set((await moduleServices.listGrants(project.moduleKey)).map((grant) => grant.serviceKey))
+    const newServices = moduleServices.describe(services.filter((key) => !granted.has(key)))
     return {
       moduleKey: project.moduleKey,
       action: existingModule ? 'UPDATE' : 'PUBLISH',
+      serviceGrants: { canGrant: Boolean(canGrant), willAuthorize: canGrant ? newServices : [], pending: canGrant ? [] : newServices },
       currentVersion: existingModule?.version ?? null,
       nextVersion: compiled.definition.version,
       entityCount: compiled.definition.entities.length,
