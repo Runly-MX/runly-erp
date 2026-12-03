@@ -11,6 +11,7 @@ import { getApiUrl } from "../../../../lib/runtimeConfig.js";
 import { createModuleComponentRegistry } from "../../../../lib/module-component-registry-core.js";
 import { useActiveCompany } from "../../../../company/ActiveCompanyProvider";
 import { ensureModuleStylesheet } from "../../../../shell/ModuleBundleLoader.jsx";
+import { CustomViewHost } from "../../../../shell/CustomViewHost.jsx";
 
 const API_BASE_URL = getApiUrl();
 
@@ -25,7 +26,7 @@ function PreviewCrash(error) {
   );
 }
 
-export function CustomViewPreview({ moduleKey, previewId, views, token }) {
+export function CustomViewPreview({ moduleKey, previewId, views, blueprints, token }) {
   const { activeCompanyId } = useActiveCompany();
   const [state, setState] = useState({ status: "loading", registry: null, error: null });
   const [active, setActive] = useState(views[0]?.key ?? null);
@@ -74,11 +75,13 @@ export function CustomViewPreview({ moduleKey, previewId, views, token }) {
       <div className="max-h-[60vh] overflow-auto rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))]" data-runly-module={moduleKey}>
         {View ? (
           <CustomViewBoundary key={view.key} fallback={PreviewCrash}>
-            <View
+            <CustomViewHost
+              component={View}
               token={token}
               companyId={activeCompanyId}
               apiBaseUrl={API_BASE_URL}
               moduleKey={moduleKey}
+              blueprints={blueprints}
               navigate={() => toast.info("La navegación está desactivada en la vista previa.")}
             />
           </CustomViewBoundary>
