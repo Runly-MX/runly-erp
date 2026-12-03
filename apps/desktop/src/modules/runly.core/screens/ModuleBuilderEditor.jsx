@@ -36,6 +36,7 @@ const EntitiesTab = named(() => import("../components/builder/EntitiesTab"), "En
 const ViewsTab = named(() => import("../components/builder/ViewsTab"), "ViewsTab");
 const PagesTab = named(() => import("../components/builder/pages/PagesTab"), "PagesTab");
 const LifecycleTab = named(() => import("../components/builder/lifecycle/LifecycleTab"), "LifecycleTab");
+const RELEASE_PANES = [{ value: "overview" }, { value: "revisions" }, { value: "plan" }, { value: "history" }, { value: "code" }];
 const NavigationTab = named(() => import("../components/builder/NavigationTab"), "NavigationTab");
 const PermissionsTab = named(() => import("../components/builder/PermissionsTab"), "PermissionsTab");
 const PublicLinksTab = named(() => import("../components/builder/PublicLinksTab"), "PublicLinksTab");
@@ -374,6 +375,9 @@ export default function ModuleBuilderEditor() {
       case "versions":
         return (
           <LifecycleTab project={project} token={token} readOnly={readOnly} flush={flushPendingSave} draftVersion={() => draftVersionRef.current}
+            definition={definition} diagnostics={diagnostics} pane={RELEASE_PANES.some((entry) => entry.value === item) ? item : "overview"}
+            onPane={(next) => navigate({ search: workspaceSearch(location.search, "versions", next === "overview" ? null : next) }, { replace: true })}
+            onPublish={afterFlush(() => setPublishOpen(true))} onValidate={afterFlush(() => validateMutation.mutate())}
             onRestored={(res) => { draftVersionRef.current = res.draftVersion; lastSavedRef.current = res.definition; setDefinition(res.definition); }} />
         );
       default:
