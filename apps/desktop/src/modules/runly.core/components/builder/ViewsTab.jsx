@@ -394,7 +394,7 @@ export function ViewsTab({ definition, onChange, capabilities, readOnly, project
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row" data-testid="views-designer">
-      <aside className="shrink-0 overflow-y-auto border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 md:w-64 md:border-b-0 md:border-r md:pr-3 max-md:max-h-56">{list}</aside>
+      <aside className="shrink-0 overflow-y-auto border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 md:w-64 md:border-b-0 md:border-r md:pr-3 max-md:max-h-40">{list}</aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {view && (
           <div className="flex gap-1 border-b border-[hsl(var(--border))] px-3 py-2 xl:hidden" role="group" aria-label="Panel de la vista">

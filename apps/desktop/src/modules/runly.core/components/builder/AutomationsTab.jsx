@@ -105,7 +105,7 @@ export function AutomationsTab({ definition, onChange, readOnly, published = fal
   return (
     <CapabilityRegistryContext.Provider value={registry}>
       <div className="flex min-h-0 flex-1 flex-col md:flex-row" data-testid="automations-designer">
-        <aside className="shrink-0 overflow-y-auto border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 md:w-72 md:border-b-0 md:border-r max-md:max-h-56">{list}</aside>
+        <aside className="shrink-0 overflow-y-auto border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3 md:w-72 md:border-b-0 md:border-r max-md:max-h-40">{list}</aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!current ? (
             <div className="p-6"><EmptyState icon={Workflow} title="Sin automatizaciones" description="Crea una para que este módulo agende, notifique o registre información en otros módulos al guardar un registro, usar un botón o cuando pase algo en la empresa."
