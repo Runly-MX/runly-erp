@@ -98,7 +98,7 @@ function AppsView({ modules, loading, launcher }) {
 // and melts into a soft edge (.fluid-edge), with two floating capsules on top
 // (composer, view switcher). Only the capsules take touches. Being sticky and last
 // in the flow, it also leaves the end-of-scroll room the content needs.
-function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing }) {
+function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan }) {
   const ref = useRef(null);
   const { setBottomReserve, setFloatingSuspended, setMiraiInScreen } = useShellLayoutStore.getState();
   const { data: mirai } = useMiraiStatus();
@@ -134,7 +134,7 @@ function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing 
       <div aria-hidden className="fluid-edge" />
       {/* During a MirAI conversation the thread has its own composer; the dock keeps only the views. */}
       {view === "inicio" && !conversing && (
-        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} className="pointer-events-auto relative w-full max-w-[34rem]" />
+        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
       )}
       <HomeViewTabs view={view} onChange={onChangeView} bar className="pointer-events-auto mb-1.5" />
     </div>
@@ -156,13 +156,27 @@ export function WorkspaceHome() {
   const [mirai, setMirai] = useState(null);
   // A conversation belongs to one company: switching company closes it so nothing of the previous one stays on screen.
   const { activeCompanyId } = useActiveCompany();
+  // Home 2.1 workspace: { kind: 'query', plan, text, steps, action, format, needsDimension }. Structured
+  // state only (no conversation); it belongs to one company like the MirAI conversation.
+  const [work, setWork] = useState(null);
   const miraiCompany = useRef(activeCompanyId);
   useEffect(() => {
     if (miraiCompany.current !== activeCompanyId) {
       miraiCompany.current = activeCompanyId;
       setMirai(null);
+      setWork(null);
     }
   }, [activeCompanyId]);
+  const { data: miraiStatus } = useMiraiStatus();
+  const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
+  // A continuation ("solo Cisco") changes the plan on screen; any other query starts clean (no inherited filters).
+  function runQuery(q, text) {
+    setMirai(null);
+    setSearchMode(false);
+    setWork((prev) => (q.continuation && prev?.kind === "query"
+      ? { ...prev, plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, steps: [...(prev.steps ?? []), text].slice(-6) }
+      : { kind: "query", plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, text, steps: [text] }));
+  }
   const miraiThreads = useMiraiThreads({ enabled: false });
   async function startMirai(text) {
     try {
@@ -228,6 +242,11 @@ export function WorkspaceHome() {
                   mirai={mirai}
                   onMiraiClose={() => setMirai(null)}
                   onMiraiSent={() => setMirai((m) => (m ? { ...m, text: null } : m))}
+                  work={mirai ? null : work}
+                  onQuery={runQuery}
+                  onWorkChange={setWork}
+                  onWorkClose={() => setWork(null)}
+                  miraiAvailable={miraiAvailable}
                 />
               )}
               {view === "space" && <SpaceView modulesByKey={modulesByKey} />}
@@ -235,7 +254,7 @@ export function WorkspaceHome() {
             </motion.div>
           </AnimatePresence>
         </div>
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} />}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} queryPlan={work?.kind === "query" ? work.plan : null} />}
       </div>
     </MotionConfig>
   );
