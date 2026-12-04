@@ -1,0 +1,99 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://runly.example/security/ocr-expat-c878885",
+  "author": "security@runly.example",
+  "timestamp": "2026-12-04T04:30:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2026-117610"
+      },
+      "products": [
+        {
+          "@id": "pkg:docker/raulbellosom/runlyerp@sha256:354af8624067c462719103caaf34a5ea0c1c0901bcbe512872b72e488fa61880",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1?os_distro=trixie&os_name=debian&os_version=13"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "inline_mitigations_already_exist",
+      "impact_statement": "Shipped Expat is upstream c878885fe8fbee8b63ab2d7068be70c83cd7f1b4 (archive SHA256 b842107833af970c7bf2a8b77648a69edc00610af83b9d27c25028009a178b4c), including the upstream fixes and regression tests for this CVE. Upstream ctest passed; Python and fontconfig dynamically load the same library, SHA256 2b940970b3dc31b29501fb8a895d822281dada2ea28c9a767272f898c287785e. Packaged XML runtime and worker tests passed. Debian advisory metadata still marks every source version >0; original unfiltered SARIF is retained. This statement is limited to this exact image and patched package."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-118370"
+      },
+      "products": [
+        {
+          "@id": "pkg:docker/raulbellosom/runlyerp@sha256:354af8624067c462719103caaf34a5ea0c1c0901bcbe512872b72e488fa61880",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1?os_distro=trixie&os_name=debian&os_version=13"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "inline_mitigations_already_exist",
+      "impact_statement": "Shipped Expat is upstream c878885fe8fbee8b63ab2d7068be70c83cd7f1b4 (archive SHA256 b842107833af970c7bf2a8b77648a69edc00610af83b9d27c25028009a178b4c), including the upstream fixes and regression tests for this CVE. Upstream ctest passed; Python and fontconfig dynamically load the same library, SHA256 2b940970b3dc31b29501fb8a895d822281dada2ea28c9a767272f898c287785e. Packaged XML runtime and worker tests passed. Debian advisory metadata still marks every source version >0; original unfiltered SARIF is retained. This statement is limited to this exact image and patched package."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-141596"
+      },
+      "products": [
+        {
+          "@id": "pkg:docker/raulbellosom/runlyerp@sha256:354af8624067c462719103caaf34a5ea0c1c0901bcbe512872b72e488fa61880",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1?os_distro=trixie&os_name=debian&os_version=13"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "inline_mitigations_already_exist",
+      "impact_statement": "Shipped Expat is upstream c878885fe8fbee8b63ab2d7068be70c83cd7f1b4 (archive SHA256 b842107833af970c7bf2a8b77648a69edc00610af83b9d27c25028009a178b4c), including the upstream fixes and regression tests for this CVE. Upstream ctest passed; Python and fontconfig dynamically load the same library, SHA256 2b940970b3dc31b29501fb8a895d822281dada2ea28c9a767272f898c287785e. Packaged XML runtime and worker tests passed. Debian advisory metadata still marks every source version >0; original unfiltered SARIF is retained. This statement is limited to this exact image and patched package."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-137992"
+      },
+      "products": [
+        {
+          "@id": "pkg:docker/raulbellosom/runlyerp@sha256:354af8624067c462719103caaf34a5ea0c1c0901bcbe512872b72e488fa61880",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1?os_distro=trixie&os_name=debian&os_version=13"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "inline_mitigations_already_exist",
+      "impact_statement": "Shipped Expat is upstream c878885fe8fbee8b63ab2d7068be70c83cd7f1b4 (archive SHA256 b842107833af970c7bf2a8b77648a69edc00610af83b9d27c25028009a178b4c), including the upstream fixes and regression tests for this CVE. Upstream ctest passed; Python and fontconfig dynamically load the same library, SHA256 2b940970b3dc31b29501fb8a895d822281dada2ea28c9a767272f898c287785e. Packaged XML runtime and worker tests passed. Debian advisory metadata still marks every source version >0; original unfiltered SARIF is retained. This statement is limited to this exact image and patched package."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-141595"
+      },
+      "products": [
+        {
+          "@id": "pkg:docker/raulbellosom/runlyerp@sha256:354af8624067c462719103caaf34a5ea0c1c0901bcbe512872b72e488fa61880",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1?os_distro=trixie&os_name=debian&os_version=13"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "inline_mitigations_already_exist",
+      "impact_statement": "Shipped Expat is upstream c878885fe8fbee8b63ab2d7068be70c83cd7f1b4 (archive SHA256 b842107833af970c7bf2a8b77648a69edc00610af83b9d27c25028009a178b4c), including the upstream fixes and regression tests for this CVE. Upstream ctest passed; Python and fontconfig dynamically load the same library, SHA256 2b940970b3dc31b29501fb8a895d822281dada2ea28c9a767272f898c287785e. Packaged XML runtime and worker tests passed. Debian advisory metadata still marks every source version >0; original unfiltered SARIF is retained. This statement is limited to this exact image and patched package."
+    }
+  ]
+}

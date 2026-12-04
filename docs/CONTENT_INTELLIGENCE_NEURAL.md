@@ -1,8 +1,10 @@
 # OCR neuronal: integración y actualización
 
-Estado: candidato integrado localmente. No se ha publicado una imagen, desplegado
-una instancia ni iniciado un reprocesamiento en producción. La aceptación global
-de calidad sigue abierta; véase [la evaluación](audits/OCR_NEURAL_INTEGRATION.md).
+Estado: candidato integrado localmente, con precisión de regiones del 95,65% en
+las cinco fotografías evaluadas. La publicación sigue bloqueada por avisos de
+seguridad de API/worker/web ajenos a Expat. No hay imágenes publicadas ni cambios
+en producción. Véase el [cierre medido](audits/OCR_NEURAL_FINAL.md) y la
+[evaluación anterior](audits/OCR_NEURAL_INTEGRATION.md).
 
 ## Motor y ejecución
 
@@ -69,7 +71,7 @@ por espacios. Las palabras táctiles excluyen los gestos generales del visor.
 El OCR neuronal no publica una confianza global. Las puntuaciones individuales
 se identifican expresamente como valores del reconocedor sin calibrar.
 
-Identidad actual: motor `runly-neural-3`, pipeline `neural-photo-1`, protocolo de
+Identidad actual: motor `runly-neural-3`, pipeline `neural-photo-2`, protocolo de
 worker 3 y hashes de modelos. Los resultados antiguos sin pipeline también son
 identificables. El protocolo 3 es obligatorio tanto para OCR como para crear PDF
 con texto invisible a partir de los nuevos polígonos.
@@ -96,6 +98,10 @@ transcripciones históricas ni un rollback automático.
    `20270123000000_content_neural_results` con el mecanismo normal de migraciones
    de Runly. Conserva las publicaciones terminales anteriores y aparta checkpoints
    que todavía no eran una publicación. No activa políticas ni crea un escaneo.
+   La migración `20270124000000_content_neural_upgrade_queue` invalida leases y
+   checkpoints pendientes del motor anterior, conserva publicaciones e intentos,
+   reinicia el presupuesto de reintentos y pausa los recorridos históricos que
+   estaban activos. No elimina su cursor; requieren reanudación explícita.
 4. Actualizar API, frontend y worker de forma coordinada. El worker anterior no
    puede reclamar trabajos del protocolo nuevo. Seleccionar explícitamente la
    imagen verificada mediante `RUNLY_CONTENT_WORKER_IMAGE`; esta sesión no ha

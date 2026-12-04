@@ -1,0 +1,1131 @@
+{
+  "sourceCommit": "969ed828ce413018386b83f9e7c2eb00c49088a9",
+  "pipeline": "neural-photo-2",
+  "published": false,
+  "acceptance": "OCR sample passed; overall publication blocked by API/application-worker/web security findings",
+  "metrics": {
+    "balanced": {
+      "total": {
+        "tp": 153,
+        "fp": 7,
+        "missed": 39,
+        "unsupported": 2,
+        "serials": 5,
+        "negativeEmpty": 6,
+        "precision": 0.95625,
+        "unsupportedReductionFromTesseract": 0.9959919839679359
+      },
+      "rows": [
+        {
+          "id": "photo-1",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [],
+          "seconds": 1.1719853350077756
+        },
+        {
+          "id": "photo-2",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [
+            "Address"
+          ],
+          "seconds": 1.3720791330124484
+        },
+        {
+          "id": "photo-3",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [
+            "CA"
+          ],
+          "seconds": 2.541747597992071
+        },
+        {
+          "id": "photo-4",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [],
+          "seconds": 2.2694713870005216
+        },
+        {
+          "id": "photo-5",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [],
+          "seconds": 0.6015042920043925
+        }
+      ]
+    },
+    "accurate": {
+      "total": {
+        "tp": 154,
+        "fp": 7,
+        "missed": 38,
+        "unsupported": 2,
+        "serials": 5,
+        "negativeEmpty": 6,
+        "precision": 0.9565217391304348,
+        "unsupportedReductionFromTesseract": 0.9959919839679359
+      },
+      "rows": [
+        {
+          "id": "photo-1",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [],
+          "seconds": 2.66134759200213
+        },
+        {
+          "id": "photo-2",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [
+            "Address"
+          ],
+          "seconds": 2.742156984997564
+        },
+        {
+          "id": "photo-3",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [
+            "CA"
+          ],
+          "seconds": 6.156901057009236
+        },
+        {
+          "id": "photo-4",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [],
+          "seconds": 5.160082660004264
+        },
+        {
+          "id": "photo-5",
+          "retainedEveryPreviousTextLine": true,
+          "unsupportedWords": [],
+          "seconds": 2.3082730430032825
+        }
+      ]
+    }
+  },
+  "resources": {
+    "sampledCgroupPeakBytes": 311853056,
+    "sampleIntervalMs": 20,
+    "peakRssKiB": 368828,
+    "cgroupPeakBytes": null,
+    "cpu": "usage_usec 29199973\nuser_usec 22227591\nsystem_usec 6972381\nnr_periods 295\nnr_throttled 124\nthrottled_usec 329711\n",
+    "limitAddressMiB": 768,
+    "cpuLimit": "100000 100000\n",
+    "memoryLimit": "1073741824\n"
+  },
+  "security": {
+    "api": {
+      "counts": {
+        "HIGH": 104,
+        "CRITICAL": 8
+      },
+      "findings": [
+        {
+          "id": "CVE-2026-140234",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140240",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.2"
+        },
+        {
+          "id": "CVE-2026-140241",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140242",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "7.5.24"
+        },
+        {
+          "id": "CVE-2026-140251",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140252",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-26960",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.8"
+        },
+        {
+          "id": "CVE-2026-82392",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.5"
+        },
+        {
+          "id": "GHSA-72r4-9c5j-mj57",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.4"
+        },
+        {
+          "id": "GHSA-fr4h-3cph-29xv",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.4"
+        },
+        {
+          "id": "CVE-2026-140235",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140236",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140238",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140239",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140244",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140245",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140246",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140247",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1",
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140248",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140249",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-140250",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@7.5.22"
+          ],
+          "fixedVersion": "8.0.0"
+        },
+        {
+          "id": "CVE-2026-50015",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.0"
+        },
+        {
+          "id": "CVE-2026-139996",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/react-router@7.18.3"
+          ],
+          "fixedVersion": "7.18.5"
+        },
+        {
+          "id": "CVE-2025-58187",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.24.9"
+        },
+        {
+          "id": "CVE-2025-58188",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.24.8"
+        },
+        {
+          "id": "CVE-2025-61723",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.24.8"
+        },
+        {
+          "id": "CVE-2025-61725",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.24.8"
+        },
+        {
+          "id": "CVE-2025-61726",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.24.12"
+        },
+        {
+          "id": "CVE-2025-61729",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.24.11"
+        },
+        {
+          "id": "CVE-2025-64756",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/glob@10.4.5"
+          ],
+          "fixedVersion": "11.1.0"
+        },
+        {
+          "id": "CVE-2025-69262",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.27.0"
+        },
+        {
+          "id": "CVE-2025-69263",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.26.0"
+        },
+        {
+          "id": "CVE-2026-102276",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/brace-expansion@2.0.1",
+            "pkg:npm/brace-expansion@2.0.2"
+          ],
+          "fixedVersion": "2.1.5"
+        },
+        {
+          "id": "CVE-2026-102278",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/brace-expansion@2.0.1",
+            "pkg:npm/brace-expansion@2.0.2"
+          ],
+          "fixedVersion": "2.1.6"
+        },
+        {
+          "id": "CVE-2026-107494",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.10-r0"
+        },
+        {
+          "id": "CVE-2026-107496",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r1"
+        },
+        {
+          "id": "CVE-2026-121482",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.10-r0"
+        },
+        {
+          "id": "CVE-2026-124709",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r2"
+        },
+        {
+          "id": "CVE-2026-139995",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/react-router@7.18.3"
+          ],
+          "fixedVersion": "7.18.5"
+        },
+        {
+          "id": "CVE-2026-140001",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/websocket-driver@0.7.5"
+          ],
+          "fixedVersion": "0.8.1"
+        },
+        {
+          "id": "CVE-2026-140002",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/websocket-driver@0.7.5"
+          ],
+          "fixedVersion": "0.8.1"
+        },
+        {
+          "id": "CVE-2026-140003",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/websocket-driver@0.7.5"
+          ],
+          "fixedVersion": "0.8.0"
+        },
+        {
+          "id": "CVE-2026-140005",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/websocket-driver@0.7.5"
+          ],
+          "fixedVersion": "0.8.0"
+        },
+        {
+          "id": "CVE-2026-140009",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/ws@8.21.3"
+          ],
+          "fixedVersion": "8.23.0"
+        },
+        {
+          "id": "CVE-2026-14257",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/brace-expansion@2.0.1",
+            "pkg:npm/brace-expansion@2.0.2"
+          ],
+          "fixedVersion": "5.0.8"
+        },
+        {
+          "id": "CVE-2026-25679",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.8"
+        },
+        {
+          "id": "CVE-2026-27903",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/minimatch@9.0.5"
+          ],
+          "fixedVersion": "9.0.7"
+        },
+        {
+          "id": "CVE-2026-27904",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/minimatch@9.0.5"
+          ],
+          "fixedVersion": "9.0.7"
+        },
+        {
+          "id": "CVE-2026-32280",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.9"
+        },
+        {
+          "id": "CVE-2026-32281",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.9"
+        },
+        {
+          "id": "CVE-2026-32283",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.9"
+        },
+        {
+          "id": "CVE-2026-33671",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/picomatch@4.0.3"
+          ],
+          "fixedVersion": "4.0.4"
+        },
+        {
+          "id": "CVE-2026-33811",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.10"
+        },
+        {
+          "id": "CVE-2026-33814",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.10"
+        },
+        {
+          "id": "CVE-2026-33818",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.13"
+        },
+        {
+          "id": "CVE-2026-39820",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.10"
+        },
+        {
+          "id": "CVE-2026-39836",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.10"
+        },
+        {
+          "id": "CVE-2026-42499",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.10"
+        },
+        {
+          "id": "CVE-2026-42504",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.11"
+        },
+        {
+          "id": "CVE-2026-48815",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/sigstore@3.1.0"
+          ],
+          "fixedVersion": "4.1.1"
+        },
+        {
+          "id": "CVE-2026-55487",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.2"
+        },
+        {
+          "id": "CVE-2026-55697",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "11.5.3"
+        },
+        {
+          "id": "CVE-2026-56853",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.13"
+        },
+        {
+          "id": "CVE-2026-56859",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.13"
+        },
+        {
+          "id": "CVE-2026-56862",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.13"
+        },
+        {
+          "id": "CVE-2026-56866",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-69152",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/brace-expansion@2.0.1",
+            "pkg:npm/brace-expansion@2.0.2"
+          ],
+          "fixedVersion": "2.1.4"
+        },
+        {
+          "id": "CVE-2026-73566",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.21"
+        },
+        {
+          "id": "CVE-2026-78659",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-78660",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-78667",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-78669",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-82393",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.5"
+        },
+        {
+          "id": "CVE-2026-84786",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.10-r0"
+        },
+        {
+          "id": "CVE-2026-88823",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r1"
+        },
+        {
+          "id": "CVE-2026-94439",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-94440",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-95692",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r1"
+        },
+        {
+          "id": "CVE-2026-97031",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-97032",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-27013",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/fabric@6.9.1"
+          ],
+          "fixedVersion": "7.2.0"
+        },
+        {
+          "id": "CVE-2024-21538",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/cross-spawn@7.0.3"
+          ],
+          "fixedVersion": "7.0.5"
+        },
+        {
+          "id": "CVE-2026-107493",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r2"
+        },
+        {
+          "id": "CVE-2026-13149",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/brace-expansion@2.0.1",
+            "pkg:npm/brace-expansion@2.0.2"
+          ],
+          "fixedVersion": "2.1.2"
+        },
+        {
+          "id": "CVE-2026-69192",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/ip-address@10.1.0",
+            "pkg:npm/ip-address@9.0.5"
+          ],
+          "fixedVersion": "10.3.1"
+        },
+        {
+          "id": "CVE-2026-9496",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pacote@19.0.2",
+            "pkg:npm/pacote@20.0.1"
+          ],
+          "fixedVersion": "21.5.1"
+        },
+        {
+          "id": "CVE-2026-39822",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.12"
+        },
+        {
+          "id": "CVE-2026-107891",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/musl@1.2.6-r3?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "1.2.6-r6"
+        },
+        {
+          "id": "CVE-2026-95691",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r1"
+        },
+        {
+          "id": "CVE-2026-23745",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.3"
+        },
+        {
+          "id": "CVE-2026-24842",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.7"
+        },
+        {
+          "id": "CVE-2026-29786",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.10"
+        },
+        {
+          "id": "CVE-2026-31802",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.11"
+        },
+        {
+          "id": "GHSA-3f6p-5ww8-9rcr",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/mysql2@3.15.3"
+          ],
+          "fixedVersion": "3.22.0"
+        },
+        {
+          "id": "GHSA-qrv3-253h-g69c",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.4"
+        },
+        {
+          "id": "CVE-2025-71329",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/image-size@1.2.1"
+          ],
+          "fixedVersion": "2.0.3"
+        },
+        {
+          "id": "CVE-2025-71330",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/image-size@1.2.1"
+          ],
+          "fixedVersion": "2.0.3"
+        },
+        {
+          "id": "CVE-2026-121707",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/effect@3.20.0"
+          ],
+          "fixedVersion": "3.22.1"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/busybox@1.37.0-r31?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "1.38.0-r9"
+        },
+        {
+          "id": "CVE-2026-26996",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/minimatch@9.0.5"
+          ],
+          "fixedVersion": "10.2.1"
+        },
+        {
+          "id": "CVE-2026-59874",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.18"
+        },
+        {
+          "id": "CVE-2026-23950",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.4"
+        },
+        {
+          "id": "CVE-2026-50016",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.0"
+        },
+        {
+          "id": "CVE-2026-55698",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:npm/pnpm@9.15.0"
+          ],
+          "fixedVersion": "10.34.2"
+        },
+        {
+          "id": "CVE-2026-140004",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:npm/websocket-driver@0.7.5"
+          ],
+          "fixedVersion": "0.8.0"
+        },
+        {
+          "id": "CVE-2026-78663",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2026-137199",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:npm/cross-spawn@7.0.3",
+            "pkg:npm/cross-spawn@7.0.6"
+          ],
+          "fixedVersion": "7.1.0"
+        },
+        {
+          "id": "CVE-2026-59873",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:npm/tar@6.2.1"
+          ],
+          "fixedVersion": "7.5.19"
+        },
+        {
+          "id": "CVE-2026-4738",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:apk/alpine/zlib@1.3.2-r1?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "1.4-r0"
+        },
+        {
+          "id": "CVE-2026-39821",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.25.13"
+        },
+        {
+          "id": "CVE-2026-56857",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.26.9"
+        },
+        {
+          "id": "CVE-2025-68121",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:golang/stdlib@1.23.12"
+          ],
+          "fixedVersion": "1.24.13"
+        }
+      ]
+    },
+    "web": {
+      "counts": {
+        "HIGH": 8,
+        "CRITICAL": 1
+      },
+      "findings": [
+        {
+          "id": "CVE-2026-107494",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r1?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.10-r0"
+        },
+        {
+          "id": "CVE-2026-121482",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r1?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.10-r0"
+        },
+        {
+          "id": "CVE-2026-124709",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r1?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r2"
+        },
+        {
+          "id": "CVE-2026-84786",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r1?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.10-r0"
+        },
+        {
+          "id": "CVE-2026-107493",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/openssl@3.5.9-r1?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "3.5.9-r2"
+        },
+        {
+          "id": "CVE-2026-86140",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/libxml2@2.13.9-r3?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "2.13.9-r4"
+        },
+        {
+          "id": "CVE-2026-107891",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/musl@1.2.6-r3?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "1.2.6-r6"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "severity": "HIGH",
+          "packages": [
+            "pkg:apk/alpine/busybox@1.37.0-r31?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "1.38.0-r9"
+        },
+        {
+          "id": "CVE-2026-4738",
+          "severity": "CRITICAL",
+          "packages": [
+            "pkg:apk/alpine/zlib@1.3.2-r1?os_name=alpine&os_version=3.24"
+          ],
+          "fixedVersion": "1.4-r0"
+        }
+      ]
+    },
+    "worker": {
+      "counts": {
+        "HIGH": 104,
+        "CRITICAL": 8
+      }
+    }
+  },
+  "tests": {
+    "workerPassed": 41,
+    "workerSkippedHeic": 1,
+    "postgresPassed": 12,
+    "dockerWorkerApiPassed": 1,
+    "browserPassed": 34,
+    "installerPassed": 7,
+    "releaseTagPassed": 2
+  }
+}
