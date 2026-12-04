@@ -43,7 +43,7 @@ before(async () => {
       before jsonb,after jsonb,metadata jsonb,created_at timestamp DEFAULT now());`);
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270115000000_content_intelligence/migration.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270116000000_content_intelligence_consolidation/migration.sql', import.meta.url), 'utf8'));
-  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege','20270123000000_content_neural_results']) {
+  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege','20270123000000_content_neural_results','20270124000000_content_neural_upgrade_queue']) {
     await pool.query(await readFile(new URL(`../../../../../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8'));
   }
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
@@ -528,6 +528,48 @@ test('obsolete workers cannot compose PDFs from the new polygon word geometry', 
     assert.equal(await service.claimDerivative('pdf-protocol-worker'),null);
     await service.heartbeat('pdf-protocol-worker',worker);
     assert.equal((await service.claimDerivative('pdf-protocol-worker')).name,asset.originalName);
+  } finally {
+    await db.fileAsset.delete({where:{id:asset.id}});
+    await service.savePolicy('instance',{profile:'OFF'},args.activeContext);
+  }
+});
+
+test('upgrade invalidates old leases and checkpoints, preserves searchable publication and pauses only historical scans', {skip:!url}, async()=>{
+  await service.savePolicy('instance',policy,args.activeContext);
+  await service.savePolicy(companyId,policy,args.activeContext);
+  await pool.query("UPDATE runly_content.job SET state='cancelled',lease_hash=NULL,lease_until=NULL WHERE state IN ('pending','processing')");
+  const asset=await db.fileAsset.create({data:{bucket:'test',objectKey:'upgrade.png',originalName:'upgrade.png',mimeType:'image/png',sizeBytes:100,
+    entityType:'AtlasFile',moduleKey:'runly.files',entityId:companyId,uploadedById:owner}});
+  const requestArgs={...args,id:asset.id};
+  try {
+    await service.heartbeat('upgrade-worker',worker);
+    const initial=await service.claim('upgrade-worker');
+    await service.complete(initial.id,initial.lease,{pages:[page('UPGRADE-SERIAL-007')]});
+    await service.request(requestArgs,{reprocess:true,quality:'accurate'});
+    const old=await service.claim('upgrade-worker');
+    await service.checkpoint(old.id,old.lease,{page:page('UNPUBLISHED-OLD-CHECKPOINT'),totalUnits:2});
+    await pool.query('UPDATE runly_content.job SET generation_attempts=99 WHERE id=$1',[old.id]);
+    await pool.query("INSERT INTO runly_content.backfill(company_id,kind,state,cursor) VALUES ($1,'historical','running',$2),($1,'new','running',$2) ON CONFLICT(company_id,kind) DO UPDATE SET state='running',cursor=EXCLUDED.cursor",[companyId,asset.id]);
+    const policies=(await pool.query('SELECT * FROM runly_content.policy ORDER BY scope')).rows;
+    const original=await db.fileAsset.findUnique({where:{id:asset.id}});
+    await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270124000000_content_neural_upgrade_queue/migration.sql',import.meta.url),'utf8'));
+    assert.deepEqual((await pool.query('SELECT * FROM runly_content.policy ORDER BY scope')).rows,policies);
+    assert.deepEqual(await db.fileAsset.findUnique({where:{id:asset.id}}),original);
+    assert.equal((await service.result(requestArgs)).pages[0].text,'UPGRADE-SERIAL-007');
+    assert.equal((await service.search(args,{q:'UPGRADE-SERIAL-007'})).data.length,1);
+    await assert.rejects(service.checkpoint(old.id,old.lease,{page:page('STALE'),totalUnits:1}),/autorizado|expirado/);
+    const scans=(await pool.query('SELECT kind,state,cursor FROM runly_content.backfill WHERE company_id=$1 ORDER BY kind',[companyId])).rows;
+    assert.equal(scans.find(s=>s.kind==='historical').state,'paused');
+    assert.equal(scans.find(s=>s.kind==='new').state,'running');
+    assert.ok(scans.every(s=>s.cursor===asset.id));
+    const next=await service.claim('upgrade-worker');
+    assert.equal(next.id,old.id);
+    assert.deepEqual(next.resumeUnits,[]);
+    assert.equal(next.policy.quality,'accurate');
+    assert.equal((await pool.query('SELECT generation_attempts FROM runly_content.job WHERE id=$1',[next.id])).rows[0].generation_attempts,1);
+    await service.complete(next.id,next.lease,{pages:[page('NEW-UPGRADE-SERIAL-007')]});
+    assert.equal((await service.result(requestArgs)).pages[0].text,'NEW-UPGRADE-SERIAL-007');
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM runly_content.attempt WHERE job_id=$1 AND error_code='ENGINE_UPGRADE'",[old.id])).rows[0].n,1);
   } finally {
     await db.fileAsset.delete({where:{id:asset.id}});
     await service.savePolicy('instance',{profile:'OFF'},args.activeContext);

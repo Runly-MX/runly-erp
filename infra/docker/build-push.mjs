@@ -54,6 +54,8 @@ const argv = new Set(process.argv.slice(2));
 // --build → local single-platform build only (loads to local Docker, no push)
 // default or --push → docker buildx multi-platform build + push to registry
 const localBuildMode = argv.has("--build");
+const tagSuffix = process.argv.find(value => value.startsWith('--tag='))?.slice(6) ?? 'latest';
+if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(tagSuffix)) throw new Error('Invalid image tag suffix');
 
 const REGISTRY  = "raulbellosom/runlyerp";
 // amd64 only by default: every current target server is x86_64, and arm64
@@ -88,7 +90,7 @@ const ALL_IMAGES = [
   {
     key: "content-worker", tag: `${REGISTRY}:content-worker-latest`,
     dockerfile: "infra/docker/content-worker.Dockerfile", label: "Content OCR",
-    inputs: [".dockerignore", "apps/content-worker/", "infra/docker/content-worker.Dockerfile"],
+    inputs: [".dockerignore", "apps/content-worker/", "infra/docker/content-worker.Dockerfile", "infra/docker/build-content-expat.sh"],
   },
   {
     key:        "api",
@@ -206,6 +208,7 @@ function releaseReason(image, state) {
 
 // Explicit --web / --api / ... flags or --all bypass change detection.
 const explicitKeys = ALL_IMAGES.map((i) => i.key).filter((k) => argv.has(`--${k}`));
+for (const image of ALL_IMAGES) image.tag = `${REGISTRY}:${image.key}-${tagSuffix}`;
 const forceAll = argv.has("--all");
 const dryRun = argv.has("--dry-run");
 const releaseState = readState();
@@ -246,7 +249,7 @@ if (argv.has("--mark-released")) {
 }
 
 if (dryRun) {
-  console.log(`\n[dry-run] Se publicarian: ${images.map((i) => i.label).join(", ")}`);
+  console.log(`\n[dry-run] Se publicarian: ${images.map((i) => i.tag).join(", ")}`);
   process.exit(0);
 }
 
@@ -291,14 +294,12 @@ if (localBuildMode) {
   console.log(`=== Local build (single-platform): ${images.map((i) => i.label).join(", ")} ===`);
   console.log("NOTE: Local builds are single-platform (current host arch). Use the default");
   console.log("      command without --build to produce multi-platform images for release.\n");
+  ensureBuildxBuilder();
   for (const { tag, dockerfile, label } of images) {
     console.log(`\n--- Building ${label} (${tag}) ---`);
-    run("docker", ["build", "-f", dockerfile, "-t", tag, "."]);
+    run("docker", ["buildx", "build", "--builder", BUILDER, "--platform", "linux/amd64", "--load", "-f", dockerfile, "-t", tag, "."]);
   }
-  // Re-tagging `latest` leaves the previous image dangling. Prune to keep
-  // the local daemon clean after every build cycle.
-  console.log("\nPruning dangling images from previous builds...");
-  tryRun("docker", ["image", "prune", "-f"]);
+  // Cleanup belongs to the owning session; other sessions may need dangling images.
   console.log("\nLocal build done. Images are loaded into your local Docker daemon.");
 } else {
   // Default / --push: build + push via buildx.
@@ -322,7 +323,7 @@ if (localBuildMode) {
     ]);
     // Record per image right after its push so a later failure does not
     // force already-published images to be rebuilt on the next run.
-    if (headSha) {
+    if (headSha && tagSuffix === 'latest') {
       releaseState[key] = { sha: headSha, releasedAt: new Date().toISOString() };
       writeState(releaseState);
     }

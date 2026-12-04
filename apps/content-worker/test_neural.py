@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from PIL import Image, ImageDraw, ImageFont
-from neural import confirmation_matches, crop_region, model_info, read_codes, read_region, select_regions
+from neural import confirm_graphic_reading, confirmation_matches, crop_region, model_info, read_codes, read_region, select_regions
 from worker import extract
 
 FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
@@ -17,6 +17,33 @@ POLICY = {'quality': 'balanced', 'languages': ['spa', 'eng'], 'allowOcr': True,
 
 
 class Neural(unittest.TestCase):
+    def test_graphic_confirmation_preserves_short_glyphs_and_supported_punctuation(self):
+        import numpy as np
+        from types import SimpleNamespace
+        for text in ('L', 'I', '1', '7', '-', '=', '.', ':', '...'):
+            image = Image.new('RGB', (180, 70), 'white')
+            ImageDraw.Draw(image).text((10, 4), text, font=ImageFont.truetype(FONT, 44), fill='black')
+            engine = SimpleNamespace(text_rec=lambda *_args, value=text, **_kwargs: ([(value, .99)], 0))
+            with self.subTest(text=text):
+                self.assertTrue(confirm_graphic_reading(engine, np.asarray(image), text))
+
+    def test_graphic_confirmation_rejects_block_disagreement_and_dot_reading_over_strokes(self):
+        import numpy as np
+        from types import SimpleNamespace
+        image = Image.new('RGB', (90, 65), 'white')
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((20, 0, 89, 35), fill='black')
+        draw.rectangle((0, 52, 89, 64), fill='black')
+        low = SimpleNamespace(text_rec=lambda *_args, **_kwargs: ([('L', .48)], 0))
+        self.assertFalse(confirm_graphic_reading(low, np.asarray(image), 'L'))
+        strokes = Image.new('RGB', (150, 50), 'white')
+        draw = ImageDraw.Draw(strokes)
+        for x in range(8, 145, 16):
+            draw.rectangle((x, 5, x + 4, 43), fill='black')
+        confident = SimpleNamespace(text_rec=lambda *_args, **_kwargs: ([('...', .99)], 0))
+        self.assertFalse(confirm_graphic_reading(confident, np.asarray(strokes), '...'))
+        self.assertTrue(confirm_graphic_reading(confident, np.asarray(strokes), 'III'))
+
     def test_second_scale_confirms_location_without_rewriting_identifier_glyphs(self):
         reading = {'box': [0, 0, 120, 20], 'text': 'Part-0O1I'}
         self.assertTrue(confirmation_matches(reading, {**reading, 'text': 'Part 0O1I'}))

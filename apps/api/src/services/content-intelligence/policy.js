@@ -36,7 +36,7 @@ export const policySchema = z.strictObject({
 
 export const DEFAULT_POLICY = policySchema.parse({});
 export const ENGINE_VERSION = 'runly-neural-3';
-export const PIPELINE_VERSION = 'neural-photo-1';
+export const PIPELINE_VERSION = 'neural-photo-2';
 
 export function effectivePolicy(instance = {}, company = {}) {
   const global = policySchema.parse(instance);

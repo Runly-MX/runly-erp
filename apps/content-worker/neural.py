@@ -107,6 +107,44 @@ def crop_region(image, polygon):
     return crop, inverse
 
 
+def foreground(crop):
+    import cv2
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return binary
+
+
+def confirm_graphic_reading(engine, crop, text):
+    """Require photometric agreement for punctuation or solid-block graphics."""
+    import cv2
+    binary = foreground(crop)
+    height, width = binary.shape
+    suspect = not any(character.isalnum() for character in text)
+    for mask in (binary, 255 - binary):
+        _, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+        components = []
+        for x, y, w, h, area in stats[1:]:
+            if x == y == 0 and w == width and h == height:
+                continue
+            if area >= max(4, .003 * width * height):
+                components.append((w, h, area))
+        blocks = [(w, h, area) for w, h, area in components
+                  if h >= .15 * height and .6 <= w / h <= 8 and area / (w * h) >= .85]
+        if any(h >= .35 * height for _, h, _ in blocks) \
+                and sum(area for _, _, area in blocks) >= .85 * sum(area for _, _, area in components):
+            suspect = True
+        # Dot-like transcription cannot be supported by a field of tall strokes.
+        if text.strip() and all(c in '.,:;·… ' for c in text) and components \
+                and sum(area for w, h, area in components if h > 2.2 * w) > .8 * sum(area for _, _, area in components):
+            return False
+    if not suspect:
+        return True
+    readings, _ = engine.text_rec([cv2.cvtColor(binary, cv2.COLOR_GRAY2BGR)])
+    confirmed, score = readings[0][:2]
+    key = lambda value: ' '.join(value.casefold().split())
+    return math.isfinite(float(score)) and score >= .65 and key(text) == key(confirmed)
+
+
 def read_region(engine, image, polygon, detection_score):
     import cv2
     import numpy as np
@@ -118,6 +156,8 @@ def read_region(engine, image, polygon, detection_score):
     readings, _ = engine.text_rec([crop], return_word_box=True)
     text, score = readings[0][:2]
     if not text.strip() or not math.isfinite(float(score)) or score < 0.65:
+        return None
+    if not confirm_graphic_reading(engine, crop, text):
         return None
     height, width = crop.shape[:2]
     local_quad = np.float32([[0, 0], [width, 0], [width, height], [0, height]])

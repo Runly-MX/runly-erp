@@ -23,7 +23,17 @@ RUN python -m pip install --target /opt/python --no-cache-dir --no-deps --only-b
     && mv /opt/python/rapidocr_onnxruntime/models/ch_ppocr_mobile_v2.0_cls_infer.onnx /opt/content-models/ \
     && rm -rf /opt/python/rapidocr_onnxruntime/models
 
+FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS expat-build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake && rm -rf /var/lib/apt/lists/*
+ADD --checksum=sha256:b842107833af970c7bf2a8b77648a69edc00610af83b9d27c25028009a178b4c https://github.com/libexpat/libexpat/archive/c878885fe8fbee8b63ab2d7068be70c83cd7f1b4.tar.gz /tmp/expat.tar.gz
+ADD --checksum=sha256:732680597d14ccfa0589c637223c6ee9d1f0e0038b52dd36a28aa12241c56167 https://raw.githubusercontent.com/python/cpython/v3.11.18/Modules/pyexpat.c /tmp/pyexpat.c
+ADD --checksum=sha256:85101449af31c3a9749bc596b3b10efd90398c5c3d9e4a587beaa20aadb44b5c https://raw.githubusercontent.com/python/cpython/v3.11.18/Modules/clinic/pyexpat.c.h /tmp/clinic/pyexpat.c.h
+COPY infra/docker/build-content-expat.sh /tmp/build-content-expat.sh
+RUN sh /tmp/build-content-expat.sh
+
 FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+COPY --from=expat-build /out/libexpat1.deb /tmp/libexpat1.deb
+RUN dpkg -i /tmp/libexpat1.deb && rm /tmp/libexpat1.deb
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     libleptonica6 libstdc++6 libgomp1 fontconfig libfreetype6 libjpeg62-turbo libopenjp2-7 liblcms2-2 \
     libpng16-16t64 ca-certificates fonts-dejavu-core libglib2.0-0t64 \
@@ -31,6 +41,8 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     && groupadd --gid 10001 content && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin content && fc-cache -f
 COPY --from=native-build /opt/native/bin/tesseract /opt/native/bin/pdftotext /opt/native/bin/pdftoppm /opt/native/bin/pdfinfo /opt/native/bin/pdfseparate /opt/native/bin/pdfunite /usr/local/bin/
 COPY --from=native-build /opt/native/lib/*.so* /usr/local/lib/
+COPY --from=expat-build /out/pyexpat*.so /usr/local/lib/python3.11/lib-dynload/
+COPY --from=expat-build /out/expat-provenance.txt /usr/share/doc/libexpat1/runly-provenance.txt
 COPY --from=native-build /src-tess/LICENSE /usr/share/licenses/content/tesseract-LICENSE
 COPY --from=native-build /src-poppler/COPYING /usr/share/licenses/content/poppler-COPYING
 COPY --from=python-deps /opt/python /opt/python

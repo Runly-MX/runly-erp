@@ -22,7 +22,7 @@ from xml.etree import ElementTree as ET
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageSequence, ImageStat, UnidentifiedImageError
 
 ENGINE = "runly-neural-3"
-PIPELINE_VERSION = 'neural-photo-1'
+PIPELINE_VERSION = 'neural-photo-2'
 MAX_TEXT = 1_000_000
 OMP_ENV = {**os.environ, "OMP_THREAD_LIMIT": "1", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
 warnings.simplefilter("error", Image.DecompressionBombWarning)

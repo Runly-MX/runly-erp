@@ -453,7 +453,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
           imageOcr: p.imageOcr, pdfOcr: p.pdfOcr, models: worker.capabilities.models }));
         if (job.pipeline_key !== pipeline) {
           await db.$executeRaw`DELETE FROM runly_content.candidate_page WHERE job_id=${job.id}::uuid`;
-          await db.$executeRaw`UPDATE runly_content.job SET completed_units=0,total_units=NULL,progress=0 WHERE id=${job.id}::uuid`;
+          await db.$executeRaw`UPDATE runly_content.job SET completed_units=0,total_units=NULL,progress=0,generation_attempts=0 WHERE id=${job.id}::uuid`;
         }
         await db.$executeRaw`UPDATE runly_content.job SET state='processing',attempts=attempts+1,generation_attempts=generation_attempts+1,worker_id=${workerId},
           pipeline_key=${pipeline},policy_snapshot=${JSON.stringify(snapshot)}::jsonb,started_at=now(),finished_at=NULL,
