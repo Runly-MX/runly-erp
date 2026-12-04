@@ -102,6 +102,8 @@ test('RME3 homeQueries: closed contract; stale or wrong-typed fields drop the qu
   assert.equal(builderSource(MOD, { ...TICKETS, filters: ['titulo'] }, MODEL, COLS, {}), null);
   assert.equal(builderSource(MOD, TICKETS, MODEL, new Set([...COLS].filter((c) => c !== 'horas')), {}), null);
   assert.equal(builderSource(MOD, TICKETS, { ...MODEL, companyScoped: false }, COLS, {}), null);
+  const withToken = { ...MODEL, fields: [...MODEL.fields, { name: 'api_token', label: 'Token', type: 'text' }] };
+  assert.equal(builderSource(MOD, { ...TICKETS, columns: ['titulo', 'api_token'] }, withToken, new Set([...COLS, 'api_token']), {}), null);
   const voc = vocabularyOf(builderSource(MOD, TICKETS, MODEL, COLS, {}));
   assert.deepEqual(voc.rules.slice(0, 2), [{ w: 'abierto', f: { estado: 'open' } }, { w: 'cerrado', f: { estado: 'closed' } }]);
   assert.equal(voc.path, '/app/m/custom.mesa/tickets');

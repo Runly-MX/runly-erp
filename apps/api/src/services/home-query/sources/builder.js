@@ -10,6 +10,7 @@ import { toLocalIso } from '@runly/core';
 import { homeQueryProblems } from '@runly/module-engine/browser';
 import { MAX_GROUPS, periodDays } from '../plan.js';
 import { SourceInputError } from './inventory.js';
+import { SECRET_FIELD } from '../../search/custom-module-providers.js';
 
 const IDENT = /^[a-z][a-z0-9_]*$/;
 const FILTER_TYPES = new Set(['select', 'boolean']);
@@ -34,6 +35,8 @@ export function builderSource(mod, entry, model, columns, prisma) {
   const usable = (name, types) => IDENT.test(name) && columns.has(name) && fields.has(name) && types.has(fields.get(name).type);
   const all = [...(entry.filters ?? []), ...(entry.dimensions ?? []), ...(entry.measures ?? []), ...entry.columns, entry.period ?? 'created_at'];
   if (!all.every((name) => IDENT.test(name) && columns.has(name) && fields.has(name))) return null;
+  // Same rule as global search: fields named like credentials are never counted, grouped, listed or exported.
+  if (all.some((name) => SECRET_FIELD.test(name))) return null;
   if (!(entry.filters ?? []).every((f) => usable(f, FILTER_TYPES)) || !(entry.dimensions ?? []).every((f) => usable(f, DIMENSION_TYPES))
     || !(entry.measures ?? []).every((f) => usable(f, MEASURE_TYPES)) || !usable(entry.period ?? 'created_at', PERIOD_TYPES)) return null;
 

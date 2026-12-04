@@ -256,6 +256,7 @@ homeQueries: [
 - Operaciones: total, lista (exportable a Excel o CSV) y agrupación con gráfica. Solo se puede abrir el detalle de un grupo cuyo campo también esté en `filters`.
 - Si un campo deja de existir o cambia a un tipo no admitido, esa consulta deja de ofrecerse (no se ejecuta a medias). Al instalar, actualizar, desactivar o desinstalar el módulo, Inicio lo refleja en menos de un minuto sin reiniciar ni recompilar.
 - Se respetan la empresa activa, los registros desactivados y el permiso; quien no lo tiene recibe la misma respuesta que si la consulta no existiera.
+- Igual que en la búsqueda global, una consulta que nombre un campo con nombre de credencial (`password`, `token`, `secret`, `api_key`, `pin`, `cvv`, `clabe`, `iban`...) no se ofrece.
 - Detección de versión: el motor declara `homeQueries: 1` en `RME3_ENGINE_CONTRACT.features`. Hasta que el Developer Hub adopte un toolchain con esa capacidad, una definición que la use se rechaza ahí aunque el ERP la acepte.
 
 ## Dejar que cada persona elija tus notificaciones
