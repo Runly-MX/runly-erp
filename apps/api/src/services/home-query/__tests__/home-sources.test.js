@@ -124,3 +124,18 @@ test('RME3 homeQueries: company first, values bound, labels from options, drill 
   await assert.rejects(svc.run({ ...plan, op: 'group', groupBy: 'titulo' }, ctx), (e) => e.status === 400);
   await assert.rejects(createHomeQueryService({ prisma, registry: registry([]), sources: [source] }).run({ ...plan, op: 'count' }, ctx), (e) => e.status === 403);
 });
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+test('zero AI: nothing the Home query path imports can reach a model, MirAI turns or the internet', () => {
+  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const files = [];
+  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { if (e.name === '__tests__') continue; if (e.isDirectory()) walk(join(dir, e.name)); else if (e.name.endsWith('.js')) files.push(join(dir, e.name)); } };
+  walk(root);
+  files.push(join(root, '../../routes/home-query-routes.js'));
+  const imports = files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]));
+  assert.ok(imports.length > 20);
+  const banned = imports.filter((s) => /groq|ollama|tavily|openai|anthropic|llm|ai-provider|mirai-(turn|router|llm|web)|help-assistant|node-fetch|undici/i.test(s));
+  assert.deepEqual(banned, []);
+});

@@ -41,7 +41,7 @@ function Pill({ active, onClick, children, ...props }) {
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "min-h-9 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors duration-150",
+        "min-h-9 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none",
         active ? "bg-(--brand-primary) text-white" : "fluid-glass text-[hsl(var(--foreground))] hover:bg-[var(--fluid-glass-bg-strong)]",
       )}
       {...props}
@@ -301,7 +301,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
                   onMirai={onMirai ? () => onMirai(work.text) : null}
                 />
               ) : (
-                <div className={cn("transition-opacity duration-150", q.isPlaceholderData && "opacity-50")}>
+                <div className={cn("transition-opacity duration-150 motion-reduce:transition-none", q.isPlaceholderData && "opacity-50")}>
                   {result.kind === "number" && (
                     <div>
                       <p className="text-5xl font-semibold tracking-[-0.03em] tabular-nums text-[hsl(var(--foreground))] md:text-6xl">{fmt(result.total)}</p>
@@ -326,7 +326,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
                     ["bar", "pie", "line"].includes(presentation.mode) && result.groups.length ? (
                       <>
                         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-                          <HomeResultChart mode={presentation.mode} groups={result.measure ? result.groups.map((g) => ({ ...g, count: g.value })) : result.groups} onSelect={(g) => drill(g)} label={`${title}. ${result.groups.slice(0, 8).map((g) => `${g.label}: ${result.measure ? g.value : g.count}`).join("; ")}`} />
+                          <HomeResultChart mode={presentation.mode} groups={result.measure ? result.groups.map((g) => ({ ...g, count: g.value })) : result.groups} series={result.measure?.label ?? capital(source?.noun?.[1] ?? "registros")} decimals={Boolean(result.measure)} onSelect={(g) => drill(g)} label={`${title}. ${result.groups.slice(0, 8).map((g) => `${g.label}: ${result.measure ? g.value : g.count}`).join("; ")}`} />
                         </Suspense>
                         {presentation.note && <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">{presentation.note}</p>}
                         <div className="sr-only focus-within:not-sr-only focus-within:mt-4"><GroupTable result={result} source={source} onDrill={drill} /></div>
