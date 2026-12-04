@@ -1,0 +1,799 @@
+{
+  "engine": "runly-neural-3",
+  "pipeline": "neural-photo-1",
+  "realPhotos": 5,
+  "annotationRegions": 192,
+  "profiles": {
+    "fast": {
+      "wordCounts": [
+        2,
+        78,
+        69,
+        137,
+        3
+      ],
+      "regions": 114,
+      "literalIdentifiers": 3,
+      "identifiersWhitespaceOnly": 3,
+      "negativeFiles": 6,
+      "negativeEmpty": 6,
+      "secondsMean": 1.0498778137931368,
+      "cpuSecondsMean": 1.0188836200000002,
+      "processPeakRssMiB": 257.7265625
+    },
+    "balanced": {
+      "wordCounts": [
+        12,
+        87,
+        174,
+        143,
+        9
+      ],
+      "regions": 163,
+      "literalIdentifiers": 5,
+      "identifiersWhitespaceOnly": 5,
+      "negativeFiles": 6,
+      "negativeEmpty": 6,
+      "secondsMean": 1.4885917118022918,
+      "cpuSecondsMean": 1.4793171200000002,
+      "processPeakRssMiB": 363.3203125
+    },
+    "accurate": {
+      "wordCounts": [
+        13,
+        87,
+        174,
+        143,
+        9
+      ],
+      "regions": 164,
+      "literalIdentifiers": 5,
+      "identifiersWhitespaceOnly": 5,
+      "negativeFiles": 6,
+      "negativeEmpty": 6,
+      "secondsMean": 3.753834704606561,
+      "cpuSecondsMean": 3.721826959999999,
+      "processPeakRssMiB": 357.58203125
+    }
+  },
+  "spatial": {
+    "iouThreshold": 0.5,
+    "rows": [
+      {
+        "id": "photo-1",
+        "truePositiveRegions": 6,
+        "falsePositiveRegions": 1,
+        "missedRegions": 3,
+        "detectionPrecision": 0.8571428571428571,
+        "detectionRecall": 0.6666666666666666,
+        "negativeEmpty": null
+      },
+      {
+        "id": "photo-2",
+        "truePositiveRegions": 26,
+        "falsePositiveRegions": 4,
+        "missedRegions": 5,
+        "detectionPrecision": 0.8666666666666667,
+        "detectionRecall": 0.8387096774193549,
+        "negativeEmpty": null
+      },
+      {
+        "id": "photo-3",
+        "truePositiveRegions": 62,
+        "falsePositiveRegions": 4,
+        "missedRegions": 25,
+        "detectionPrecision": 0.9393939393939394,
+        "detectionRecall": 0.7126436781609196,
+        "negativeEmpty": null
+      },
+      {
+        "id": "photo-4",
+        "truePositiveRegions": 54,
+        "falsePositiveRegions": 1,
+        "missedRegions": 1,
+        "detectionPrecision": 0.9818181818181818,
+        "detectionRecall": 0.9818181818181818,
+        "negativeEmpty": null
+      },
+      {
+        "id": "photo-5",
+        "truePositiveRegions": 6,
+        "falsePositiveRegions": 0,
+        "missedRegions": 4,
+        "detectionPrecision": 1.0,
+        "detectionRecall": 0.6,
+        "negativeEmpty": null
+      }
+    ],
+    "total": {
+      "truePositiveRegions": 154,
+      "falsePositiveRegions": 10,
+      "missedRegions": 38,
+      "precision": 0.9390243902439024
+    }
+  },
+  "background": {
+    "method": "word-box area supported at least 50% by a manually annotated printed-text line; not a word transcription score",
+    "rows": [
+      {
+        "id": "photo-1",
+        "oldWords": 84,
+        "newWords": 13,
+        "oldUnsupported": 45,
+        "newUnsupported": 1
+      },
+      {
+        "id": "photo-2",
+        "oldWords": 172,
+        "newWords": 87,
+        "oldUnsupported": 90,
+        "newUnsupported": 2
+      },
+      {
+        "id": "photo-3",
+        "oldWords": 258,
+        "newWords": 174,
+        "oldUnsupported": 114,
+        "newUnsupported": 1
+      },
+      {
+        "id": "photo-4",
+        "oldWords": 229,
+        "newWords": 143,
+        "oldUnsupported": 77,
+        "newUnsupported": 1
+      },
+      {
+        "id": "photo-5",
+        "oldWords": 187,
+        "newWords": 9,
+        "oldUnsupported": 173,
+        "newUnsupported": 0
+      }
+    ]
+  },
+  "backgroundReduction": 0.9899799599198397,
+  "comparators": [
+    {
+      "characters": 328,
+      "characterEdits": 128,
+      "words": 53,
+      "wordEdits": 44,
+      "tp": 108,
+      "fp": 29,
+      "missed": 84,
+      "identifiersExact": 3,
+      "identifiersWithoutWhitespace": 3,
+      "seconds": [
+        0.4096998019958846,
+        1.1974878280016128,
+        2.019535054991138,
+        1.996038156998111,
+        0.3891685230046278
+      ],
+      "name": "comparison/rapidocr-960",
+      "scopeLines": 20,
+      "scopedCER": 0.3902439024390244,
+      "scopedWER": 0.8301886792452831,
+      "detectionPrecision": 0.7883211678832117,
+      "rssMiB": 611.4
+    },
+    {
+      "characters": 328,
+      "characterEdits": 48,
+      "words": 53,
+      "wordEdits": 44,
+      "tp": 162,
+      "fp": 18,
+      "missed": 30,
+      "identifiersExact": 3,
+      "identifiersWithoutWhitespace": 5,
+      "seconds": [
+        1.0087095430062618,
+        1.7234740490093827,
+        3.5080036879953695,
+        2.527110958995763,
+        0.8513702649943298
+      ],
+      "name": "comparison/rapidocr-1600",
+      "scopeLines": 20,
+      "scopedCER": 0.14634146341463414,
+      "scopedWER": 0.8301886792452831,
+      "detectionPrecision": 0.9,
+      "rssMiB": 684.5
+    },
+    {
+      "characters": 328,
+      "characterEdits": 71,
+      "words": 53,
+      "wordEdits": 31,
+      "tp": 163,
+      "fp": 34,
+      "missed": 29,
+      "identifiersExact": 4,
+      "identifiersWithoutWhitespace": 4,
+      "seconds": [
+        2.5267810680088587,
+        6.791466466995189,
+        15.934564319992205,
+        11.063157083990518,
+        2.176898623991292
+      ],
+      "name": "comparison/hybrid-rapidocr-1600",
+      "scopeLines": 20,
+      "scopedCER": 0.21646341463414634,
+      "scopedWER": 0.5849056603773585,
+      "detectionPrecision": 0.8274111675126904,
+      "rssMiB": 687.1
+    },
+    {
+      "characters": 328,
+      "characterEdits": 122,
+      "words": 53,
+      "wordEdits": 44,
+      "tp": 123,
+      "fp": 34,
+      "missed": 69,
+      "identifiersExact": 3,
+      "identifiersWithoutWhitespace": 4,
+      "seconds": [
+        0.41469791799318045,
+        1.6392608680034755,
+        3.6070384139893577,
+        3.3086669220065232,
+        0.3577300079923589
+      ],
+      "name": "comparison/paddle-960",
+      "scopeLines": 20,
+      "scopedCER": 0.3719512195121951,
+      "scopedWER": 0.8301886792452831,
+      "detectionPrecision": 0.7834394904458599,
+      "rssMiB": 990.2
+    },
+    {
+      "characters": 328,
+      "characterEdits": 57,
+      "words": 53,
+      "wordEdits": 42,
+      "tp": 156,
+      "fp": 27,
+      "missed": 36,
+      "identifiersExact": 2,
+      "identifiersWithoutWhitespace": 4,
+      "seconds": [
+        1.034971343993675,
+        2.1931611960026203,
+        7.723714040999766,
+        9.48675522999838,
+        3.444417339997017
+      ],
+      "name": "final-paddle1600",
+      "scopeLines": 20,
+      "scopedCER": 0.17378048780487804,
+      "scopedWER": 0.7924528301886793,
+      "detectionPrecision": 0.8524590163934426,
+      "rssMiB": 994.5
+    },
+    {
+      "characters": 328,
+      "characterEdits": 50,
+      "words": 53,
+      "wordEdits": 26,
+      "tp": 152,
+      "fp": 51,
+      "missed": 40,
+      "identifiersExact": 4,
+      "identifiersWithoutWhitespace": 4,
+      "seconds": [
+        2.343494032000308,
+        6.073020986994379,
+        17.647844086997793,
+        11.55102440599876,
+        2.392811875004554
+      ],
+      "name": "comparison/hybrid-paddle-1600",
+      "scopeLines": 20,
+      "scopedCER": 0.1524390243902439,
+      "scopedWER": 0.49056603773584906,
+      "detectionPrecision": 0.7487684729064039,
+      "rssMiB": 981.3
+    },
+    {
+      "characters": 328,
+      "characterEdits": 117,
+      "words": 53,
+      "wordEdits": 24,
+      "tp": 100,
+      "fp": 14,
+      "missed": 92,
+      "identifiersExact": 3,
+      "identifiersWithoutWhitespace": 3,
+      "seconds": [
+        0.8374793749972014,
+        1.0330887039890513,
+        1.2625494319945574,
+        1.7691636569943512,
+        0.34710790099052247
+      ],
+      "name": "runly-fast",
+      "scopeLines": 20,
+      "scopedCER": 0.3567073170731707,
+      "scopedWER": 0.4528301886792453,
+      "detectionPrecision": 0.8771929824561403,
+      "rssMiB": 257.7265625
+    },
+    {
+      "characters": 328,
+      "characterEdits": 35,
+      "words": 53,
+      "wordEdits": 16,
+      "tp": 153,
+      "fp": 10,
+      "missed": 39,
+      "identifiersExact": 5,
+      "identifiersWithoutWhitespace": 5,
+      "seconds": [
+        0.8739228969934629,
+        1.367884948005667,
+        2.5556107760057785,
+        2.068759586007218,
+        0.5767803519993322
+      ],
+      "name": "runly-balanced",
+      "scopeLines": 20,
+      "scopedCER": 0.10670731707317073,
+      "scopedWER": 0.3018867924528302,
+      "detectionPrecision": 0.9386503067484663,
+      "rssMiB": 363.3203125
+    },
+    {
+      "characters": 328,
+      "characterEdits": 22,
+      "words": 53,
+      "wordEdits": 15,
+      "tp": 154,
+      "fp": 10,
+      "missed": 38,
+      "identifiersExact": 5,
+      "identifiersWithoutWhitespace": 5,
+      "seconds": [
+        2.6301198250002926,
+        2.706045023005572,
+        5.860699327007751,
+        5.217071221006336,
+        2.3552381270128535
+      ],
+      "name": "runly-accurate",
+      "scopeLines": 20,
+      "scopedCER": 0.06707317073170732,
+      "scopedWER": 0.2830188679245283,
+      "detectionPrecision": 0.9390243902439024,
+      "rssMiB": 357.58203125
+    },
+    {
+      "characters": 328,
+      "characterEdits": 225,
+      "words": 53,
+      "wordEdits": 72,
+      "tp": 0,
+      "fp": 0,
+      "missed": 0,
+      "identifiersExact": 4,
+      "identifiersWithoutWhitespace": 4,
+      "seconds": [
+        9.150335195008665,
+        8.168753705002018,
+        13.889938512002118,
+        10.56190715599223,
+        9.534643380000489
+      ],
+      "name": "tesseract-baseline",
+      "scopeLines": 20,
+      "scopedCER": 0.6859756097560976,
+      "scopedWER": 1.3584905660377358,
+      "detectionPrecision": null,
+      "rssMiB": null
+    }
+  ],
+  "syntheticCorpus": {
+    "files": 160,
+    "seed": 20270105,
+    "memoryMiB": 768,
+    "summary": {
+      "fast": {
+        "files": 144,
+        "errors": 8,
+        "identifierExactAll": 0.9488636363636364,
+        "extraTokens": 9,
+        "missingTokens": 55,
+        "negativeFiles": 8,
+        "negativeEmpty": 8,
+        "cerMean": 0.00504877474339172,
+        "werMean": 0.011111111111111112,
+        "identifierExact": 0.9940476190476191,
+        "secondsMean": 0.6667079906047648,
+        "secondsP95": 1.4909095619950676,
+        "peakRssMiB": 295.23046875,
+        "secondPasses": 0,
+        "searchQueries": 67,
+        "searchRecall": 0.9419642857142857,
+        "searchPrecision": 1.0
+      },
+      "balanced": {
+        "files": 144,
+        "errors": 8,
+        "identifierExactAll": 0.9545454545454546,
+        "extraTokens": 14,
+        "missingTokens": 54,
+        "negativeFiles": 8,
+        "negativeEmpty": 8,
+        "cerMean": 0.006329621220468863,
+        "werMean": 0.01355480938814272,
+        "identifierExact": 1.0,
+        "secondsMean": 0.7957722739101882,
+        "secondsP95": 1.7874194610049017,
+        "peakRssMiB": 368.11328125,
+        "secondPasses": 0,
+        "searchQueries": 67,
+        "searchRecall": 0.9464285714285714,
+        "searchPrecision": 1.0
+      },
+      "accurate": {
+        "files": 144,
+        "errors": 8,
+        "identifierExactAll": 0.9545454545454546,
+        "extraTokens": 14,
+        "missingTokens": 54,
+        "negativeFiles": 8,
+        "negativeEmpty": 8,
+        "cerMean": 0.006329621220468863,
+        "werMean": 0.01355480938814272,
+        "identifierExact": 1.0,
+        "secondsMean": 0.8453046600068572,
+        "secondsP95": 1.9259152529994026,
+        "peakRssMiB": 368.12890625,
+        "secondPasses": 20,
+        "searchQueries": 67,
+        "searchRecall": 0.9464285714285714,
+        "searchPrecision": 1.0
+      }
+    },
+    "byKind": {
+      "device-label": {
+        "fast": {
+          "files": 32,
+          "errors": 0,
+          "cerMean": 0.0006944444444444445,
+          "identifierExact": 1.0,
+          "secondsMean": 0.6697299524057598,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 32,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.8066599668150047,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 32,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.8469603702801578,
+          "secondPasses": 3
+        }
+      },
+      "glare-shadow": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.07143350093660653,
+          "identifierExact": 0.875,
+          "secondsMean": 0.6251028633760143,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.03672729961549837,
+          "identifierExact": 1.0,
+          "secondsMean": 0.8030033229988476,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.03672729961549837,
+          "identifierExact": 1.0,
+          "secondsMean": 0.7998827853734838,
+          "secondPasses": 0
+        }
+      },
+      "heic-photo": {
+        "fast": {
+          "files": 0,
+          "errors": 8,
+          "cerMean": null,
+          "identifierExact": 0.0,
+          "secondsMean": null,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 0,
+          "errors": 8,
+          "cerMean": null,
+          "identifierExact": 0.0,
+          "secondsMean": null,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 0,
+          "errors": 8,
+          "cerMean": null,
+          "identifierExact": 0.0,
+          "secondsMean": null,
+          "secondPasses": 0
+        }
+      },
+      "invoice": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.7456422693740024,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.8974225701258547,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.9283344502491673,
+          "secondPasses": 1
+        }
+      },
+      "office": {
+        "fast": {
+          "files": 32,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.012715909751022991,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 32,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.01070313918762622,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 32,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.01037018528131739,
+          "secondPasses": 0
+        }
+      },
+      "pdf-digital": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.1354094377529691,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.14301839137624484,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.05778556612676766,
+          "secondPasses": 0
+        }
+      },
+      "pdf-hybrid": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 1.4867696668698045,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.056372549019607844,
+          "identifierExact": 1.0,
+          "secondsMean": 1.7684048752507806,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.056372549019607844,
+          "identifierExact": 1.0,
+          "secondsMean": 2.0777286667507724,
+          "secondPasses": 6
+        }
+      },
+      "pdf-rotated": {
+        "fast": {
+          "files": 16,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 1.4443242383777033,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 16,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 1.7175622816866962,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 16,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 1.7109368436886143,
+          "secondPasses": 0
+        }
+      },
+      "pdf-scanned": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 1.5212307232504827,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.020833333333333336,
+          "identifierExact": 1.0,
+          "secondsMean": 1.77416007699685,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.020833333333333336,
+          "identifierExact": 1.0,
+          "secondsMean": 1.877260671251861,
+          "secondPasses": 2
+        }
+      },
+      "perspective-label": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.016666666666666666,
+          "identifierExact": 1.0,
+          "secondsMean": 0.7145453395005461,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.8871008658752544,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.899471138998706,
+          "secondPasses": 0
+        }
+      },
+      "screenshot": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.6727797156290762,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.8384809945000598,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.817355732246142,
+          "secondPasses": 0
+        }
+      },
+      "small-label": {
+        "fast": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.4808318897503341,
+          "secondPasses": 0
+        },
+        "balanced": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.5077328458755801,
+          "secondPasses": 0
+        },
+        "accurate": {
+          "files": 8,
+          "errors": 0,
+          "cerMean": 0.0,
+          "identifierExact": 1.0,
+          "secondsMean": 0.9064689595033997,
+          "secondPasses": 8
+        }
+      }
+    }
+  },
+  "resources": {
+    "sampledCgroupPeakBytes": 322646016,
+    "sampleIntervalMs": 20,
+    "kernelCgroupPeakBytes": null,
+    "memoryEvents": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\n",
+    "cpuBefore": "usage_usec 223440\nuser_usec 213725\nsystem_usec 9714\nnr_periods 4\nnr_throttled 0\nthrottled_usec 0\n",
+    "cpuAfter": "usage_usec 19595400\nuser_usec 14246656\nsystem_usec 5348744\nnr_periods 202\nnr_throttled 98\nthrottled_usec 133047\n",
+    "wallSeconds": 19.858739586008596,
+    "hardJobAddressSpaceMiB": 768,
+    "hardCgroupMemoryBytes": 1073741824,
+    "cpuMax": "100000 100000\n"
+  },
+  "scope": "spatial/background metrics on 5 real photos; transcription errors on 20 manually transcribed regions, not full-photo CER; synthetic corpus is separate",
+  "acceptance": {
+    "fullQualityAccepted": false,
+    "publicationApproved": false,
+    "reasons": [
+      "Published-region precision 154/164 is below 95%.",
+      "Real graphical false positives remain.",
+      "The real corpus is small and lacks independent negative material coverage.",
+      "Expat security findings must be resolved before publication."
+    ]
+  }
+}

@@ -1,5 +1,11 @@
 # Calidad OCR en fotografías: defecto abierto
 
+> Continuación: el candidato neuronal ya está integrado en worker, API, visor,
+> búsqueda y reprocesamiento versionado. Véanse [la evaluación de la integración](OCR_NEURAL_INTEGRATION.md)
+> y [el procedimiento de actualización](../CONTENT_INTELLIGENCE_NEURAL.md).
+> Este documento conserva la investigación previa; sus pendientes de implementación
+> describen el estado de aquel diagnóstico. La aceptación global de calidad sigue abierta.
+
 Fecha: 2026-12-03. Diagnóstico y prototipos locales; **sin certificación ni despliegue**.
 Encontrar un identificador no acredita la calidad del resto del resultado.
 
