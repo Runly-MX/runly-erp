@@ -8,7 +8,8 @@ import { ContentError, createContentIntelligence } from '../services/content-int
 
 const filtersSchema = z.strictObject({ folderId: z.uuid().optional(), mime: z.string().max(100).optional(),
   fromDate: z.iso.datetime().optional(), toDate: z.iso.datetime().optional(),
-  mode: z.enum(['all','never','failed','lowQuality','oldEngine']).default('all'),
+  mode: z.enum(['all','never','failed','empty','lowQuality','oldEngine']).default('all'),
+  engineVersion: z.string().min(1).max(120).optional(), pipelineVersion: z.string().min(1).max(120).optional(),
   belowConfidence: z.number().min(0).max(100).default(70), quality: z.enum(['fast','balanced','accurate']).optional(),
 });
 
@@ -91,7 +92,8 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
       engine: z.string().max(120), languages: z.array(z.string().max(30)).max(100), models: z.record(z.string(), z.string().max(128)),
       cpuLimit: z.number().positive().nullable(), memoryLimit: z.number().positive().nullable(),
       memoryUsed: z.number().nonnegative(), governor: z.enum(['ready','paused','unknown']),
-      protocol: z.number().int().min(1).max(2).default(1),
+      protocol: z.number().int().min(1).max(3).default(1),
+      pipelineVersion: z.string().max(120).optional(),
       cpuUsedPercent: z.number().nonnegative().nullable().optional(),
       tempFreeBytes: z.number().nonnegative().optional(),
       heif: z.boolean().optional(),

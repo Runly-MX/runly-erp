@@ -58,6 +58,11 @@ export function inspectFile(file, content) {
       if (octets.some((n) => n > 255)) continue
       if (/^(?:127\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/.test(ip) || ip === '0.0.0.0' || ip === '10.0.2.2') continue
       if (ssrfAddresses.get(file)?.has(ip)) continue
+      // A complete, exact dependency pin is a package version, not a host.
+      // Do not exempt comments, URLs or other content in this requirements file.
+      if (file === 'apps/content-worker/requirements.txt'
+        && /^[A-Za-z0-9_.-]+==\d+\.\d+\.\d+\.\d+\s*\\?$/.test(line)
+        && line.split('==')[1].trim().replace(/\s*\\$/, '') === ip) continue
       // This test specifically verifies rejection of public IPs and acceptance of LAN hosts.
       if (file === 'apps/desktop/src/native/__tests__/native-host.test.js' && ['8.8.' + '8.8', '192.168.' + '1.5'].includes(ip)) continue
       // Published reserved ranges in the SSRF deny policy and its adversarial

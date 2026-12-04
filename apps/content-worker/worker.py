@@ -21,7 +21,8 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageSequence, ImageStat, UnidentifiedImageError
 
-ENGINE = "runly-local-2"
+ENGINE = "runly-neural-3"
+PIPELINE_VERSION = 'neural-photo-1'
 MAX_TEXT = 1_000_000
 OMP_ENV = {**os.environ, "OMP_THREAD_LIMIT": "1", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
 warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -154,6 +155,9 @@ def office_pages(path, mime, limit):
 
 
 def model_info():
+    if os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx') == 'onnx':
+        from neural import model_info as neural_models
+        return neural_models()
     folders = [Path("/opt/content-tessdata-fast"), Path("/usr/share/tesseract-ocr/5/tessdata"), Path("/usr/share/tessdata")]
     models = {}
     for folder in folders:
@@ -164,13 +168,15 @@ def model_info():
     return models
 
 
-def page_result(unit, reference, text, source="digital", words=None, confidence=None, languages="", quality="balanced", canvas=None, second_passes=0, analysis=None):
+def page_result(unit, reference, text, source="digital", words=None, confidence=None, languages="", quality="balanced", canvas=None, second_passes=0, analysis=None, codes=None):
     if len(text) > 200000:
         raise ProcessingError("LIMIT")
     return {"unit": unit, "reference": reference, "text": text, "source": source,
-            "words": words or [], "confidence": confidence,
-            "engine": {"version": ENGINE, "languages": languages, "model":
-                       ("tessdata_best:e2aad9b983032bb1beff9133104a67cdbb87ca4d" if quality == "accurate" else "tessdata_fast:65727574dfcd264acbb0c3e07860e4e9e9b22185") if source == "ocr" else "native",
+            "words": words or [], "codes": codes or [], "confidence": confidence,
+            "engine": {"version": ENGINE, "pipelineVersion": PIPELINE_VERSION if os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx') == 'onnx' else 'tesseract-photo-legacy-2', "languages": languages, "model":
+                       ('ppocr-v4-det+latin-v5-rec' if os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx') == 'onnx' else
+                        ("tessdata_best:e2aad9b983032bb1beff9133104a67cdbb87ca4d" if quality == "accurate" else "tessdata_fast:65727574dfcd264acbb0c3e07860e4e9e9b22185")) if source == "ocr" else "native",
+                       **({'models': model_info()} if source == 'ocr' else {}),
                        **({"canvas": canvas} if canvas else {}), "secondPasses": second_passes,
                        **({"analysis": analysis} if analysis else {})}}
 
@@ -500,6 +506,20 @@ def rectify(gray, quad, policy):
 
 
 def recognize(image, directory, policy, details=None):
+    if image.width * image.height > policy['maxPixels']:
+        raise ProcessingError('LIMIT')
+    backend = os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx')
+    if backend == 'tesseract':
+        return recognize_tesseract(image, directory, policy, details)
+    if backend != 'onnx':
+        raise ProcessingError('UNSUPPORTED')
+    from neural import recognize as neural_recognize, LANGUAGES
+    if any(language not in LANGUAGES for language in policy.get('languages', ['spa', 'eng'])):
+        raise ProcessingError('UNSUPPORTED')
+    return neural_recognize(image, policy, details if details is not None else {})
+
+
+def recognize_tesseract(image, directory, policy, details=None):
     if image.width * image.height > policy["maxPixels"]:
         raise ProcessingError("LIMIT")
     image = ImageOps.exif_transpose(image).convert("RGB")
@@ -699,7 +719,7 @@ def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, r
         nonlocal characters, second_passes
         if page['unit'] in completed:
             return
-        characters += len(page['text'])
+        characters += len(page['text']) + sum(len(code['value']) + len(code['format']) + 3 for code in page.get('codes', []))
         second_passes += page['engine'].get('secondPasses',0)
         if characters > MAX_TEXT:
             raise ProcessingError('LIMIT')
@@ -736,7 +756,7 @@ def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, r
                         details = {}
                         text, words, confidence = recognize(image, directory, policy, details)
                     canvas = {'width':details['width'],'height':details['height'],'coordinateSpace':'pdf-raster'}
-                    emit(page_result(unit, f"Página {unit}", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details)),min(count,policy['maxPages']))
+                    emit(page_result(unit, f"Página {unit}", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details),codes=details.get('codes')),min(count,policy['maxPages']))
                     Path(prefix + ".png").unlink(missing_ok=True)
                 else:
                     # A digital-only pass must not report a scanned page as fully processed.
@@ -761,7 +781,7 @@ def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, r
             details = {}
             text, words, confidence = recognize(image, directory, policy, details)
             canvas = {'width':details['width'],'height':details['height'],'coordinateSpace':'exif-oriented-image','source':'heif-primary'}
-            emit(page_result(1, "Imagen 1", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details)),1)
+            emit(page_result(1, "Imagen 1", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details),codes=details.get('codes')),1)
         elif mime.startswith("image/") and mime != "image/svg+xml":
             if not policy["allowOcr"] or not policy.get('imageOcr', True):
                 raise ProcessingError("UNSUPPORTED")
@@ -782,7 +802,7 @@ def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, r
                     text, words, confidence = recognize(frame, directory, policy, details)
                     canvas = {'width':details['width'],'height':details['height'],'coordinateSpace':'exif-oriented-image'}
                     total = min(getattr(image, 'n_frames', 1), policy["maxPages"])
-                    emit(page_result(i+1, f"Imagen {i+1}", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details)),total)
+                    emit(page_result(i+1, f"Imagen {i+1}", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details),codes=details.get('codes')),total)
                     progress(min(99, int(100 * (i+1) / total)))
         elif mime.startswith("text/") or mime in ("application/json", "application/xml", "image/svg+xml"):
             if not policy.get('digitalExtraction', True):
@@ -862,18 +882,27 @@ def ocr_page_pdf(jpeg, image_size, page_size, words, canvas, orientation=0):
         text = word["text"][:200]
         if not text.strip():
             continue
-        sideways = orientation in (90, 270)
-        along = (word["height"] * sy) if sideways else (word["width"] * sx)     # extent in the direction the text runs
-        across = (word["width"] * sx) if sideways else (word["height"] * sy)    # extent of the glyph height
+        if word.get('polygon'):
+            points = [(word['polygon'][i] * sx, height - word['polygon'][i + 1] * sy) for i in range(0, 8, 2)]
+            vx = (points[1][0] - points[0][0] + points[2][0] - points[3][0]) / 2
+            vy = (points[1][1] - points[0][1] + points[2][1] - points[3][1]) / 2
+            along = max(.1, math.hypot(vx, vy))
+            across = (math.dist(points[0], points[3]) + math.dist(points[1], points[2])) / 2
+            cos, sin = vx / along, vy / along
+            cx, cy = sum(p[0] for p in points) / 4, sum(p[1] for p in points) / 4
+        else:
+            sideways = orientation in (90, 270)
+            along = (word["height"] * sy) if sideways else (word["width"] * sx)
+            across = (word["width"] * sx) if sideways else (word["height"] * sy)
+            cx, cy = (word["x"] + word["width"] / 2) * sx, height - (word["y"] + word["height"] / 2) * sy
+            cos, sin = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}.get(orientation, (1, 0))
         size = max(1.0, across * 0.85)
         horizontal = max(10.0, min(400.0, 100 * along / max(0.1, helvetica_width(text, size))))
         literal, dropped = pdf_string(text + " ", table)
         lost += dropped
-        cx, cy = (word["x"] + word["width"] / 2) * sx, height - (word["y"] + word["height"] / 2) * sy
-        # Text runs counter-clockwise by `orientation` degrees in the page (90: bottom-to-top, 270: top-to-bottom, 180: upside down).
-        cos, sin = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}.get(orientation, (1, 0))
+        # Neural polygons preserve each line's direction, including mixed orientations.
         lx, ly = -along / 2, -across / 2 + across * 0.2
-        stream.append(f"BT /F1 {size:.2f} Tf {horizontal:.1f} Tz {cos} {sin} {-sin} {cos} {cx + lx * cos - ly * sin:.2f} {cy + lx * sin + ly * cos:.2f} Tm ".encode() + literal + b" Tj ET")
+        stream.append(f"BT /F1 {size:.2f} Tf {horizontal:.1f} Tz {cos:.8f} {sin:.8f} {-sin:.8f} {cos:.8f} {cx + lx * cos - ly * sin:.2f} {cy + lx * sin + ly * cos:.2f} Tm ".encode() + literal + b" Tj ET")
     cmap = tounicode_cmap(table)
     content = f"q {width:.2f} 0 0 {height:.2f} 0 0 cm /Im1 Do Q\n3 Tr\n".encode() + b"\n".join(stream)
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -1131,6 +1160,11 @@ def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_FSIZE, (64_000_000, 64_000_000))
     models = model_info()
+    if os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx') == 'onnx':
+        from neural import LANGUAGES
+        languages = LANGUAGES
+    else:
+        languages = sorted(k for k in models if ':' not in k)
     worker_id = os.environ.get("RUNLY_CONTENT_WORKER_ID", "local-1")
     resource_paused = False
     cpu_paused = False
@@ -1150,8 +1184,8 @@ def main():
             cpu_debt=next_cpu_debt(cpu_debt,cpu_percent,cpu_budget,elapsed)
             resource_paused,cpu_paused,_reason=governor_decision(limit,used,cpu,free_tmp,cpu_percent,cpu_debt,cpu_budget,resource_paused,cpu_paused)
             paused=resource_paused or cpu_paused
-            capabilities = {"engine": ENGINE, "languages": sorted(k for k in models if ':' not in k), "models": models, "cpuLimit": cpu,
-                            "memoryLimit": limit, "memoryUsed": used, "governor": "paused" if paused else "ready",'protocol':2,
+            capabilities = {"engine": ENGINE, "pipelineVersion": PIPELINE_VERSION if os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx') == 'onnx' else 'tesseract-photo-legacy-2', "languages": languages, "models": models, "cpuLimit": cpu,
+                            "memoryLimit": limit, "memoryUsed": used, "governor": "paused" if paused else "ready",'protocol':3,
                             'cpuUsedPercent':cpu_percent,'tempFreeBytes':free_tmp,'heif':os.environ.get("RUNLY_CONTENT_HEIC","off").lower()=="on"}
             api("heartbeat", {"id": worker_id, "capabilities": capabilities})
             if paused:
@@ -1165,10 +1199,10 @@ def main():
                 cpu_budget = job['policy'].get('cpuBudgetPercent', 80)
                 supervise(job, worker_id, capabilities)
                 continue
-            if any(lang not in models for lang in job["policy"]["languages"]):
+            if job['mimeType'].startswith('image/') and job['mimeType'] != 'image/svg+xml' and any(lang not in languages for lang in job["policy"]["languages"]):
                 api(f"jobs/{job['id']}/result", {"pages": [], "errorCode": "UNSUPPORTED"}, job["lease"])
                 continue
-            if job['policy']['quality'] == 'accurate' and any('best:' + lang not in models for lang in job['policy']['languages']):
+            if os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx') == 'tesseract' and job['policy']['quality'] == 'accurate' and any('best:' + lang not in models for lang in job['policy']['languages']):
                 api(f"jobs/{job['id']}/result", {"pages": [], "errorCode": "UNSUPPORTED"}, job["lease"])
                 continue
             cpu_budget = job['policy'].get('cpuBudgetPercent',80)

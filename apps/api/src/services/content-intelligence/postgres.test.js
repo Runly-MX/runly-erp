@@ -11,12 +11,13 @@ import { fileURLToPath } from 'node:url';
 import { createContentIntelligence } from './service.js';
 import { createFilesService } from '../files-service.js';
 import { createContentIntelligenceRouter } from '../../routes/content-intelligence.js';
+import { ENGINE_VERSION, PIPELINE_VERSION } from './policy.js';
 
 const url = process.env.CI_CONTENT_DATABASE_URL;
 let db, pool, service, companyId, otherCompany, owner, viewer, file, args, filesService, storage;
 let originalBytes = Buffer.from('synthetic original');
 const policy = { profile: 'SMART', historical: true, concurrency: 2 };
-const worker = { engine: 'test', protocol: 2, languages: ['spa','eng'], models: {}, cpuLimit: 1, memoryLimit: 536870912, memoryUsed: 100000000, governor: 'ready' };
+const worker = { engine: 'test', protocol: 3, languages: ['spa','eng'], models: {}, cpuLimit: 1, memoryLimit: 1073741824, memoryUsed: 100000000, governor: 'ready' };
 const page = text => ({ unit: 1, source: 'ocr', reference: 'Imagen 1', text, engine: { version: 'test', languages: 'spa+eng', model: 'synthetic' } });
 
 before(async () => {
@@ -42,7 +43,7 @@ before(async () => {
       before jsonb,after jsonb,metadata jsonb,created_at timestamp DEFAULT now());`);
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270115000000_content_intelligence/migration.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270116000000_content_intelligence_consolidation/migration.sql', import.meta.url), 'utf8'));
-  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege']) {
+  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege','20270123000000_content_neural_results']) {
     await pool.query(await readFile(new URL(`../../../../../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8'));
   }
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
@@ -164,8 +165,8 @@ test('ranked cursor is opaque, scoped and paginates exact before controlled appr
     INSERT INTO file_asset(bucket,object_key,original_name,mime_type,size_bytes,entity_type,module_key,entity_id,uploaded_by_id,access_scope)
     SELECT 'test','cursor-'||n,'Cursor '||n,'text/plain',50,'AtlasFile','runly.files',$1,$2,'RESTRICTED' FROM generate_series(1,51) n
     RETURNING *), jobs AS (
-    INSERT INTO runly_content.job(company_id,file_id,revision,object_key,state,quality)
-    SELECT entity_id,id,content_revision,object_key,'done','balanced' FROM files ON CONFLICT(file_id,revision) DO UPDATE SET state='done' RETURNING *)
+    INSERT INTO runly_content.job(company_id,file_id,revision,object_key,state,quality,published_at,published_state)
+    SELECT entity_id,id,content_revision,object_key,'done','balanced',now(),'done' FROM files ON CONFLICT(file_id,revision) DO UPDATE SET state='done',published_at=now(),published_state='done' RETURNING *)
     INSERT INTO runly_content.page(job_id,unit,source,reference,text,normalized,engine)
     SELECT id,1,'digital','Documento',CASE WHEN object_key='cursor-51' THEN 'CURS0R987' ELSE 'CURSOR987' END,
       CASE WHEN object_key='cursor-51' THEN 'curs0r987' ELSE 'cursor987' END,'{}'::jsonb FROM jobs`,[companyId,owner]);
@@ -260,10 +261,15 @@ test('resilience and isolation: stale heartbeat, duplicate requests, deletion mi
 test('real isolated Docker worker: historical image -> download -> OCR -> indexed search', { skip: !url || process.env.CI_CONTENT_DOCKER !== '1', timeout: 300000 }, async () => {
   const run = promisify(execFile);
   const image = process.env.CI_CONTENT_WORKER_IMAGE || 'runly-content-test';
+  const ownedResources=['--label','project=runly','--label',`session=${process.env.CI_CONTENT_SESSION??`content-ocr-test-${process.pid}`}`,
+    '--label',`commit=${process.env.CI_CONTENT_EXPECTED_SHA??'working-tree'}`,'--label',`expires=${new Date(Date.now()+3600000).toISOString()}`,
+    '--log-opt','max-size=10m','--log-opt','max-file=3'];
   const corpusDir = fileURLToPath(new URL('../../../../content-worker', import.meta.url));
   const generated = await run('docker', ['run','--rm','--network','none','--mount',`type=bind,source=${corpusDir},target=/tests,readonly`,
+    ...ownedResources,'--label','purpose=synthetic-fixture','--cpus','1','--memory','256m',
     '--workdir','/tests',image,'python3','-c',"from test_worker import label; import sys; label().save(sys.stdout.buffer, 'PNG')"], { encoding: 'buffer', maxBuffer: 2000000 });
   originalBytes = generated.stdout;
+  assert.equal(originalBytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a','The fixture stream must contain only a PNG');
   const workerToken = 'synthetic-test-worker-key-with-no-production-access';
   const app = createContentIntelligenceRouter({ prisma: db, filesService, supabaseAdmin: storage,
     authMiddleware: async (c, next) => { c.set('companyId', companyId); c.set('userId', owner); c.set('authUserId', 'synthetic'); c.set('tenantContext', { isAdmin: true, isCompanyAdmin: true, permissionSet: new Set() }); return next(); },
@@ -273,10 +279,16 @@ test('real isolated Docker worker: historical image -> download -> OCR -> indexe
   const port = server.address().port;
   const name = 'runly-content-e2e-test';
   const workerNames = [name];
-  const startWorker = (containerName, id, cpus = '1', memory = '1g') => run('docker', ['run','--detach','--name',containerName,'--cpus',cpus,'--memory',memory,'--pids-limit','64','--read-only',
+  const createdWorkerIds=[];
+  const startWorker = async (containerName, id, cpus = '1', memory = '1g') => {
+    const created=await run('docker', ['run','--detach','--name',containerName,'--cpus',cpus,'--memory',memory,'--pids-limit','64','--read-only',
+    ...ownedResources,'--label','purpose=worker-api-integration',
     '--tmpfs','/tmp:size=268435456,mode=1777,noexec,nosuid,nodev','--cap-drop','ALL','--security-opt','no-new-privileges:true',
     '--env',`RUNLY_CONTENT_API_URL=http://host.docker.internal:${port}`,'--env',`RUNLY_CONTENT_WORKER_TOKEN=${workerToken}`,
     '--env',`RUNLY_CONTENT_WORKER_ID=${id}`,'--mount',`type=bind,source=${fileURLToPath(new URL('../../../../content-worker/worker.py', import.meta.url))},target=/app/worker.py,readonly`, image]);
+    createdWorkerIds.push(created.stdout.trim());
+    return created;
+  };
   try {
     // OFF uploads do not queue; explicit historical activation later discovers the same original.
     const historic = await db.fileAsset.create({ data: { bucket: 'test', objectKey: 'historic.png', originalName: 'Etiqueta histórica.png', mimeType: 'image/png', sizeBytes: originalBytes.length,
@@ -293,7 +305,7 @@ test('real isolated Docker worker: historical image -> download -> OCR -> indexe
       if (['done','failed','unsupported'].includes(output.state)) break;
       await new Promise(resolve => setTimeout(resolve, 500));
     }
-    assert.equal(output.state, 'done');
+    assert.equal(output.state, 'done', JSON.stringify({state:output.state,errorCode:output.errorCode,quality:output.quality}));
     assert.ok(output.pages.some(p => p.source === 'ocr' && p.text.includes('ABC123XYZ')), JSON.stringify(output.pages.map(p => p.text)));
     const response = await app.request('/content/search?q=ABC123XYZ&searchIn=ocr');
     assert.equal(response.status, 200);
@@ -337,8 +349,8 @@ test('real isolated Docker worker: historical image -> download -> OCR -> indexe
       console.log(JSON.stringify({ ftsPlan: plan.rows[0]['QUERY PLAN'] }));
     }
   } finally {
-    await run('docker', ['rm','--force',...workerNames]).catch(() => {});
-    await new Promise(resolve => server.close(resolve));
+    try { if (createdWorkerIds.length) await run('docker', ['rm','--force',...createdWorkerIds]); }
+    finally { await new Promise(resolve => server.close(resolve)); }
   }
 });
 
@@ -381,5 +393,61 @@ test('least privilege: trigger functions grant EXECUTE to no one else, and trigg
     await pool.query(`DELETE FROM file_asset WHERE object_key='priv/a.png'`);
     await pool.query(`REVOKE ALL ON ALL TABLES IN SCHEMA runly_content FROM ci_priv_writer; REVOKE ALL ON file_asset FROM ci_priv_writer; REVOKE USAGE ON SCHEMA runly_content FROM ci_priv_writer; DROP ROLE ci_priv_writer`);
   }
+});
+
+test('reprocessing stages an entire version, keeps the published result on failure and swaps codes/index atomically', {skip:!url}, async()=>{
+  const settings={...policy,retries:1};
+  await service.savePolicy('instance',settings,args.activeContext);
+  await service.savePolicy(companyId,settings,args.activeContext);
+  await pool.query("UPDATE runly_content.job SET state='cancelled',lease_hash=NULL,lease_until=NULL WHERE state IN ('pending','processing')");
+  await service.heartbeat('atomic-worker',worker);
+  const entry=await db.fileAsset.create({data:{bucket:'test',objectKey:'atomic.png',originalName:'Atomic.png',mimeType:'image/png',sizeBytes:100,
+    entityType:'AtlasFile',moduleKey:'runly.files',entityId:companyId,uploadedById:owner,accessScope:'RESTRICTED'}});
+  const requestArgs={...args,id:entry.id};
+  const initial=await service.claim('atomic-worker');
+  await service.complete(initial.id,initial.lease,{pages:[page('OLD-SERIAL-AB123')]});
+  const before=await service.result(requestArgs);
+  await service.request(requestArgs,{reprocess:true,quality:'accurate'});
+  const failed=await service.claim('atomic-worker');
+  assert.equal(failed.id,initial.id,'A reprocess must not delete its job or published pages');
+  const replacement={...page('NEW-SERIAL-ZX789'),words:[{text:'NEW-SERIAL-ZX789',x:1,y:1,width:90,height:10,confidence:99,line:0}],
+    codes:[{value:'QRVALUE987',format:'QR Code',x:10,y:20,width:30,height:30,polygon:[10,20,40,20,40,50,10,50]}],
+    engine:{version:ENGINE_VERSION,pipelineVersion:PIPELINE_VERSION,model:'synthetic',languages:'spa+eng',models:{},
+      canvas:{width:200,height:100,coordinateSpace:'exif-oriented-image'}}};
+  await service.checkpoint(failed.id,failed.lease,{page:replacement,totalUnits:1});
+  assert.equal((await service.result(requestArgs)).pages[0].text,'OLD-SERIAL-AB123');
+  assert.equal((await service.search(args,{q:'OLD-SERIAL-AB123'})).data.length,1);
+  assert.equal((await service.search(args,{q:'NEW-SERIAL-ZX789'})).data.length,0);
+  assert.equal((await service.search(args,{q:'QRVALUE987'})).data.length,0);
+  await service.complete(failed.id,failed.lease,{pages:[],errorCode:'PARSER'});
+  assert.equal((await service.result(requestArgs)).publishedAt.toISOString(),before.publishedAt.toISOString());
+  assert.equal((await service.result(requestArgs)).pages[0].text,'OLD-SERIAL-AB123');
+  await service.request(requestArgs,{reprocess:true,quality:'accurate'});
+  const next=await service.claim('atomic-worker');
+  assert.deepEqual(next.resumeUnits,[]);
+  await service.checkpoint(next.id,next.lease,{page:replacement,totalUnits:1});
+  await pool.query("CREATE FUNCTION runly_content.reject_publication() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'publication test failure'; END $$; CREATE TRIGGER reject_publication BEFORE INSERT ON runly_content.page FOR EACH ROW EXECUTE FUNCTION runly_content.reject_publication()");
+  try {
+    await assert.rejects(service.complete(next.id,next.lease,{pages:[]}),/publication test failure/);
+    assert.equal((await service.result(requestArgs)).pages[0].text,'OLD-SERIAL-AB123');
+    assert.equal((await service.search(args,{q:'OLD-SERIAL-AB123'})).data.length,1);
+  } finally {
+    await pool.query('DROP TRIGGER reject_publication ON runly_content.page; DROP FUNCTION runly_content.reject_publication()');
+  }
+  await service.complete(next.id,next.lease,{pages:[]});
+  const published=await service.result(requestArgs);
+  assert.equal(published.pages[0].text,'NEW-SERIAL-ZX789');
+  assert.equal(published.pages[0].codes[0].value,'QRVALUE987');
+  assert.equal(published.publishedEngine.pipelineVersion,PIPELINE_VERSION);
+  assert.equal((await service.search(args,{q:'OLD-SERIAL-AB123'})).data.length,0);
+  assert.equal((await service.search(args,{q:'NEW-SERIAL-ZX789'})).data.length,1);
+  const codeMatch=(await service.search(args,{q:'QRVALUE987'})).data[0];
+  assert.ok(codeMatch.contentMatch.snippet.includes('QRVALUE987'));
+  assert.equal((await db.fileAsset.findUnique({where:{id:entry.id}})).contentRevision,1);
+  const attempts=(await pool.query('SELECT count(*)::int AS n FROM runly_content.attempt WHERE job_id=$1',[initial.id])).rows[0].n;
+  assert.equal(attempts,3,'Attempt history survives reprocessing; retries reset per generation');
+  await assert.rejects(service.backfill(companyId,'start',{mode:'lowQuality'},args.activeContext),/calibrada/);
+  await db.fileAsset.delete({where:{id:entry.id}});
+  await service.savePolicy('instance',{profile:'OFF'},args.activeContext);
 });
 

@@ -14,7 +14,7 @@ export const policySchema = z.strictObject({
   imageOcr: z.boolean().default(true),
   pdfOcr: z.boolean().default(true),
   allowedMimeTypes: z.array(z.string().regex(/^(image|text|application)\/[a-z0-9.+-]+$/)).max(30).default([]),
-  memoryMiB: z.number().int().min(128).max(4096).default(512),
+  memoryMiB: z.number().int().min(128).max(4096).default(768),
   threads: z.number().int().min(1).max(4).default(1),
   cpuBudgetPercent: z.number().int().min(10).max(100).default(80),
   dailyProcessingSeconds: z.number().int().min(60).max(86400).default(86400),
@@ -35,7 +35,8 @@ export const policySchema = z.strictObject({
 });
 
 export const DEFAULT_POLICY = policySchema.parse({});
-export const ENGINE_VERSION = 'runly-local-2';
+export const ENGINE_VERSION = 'runly-neural-3';
+export const PIPELINE_VERSION = 'neural-photo-1';
 
 export function effectivePolicy(instance = {}, company = {}) {
   const global = policySchema.parse(instance);
@@ -101,7 +102,7 @@ export function operationalState(effective, workers = [], now = new Date()) {
   if (effective.profile === 'OFF') return 'disabled';
   if (effective.paused) return 'paused-manual';
   if (!workers.length) return 'not-installed';
-  const live = workers.find(w => w.connected && Number(w.capabilities?.protocol ?? 1) >= 2);
+  const live = workers.find(w => w.connected && Number(w.capabilities?.protocol ?? 1) >= 3);
   if (!live) return 'disconnected';
   if (!withinSchedule(effective.schedule, now)) return 'outside-schedule';
   if (live.capabilities?.governor === 'paused') return 'paused-resources';

@@ -1,12 +1,13 @@
 import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { z } from 'zod';
-import { DEFAULT_POLICY, ENGINE_VERSION, effectivePolicy, normalizeText, operationalState, policySchema, processingAllowed, supportedFile, withinSchedule } from './policy.js';
+import { DEFAULT_POLICY, ENGINE_VERSION, PIPELINE_VERSION, effectivePolicy, normalizeText, operationalState, policySchema, processingAllowed, supportedFile, withinSchedule } from './policy.js';
 import { fileKindWhere } from '../files/query.js';
 import { isFilesOrigin } from '../files/visibility.js';
 import { recordFilesWhere } from '../files/record-folders.js';
 import { createContentPressure } from './resource-pressure.js';
 import { searchQuery } from './search-query.js';
 import { toInternalSupabaseUrl } from '../../lib/supabase-public-url.js';
+import { contentPageText as indexText } from '@runly/core/browser';
 
 const uuid = z.uuid();
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -19,9 +20,14 @@ export const pageSchema = z.object({
     text: z.string().max(200000),
     words: z.array(z.object({ text: z.string().max(500), x: z.number().nonnegative(), y: z.number().nonnegative(),
       width: z.number().nonnegative(), height: z.number().nonnegative(), confidence: z.number().min(0).max(100),
+      line: z.number().int().min(0).max(20000).optional(),
       polygon: z.array(z.number().nonnegative()).length(8).optional() })).max(20000).default([]),
+    codes: z.array(z.object({ value: z.string().min(1).max(4096), format: z.string().min(1).max(80),
+      x: z.number().nonnegative(), y: z.number().nonnegative(), width: z.number().nonnegative(), height: z.number().nonnegative(),
+      polygon: z.array(z.number().nonnegative()).length(8) })).max(100).default([]),
     confidence: z.number().min(0).max(100).nullable().default(null),
-    engine: z.object({ version: z.string().max(120), languages: z.string().max(100), model: z.string().max(200),
+    engine: z.object({ version: z.string().max(120), pipelineVersion: z.string().max(120).optional(), languages: z.string().max(100), model: z.string().max(200),
+      models: z.record(z.string().max(80), z.string().max(128)).optional(),
       canvas: z.object({ width: z.number().positive().max(40000000), height: z.number().positive().max(40000000),
         coordinateSpace: z.enum(['exif-oriented-image','pdf-raster']), pageWidth: z.number().positive().optional(), pageHeight: z.number().positive().optional(),
       }).optional(), secondPasses: z.number().int().min(0).max(10).optional(),
@@ -98,10 +104,14 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       coalesce(sum(jobs) FILTER (WHERE company_id=${file.entityId}::uuid),0)::int AS company
       FROM runly_content.totals WHERE state IN ('pending','processing')`;
     if (capacity.total >= 4000 || capacity.company >= p.maxPending) return false;
-    if (reprocess) await db.$executeRaw`DELETE FROM runly_content.job WHERE file_id=${file.id}::uuid AND state NOT IN ('pending','processing')`;
     const added = await db.$executeRaw`INSERT INTO runly_content.job(company_id,file_id,revision,object_key,manual,priority,quality)
       VALUES (${file.entityId}::uuid,${file.id}::uuid,${file.contentRevision},${file.objectKey},${manual},${priority},${quality})
-      ON CONFLICT (file_id,revision) DO NOTHING`;
+      ON CONFLICT (file_id,revision) DO UPDATE SET state='pending',manual=EXCLUDED.manual,priority=EXCLUDED.priority,quality=EXCLUDED.quality,
+        generation_attempts=0,pipeline_key=NULL,completed_units=0,total_units=NULL,progress=0,error_code=NULL,
+        lease_hash=NULL,lease_until=NULL,available_at=now(),started_at=NULL,finished_at=NULL,updated_at=now()
+      WHERE ${reprocess} AND runly_content.job.state NOT IN ('pending','processing')`;
+    if (added) await db.$executeRaw`DELETE FROM runly_content.candidate_page WHERE job_id IN
+      (SELECT id FROM runly_content.job WHERE file_id=${file.id}::uuid AND revision=${file.contentRevision})`;
     return added > 0;
   }
   async function request(args, { quality, reprocess = false } = {}) {
@@ -111,7 +121,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     if (!supportedFile(file)) throw new ContentError('Formato no compatible.', 415);
     if (!processingAllowed(p,file,true)) throw new ContentError('La política no permite procesar este tipo de archivo.',409);
     if (file.sizeBytes > p.maxFileBytes) throw new ContentError('El archivo excede el límite.', 413);
-    const [worker] = await prisma.$queryRaw`SELECT id FROM runly_content.worker WHERE heartbeat_at > now()-interval '90 seconds' AND capabilities->>'governor' IN ('ready','paused') AND coalesce((capabilities->>'protocol')::int,1)>=2 LIMIT 1`;
+    const [worker] = await prisma.$queryRaw`SELECT id FROM runly_content.worker WHERE heartbeat_at > now()-interval '90 seconds' AND capabilities->>'governor' IN ('ready','paused') AND coalesce((capabilities->>'protocol')::int,1)>=3 LIMIT 1`;
     if (!worker) throw new ContentError('El worker está desconectado. Instala o inicia el servicio opcional.', 409);
     const queued = await prisma.$transaction(async db => {
       const ok = await enqueue(db, file, p, { manual: true, priority: 0, quality: quality ?? p.quality, reprocess });
@@ -129,12 +139,13 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const p = await effective(file.entityId);
     if (!p.searchEnabled) return { state: 'disabled', pages: [] };
     const [job] = await prisma.$queryRaw`SELECT id,state,progress,error_code AS "errorCode",quality,updated_at AS "updatedAt",
-      completed_units AS "completedUnits",total_units AS "totalUnits",derived_bytes::float AS "derivedBytes",elapsed_ms AS "elapsedMs"
+      completed_units AS "completedUnits",total_units AS "totalUnits",derived_bytes::float AS "derivedBytes",elapsed_ms AS "elapsedMs",
+      published_at AS "publishedAt",published_state AS "publishedState",published_engine AS "publishedEngine"
       FROM runly_content.job WHERE file_id=${file.id}::uuid AND company_id=${file.entityId}::uuid
       AND revision=${file.contentRevision} AND object_key=${file.objectKey}`;
     if (!job) return { state: p.profile === 'OFF' ? 'disabled' : supportedFile(file) ? 'unprocessed' : 'unsupported', pages: [] };
     const requested = unit == null ? null : Number(unit);
-    const pages = await prisma.$queryRaw`SELECT unit,source,reference,text,confidence,engine,wc AS "wordCount",
+    const pages = await prisma.$queryRaw`SELECT unit,source,reference,text,codes,confidence,engine,wc AS "wordCount",
       CASE WHEN (${requested}::int IS NULL AND total<=${WORD_BUDGET}) OR unit=${requested}::int THEN words ELSE '[]'::jsonb END AS words,
       NOT ((${requested}::int IS NULL AND total<=${WORD_BUDGET}) OR unit=${requested}::int) AND wc>0 AS "wordsOmitted"
       FROM (SELECT p.*,jsonb_array_length(p.words) AS wc,sum(jsonb_array_length(p.words)) OVER (ORDER BY p.unit) AS total
@@ -169,7 +180,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       JOIN file_asset current ON current.id=j.file_id
       WHERE j.company_id=${companyId}::uuid AND current.enabled AND j.company_id=current.entity_id
         AND j.revision=current.content_revision AND j.object_key=current.object_key
-        AND j.state IN ('done','partial','empty') AND (${source}::text IS NULL OR p.source=${source})
+        AND j.published_at IS NOT NULL AND (${source}::text IS NULL OR p.source=${source})
         AND p.search_vector @@ to_tsquery('simple',${expanded}) GROUP BY j.file_id
       UNION ALL
       SELECT id,90 AS rank FROM file_asset WHERE ${query.searchIn === 'all'} AND entity_id=${companyId}::uuid AND enabled
@@ -188,11 +199,11 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       ORDER BY ranked.rank DESC,f.id LIMIT ${pageSize}`;
     const data = [];
     const recordFilter = query.record ? await recordFilesWhere(prisma, companyId, String(query.record)) : null;
-    const candidatePages = candidates.length ? await prisma.$queryRaw`SELECT DISTINCT ON (j.file_id) j.file_id,p.unit,p.reference,p.source,p.text,
+    const candidatePages = candidates.length ? await prisma.$queryRaw`SELECT DISTINCT ON (j.file_id) j.file_id,p.unit,p.reference,p.source,p.text,p.codes,
       p.search_vector @@ to_tsquery('simple',${tsquery}) AS exact FROM runly_content.page p
       JOIN runly_content.job j ON j.id=p.job_id JOIN file_asset f ON f.id=j.file_id
       WHERE j.file_id=ANY(${candidates.map(candidate=>candidate.id)}::uuid[]) AND f.enabled AND j.company_id=${companyId}::uuid
-      AND j.revision=f.content_revision AND j.object_key=f.object_key AND j.state IN ('done','partial','empty')
+      AND j.revision=f.content_revision AND j.object_key=f.object_key AND j.published_at IS NOT NULL
       AND (${source}::text IS NULL OR p.source=${source}) AND p.search_vector @@ to_tsquery('simple',${expanded})
       ORDER BY j.file_id,exact DESC,p.unit` : [];
     const byFile = new Map(candidatePages.map(page=>[page.file_id,page]));
@@ -210,6 +221,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       if ((query.kind || recordFilter) && !await prisma.fileAsset.findFirst({ where: { id: file.id,
         AND: [fileKindWhere(query.kind), ...(recordFilter ? [recordFilter] : [])] }, select: { id: true } })) continue;
       const match = byFile.get(file.id);
+      if (match?.codes?.length) match.text = indexText(match);
       const at = match ? Math.max(0, normalizeText(match.text).indexOf(terms[0]) - 60) : 0;
       data.push({ ...file, contentMatch: match ? { source: match.source, page: match.unit, reference: match.reference, snippet: match.text.slice(at, at + 240), terms,
         approximate:!match.exact } : null });
@@ -277,6 +289,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   }
   async function backfill(companyId, action, filters, context) {
     uuid.parse(companyId);
+    if (filters?.mode === 'lowQuality') throw new ContentError('No hay una métrica de calidad calibrada. Selecciona archivos sin texto, fallidos o de una versión anterior.', 409);
     const p = await effective(companyId);
     if (['start','resume'].includes(action) && (!p.historical || p.profile === 'OFF')) throw new ContentError('Habilita la indexación histórica en instancia y empresa.', 409);
     return prisma.$transaction(async db => {
@@ -294,7 +307,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       return { ok: true };
     });
   }
-  async function discover(db) {
+  async function discover(db, target) {
     const [globalPending] = await db.$queryRaw`SELECT coalesce(sum(jobs),0)::int AS n FROM runly_content.totals WHERE state IN ('pending','processing')`;
     if (globalPending.n >= 4000) return;
     const scans = await db.$queryRaw`SELECT * FROM runly_content.backfill WHERE state='running'
@@ -315,18 +328,24 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
         } } : {}),
       }, orderBy: { id: 'asc' }, take: room });
       let enqueued=0,omitted=0;
-      const existing = files.length ? await db.$queryRaw`SELECT j.file_id,j.state,
-        min(p.confidence) AS confidence,bool_or(p.engine->>'version'<>${ENGINE_VERSION}) AS old_engine
-        FROM runly_content.job j LEFT JOIN runly_content.page p ON p.job_id=j.id
-        WHERE j.file_id=ANY(${files.map(file=>file.id)}::uuid[]) GROUP BY j.file_id,j.state` : [];
+      const existing = files.length ? await db.$queryRaw`SELECT j.file_id,j.state,j.published_state,
+        ((j.published_engine->>'version' IS DISTINCT FROM ${target.engine}
+          OR j.published_engine->>'pipelineVersion' IS DISTINCT FROM ${target.pipelineVersion??PIPELINE_VERSION}
+          OR j.published_engine->'models' IS DISTINCT FROM ${JSON.stringify(target.models)}::jsonb)
+          AND EXISTS(SELECT 1 FROM runly_content.page p WHERE p.job_id=j.id AND p.source='ocr')) AS old_engine,
+        j.published_engine->>'version' AS engine_version,j.published_engine->>'pipelineVersion' AS pipeline_version
+        FROM runly_content.job j WHERE j.file_id=ANY(${files.map(file=>file.id)}::uuid[])` : [];
       const byFile = new Map(existing.map(job=>[job.file_id,job]));
       for (const file of files) {
         const previous=byFile.get(file.id),mode=scan.filters.mode??'all';
         const selected=mode==='all' || (mode==='never'&&!previous) || (mode==='failed'&&previous?.state==='failed')
-          || (mode==='lowQuality'&&previous?.confidence!=null&&previous.confidence<(scan.filters.belowConfidence??70))
+          || (mode==='empty'&&previous?.published_state==='empty')
           || (mode==='oldEngine'&&previous?.old_engine);
-        if (selected && await enqueue(db,file,{...p,automaticProcessing:scan.kind==='historical'?p.historical:p.automaticProcessing},{
-          priority:scan.kind==='new'?10:40,quality:scan.filters.quality??p.quality,reprocess:['failed','lowQuality','oldEngine'].includes(mode),
+        const matchesVersion=(!scan.filters.engineVersion||previous?.engine_version===scan.filters.engineVersion)
+          && (!scan.filters.pipelineVersion||previous?.pipeline_version===scan.filters.pipelineVersion);
+        if (selected && matchesVersion && await enqueue(db,file,{...p,automaticProcessing:scan.kind==='historical'?p.historical:p.automaticProcessing},{
+          priority:scan.kind==='new'?10:40,quality:scan.filters.quality??p.quality,
+          reprocess:['failed','empty','oldEngine'].includes(mode)||Boolean(scan.filters.engineVersion||scan.filters.pipelineVersion),
         })) { enqueued++;globalPending.n++; } else omitted++;
       }
       const finished = files.length < room && scan.kind === 'historical';
@@ -349,7 +368,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       await db.$queryRaw`SELECT pg_advisory_xact_lock(71620381)::text`;
       const global = policySchema.parse(await policy('instance', db));
       const [worker] = await db.$queryRaw`SELECT id,capabilities FROM runly_content.worker WHERE id=${workerId}
-        AND heartbeat_at>now()-interval '90 seconds' AND capabilities->>'governor'='ready' AND coalesce((capabilities->>'protocol')::int,1)>=2`;
+        AND heartbeat_at>now()-interval '90 seconds' AND capabilities->>'governor'='ready' AND coalesce((capabilities->>'protocol')::int,1)>=3`;
       if (!worker) return null;
       const maintenance = await db.$queryRaw`INSERT INTO runly_content.maintenance(key) VALUES ('retention')
         ON CONFLICT(key) DO UPDATE SET last_run=now() WHERE runly_content.maintenance.last_run<now()-interval '5 minutes' RETURNING key`;
@@ -362,10 +381,10 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       await db.$executeRaw`UPDATE runly_content.attempt a SET finished_at=now(),error_code='LEASE_EXPIRED',
         elapsed_ms=least(coalesce((j.policy_snapshot->>'timeoutSeconds')::int,120)*1000,greatest(0,extract(epoch FROM (now()-a.started_at))*1000))::int
         FROM runly_content.job j WHERE a.job_id=j.id AND a.number=j.attempts AND a.finished_at IS NULL AND j.state='processing' AND j.lease_until<now()`;
-      await db.$executeRaw`UPDATE runly_content.job SET state=CASE WHEN attempts>=${global.retries} THEN 'failed' ELSE 'pending' END,
+      await db.$executeRaw`UPDATE runly_content.job SET state=CASE WHEN generation_attempts>=${global.retries} THEN 'failed' ELSE 'pending' END,
         lease_hash=NULL,lease_until=NULL,error_code='LEASE_EXPIRED',available_at=now()+interval '30 seconds',updated_at=now()
         WHERE state='processing' AND lease_until<now()`;
-      await discover(db);
+      await discover(db, worker.capabilities);
       const [active] = await db.$queryRaw`SELECT count(*)::int AS n FROM runly_content.job WHERE state='processing'`;
       if (active.n >= global.concurrency) return null;
       // Aging guarantees historical progress; company occupancy gives other tenants a turn.
@@ -392,7 +411,8 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
           await db.$executeRaw`UPDATE runly_content.job SET state='unsupported',error_code='POLICY',updated_at=now() WHERE id=${job.id}::uuid`;
           continue;
         }
-        const minimumMiB = job.quality==='accurate' ? 384 : 256;
+        const imageOcr = file.mimeType.startsWith('image/') && file.mimeType !== 'image/svg+xml';
+        const minimumMiB = imageOcr ? (job.quality==='accurate' ? 704 : job.quality==='fast' ? 512 : 640) : 128;
         const effectiveMemoryMiB = Math.min(p.memoryMiB,Math.floor((worker.capabilities.memoryLimit ?? 0)*0.85/1048576));
         if (effectiveMemoryMiB<minimumMiB) {
           await db.$executeRaw`UPDATE runly_content.job SET state='failed',error_code='RESOURCES',updated_at=now() WHERE id=${job.id}::uuid`;
@@ -403,19 +423,19 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
         const lease = randomBytes(32).toString('hex');
         const snapshot = { ...p,memoryMiB:effectiveMemoryMiB,threads:Math.min(p.threads,Math.max(1,Math.ceil(worker.capabilities.cpuLimit??1))),
           quality: job.quality, allowOcr: p.automaticOcr || (job.manual && p.manualOcr) };
-        const pipeline = hash(JSON.stringify({ version: ENGINE_VERSION, quality: job.quality, languages: p.languages,
+        const pipeline = hash(JSON.stringify({ version: ENGINE_VERSION, pipelineVersion:worker.capabilities.pipelineVersion??PIPELINE_VERSION,quality: job.quality, languages: p.languages,
           maxPages: p.maxPages, maxPixels: p.maxPixels, digitalExtraction: p.digitalExtraction, allowOcr: snapshot.allowOcr,
           imageOcr: p.imageOcr, pdfOcr: p.pdfOcr, models: worker.capabilities.models }));
         if (job.pipeline_key !== pipeline) {
-          await db.$executeRaw`DELETE FROM runly_content.page WHERE job_id=${job.id}::uuid`;
-          await db.$executeRaw`UPDATE runly_content.job SET completed_units=0,total_units=NULL,derived_bytes=0,progress=0 WHERE id=${job.id}::uuid`;
+          await db.$executeRaw`DELETE FROM runly_content.candidate_page WHERE job_id=${job.id}::uuid`;
+          await db.$executeRaw`UPDATE runly_content.job SET completed_units=0,total_units=NULL,progress=0 WHERE id=${job.id}::uuid`;
         }
-        await db.$executeRaw`UPDATE runly_content.job SET state='processing',attempts=attempts+1,worker_id=${workerId},
+        await db.$executeRaw`UPDATE runly_content.job SET state='processing',attempts=attempts+1,generation_attempts=generation_attempts+1,worker_id=${workerId},
           pipeline_key=${pipeline},policy_snapshot=${JSON.stringify(snapshot)}::jsonb,started_at=now(),finished_at=NULL,
           lease_hash=${hash(lease)},lease_until=now()+interval '90 seconds',updated_at=now() WHERE id=${job.id}::uuid`;
         await db.$executeRaw`INSERT INTO runly_content.attempt(job_id,number,company_id,engine)
-          VALUES (${job.id}::uuid,${job.attempts+1},${job.company_id}::uuid,${JSON.stringify({ version: ENGINE_VERSION, quality: job.quality, models: worker.capabilities.models })}::jsonb)`;
-        const completed = await db.$queryRaw`SELECT unit FROM runly_content.page WHERE job_id=${job.id}::uuid ORDER BY unit`;
+          VALUES (${job.id}::uuid,${job.attempts+1},${job.company_id}::uuid,${JSON.stringify({ version: ENGINE_VERSION, pipelineVersion:worker.capabilities.pipelineVersion??PIPELINE_VERSION,quality: job.quality, models: worker.capabilities.models })}::jsonb)`;
+        const completed = await db.$queryRaw`SELECT unit FROM runly_content.candidate_page WHERE job_id=${job.id}::uuid ORDER BY unit`;
         return { id: job.id, lease, name: file.originalName, mimeType: file.mimeType, sizeBytes: file.sizeBytes,
           policy: snapshot, resumeUnits: completed.map(page => page.unit), engine: ENGINE_VERSION };
       }
@@ -472,16 +492,19 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   }
   async function savePage(db, id, page, p, totalUnits = null) {
     if (page.unit>p.maxPages || (totalUnits && totalUnits>p.maxPages)) throw new ContentError('Demasiadas páginas.');
-    const [existing] = await db.$queryRaw`SELECT coalesce(sum(length(text)),0)::int AS chars FROM runly_content.page WHERE job_id=${id}::uuid AND unit<>${page.unit}`;
-    if (existing.chars+page.text.length>1000000) throw new ContentError('Resultado excesivo.');
-    await db.$executeRaw`INSERT INTO runly_content.page(job_id,unit,source,reference,text,normalized,words,confidence,engine)
-      VALUES (${id}::uuid,${page.unit},${page.source},${page.reference},${page.text},${normalizeText(page.text)},
-      ${JSON.stringify(page.words)}::jsonb,${page.confidence},${JSON.stringify(page.engine)}::jsonb)
+    const indexed = indexText(page);
+    const [existing] = await db.$queryRaw`SELECT coalesce(sum(length(normalized)),0)::int AS chars FROM runly_content.candidate_page WHERE job_id=${id}::uuid AND unit<>${page.unit}`;
+    if (existing.chars+indexed.length>1000000) throw new ContentError('Resultado excesivo.');
+    await db.$executeRaw`INSERT INTO runly_content.candidate_page(job_id,unit,source,reference,text,normalized,words,codes,confidence,engine)
+      VALUES (${id}::uuid,${page.unit},${page.source},${page.reference},${page.text},${normalizeText(indexed)},
+      ${JSON.stringify(page.words)}::jsonb,${JSON.stringify(page.codes)}::jsonb,${page.confidence},${JSON.stringify(page.engine)}::jsonb)
       ON CONFLICT(job_id,unit) DO UPDATE SET source=EXCLUDED.source,reference=EXCLUDED.reference,text=EXCLUDED.text,
-        normalized=EXCLUDED.normalized,words=EXCLUDED.words,confidence=EXCLUDED.confidence,engine=EXCLUDED.engine`;
+        normalized=EXCLUDED.normalized,words=EXCLUDED.words,codes=EXCLUDED.codes,confidence=EXCLUDED.confidence,engine=EXCLUDED.engine`;
     await db.$executeRaw`UPDATE runly_content.job SET
-      completed_units=(SELECT count(*) FROM runly_content.page WHERE job_id=${id}::uuid),
-      derived_bytes=(SELECT coalesce(sum(octet_length(text)+octet_length(normalized)+pg_column_size(words)+pg_column_size(engine)),0) FROM runly_content.page WHERE job_id=${id}::uuid),
+      completed_units=(SELECT count(*) FROM runly_content.candidate_page WHERE job_id=${id}::uuid),
+      derived_bytes=(SELECT coalesce(sum(octet_length(text)+octet_length(normalized)+pg_column_size(words)+pg_column_size(codes)+pg_column_size(engine)),0)
+        FROM (SELECT text,normalized,words,codes,engine FROM runly_content.page WHERE job_id=${id}::uuid
+          UNION ALL SELECT text,normalized,words,codes,engine FROM runly_content.candidate_page WHERE job_id=${id}::uuid) pages),
       total_units=coalesce(${totalUnits}::int,total_units),updated_at=now() WHERE id=${id}::uuid`;
   }
   async function checkpoint(id, lease, input) {
@@ -496,19 +519,31 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   }
   async function complete(id, lease, input) {
     const result = resultSchema.parse(input);
-    if (result.pages.reduce((n, page) => n + page.text.length, 0) > 1000000 || new Set(result.pages.map(p => p.unit)).size !== result.pages.length) throw new ContentError('Resultado excesivo o duplicado.');
+    if (result.pages.reduce((n, page) => n + indexText(page).length, 0) > 1000000 || new Set(result.pages.map(p => p.unit)).size !== result.pages.length) throw new ContentError('Resultado excesivo o duplicado.');
     return prisma.$transaction(async db => {
       const { job, p } = await leased(db, id, lease);
       if (result.pages.length > p.maxPages) throw new ContentError('Demasiadas páginas.');
       for (const page of result.pages) {
         await savePage(db,id,page,p);
       }
-      const [saved] = await db.$queryRaw`SELECT count(*)::int AS units,coalesce(bool_or(length(trim(text))>0),false) AS "hasText"
-        FROM runly_content.page WHERE job_id=${id}::uuid`;
-      const retry = result.errorCode && job.attempts < p.retries && !['UNSUPPORTED','LIMIT'].includes(result.errorCode);
+      const [saved] = await db.$queryRaw`SELECT count(*)::int AS units,coalesce(bool_or(length(trim(text))>0 OR jsonb_array_length(codes)>0),false) AS "hasText"
+        FROM runly_content.candidate_page WHERE job_id=${id}::uuid`;
+      const retry = result.errorCode && job.generation_attempts < p.retries && !['UNSUPPORTED','LIMIT'].includes(result.errorCode);
       const state = retry ? 'pending' : result.errorCode === 'UNSUPPORTED' && !saved.units ? 'unsupported'
         : result.errorCode && !saved.units ? 'failed' : result.partial || result.errorCode ? 'partial'
           : saved.hasText ? 'done' : 'empty';
+      const publish = !retry && ['done','partial','empty'].includes(state) && (!result.errorCode || !job.published_at);
+      if (publish) {
+        await db.$executeRaw`DELETE FROM runly_content.page WHERE job_id=${id}::uuid`;
+        await db.$executeRaw`INSERT INTO runly_content.page(job_id,unit,source,reference,text,normalized,words,codes,confidence,engine)
+          SELECT job_id,unit,source,reference,text,normalized,words,codes,confidence,engine FROM runly_content.candidate_page WHERE job_id=${id}::uuid`;
+        await db.$executeRaw`UPDATE runly_content.job SET published_at=now(),published_state=${state},
+          published_engine=coalesce((SELECT engine FROM runly_content.page WHERE job_id=${id}::uuid ORDER BY (source='ocr') DESC,unit LIMIT 1),
+            ${JSON.stringify({version:ENGINE_VERSION,pipelineVersion:PIPELINE_VERSION})}::jsonb) WHERE id=${id}::uuid`;
+        await db.$executeRaw`DELETE FROM runly_content.candidate_page WHERE job_id=${id}::uuid`;
+        // A searchable PDF belongs to one published OCR result, not only to its file revision.
+        await db.$executeRaw`DELETE FROM runly_content.derivative WHERE file_id=${job.file_id}::uuid AND revision=${job.revision}`;
+      }
       await db.$executeRaw`UPDATE runly_content.attempt SET finished_at=now(),
         elapsed_ms=least(${p.timeoutSeconds*1000},greatest(0,extract(epoch FROM (now()-started_at))*1000))::int,
         cpu_ms=${result.metrics?.cpuMs ?? 0},peak_rss_bytes=${result.metrics?.peakRssBytes ?? null}::bigint,
@@ -516,7 +551,10 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
         WHERE job_id=${id}::uuid AND number=${job.attempts}`;
       await db.$executeRaw`UPDATE runly_content.job SET state=${state},progress=CASE WHEN ${Boolean(retry)} THEN progress ELSE 100 END,error_code=${result.errorCode ?? null},
         elapsed_ms=(SELECT coalesce(sum(elapsed_ms),0) FROM runly_content.attempt WHERE job_id=${id}::uuid),finished_at=CASE WHEN ${Boolean(retry)} THEN NULL ELSE now() END,
-        lease_hash=NULL,lease_until=NULL,available_at=now()+make_interval(secs=>${Math.min(900, 15 * 2 ** job.attempts)}),updated_at=now() WHERE id=${id}::uuid`;
+        derived_bytes=(SELECT coalesce(sum(octet_length(text)+octet_length(normalized)+pg_column_size(words)+pg_column_size(codes)+pg_column_size(engine)),0)
+          FROM (SELECT text,normalized,words,codes,engine FROM runly_content.page WHERE job_id=${id}::uuid
+            UNION ALL SELECT text,normalized,words,codes,engine FROM runly_content.candidate_page WHERE job_id=${id}::uuid) pages),
+        lease_hash=NULL,lease_until=NULL,available_at=now()+make_interval(secs=>${Math.min(900, 15 * 2 ** job.generation_attempts)}),updated_at=now() WHERE id=${id}::uuid`;
       return { state };
     }, { timeout: 15000 });
   }
@@ -680,7 +718,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const { row, p } = await prisma.$transaction(db => leasedDerivative(db, id, lease));
     const ceiling = Math.min(DERIVATIVE_MAX_BYTES, p.maxFileBytes * 4);
     if (!bytes?.byteLength || bytes.byteLength > ceiling || Buffer.from(bytes.subarray(0, 5)).toString('latin1') !== '%PDF-') throw new ContentError('La copia generada no es válida.', 422);
-    const key = `content-derivatives/${row.company_id}/${row.file_id}/${row.revision}.pdf`;
+    const key = `content-derivatives/${row.company_id}/${row.file_id}/${row.revision}/${row.id}.pdf`;
     const { error } = await supabaseAdmin.storage.from(row.bucket).upload(key, bytes, { contentType: 'application/pdf', upsert: true });
     if (error) throw new ContentError('No se pudo guardar la copia.', 422);
     const updated = await prisma.$executeRaw`UPDATE runly_content.derivative SET storage_key=${key},bucket=${row.bucket},size_bytes=${bytes.byteLength},updated_at=now()

@@ -7,6 +7,16 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inspectFile } from '../check-repository-privacy.mjs'
 
+test('a complete dependency pin does not exempt addresses elsewhere', () => {
+  const file = 'apps/content-worker/requirements.txt'
+  const version = [4, 13, 0, 92].join('.')
+  const pin = `opencv-python-headless==${version}`
+  assert.deepEqual(inspectFile(file, `${pin} \\`), [])
+  assert.equal(inspectFile(file, `${pin} # https://${version}`)[0].rule, 'non-example-ipv4')
+  assert.equal(inspectFile('docs/example.md', pin)[0].rule, 'non-example-ipv4')
+  assert.equal(inspectFile(file, `SERVER=${version}`)[0].rule, 'non-example-ipv4')
+})
+
 test('permite ejemplos reservados, loopback y emulador Android', () => {
   assert.deepEqual(inspectFile('docs/example.md', 'https://studio.supabase.example.com 192.0.2.10 203.0.113.2 127.0.0.1 10.0.2.2'), [])
   assert.deepEqual(inspectFile('.env.external.example', 'SUPABASE_SERVICE_ROLE_KEY='), [])

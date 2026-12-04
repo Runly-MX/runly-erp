@@ -53,7 +53,7 @@ test('file switches, language/type intersection and budgets are enforced indepen
 });
 
 test('operational state is exclusive and ordered', () => {
-  const live = { connected: true, capabilities: { protocol: 2, governor: 'ready' } };
+  const live = { connected: true, capabilities: { protocol: 3, governor: 'ready' } };
   const smart = { ...DEFAULT_POLICY, profile: 'SMART' };
   const at = new Date('2026-11-26T12:00:00Z');
   assert.equal(operationalState({ ...smart, profile: 'OFF' }, [live], at), 'disabled');
@@ -63,7 +63,7 @@ test('operational state is exclusive and ordered', () => {
   assert.equal(operationalState(smart, [{ connected: true, capabilities: { protocol: 1 } }], at), 'disconnected');
   const night = { ...smart, schedule: { timeZone: 'UTC', windows: [{ days: [0,1,2,3,4,5,6], start: '22:00', end: '23:00' }] } };
   assert.equal(operationalState(night, [live], at), 'outside-schedule');
-  assert.equal(operationalState(smart, [{ ...live, capabilities: { protocol: 2, governor: 'paused' } }], at), 'paused-resources');
+  assert.equal(operationalState(smart, [{ ...live, capabilities: { protocol: 3, governor: 'paused' } }], at), 'paused-resources');
   assert.equal(operationalState(smart, [live], at), 'operational');
-  assert.equal(operationalState(smart, [{ ...live, capabilities: { protocol: 2, governor: 'unknown' } }], at), 'worker-error');
+  assert.equal(operationalState(smart, [{ ...live, capabilities: { protocol: 3, governor: 'unknown' } }], at), 'worker-error');
 });
