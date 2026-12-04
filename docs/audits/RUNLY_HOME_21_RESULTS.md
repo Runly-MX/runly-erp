@@ -1,237 +1,260 @@
-# Runly Home 2.1 - Q1, Q2 y Q3: vertical de Inventario
+# Runly Home 2.1 - candidato de liberacion local (Q1 a Q5)
 
-Fecha: 2026-12-03. Estado: Q1, Q2 y Q3 implementadas y verificadas en local (commits locales, sin push, sin despliegue, sin migraciones). Base: `docs/audits/RUNLY_HOME_21_Q0_AUDIT.md` (`4def96536`). Q4/Q5, otros modulos, extensibilidad RME3 y MirAI 2.0 quedan fuera.
+Fecha: 2026-12-03. Estado: candidato de liberacion **local**. Todo esta en commits locales sobre `main`: sin push, sin despliegue, sin migraciones, sin paquetes ni imagenes publicadas. Base: `docs/audits/RUNLY_HOME_21_Q0_AUDIT.md` (`4def96536`). MirAI 2.0 queda fuera.
 
 | Bloque | Commit | Contenido |
 | --- | --- | --- |
-| Q1 | `58218a882` | contrato de plan, gramatica analitica, `inventory_group`, `POST /home/query` y exportaciones |
+| Q1 | `58218a882` | contrato de plan, gramatica analitica, `POST /home/query` y exportaciones (Inventario) |
 | Q2 | `763541752` | superficie de resultados en el Home, continuacion, graficas, exportacion e informe PDF |
 | Q3 | `4cecbfe86` | adjuntos en el compositor, lectura deterministica y comparacion de numeros de serie |
+| Q3.1 | `302a1fdf8` | ceros a la izquierda de Excel, eleccion de fila de encabezados, texto reconocido desde Archivos, cambio de empresa por estado sellado |
+| Q4 | `5fb26faa9` | fuentes declarativas: Flota, Compras, Tareas, Calendario y Archivos; Inventario pasa a ser una fuente mas |
+| Q4 (RME3) | `4d963ded7` | `manifest.homeQueries`: los modulos del Constructor responden consultas sin codigo |
+| Q5 | `41c1fdb9f` | fuentes listas antes del Enter, graficas neutrales, movimiento reducido, guardia de cero IA |
 
 ## 1. Arquitectura
 
 ```
-Compositor del Home (texto)                 Adjuntos (boton, pegar, soltar)
-  -> grammar.js (local, sin red)              -> admitFiles (limites en el cliente)
-  -> plan runly.query/v1                      -> "Procesar" explicito
-  -> POST /home/query                         -> POST /home/attachments/inspect
-       requireActiveCompany                        firma real + worker con memoria limitada
-       registro de capacidades (modulo,       -> POST /home/inventory/serials/compare
-         instalado, habilitado, permiso)           mismo registro + alcance por areas
-       alcance por areas (scopeFor)           -> POST /home/inventory/serials/export
-       Zod estricto + resolucion de catalogos
-       inventory_group / listItems / duplicados
-  -> HomeQueryWorkspace (lazy)                -> HomeAttachmentWorkspace (lazy)
+Compositor del Home (texto)
+  -> GET /home/query/sources (solo las fuentes que la persona puede consultar; al montar el compositor)
+  -> grammar.js (local, sin red; palabras de cada fuente + reglas comunes)
+  -> plan runly.query/v1
+  -> POST /home/query
+       requireActiveCompany
+       catalogo de fuentes (base + Constructor, se rehace si cambian los modulos)
+       registro de capacidades de MirAI: una herramienta home.<modulo>.<entidad> por fuente
+         (modulo instalado, habilitado para la empresa, permiso de lectura)
+       validacion contra la declaracion de la fuente (Zod estricto)
+       resolucion de terminos contra catalogos visibles
+       ejecutor compartido (Prisma) | memoria acotada (Calendario) | propio (Inventario, Constructor)
+  -> HomeQueryWorkspace (lazy): numero, tabla, grafica, lista, chips, acciones
 ```
 
-Ningun paso llama a un modelo. El Home tiene cuatro estados: Inicio, busqueda (resultados del compositor), consulta o archivos (`work`) y conversacion de MirAI. MirAI solo se abre si la persona lo pide.
+Una **fuente** es una declaracion, no codigo de pantalla: modulo, entidad, permiso, etiquetas, palabras y reglas, filtros cerrados (valores, catalogos, banderas), dimensiones, medidas, periodo y columnas de lista. El navegador construye la gramatica con lo que devuelve `GET /home/query/sources`; no hay codigo por modulo en el cliente. Inventario se envolvio como una fuente mas (`sources/inventory.js`) que conserva su analitica, su alcance por areas y sus terminos.
+
+Ningun paso llama a un modelo. El Home tiene cuatro estados: Inicio, busqueda, consulta o archivos (`work`) y conversacion de MirAI. MirAI solo se abre cuando la persona pulsa «Preguntar a MirAI».
+
+### Archivos
+
+- Servidor: `apps/api/src/services/home-query/` (`plan.js`, `index.js`, `exports.js`, `sources/{index,executor,inventory,fleet,purchases,work,builder}.js`), `routes/home-query-routes.js`.
+- Contrato RME3: `packages/module-engine/src/manifest-home-queries.js`; toolchain: `packages/module-compiler/src/{definition,features}.js` y `templates/manifest.js`.
+- Cliente: `apps/desktop/src/lib/universal/query/{grammar,results,attachments}.js`, `lib/useCommandEngine.js`, `app/home/HomeQueryWorkspace.jsx`, `HomeResultChart.jsx`, `HomeAttachmentWorkspace.jsx`, `HomeRecognizedText.jsx`, `WorkspaceHome.jsx`.
 
 ### Herramientas reutilizadas
 
-- Registro de capacidades de MirAI (`createMiraiCapabilityRegistry`, `createScopedErpContextResolver`) con una lista cerrada: solo `inventory_group`. Las herramientas de internet y las generativas quedan fuera.
-- Alcance de Inventario: `createInventoryAccess().scopeFor`, `scopeSql`, `canViewArea`. Falla cerrado.
-- Filtros de Inventario: `buildInventoryWhere` y los estados administrativos listados por defecto.
-- Exportacion de registros: `createInventoryExportService.exportItems`, con las columnas por defecto y el mismo alcance.
-- PDF: `pdfkit`, `drawPdfHeader`/`drawPdfFooter` y `resolveCompanyBranding`.
-- CSV: `csvCell`, con proteccion contra formulas.
-- XLSX: ExcelJS, con columnas de texto (`numFmt '@'`).
-- Lectores PDF y DOCX: `readDocument` de `services/ai/attachment-reader.js`. Ahora se exporta y se usa sin la rama de vision.
-- Coincidencia de texto: `normalizeText`, `stem` y la distancia de una letra del motor universal.
-- Graficas: recharts, con la paleta y el tooltip del tablero de Inventario.
-- Descargas: `saveBlob`.
+- Registro de capacidades de MirAI (`createMiraiCapabilityRegistry`, `createScopedErpContextResolver`) con herramientas sin `run()`: solo deciden disponibilidad.
+- Visibilidad de cada modulo: alcance por areas de Inventario (`scopeFor`, `scopeSql`), proyectos visibles (`listProjects`), visibilidad de Archivos (`visibility.listWhere`, `folderVisibleWhere`), `eventService.listEvents` de Calendario.
+- Patron de `home-widgets-routes.js` para leer tablas del Constructor (identificadores comprobados, valores enlazados).
+- Exportacion de Inventario (`createInventoryExportService`), `pdfkit` con `drawPdfHeader/Footer` y `resolveCompanyBranding`, `csvCell`, ExcelJS con celdas de texto, recharts, `saveBlob`, `saveHtmlAsNote` de Notas.
 
 ## 2. Contratos
 
-### Plan `runly.query/v1` (Zod estricto, `apps/api/src/services/home-query/plan.js`)
+### Plan `runly.query/v1` (`plan.js`)
 
-`{ v: 1, module: 'runly.inventory', entity: 'item', op, field?, filters, period?, groupBy?, order?, page?, limit?, present?, terms? }`
+`{ v: 1, module, entity, op, field?, filters, period?, groupBy?, measure?, order?, page?, limit?, present?, terms? }`
 
-- `op`: `count | list | group | duplicates`. `group` exige `groupBy`.
-- `filters`: `categoryId`, `brandId`, `locationId`, `modelId`, `areaId` (uuid o `__none__`), `status`, `adminStatus`, `missingSerial`, `createdFrom`, `createdTo`, `serialNumber`, `assetTag`. Se rechaza cualquier otra clave.
-- `groupBy`: `brand | category | model | location | area | status | adminStatus | createdMonth`.
-- `period`: `today | week | month | year`. Se calcula en el servidor con la zona horaria configurada.
-- `terms`: hasta 6 palabras de 60 caracteres. El servidor las resuelve contra los catalogos que la persona puede ver.
-- Limites: `page` 1-1000, `limit` 1-50, 50 grupos por pagina con indicador honesto de "mas grupos", 50 filas por pagina en las listas.
-- No hay SQL, expresiones, URLs ni campos libres. El servidor revalida el plan completo en cada peticion.
+- `op`: `count | list | group | duplicates` (cada fuente declara las suyas). `group` exige `groupBy`.
+- `filters`: claves cortas con texto o booleano; la fuente define cuales existen y sus valores. Cualquier otra clave da 400.
+- `period`: `today | tomorrow | week | next7 | month | last30 | year`, calculado en el servidor con la zona configurada. Los campos futuros (vencimientos, eventos, servicios) toman la semana, el mes o el ano completos.
+- `measure`: una suma declarada (costo de servicios, horas programadas). El conteo siempre se devuelve.
+- `terms`: hasta 6 palabras que el servidor resuelve contra catalogos visibles, o pregunta.
+- Limites: `page` 1-1000, `limit` 1-50, 50 grupos con aviso de «mas grupos», 50 filas por pagina, 5000 filas al exportar registros.
 
-Respuesta: `{ status: 'ok', plan, chips, result, source, dimensions }` o `{ status: 'needs_input', plan, ambiguities, unmatched, source }`. `result` es una estructura tipada (`number`, `groups`, `series` o `list`). Nunca contiene HTML.
+Respuesta: `{ status: 'ok', plan, chips, result, source }` o `{ status: 'needs_input', plan, ambiguities, unmatched, source }`. Cada grupo trae `drill` calculado en el servidor (el navegador nunca deriva un filtro). `source` es la descripcion sin funciones: etiquetas, columnas, dimensiones, medidas, periodo.
 
-### Adjuntos
+### Declaracion de una fuente (servidor)
 
-- `POST /home/attachments/inspect` (multipart `file`) devuelve uno de tres resultados:
-  - `{ kind: 'sheet', sheets: [{ name, headers, headerRow, rows: [{ n, c }], rowCount, truncated }], moreSheets }`
-  - `{ kind: 'document', format, text, truncated, identifiers, scanned }`
-  - `{ kind: 'image' }`
+`{ module, entity, permission, label, icon, noun, countLabel, path, record, note, priority, ops, words, rules, filterWords, filters, dimensions, measures, quick, period, list, memory?, custom? }`
 
-  Para imagenes y PDF escaneados se agrega `contentIntelligence: boolean`.
-- `POST /home/inventory/serials/compare` recibe `{ values: [{ row, value }] }` y devuelve `{ total, counts, rows: [{ row, value, result, firstRow?, items? }] }`.
-- `POST /home/inventory/serials/export` recibe `{ values, format: 'xlsx'|'csv', only? }` y recalcula la comparacion al momento.
+- `filters.<clave>`: `{ values }` (enumeracion), `{ catalog }` (id de un catalogo visible) o `{ flag, where(ctx) }`.
+- `dimensions.<clave>`: `{ field, labels | catalog, empty, series?, merge? }`.
+- `rules`: frases (`palabra palabra`, alternativas con `|`) que fijan filtros, dimension, medida o campo.
 
-Las tres requieren sesion y empresa activa. La comparacion y su exportacion tambien exigen Inventario habilitado, el permiso `inventory.item.read` y el alcance por areas.
+### `manifest.homeQueries` (RME3, `homeQueries: 1`)
 
-## 3. Consultas soportadas (matriz real)
+```js
+homeQueries: [{ key, model, permission, label, noun: [uno, varios], words, icon?,
+  filters?: [campo], dimensions?: [campo], measures?: [campo], period?: campo, columns: [campo] }]
+```
 
-Verificadas con la API de prueba o en el navegador. "Continuacion" significa que el texto modifica la consulta que esta en pantalla.
+- Hasta 4 por modulo; `permission` debe estar en `permissions`; cualquier otra clave se rechaza al instalar (`validateHomeQueries`).
+- Tipos admitidos: filtros `select | boolean`, dimensiones `select | boolean | text` mas «Mes», medidas `number | decimal`, periodo `date | datetime` (por omision la fecha de alta).
+- En ejecucion cada campo se comprueba contra `RunlyField` y las columnas reales; si falta uno o cambio de tipo, la consulta no se ofrece. El SQL lo arma la API: `company_id = $1` primero, `enabled = true` si existe, valores siempre enlazados, identificadores solo de metadatos verificados.
+- El catalogo se revisa cada 30 s como maximo y se rehace solo si cambian los modulos con `homeQueries` (instalar, actualizar, desactivar, desinstalar). Sin reinicio.
+- Documentado en `docs/developers/servicios-y-eventos.md` y en el paquete de documentacion del ZIP.
 
-| Frase de ejemplo | Plan resultante | Estado |
+### Adjuntos (Q3, sin cambios de contrato en Q3.1)
+
+- `POST /home/attachments/inspect` -> `sheet` (ahora con `rows` completas, `width`, `headerRow`, `headerConfidence`, `lossy`), `document` o `image` (+ `contentIntelligence`).
+- `POST /home/inventory/serials/compare` y `/export`: comparacion de solo lectura con el alcance por areas.
+
+## 3. Matriz de capacidades
+
+Estado: **verificado** (navegador o API real), **implementado** (pruebas unitarias o API, sin navegador), **parcial**, **no incluido**.
+
+| Aplicacion | Consultas | Estado |
 | --- | --- | --- |
-| Cuantos equipos tenemos | `count` | implementado |
-| Cuantos switches Cisco tenemos | `count` + terminos -> Tipo: Switch, Marca: Cisco | implementado |
-| Muestrame los equipos en bodega | `list` + "bodega" -> pregunta Ubicacion o Area | implementado |
-| Inventario por ubicacion / por marca / por tipo / por modelo / por area / por estado / por estado administrativo | `group` | implementado |
-| Grafica de equipos por marca / distribucion por tipo / grafica circular | `group` + `present` | implementado |
-| Grafica de inventario (sin dimension) | pide elegir la dimension | implementado |
-| Activos registrados este mes / este ano / esta semana / hoy | `period` | implementado |
-| Altas por mes | `group createdMonth` (serie de hasta 24 meses) | implementado |
-| Equipos sin numero de serie | `missingSerial` | implementado |
-| Cuantos en mantenimiento / disponibles / asignados | `status` | implementado |
-| Informe de activos para baja | `list` + `adminStatus` + informe PDF | implementado |
-| Exportar equipos cisco a Excel / CSV | exportacion de la tabla o de los registros | implementado |
-| Series duplicadas / numeros de activo repetidos | `duplicates` (ignora los demas filtros) | implementado |
-| Solo Cisco / Agrupalos por ubicacion / Ahora por tipo / Mostrar grafica / Tabla / Exportar a Excel / Quitar filtros | continuacion | implementado |
-| Tolerancia a errores: cuantso, cisko, sin acentos, plurales | prefijo y distancia de una letra | implementado |
-| Comparar periodos (este mes contra el anterior) | - | futuro |
-| Otros modulos (Flotilla, Compras, Tareas, Calendario) | - | futuro (Q4/Q5) |
-| Consultas desde la paleta Ctrl+K fuera del Home | - | futuro: en el Home, Ctrl+K enfoca el compositor, que si las ofrece |
+| Inventario | total, lista, por marca/tipo/modelo/ubicacion/area/estado/estado administrativo, altas por mes, sin numero de serie, series y numeros de activo duplicados, terminos de catalogo con aclaracion | verificado |
+| Flota - vehiculos | total, en mantenimiento/activo/inactivo, por estado, tipo, marca y ano, sin conductor, seguro por vencer (30 dias), terminos de catalogo | verificado (estado, mantenimiento, desglose, conteo independiente); tipo/marca devuelven «Sin tipo/Sin marca» en los datos de prueba |
+| Flota - servicios | por tipo, vehiculo y estado, proximos servicios (30 dias), costo registrado (suma), por mes | verificado (costo del ano, costo por vehiculo, serie mensual) |
+| Compras - ordenes | por estado y proveedor, pendientes, sin factura, por mes | verificado; modo documental: **sin importes** |
+| Compras - facturas | por estado y proveedor, vencidas, sin orden | verificado por API |
+| Tareas | mias, pendientes, terminadas, vencidas, urgentes, por proyecto, responsable, estado y prioridad, por vencimiento | verificado |
+| Calendario | hoy, manana, semana, proximos 7 dias, por dia, semana y calendario, con invitados, todo el dia, **horas programadas** (no trabajadas) | verificado; periodo maximo 62 dias |
+| Archivos | por tipo, carpeta y mes, mios, PDF/imagenes/hojas, solo metadatos | verificado |
+| Modulos del Constructor | total, lista, agrupacion, filtros por opciones, sumas, por mes, exportacion de registros | verificado con un modulo de prueba instalado (instalar, consultar, desactivar, desaparecer) |
+| Chat | mensajes sin leer | no incluido: el Pulso ya los muestra sin cargar historiales; una fuente duplicaria esa senal |
+| Archivos por estado de OCR | - | no incluido: exige leer el esquema de Content Intelligence, que otra sesion esta cambiando |
+| Tareas terminadas en un periodo | - | no incluido: la tarea no guarda fecha de cierre |
+| Flota «disponible» | - | no incluido: el modulo no define ese estado |
+| Cruces entre aplicaciones (tareas de un vehiculo) | - | no incluido: no hay relaciones autorizadas declaradas; la frase se lee en una sola aplicacion y se ofrecen las alternativas |
 
-## 4. Operaciones con adjuntos
+Comportamiento comun (verificado en el navegador):
+
+- Sugerencias mientras se escribe; si la frase puede ser de varias aplicaciones, se ofrecen las alternativas.
+- Continuaciones deterministicas («solo Cisco», «por estado», «ahora por tipo», «mostrar grafica», «tabla», «exportar a Excel», «quitar filtros»). Una consulta independiente nunca hereda filtros; las palabras de otra aplicacion empiezan una consulta nueva.
+- Palabra desconocida: se pregunta, no se adivina.
+- Grafica sin dimension: se pide elegirla.
+- Acciones del resultado: copiar como tabla, exportar tabla (XLSX/CSV) o registros (hasta 5000), informe PDF, «Crear nota» (plantilla fija, sin IA, solo si Notas esta disponible) y abrir la aplicacion. Ninguna accion modifica datos salvo la nota, que exige un clic.
+
+## 4. Operaciones con adjuntos (Q3 y Q3.1)
 
 | Formato | Lectura | Acciones |
 | --- | --- | --- |
-| XLSX | worker con 256 MB de memoria y 20 s maximo; hasta 10 hojas, 5000 filas, 50 columnas, 150 000 celdas y 200 caracteres por celda | elegir hoja y columna, vista previa, conteos, duplicados internos, vacios, comparacion y exportacion |
-| CSV | mismo worker; delimitadores `, ; tab`; UTF-8 con respaldo Windows-1252 | igual que XLSX |
-| PDF con texto, DOCX, TXT, MD | lectores existentes (PDF hasta 20 paginas); 12 000 caracteres | vista del texto, identificadores encontrados (hasta 500) y comparacion |
-| PDF escaneado, imagenes | no se leen | vista previa y "Guardar en Archivos" (explicito). Content Intelligence reconoce el texto ahi. Se informa si su worker esta conectado. |
+| XLSX | worker con 256 MB y 20 s; hasta 10 hojas, 5000 filas, 50 columnas, 150 000 celdas | hoja, fila de encabezados (sugerida y elegible, incluida «Sin encabezados»), columna, vista previa, duplicados, vacios, comparacion, exportacion |
+| CSV | mismo worker; `, ; tab`; UTF-8 con respaldo Windows-1252 | igual que XLSX |
+| PDF con texto, DOCX, TXT, MD | lectores existentes; 12 000 caracteres | texto, identificadores y comparacion |
+| PDF escaneado, imagenes | no se leen en el Home | «Guardar en Archivos y reconocer» (explicito) -> Content Intelligence -> la persona elige o corrige los identificadores -> «Preparar busqueda» en Inventario. Nunca crea registros. |
 
-Validaciones:
+Q3.1:
 
-- La firma real debe coincidir con la extension.
-- Zip bomb: proporcion de compresion mayor a 100 en entradas de mas de 8 MB, mas de 150 MB descomprimidos o mas de 3000 entradas.
-- Se rechazan los libros con `vbaProject.bin` (macros).
-- Las formulas no se evaluan: solo se lee el valor guardado.
+- Ceros a la izquierda: un numero con formato `00000` se muestra `00123`; se distinguen valor, formato y texto mostrado. No se inventan ceros. Numeros de 15 o mas digitos se marcan como posible perdida de precision y nunca se muestran en notacion cientifica.
+- Encabezados: titulos, celdas combinadas (se vacian las secundarias), encabezados en varias filas y tablas sin encabezados; la sugerencia avisa cuando su confianza es baja.
+- OCR: se evaluo reutilizar el worker de Content Intelligence para un OCR temporal. No es viable sin migracion (`runly_content.job.file_id` es una clave foranea obligatoria a `file_asset`) y esa sesion esta activa. Se reutiliza su flujo existente: guardar en Archivos y consultar `contentIntelligence.result(fileId)`. Sin segundo OCR, sin cola nueva, sin Groq.
 
-Limites del cliente: 5 archivos, 10 MB por archivo y 20 MB en total, con 2 lecturas simultaneas. El servidor permite 3 peticiones en curso por persona.
-
-Cada lectura se puede cancelar. Al quitar un archivo, salir al Inicio, cambiar de empresa o cerrar sesion se cancelan las lecturas en curso y se liberan las vistas previas (`URL.revokeObjectURL`). Nada se guarda en el servidor.
-
-Comparacion de numeros de serie:
-
-- Usa la regla de Inventario: sin espacios al inicio ni al final y sin distinguir mayusculas.
-- Solo considera activos vigentes (`enabled`).
-- Cada fila cae en una sola categoria: encontrado, varios activos, no encontrado en tus areas, repetido en el archivo (indica la primera fila), vacio o no valido.
-- Los indicadores siempre suman el total.
-- Se conservan el valor original y los ceros a la izquierda en pantalla y en las exportaciones.
-- Es de solo lectura: nunca modifica Inventario.
+Validaciones de archivo: firma real contra extension, zip bomb, libros con macros rechazados, formulas sin evaluar. Limites del cliente: 5 archivos, 10 MB cada uno, 20 MB en total.
 
 ## 5. Seguridad y privacidad
 
-Decision aplicada: «No encontrado en tus areas». La consulta SQL solo alcanza los activos permitidos (empresa, `enabled` y `scopeSql`). Por eso un numero de serie de otra area y uno inexistente producen exactamente la misma fila, el mismo conteo y el mismo mensaje. No hay ids ocultos, conteos restringidos ni ampliacion automatica del alcance.
-
-| Prueba | Resultado |
-| --- | --- |
-| Alcance restringido contra la base real: area Bodega, serie `SN-HIDDEN-01` del area Direccion frente a una serie inexistente | comparacion: misma fila (`not_found`); conteo filtrado: 0 y 0; agrupacion por area: solo Bodega; duplicados: ninguno visible |
-| Prueba unitaria: el SQL de comparacion lleva `area_id = ANY` y la fila oculta tiene las mismas claves que la inexistente | pasa |
-| Area oculta en filtros por id | 400 "Uno de los filtros ya no esta disponible" (el mismo mensaje que un id inexistente) |
-| Catalogos | `loadCatalogEntries` filtra las areas con `canViewArea` |
-| Modulo no instalado o sin permiso | 403 sin datos |
-| Plan con clave `sql` o con `groupBy` no permitido | 400 |
-| Sin empresa o sin sesion | 401 |
-| Mas de 10 000 valores | 400 |
-| Archivo renombrado (exe como xlsx), libro con macros, zip bomb | 400 / 422 con un mensaje claro |
-| Inyeccion de formulas en exportaciones | CSV con `csvCell`; XLSX con celdas de texto |
-| Cambio de empresa | `work` se limpia; las claves de React Query incluyen la empresa |
-| Llamadas generativas | 0 en el navegador (Q2 y Q3) y 0 lineas de Groq en el registro de la API de prueba (sin `GROQ_API_KEY`) |
+- «No encontrado en tus areas»: un registro que la persona no puede ver y uno inexistente producen la misma fila, el mismo conteo y el mismo mensaje. Aplica a Inventario (alcance por areas), a los catalogos de todas las fuentes (un id de catalogo oculto da el mismo 400 que uno inexistente, con prueba) y a las fuentes del Constructor (sin permiso: la misma respuesta que si la consulta no existiera).
+- Disponibilidad por el registro de capacidades: modulo instalado, habilitado en la empresa y permiso de lectura de la propia aplicacion (`inventory.item.read`, `fleet.reports.read`, `purchases.order.read`, `files.assets.read`...). Sin herramienta: 403 y la fuente no aparece en `/home/query/sources`.
+- Contrato cerrado: claves de filtro desconocidas, valores fuera de la enumeracion, dimensiones o modulos no declarados y periodos mayores al limite dan 400 antes de tocar datos (verificado contra la API real).
+- Constructor: sin SQL, rutas, HTTP ni scripts en el manifiesto; identificadores de metadatos verificados con `^[a-z][a-z0-9_]*$` y columnas reales; valores enlazados; prueba unitaria de que `x' OR 1=1` da 400 y de que el SQL lleva `company_id = $1` primero.
+- Compras en modo documental: ninguna fuente lee importes (verificado en pantalla: sin simbolos de moneda).
+- Cambio de empresa: el estado de trabajo se sella con la empresa y se oculta en el mismo render; las consultas y las fuentes van por empresa en React Query. Verificado en el navegador con un resultado en pantalla.
+- Cero IA: una prueba estatica falla si el camino de consultas importa un proveedor de modelos, turnos de MirAI o un cliente HTTP; en el navegador se cuentan las peticiones a Groq, OpenRouter, Tavily, Ollama, turnos de MirAI y ayuda con IA: 0 en todas las corridas. «Preguntar a MirAI» se ofrece como boton y no envia nada hasta que se pulsa.
 
 ## 6. Pruebas
 
-- `node --test` de las pruebas del Home, la prueba de MirAI de Inventario y las del motor universal: 46 de 46 pasan.
-  - `apps/api/src/services/home-query/__tests__/home-query.test.js`
-  - `apps/api/src/services/home-query/__tests__/home-attachments.test.js`
-  - `apps/api/src/routes/inventory/__tests__/inventory-mirai.test.js`
-  - `apps/desktop/src/lib/__tests__/universalQuery.test.js`
-- ESLint limpio en los archivos tocados.
-- Navegador (Playwright contra una API y un Vite de prueba propios, empresa "Runly Pruebas E2E", sin proveedor de IA):
-  - Q2: 16 de 16.
-  - Modo oscuro, movil y regreso al Inicio: 5 de 5.
-  - Q3: 17 de 17.
+Unitarias (`node --test`), todas pasan:
 
-### Criterios de aceptacion
+- `apps/api/src/services/home-query/__tests__/` (`home-query`, `home-attachments`, `home-sources`): 35 junto con `apps/desktop/src/lib/__tests__/universalQuery.test.js` (gramatica con las declaraciones reales del servidor).
+- `packages/module-engine` y `packages/module-compiler`: 392 en la corrida combinada con las anteriores, incluida la prueba de documentacion para desarrolladores.
 
-| # | Criterio | Estado |
+API real (servidor de prueba en 4019, empresa E2E):
+
+- `.e2e/home21-q4-api.mjs`: 37 de 37 (todas las fuentes, rechazos del contrato, exportaciones XLSX/CSV/PDF).
+- `.e2e/home21-rme3-queries.mjs`: 9 de 9 (instalar `homeQueries`, consultar, filtro no declarado, exportar, desactivar el modulo, el plan viejo se rechaza). El manifiesto original se restaura siempre.
+
+Navegador (Playwright contra la API 4019 y un Vite 5189 propios, sin proveedor de IA):
+
+| Guion | Resultado |
+| --- | --- |
+| `.e2e/home21-ui.mjs` (Q2, Inventario) | 16 de 16 |
+| `.e2e/home21-ui-extra.mjs` (oscuro, movil, regreso) | 5 de 5 |
+| `.e2e/home21-q3-ui.mjs` (adjuntos) | 17 de 17 |
+| `.e2e/home21-q5-ui.mjs` (Q4/Q5) | 27 de 27 |
+
+### Validaciones de navegador de Q5
+
+| # | Validacion | Estado |
 | --- | --- | --- |
-| 1 | Conteo | verificado |
-| 2 | Respuesta dentro del Home | verificado |
-| 3 | Filtro por marca | verificado (switches Cisco = 5) |
-| 4 | Filtro por ubicacion | verificado (Bodega tras aclarar la ambiguedad = 5) |
-| 5 | Agrupar por tipo | verificado ("Ahora por tipo") |
-| 6 | Grafica | verificado |
-| 7 | De grafica a tabla | verificado, sin nueva consulta |
-| 8 | Continuacion | verificado |
-| 9 | Filtro ambiguo | verificado: pregunta Ubicacion o Area |
-| 10 | Informe PDF | verificado |
-| 11 | XLSX | verificado |
-| 12 | Adjuntar Excel | verificado |
-| 13 | Arrastrar y soltar | verificado (con un evento de soltar sintetico) |
-| 14 | Pegar imagen | verificado (con un evento de pegar sintetico) |
-| 15 | Quitar adjunto | verificado |
-| 16 | Vista previa de PDF | parcial: el texto se verifico con TXT; la ruta PDF usa el lector existente y no se probo en el navegador |
-| 17 | Procesar Excel sin IA | verificado |
-| 18 | Duplicados | verificado (repetidos en el archivo; consulta de series duplicadas por API) |
-| 19 | Comparar series | verificado |
-| 20 | Sin fugas de datos restringidos | verificado con un alcance restringido contra la base real (la persona de E2E es administradora) |
-| 21 | Exportar la comparacion | verificado: ceros a la izquierda y texto original |
-| 22 | Abrir un activo | verificado desde la lista y desde la comparacion |
-| 23 | Funciona sin Groq ni otro proveedor | verificado |
-| 24 | MirAI, Ctrl+K y Pulso se conservan | Ctrl+K verificado. MirAI no se probo con clave: en la pila de prueba esta deshabilitado y su boton se oculta como debe. El Pulso solo se reviso de forma superficial. |
-| 25 | Claro y oscuro | verificado |
-| 26 | Movil | verificado para consultas (390 px, sin desbordamiento); los adjuntos en movil no se probaron |
-| 27 | Cambio de empresa | por codigo (se limpia `work` y la cache va por empresa); no se probo en el navegador |
-| 28 | Cero llamadas generativas | verificado |
+| 1 | Inicio y Pulso presentes | verificado |
+| 2 | Flota: vehiculos en mantenimiento | verificado |
+| 3 | Flota: continuacion agrupa con el mismo filtro | verificado |
+| 4 | Consulta independiente sin filtros heredados | verificado (18 vehiculos) |
+| 5 | Flota: grafica por estado | verificado |
+| 6 | Desglose de un grupo a sus registros | verificado |
+| 7 | Flota: costo de servicios del ano | verificado |
+| 8 | Compras: ordenes sin factura | verificado |
+| 9 | Compras sin importes | verificado |
+| 10 | Exportar registros a Excel | verificado |
+| 11 | Tareas: mis tareas vencidas | verificado |
+| 12 | Tareas por proyecto | verificado |
+| 13 | Calendario: esta semana | verificado |
+| 14 | Calendario: horas programadas | verificado |
+| 15 | Archivos por tipo | verificado |
+| 16 | Modulo RME3 instalado | verificado |
+| 17 | Copiar resultado | verificado |
+| 18 | Informe PDF | verificado |
+| 19 | Crear nota con el resultado (clic explicito) | verificado |
+| 20 | Palabra desconocida: pregunta | verificado |
+| 21 | Pregunta abierta: MirAI ofrecido, no llamado | verificado |
+| 22 | Ctrl+K enfoca el compositor | verificado |
+| 23 | Tema oscuro y movimiento reducido | verificado (grafica sin animacion, pastillas sin transicion) |
+| 24 | Movil 390 px sin desbordamiento | verificado |
+| 25 | Cambio de empresa con resultado en pantalla | verificado |
+| 26 | Cero peticiones de IA | verificado |
+| 27 | Sin errores de consola | verificado |
+| 28 | Cerrar sesion con resultado o adjuntos en pantalla | por codigo (el estado vive en memoria del arbol autenticado); no probado en el navegador |
+| 29 | Vista previa de PDF adjunto | no probado en el navegador (la ruta usa el lector existente; TXT si se probo) |
+| 30 | Adjuntos en movil | no probado |
+| 31 | MirAI con clave configurada | no probado: la pila de prueba no tiene `GROQ_API_KEY`; el boton se muestra y no llama |
+| 32 | Texto reconocido de una foto (Content Intelligence) | no probado de punta a punta: depende del worker neural de la otra sesion |
 
 ## 7. Rendimiento
 
-Medido contra la base de desarrollo remota, con unos 80 ms por consulta de red. Las cifras no representan produccion.
+Medido contra la base de desarrollo remota (unos 84 ms por viaje de red); no representa produccion.
 
 | Medicion | Tiempo |
 | --- | --- |
-| Reconocimiento de la frase | local, en el cliente; sin red |
-| Conteo, agrupacion y terminos | 1.5 a 2.1 s (casi todo es latencia de la base remota) |
-| Rechazo de un plan invalido | unos 450 ms (antes de llegar a los datos) |
-| Lectura de XLSX de 7 KB / 116 KB con 5000 filas | 0.97 s / 1.1 s |
-| Comparacion de 5000 valores | 2.1 s (consultas en bloques de 1000) |
+| Reconocimiento de la frase | local, sin red; nunca se agrega por tecla |
+| `POST /home/query` desde el navegador | p50 1.06 s, p90 1.42 s, maximo 1.58 s (15 consultas de todas las aplicaciones) |
+| Por API | 0.9 a 1.6 s; Inventario agrupado 1.6 s |
+| Rechazo de un plan invalido | 0.4 a 0.9 s (antes de tocar datos) |
+| `GET /home/query/sources` | una vez por empresa al montar el compositor, cache de 5 min |
+| Catalogo del Constructor | como maximo una revision cada 30 s, compartida por todo el servidor |
 
-Peso en gzip: la superficie de resultados pesa 6.6 kB, la de adjuntos 6.3 kB y la grafica 1.5 kB (recharts se carga aparte, solo al graficar). El Inicio no carga recharts, exportadores, tablas ni lectores. La gramatica vive en el chunk del Home (66 kB sin comprimir en total).
-
-Memoria del servidor: el worker de hojas tiene un limite de 256 MB y se termina al responder o a los 20 s.
+Casi todo el tiempo es latencia de la base remota (autorizacion por el registro mas la consulta). Las superficies de resultados, graficas (recharts), exportadores y lectores se cargan bajo demanda; el Inicio no los descarga.
 
 ## 8. Evidencia visual
 
-Capturas de flujos completos en `.e2e/shots/home21/` (local, no se versiona):
+Capturas en `.e2e/shots/home21/` (local, no se versiona): `01`-`07` (Inventario), `10`-`12` (tema y movil), `20`-`24` (adjuntos), `30-fleet-maintenance`, `31-fleet-chart`, `32-fleet-cost`, `33-purchases`, `34-tasks`, `35-files`, `36-rme3`, `37-dark-reduced`, `38-mobile-tasks`, `39-after-switch`.
 
-- `01-suggestions`, `02-count`, `03-group-location-chart`, `04-table`, `05-ambiguity`, `06-brand-chart`, `07-drill-list`
-- `10-inicio-light`, `11-chart-dark`, `12-mobile-groups`
-- `20-attached`, `21-sheet-preview`, `22-compare-result`, `23-document-compare`, `24-image`
+## 9. Dependencias, migraciones y variables
 
-Guiones:
+- Migraciones: ninguna. No se tocaron tablas ni el esquema de Prisma.
+- Variables de entorno: ninguna nueva. Funciona sin `GROQ_API_KEY`.
+- Dependencias: ninguna nueva.
+- Contrato del motor: `RME3_FEATURES.homeQueries = 1`. El Developer Hub no la reconoce hasta adoptar un toolchain que la incluya; mientras tanto rechaza definiciones con `homeQueries` (el ERP las acepta). La autenticacion de GitHub Packages devolvio 403 en esta maquina, asi que no se intento ninguna publicacion ni adopcion en el Hub.
+- Copias generadas pendientes para cuando se despliegue: `node scripts/sync-help-content.mjs` en `runly-web` y `node scripts/sync-mcp-docs.mjs ../runly-web` en el Hub (la copia del ZIP ya se regenero).
 
-- `.e2e/home21-ui.mjs`, `.e2e/home21-ui-extra.mjs` y `.e2e/home21-q3-ui.mjs`
-- `.e2e/home21-perf.mjs`
-- `.e2e/home21-seed.mjs` y `.e2e/home21-files.mjs` (datos de prueba)
+## 10. Publicacion, actualizacion y reversa
 
-## 9. Limitaciones conocidas
+- Publicar: con autorizacion del propietario, `git push` de `main` y `pnpm docker:release` (API y web); en cada VPS `./update-local.sh`. No hay pasos de base de datos.
+- Verificar despues: `GET /home/query/sources` responde con las fuentes esperadas para un usuario con permisos; una consulta de Flota y una de Inventario en el Home; la consola sin errores.
+- Reversa: revertir los commits de la tabla inicial en orden inverso (`41c1fdb9f`, `4d963ded7`, `5fb26faa9`, `302a1fdf8`...) y volver a publicar. Como no hay migraciones, la reversa no toca datos. Un modulo del Constructor con `homeQueries` instalado en una version sin la capacidad simplemente no aparece en el Home.
 
-- `duplicates` no se combina con otros filtros, salvo el estado administrativo. Devuelve 400 con un mensaje claro.
-- Los ceros a la izquierda se conservan cuando la celda es texto. Un numero con formato `00000` en Excel llega sin ceros, porque ExcelJS no aplica el formato.
-- Las imagenes y los PDF escaneados no tienen OCR efimero; el unico camino es guardarlos en Archivos.
-- La paleta Ctrl+K fuera del Home no ofrece filas de consulta.
-- El area de trabajo de una consulta o de unos archivos vive en memoria: no sobrevive a recargar la pagina.
-- La deteccion de la columna de serie es heuristica: usa el encabezado o, si no lo encuentra, la forma de los valores. La persona siempre puede cambiarla.
+## 11. Limitaciones conocidas
 
-## 10. Clasificacion
+- `duplicates` solo existe en Inventario y no se combina con otros filtros salvo el estado administrativo.
+- Los grupos de Tareas por estado se unen por nombre de columna y no tienen desglose (las columnas son por proyecto).
+- Flota: «seguro por vencer» y «proximos servicios» calculan el dia de hoy en UTC (comentario `shortcut:` en el codigo).
+- Constructor: un periodo sobre un campo `datetime` compara la fecha en UTC; las filas de lista no enlazan al detalle (cada modulo define sus rutas); solo los grupos de un campo que tambien sea filtro tienen desglose.
+- Las fuentes del Constructor tardan hasta 30 s en aparecer o desaparecer despues de instalar o desactivar.
+- La paleta Ctrl+K fuera del Home no ofrece consultas.
+- El trabajo en pantalla vive en memoria: no sobrevive a recargar la pagina.
+- Los conteos ignoran permisos por registro mas finos que los de cada modulo (por ejemplo, Flota cuenta todos los vehiculos vigentes de la empresa, igual que su pantalla).
 
-Apto para revision del propietario en local. La vertical de Inventario esta completa para Q1, Q2 y Q3, con pruebas unitarias, de navegador y de privacidad. No esta lista para desplegar hasta cerrar:
+## 12. Clasificacion
 
-- Pruebas de navegador pendientes: PDF, cambio de empresa, adjuntos en movil y MirAI con clave.
-- Una medicion con la base local de la instancia.
+| Capacidad | Clasificacion |
+| --- | --- |
+| Inventario (consultas, resultados, adjuntos, comparacion) | lista para revision del propietario |
+| Flota, Compras, Tareas, Calendario, Archivos | lista para revision del propietario |
+| Extensibilidad RME3 (`homeQueries`) | lista en el ERP; Hub pendiente de adoptar el toolchain |
+| Continuaciones, acciones, nota, exportaciones | lista para revision del propietario |
+| OCR desde el Home | parcial: reutiliza Content Intelligence; sin prueba de punta a punta |
+| Chat sin leer, OCR por estado, cruces entre aplicaciones | no incluido (motivos en la matriz) |
 
-No se publico nada, no se aplicaron migraciones y no se hizo push.
+Candidato de liberacion local apto para revision del propietario. Antes de desplegar conviene cerrar las validaciones 28 a 32 y medir con la base local de una instancia. No se publico nada, no se aplicaron migraciones y no se hizo push.
