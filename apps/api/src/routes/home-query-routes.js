@@ -20,6 +20,8 @@ const STAMP = () => new Date().toLocaleDateString('sv-SE', { timeZone: getConfig
 
 export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, supabaseAdmin = null, sources, service = createHomeQueryService({ prisma, registry, ...(sources ? { sources } : {}) }) }) {
   const app = new Hono();
+  // A service, or a function returning the current one (the catalog that follows Builder installs).
+  const serviceOf = typeof service === 'function' ? service : async () => service;
   const exporter = createInventoryExportService({ prisma, supabaseAdmin });
   const inFlight = new Map();
 
@@ -51,12 +53,12 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
   // Sources the caller may query in the active company, with their words (no counts, no records).
   app.get('/home/query/sources', requireActiveCompany, (c) => guarded(c, QUERY_TIMEOUT_MS, async () => {
     c.header('Cache-Control', 'private, no-store');
-    return c.json({ sources: (await service.available(ctxOf(c))).map(vocabularyOf) });
+    return c.json({ sources: (await (await serviceOf()).available(ctxOf(c))).map(vocabularyOf) });
   }));
 
   app.post('/home/query', requireActiveCompany, (c) => guarded(c, QUERY_TIMEOUT_MS, async () => {
     const body = await c.req.json().catch(() => ({}));
-    return c.json(await service.run(body?.plan, ctxOf(c)));
+    return c.json(await (await serviceOf()).run(body?.plan, ctxOf(c)));
   }));
 
   // body: { plan, format: 'xlsx'|'csv'|'pdf', target: 'table'|'records' }
@@ -65,6 +67,7 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
     const format = ['xlsx', 'csv', 'pdf'].includes(body?.format) ? body.format : null;
     if (!format) throw new HomeQueryError('Formato no válido.', 400);
     const ctx = ctxOf(c);
+    const service = await serviceOf();
 
     if (body?.target === 'records') {
       if (format === 'pdf') throw new HomeQueryError('Los registros se exportan en Excel o CSV.', 400);
@@ -128,6 +131,7 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
 
   async function comparison(c) {
     const body = await c.req.json().catch(() => ({}));
+    const service = await serviceOf();
     const inventory = service.sourceOf('runly.inventory', 'item');
     const ctx = await service.authorize(ctxOf(c), inventory);
     const scope = await inventory.custom.scopeOf(ctx).catch((err) => { throw new HomeQueryError(err.message, err.status ?? 403); });

@@ -19,6 +19,7 @@ export { validateHomeSearch,
          sanitizeHomeSearch,
          HOME_SEARCH_LIMITS,
          RESERVED_COMMAND_NAMES }        from './manifest-home-search.js'
+export { validateHomeQueries, homeQueryProblems, HOME_QUERIES_LIMITS } from './manifest-home-queries.js'
 export { FIELD_TYPES }                   from './constants.js'
 export { defineView,
          validateView }                  from './define-view.js'

@@ -11,7 +11,7 @@ import { validateDefinitionConnections } from './connections.js'
 import { automationConsumes, normalizeAutomations, validateDefinitionAutomations } from './automations.js'
 import { validateDefinitionDocumentKinds } from './document-kinds.js'
 import { validateDefinitionHomeWidgets } from './home-widgets.js'
-import { validateHomeSearch } from '@runly/module-engine/browser'
+import { validateHomeQueries, validateHomeSearch } from '@runly/module-engine/browser'
 import { externalRelationDependencies, externalTarget } from './external-relations.js'
 import { validateEntityActions } from './actions.js'
 import { validateCustomEvents } from './custom-events.js'
@@ -163,6 +163,11 @@ export function validateModuleDefinition(input) {
     const problems = []
     validateHomeSearch(definition, problems)
     for (const message of problems) errors.push({ path: 'homeSearch', code: 'HOME_SEARCH_INVALID', message, severity: 'error' })
+  }
+  if (definition.homeQueries !== undefined) {
+    const problems = []
+    validateHomeQueries(definition, problems)
+    for (const message of problems) errors.push({ path: 'homeQueries', code: 'HOME_QUERIES_INVALID', message, severity: 'error' })
   }
   for (const [permissionIndex, permission] of (definition.permissions ?? []).entries()) {
     const slug = definition.key?.split('.').pop()

@@ -121,7 +121,7 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
 
   async function execute(prepared, { exportAll = false } = {}) {
     const { source, plan, filters, ctx } = prepared;
-    if (source.custom) return source.custom.execute(prepared, ctx);
+    if (source.custom) return source.custom.execute(prepared, ctx, { exportAll });
     if (source.memory) {
       const loaded = await loadRows(source, ctx, filters, plan.period);
       if (loaded.error) throw new HomeQueryError(loaded.error, 400);

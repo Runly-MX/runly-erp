@@ -14,6 +14,7 @@ export const FEATURE_REMEDIES = Object.freeze({
   actions: 'Quita entities[].actions o usa un toolchain con actions.',
   homeSearch: 'Quita homeSearch o usa un toolchain con homeSearch.',
   homeWidgetPulse: 'Quita pulse de homeWidgets o usa un toolchain con homeWidgetPulse.',
+  homeQueries: 'Quita homeQueries o usa un toolchain con homeQueries.',
 })
 
 // [{ feature, path, version }] in definition order.
@@ -35,6 +36,7 @@ export function requiredFeatures(definition) {
   ;(definition?.views ?? []).forEach((view, i) => { if (view?.kind === 'COMPOSED') { add('pages', `views[${i}]`); if (JSON.stringify(view.schema ?? view).includes('"when"')) add('expressions', `views[${i}]`) } })
   if (definition?.customEvents?.length) add('customEvents', 'customEvents')
   if (definition?.homeSearch) add('homeSearch', 'homeSearch')
+  if (definition?.homeQueries?.length) add('homeQueries', 'homeQueries')
   ;(definition?.homeWidgets ?? []).forEach((widget, i) => { if (widget?.pulse) add('homeWidgetPulse', `homeWidgets[${i}].pulse`) })
   ;(definition?.automations ?? []).forEach((automation, i) => {
     const steps = automation.steps ?? []

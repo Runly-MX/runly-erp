@@ -237,6 +237,27 @@ Un módulo puede declarar frases, comandos `/` y búsquedas acotadas sin escribi
 - Los registros de tu módulo se siguen buscando por la búsqueda global con el permiso `<modelo>.read`; los campos cuyo nombre sugiere credenciales (`password`, `token`, `secret`, `api_key`...) nunca se buscan, aunque estén marcados como buscables.
 - Detección de versión: el motor declara `homeSearch: 1` y `homeWidgetPulse: 1` en `RME3_ENGINE_CONTRACT.features`. Un toolchain que no las declare rechaza una definición que las use con un mensaje que nombra la capacidad (no las ignora). El Developer Hub valida con el toolchain que tenga instalado: hasta que adopte la versión que las incluye, una definición con `homeSearch` o `pulse` se rechaza ahí aunque el ERP la acepte.
 
+## Responder consultas en Inicio (`homeQueries`)
+
+Un módulo puede responder preguntas analíticas escritas en Inicio («cuántos tickets abiertos», «tickets por prioridad», «horas por estado este mes») sin escribir código. El bloque solo nombra campos de tus modelos; la API los comprueba contra los metadatos del modelo y la tabla real, arma la consulta y enlaza cada valor. No hay SQL, rutas, HTTP ni scripts, y ninguna respuesta la genera un modelo de IA.
+
+```js
+homeQueries: [
+  { key: 'tickets', model: 'ticket', permission: 'mesa.ticket.read',
+    label: 'Tickets', noun: ['ticket', 'tickets'], words: ['ticket', 'tickets', 'incidencia'],
+    filters: ['estado'], dimensions: ['estado', 'prioridad'], measures: ['horas'],
+    period: 'fecha', columns: ['titulo', 'estado', 'prioridad'] },
+]
+```
+
+- Hasta 4 consultas por módulo. `key` en snake_case; `model` es un modelo de tu módulo con datos por empresa; `permission` debe estar declarado en `permissions` y es el que necesita la persona para consultar.
+- `words` (1 a 8): las palabras con las que la gente nombra esos registros. Las opciones de los campos de `filters` se vuelven palabras por sí solas («abierto», «cerrado»); un campo booleano responde a «con <campo>» y «sin <campo>».
+- `filters` (hasta 6): campos `select` o `boolean`. `dimensions` (hasta 6): campos `select`, `boolean` o `text`; siempre existe además la dimensión «Mes». `measures` (hasta 3): campos `number` o `decimal` (se suman). `period`: un campo `date` o `datetime` (por omisión, la fecha de alta). `columns` (1 a 6): lo que muestra la lista y la exportación.
+- Operaciones: total, lista (exportable a Excel o CSV) y agrupación con gráfica. Solo se puede abrir el detalle de un grupo cuyo campo también esté en `filters`.
+- Si un campo deja de existir o cambia a un tipo no admitido, esa consulta deja de ofrecerse (no se ejecuta a medias). Al instalar, actualizar, desactivar o desinstalar el módulo, Inicio lo refleja en menos de un minuto sin reiniciar ni recompilar.
+- Se respetan la empresa activa, los registros desactivados y el permiso; quien no lo tiene recibe la misma respuesta que si la consulta no existiera.
+- Detección de versión: el motor declara `homeQueries: 1` en `RME3_ENGINE_CONTRACT.features`. Hasta que el Developer Hub adopte un toolchain con esa capacidad, una definición que la use se rechaza ahí aunque el ERP la acepte.
+
 ## Dejar que cada persona elija tus notificaciones
 
 Declara en el manifiesto los eventos que tu módulo publica como notificación; aparecen agrupados bajo el nombre de tu módulo en **Notificaciones > Configuración > Eventos**, donde cada persona activa o silencia plataforma, correo y push por evento:
