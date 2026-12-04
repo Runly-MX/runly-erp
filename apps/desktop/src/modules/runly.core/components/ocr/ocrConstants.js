@@ -16,9 +16,9 @@ export const QUALITIES = [
 ];
 
 export const QUALITY_HINTS = {
-  fast: 'Prioriza la velocidad. Útil para volúmenes grandes de documentos limpios.',
-  balanced: 'Buen equilibrio entre velocidad y exactitud para la mayoría de los archivos.',
-  accurate: 'Más lento y requiere al menos 384 MiB por trabajo. No garantiza mejor exactitud en todos los documentos.',
+  fast: 'Menor consumo para texto grande y documentos limpios. Puede omitir etiquetas pequeñas.',
+  balanced: 'Detección y reconocimiento neuronal para uso general y archivos históricos.',
+  accurate: 'Revisa regiones pequeñas o ambiguas y conserva las lecturas completas. Recomendado: 768 MiB por trabajo.',
 };
 
 export const LANGUAGE_NAMES = { spa: 'español', eng: 'inglés', por: 'portugués', fra: 'francés', deu: 'alemán', ita: 'italiano' };
@@ -104,8 +104,8 @@ export const BACKFILL_MODES = [
   { value: 'all', label: 'Todos los elegibles' },
   { value: 'never', label: 'Nunca procesados' },
   { value: 'failed', label: 'Fallidos' },
-  { value: 'lowQuality', label: 'Puntuación baja' },
-  { value: 'oldEngine', label: 'Motor anterior' },
+  { value: 'empty', label: 'Sin texto' },
+  { value: 'oldEngine', label: 'Motor o pipeline anterior' },
 ];
 
 export const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];

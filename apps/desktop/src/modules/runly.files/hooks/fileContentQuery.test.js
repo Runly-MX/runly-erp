@@ -2,9 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import { clearCompanyQueryCache } from '../../../company/companyQueryCache.js';
-import { fileContentKey, fileContentRefetchInterval, fileContentRetry } from './fileContentQuery.js';
+import { fileContentKey, fileContentRefetchInterval, fileContentRetry, mergeFileContentUnit, retainLoadedContentWords } from './fileContentQuery.js';
 
 const file = { id: 'f1', contentRevision: 3 };
+
+test('deferred words join only their published version and survive metadata polling',()=>{
+  const current={data:{publishedAt:'v1',state:'processing',pages:[{unit:1,words:[{text:'FIRST'}]},
+    {unit:2,text:'Serial A7',words:[],wordsOmitted:true}]}};
+  const incoming={data:{publishedAt:'v1',pages:[{unit:1,words:[],wordsOmitted:true},
+    {unit:2,text:'Serial A7',words:[{text:'Serial'},{text:'A7'}],wordsOmitted:false}]}};
+  const merged=mergeFileContentUnit(current,incoming,2);
+  assert.equal(merged.data.pages[0],current.data.pages[0]);
+  assert.equal(merged.data.pages[1],incoming.data.pages[1]);
+  assert.equal(merged.data.state,'processing');
+  assert.equal(mergeFileContentUnit(current,{data:{...incoming.data,publishedAt:'v2'}},2),current);
+  const polled=retainLoadedContentWords(merged,{data:{...current.data,state:'done'}});
+  assert.equal(polled.data.pages[1].words[1].text,'A7');
+  assert.equal(polled.data.pages[1].wordsOmitted,false);
+  const replacement={data:{...current.data,publishedAt:'v2'}};
+  assert.equal(retainLoadedContentWords(merged,replacement),replacement);
+  assert.notDeepEqual(fileContentKey('u1','a',file,2,'v1'),fileContentKey('u1','a',file,2,'v2'));
+});
 
 test('the key separates user, company, file, revision and page', () => {
   const base = fileContentKey('u1', 'a', file);

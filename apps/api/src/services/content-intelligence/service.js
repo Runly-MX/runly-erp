@@ -33,6 +33,26 @@ export const pageSchema = z.object({
       }).optional(), secondPasses: z.number().int().min(0).max(10).optional(),
       analysis: z.object({ contrast: z.number().optional(), sharpness: z.number().optional(), perspective: z.enum(['none','candidate','applied']).optional(), heif: z.boolean().optional(), orientation: z.number().int().min(0).max(270).optional() }).optional(),
     }),
+  }).superRefine((page, context) => {
+    if (page.source !== 'ocr' || page.engine.model !== 'ppocr-v4-det+latin-v5-rec') return;
+    const canvas = page.engine.canvas;
+    const lines = new Map();
+    for (const word of page.words) {
+      if (word.line == null || !word.text.trim()) {
+        context.addIssue({ code: 'custom', message: 'La palabra neuronal requiere texto y línea.' });
+        continue;
+      }
+      if (!lines.has(word.line)) lines.set(word.line, []);
+      lines.get(word.line).push(word.text);
+    }
+    if (page.text !== [...lines.values()].map(words => words.join(' ')).join('\n')) {
+      context.addIssue({ code: 'custom', message: 'El texto y las palabras deben pertenecer al mismo resultado.' });
+    }
+    if (!canvas || [...page.words, ...page.codes].some(region => region.width <= 0 || region.height <= 0
+      || region.x + region.width > canvas.width + .1 || region.y + region.height > canvas.height + .1
+      || region.polygon?.some((value, index) => value > (index % 2 ? canvas.height : canvas.width) + .1))) {
+      context.addIssue({ code: 'custom', message: 'Las coordenadas deben estar dentro del lienzo original.' });
+    }
   });
 const resultSchema = z.strictObject({
   pages: z.array(pageSchema).max(200).default([]),
@@ -138,19 +158,24 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const file = await authorized(args);
     const p = await effective(file.entityId);
     if (!p.searchEnabled) return { state: 'disabled', pages: [] };
-    const [job] = await prisma.$queryRaw`SELECT id,state,progress,error_code AS "errorCode",quality,updated_at AS "updatedAt",
+    // One snapshot also binds the publication timestamp to its text and geometry
+    // when a successful reprocess commits between these reads.
+    return prisma.$transaction(async db => {
+    const [job] = await db.$queryRaw`SELECT id,state,progress,error_code AS "errorCode",quality,updated_at AS "updatedAt",
       completed_units AS "completedUnits",total_units AS "totalUnits",derived_bytes::float AS "derivedBytes",elapsed_ms AS "elapsedMs",
-      published_at AS "publishedAt",published_state AS "publishedState",published_engine AS "publishedEngine"
+      published_at AS "publishedAt",published_state AS "publishedState",published_engine AS "publishedEngine",
+      (published_at IS NOT NULL AND started_at IS NOT NULL AND published_at<started_at) AS "showingPreviousResult"
       FROM runly_content.job WHERE file_id=${file.id}::uuid AND company_id=${file.entityId}::uuid
       AND revision=${file.contentRevision} AND object_key=${file.objectKey}`;
     if (!job) return { state: p.profile === 'OFF' ? 'disabled' : supportedFile(file) ? 'unprocessed' : 'unsupported', pages: [] };
     const requested = unit == null ? null : Number(unit);
-    const pages = await prisma.$queryRaw`SELECT unit,source,reference,text,codes,confidence,engine,wc AS "wordCount",
+    const pages = await db.$queryRaw`SELECT unit,source,reference,text,codes,confidence,engine,wc AS "wordCount",
       CASE WHEN (${requested}::int IS NULL AND total<=${WORD_BUDGET}) OR unit=${requested}::int THEN words ELSE '[]'::jsonb END AS words,
       NOT ((${requested}::int IS NULL AND total<=${WORD_BUDGET}) OR unit=${requested}::int) AND wc>0 AS "wordsOmitted"
       FROM (SELECT p.*,jsonb_array_length(p.words) AS wc,sum(jsonb_array_length(p.words)) OVER (ORDER BY p.unit) AS total
         FROM runly_content.page p WHERE p.job_id=${job.id}::uuid) q ORDER BY unit`;
-    return { ...job, pages, searchablePdf: await derivativeState(file) };
+    return { ...job, pages, searchablePdf: await derivativeState(file, db) };
+    }, { isolationLevel: 'RepeatableRead' });
   }
   async function cancel(args) {
     const file = await authorized(args);
@@ -532,7 +557,8 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       const state = retry ? 'pending' : result.errorCode === 'UNSUPPORTED' && !saved.units ? 'unsupported'
         : result.errorCode && !saved.units ? 'failed' : result.partial || result.errorCode ? 'partial'
           : saved.hasText ? 'done' : 'empty';
-      const publish = !retry && ['done','partial','empty'].includes(state) && (!result.errorCode || !job.published_at);
+      const publish = !retry && ['done','partial','empty'].includes(state)
+        && (!job.published_at || (!result.errorCode && !result.partial));
       if (publish) {
         await db.$executeRaw`DELETE FROM runly_content.page WHERE job_id=${id}::uuid`;
         await db.$executeRaw`INSERT INTO runly_content.page(job_id,unit,source,reference,text,normalized,words,codes,confidence,engine)
@@ -580,8 +606,8 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   // An independent, optional copy of a PDF with an invisible recognized-text layer. Generated asynchronously by the worker
   // from the stored OCR result; the original is never modified and the copy dies with its file revision.
   const DERIVATIVE_MAX_BYTES = 64 * 1048576, DERIVATIVE_COMPANY_QUEUE = 5;
-  async function derivativeState(file) {
-    const [row] = await prisma.$queryRaw`SELECT state,error_code AS "errorCode",size_bytes::float AS "sizeBytes",pages,ocr_pages AS "ocrPages",signed,
+  async function derivativeState(file, db = prisma) {
+    const [row] = await db.$queryRaw`SELECT state,error_code AS "errorCode",size_bytes::float AS "sizeBytes",pages,ocr_pages AS "ocrPages",signed,
       finished_at AS "finishedAt",updated_at AS "updatedAt" FROM runly_content.derivative
       WHERE file_id=${file.id}::uuid AND revision=${file.contentRevision} AND object_key=${file.objectKey} AND kind='searchable-pdf'`;
     return row ?? null;
@@ -657,7 +683,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       const global = policySchema.parse(await policy('instance', db));
       if (global.profile === 'OFF' || global.paused) return null;
       const [worker] = await db.$queryRaw`SELECT id,capabilities FROM runly_content.worker WHERE id=${workerId}
-        AND heartbeat_at>now()-interval '90 seconds' AND capabilities->>'governor'='ready' AND coalesce((capabilities->>'protocol')::int,1)>=2`;
+        AND heartbeat_at>now()-interval '90 seconds' AND capabilities->>'governor'='ready' AND coalesce((capabilities->>'protocol')::int,1)>=3`;
       if (!worker) return null;
       await db.$executeRaw`UPDATE runly_content.derivative SET state=CASE WHEN attempts>=2 THEN 'failed' ELSE 'pending' END,lease_hash=NULL,lease_until=NULL,
         error_code='LEASE_EXPIRED',updated_at=now() WHERE state='processing' AND lease_until<now()`;

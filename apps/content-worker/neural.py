@@ -129,7 +129,10 @@ def read_region(engine, image, polygon, detection_score):
     confidences = [item[2] for item in aligned_characters]
     # CTC alignment supplies real character positions, never equal-width guesses.
     # A mismatch falls back to a selectable whole line without inventing word boxes.
-    exact = ''.join(characters) == ''.join(text.split()) and len(boxes) == len(characters)
+    # CTC may emit a padded-tail character beyond the actual crop width.
+    # Such an alignment is not usable geometry, even when the text counts match.
+    exact = ''.join(characters) == ''.join(text.split()) and len(boxes) == len(characters) \
+        and all(0 <= point[0] <= width and 0 <= point[1] <= height for box in boxes for point in box)
     tokens = list(re.finditer(r'\S+', text)) if exact else [None]
     words, at = [], 0
     for token in tokens:
@@ -170,11 +173,41 @@ def select_regions(regions):
             area = lambda r: (r['box'][2] - r['box'][0]) * (r['box'][3] - r['box'][1])
             # A confident fragment must never displace a complete serial or line.
             if area(region) >= .85 * area(previous) and len(''.join(region['text'].split())) >= .9 * len(''.join(previous['text'].split())) \
-                    and region['score'] > previous['score'] + .03 and region['detectionScore'] >= previous['detectionScore']:
+                    and region['score'] >= .9 and region['score'] > previous['score'] + .03 and region['detectionScore'] >= previous['detectionScore']:
                 result[result.index(previous)] = region
-        elif region.get('corroborated') and region['score'] >= .85 and region['detectionScore'] >= .7:
+        elif region.get('corroborated') and region['score'] >= .85 and region['detectionScore'] >= .7 \
+                and any(character.isalnum() for character in region['text']):
+            # A rescue pass cannot introduce punctuation-only islands. Primary
+            # punctuation, single letters and single digits are still preserved.
             result.append(region)
-    return sorted(result, key=lambda r: (r['box'][1], r['box'][0]))
+    return reading_order(result)
+
+
+def reading_order(regions):
+    """Order lines in the predominant reading direction, retaining original geometry."""
+    votes = [0, 0, 0, 0]
+    for region in regions:
+        polygon = next((word.get('polygon') for word in region.get('words', []) if word.get('polygon')), None)
+        if polygon:
+            angle = math.atan2(polygon[3] - polygon[1], polygon[2] - polygon[0])
+            votes[round(angle / (math.pi / 2)) % 4] += min(100, len(region['text']))
+    quarter = max(range(4), key=votes.__getitem__)
+    dx, dy = [(1, 0), (0, 1), (-1, 0), (0, -1)][quarter]
+
+    def position(region):
+        left, top, right, bottom = region['box']
+        corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
+        return min(-dy * x + dx * y for x, y in corners), min(dx * x + dy * y for x, y in corners)
+
+    return sorted(regions, key=position)
+
+
+def confirmation_matches(reading, confirmed):
+    # Agreement locates text; it never rewrites the selected transcription.
+    # Spacing/punctuation differences are tolerable, changed identifier glyphs are not.
+    key = lambda text: ''.join(character for character in text.casefold() if character.isalnum())
+    expected = key(reading['text'])
+    return bool(expected) and expected == key(confirmed['text']) and overlap(reading['box'], confirmed['box']) > .8
 
 
 def recognize(image, policy, details):
@@ -226,12 +259,14 @@ def recognize(image, policy, details):
             if novel:
                 confirmation = cv2.resize(enlarged, None, fx=.75, fy=.75, interpolation=cv2.INTER_AREA)
                 confirmations = []
-                for polygon, _ in detect(engine, confirmation, 960):
+                for polygon, score in detect(engine, confirmation, 960):
                     polygon[:, 0] = polygon[:, 0] / (confirmation.shape[1] / crop.shape[1]) + left
                     polygon[:, 1] = polygon[:, 1] / (confirmation.shape[0] / crop.shape[0]) + top
-                    confirmations.append(box_of(polygon))
+                    reading = read_region(engine, source, polygon, score)
+                    if reading and reading['score'] >= .85:
+                        confirmations.append(reading)
                 for reading in novel:
-                    reading['corroborated'] = any(overlap(reading['box'], box) > .8 for box in confirmations)
+                    reading['corroborated'] = any(confirmation_matches(reading, confirmed) for confirmed in confirmations)
                 details['secondPasses'] += 1
             regions.extend(extra)
     regions = select_regions(regions)

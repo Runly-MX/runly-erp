@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.02.3",
+  "version": "2026.12.03.1",
   "files": {
     ".env.local.example": {
-      "sha256": "e35e8101b1214c3441fd0e09fdf3a89e4dfd327bacd1b48bf13ad654f76d718a",
+      "sha256": "69d738011a6dd8de574795277dc1ab4f3501ae319748f5b1f310605e61a7c756",
       "modes": [
         "local"
       ],
@@ -35,6 +35,7 @@
         "8dc2d81406c51a98a86fe9cead1355132b0045c6",
         "926708e93a3477b7535b79d8b3090bf476cdd9dd",
         "9b305e1851147833f2c99b56043d2cabe2d44742",
+        "9e3c4b9324eaf95c21d85be59bb61adee793d2ef",
         "9fe05167f0eab8d17b6d3912d0c4f90d19b5c229",
         "a4088e4ab02fdfd463aca9d2e1eecfa62c0d9645",
         "ade8e7a5273fe110912a0c531f6c0af7b0f5fbb5",
@@ -172,13 +173,14 @@
       "legacyGitBlobs": []
     },
     "docker-compose.content.yml": {
-      "sha256": "d8955aa3f4a13543475c4b870713597553150388558b0f8ef7c8de889d1e4e9d",
+      "sha256": "f4f06da3fb85dbaed10178ef96c28a0297ebd53ee0baf9e6f30771b96202476c",
       "modes": [
         "local",
         "external"
       ],
       "legacyGitBlobs": [
         "2b47f9f3ac9515b89680710a755bbd414bc1b5e7",
+        "3e2c8b7fcdddae2eef5b8234b6a215ff3b59eaf2",
         "7f855b9287ea9514bd679c12b83ef2e2f25beb03",
         "e444b67cf7d81fda26f6a52e67512643039d91c4"
       ]
@@ -344,12 +346,14 @@
       ]
     },
     "lib/content-config.mjs": {
-      "sha256": "360e47f3d3efdd653b47769b3065ddd20c89367ff76b2ef5ce229b9ce79ab654",
+      "sha256": "6771adedaccd24a649826879ef00566ab9766c6121a15fe046a6461cebad6de2",
       "modes": [
         "local",
         "external"
       ],
-      "legacyGitBlobs": []
+      "legacyGitBlobs": [
+        "fd7978138a7dd089062d48652267d6f7b5e8da2e"
+      ]
     },
     "lib/office-config.mjs": {
       "sha256": "044bf367eb6d6a835e620edf72db0865420210d77fa0ab995de69ef8ea87b1a0",
@@ -698,7 +702,7 @@
       "legacyGitBlobs": []
     },
     ".env.external.example": {
-      "sha256": "b4ed411ba45cec281e6efa8aaf68d467759c6873d3f0be7f47d93ba8b4f6850e",
+      "sha256": "1fc18955802f2359e2ce7c2d807015d40de8980adfea3ccbf5b25dc188ce69fc",
       "modes": [
         "external"
       ],
@@ -722,6 +726,7 @@
         "3f3e6ca3440f1baf87b043960c41ce436a1aa02a",
         "4643bc5755e86f0f201a335c9d324cb8d06685eb",
         "488edc6d4ee3fbc9e5f40e572ff8befc84f8e596",
+        "4a6af5768d7df43d3b0203a51e913a55100c5bce",
         "4b63e0b7dfe2bc2a71b70eb2304187f4ecce7cda",
         "53ce186b8b0b11801a234af8d1a0c3e5b6d99ca4",
         "58e43f33662c7a517f39c4e5018af156e04f583e",

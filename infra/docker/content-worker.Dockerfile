@@ -1,5 +1,7 @@
-﻿FROM python:3.13-alpine3.24@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e AS native-build
-RUN apk add --no-cache build-base cmake pkgconf leptonica-dev fontconfig-dev freetype-dev libjpeg-turbo-dev openjpeg-dev lcms2-dev libpng-dev zlib-dev boost-dev
+FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS native-build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config \
+    libleptonica-dev libfontconfig-dev libfreetype6-dev libjpeg62-turbo-dev libopenjp2-7-dev \
+    liblcms2-dev libpng-dev zlib1g-dev libboost-dev && rm -rf /var/lib/apt/lists/*
 ADD --checksum=sha256:445603ab1d0a63df552e193a600d9d5c4021aff36e144f3091af149e5efb381a https://github.com/tesseract-ocr/tesseract/archive/7e548e6eff172f38f97664afe7f7ce40db36c8d6.tar.gz /tmp/tesseract.tar.gz
 ADD --checksum=sha256:41c32680160addf5a8dd7a830e4869c01e9f6bee1abb91e44fabd1ba9d7828fb https://poppler.freedesktop.org/poppler-26.11.0.tar.xz /tmp/poppler.tar.xz
 RUN mkdir /src-tess /src-poppler && tar -xf /tmp/tesseract.tar.gz -C /src-tess --strip-components=1 \
@@ -12,27 +14,33 @@ RUN cmake -S /src-poppler -B /build-poppler -DCMAKE_BUILD_TYPE=Release -DCMAKE_I
       -DENABLE_NSS3=OFF -DENABLE_GPGME=OFF -DENABLE_LIBCURL=OFF -DENABLE_LIBTIFF=OFF -DENABLE_HARFBUZZ=OFF \
       -DBUILD_GTK_TESTS=OFF -DBUILD_QT5_TESTS=OFF -DBUILD_QT6_TESTS=OFF -DBUILD_CPP_TESTS=OFF -DBUILD_MANUAL_TESTS=OFF \
     && cmake --build /build-poppler -j2 && cmake --install /build-poppler
+FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS python-deps
 COPY apps/content-worker/requirements.txt /tmp/requirements.txt
-RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/requirements.txt
+# Complete hash lock: headless OpenCV provides cv2 without GUI libraries.
+RUN python -m pip install --target /opt/python --no-cache-dir --no-deps --only-binary=:all: --require-hashes -r /tmp/requirements.txt \
+    && mkdir /opt/content-models \
+    && mv /opt/python/rapidocr_onnxruntime/models/ch_PP-OCRv4_det_infer.onnx /opt/content-models/ \
+    && mv /opt/python/rapidocr_onnxruntime/models/ch_ppocr_mobile_v2.0_cls_infer.onnx /opt/content-models/ \
+    && rm -rf /opt/python/rapidocr_onnxruntime/models
 
-FROM python:3.13-alpine3.24@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
-RUN apk upgrade --no-cache && apk add --no-cache leptonica libstdc++ libgomp fontconfig freetype libjpeg-turbo openjpeg lcms2 libpng ca-certificates font-dejavu \
-    libssl3 libcrypto3 libffi libbz2 xz-libs expat \
-    && apk del .python-rundeps \
-    && rm -rf /usr/local/lib/python3.13/sqlite3 /usr/local/lib/python3.13/lib-dynload/_sqlite3* \
-    && addgroup -S -g 10001 content && adduser -S -D -H -u 10001 -G content content && fc-cache -f
+FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+    libleptonica6 libstdc++6 libgomp1 fontconfig libfreetype6 libjpeg62-turbo libopenjp2-7 liblcms2-2 \
+    libpng16-16t64 ca-certificates fonts-dejavu-core libglib2.0-0t64 \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/python3.11/sqlite3 /usr/local/lib/python3.11/lib-dynload/_sqlite3* \
+    && groupadd --gid 10001 content && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin content && fc-cache -f
 COPY --from=native-build /opt/native/bin/tesseract /opt/native/bin/pdftotext /opt/native/bin/pdftoppm /opt/native/bin/pdfinfo /opt/native/bin/pdfseparate /opt/native/bin/pdfunite /usr/local/bin/
 COPY --from=native-build /opt/native/lib/*.so* /usr/local/lib/
 COPY --from=native-build /src-tess/LICENSE /usr/share/licenses/content/tesseract-LICENSE
 COPY --from=native-build /src-poppler/COPYING /usr/share/licenses/content/poppler-COPYING
-COPY --from=native-build /usr/local/lib/python3.13/site-packages/PIL /usr/local/lib/python3.13/site-packages/PIL
-COPY --from=native-build /usr/local/lib/python3.13/site-packages/pillow.libs /usr/local/lib/python3.13/site-packages/pillow.libs
-COPY --from=native-build /usr/local/lib/python3.13/site-packages/pillow-13.0.0.dist-info /usr/local/lib/python3.13/site-packages/pillow-13.0.0.dist-info
-COPY --from=native-build /usr/local/lib/python3.13/site-packages/_pillow_heif.cpython-313-*-linux-musl.so /usr/local/lib/python3.13/site-packages/
-COPY --from=native-build /usr/local/lib/python3.13/site-packages/pillow_heif /usr/local/lib/python3.13/site-packages/pillow_heif
-COPY --from=native-build /usr/local/lib/python3.13/site-packages/pillow_heif.libs /usr/local/lib/python3.13/site-packages/pillow_heif.libs
-COPY --from=native-build /usr/local/lib/python3.13/site-packages/pillow_heif-1.9.0.dist-info /usr/local/lib/python3.13/site-packages/pillow_heif-1.9.0.dist-info
-RUN python -m pip uninstall -y pip && apk info -v > /opt/content-packages.txt && tesseract --version >> /opt/content-packages.txt
+COPY --from=python-deps /opt/python /opt/python
+COPY --from=python-deps /opt/content-models /opt/content-models
+ADD --checksum=sha256:b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx /opt/content-models/latin_PP-OCRv5_rec_mobile.onnx
+ENV PYTHONPATH=/opt/python:/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+    MALLOC_ARENA_MAX=1 MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=131072 \
+    TESSDATA_PREFIX=/opt/content-tessdata-fast RUNLY_CONTENT_OCR_BACKEND=onnx RUNLY_CONTENT_HEIC=off
+RUN ldconfig && python -m pip uninstall -y pip setuptools wheel && dpkg-query -W > /opt/content-packages.txt && tesseract --version >> /opt/content-packages.txt
 WORKDIR /app
 LABEL io.runly.installer.contract="studio-realtime-1"
 ADD --checksum=sha256:7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/eng.traineddata /opt/content-tessdata-fast/eng.traineddata
@@ -42,7 +50,9 @@ ADD --checksum=sha256:8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560b
 ADD --checksum=sha256:e2c1ffdad8b30f26c45d4017a9183d3a7f9aa69e59918be4f88b126fac99ab2c https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e2aad9b983032bb1beff9133104a67cdbb87ca4d/spa.traineddata /opt/content-tessdata-best/spa.traineddata
 RUN chmod 0755 /opt/content-tessdata-* && chmod 0444 /opt/content-tessdata-*/*.traineddata \
     && sha256sum /opt/content-tessdata-*/*.traineddata > /opt/content-models.sha256
-COPY apps/content-worker/worker.py /app/worker.py
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 TESSDATA_PREFIX=/opt/content-tessdata-fast
+COPY apps/content-worker/worker.py apps/content-worker/neural.py apps/content-worker/models.json /app/
+RUN chmod 0755 /opt/content-models && chmod 0444 /opt/content-models/*.onnx \
+    && python -c "from neural import model_info; model_info()" \
+    && sha256sum /opt/content-models/*.onnx >> /opt/content-models.sha256
 USER 10001:10001
 CMD ["python3", "/app/worker.py"]

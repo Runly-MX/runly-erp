@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { runly } from '../../../lib/runly';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useFileContent } from '../hooks/useFileContent';
+import { contentPageText } from '@runly/core/browser';
+import { pageContainsQuery } from '../lib/content-overlay';
 
 const LABELS = { disabled: 'Procesamiento desactivado', unprocessed: 'Sin procesar', pending: 'Pendiente', processing: 'Procesando', done: 'Texto disponible',
   partial: 'Procesamiento parcial', empty: 'Sin texto detectable', failed: 'Error de procesamiento', unsupported: 'No compatible', cancelled: 'Cancelado' };
@@ -34,18 +36,19 @@ export function FileContentPanel({ file,viewer=null }) {
   const downloadPdf = useMutation({ mutationFn: () => runly.contentIntelligence.searchablePdfLink(file.id, token),
     onSuccess: ({ data: link }) => { const anchor = document.createElement('a'); anchor.href = link.url; anchor.download = link.name; anchor.rel = 'noopener'; anchor.click(); },
     onError: error => toast.error(error.message) });
-  const text = (data?.pages ?? []).map(page => `${page.reference}\n${page.text}`).join('\n\n');
+  const contentPages = (data?.pages ?? []).filter(page => contentPageText(page).trim());
+  const text = contentPages.map(page => `${page.reference}\n${contentPageText(page)}`).join('\n\n');
   const copy=async()=>{
     try {await navigator.clipboard.writeText(text);toast.success('Texto copiado');}
     catch {toast.error('No se pudo copiar. Puedes seleccionar el texto.');}
   };
-  const pages = (data?.pages ?? []).filter(page => !search || page.text.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const pages = contentPages.filter(page => pageContainsQuery(page, search));
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
     const link = document.createElement('a'); link.href = url; link.download = `${file.originalName}.txt`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const noText = !result.isLoading && !result.isError && ['unprocessed', 'cancelled', 'failed', undefined].includes(data?.state);
+  const noText = !text && !result.isLoading && !result.isError && ['unprocessed', 'cancelled', 'failed', undefined].includes(data?.state);
   const busy = ['pending', 'processing'].includes(data?.state);
   const tone = data?.state === 'done' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : data?.state === 'failed' ? 'bg-destructive/15 text-destructive'
     : busy ? 'bg-primary/15 text-primary' : 'bg-[hsl(var(--foreground)/0.07)] text-muted-foreground';
@@ -63,6 +66,7 @@ export function FileContentPanel({ file,viewer=null }) {
     {data?.state === 'disabled' && <p className="text-xs text-muted-foreground">El reconocimiento de texto no está activado para esta empresa. Un administrador puede activarlo en Configuración.</p>}
     {noText && <p className="text-xs text-muted-foreground">{canProcess ? 'Este archivo aún no tiene texto reconocido. Pulsa Reconocer texto para extraerlo; al terminar podrás seleccionarlo sobre la imagen.' : 'Este archivo aún no tiene texto reconocido.'}</p>}
     {busy && <p className="text-xs text-muted-foreground">Reconociendo el texto. Puedes cerrar el visor; el proceso continúa.</p>}
+    {data?.publishedAt && (busy || data.errorCode || data.showingPreviousResult) && <p className="text-xs text-muted-foreground" role="note">Se conserva el resultado anterior hasta que el nuevo reconocimiento termine correctamente.</p>}
     <div className="flex flex-wrap gap-1.5">
       {canProcess && <>
         <Button type="button" size="sm" variant={noText ? 'default' : 'outline'} disabled={action.isPending || ['pending','processing','disabled'].includes(data?.state)} onClick={() => action.mutate('balanced')}>{text ? 'Volver a reconocer' : 'Reconocer texto'}</Button>
@@ -103,6 +107,12 @@ export function FileContentPanel({ file,viewer=null }) {
         {pages.map(page => <article key={page.unit} className="rounded-lg border border-[hsl(var(--foreground)/0.08)] bg-[hsl(var(--background)/0.45)] p-3">
           <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{page.reference} · {page.source === 'ocr' ? 'OCR' : 'Texto digital'}{page.confidence != null ? ` · Puntuación del reconocedor ${Math.round(page.confidence)} (sin calibrar)` : ''}</p>
           <p className="whitespace-pre-wrap break-words leading-relaxed select-text">{page.text}</p>
+          {page.codes?.length > 0 && <dl className="mt-3 space-y-2 border-t pt-3" aria-label="Códigos decodificados">
+            {page.codes.map((code, index) => <div key={index}>
+              <dt className="text-xs font-medium text-muted-foreground">{code.format}</dt>
+              <dd className="select-text break-all font-mono text-sm">{code.value}</dd>
+            </div>)}
+          </dl>}
         </article>)}
         {!pages.length && <EmptyState title="Sin coincidencias en el texto" />}
       </div>

@@ -52,7 +52,7 @@ def tesseract_run(image, folder, quality, record):
     try:
         details = {}
         with tempfile.TemporaryDirectory() as directory:
-            result = worker.recognize(image, directory, {'quality': quality, 'languages': ['spa', 'eng'],
+            result = worker.recognize_tesseract(image, directory, {'quality': quality, 'languages': ['spa', 'eng'],
                                       'maxPixels': 16000000, 'timeoutSeconds': 120}, details)
         return {'text': result[0], 'words': result[1], 'boxes': [word_box(w) for w in result[1]],
                 'recognizerScore': result[2], 'analysis': details, 'granularity': 'word'}
@@ -110,6 +110,33 @@ def neural_run(image, engine, backend, limit):
             'granularity': 'line', 'detectorLimit': limit}
 
 
+def production_run(image, quality):
+    """Exercise the shipped pipeline, retaining selected line regions for IoU."""
+    import neural
+    selected = []
+    primary = []
+    original = neural.select_regions
+
+    def capture(regions):
+        primary.extend([float(v) for v in region['box']] for region in regions if region.get('primary', True))
+        result = original(regions)
+        selected.extend(result)
+        return result
+
+    neural.select_regions = capture
+    try:
+        details = {}
+        text, words, score = neural.recognize(image, {'quality': quality}, details)
+        return {'text': text, 'words': words, 'codes': details['codes'],
+                'boxes': [[float(v) for v in region['box']] for region in selected], 'primaryBoxes': primary,
+                'regions': [{**{key: region[key] for key in ('text', 'score', 'detectionScore')},
+                             'box': [float(v) for v in region['box']]} for region in selected],
+                'recognizerScore': score, 'analysis': details, 'granularity': 'line',
+                'pipelineVersion': neural.PIPELINE, 'models': neural.model_info()}
+    finally:
+        neural.select_regions = original
+
+
 def run(args):
     manifest_path = Path(args.manifest)
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
@@ -121,7 +148,7 @@ def run(args):
         engine = PaddleOCR(use_angle_cls=False, lang='en', use_gpu=False, cpu_threads=1,
                            enable_mkldnn=False, show_log=False, det_limit_side_len=args.detector_limit,
                            det_limit_type='max', ocr_version='PP-OCRv4')
-    elif args.backend != 'tesseract':
+    elif args.backend not in ('tesseract', 'runly'):
         from rapidocr_onnxruntime import RapidOCR
         engine = RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
     rows = []
@@ -132,6 +159,7 @@ def run(args):
         row = {'id': entry['id'], 'sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
                'backend': args.backend, 'quality': args.quality if engine is None else None, 'passes': []}
         started = time.monotonic()
+        cpu_started = time.process_time()
         try:
             with Image.open(source) as raw:
                 image = ImageOps.exif_transpose(raw).convert('RGB')
@@ -139,7 +167,8 @@ def run(args):
                     raise ValueError('Image exceeds production pixel budget')
                 row['canvas'] = image.size
                 row['coordinateSpace'] = 'exif-oriented-image'
-                row.update(tesseract_run(image, folder, args.quality, row['passes']) if engine is None else
+                row.update(production_run(image, args.quality) if args.backend == 'runly' else
+                           tesseract_run(image, folder, args.quality, row['passes']) if engine is None else
                            neural_run(image, engine, args.backend, args.detector_limit))
                 overlay(image, row['boxes'], folder / 'final.jpg')
                 if 'acceptedBoxes' in row:
@@ -162,6 +191,8 @@ def run(args):
         except Exception as error:
             row['error'] = type(error).__name__ + ': ' + str(error)
         row['seconds'] = time.monotonic() - started
+        row['cpuSeconds'] = time.process_time() - cpu_started
+        row['processPeakRssKiB'] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         rows.append(row)
         (folder / 'result.json').write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding='utf-8')
         print(entry['id'], len(row.get('boxes', [])), row.get('error', ''), flush=True)
@@ -183,6 +214,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest'); parser.add_argument('out')
     parser.add_argument('--quality', choices=['fast', 'balanced', 'accurate'], default='accurate')
-    parser.add_argument('--backend', choices=['tesseract', 'rapidocr', 'hybrid-rapidocr', 'paddle', 'hybrid-paddle'], default='tesseract')
+    parser.add_argument('--backend', choices=['tesseract', 'runly', 'rapidocr', 'hybrid-rapidocr', 'paddle', 'hybrid-paddle'], default='tesseract')
     parser.add_argument('--detector-limit', type=int, choices=[960, 1600], default=960)
     raise SystemExit(run(parser.parse_args()))

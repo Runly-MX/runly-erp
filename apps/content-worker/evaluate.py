@@ -12,6 +12,7 @@ import time
 import unicodedata
 from pathlib import Path
 from worker import extract
+from quality_metrics import transcription_metrics
 
 POLICY = {'languages': ['spa', 'eng'], 'allowOcr': True, 'maxPixels': 16000000, 'maxPages': 10, 'maxFileBytes': 10485760, 'timeoutSeconds': 120}
 
@@ -31,9 +32,10 @@ def fold(text):
     return unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode().lower()
 
 
-def child(connection, path, mime, quality):
+def child(connection, path, mime, quality, memory_mib=768):
     started = time.monotonic()
     try:
+        resource.setrlimit(resource.RLIMIT_AS, (memory_mib * 1048576, memory_mib * 1048576))
         result = extract(path, mime, {**POLICY, 'quality': quality})
         own, kids = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
         connection.send({'text': '\n'.join(page['text'] for page in result['pages']), 'seconds': time.monotonic() - started,
@@ -48,9 +50,9 @@ def child(connection, path, mime, quality):
         connection.close()
 
 
-def run_one(path, mime, quality, timeout):
+def run_one(path, mime, quality, timeout, memory_mib=768):
     receive, send = multiprocessing.Pipe(duplex=False)
-    process = multiprocessing.get_context('fork').Process(target=child, args=(send, path, mime, quality))
+    process = multiprocessing.get_context('fork').Process(target=child, args=(send, path, mime, quality, memory_mib))
     process.start()
     send.close()
     if not receive.poll(timeout):
@@ -64,13 +66,13 @@ def run_one(path, mime, quality, timeout):
         process.join()
 
 
-def evaluate(corpus, qualities, timeout):
+def evaluate(corpus, qualities, timeout, memory_mib=768):
     manifest = json.loads((corpus / 'manifest.json').read_text(encoding='utf-8'))
     rows = []
     for entry in manifest['entries']:
         path = Path(entry['file']) if Path(entry['file']).is_absolute() else corpus / entry['file']
         for quality in qualities:
-            result = run_one(path, entry['mime'], quality, timeout)
+            result = run_one(path, entry['mime'], quality, timeout, memory_mib)
             truth = ' '.join(entry['truth'].split())
             actual = ' '.join(result.get('text', '').split())
             hits = [i for i in entry['identifiers'] if i in actual]
@@ -78,7 +80,14 @@ def evaluate(corpus, qualities, timeout):
                          'cer': distance(truth, actual) / len(truth) if truth else (0.0 if not actual else 1.0),
                          'wer': distance(truth.split(), actual.split()) / len(truth.split()) if truth else 0.0,
                          'difficulty': entry.get('difficulty', ''), 'identifiers': len(entry['identifiers']), 'identifiersExact': len(hits),
+                         **transcription_metrics(truth, actual),
                          **{k: v for k, v in result.items() if k != 'text'}, 'text': actual})
+            print(entry['id'], quality, result.get('error', 'ok'), flush=True)
+    return summarize(manifest, rows, qualities, memory_mib)
+
+
+def summarize(manifest, rows, qualities, memory_mib=768):
+    """Recompute a report after directed reruns without hiding failed files."""
     summary = {}
     for quality in qualities:
         every = [r for r in rows if r['quality'] == quality]
@@ -88,7 +97,11 @@ def evaluate(corpus, qualities, timeout):
         owners = {}
         for entry in manifest['entries']:
             for identifier in entry['identifiers']:
-                owners.setdefault(identifier, set()).add(entry['id'])
+                owners.setdefault(identifier, set())
+        # A query can legitimately occur in another file's transcription even
+        # when that fixture declares a different primary identifier.
+        for identifier in owners:
+            owners[identifier] = {entry['id'] for entry in manifest['entries'] if fold(identifier) in fold(entry['truth'])}
         for identifier, expected in owners.items():
             queries += 1
             matched = {r['id'] for r in every if fold(identifier) in fold(r['text'])}
@@ -96,6 +109,10 @@ def evaluate(corpus, qualities, timeout):
         ids = sum(r['identifiers'] for r in subset)
         seconds = sorted(r['seconds'] for r in subset)
         summary[quality] = {'files': len(subset), 'errors': sum('error' in r for r in every),
+                            'identifierExactAll': sum(r['identifiersExact'] for r in every) / max(1, sum(r['identifiers'] for r in every)),
+                            'extraTokens': sum(r['extraTokens'] for r in every), 'missingTokens': sum(r['missingTokens'] for r in every),
+                            'negativeFiles': sum(not r['truthChars'] for r in every),
+                            'negativeEmpty': sum(not r['truthChars'] and not r['text'] and 'error' not in r for r in every),
                             'cerMean': statistics.fmean(r['cer'] for r in subset) if subset else None,
                             'werMean': statistics.fmean(r['wer'] for r in subset) if subset else None,
                             'identifierExact': sum(r['identifiersExact'] for r in subset) / max(1, ids),
@@ -117,7 +134,7 @@ def evaluate(corpus, qualities, timeout):
                                                             'secondsMean': statistics.fmean(r['seconds'] for r in group) if group else None,
                                                             'secondPasses': sum(r['secondPasses'] for r in group)}
         return table
-    return {'synthetic': manifest['synthetic'], 'byKind': breakdown('kind'), 'byDifficulty': breakdown('difficulty'), 'seed': manifest['seed'], 'size': manifest['size'], 'files': len(manifest['entries']), 'summary': summary, 'rows': rows}
+    return {'synthetic': manifest['synthetic'], 'memoryMiB': memory_mib, 'byKind': breakdown('kind'), 'byDifficulty': breakdown('difficulty'), 'seed': manifest['seed'], 'size': manifest['size'], 'files': len(manifest['entries']), 'summary': summary, 'rows': rows}
 
 
 def markdown(report):
@@ -140,8 +157,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('corpus'); parser.add_argument('out')
     parser.add_argument('--qualities', default='fast,balanced,accurate'); parser.add_argument('--timeout', type=int, default=120)
+    parser.add_argument('--memory-mib', type=int, choices=range(128, 4097), default=768)
     args = parser.parse_args()
-    report = evaluate(Path(args.corpus), args.qualities.split(','), args.timeout)
+    report = evaluate(Path(args.corpus), args.qualities.split(','), args.timeout, args.memory_mib)
     Path(args.out + '.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
     Path(args.out + '.md').write_text(markdown(report), encoding='utf-8')
     print(markdown(report))

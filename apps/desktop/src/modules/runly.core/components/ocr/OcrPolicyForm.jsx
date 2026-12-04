@@ -40,7 +40,7 @@ export function OcrPolicyForm({ status, scope, token }) {
   const [types, setTypes] = useState(initial.allowedMimeTypes);
   const [schedule, setSchedule] = useState(initial.schedule);
   const [limits, setLimits] = useState(() => limitsView(initial));
-  const [filters, setFilters] = useState({ mode: 'all', mime: '', folderId: '', fromDate: '', toDate: '', quality: initial.quality });
+  const [filters, setFilters] = useState({ mode: 'all', mime: '', folderId: '', fromDate: '', toDate: '', quality: initial.quality, engineVersion: '', pipelineVersion: '' });
   const [confirm, setConfirm] = useState(null);
   const folders = useQuery({ queryKey: ['content-folders', activeCompanyId], queryFn: () => runly.files.folders.tree(token), enabled: scope === 'company' });
 
@@ -163,6 +163,10 @@ export function OcrPolicyForm({ status, scope, token }) {
                       onChange={(v) => setFilter('folderId')(v ?? '')} />
                     <TextField label="Tipo de archivo" placeholder="image/ o application/pdf" hint="Opcional." value={filters.mime}
                       onChange={(e) => setFilter('mime')(e.target.value)} />
+                    <TextField label="Versión del motor de origen" placeholder="Todas las versiones" hint="Opcional. Filtra los resultados que quieres actualizar."
+                      value={filters.engineVersion} onChange={(e) => setFilter('engineVersion')(e.target.value)} />
+                    <TextField label="Versión del pipeline de origen" placeholder="Todos los pipelines" hint="Opcional. Los originales y el resultado anterior se conservan durante el proceso."
+                      value={filters.pipelineVersion} onChange={(e) => setFilter('pipelineVersion')(e.target.value)} />
                     <DateField label="Subidos desde" value={filters.fromDate} onChange={(e) => setFilter('fromDate')(e.target.value)} />
                     <DateField label="Subidos hasta" value={filters.toDate} onChange={(e) => setFilter('toDate')(e.target.value)} />
                   </div>

@@ -184,6 +184,43 @@ test('ranked cursor is opaque, scoped and paginates exact before controlled appr
   await service.savePolicy('instance',{profile:'OFF'},args.activeContext);
 });
 
+test('historical scans select source engine/pipeline and empty results without an automatic global reindex', {skip:!url}, async()=>{
+  const settings={...policy,automaticProcessing:false};
+  await service.savePolicy('instance',settings,args.activeContext);
+  await service.savePolicy(companyId,settings,args.activeContext);
+  await pool.query("UPDATE runly_content.backfill SET state='cancelled'; UPDATE runly_content.job SET state='cancelled',lease_hash=NULL,lease_until=NULL WHERE state IN ('pending','processing')");
+  await service.heartbeat('version-worker',{...worker,engine:ENGINE_VERSION,pipelineVersion:PIPELINE_VERSION});
+  const fixtures=[];
+  try {
+    for(const [name,engine,pipeline,text] of [
+      ['old-match','old-synthetic','pipeline-v1','SERIAL-A7'],['old-skip','old-synthetic','pipeline-v0','SERIAL-B8'],
+      ['current',ENGINE_VERSION,PIPELINE_VERSION,'SERIAL-C9'],['empty',ENGINE_VERSION,PIPELINE_VERSION,''],
+    ]){
+      const asset=await db.fileAsset.create({data:{bucket:'test',objectKey:`version-${name}.png`,originalName:`${name}.png`,mimeType:'image/png',sizeBytes:100,
+        entityType:'AtlasFile',moduleKey:'runly.files',entityId:companyId,uploadedById:owner,accessScope:'RESTRICTED'}});
+      fixtures.push(asset);
+      await service.request({...args,id:asset.id},{});
+      const job=await service.claim('version-worker');
+      assert.equal(job.name,asset.originalName);
+      await service.complete(job.id,job.lease,{pages:[{...page(text),engine:{version:engine,pipelineVersion:pipeline,models:{},languages:'spa+eng',model:'synthetic'}}]});
+    }
+    await service.backfill(companyId,'start',{mode:'oldEngine',engineVersion:'old-synthetic',pipelineVersion:'pipeline-v1'},args.activeContext);
+    const old=await service.claim('version-worker');
+    assert.equal(old.name,fixtures[0].originalName);
+    assert.equal((await service.result({...args,id:fixtures[0].id})).pages[0].text,'SERIAL-A7');
+    await service.complete(old.id,old.lease,{pages:[{...page('SERIAL-A7'),engine:{version:ENGINE_VERSION,pipelineVersion:PIPELINE_VERSION,models:{},languages:'spa+eng',model:'synthetic'}}]});
+    assert.equal(await service.claim('version-worker'),null,'Other source versions must remain published and unqueued');
+    await service.backfill(companyId,'start',{mode:'empty'},args.activeContext);
+    const empty=await service.claim('version-worker');
+    assert.equal(empty.name,fixtures[3].originalName);
+    await service.complete(empty.id,empty.lease,{pages:[]});
+    assert.equal((await service.result({...args,id:fixtures[1].id})).publishedEngine.pipelineVersion,'pipeline-v0');
+  } finally {
+    await db.fileAsset.deleteMany({where:{id:{in:fixtures.map(asset=>asset.id)}}});
+    await service.savePolicy('instance',{profile:'OFF'},args.activeContext);
+  }
+});
+
 test('current folder ACL, ownership and company moves apply to existing derived text', { skip: !url }, async () => {
   await service.savePolicy('instance', policy, args.activeContext);
   await service.savePolicy(companyId, policy, args.activeContext);
@@ -423,6 +460,12 @@ test('reprocessing stages an entire version, keeps the published result on failu
   assert.equal((await service.result(requestArgs)).publishedAt.toISOString(),before.publishedAt.toISOString());
   assert.equal((await service.result(requestArgs)).pages[0].text,'OLD-SERIAL-AB123');
   await service.request(requestArgs,{reprocess:true,quality:'accurate'});
+  const incomplete=await service.claim('atomic-worker');
+  await service.complete(incomplete.id,incomplete.lease,{pages:[replacement],partial:true});
+  const retained=await service.result(requestArgs);
+  assert.equal(retained.pages[0].text,'OLD-SERIAL-AB123','A partial retry must not replace the previous result');
+  assert.equal(retained.showingPreviousResult,true);
+  await service.request(requestArgs,{reprocess:true,quality:'accurate'});
   const next=await service.claim('atomic-worker');
   assert.deepEqual(next.resumeUnits,[]);
   await service.checkpoint(next.id,next.lease,{page:replacement,totalUnits:1});
@@ -434,7 +477,28 @@ test('reprocessing stages an entire version, keeps the published result on failu
   } finally {
     await pool.query('DROP TRIGGER reject_publication ON runly_content.page; DROP FUNCTION runly_content.reject_publication()');
   }
-  await service.complete(next.id,next.lease,{pages:[]});
+  // Force publication between the metadata and page reads. The response must
+  // contain one entire published version, including its selection reset token.
+  let publishedBetweenReads=false;
+  const snapshotDb=new Proxy(db,{get(target,key){
+    if(key!=='$transaction')return Reflect.get(target,key);
+    return (callback,options)=>target.$transaction(tx=>callback(new Proxy(tx,{get(connection,property){
+      if(property!=='$queryRaw')return Reflect.get(connection,property);
+      return async (strings,...values)=>{
+        const value=await connection.$queryRaw(strings,...values);
+        if(!publishedBetweenReads&&strings.join('').includes('published_at AS "publishedAt"')){
+          publishedBetweenReads=true;
+          await service.complete(next.id,next.lease,{pages:[]});
+        }
+        return value;
+      };
+    }})),options);
+  }});
+  const reader=createContentIntelligence({prisma:snapshotDb,filesService,supabaseAdmin:storage});
+  const snapshot=await reader.result(requestArgs);
+  assert.equal(publishedBetweenReads,true);
+  assert.equal(snapshot.pages[0].text,'OLD-SERIAL-AB123');
+  assert.equal(snapshot.publishedAt.toISOString(),before.publishedAt.toISOString());
   const published=await service.result(requestArgs);
   assert.equal(published.pages[0].text,'NEW-SERIAL-ZX789');
   assert.equal(published.pages[0].codes[0].value,'QRVALUE987');
@@ -445,9 +509,27 @@ test('reprocessing stages an entire version, keeps the published result on failu
   assert.ok(codeMatch.contentMatch.snippet.includes('QRVALUE987'));
   assert.equal((await db.fileAsset.findUnique({where:{id:entry.id}})).contentRevision,1);
   const attempts=(await pool.query('SELECT count(*)::int AS n FROM runly_content.attempt WHERE job_id=$1',[initial.id])).rows[0].n;
-  assert.equal(attempts,3,'Attempt history survives reprocessing; retries reset per generation');
+  assert.equal(attempts,4,'Attempt history survives reprocessing; retries reset per generation');
   await assert.rejects(service.backfill(companyId,'start',{mode:'lowQuality'},args.activeContext),/calibrada/);
   await db.fileAsset.delete({where:{id:entry.id}});
   await service.savePolicy('instance',{profile:'OFF'},args.activeContext);
 });
 
+
+test('obsolete workers cannot compose PDFs from the new polygon word geometry', {skip:!url}, async()=>{
+  await service.savePolicy('instance',policy,args.activeContext);
+  await service.savePolicy(companyId,policy,args.activeContext);
+  await pool.query("UPDATE runly_content.job SET state='cancelled',lease_hash=NULL,lease_until=NULL WHERE state IN ('pending','processing')");
+  const asset=await db.fileAsset.create({data:{bucket:'test',objectKey:'protocol.pdf',originalName:'protocol.pdf',mimeType:'application/pdf',sizeBytes:100,
+    entityType:'AtlasFile',moduleKey:'runly.files',entityId:companyId,uploadedById:owner}});
+  try {
+    await pool.query("INSERT INTO runly_content.derivative(company_id,file_id,revision,object_key) VALUES ($1,$2,1,'protocol.pdf')",[companyId,asset.id]);
+    await service.heartbeat('pdf-protocol-worker',{...worker,protocol:2});
+    assert.equal(await service.claimDerivative('pdf-protocol-worker'),null);
+    await service.heartbeat('pdf-protocol-worker',worker);
+    assert.equal((await service.claimDerivative('pdf-protocol-worker')).name,asset.originalName);
+  } finally {
+    await db.fileAsset.delete({where:{id:asset.id}});
+    await service.savePolicy('instance',{profile:'OFF'},args.activeContext);
+  }
+});

@@ -7,6 +7,7 @@ const DEFAULTS = {
   RUNLY_CONTENT_MODE: 'off',
   RUNLY_CONTENT_WORKER_IMAGE: 'raulbellosom/runlyerp:content-worker-latest',
   RUNLY_CONTENT_CPUS: '1', RUNLY_CONTENT_MEMORY: '1g', RUNLY_CONTENT_HEIC: 'off',
+  RUNLY_CONTENT_OCR_BACKEND: 'onnx',
 };
 
 // Update only our assignments; never replace the rest of the instance configuration.
@@ -33,7 +34,8 @@ export async function configureContent({ envFile, composeEnvFile, environment = 
   }
   if (!/^(\d+(\.\d+)?)$/.test(values.RUNLY_CONTENT_CPUS) || Number(values.RUNLY_CONTENT_CPUS) <= 0) throw Error('Invalid RUNLY_CONTENT_CPUS');
   if (!/^\d+[mg]$/i.test(values.RUNLY_CONTENT_MEMORY)) throw Error('Invalid RUNLY_CONTENT_MEMORY');
-  if (!['off', 'on'].includes(values.RUNLY_CONTENT_HEIC)) throw Error('Invalid RUNLY_CONTENT_HEIC');
+  if (values.RUNLY_CONTENT_HEIC !== 'off') throw Error('HEIC remains disabled pending decoder security certification');
+  if (!['onnx','tesseract'].includes(values.RUNLY_CONTENT_OCR_BACKEND)) throw Error('Invalid RUNLY_CONTENT_OCR_BACKEND');
   if (Object.values(values).some(value => /[\r\n$#\s]/.test(value))) throw Error('Invalid Content configuration');
   // P-1: original URLs in Runly, transformations disabled separately in managed Storage.
   values.SUPABASE_IMAGE_TRANSFORMS = 'off';
