@@ -19,58 +19,72 @@ export function presentationFor(plan, result) {
     if (n <= PIE_MAX_SLICES && !result.more) return { mode: "pie", note: null };
     return { mode: "bar", note: `Una gráfica circular solo es legible con hasta ${PIE_MAX_SLICES} partes; se muestra en barras.` };
   }
-  if (asked === "bar" || asked === "line") return { mode: "bar", note: n > CHART_MAX_BARS ? `La gráfica muestra los ${CHART_MAX_BARS} grupos con más activos; la tabla tiene todos.` : null };
+  if (asked === "bar" || asked === "line") return { mode: "bar", note: n > CHART_MAX_BARS ? `La gráfica muestra los ${CHART_MAX_BARS} grupos más grandes; la tabla tiene todos.` : null };
   if (n === 0) return { mode: "table", note: null };
   return n <= 12 ? { mode: "bar", note: null } : { mode: "table", note: null };
 }
 
-const DRILL = {
-  brand: (k) => (k ? { brandId: k } : null),
-  category: (k) => (k ? { categoryId: k } : null),
-  location: (k) => (k ? { locationId: k } : null),
-  area: (k) => ({ areaId: k ?? "__none__" }),
-  status: (k) => (k ? { status: k } : null),
-  adminStatus: (k) => (k ? { adminStatus: k } : null),
-  createdMonth: (k) => {
-    const [y, m] = String(k).split("-").map(Number);
-    if (!y || !m) return null;
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    return { createdFrom: `${k}-01`, createdTo: `${k}-${String(last).padStart(2, "0")}` };
-  },
-};
-
-// Group row -> the plan listing its items, or null when that group cannot be filtered (e.g. "Sin marca").
+// Group row -> the plan listing its records, or null when that group cannot be filtered (e.g. "Sin marca").
+// The server attaches the filter each group stands for (group.drill); the browser never derives one.
 export function drillPlan(plan, result, group) {
-  if (result.duplicates) {
-    const filters = { [result.dimension]: group.key, ...(plan.filters?.adminStatus ? { adminStatus: plan.filters.adminStatus } : {}) };
-    return { v: 1, module: plan.module, entity: plan.entity, op: "list", filters };
-  }
-  const add = DRILL[result.dimension]?.(group.key);
-  if (!add) return null;
-  const next = { ...plan, op: "list", filters: { ...plan.filters, ...add }, page: 1 };
+  const drill = group?.drill;
+  if (!drill?.filters) return null;
+  const next = { ...plan, op: "list", filters: drill.replace ? { ...drill.filters } : { ...plan.filters, ...drill.filters }, page: 1 };
   delete next.groupBy;
   delete next.present;
-  if (result.dimension === "createdMonth") delete next.period;
+  delete next.measure;
+  delete next.field;
+  if (drill.clearPeriod) delete next.period;
   return next;
 }
 
 // Removing a chip removes exactly that filter (a period chip removes the period).
 export function withoutChip(plan, chip) {
   const next = { ...plan, filters: { ...plan.filters }, page: 1 };
-  if (chip.period) delete next.period;
+  if (chip.period || chip.key === "period") delete next.period;
   else delete next.filters[chip.key];
   return next;
 }
 
 const cell = (v) => String(v ?? "").replace(/[\t\r\n]+/g, " ");
 
-// Tab-separated text for the clipboard (pastes as a table in spreadsheets).
-export function resultToTsv(result) {
-  if (result.kind === "number") return `Total de activos\t${result.total}`;
+// Tab-separated text for the clipboard (pastes as a table in spreadsheets). Labels come from the source.
+const TAB = String.fromCharCode(9);
+const NL = String.fromCharCode(10);
+const tsv = (rows) => rows.map((row) => row.map(cell).join(TAB)).join(NL);
+export function resultToTsv(result, source) {
+  const many = source?.noun?.[1] ?? "registros";
+  const m = result.measure;
+  if (result.kind === "number") return tsv([[source?.countLabel ?? "Total", result.total], ...(m ? [[m.label, result.value]] : [])]);
   if (result.kind === "list") {
-    const head = ["Nombre", "Número de activo", "Número de serie", "Marca", "Tipo", "Modelo", "Ubicación", "Área", "Estado"];
-    return [head, ...result.rows.map((r) => [r.name, r.assetTag, r.serialNumber, r.brand, r.category, r.model, r.location, r.area, r.status])]
-      .map((row) => row.map(cell).join("\t")).join("\n");
+    const cols = source?.columns ?? [];
+    return tsv([cols.map((c) => c.label), ...result.rows.map((r) => cols.map((c) => r[c.key]))]);
   }
-  return [[result.dimensionLabel, "Activos"], ...result.groups.map((g) => [g.label, g.count])].map((row) => row.map(cell).join("\t")).join("\n");
+  return tsv([[result.dimensionLabel, many.charAt(0).toUpperCase() + many.slice(1), ...(m ? [m.label] : [])], ...result.groups.map((g) => [g.label, g.count, ...(m ? [g.value] : [])])]);
+}
+
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+const NOTE_ROWS = 50;
+
+// The result as a note body (fixed template, no generated prose): title, filters, figures and the table.
+export function resultToHtml({ title, chips = [], result, source, stamp }) {
+  const many = source?.noun?.[1] ?? "registros";
+  const m = result.measure;
+  const fmt = (n) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(n ?? 0);
+  const head = (cells) => `<tr>${cells.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`;
+  const row = (cells) => `<tr>${cells.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`;
+  const parts = [
+    `<p>Consulta de ${esc(source?.label ?? "Runly")} · ${esc(stamp)}</p>`,
+    `<p><strong>Filtros:</strong> ${chips.length ? chips.map((c) => esc(c.label)).join(" · ") : "ninguno"}</p>`,
+    `<p><strong>${esc(source?.countLabel ?? "Total")}:</strong> ${fmt(result.total)}${m ? ` · <strong>${esc(m.label)}:</strong> ${fmt(result.value)}` : ""}</p>`,
+  ];
+  if (result.kind === "list") {
+    const cols = source?.columns ?? [];
+    parts.push(`<table>${head(cols.map((c) => c.label))}${result.rows.slice(0, NOTE_ROWS).map((r) => row(cols.map((c) => r[c.key] ?? ""))).join("")}</table>`);
+    if (result.total > Math.min(result.rows.length, NOTE_ROWS)) parts.push(`<p>Se incluyen ${Math.min(result.rows.length, NOTE_ROWS)} de ${fmt(result.total)} ${esc(many)}.</p>`);
+  } else if (result.groups) {
+    parts.push(`<table>${head([result.dimensionLabel, many, ...(m ? [m.label] : [])])}${result.groups.slice(0, NOTE_ROWS).map((g) => row([g.label, fmt(g.count), ...(m ? [fmt(g.value)] : [])])).join("")}</table>`);
+  }
+  parts.push(`<p>Datos tomados de Runly al ${esc(stamp)} con tus permisos; pueden cambiar después.</p>`);
+  return `<h2>${esc(title)}</h2>${parts.join("")}`;
 }

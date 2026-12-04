@@ -1,96 +1,150 @@
-// Home query engine (Home 2.1 Q1): validates a runly.query/v1 plan, checks the
-// module and permission through the same capability registry MirAI uses,
-// resolves catalog words, and runs the shared inventory analytics with the
-// caller's area scope. No model, internet or generative tool is reachable here.
-import { createInventoryAccess } from '../inventory-access.js';
-import { InventoryServiceError } from '../inventory-guards.js';
-import { ADMIN_STATUS_LABELS, GROUP_DIMENSIONS, STATUS_LABELS, analyticsFiltersSchema, analyticsWhere, countItems, duplicateIdentifiers, groupItems, listItems } from '../capabilities/inventory-analytics.js';
-import { parsePlan, periodRange } from './plan.js';
-import { TERM_DIMENSIONS, labelIdFilters, loadCatalogEntries, matchTerms } from './inventory-terms.js';
-
-// Closed list: the Home may only rely on these registry tools (no *_public_*, web_search, describe_image, read_attachment).
-export const HOME_TOOLS = new Set(['inventory_group']);
-const SOURCE = { module: 'runly.inventory', label: 'Inventario', path: '/inventory' };
+// Home query engine (Home 2.1 Q1, generalized in Q4): validates a runly.query/v1
+// plan, finds the declared source it names, checks module + permission through
+// the same capability registry MirAI uses, validates filters against that
+// source's closed declaration, resolves catalog words and runs the shared
+// executor (or the source's own analytics). No model, internet or generative
+// tool is reachable here.
+import { parsePlan, PERIODS } from './plan.js';
+import { matchTerms } from './inventory-terms.js';
+import { countOf, filterSchema, groupOf, listOf, loadRows, memoryResult, whereOf } from './sources/executor.js';
+import { createHomeSources, sourceKey, sourceTool } from './sources/index.js';
+import { SourceInputError } from './sources/inventory.js';
 
 export class HomeQueryError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
 
-const FLAG_LABELS = {
-  missingSerial: () => 'Sin número de serie',
-  status: (v) => `Estado: ${STATUS_LABELS[v] ?? v}`,
-  adminStatus: (v) => (v === 'all' ? 'Incluye bajas' : `Estado administrativo: ${ADMIN_STATUS_LABELS[v] ?? v}`),
-  createdFrom: (v) => `Alta desde ${v}`,
-  createdTo: (v) => `Alta hasta ${v}`,
-  serialNumber: (v) => `Número de serie: ${v}`,
-  assetTag: (v) => `Número de activo: ${v}`,
-};
+const PERIOD_CHIPS = { today: 'Hoy', tomorrow: 'Mañana', week: 'Esta semana', next7: 'Próximos 7 días', month: 'Este mes', last30: 'Últimos 30 días', year: 'Este año' };
+const CATALOG_LIMIT = 2000;
+const EXPORT_ROWS = 5000;
 
-export function createHomeQueryService({ prisma, registry, access = createInventoryAccess({ prisma }) }) {
-  async function authorize(ctx, moduleKey) {
-    const out = await registry.getModule(ctx, moduleKey);
-    if (out.error || !out.module.tools.some((t) => HOME_TOOLS.has(t.name))) {
-      throw new HomeQueryError('No tienes acceso a Inventario en esta empresa.', 403);
-    }
+// What the browser needs to render a source's results (no functions, no SQL).
+export function describeSource(s) {
+  return {
+    module: s.module, entity: s.entity, key: sourceKey(s), label: s.label, icon: s.icon, noun: s.noun, countLabel: s.countLabel,
+    path: s.path, record: s.record, note: s.note, ops: s.ops, records: Boolean(s.records || s.model || s.memory),
+    catalogsLabel: s.catalogsLabel ?? null,
+    columns: (s.columns ?? s.list?.columns ?? []).map(({ key, label, link, mono, number }) => ({ key, label, ...(link ? { link } : {}), ...(mono ? { mono } : {}), ...(number ? { number } : {}) })),
+    dimensions: Object.entries(s.dimensions ?? {}).map(([key, d]) => ({ key, label: d.label, series: Boolean(d.series) })),
+    quick: s.quick ?? [],
+    measures: Object.entries(s.measures ?? {}).map(([key, m]) => ({ key, label: m.label })),
+    period: s.period ? { label: s.period.label, future: Boolean(s.period.future), required: Boolean(s.memory) } : (s.module === 'runly.inventory' ? { label: 'Alta', future: false } : null),
+  };
+}
+
+// The words a source answers to, for the browser grammar (phrases: words separated by spaces, alternatives by |).
+export function vocabularyOf(s) {
+  return { ...describeSource(s), priority: s.priority ?? 99, words: s.words ?? [], rules: s.rules ?? [], filterWords: s.filterWords ?? {}, periodLabel: s.periodLabel ?? '' };
+}
+
+export function createHomeQueryService({ prisma, registry, sources = createHomeSources({ prisma }) }) {
+  const byKey = new Map(sources.map((s) => [sourceKey(s), s]));
+  const schemas = new Map(sources.filter((s) => !s.custom).map((s) => [sourceKey(s), filterSchema(s)]));
+
+  // Sources available to the caller in the active company.
+  async function available(ctx) {
+    const out = await registry.listModules(ctx);
+    if (out.error) return [];
+    const tools = new Set(out.modules.flatMap((m) => m.tools.map((t) => t.name)));
+    return sources.filter((s) => tools.has(sourceTool(s)));
   }
 
-  async function scopeOf(ctx) {
-    try {
-      return await access.scopeFor({ companyId: ctx.companyId, actorId: ctx.actorProfileId });
-    } catch (err) {
-      if (err instanceof InventoryServiceError) throw new HomeQueryError(err.message, 403);
-      throw err;
+  async function authorize(ctx, source) {
+    const out = await registry.getModule(ctx, source.module);
+    if (out.error || !out.module.tools.some((t) => t.name === sourceTool(source))) {
+      throw new HomeQueryError(`No tienes acceso a ${source.label} en esta empresa.`, 403);
     }
+    return { ...ctx, isAdmin: Boolean(out.scope.isAdmin), permissionSet: out.scope.permissionSet ?? new Set(), memo: new Map() };
   }
 
-  // -> { plan, filters, chips, scope } | { needsInput } ; throws HomeQueryError
-  async function prepare(raw, ctx) {
+  async function catalogOf(source, ctx, dimKey) {
+    const { model, label = 'name', where } = source.dimensions[dimKey].catalog;
+    return { model, label, where: await where(ctx) };
+  }
+
+  // -> { source, plan, filters, chips, ctx } | { source, needsInput }
+  async function prepare(raw, rawCtx) {
     const parsed = parsePlan(raw);
     if (parsed.error) throw new HomeQueryError(parsed.error, 400);
     let plan = parsed.plan;
-    // Repeated identifiers are looked up across the caller's whole visible inventory: other filters would not apply.
-    if (plan.op === 'duplicates' && (plan.terms?.length || plan.period || Object.keys(plan.filters).some((k) => k !== 'adminStatus'))) {
-      throw new HomeQueryError('Los repetidos se buscan en todo tu inventario visible; quita los demás filtros.', 400);
+    const source = byKey.get(`${plan.module}:${plan.entity}`);
+    if (!source) throw new HomeQueryError('Esa consulta no está disponible.', 400);
+    const ctx = await authorize(rawCtx, source);
+    if (!source.ops.includes(plan.op)) throw new HomeQueryError('Esa operación no está disponible para esta consulta.', 400);
+    if (source.custom) {
+      try {
+        return { source, ctx, ...(await source.custom.prepare(plan, ctx)) };
+      } catch (err) {
+        if (err instanceof SourceInputError) throw new HomeQueryError(err.message, err.status);
+        throw err;
+      }
     }
-    await authorize(ctx, plan.module);
-    const scope = await scopeOf(ctx);
-    let filters = { ...plan.filters, ...periodRange(plan.period) };
-    const labels = await labelIdFilters(prisma, ctx.companyId, filters, scope);
-    if (Object.values(labels).some((l) => l === null)) throw new HomeQueryError('Uno de los filtros ya no está disponible. Quítalo y vuelve a consultar.', 400);
+    if (plan.op === 'group' && !source.dimensions[plan.groupBy]) throw new HomeQueryError('Dimensión no permitida.', 400);
+    if (plan.measure && !source.measures?.[plan.measure]) throw new HomeQueryError('Medida no disponible.', 400);
+    if (plan.period && !source.period) throw new HomeQueryError('Esta consulta no admite periodos.', 400);
+    const filters = { ...plan.filters };
+    // Catalog words ("Cisco", "Bodega", a project name) resolve against what the caller may see.
     if (plan.terms?.length) {
-      const match = matchTerms(plan.terms, await loadCatalogEntries(prisma, ctx.companyId, scope));
-      for (const [key, value] of Object.entries(match.filters)) {
-        // A word names the value it wants: it replaces an earlier filter of the same dimension ("solo HP" after "solo Cisco").
-        filters[key] = value.id;
-        labels[key] = value.label;
+      const entries = [];
+      for (const [key, f] of Object.entries(source.filters ?? {})) {
+        if (!f.catalog) continue;
+        const c = await catalogOf(source, ctx, f.catalog);
+        const rows = await prisma[c.model].findMany({ where: c.where, select: { id: true, [c.label]: true }, take: CATALOG_LIMIT });
+        for (const r of rows) if (r[c.label]) entries.push({ filterKey: key, id: r.id, label: r[c.label], dimension: f.label });
       }
+      const match = matchTerms(plan.terms, entries);
+      for (const [key, value] of Object.entries(match.filters)) filters[key] = value.id;
       if (match.ambiguities.length || match.unmatched.length) {
-        return { needsInput: { plan: { ...plan, filters: { ...plan.filters, ...Object.fromEntries(Object.entries(match.filters).map(([k, v]) => [k, v.id])) }, terms: undefined }, ambiguities: match.ambiguities, unmatched: match.unmatched } };
+        return { source, needsInput: { plan: { ...plan, filters, terms: undefined }, ambiguities: match.ambiguities, unmatched: match.unmatched } };
       }
     }
-    const checked = analyticsFiltersSchema.safeParse(filters);
+    const checked = schemas.get(sourceKey(source)).safeParse(filters);
     if (!checked.success) throw new HomeQueryError('Filtros no válidos.', 400);
-    filters = checked.data;
-    plan = { ...plan, filters: { ...plan.filters, ...Object.fromEntries(Object.keys(labels).map((k) => [k, filters[k]])) }, terms: undefined };
-    const chips = [
-      ...Object.entries(labels).map(([key, label]) => ({ key, label: `${TERM_DIMENSIONS[key]}: ${label}` })),
-      ...Object.entries(filters).filter(([k, v]) => FLAG_LABELS[k] && v !== undefined && v !== false).map(([key, v]) => ({ key, label: FLAG_LABELS[key](v), period: Boolean(plan.period && (key === 'createdFrom' || key === 'createdTo')) })),
-    ];
-    return { plan, filters, chips, scope };
+    plan = { ...plan, filters: checked.data, terms: undefined };
+    const chips = [];
+    for (const [key, value] of Object.entries(checked.data)) {
+      const f = source.filters?.[key];
+      if (key === 'from' || key === 'to') { chips.push({ key, label: `${source.period.label} ${key === 'from' ? 'desde' : 'hasta'} ${value}` }); continue; }
+      if (f.values) chips.push({ key, label: `${f.label}: ${f.values[value]}` });
+      else if (f.flag) chips.push({ key, label: f.label });
+      else if (f.catalog) {
+        const c = await catalogOf(source, ctx, f.catalog);
+        const row = await prisma[c.model].findFirst({ where: { AND: [c.where, { id: value }] }, select: { [c.label]: true } });
+        // A value outside what the caller may see reads exactly like one that does not exist.
+        if (!row) throw new HomeQueryError('Uno de los filtros ya no está disponible. Quítalo y vuelve a consultar.', 400);
+        chips.push({ key, label: `${f.label}: ${row[c.label]}` });
+      }
+    }
+    if (plan.period) chips.push({ key: 'period', label: PERIOD_CHIPS[plan.period], period: true });
+    return { source, plan, filters: checked.data, chips, ctx };
   }
 
-  async function run(raw, ctx) {
+  async function execute(prepared, { exportAll = false } = {}) {
+    const { source, plan, filters, ctx } = prepared;
+    if (source.custom) return source.custom.execute(prepared, ctx);
+    if (source.memory) {
+      const loaded = await loadRows(source, ctx, filters, plan.period);
+      if (loaded.error) throw new HomeQueryError(loaded.error, 400);
+      return memoryResult(source, loaded.rows, exportAll ? { ...plan, page: 1, limit: EXPORT_ROWS } : plan);
+    }
+    const where = await whereOf(source, ctx, filters, plan.period);
+    if (plan.op === 'count') return countOf(prisma, source, where, plan.measure);
+    if (plan.op === 'list') return listOf(prisma, { ...source, list: { ...source.list, max: exportAll ? EXPORT_ROWS : source.list.max } }, ctx, { where, page: exportAll ? 1 : plan.page, limit: exportAll ? EXPORT_ROWS : plan.limit ?? 20 });
+    return groupOf(prisma, source, ctx, { where, groupBy: plan.groupBy, filters, period: plan.period, measure: plan.measure, page: plan.page, limit: plan.limit ?? 20, order: plan.order });
+  }
+
+  async function run(raw, ctx, options) {
     const prepared = await prepare(raw, ctx);
-    if (prepared.needsInput) return { status: 'needs_input', ...prepared.needsInput, source: SOURCE };
-    const { plan, filters, chips, scope } = prepared;
-    const where = analyticsWhere(ctx.companyId, filters, scope);
+    if (prepared.needsInput) return { status: 'needs_input', ...prepared.needsInput, source: describeSource(prepared.source) };
     let result;
-    if (plan.op === 'count') result = { kind: 'number', total: await countItems(prisma, where) };
-    else if (plan.op === 'duplicates') result = await duplicateIdentifiers(prisma, { companyId: ctx.companyId, field: plan.field, adminStatus: filters.adminStatus, scope });
-    else if (plan.op === 'list') result = await listItems(prisma, { where, page: plan.page, limit: plan.limit ?? 20 });
-    else result = await groupItems(prisma, { companyId: ctx.companyId, where, groupBy: plan.groupBy, filters, page: plan.page, limit: plan.limit ?? 20, order: plan.order });
-    return { status: 'ok', plan, chips, result, source: SOURCE, dimensions: Object.entries(GROUP_DIMENSIONS).map(([key, d]) => ({ key, label: d.label })) };
+    try {
+      result = await execute(prepared, options);
+    } catch (err) {
+      if (err instanceof SourceInputError) throw new HomeQueryError(err.message, err.status);
+      throw err;
+    }
+    return { status: 'ok', plan: prepared.plan, chips: prepared.chips, result, source: describeSource(prepared.source) };
   }
 
-  return { run, prepare, scopeOf, authorize };
+  return { run, prepare, available, authorize, sourceOf: (module, entity) => byKey.get(`${module}:${entity}`), periods: PERIODS };
 }

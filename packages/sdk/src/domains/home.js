@@ -4,6 +4,8 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders }) {
   const post = (path, data, token, signal) => request(path, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify(data), onlineOnly: true, signal })
   const file = (path, data, token, signal) => requestBlob(path, { method: 'POST', headers: withAuthHeaders(token, { 'Content-Type': 'application/json' }), body: JSON.stringify(data), signal, withMeta: true })
   return {
+    // Sources the caller may query in the active company, with their words (no counts, no records).
+    sources: (token, signal) => request('/home/query/sources', { headers: withAuthHeaders(token), onlineOnly: true, signal }),
     query: (plan, token, signal) => post('/home/query', { plan }, token, signal),
     // target 'table' (the result as shown) or 'records' (every matching item); format xlsx|csv|pdf -> { blob, headers }
     exportQuery: ({ plan, format, target = 'table', title }, token, signal) => file('/home/query/export', { plan, format, target, title }, token, signal),

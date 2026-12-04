@@ -1,8 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { continueQuery, describePlan, parseQuery, querySuggestions } from "../universal/query/grammar.js";
+import { continueQuery as cont, describePlan, parseQuery as parse, querySuggestions as suggest } from "../universal/query/grammar.js";
+// The real server declarations (what GET /home/query/sources returns to someone who may query everything).
+import { vocabularyOf } from "../../../../api/src/services/home-query/index.js";
+import { createHomeSources } from "../../../../api/src/services/home-query/sources/index.js";
 
-const plan = (text) => parseQuery(text)?.plan ?? null;
+const SOURCES = createHomeSources({ prisma: {} }).map(vocabularyOf);
+const INVENTORY = SOURCES.filter((s) => s.module === "runly.inventory");
+const parseQuery = (text, sources = INVENTORY) => parse(text, sources);
+const querySuggestions = (text, sources = INVENTORY) => suggest(text, sources);
+const continueQuery = (text, prev, sources = INVENTORY) => cont(text, prev, sources);
+const plan = (text, sources) => parseQuery(text, sources)?.plan ?? null;
 
 test("counts, lists, groups and charts from natural phrases", () => {
   assert.deepEqual(plan("Cuántos equipos tenemos"), { v: 1, module: "runly.inventory", entity: "item", op: "count", filters: {} });
@@ -48,8 +56,8 @@ test("typos, accents and plurals; plain sentences and open-intents stay out", ()
 
 test("a chart without a dimension asks for one; suggestions are the real dimensions", () => {
   assert.equal(parseQuery("gráfica de inventario").needsDimension, true);
-  assert.deepEqual(querySuggestions("gráfica de inventario").map((s) => s.plan.groupBy), ["category", "brand", "location", "status"]);
-  assert.deepEqual(querySuggestions("cuántos equipos").map((s) => s.title), ["Total de activos", "Activos por marca", "Activos por ubicación", "Activos por estado"]);
+  assert.deepEqual(querySuggestions("gráfica de inventario").map((s) => s.plan.groupBy), ["brand", "category", "location", "status"]);
+  assert.deepEqual(querySuggestions("cuántos equipos").map((s) => s.title), ["Total de activos", "Activos por marca", "Activos por tipo", "Activos por ubicación"]);
   assert.deepEqual(querySuggestions("cuántos equipos ubica").map((s) => s.plan.groupBy), ["location"]);
 });
 
@@ -83,7 +91,7 @@ test("an independent query never inherits filters; a chart over a count asks for
 });
 
 test("describePlan reads the plan back in Spanish", () => {
-  assert.equal(describePlan({ op: "group", groupBy: "brand", filters: { status: "available" }, period: "month" }), "Activos por marca disponibles, registrados este mes");
+  assert.equal(describePlan({ op: "group", groupBy: "brand", filters: { status: "available" }, period: "month" }, INVENTORY[0]), "Activos por marca disponibles, registrados este mes");
 });
 
 import { drillPlan, presentationFor, resultToTsv, withoutChip } from "../universal/query/results.js";
@@ -104,14 +112,13 @@ test("results: presentation rules never force a chart the data cannot carry", ()
 
 test("results: drill-down, chip removal and clipboard", () => {
   const plan = { v: 1, module: "runly.inventory", entity: "item", op: "group", groupBy: "brand", filters: { status: "available" }, present: "bar" };
-  assert.deepEqual(drillPlan(plan, { dimension: "brand" }, { key: "b1" }), { v: 1, module: "runly.inventory", entity: "item", op: "list", filters: { status: "available", brandId: "b1" }, page: 1 });
-  assert.equal(drillPlan(plan, { dimension: "brand" }, { key: null }), null);
-  assert.deepEqual(drillPlan(plan, { dimension: "area" }, { key: null }).filters.areaId, "__none__");
-  assert.deepEqual(drillPlan({ ...plan, period: "year" }, { dimension: "createdMonth" }, { key: "2026-02" }).filters, { status: "available", createdFrom: "2026-02-01", createdTo: "2026-02-28" });
-  assert.deepEqual(drillPlan(plan, { dimension: "serialNumber", duplicates: true }, { key: "SN1" }).filters, { serialNumber: "SN1" });
+  assert.deepEqual(drillPlan(plan, {}, { key: "b1", drill: { filters: { brandId: "b1" } } }), { v: 1, module: "runly.inventory", entity: "item", op: "list", filters: { status: "available", brandId: "b1" }, page: 1 });
+  assert.equal(drillPlan(plan, {}, { key: null, drill: null }), null);
+  assert.deepEqual(drillPlan({ ...plan, period: "year" }, {}, { drill: { filters: { createdFrom: "2026-02-01", createdTo: "2026-02-28" }, clearPeriod: true } }).period, undefined);
+  assert.deepEqual(drillPlan(plan, {}, { drill: { filters: { serialNumber: "SN1" }, replace: true } }).filters, { serialNumber: "SN1" });
   assert.deepEqual(withoutChip({ ...plan, period: "month" }, { key: "createdFrom", period: true }).period, undefined);
   assert.deepEqual(withoutChip(plan, { key: "status" }).filters, {});
-  assert.equal(resultToTsv({ kind: "groups", dimensionLabel: "Marca", groups: [{ label: "Cisco\tX", count: 2 }] }), "Marca\tActivos\nCisco X\t2");
+  assert.equal(resultToTsv({ kind: "groups", dimensionLabel: "Marca", groups: [{ label: "Cisco\tX", count: 2 }] }, INVENTORY[0]), "Marca\tActivos\nCisco X\t2");
 });
 
 import { admitFiles, columnStats, detectSerialColumn, recognizedIdentifiers, withHeader } from "../universal/query/attachments.js";
@@ -138,4 +145,15 @@ test("attachments: the header row can be moved or removed without reading the fi
 test("attachments: recognized text gives barcodes first, then identifier-like tokens", () => {
   const pages = [{ text: "Modelo C9200 Serie FOC1234X fecha 2026", codes: [{ format: "CODE_128", value: "FOC1234X" }, { format: "QR", value: "SN-00042" }] }];
   assert.deepEqual(recognizedIdentifiers(pages), ["FOC1234X", "SN-00042", "C9200"]);
+});
+
+test("Q4: other applications answer to their own words; a continuation never jumps applications", () => {
+  assert.deepEqual(plan("vehículos en mantenimiento", SOURCES), { v: 1, module: "runly.fleet", entity: "vehicle", op: "list", filters: { status: "maintenance" } });
+  assert.equal(plan("cuántos vehículos por tipo", SOURCES).groupBy, "type");
+  assert.equal(plan("mis tareas vencidas", SOURCES).module, "runly.projects");
+  assert.equal(plan("órdenes de compra sin factura", SOURCES).entity, "order");
+  assert.equal(plan("cuántos equipos", SOURCES).module, "runly.inventory");
+  const prev = plan("cuántos vehículos", SOURCES);
+  assert.equal(continueQuery("mis tareas vencidas", prev, SOURCES), null);
+  assert.equal(continueQuery("por marca", prev, SOURCES).plan.groupBy, "brand");
 });

@@ -6,24 +6,29 @@ import { drawPdfFooter, drawPdfHeader, resolvePdfDocumentCtor, resolveRunlyWater
 
 const BOM = '﻿';
 export const LIST_REPORT_ROWS = 200;
-const LIST_COLUMNS = [
-  ['name', 'Nombre'], ['assetTag', 'Número de activo'], ['serialNumber', 'Número de serie'], ['brand', 'Marca'], ['category', 'Tipo'],
-  ['model', 'Modelo'], ['location', 'Ubicación'], ['area', 'Área'], ['status', 'Estado'], ['adminStatus', 'Estado administrativo'],
-];
 
 const percent = (count, total) => (total > 0 ? `${((count / total) * 100).toFixed(1)}%` : '0%');
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// run() response -> { headers, rows, numeric: Set<columnIndex> }
+// run() response -> { headers, rows, numeric: Set<columnIndex> }. Labels come from the source declaration.
 export function tableOf(response) {
   const r = response.result;
-  if (r.kind === 'number') return { headers: ['Métrica', 'Valor'], rows: [['Total de activos', r.total]], numeric: new Set([1]) };
-  if (r.kind === 'list') return { headers: LIST_COLUMNS.map(([, l]) => l), rows: r.rows.map((row) => LIST_COLUMNS.map(([k]) => row[k] ?? '')), numeric: new Set() };
+  const src = response.source;
+  const many = capital(src.noun?.[1] ?? 'registros');
+  const m = r.measure;
+  if (r.kind === 'number') {
+    const rows = [[src.countLabel ?? 'Total', r.total]];
+    if (m) rows.push([m.label, r.value]);
+    return { headers: ['Métrica', 'Valor'], rows, numeric: new Set([1]) };
+  }
+  if (r.kind === 'list') return { headers: src.columns.map((c) => c.label), rows: r.rows.map((row) => src.columns.map((c) => row[c.key] ?? '')), numeric: new Set(src.columns.flatMap((c, i) => (c.number ? [i] : []))) };
   const shown = r.groups.reduce((s, g) => s + g.count, 0);
-  if (r.kind === 'series') return { headers: [r.dimensionLabel, 'Altas'], rows: r.groups.map((g) => [g.label, g.count]), numeric: new Set([1]), footer: ['Total en el periodo', shown] };
-  const rows = r.groups.map((g) => [g.label, g.count, percent(g.count, r.total)]);
+  const extra = (g) => (m ? [g.value ?? 0] : []);
+  if (r.kind === 'series') return { headers: [r.dimensionLabel, many, ...(m ? [m.label] : [])], rows: r.groups.map((g) => [g.label, g.count, ...extra(g)]), numeric: new Set(m ? [1, 2] : [1]), footer: ['Total en el periodo', shown, ...(m ? [r.value] : [])] };
+  const rows = r.groups.map((g) => [g.label, g.count, percent(g.count, r.total), ...extra(g)]);
   // Other groups beyond this page are listed as one line so the totals stay honest.
-  if (r.kind === 'groups' && r.more) rows.push([`Otros (${r.groupTotal - r.groups.length}${r.groupTotalCapped ? '+' : ''} grupos)`, r.total - shown, percent(r.total - shown, r.total)]);
-  return { headers: [r.dimensionLabel, 'Activos', '% del total'], rows, numeric: new Set([1]) };
+  if (r.kind === 'groups' && r.more) rows.push([`Otros (${r.groupTotal - r.groups.length}${r.groupTotalCapped ? '+' : ''} grupos)`, r.total - shown, percent(r.total - shown, r.total), ...(m ? [r.value - r.groups.reduce((s, g) => s + (g.value ?? 0), 0)] : [])]);
+  return { headers: [r.dimensionLabel, many, '% del total', ...(m ? [m.label] : [])], rows, numeric: new Set(m ? [1, 3] : [1]) };
 }
 
 export function tableToCsv({ headers, rows }) {
@@ -68,11 +73,12 @@ export async function buildReportPdf({ branding, response, meta }) {
     };
 
     line(`Origen de los datos: ${meta.sourceLabel}. Generado el ${stamp}.`, { color: '#64748B' });
-    line(`Filtros: ${meta.chips.length ? meta.chips.join(' · ') : 'ninguno (activos vigentes del inventario autorizado para ti)'}`, { color: '#334155', gap: 10 });
-    line('Total de activos', { size: 10, bold: true, gap: 2 });
-    line(new Intl.NumberFormat('es-MX').format(r.total), { size: 22, bold: true, gap: 12 });
+    line(`Filtros: ${meta.chips.length ? meta.chips.join(' · ') : `ninguno (${response.source.note ?? 'registros autorizados para ti'})`}`, { color: '#334155', gap: 10 });
+    line(response.source.countLabel ?? 'Total', { size: 10, bold: true, gap: 2 });
+    line(new Intl.NumberFormat('es-MX').format(r.total), { size: 22, bold: true, gap: r.measure ? 2 : 12 });
+    if (r.measure) line(`${r.measure.label}: ${new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 }).format(r.value ?? 0)}`, { size: 11, bold: true, gap: 12 });
 
-    if (r.kind === 'list' && r.total > r.rows.length) line(`La tabla muestra ${r.rows.length} de ${r.total} activos. Exporta a Excel para obtener todos.`, { color: '#64748B' });
+    if (r.kind === 'list' && r.total > r.rows.length) line(`La tabla muestra ${r.rows.length} de ${r.total} ${response.source.noun?.[1] ?? 'registros'}. Exporta a Excel para obtener todos.`, { color: '#64748B' });
 
     // Bars for distributions: drawn as rectangles, so there is no chart image to trust.
     if (r.kind !== 'number' && r.kind !== 'list' && r.groups.length) {
@@ -107,7 +113,7 @@ export async function buildReportPdf({ branding, response, meta }) {
     if (r.kind !== 'list') {
       doc.moveTo(left, y).lineTo(left + width, y).strokeColor('#CBD5E1').stroke();
       y += 3;
-      drawRow(table.footer ?? (cols === 3 ? ['Total', r.total, '100%'] : ['Total', r.total]), true);
+      drawRow(table.footer ?? ['Total', r.total, ...(cols >= 3 ? ['100%'] : []), ...(cols === 4 ? [r.value] : [])], true);
     }
 
     const range = doc.bufferedPageRange();
