@@ -69,7 +69,29 @@ export function columnStats(rows, col) {
   return { rows: rows.length, empty, repeated, unique: seen.size };
 }
 
-export const columnValues = (rows, col) => rows.map((r) => ({ row: r.n, value: String(r.c[col] ?? "") }));
+// Recognized text (Content Intelligence) -> identifier candidates: decoded barcodes first (exact), then
+// text tokens of at least 5 characters with a digit, unique (case-insensitive). Same rule as the server reader.
+export function recognizedIdentifiers(pages, max = 50) {
+  const out = new Map();
+  const add = (raw) => {
+    const token = String(raw ?? "").trim().replace(/[.\-_/]+$/, "");
+    if (token.length < 5 || token.length > 120 || !/\d/.test(token)) return;
+    if (!out.has(token.toLowerCase())) out.set(token.toLowerCase(), token);
+  };
+  for (const p of pages ?? []) for (const c of p.codes ?? []) add(c.value);
+  for (const p of pages ?? []) for (const t of String(p.text ?? "").match(/[A-Za-z0-9][A-Za-z0-9\-_/.]{3,79}/g) ?? []) add(t);
+  return [...out.values()].slice(0, max);
+}
+
+// The server returns every non-empty row; the header is a row number the person can move (null = no header).
+export function withHeader(sheet, headerRow) {
+  const at = headerRow == null ? -1 : sheet.rows.findIndex((r) => r.n === headerRow);
+  const head = at >= 0 ? sheet.rows[at].c : [];
+  const headers = Array.from({ length: sheet.width }, (_, i) => String(head[i] ?? "").trim() || `Columna ${i + 1}`);
+  return { headers, rows: sheet.rows.slice(at + 1) };
+}
+
+export const columnValues =(rows, col) => rows.map((r) => ({ row: r.n, value: String(r.c[col] ?? "") }));
 
 export const RESULT_META = {
   found: { label: "Encontrados", row: "Encontrado" },

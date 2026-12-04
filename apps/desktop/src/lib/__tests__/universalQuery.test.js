@@ -114,7 +114,7 @@ test("results: drill-down, chip removal and clipboard", () => {
   assert.equal(resultToTsv({ kind: "groups", dimensionLabel: "Marca", groups: [{ label: "Cisco\tX", count: 2 }] }), "Marca\tActivos\nCisco X\t2");
 });
 
-import { admitFiles, columnStats, detectSerialColumn } from "../universal/query/attachments.js";
+import { admitFiles, columnStats, detectSerialColumn, recognizedIdentifiers, withHeader } from "../universal/query/attachments.js";
 
 test("attachments: limits per file, count and total; serial column detection and stats", () => {
   const f = (name, size) => ({ name, size });
@@ -125,4 +125,17 @@ test("attachments: limits per file, count and total; serial column detection and
   assert.equal(detectSerialColumn(["Nombre", "No. de activo", "No. de serie"], rows), 2);
   assert.equal(detectSerialColumn(["Nombre", "Etiqueta", "Dato"], [{ n: 2, c: ["x", "", "SN001"] }, { n: 3, c: ["y", "", "SN002"] }]), 2);
   assert.deepEqual(columnStats(rows, 2), { rows: 3, empty: 1, repeated: 1, unique: 1 });
+});
+
+test("attachments: the header row can be moved or removed without reading the file again", () => {
+  const sheet = { width: 2, rows: [{ n: 1, c: ["Reporte", ""] }, { n: 3, c: ["Nombre", "Serie"] }, { n: 4, c: ["Switch", "00123"] }] };
+  assert.deepEqual(withHeader(sheet, 3), { headers: ["Nombre", "Serie"], rows: [sheet.rows[2]] });
+  assert.deepEqual(withHeader(sheet, null).headers, ["Columna 1", "Columna 2"]);
+  assert.equal(withHeader(sheet, null).rows.length, 3);
+  assert.deepEqual(withHeader(sheet, 1).headers, ["Reporte", "Columna 2"]);
+});
+
+test("attachments: recognized text gives barcodes first, then identifier-like tokens", () => {
+  const pages = [{ text: "Modelo C9200 Serie FOC1234X fecha 2026", codes: [{ format: "CODE_128", value: "FOC1234X" }, { format: "QR", value: "SN-00042" }] }];
+  assert.deepEqual(recognizedIdentifiers(pages), ["FOC1234X", "SN-00042", "C9200"]);
 });
