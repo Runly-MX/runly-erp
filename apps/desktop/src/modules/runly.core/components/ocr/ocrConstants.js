@@ -104,7 +104,7 @@ export const BACKFILL_MODES = [
   { value: 'all', label: 'Todos los elegibles' },
   { value: 'never', label: 'Nunca procesados' },
   { value: 'failed', label: 'Fallidos' },
-  { value: 'lowQuality', label: 'Confianza baja' },
+  { value: 'lowQuality', label: 'Puntuación baja' },
   { value: 'oldEngine', label: 'Motor anterior' },
 ];
 

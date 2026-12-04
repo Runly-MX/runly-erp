@@ -101,7 +101,7 @@ export function FileContentPanel({ file,viewer=null }) {
       </div>}
       <div className={`space-y-2 text-sm ${viewer ? '' : 'max-h-80 overflow-auto'}`} tabIndex={0}>
         {pages.map(page => <article key={page.unit} className="rounded-lg border border-[hsl(var(--foreground)/0.08)] bg-[hsl(var(--background)/0.45)] p-3">
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{page.reference} · {page.source === 'ocr' ? 'OCR' : 'Texto digital'}{page.confidence != null ? ` · Confianza ${Math.round(page.confidence)}` : ''}</p>
+          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{page.reference} · {page.source === 'ocr' ? 'OCR' : 'Texto digital'}{page.confidence != null ? ` · Puntuación del reconocedor ${Math.round(page.confidence)} (sin calibrar)` : ''}</p>
           <p className="whitespace-pre-wrap break-words leading-relaxed select-text">{page.text}</p>
         </article>)}
         {!pages.length && <EmptyState title="Sin coincidencias en el texto" />}

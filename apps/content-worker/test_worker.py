@@ -74,6 +74,18 @@ def distance(a, b):
 
 
 class Corpus(unittest.TestCase):
+    def test_label_merge_score_describes_final_words_instead_of_previous_pass(self):
+        from unittest.mock import patch
+        from worker import Word, read_labels, word_confidence
+        word = lambda text, x, confidence: Word(text=text, x=x, y=1, width=5, height=5, confidence=confidence)
+        original = word('A1', 100, 99)
+        addition = word('X', 1, 12)
+        with patch('worker.find_labels', return_value=[(0, 0, 20, 20)]), patch('worker.tesseract', return_value=('X', [addition], 12)):
+            result = read_labels(Image.new('L', (200, 200)), self.temp.name, 'eng', POLICY, ('A1', [original], 99))
+        self.assertEqual(result[0].split(), [w['text'] for w in result[1]])
+        self.assertEqual(result[2], word_confidence(result[1]))
+        self.assertEqual(result[2], 70)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.path = Path(self.temp.name) / "original"

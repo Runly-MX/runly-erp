@@ -180,6 +180,11 @@ class Word(dict):
     line = None
 
 
+def word_confidence(words):
+    """Recognizer score for these words, not a calibrated probability of correctness."""
+    return sum(w['confidence'] * len(w['text']) for w in words) / max(1, sum(len(w['text']) for w in words))
+
+
 def tesseract(image, directory, languages, psm, timeout, quality):
     image_path = Path(directory) / "prepared.png"
     image.save(image_path)
@@ -201,7 +206,7 @@ def tesseract(image, directory, languages, psm, timeout, quality):
         if len(words) > 20000:
             raise ProcessingError("LIMIT")
     text = "\n".join(" ".join(line) for line in lines.values())
-    average = sum(w["confidence"] * len(w["text"]) for w in words) / max(1, sum(len(w["text"]) for w in words))
+    average = word_confidence(words)
     return text, words, average
 
 
@@ -479,7 +484,7 @@ def read_labels(gray, directory, languages, policy, best, details=None, valid=No
             lines[-1][1].append(word["text"])
         else:
             lines.append((word.line, [word["text"]]))
-    return "\n".join(" ".join(texts) for _, texts in lines), result, best[2]
+    return "\n".join(" ".join(texts) for _, texts in lines), result, word_confidence(result)
 
 
 def rectify(gray, quad, policy):
