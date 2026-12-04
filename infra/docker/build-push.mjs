@@ -74,6 +74,7 @@ const NODE_WORKSPACE_INPUTS = [
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
+  "patches/",
   ".npmrc",
   ".dockerignore",
   "apps/api/package.json",

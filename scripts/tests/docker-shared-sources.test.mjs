@@ -30,29 +30,32 @@ test('shared application contracts are copied into the web build and API/worker 
   }
 });
 
-test('a shared-contract-only change selects API, worker and web without publishing', () => {
+for (const changedPath of ['apps/shared/studio/document.js', 'patches/vendor.patch']) {
+test(`a change to ${changedPath} selects API, worker and web without publishing`, () => {
   const directory = mkdtempSync(join(tmpdir(), 'runly-docker-shared-test-'));
   const git = args => execFileSync('git', args, { cwd: directory, encoding: 'utf8', windowsHide: true }).trim();
   try {
     mkdirSync(join(directory, 'infra/docker'), { recursive: true });
     mkdirSync(join(directory, 'apps/shared/studio'), { recursive: true });
+    mkdirSync(join(directory, 'patches'), { recursive: true });
     writeFileSync(join(directory, 'infra/docker/build-push.mjs'), readFileSync(join(root, 'infra/docker/build-push.mjs')));
     // build-push also runs the installer-release check; this fixture has no installer files, and that check
     // has its own tests, so a neutral stand-in keeps this test about image selection only.
     mkdirSync(join(directory, 'scripts'), { recursive: true });
     writeFileSync(join(directory, 'scripts/generate-installer-release.mjs'), 'process.exit(0)\n');
     writeFileSync(join(directory, 'apps/shared/studio/document.js'), 'export const version = 1;\n');
+    writeFileSync(join(directory, 'patches/vendor.patch'), 'baseline patch\n');
     writeFileSync(join(directory, '.gitignore'), 'infra/docker/.release-state.json\n');
     git(['init', '-b', 'main']);
     git(['add', '.']);
     git(['-c', 'user.name=Runly Fixture', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture baseline']);
     const sha = git(['rev-parse', 'HEAD']);
-    const keys = ['api', 'worker', 'web', 'content-worker', 'transcriber', 'tts', 'backup'];
+    const keys = ['api', 'worker', 'web', 'content-worker', 'transcriber', 'tts', 'dwg', 'backup'];
     writeFileSync(join(directory, 'infra/docker/.release-state.json'), JSON.stringify(Object.fromEntries(keys.map(key => [key, { sha }]))));
-    writeFileSync(join(directory, 'apps/shared/studio/document.js'), 'export const version = 2;\n');
+    writeFileSync(join(directory, changedPath), 'changed fixture\n');
     const output = execFileSync(process.execPath, ['infra/docker/build-push.mjs', '--dry-run'], { cwd: directory, encoding: 'utf8', windowsHide: true });
-    assert.match(output, /\[dry-run\] Se publicarian: API, Worker, Web/);
-    for (const label of ['Content OCR', 'Transcriber', 'TTS', 'Backup']) assert.match(output, new RegExp(`skip\\s+${label}\\s+sin cambios`));
+    assert.match(output, /\[dry-run\] Se publicarian: raulbellosom\/runlyerp:api-latest, raulbellosom\/runlyerp:worker-latest, raulbellosom\/runlyerp:web-latest\s*$/);
+    for (const label of ['Content OCR', 'Transcriber', 'TTS', 'DWG', 'Backup']) assert.match(output, new RegExp(`skip\\s+${label}\\s+sin cambios`));
     assert.ok(!output.includes('$ docker'));
   } finally {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
@@ -60,3 +63,4 @@ test('a shared-contract-only change selects API, worker and web without publishi
     rmSync(directory, { recursive: true, force: true });
   }
 });
+}
