@@ -1,13 +1,14 @@
 // Home 2.1 results surface: the answer to a deterministic query (number, groups,
-// list), its filters as removable chips, chart/table, drill-down, exports and the
-// PDF report. Loaded on demand. The plan is the only state; every number comes
-// from POST /home/query (server-side permissions and area scope). No AI.
+// list) of any declared source, its filters as removable chips, chart/table,
+// drill-down, exports, the PDF report and a note draft. Loaded on demand. The plan
+// is the only state; every number comes from POST /home/query (server-side
+// permissions and scopes); labels come from the source declaration. No AI.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { motion } from "motion/react";
-import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardCopy, Download, ExternalLink, FileText, Loader2, Package, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, ClipboardCopy, Download, ExternalLink, FileText, Loader2, NotebookPen, Package, ShoppingCart, Sparkles, SquareCheck, Truck, Wrench, X } from "lucide-react";
 import {
   Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
   EmptyState, ErrorState, SegmentedControl, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn,
@@ -16,13 +17,17 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useActiveCompany } from "../../company/ActiveCompanyProvider";
 import { runly } from "../../lib/runly";
 import { saveBlob } from "../../modules/runly.inventory/lib/save-blob";
-import { DIMENSIONS, describePlan } from "../../lib/universal/query/grammar";
-import { drillPlan, presentationFor, resultToTsv, withoutChip } from "../../lib/universal/query/results";
+import { describePlan, sourceOfPlan } from "../../lib/universal/query/grammar";
+import { drillPlan, presentationFor, resultToHtml, resultToTsv, withoutChip } from "../../lib/universal/query/results";
 import { fadeRise } from "../../lib/motion";
+import { useRuntimeModules } from "../useRuntimeModules";
 
 const HomeResultChart = lazy(() => import("./HomeResultChart"));
-const fmt = (v) => new Intl.NumberFormat("es-MX").format(v ?? 0);
-const ITEM_PATH = (id) => `/app/m/runly.inventory/inventory/${id}`;
+const fmt = (v) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(v ?? 0);
+const ICONS = { Package, Truck, Wrench, ShoppingCart, SquareCheck, Calendar, FileText };
+const OP_LABELS = { count: "Total", group: "Agrupar", list: "Lista" };
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const recordPath = (source, id) => source.record.replace("{id}", encodeURIComponent(id));
 const pct = (n, total) => (total ? `${((n / total) * 100).toFixed(1)}%` : "0%");
 const fetchable = (plan) => {
   const { present: _present, ...rest } = plan;
@@ -46,7 +51,7 @@ function Pill({ active, onClick, children, ...props }) {
   );
 }
 
-function Clarify({ data, onResolve, onMirai }) {
+function Clarify({ data, source, onResolve, onMirai }) {
   const [picks, setPicks] = useState({});
   const ready = data.ambiguities.every((a) => picks[a.term]);
   const reason = { several: "coincide con más de un catálogo", similar: "no existe tal cual; ¿quisiste decir…?", "one-per-filter": "solo se admite un valor por filtro" };
@@ -67,7 +72,7 @@ function Clarify({ data, onResolve, onMirai }) {
       ))}
       {data.unmatched.length > 0 && (
         <p className="text-sm text-[hsl(var(--muted-foreground))]">
-          No encuentro {data.unmatched.map((w) => `«${w}»`).join(", ")} en tus marcas, tipos, modelos, ubicaciones ni áreas. Si continúas, no se usará como filtro.
+          No encuentro {data.unmatched.map((w) => `«${w}»`).join(", ")} en {source?.catalogsLabel ?? `los catálogos de ${source?.label ?? "esta aplicación"} que puedes ver`}. Si continúas, no se usará como filtro.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -80,15 +85,16 @@ function Clarify({ data, onResolve, onMirai }) {
   );
 }
 
-function GroupTable({ result, onDrill }) {
+function GroupTable({ result, source, onDrill }) {
   return (
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{result.dimensionLabel}</TableHead>
-            <TableHead className="text-right">{result.kind === "series" ? "Altas" : "Activos"}</TableHead>
+            <TableHead className="text-right">{capital(source.noun[1])}</TableHead>
             {result.kind !== "series" && <TableHead className="text-right">% del total</TableHead>}
+            {result.measure && <TableHead className="text-right">{result.measure.label}</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -101,6 +107,7 @@ function GroupTable({ result, onDrill }) {
               </TableCell>
               <TableCell className="text-right tabular-nums">{fmt(g.count)}</TableCell>
               {result.kind !== "series" && <TableCell className="text-right tabular-nums text-[hsl(var(--muted-foreground))]">{pct(g.count, result.total)}</TableCell>}
+              {result.measure && <TableCell className="text-right tabular-nums">{fmt(g.value)}</TableCell>}
             </TableRow>
           ))}
         </TableBody>
@@ -109,26 +116,27 @@ function GroupTable({ result, onDrill }) {
   );
 }
 
-function ListTable({ result, onOpen }) {
-  if (!result.rows.length) return <EmptyState icon={Package} title="Sin activos" description="Ningún activo que puedas ver cumple estos filtros." />;
+function ListTable({ result, source, onOpen }) {
+  const Icon = ICONS[source.icon] ?? Package;
+  if (!result.rows.length) return <EmptyState icon={Icon} title={`Sin ${source.noun[1]}`} description={`Ningún registro que puedas ver cumple estos filtros.`} />;
   return (
     <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
-            {["Activo", "Número de activo", "Número de serie", "Marca", "Tipo", "Ubicación", "Estado"].map((h) => <TableHead key={h} className="whitespace-nowrap">{h}</TableHead>)}
+            {source.columns.map((c) => <TableHead key={c.key} className={cn("whitespace-nowrap", c.number && "text-right")}>{c.label}</TableHead>)}
           </TableRow>
         </TableHeader>
         <TableBody>
           {result.rows.map((r) => (
             <TableRow key={r.id}>
-              <TableCell><button type="button" className="cursor-pointer text-left font-medium text-(--brand-primary) hover:underline" onClick={() => onOpen(r.id)}>{r.name}</button></TableCell>
-              <TableCell className="font-mono text-xs">{r.assetTag ?? "—"}</TableCell>
-              <TableCell className="font-mono text-xs">{r.serialNumber ?? "—"}</TableCell>
-              <TableCell>{r.brand ?? "—"}</TableCell>
-              <TableCell>{r.category ?? "—"}</TableCell>
-              <TableCell>{r.location ?? "—"}</TableCell>
-              <TableCell className="whitespace-nowrap">{r.status}{r.adminStatus && r.adminStatus !== "Alta" ? ` · ${r.adminStatus}` : ""}</TableCell>
+              {source.columns.map((c) => (
+                <TableCell key={c.key} className={cn(c.mono && "font-mono text-xs", c.number && "text-right tabular-nums")}>
+                  {c.link ? (
+                    <button type="button" className="cursor-pointer text-left font-medium text-(--brand-primary) hover:underline" onClick={() => onOpen(r.id)}>{r[c.key] ?? "—"}</button>
+                  ) : c.number && r[c.key] != null ? fmt(r[c.key]) : (r[c.key] ?? "—")}
+                </TableCell>
+              ))}
             </TableRow>
           ))}
         </TableBody>
@@ -146,6 +154,15 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
   const { activeCompanyId } = useActiveCompany();
   const plan = work.plan;
   const request = useMemo(() => fetchable(plan), [plan]);
+  const { availableModules } = useRuntimeModules();
+  // Same cache as the composer: the declaration of the source being asked (labels, dimensions, columns).
+  const { data: sources } = useQuery({
+    queryKey: ["home-query-sources", activeCompanyId],
+    queryFn: ({ signal }) => runly.home.sources(token, signal),
+    enabled: Boolean(token && activeCompanyId),
+    staleTime: 5 * 60_000,
+    select: (d) => d?.sources ?? [],
+  });
   const q = useQuery({
     queryKey: ["home-query", activeCompanyId, request],
     queryFn: ({ signal }) => runly.home.query(request, token, signal),
@@ -156,6 +173,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
   });
   const data = q.data;
   const ok = data?.status === "ok" ? data : null;
+  const source = data?.source ?? sourceOfPlan(plan, sources);
   const [busy, setBusy] = useState(null);
 
   // Resolved words become ids in the plan (continuations build on them); the cache is seeded, so no second request.
@@ -166,14 +184,14 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
     onChange({ ...work, plan: next });
   }, [ok, plan, q.isPlaceholderData]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const title = describePlan(ok ? { ...ok.plan, terms: plan.terms } : plan);
+  const title = describePlan(ok ? { ...ok.plan, terms: plan.terms } : plan, source);
   async function download(format, target) {
     setBusy(`${target}:${format}`);
     try {
       const { blob, headers } = await runly.home.exportQuery({ plan: fetchable(ok?.plan ?? plan), format, target, title }, token);
       const name = /filename="([^"]+)"/.exec(headers.get("Content-Disposition") ?? "")?.[1] ?? `consulta.${format}`;
       saveBlob(blob, name);
-      toast.success(format === "pdf" ? "Informe descargado." : target === "records" ? `${headers.get("X-Export-Count") ?? ""} activos exportados.`.trim() : "Tabla exportada.");
+      toast.success(format === "pdf" ? "Informe descargado." : target === "records" ? `${headers.get("X-Export-Count") ?? ""} ${source?.noun?.[1] ?? "registros"} exportados.`.trim() : "Tabla exportada.");
     } catch (err) {
       toast.error(err?.message ?? "No se pudo exportar.");
     } finally {
@@ -192,6 +210,20 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
   }, [ok, work, q.isPlaceholderData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setPlan = (next, extra = {}) => onChange({ ...work, plan: next, needsDimension: false, action: null, ...extra });
+  // A note draft with the result as shown (fixed template). Explicit: the person presses the button.
+  async function toNote() {
+    setBusy("note");
+    try {
+      const { saveHtmlAsNote } = await import("../../modules/runly.chat/lib/transcriptNote");
+      const stamp = new Date().toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+      const note = await saveHtmlAsNote({ token, title, html: resultToHtml({ title, chips: ok.chips, result: ok.result, source, stamp }) });
+      toast.success("Nota creada con el resultado.", { action: note?.id ? { label: "Abrir nota", onClick: () => navigate(`/app/m/runly.notes/notes?note=${note.id}`) } : undefined });
+    } catch (err) {
+      toast.error(err?.message ?? "No se pudo crear la nota.");
+    } finally {
+      setBusy(null);
+    }
+  }
   const result = ok?.result;
   const presentation = presentationFor(plan, result);
   const drill = (g, check = false) => {
@@ -207,7 +239,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
     <motion.section variants={fadeRise} initial="hidden" animate="show" aria-labelledby="home-query-title" className="fluid-glass mt-4 w-full rounded-[1.75rem] p-4 text-left md:p-6">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]"><Package size={13} aria-hidden /> Consulta · Inventario</p>
+          <p className="flex items-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">{(() => { const Icon = ICONS[source?.icon] ?? Package; return <Icon size={13} aria-hidden />; })()} Consulta · {source?.label ?? "Runly"}</p>
           <h2 id="home-query-title" className="mt-1 text-balance text-xl font-semibold tracking-[-0.02em] text-[hsl(var(--foreground))] md:text-2xl">{title}</h2>
           {work.steps?.length > 0 && <p className="mt-1 truncate text-xs text-[hsl(var(--muted-foreground))]">{work.steps.map((s) => `«${s}»`).join(" → ")}</p>}
         </div>
@@ -225,14 +257,14 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
         </div>
       )}
 
-      {plan.op !== "duplicates" && (
+      {plan.op !== "duplicates" && source && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <SegmentedControl
             size="sm"
             ariaLabel="Tipo de resultado"
             value={opValue}
-            onChange={(op) => setPlan({ ...plan, op, ...(op === "group" ? { groupBy: plan.groupBy ?? "category" } : {}), page: 1 })}
-            options={[{ value: "count", label: "Total" }, { value: "group", label: "Agrupar" }, { value: "list", label: "Lista" }]}
+            onChange={(op) => setPlan({ ...plan, op, ...(op === "group" ? { groupBy: plan.groupBy ?? source.quick[0] ?? source.dimensions[0]?.key } : {}), page: 1 })}
+            options={["count", "group", "list"].filter((op) => source.ops.includes(op)).map((op) => ({ value: op, label: OP_LABELS[op] }))}
           />
           {plan.op === "group" && result?.kind !== "number" && (
             <SegmentedControl
@@ -247,10 +279,10 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
           )}
         </div>
       )}
-      {(plan.op === "group" || work.needsDimension) && (
+      {(plan.op === "group" || work.needsDimension) && source && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Agrupar por">
           <span className="mr-1 text-xs text-[hsl(var(--muted-foreground))]">{work.needsDimension ? "¿Por qué quieres agruparlo?" : "Por"}</span>
-          {Object.entries(DIMENSIONS).map(([key, label]) => (
+          {source.dimensions.map(({ key, label }) => (
             <Pill key={key} active={!work.needsDimension && plan.groupBy === key} onClick={() => setPlan({ ...plan, op: "group", groupBy: key, page: 1 })}>{label}</Pill>
           ))}
         </div>
@@ -264,6 +296,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
                 <Clarify
                   key={JSON.stringify(data.ambiguities) + data.unmatched.join()}
                   data={data}
+                  source={source}
                   onResolve={(ids) => setPlan({ ...data.plan, filters: { ...data.plan.filters, ...ids }, ...(plan.present ? { present: plan.present } : {}) })}
                   onMirai={onMirai ? () => onMirai(work.text) : null}
                 />
@@ -272,10 +305,11 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
                   {result.kind === "number" && (
                     <div>
                       <p className="text-5xl font-semibold tracking-[-0.03em] tabular-nums text-[hsl(var(--foreground))] md:text-6xl">{fmt(result.total)}</p>
-                      <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{result.total === 1 ? "activo" : "activos"} que puedes ver con estos filtros</p>
+                      <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">{result.total === 1 ? source.noun[0] : source.noun[1]} que puedes ver con estos filtros</p>
+                      {result.measure && <p className="mt-3 text-2xl font-semibold tabular-nums">{fmt(result.value)} <span className="text-sm font-normal text-[hsl(var(--muted-foreground))]">{result.measure.label.toLowerCase()}</span></p>}
                       <div className="mt-4 flex flex-wrap gap-1.5">
-                        {["brand", "category", "location", "status"].map((d) => <Pill key={d} active={false} onClick={() => setPlan({ ...plan, op: "group", groupBy: d, page: 1 })}>Por {DIMENSIONS[d].toLowerCase()}</Pill>)}
-                        <Pill active={false} onClick={() => setPlan({ ...plan, op: "list", page: 1 })}>Ver la lista</Pill>
+                        {source.quick.map((d) => <Pill key={d} active={false} onClick={() => setPlan({ ...plan, op: "group", groupBy: d, page: 1 })}>Por {(source.dimensions.find((x) => x.key === d)?.label ?? d).toLowerCase()}</Pill>)}
+                        {source.ops.includes("list") && <Pill active={false} onClick={() => setPlan({ ...plan, op: "list", page: 1 })}>Ver la lista</Pill>}
                       </div>
                     </div>
                   )}
@@ -283,22 +317,22 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
                     <p className="mb-3 text-sm text-[hsl(var(--muted-foreground))]">
                       {result.duplicates
                         ? (result.groups.length ? `${fmt(result.groups.length)}${result.more ? "+" : ""} identificadores repetidos entre los activos que puedes ver.` : "No hay identificadores repetidos entre los activos que puedes ver.")
-                        : result.kind === "list" ? `${fmt(result.total)} activos · página ${result.page}`
-                          : `${fmt(result.total)} activos en ${fmt(result.groupTotal)}${result.groupTotalCapped ? "+" : ""} ${result.groupTotal === 1 ? "grupo" : "grupos"}${result.more ? ` · se muestran ${result.groups.length}, hay más grupos` : ""}`}
+                        : result.kind === "list" ? `${fmt(result.total)} ${source.noun[1]} · página ${result.page}`
+                          : `${fmt(result.total)} ${source.noun[1]} en ${fmt(result.groupTotal)}${result.groupTotalCapped ? "+" : ""} ${result.groupTotal === 1 ? "grupo" : "grupos"}${result.measure ? ` · ${result.measure.label.toLowerCase()}: ${fmt(result.value)}` : ""}${result.more ? ` · se muestran ${result.groups.length}, hay más grupos` : ""}`}
                     </p>
                   )}
-                  {result.kind === "list" && <ListTable result={result} onOpen={(id) => navigate(ITEM_PATH(id))} />}
+                  {result.kind === "list" && <ListTable result={result} source={source} onOpen={(id) => navigate(recordPath(source, id))} />}
                   {(result.kind === "groups" || result.kind === "series") && (
                     ["bar", "pie", "line"].includes(presentation.mode) && result.groups.length ? (
                       <>
                         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-                          <HomeResultChart mode={presentation.mode} groups={result.groups} onSelect={(g) => drill(g)} label={`${title}. ${result.groups.slice(0, 8).map((g) => `${g.label}: ${g.count}`).join("; ")}`} />
+                          <HomeResultChart mode={presentation.mode} groups={result.measure ? result.groups.map((g) => ({ ...g, count: g.value })) : result.groups} onSelect={(g) => drill(g)} label={`${title}. ${result.groups.slice(0, 8).map((g) => `${g.label}: ${result.measure ? g.value : g.count}`).join("; ")}`} />
                         </Suspense>
                         {presentation.note && <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">{presentation.note}</p>}
-                        <div className="sr-only focus-within:not-sr-only focus-within:mt-4"><GroupTable result={result} onDrill={drill} /></div>
+                        <div className="sr-only focus-within:not-sr-only focus-within:mt-4"><GroupTable result={result} source={source} onDrill={drill} /></div>
                       </>
-                    ) : result.groups.length ? <GroupTable result={result} onDrill={drill} />
-                      : !result.duplicates && <EmptyState icon={Package} title="Sin activos" description="Ningún activo que puedas ver cumple estos filtros." />
+                    ) : result.groups.length ? <GroupTable result={result} source={source} onDrill={drill} />
+                      : !result.duplicates && <EmptyState icon={ICONS[source.icon] ?? Package} title={`Sin ${source.noun[1]}`} description="Ningún registro que puedas ver cumple estos filtros." />
                   )}
                   {canPage && (
                     <div className="mt-3 flex items-center justify-end gap-2">
@@ -327,21 +361,26 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
                   <DropdownMenuSeparator />
                 </>
               )}
-              <DropdownMenuLabel>Activos individuales ({fmt(result.total)})</DropdownMenuLabel>
-              <DropdownMenuItem disabled={result.duplicates} onSelect={() => download("xlsx", "records")}>Excel (.xlsx)</DropdownMenuItem>
-              <DropdownMenuItem disabled={result.duplicates} onSelect={() => download("csv", "records")}>CSV</DropdownMenuItem>
+              <DropdownMenuLabel>{capital(source.noun[1])} individuales ({fmt(result.total)}{result.total > 5000 && source.module !== "runly.inventory" ? ", hasta 5,000" : ""})</DropdownMenuLabel>
+              <DropdownMenuItem disabled={result.duplicates || !source.records} onSelect={() => download("xlsx", "records")}>Excel (.xlsx)</DropdownMenuItem>
+              <DropdownMenuItem disabled={result.duplicates || !source.records} onSelect={() => download("csv", "records")}>CSV</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={Boolean(busy)} onClick={() => download("pdf", "table")}>
             {busy?.endsWith("pdf") ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <FileText size={14} aria-hidden />} Informe PDF
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => navigator.clipboard?.writeText(resultToTsv(result)).then(() => toast.success("Resultado copiado."), () => toast.error("No se pudo copiar."))}>
+          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => navigator.clipboard?.writeText(resultToTsv(result, source)).then(() => toast.success("Resultado copiado."), () => toast.error("No se pudo copiar."))}>
             <ClipboardCopy size={14} aria-hidden /> Copiar
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => navigate("/app/m/runly.inventory/inventory")}>
-            <ExternalLink size={14} aria-hidden /> Abrir Inventario
+          {availableModules.some((m) => m.key === "runly.notes") && (
+            <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={Boolean(busy)} onClick={toNote}>
+              {busy === "note" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <NotebookPen size={14} aria-hidden />} Crear nota
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => navigate(source.path)}>
+            <ExternalLink size={14} aria-hidden /> Abrir {source.label}
           </Button>
-          <p className="ml-auto text-xs text-[hsl(var(--muted-foreground))]">Fuente: Inventario · solo activos que puedes ver{ok.plan.filters?.adminStatus ? "" : " · sin bajas"}</p>
+          <p className="ml-auto text-xs text-[hsl(var(--muted-foreground))]">Fuente: {source.label} · {source.note}{source.module === "runly.inventory" && !ok.plan.filters?.adminStatus ? " · sin bajas" : ""}</p>
         </div>
       )}
     </motion.section>

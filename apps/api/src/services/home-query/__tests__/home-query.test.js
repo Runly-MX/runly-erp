@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parsePlan, periodRange } from '../plan.js';
 import { matchTerms } from '../inventory-terms.js';
 import { createHomeQueryService, HomeQueryError } from '../index.js';
+import { createInventorySource } from '../sources/inventory.js';
 import { tableOf, tableToCsv } from '../exports.js';
 import { seriesMonths } from '../../capabilities/inventory-analytics.js';
 
@@ -17,11 +18,10 @@ const base = { v: 1, module: 'runly.inventory', entity: 'item' };
 test('plan: closed contract rejects SQL, unknown fields, unknown dimensions and group without dimension', () => {
   assert.ok(parsePlan({ ...base, op: 'count' }).plan);
   assert.ok(parsePlan({ ...base, op: 'count', sql: 'select 1' }).error);
-  assert.ok(parsePlan({ ...base, op: 'count', filters: { search: "' or 1=1" } }).error);
-  assert.ok(parsePlan({ ...base, op: 'count', filters: { brandId: "x' or 1=1" } }).error);
-  assert.ok(parsePlan({ ...base, op: 'group', groupBy: 'serial_number' }).error);
+  assert.ok(parsePlan({ ...base, op: 'count', filters: { "brand_id'--": 'x' } }).error);
+  assert.ok(parsePlan({ ...base, op: 'group', groupBy: 'serial number; drop' }).error);
   assert.ok(parsePlan({ ...base, op: 'group' }).error);
-  assert.ok(parsePlan({ ...base, module: 'runly.hr', op: 'count' }).error);
+  assert.ok(parsePlan({ ...base, module: 'Runly HR;', op: 'count' }).error);
   assert.ok(parsePlan({ ...base, op: 'list', limit: 5000 }).error);
 });
 
@@ -75,14 +75,15 @@ function fakePrisma(log = []) {
     invModel: named([]),
   };
 }
-const registry = (tools = [{ name: 'inventory_group' }]) => ({ getModule: async () => ({ module: { tools } }) });
+const registry = (tools = [{ name: 'home.runly.inventory.item' }]) => ({ getModule: async () => ({ scope: { isAdmin: false, permissionSet: new Set() }, module: { tools } }) });
+const service = (prisma, reg, acc) => createHomeQueryService({ prisma, registry: reg, sources: [createInventorySource({ prisma, access: acc })] });
 const scoped = { all: false, roles: new Map([[BODEGA_AREA, 'reader']]), own: null };
 const access = (scope = scoped) => ({ scopeFor: async () => scope });
 const ctx = { companyId: CO, actorProfileId: 'me', actorAuthUserId: 'auth' };
 
 test('service: count applies company, default admin statuses and the area scope before counting', async () => {
   const log = [];
-  const svc = createHomeQueryService({ prisma: fakePrisma(log), registry: registry(), access: access() });
+  const svc = service(fakePrisma(log), registry(), access());
   const out = await svc.run({ ...base, op: 'count', terms: ['cisco'] }, ctx);
   assert.equal(out.status, 'ok');
   assert.equal(out.result.total, 42);
@@ -98,7 +99,7 @@ test('service: count applies company, default admin statuses and the area scope 
 
 test('service: an ambiguous word asks instead of running; hidden areas are not offered', async () => {
   const log = [];
-  const svc = createHomeQueryService({ prisma: fakePrisma(log), registry: registry(), access: access() });
+  const svc = service(fakePrisma(log), registry(), access());
   const out = await svc.run({ ...base, op: 'count', terms: ['bodega'] }, ctx);
   assert.equal(out.status, 'needs_input');
   assert.equal(log.length, 0);
@@ -108,20 +109,25 @@ test('service: an ambiguous word asks instead of running; hidden areas are not o
 });
 
 test('service: an id filter outside the scope reads like a missing one; no module tool means 403', async () => {
-  const svc = createHomeQueryService({ prisma: fakePrisma(), registry: registry(), access: access() });
+  const svc = service(fakePrisma(), registry(), access());
   await assert.rejects(svc.run({ ...base, op: 'count', filters: { areaId: HIDDEN_AREA } }, ctx), (e) => e instanceof HomeQueryError && e.status === 400);
   await assert.rejects(svc.run({ ...base, op: 'count', filters: { areaId: '01900000-0000-7000-8000-0000000000ff' } }, ctx), (e) => e.status === 400 && /ya no está disponible/.test(e.message));
-  const denied = createHomeQueryService({ prisma: fakePrisma(), registry: { getModule: async () => ({ error: 'x' }) }, access: access() });
+  await assert.rejects(svc.run({ ...base, op: 'group', groupBy: 'serialNumber' }, ctx), (e) => e.status === 400);
+  // Filter keys and values are checked against the source declaration: unknown keys or malformed ids never run.
+  await assert.rejects(svc.run({ ...base, op: 'count', filters: { search: "' or 1=1" } }, ctx), (e) => e.status === 400);
+  await assert.rejects(svc.run({ ...base, op: 'count', filters: { brandId: "x' or 1=1" } }, ctx), (e) => e.status === 400);
+  await assert.rejects(svc.run({ ...base, module: 'runly.hr', op: 'count' }, ctx), (e) => e.status === 400);
+  const denied = service(fakePrisma(), { getModule: async () => ({ error: 'x' }) }, access());
   await assert.rejects(denied.run({ ...base, op: 'count' }, ctx), (e) => e.status === 403);
-  const noTool = createHomeQueryService({ prisma: fakePrisma(), registry: registry([{ name: 'inventory_public_model' }]), access: access() });
+  const noTool = service(fakePrisma(), registry([{ name: 'inventory_public_model' }]), access());
   await assert.rejects(noTool.run({ ...base, op: 'count' }, ctx), (e) => e.status === 403);
 });
 
 test('service: group result labels empty keys and exports keep totals honest and formulas inert', async () => {
-  const svc = createHomeQueryService({ prisma: fakePrisma(), registry: registry(), access: access({ all: true }) });
+  const svc = service(fakePrisma(), registry(), access({ all: true }));
   const out = await svc.run({ ...base, op: 'group', groupBy: 'category' }, ctx);
-  assert.deepEqual(out.result.groups, [{ key: SWITCH, label: 'Switch', count: 40 }, { key: null, label: 'Sin tipo', count: 2 }]);
-  const table = tableOf({ result: { ...out.result, groups: [{ label: '=HYPERLINK("x")', count: 40 }], more: true, groupTotal: 2 } });
+  assert.deepEqual(out.result.groups, [{ key: SWITCH, label: 'Switch', count: 40, drill: { filters: { categoryId: SWITCH } } }, { key: null, label: 'Sin tipo', count: 2, drill: null }]);
+  const table = tableOf({ source: out.source, result: { ...out.result, groups: [{ label: '=HYPERLINK("x")', count: 40 }], more: true, groupTotal: 2 } });
   assert.deepEqual(table.rows[1].slice(0, 2), ['Otros (1 grupos)', 2]);
   assert.match(tableToCsv(table), /'=HYPERLINK/);
 });

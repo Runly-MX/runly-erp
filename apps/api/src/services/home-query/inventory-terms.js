@@ -54,7 +54,7 @@ export function matchTerms(terms, entries) {
   const filters = {};
   const ambiguities = [];
   const unmatched = [];
-  const option = (e) => ({ filterKey: e.filterKey, id: e.id, label: e.label, dimension: TERM_DIMENSIONS[e.filterKey] });
+  const option = (e) => ({ filterKey: e.filterKey, id: e.id, label: e.label, dimension: e.dimension ?? TERM_DIMENSIONS[e.filterKey] });
   let i = 0;
   while (i < words.length) {
     let hit = null;

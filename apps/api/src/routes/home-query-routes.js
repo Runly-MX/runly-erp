@@ -4,7 +4,7 @@
 import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import { getConfiguredTimeZone } from '@runly/core';
-import { createHomeQueryService, HomeQueryError } from '../services/home-query/index.js';
+import { createHomeQueryService, HomeQueryError, vocabularyOf } from '../services/home-query/index.js';
 import { buildReportPdf, tableOf, tableToCsv, tableToXlsx } from '../services/home-query/exports.js';
 import { createInventoryExportService } from '../services/inventory-export-service.js';
 import { ADMIN_STATUSES } from '../services/capabilities/inventory-analytics.js';
@@ -18,7 +18,7 @@ const ATTACHMENT_TIMEOUT_MS = 30_000;
 const MAX_IN_FLIGHT_PER_USER = 3;
 const STAMP = () => new Date().toLocaleDateString('sv-SE', { timeZone: getConfiguredTimeZone() });
 
-export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, supabaseAdmin = null, service = createHomeQueryService({ prisma, registry }) }) {
+export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, supabaseAdmin = null, sources, service = createHomeQueryService({ prisma, registry, ...(sources ? { sources } : {}) }) }) {
   const app = new Hono();
   const exporter = createInventoryExportService({ prisma, supabaseAdmin });
   const inFlight = new Map();
@@ -48,6 +48,12 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
     }
   }
 
+  // Sources the caller may query in the active company, with their words (no counts, no records).
+  app.get('/home/query/sources', requireActiveCompany, (c) => guarded(c, QUERY_TIMEOUT_MS, async () => {
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ sources: (await service.available(ctxOf(c))).map(vocabularyOf) });
+  }));
+
   app.post('/home/query', requireActiveCompany, (c) => guarded(c, QUERY_TIMEOUT_MS, async () => {
     const body = await c.req.json().catch(() => ({}));
     return c.json(await service.run(body?.plan, ctxOf(c)));
@@ -62,8 +68,17 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
 
     if (body?.target === 'records') {
       if (format === 'pdf') throw new HomeQueryError('Los registros se exportan en Excel o CSV.', 400);
-      const prepared = await service.prepare(body.plan, ctx);
+      const prepared = await service.prepare({ ...body.plan, op: 'list', groupBy: undefined, measure: undefined, page: undefined }, ctx);
       if (prepared.needsInput) throw new HomeQueryError('Aclara la consulta antes de exportar.', 400);
+      if (!prepared.scope) {
+        // Every other source: the matching records (up to 5000) with the columns its declaration lists.
+        const response = await service.run({ ...body.plan, op: 'list', groupBy: undefined, measure: undefined, page: undefined }, ctx, { exportAll: true });
+        const table = tableOf(response);
+        const name = `${response.source.entity}-registros-${STAMP()}`;
+        const headers = { 'X-Export-Count': String(response.result.rows.length) };
+        if (format === 'csv') return c.body(tableToCsv(table), 200, { ...headers, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"` });
+        return c.body(await tableToXlsx(table, response.source.label), 200, { ...headers, 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${name}.xlsx"` });
+      }
       const { filters, scope } = prepared;
       const { adminStatus, ...rest } = filters;
       const catalog = await exporter.columnCatalog(ctx.companyId);
@@ -78,11 +93,12 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
 
     const response = await service.run({ ...body?.plan, page: 1, limit: 50 }, ctx);
     if (response.status !== 'ok') throw new HomeQueryError('Aclara la consulta antes de exportar.', 400);
-    const name = `inventario-consulta-${STAMP()}`;
+    const label = response.source.label;
+    const name = `${label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-')}-consulta-${STAMP()}`;
     if (format === 'pdf') {
       const branding = await resolveCompanyBranding({ prisma, companyId: ctx.companyId });
-      const subtitle = String(body?.title ?? '').slice(0, 120) || 'Consulta de inventario';
-      const pdf = await buildReportPdf({ branding, response, meta: { title: 'Informe de inventario', subtitle, chips: response.chips.map((ch) => ch.label), sourceLabel: 'Inventario (Runly)', generatedAt: new Date(), timeZone: getConfiguredTimeZone() } });
+      const subtitle = String(body?.title ?? '').slice(0, 120) || `Consulta de ${label.toLowerCase()}`;
+      const pdf = await buildReportPdf({ branding, response, meta: { title: `Informe de ${label.toLowerCase()}`, subtitle, chips: response.chips.map((ch) => ch.label), sourceLabel: `${label} (Runly)`, generatedAt: new Date(), timeZone: getConfiguredTimeZone() } });
       return c.body(pdf, 200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="informe-${name}.pdf"` });
     }
     const table = tableOf(response);
@@ -112,9 +128,9 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
 
   async function comparison(c) {
     const body = await c.req.json().catch(() => ({}));
-    const ctx = ctxOf(c);
-    await service.authorize(ctx, 'runly.inventory');
-    const scope = await service.scopeOf(ctx);
+    const inventory = service.sourceOf('runly.inventory', 'item');
+    const ctx = await service.authorize(ctxOf(c), inventory);
+    const scope = await inventory.custom.scopeOf(ctx).catch((err) => { throw new HomeQueryError(err.message, err.status ?? 403); });
     return { body, result: await compareSerials(prisma, { companyId: ctx.companyId, scope, values: body?.values }) };
   }
 

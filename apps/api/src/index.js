@@ -114,9 +114,9 @@ import { createPfmRouter } from "./routes/pfm/index.js";
 import { createUsersRouter } from './routes/users-routes.js'
 import { createSearchRouter } from "./routes/search-routes.js";
 import { createHomeQueryRouter } from "./routes/home-query-routes.js";
+import { createHomeSources, sourceCapabilities } from "./services/home-query/sources/index.js";
 import { createMiraiCapabilityRegistry } from "./routes/chat/mirai-capability-registry.js";
 import { createScopedErpContextResolver } from "./routes/chat/mirai-scoped-context.js";
-import { createInventoryMiraiCapabilities } from "./routes/inventory/mirai-capabilities.js";
 import { createFleetRouter } from "./routes/fleet/index.js";
 import { createCatalogRouter } from "./routes/catalog/index.js";
 import { createPosRouter } from "./routes/pos/index.js";
@@ -2680,13 +2680,14 @@ mountWithAuth(app, createLedgerRouter({ prisma, requirePermission, requireAnyPer
 mountWithAuth(app, createPfmRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin, filesService, notificationService }));
 mountWithAuth(app, createUsersRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
 mountWithAuth(app, createSearchRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
-// Home 2.1: deterministic queries over the same capability registry MirAI uses (inventory only; no model, no internet).
+// Home 2.1: deterministic queries over declared sources, availability decided by the same capability registry MirAI uses (no model, no internet).
+const homeQuerySources = createHomeSources({ prisma });
 mountWithAuth(app, createHomeQueryRouter({
-  prisma, requireActiveCompany, supabaseAdmin,
+  prisma, requireActiveCompany, supabaseAdmin, sources: homeQuerySources,
   registry: createMiraiCapabilityRegistry({
     prisma,
     resolveScopedErpContext: createScopedErpContextResolver({ prisma, resolveUserContext: getUserContextByAuthId }),
-    capabilities: [createInventoryMiraiCapabilities({ prisma, publicLookup: null })],
+    capabilities: sourceCapabilities(homeQuerySources),
   }),
 }));
 mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, enrichFilesWithSignedUrls: filesService.enrichFilesWithSignedUrls.bind(filesService) }));

@@ -84,9 +84,17 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
   const { data: miraiStatus } = useMiraiStatus();
   const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
   // Deterministic intents, "/" commands, "@" mentions and drafts (no AI), plus the search plan.
+  // Home 2.1: what the person may query in this company (declarations only, no counts), read once the composer is in use.
+  const { data: homeSources } = useQuery({
+    queryKey: ["home-query-sources", activeCompanyId],
+    queryFn: ({ signal }) => runly.home.sources(token, signal),
+    enabled: Boolean(analytics && active && token && activeCompanyId && isOnline),
+    staleTime: 5 * 60_000,
+    select: (d) => d?.sources ?? [],
+  });
   const universal = useMemo(
-    () => (active ? buildUniversal({ mode, text, modules: availableModules, miraiAvailable, scopeKey, analytics: analytics ? { current: analytics.current } : null }) : null),
-    [active, mode, text, availableModules, miraiAvailable, scopeKey, Boolean(analytics), analytics?.current],
+    () => (active ? buildUniversal({ mode, text, modules: availableModules, miraiAvailable, scopeKey, analytics: analytics ? { current: analytics.current, sources: homeSources ?? null } : null }) : null),
+    [active, mode, text, availableModules, miraiAvailable, scopeKey, Boolean(analytics), analytics?.current, homeSources],
   );
   const plan = universal?.search ?? { text, moduleKey: null, sources: null, skip: true };
   const scope = plan.moduleKey && !scopeModule
