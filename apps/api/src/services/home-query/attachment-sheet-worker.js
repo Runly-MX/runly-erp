@@ -1,15 +1,15 @@
 // Reads a spreadsheet (XLSX or CSV) in an isolated worker with its own memory
 // cap: every sheet with its header row and the rows as display strings. Cells
-// keep the text the file shows (no formula is evaluated, no macro runs: ExcelJS
-// only reads the cached values). XLSX packages are checked for zip bombs and
+// keep the text the file shows, number formats included (no formula is evaluated,
+// no macro runs: ExcelJS only reads the cached values). XLSX packages are checked for zip bombs and
 // macro projects before ExcelJS sees them.
 import { parentPort, workerData } from 'node:worker_threads';
 import JSZip from 'jszip';
 import ExcelJS from 'exceljs';
 import { parse } from 'csv-parse/sync';
+import { displayNumber, shapeSheet } from './sheet-shape.js';
 
 const { buffer, kind, limits } = workerData;
-const clip = (v) => String(v ?? '').slice(0, limits.cellChars);
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 
@@ -31,29 +31,6 @@ async function checkZip(buf) {
   if (!zip.file('xl/workbook.xml')) throw new Rejected('El archivo no es un libro de Excel válido.');
 }
 
-// Rows -> { headers, headerRow, rows: [{ n, c: [] }], rowCount, truncated }: the header is the row
-// with the most filled cells among the first 20; rows without any value are skipped (their numbers are kept).
-function shape(name, raw, budget) {
-  // A title line above the table has fewer filled cells than the header row: the fullest early row wins (ties: the first).
-  const filled = (r) => r.cells.filter((v) => String(v ?? '').trim()).length;
-  let headerAt = -1;
-  raw.slice(0, 20).forEach((r, i) => { if (filled(r) > (headerAt < 0 ? 0 : filled(raw[headerAt]))) headerAt = i; });
-  if (headerAt < 0) return { name, headers: [], headerRow: null, rows: [], rowCount: 0, truncated: false };
-  const width = Math.min(limits.columns, Math.max(...raw.slice(headerAt, headerAt + 200).map((r) => r.cells.length)));
-  const headers = Array.from({ length: width }, (_, i) => clip(raw[headerAt].cells[i]).trim() || `Columna ${i + 1}`);
-  const rows = [];
-  let rowCount = 0;
-  let truncated = raw.some((r) => r.cells.length > limits.columns);
-  for (const r of raw.slice(headerAt + 1)) {
-    if (!r.cells.some((v) => String(v ?? '').trim())) continue;
-    rowCount += 1;
-    if (rows.length >= limits.rows || budget.cells <= 0) { truncated = true; continue; }
-    rows.push({ n: r.n, c: Array.from({ length: width }, (_, i) => clip(r.cells[i])) });
-    budget.cells -= width;
-  }
-  return { name, headers, headerRow: raw[headerAt].n, rows, rowCount, truncated };
-}
-
 async function readXlsx() {
   await checkZip(buffer);
   const workbook = new ExcelJS.Workbook();
@@ -65,13 +42,22 @@ async function readXlsx() {
     sheet.eachRow({ includeEmpty: false }, (row, n) => {
       if (raw.length > limits.rows + 25) return;
       const cells = [];
+      const lossy = new Set();
       row.eachCell({ includeEmpty: true }, (cell, col) => {
         if (col > limits.columns + 1) return;
-        cells[col - 1] = cell.value instanceof Date ? iso(cell.value) : cell.text;
+        // A merged range shows its value once (its first cell); the rest read as empty.
+        if (cell.type === ExcelJS.ValueType.Merge) { cells[col - 1] = ''; return; }
+        const value = cell.type === ExcelJS.ValueType.Formula ? cell.result : cell.value;
+        if (value instanceof Date) cells[col - 1] = iso(value);
+        else if (typeof value === 'number') {
+          const shown = displayNumber(value, cell.numFmt);
+          cells[col - 1] = shown.text;
+          if (shown.lossy) lossy.add(col - 1);
+        } else cells[col - 1] = cell.text;
       });
-      raw.push({ n, cells: Array.from(cells, (v) => v ?? '') });
+      raw.push({ n, cells: Array.from(cells, (v) => v ?? ''), lossy });
     });
-    sheets.push(shape(sheet.name, raw, budget));
+    sheets.push(shapeSheet(sheet.name, raw, budget, limits));
   }
   return { sheets, moreSheets: workbook.worksheets.length > limits.sheets };
 }
@@ -82,7 +68,7 @@ function readCsv() {
   if (text.includes('\0')) throw new Rejected('El archivo no es un texto válido.');
   const records = parse(text, { delimiter: [',', ';', '\t'], bom: true, relax_column_count: true, relax_quotes: true, skip_empty_lines: true, info: true, to: limits.rows + 25 });
   const raw = records.map(({ record, info }) => ({ n: info.lines, cells: record }));
-  return { sheets: [shape('CSV', raw, { cells: limits.cells })], moreSheets: false };
+  return { sheets: [shapeSheet('CSV', raw, { cells: limits.cells }, limits)], moreSheets: false };
 }
 
 try {

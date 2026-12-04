@@ -11,9 +11,10 @@ import { ArrowLeft, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Play
 import { Button, EmptyState, ErrorState, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { runly } from "../../lib/runly";
-import { ATTACH_LIMITS, columnStats, columnValues, detectSerialColumn, formatBytes, kindOf } from "../../lib/universal/query/attachments";
+import { ATTACH_LIMITS, columnStats, columnValues, detectSerialColumn, formatBytes, kindOf, withHeader } from "../../lib/universal/query/attachments";
 import { fadeRise } from "../../lib/motion";
 import { HomeSerialCompare } from "./HomeSerialCompare";
+import { HomeRecognizedText } from "./HomeRecognizedText";
 
 // Rows read per sheet by the server (ATTACHMENT_LIMITS.rows).
 const ATTACH_LIMITS_ROWS = 5000;
@@ -21,20 +22,31 @@ const fmt = (v) => new Intl.NumberFormat("es-MX").format(v ?? 0);
 const ICONS = { sheet: FileSpreadsheet, document: FileText, image: ImageIcon };
 const STATUS = { pending: "Sin procesar", processing: "Procesando...", done: "Listo", error: "Error", cancelled: "Cancelado" };
 
+const NO_HEADER = "none";
+
 function SheetDetail({ data }) {
   const [sheetIdx, setSheetIdx] = useState(() => Math.max(0, data.sheets.findIndex((s) => s.rows.length)));
-  const sheet = data.sheets[sheetIdx] ?? data.sheets[0];
+  const raw = data.sheets[sheetIdx] ?? data.sheets[0];
+  const [headerRow, setHeaderRow] = useState(raw.headerRow);
+  useEffect(() => setHeaderRow(raw.headerRow), [raw]);
+  const sheet = useMemo(() => withHeader(raw, headerRow), [raw, headerRow]);
   const [col, setCol] = useState(() => detectSerialColumn(sheet.headers, sheet.rows));
   useEffect(() => setCol(detectSerialColumn(sheet.headers, sheet.rows)), [sheet]);
   const stats = useMemo(() => (col >= 0 ? columnStats(sheet.rows, col) : null), [sheet, col]);
   const values = useMemo(() => (col >= 0 ? columnValues(sheet.rows, col) : []), [sheet, col]);
+  const lossy = col >= 0 ? raw.lossy?.[col] ?? 0 : 0;
   if (!sheet.headers.length) return <EmptyState title="La hoja está vacía" description="Elige otra hoja o revisa el archivo." />;
+  const headerOptions = [
+    { value: NO_HEADER, label: "Sin encabezados" },
+    ...raw.rows.slice(0, 20).map((r) => ({ value: String(r.n), label: `Fila ${r.n}: ${r.c.filter(Boolean).slice(0, 3).join(" · ").slice(0, 60)}` })),
+  ];
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {data.sheets.length > 1 && (
-          <SelectField label="Hoja" value={String(sheetIdx)} onValueChange={(v) => setSheetIdx(Number(v))} options={data.sheets.map((s, i) => ({ value: String(i), label: `${s.name} (${fmt(s.rowCount)} filas)` }))} />
+          <SelectField label="Hoja" value={String(sheetIdx)} onValueChange={(v) => setSheetIdx(Number(v))} options={data.sheets.map((s, i) => ({ value: String(i), label: `${s.name} (${fmt(s.rows.length)} filas)` }))} />
         )}
+        <SelectField label="Fila de encabezados" value={headerRow == null ? NO_HEADER : String(headerRow)} onValueChange={(v) => setHeaderRow(v === NO_HEADER ? null : Number(v))} options={headerOptions} />
         <SelectField
           label="Columna con números de serie"
           value={col >= 0 ? String(col) : undefined}
@@ -43,7 +55,17 @@ function SheetDetail({ data }) {
           options={sheet.headers.map((h, i) => ({ value: String(i), label: h }))}
         />
       </div>
-      {(sheet.truncated || data.moreSheets) && (
+      {raw.headerConfidence === "low" && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          No está claro qué fila tiene los encabezados. Revisa la vista previa y elige la fila correcta antes de comparar.
+        </p>
+      )}
+      {lossy > 0 && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          {fmt(lossy)} {lossy === 1 ? "valor de esta columna perdió" : "valores de esta columna perdieron"} dígitos en el archivo original (Excel guarda como máximo 15 dígitos o los mostró en notación científica). Runly no puede recuperarlos: guarda la columna como texto en Excel y vuelve a adjuntarlo.
+        </p>
+      )}
+      {(raw.truncated || data.moreSheets) && (
         <p className="text-xs text-amber-700 dark:text-amber-400">
           Solo se leyeron las primeras {fmt(ATTACH_LIMITS_ROWS)} filas, 50 columnas y 10 hojas del archivo.
         </p>
@@ -96,12 +118,14 @@ function NeedsRecognition({ entry, data, url }) {
   const navigate = useNavigate();
   const { session } = useAuth();
   const [saving, setSaving] = useState(false);
+  const [savedId, setSavedId] = useState(null);
   async function save() {
     setSaving(true);
     try {
       const form = new FormData();
       form.append("file", entry.file);
-      await runly.files.upload(form, session?.access_token);
+      const res = await runly.files.upload(form, session?.access_token);
+      setSavedId(res?.data?.id ?? res?.id ?? null);
       toast.success("Guardado en Archivos.", { action: { label: "Abrir Archivos", onClick: () => navigate("/app/m/runly.files") } });
     } catch (err) {
       toast.error(err?.message ?? "No se pudo guardar en Archivos.");
@@ -112,15 +136,17 @@ function NeedsRecognition({ entry, data, url }) {
   return (
     <div className="space-y-4">
       {url && <img src={url} alt={`Vista previa de ${entry.file.name}`} className="max-h-80 rounded-xl object-contain" />}
+      {savedId ? <HomeRecognizedText fileId={savedId} /> : (<>
       <p className="text-sm">
         {data.scanned ? "Este PDF no tiene texto: parece un escaneo." : "Las imágenes no se leen automáticamente."}{" "}
         {data.contentIntelligence
-          ? "Para reconocer su texto, guárdalo en Archivos; el reconocimiento de texto de Runly lo procesará ahí."
+          ? "Para reconocer su texto, guárdalo en Archivos; el reconocimiento de texto de Runly lo procesará ahí y podrás buscar en Inventario los números de serie reconocidos."
           : "El reconocimiento de texto no está disponible en este momento; puedes guardarlo en Archivos para procesarlo después."}
       </p>
       <Button type="button" variant="outline" className="gap-2" disabled={saving} onClick={save}>
-        {saving ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Save size={15} aria-hidden />} Guardar en Archivos
+        {saving ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Save size={15} aria-hidden />} Guardar en Archivos y reconocer
       </Button>
+      </>)}
     </div>
   );
 }

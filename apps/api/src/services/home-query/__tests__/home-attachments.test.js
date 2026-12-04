@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { compareSerials, comparisonTable, extractIdentifiers, inspectAttachment, sniff } from '../attachments.js';
+import { displayNumber, suggestHeader } from '../sheet-shape.js';
 
 async function workbook(fill) {
   const wb = new ExcelJS.Workbook();
@@ -34,7 +35,8 @@ test('XLSX: every sheet, header row detected, text kept as shown, formulas not e
   assert.equal(out.sheets.length, 2);
   const [sheet] = out.sheets;
   assert.equal(sheet.headerRow, 3);
-  assert.deepEqual(sheet.headers, ['Nombre', 'No. de serie']);
+  assert.equal(sheet.headerConfidence, 'high');
+  assert.deepEqual(sheet.rows.find((r) => r.n === 3).c, ['Nombre', 'No. de serie']);
   const rows = sheet.rows.map((r) => [r.n, ...r.c]);
   assert.deepEqual(rows.find((r) => r[0] === 4), [4, 'Switch', '00123']);
   assert.deepEqual(rows.find((r) => r[0] === 6), [6, 'Router', 'SN-9']);
@@ -54,8 +56,36 @@ test('XLSX with macros or a zip bomb is refused before ExcelJS opens it', async 
 test('CSV with semicolons and Latin-1 keeps leading zeros and row numbers', async () => {
   const out = await inspectAttachment({ buffer: Buffer.from('Ubicación;Serie\nBodega;00123\n\nOficina;=1+1\n', 'latin1'), name: 'x.csv' });
   const [sheet] = out.sheets;
-  assert.deepEqual(sheet.headers, ['Ubicación', 'Serie']);
-  assert.deepEqual(sheet.rows.map((r) => [r.n, r.c[1]]), [[2, '00123'], [4, '=1+1']]);
+  assert.equal(sheet.headerRow, 1);
+  assert.deepEqual(sheet.rows.map((r) => [r.n, r.c[1]]), [[1, 'Serie'], [2, '00123'], [4, '=1+1']]);
+});
+
+test('numbers keep the zeros their format shows; lost precision is flagged, never invented', async () => {
+  assert.deepEqual(displayNumber(123, 'General'), { text: '123', lossy: false });
+  assert.deepEqual(displayNumber(123, '00000'), { text: '00123', lossy: false });
+  assert.deepEqual(displayNumber(42, '"SN-"000000'), { text: 'SN-000042', lossy: false });
+  assert.deepEqual(displayNumber(123456, '000'), { text: '123456', lossy: false });
+  assert.equal(displayNumber(1234567890123456789, '0').text, '1234567890123456768');
+  assert.equal(displayNumber(1234567890123456789, '0').lossy, true);
+  const buffer = await workbook((wb) => {
+    const s = wb.addWorksheet('S');
+    s.addRow(['Serie', 'Texto']);
+    const r = s.addRow([123, '00123']);
+    r.getCell(1).numFmt = '00000';
+    s.addRow([98765432109876543, '1.23457E+11']);
+    s.addRow([77, 'x']);
+  });
+  const [sheet] = (await inspectAttachment({ buffer, name: 's.xlsx' })).sheets;
+  assert.deepEqual(sheet.rows.map((r) => r.c), [['Serie', 'Texto'], ['00123', '00123'], ['98765432109876544', '1.23457E+11'], ['77', 'x']]);
+  assert.deepEqual(sheet.lossy, { 0: 1, 1: 1 });
+});
+
+test('header suggestion: title above, table without headers, two-line header', () => {
+  const rows = (...list) => list.map((cells, i) => ({ n: i + 1, cells }));
+  assert.deepEqual(suggestHeader(rows(['Inventario 2026'], ['Nombre', 'Serie', 'Marca'], ['Switch', 'FOC1234', 'Cisco'])), { headerRow: 2, confidence: 'high' });
+  assert.deepEqual(suggestHeader(rows(['FOC1234', '00123'], ['FOC9999', '00456'])), { headerRow: null, confidence: 'low' });
+  assert.deepEqual(suggestHeader(rows(['Equipo', 'Datos', 'Datos'], ['Nombre', 'Serie', 'Marca'], ['Switch', 'FOC1234', 'Cisco'])).headerRow, 2);
+  assert.equal(suggestHeader(rows(['Nombre', 'Marca'], ['Switch', 'Cisco'])).confidence, 'low');
 });
 
 test('document text yields identifier candidates', () => {

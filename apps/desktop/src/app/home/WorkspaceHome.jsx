@@ -154,18 +154,26 @@ export function WorkspaceHome() {
   const [direction, setDirection] = useState(1);
   // MirAI in the Home (H4): { id, text } of the conversation on screen. Sending creates
   // one of the person's MirAI threads (no model call); the text is sent by the thread itself.
-  const [mirai, setMirai] = useState(null);
+  const [miraiOwned, setMirai] = useState(null);
   // A conversation belongs to one company: switching company closes it so nothing of the previous one stays on screen.
   const { activeCompanyId } = useActiveCompany();
+  const mirai = miraiOwned?.companyId === activeCompanyId ? miraiOwned : null;
   // Home 2.1 workspace: { kind: 'query', plan, text, steps, action, format, needsDimension }. Structured
   // state only (no conversation); it belongs to one company like the MirAI conversation.
-  const [work, setWork] = useState(null);
+  const [ownedWork, setOwnedWork] = useState(null);
+  // Work is stamped with its company and only shown while that company is active, so a switch hides it in the
+  // same render (no frame with the previous company's results, files or plan); the effect below then drops it.
+  const work = ownedWork && ownedWork.companyId === activeCompanyId ? ownedWork.value : null;
+  const setWork = (next) => setOwnedWork((prev) => {
+    const value = typeof next === "function" ? next(prev?.companyId === activeCompanyId ? prev.value : null) : next;
+    return value ? { companyId: activeCompanyId, value } : null;
+  });
   const miraiCompany = useRef(activeCompanyId);
   useEffect(() => {
     if (miraiCompany.current !== activeCompanyId) {
       miraiCompany.current = activeCompanyId;
       setMirai(null);
-      setWork(null);
+      setOwnedWork(null);
     }
   }, [activeCompanyId]);
   const { data: miraiStatus } = useMiraiStatus();
@@ -206,7 +214,7 @@ export function WorkspaceHome() {
   async function startMirai(text) {
     try {
       const thread = await miraiThreads.create.mutateAsync();
-      if (thread?.id) setMirai({ id: thread.id, text });
+      if (thread?.id) setMirai({ id: thread.id, text, companyId: activeCompanyId });
     } catch {
       toast.error("No se pudo abrir la conversación con MirAI.");
     }
