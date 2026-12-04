@@ -21,7 +21,7 @@ export class AttachmentReaderError extends Error {
   }
 }
 
-function readDocument(buffer, kind = 'pdf') {
+export function readDocument(buffer, kind = 'pdf') {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL(kind === 'pdf' ? './attachment-pdf-worker.js' : './attachment-office-worker.js', import.meta.url), {
       workerData: kind === 'pdf' ? buffer : { buffer, kind },

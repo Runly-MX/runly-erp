@@ -10,9 +10,11 @@ import { createInventoryExportService } from '../services/inventory-export-servi
 import { ADMIN_STATUSES } from '../services/capabilities/inventory-analytics.js';
 import { InventoryServiceError } from '../services/inventory-guards.js';
 import { resolveCompanyBranding } from '../services/pdf-branding-service.js';
+import { ATTACHMENT_LIMITS, compareSerials, comparisonTable, inspectAttachment, RESULT_LABELS } from '../services/home-query/attachments.js';
 
 const QUERY_TIMEOUT_MS = 10_000;
 const EXPORT_TIMEOUT_MS = 60_000;
+const ATTACHMENT_TIMEOUT_MS = 30_000;
 const MAX_IN_FLIGHT_PER_USER = 3;
 const STAMP = () => new Date().toLocaleDateString('sv-SE', { timeZone: getConfiguredTimeZone() });
 
@@ -86,6 +88,48 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
     const table = tableOf(response);
     if (format === 'csv') return c.body(tableToCsv(table), 200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"` });
     return c.body(await tableToXlsx(table), 200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${name}.xlsx"` });
+  }));
+
+  // Content Intelligence is the only OCR: the Home just says whether its worker is connected.
+  async function contentWorkerOnline() {
+    try {
+      const [row] = await prisma.$queryRaw`SELECT 1 AS ok FROM runly_content.worker WHERE heartbeat_at > now() - interval '90 seconds' LIMIT 1`;
+      return Boolean(row);
+    } catch { return false; }
+  }
+
+  // multipart: file. Read and discarded: nothing is stored, nothing goes to an AI provider.
+  app.post('/home/attachments/inspect', requireActiveCompany, (c) => guarded(c, ATTACHMENT_TIMEOUT_MS, async () => {
+    if (Number(c.req.header('content-length') ?? 0) > ATTACHMENT_LIMITS.fileBytes + 64 * 1024) throw new HomeQueryError('El archivo supera el límite de 10 MB.', 413);
+    const body = await c.req.parseBody().catch(() => ({}));
+    const file = body?.file;
+    if (!file || typeof file.arrayBuffer !== 'function') throw new HomeQueryError('Adjunta un archivo.', 400);
+    const name = String(file.name ?? 'archivo').slice(0, 200);
+    const out = await inspectAttachment({ buffer: Buffer.from(await file.arrayBuffer()), name });
+    if (out.kind === 'image' || out.scanned) out.contentIntelligence = await contentWorkerOnline();
+    return c.json({ name, ...out });
+  }));
+
+  async function comparison(c) {
+    const body = await c.req.json().catch(() => ({}));
+    const ctx = ctxOf(c);
+    await service.authorize(ctx, 'runly.inventory');
+    const scope = await service.scopeOf(ctx);
+    return { body, result: await compareSerials(prisma, { companyId: ctx.companyId, scope, values: body?.values }) };
+  }
+
+  // body: { values: [{ row, value }] } -> categories per row; only permitted items are ever looked at.
+  app.post('/home/inventory/serials/compare', requireActiveCompany, (c) => guarded(c, QUERY_TIMEOUT_MS, async () => c.json((await comparison(c)).result)));
+
+  // body: { values, format: 'xlsx'|'csv', only?: category } -> the comparison recomputed now, as a file.
+  app.post('/home/inventory/serials/export', requireActiveCompany, (c) => guarded(c, EXPORT_TIMEOUT_MS, async () => {
+    const { body, result } = await comparison(c);
+    const format = body?.format === 'csv' ? 'csv' : 'xlsx';
+    const only = Object.hasOwn(RESULT_LABELS, body?.only) ? body.only : null;
+    const table = comparisonTable(result, only);
+    const name = `comparacion-series-${STAMP()}`;
+    if (format === 'csv') return c.body(tableToCsv(table), 200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"` });
+    return c.body(await tableToXlsx(table, 'Comparación'), 200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${name}.xlsx"` });
   }));
 
   return app;

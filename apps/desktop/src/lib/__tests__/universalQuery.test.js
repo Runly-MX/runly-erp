@@ -113,3 +113,16 @@ test("results: drill-down, chip removal and clipboard", () => {
   assert.deepEqual(withoutChip(plan, { key: "status" }).filters, {});
   assert.equal(resultToTsv({ kind: "groups", dimensionLabel: "Marca", groups: [{ label: "Cisco\tX", count: 2 }] }), "Marca\tActivos\nCisco X\t2");
 });
+
+import { admitFiles, columnStats, detectSerialColumn } from "../universal/query/attachments.js";
+
+test("attachments: limits per file, count and total; serial column detection and stats", () => {
+  const f = (name, size) => ({ name, size });
+  const { accepted, rejected } = admitFiles([f("a.xlsx", 9e6)], [f("b.exe", 10), f("c.pdf", 11e6), f("d.csv", 0), f("e.pdf", 9e6), f("g.png", 5e6), f("h.txt", 1)]);
+  assert.deepEqual(accepted.map((x) => x.name), ["e.pdf", "h.txt"]);
+  assert.deepEqual(rejected.map((x) => x.reason), ["Formato no admitido.", "Supera 10 MB.", "El archivo está vacío.", "Entre todos superan 20 MB."]);
+  const rows = [{ n: 2, c: ["Switch", "A-1", "FOC123"] }, { n: 3, c: ["Router", "A-2", " foc123 "] }, { n: 4, c: ["Laptop", "A-3", ""] }];
+  assert.equal(detectSerialColumn(["Nombre", "No. de activo", "No. de serie"], rows), 2);
+  assert.equal(detectSerialColumn(["Nombre", "Etiqueta", "Dato"], [{ n: 2, c: ["x", "", "SN001"] }, { n: 3, c: ["y", "", "SN002"] }]), 2);
+  assert.deepEqual(columnStats(rows, 2), { rows: 3, empty: 1, repeated: 1, unique: 1 });
+});

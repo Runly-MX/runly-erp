@@ -22,6 +22,8 @@ import { HomePulse } from "./HomePulse";
 const HomeMiraiConversation = lazy(() => import("./HomeMiraiConversation").then((m) => ({ default: m.HomeMiraiConversation })));
 // Query results (Home 2.1) load only when the first query runs: no recharts or tables on the Inicio.
 const HomeQueryWorkspace = lazy(() => import("./HomeQueryWorkspace"));
+// Attached files (Home 2.1 Q3): readers, tables and the serial comparison load only when a file is attached.
+const HomeAttachmentWorkspace = lazy(() => import("./HomeAttachmentWorkspace"));
 
 const ROW_LIMIT = 6;
 let entranceDone = false;
@@ -94,7 +96,7 @@ export function HomePrefsMenu({ appCount, onShowApps, onClassic }) {
   );
 }
 
-export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, work, onQuery, onWorkChange, onWorkClose, miraiAvailable }) {
+export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, work, onQuery, onWorkChange, onWorkClose, miraiAvailable, onAttach }) {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
   const { favorites } = useAppViewPrefs();
@@ -129,11 +131,13 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       <section className={cn("mx-auto w-full max-w-5xl px-3 pt-4 md:px-6 md:pt-6", isMobile ? "pb-44" : "pb-10")}>
         {!isMobile && (
           <div className="mx-auto w-full max-w-2xl">
-            <HomeComposer variant="hero" onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} queryPlan={work.kind === "query" ? work.plan : null} />
+            <HomeComposer variant="hero" onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} queryPlan={work.kind === "query" ? work.plan : null} />
           </div>
         )}
         <Suspense fallback={<div className="fluid-glass mt-4 h-64 w-full rounded-[1.75rem]" aria-busy="true" />}>
-          <HomeQueryWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} onMirai={miraiAvailable ? onMiraiSend : null} />
+          {work.kind === "files"
+            ? <HomeAttachmentWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} />
+            : <HomeQueryWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} onMirai={miraiAvailable ? onMiraiSend : null} />}
         </Suspense>
       </section>
     );
@@ -172,7 +176,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {!isMobile && (
         // layout="position": when the greeting steps aside, the composer glides up instead of jumping.
         <motion.div variants={fadeRise} layout="position" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", !searchMode && "mt-10")}>
-          <HomeComposer variant="hero" onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} />
+          <HomeComposer variant="hero" onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} />
         </motion.div>
       )}
 

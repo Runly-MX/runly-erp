@@ -16,6 +16,7 @@ import { useMiraiThreads } from "../../modules/runly.chat/hooks/useMiraiThreads"
 import { toast } from "sonner";
 import { filterModulesByQuery } from "../../lib/recentModules";
 import { resolveHomeView } from "../../lib/homeViews";
+import { admitFiles } from "../../lib/universal/query/attachments";
 import { viewSlide } from "../../lib/motion";
 import { useShellLayoutStore } from "../../stores/shellLayout";
 import { HomeComposer } from "./HomeComposer";
@@ -98,7 +99,7 @@ function AppsView({ modules, loading, launcher }) {
 // and melts into a soft edge (.fluid-edge), with two floating capsules on top
 // (composer, view switcher). Only the capsules take touches. Being sticky and last
 // in the flow, it also leaves the end-of-scroll room the content needs.
-function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan }) {
+function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan, onAttach }) {
   const ref = useRef(null);
   const { setBottomReserve, setFloatingSuspended, setMiraiInScreen } = useShellLayoutStore.getState();
   const { data: mirai } = useMiraiStatus();
@@ -134,7 +135,7 @@ function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing,
       <div aria-hidden className="fluid-edge" />
       {/* During a MirAI conversation the thread has its own composer; the dock keeps only the views. */}
       {view === "inicio" && !conversing && (
-        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
+        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
       )}
       <HomeViewTabs view={view} onChange={onChangeView} bar className="pointer-events-auto mb-1.5" />
     </div>
@@ -177,6 +178,30 @@ export function WorkspaceHome() {
       ? { ...prev, plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, steps: [...(prev.steps ?? []), text].slice(-6) }
       : { kind: "query", plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, text, steps: [text] }));
   }
+  // Attached files (Home 2.1 Q3) open the files workspace; limits are checked before anything is read.
+  function attachFiles(list) {
+    const incoming = Array.from(list ?? []);
+    if (!incoming.length) return;
+    const current = work?.kind === "files" ? work.files : [];
+    const { accepted, rejected } = admitFiles(current.map((f) => f.file), incoming);
+    rejected.forEach((r) => toast.error(`«${r.name}»: ${r.reason}`));
+    if (!accepted.length) return;
+    setMirai(null);
+    setSearchMode(false);
+    if (view !== "inicio") changeView("inicio");
+    const added = accepted.map((file) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, file }));
+    setWork({ kind: "files", files: [...current, ...added] });
+  }
+  // Dropping files anywhere on the Home attaches them; other drags (text, links) are left alone.
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  const isFileDrag = (e) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+  const dropProps = {
+    onDragEnter: (e) => { if (!isFileDrag(e)) return; e.preventDefault(); dragDepth.current += 1; setDragging(true); },
+    onDragOver: (e) => { if (isFileDrag(e)) e.preventDefault(); },
+    onDragLeave: (e) => { if (!isFileDrag(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); },
+    onDrop: (e) => { if (!isFileDrag(e)) return; e.preventDefault(); dragDepth.current = 0; setDragging(false); attachFiles(e.dataTransfer.files); },
+  };
   const miraiThreads = useMiraiThreads({ enabled: false });
   async function startMirai(text) {
     try {
@@ -213,7 +238,12 @@ export function WorkspaceHome() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="fluid-home flex min-h-full flex-col" data-home-view={view} data-fluid={FLUID_TIER}>
+      <div ref={rootRef} className="fluid-home relative flex min-h-full flex-col" data-home-view={view} data-fluid={FLUID_TIER} {...dropProps}>
+        {dragging && (
+          <div aria-hidden className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-[2rem] border-2 border-dashed border-(--brand-primary)/60 bg-(--brand-primary)/8 backdrop-blur-sm">
+            <p className="fluid-glass rounded-full px-5 py-3 text-sm font-medium">Suelta para adjuntar (Excel, CSV, PDF, Word, texto o imagen)</p>
+          </div>
+        )}
         {!isMobile && (
           // A floating control: it stays at the top while the content scrolls under its glass.
           <div className="pointer-events-none sticky top-0 z-30 flex justify-center px-4 pt-4">
@@ -247,6 +277,7 @@ export function WorkspaceHome() {
                   onWorkChange={setWork}
                   onWorkClose={() => setWork(null)}
                   miraiAvailable={miraiAvailable}
+                  onAttach={attachFiles}
                 />
               )}
               {view === "space" && <SpaceView modulesByKey={modulesByKey} />}
@@ -254,7 +285,7 @@ export function WorkspaceHome() {
             </motion.div>
           </AnimatePresence>
         </div>
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} queryPlan={work?.kind === "query" ? work.plan : null} />}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} queryPlan={work?.kind === "query" ? work.plan : null} />}
       </div>
     </MotionConfig>
   );
