@@ -4,6 +4,7 @@ import { classifyQuery, draftActions, resolveIntents, PEOPLE_SOURCES } from "./i
 import { mentionSuggestions, parseModuleMention, resolveSlash } from "./commands.js";
 import { tokenize } from "./textMatch.js";
 import { moduleContributions } from "./moduleContributions.js";
+import { QUERY_MODULE, continueQuery, querySuggestions } from "./query/grammar.js";
 
 function moduleOf(modules, key) {
   return modules.find((m) => m.key === key) ?? null;
@@ -78,10 +79,44 @@ const MIRAI_ITEM = {
   blocked: false,
 };
 
+function queryIcon(q) {
+  if (q.action === "report") return "FileText";
+  if (q.action === "export") return "FileSpreadsheet";
+  if (q.plan.op === "duplicates") return "CopyCheck";
+  if (q.plan.op === "count") return "Hash";
+  if (q.plan.op === "list") return "List";
+  return q.plan.present === "pie" ? "ChartPie" : q.plan.present === "line" ? "ChartLine" : "ChartColumn";
+}
+
+// Analytic rows (Home 2.1): a change of the query on screen, then new queries. kind "query"
+// carries { plan, action, format, needsDimension, continuation }; the Home runs it, no AI.
+function queryItems(value, { modules, current }) {
+  const module = moduleOf(modules, QUERY_MODULE);
+  if (!module || !value) return [];
+  const sections = [];
+  const next = continueQuery(value, current);
+  if (next) {
+    sections.push({ id: "query-continue", title: "Consulta actual", items: [{
+      key: "query:continue", kind: "query", title: next.needsDimension ? "Elegir por qué agrupar" : `Aplicar: ${next.title}`,
+      subtitle: "Cambia la consulta en pantalla", keywords: [], icon: queryIcon(next), color: module.color,
+      query: { ...next, continuation: true }, text: value, target: null, blocked: false,
+    }] });
+  }
+  const fresh = querySuggestions(value);
+  if (fresh.length) {
+    sections.push({ id: "query", title: next ? "Nueva consulta" : "Consultar", items: fresh.map((q, i) => ({
+      key: `query:${i}`, kind: "query", title: q.title, subtitle: `Consulta · ${module.name}${q.action === "report" ? " · Informe PDF" : q.action === "export" ? " · Exportar" : ""}`,
+      keywords: [], icon: queryIcon(q), color: module.color, query: q, text: value, target: null, blocked: false,
+    })) });
+  }
+  return sections;
+}
+
 // Returns { top, bottom, search } where `search` says what GET /search should run:
 // { text, moduleKey, sources, skip }. `skip` is true when the text is clearly a
 // command phrase ("mis mensajes"): no provider fan-out for it.
-export function buildUniversal({ mode, text, modules = [], miraiAvailable = false, scopeKey = null }) {
+// `analytics` (Home composer only): { current } adds query rows; current is the plan on screen or null.
+export function buildUniversal({ mode, text, modules = [], miraiAvailable = false, scopeKey = null, analytics = null }) {
   const moduleKeys = new Set(modules.map((m) => m.key));
   const extra = moduleContributions(modules);
   const value = String(text ?? "").trim();
@@ -116,6 +151,8 @@ export function buildUniversal({ mode, text, modules = [], miraiAvailable = fals
   }
 
   if (mode || !value) return { top, bottom, search };
+
+  if (analytics && !scopeKey) top.push(...queryItems(value, { modules, current: analytics.current ?? null }));
 
   const intents = resolveIntents(value, moduleKeys, { extra: extra.intents });
   const best = intents[0];

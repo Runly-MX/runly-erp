@@ -228,10 +228,10 @@ test('inventory.item.delete: destructive, loads the item and calls deleteItem on
 
 // ── capability wiring ────────────────────────────────────────────────────────
 
-test('createInventoryMiraiCapabilities exposes 4 tools, 3 actions and the item publicLookup under runly.inventory', () => {
+test('createInventoryMiraiCapabilities exposes 5 tools, 3 actions and the item publicLookup under runly.inventory', () => {
   const cap = createInventoryMiraiCapabilities({ prisma: accessOkPrisma(), publicLookup: createPublicLookup({ search: null }) });
   assert.equal(cap.moduleKey, 'runly.inventory');
-  assert.equal(cap.tools.length, 4);
+  assert.equal(cap.tools.length, 5);
   assert.equal(cap.actions.length, 3);
   assert.deepEqual(cap.publicLookup, [{ model: 'item', publicFields: ['type', 'brand', 'model'] }]);
 });
@@ -255,4 +255,32 @@ test('describeContext: outside any record or selection returns the generic modul
   const cap = createInventoryMiraiCapabilities({ prisma: accessOkPrisma(), publicLookup: createPublicLookup({ search: null }) });
   const line = await cap.describeContext({}, actx);
   assert.equal(line, 'El usuario esta en el modulo Inventario.');
+});
+
+// ── inventory_group (Home 2.1) ───────────────────────────────────────────────
+
+test('inventory_group counts only listed items by default and groups by a registered dimension', async () => {
+  const seen = [];
+  const prisma = accessOkPrisma({
+    invItem: {
+      count: async ({ where }) => { seen.push(where); return 7; },
+      groupBy: async (args) => { seen.push(args); return [{ brandId: 'b1', _count: { _all: 5 } }, { brandId: null, _count: { _all: 2 } }]; },
+    },
+  });
+  const tools = queriesFor(prisma);
+  const total = await tools.inventory_group.run({}, actx);
+  assert.deepEqual(total, { total: 7 });
+  assert.deepEqual(seen[0].adminStatus, { in: ['registered', 'deregistration_proposed'] });
+  assert.equal(seen[0].companyId, COMPANY);
+  const out = await tools.inventory_group.run({ groupBy: 'brand', filters: { adminStatus: 'all' } }, actx);
+  assert.equal(out.kind, 'groups');
+  assert.deepEqual(out.groups, [{ key: 'b1', label: 'Maker', count: 5 }, { key: null, label: 'Sin marca', count: 2 }]);
+  assert.equal(out.more, false);
+  assert.deepEqual(seen.find((a) => a.by).by, ['brandId']);
+});
+
+test('inventory_group rejects unknown dimensions and free-text filters', async () => {
+  const tools = queriesFor(accessOkPrisma());
+  assert.ok((await tools.inventory_group.run({ groupBy: 'serial_number' }, actx)).error);
+  assert.ok((await tools.inventory_group.run({ filters: { search: 'x' } }, actx)).error);
 });

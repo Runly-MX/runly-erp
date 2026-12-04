@@ -1,8 +1,8 @@
 // apps/api/src/routes/inventory/inventory-mirai-queries.js
 //
 // runly.inventory MirAI capability tools (spec 2026-09-30-mirai-inventory-
-// capability §4): inventory_summary, inventory_search, inventory_catalogs,
-// inventory_public_model. Lifted from the former inventory-assistant-service.js
+// capability §4): inventory_summary, inventory_search, inventory_group (Home 2.1),
+// inventory_catalogs, inventory_public_model. Lifted from the former inventory-assistant-service.js
 // (whereFor/summary/search/catalogs/public-lookup logic), re-scoped to the
 // capability contract's `selection` (filtered|selected, from the page's
 // miraiPageContext) instead of the old per-thread context object.
@@ -11,6 +11,13 @@ import { createInventoryAccess } from '../inventory-access.js';
 import { scopeWhere, createInventoryScope } from '../inventory-scope.js';
 import { inventoryFiltersSchema, buildInventoryWhere } from '../inventory-query.js';
 import { createInventoryChatActions } from '../inventory-chat-actions.js';
+import { ADMIN_STATUSES, GROUP_KEYS, MAX_GROUPS, analyticsFiltersSchema, analyticsWhere, countItems, groupItems } from './inventory-analytics.js';
+
+const groupArgsSchema = z.object({
+  groupBy: z.enum(GROUP_KEYS).optional(),
+  filters: analyticsFiltersSchema.default({}),
+  page: z.number().int().min(1).max(200).optional(),
+}).strict();
 
 const filterParameters = {
   type: 'object',
@@ -178,5 +185,34 @@ export function createInventoryMiraiQueries({ prisma, publicLookup }) {
     },
   };
 
-  return [inventory_summary, inventory_search, inventory_catalogs, inventory_public_model];
+  const inventory_group = {
+    name: 'inventory_group',
+    permission: 'inventory.item.read',
+    definition: {
+      description: 'Conteo exacto de los equipos autorizados de toda la empresa, agrupado por una dimension: brand (marca), category (tipo), model, location (ubicacion), area, status, adminStatus o createdMonth (mes de alta). Sin groupBy devuelve solo el total. Por defecto excluye las bajas (filters.adminStatus "all" las incluye). Hasta 50 grupos por pagina; "more" indica que hay mas grupos y groupTotal cuantos.',
+      parameters: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          groupBy: { type: 'string', enum: GROUP_KEYS },
+          filters: { type: 'object', additionalProperties: false, properties: {
+            ...Object.fromEntries(['categoryId', 'brandId', 'locationId', 'modelId', 'areaId', 'createdFrom', 'createdTo'].map((k) => [k, { type: 'string' }])),
+            status: { type: 'string', enum: ['available', 'assigned', 'maintenance'] },
+            adminStatus: { type: 'string', enum: [...ADMIN_STATUSES, 'all'] },
+            missingSerial: { type: 'boolean' },
+          } },
+          page: { type: 'number' },
+        },
+      },
+    },
+    async run(args, actx) {
+      const parsed = groupArgsSchema.safeParse(args ?? {});
+      if (!parsed.success) return { error: 'Parametros invalidos para inventory_group.' };
+      const scope = await access.scopeFor({ companyId: actx.companyId, actorId: actx.actorProfileId });
+      const where = analyticsWhere(actx.companyId, parsed.data.filters, scope);
+      if (!parsed.data.groupBy) return { total: await countItems(prisma, where) };
+      return groupItems(prisma, { companyId: actx.companyId, where, groupBy: parsed.data.groupBy, filters: parsed.data.filters, page: parsed.data.page ?? 1, limit: MAX_GROUPS });
+    },
+  };
+
+  return [inventory_summary, inventory_search, inventory_group, inventory_catalogs, inventory_public_model];
 }
