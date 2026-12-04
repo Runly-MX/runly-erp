@@ -1,6 +1,8 @@
 # Runly Home 2.1 - candidato de liberacion local (Q1 a Q5)
 
-Fecha: 2026-12-03. Estado: candidato de liberacion **local**. Todo esta en commits locales sobre `main`: sin push, sin despliegue, sin migraciones, sin paquetes ni imagenes publicadas. Base: `docs/audits/RUNLY_HOME_21_Q0_AUDIT.md` (`4def96536`). MirAI 2.0 queda fuera.
+Fecha: 2026-12-03 (cierre: 2026-12-04). Estado: candidato de liberacion **local listo para autorizar su publicacion**. Todo esta en commits locales sobre `main`: sin push, sin despliegue, sin migraciones, sin paquetes ni imagenes publicadas. Base: `docs/audits/RUNLY_HOME_21_Q0_AUDIT.md` (`4def96536`). MirAI 2.0 queda fuera.
+
+El resultado del cierre (validaciones pendientes, compatibilidad entre repositorios y procedimiento de publicacion) esta en las secciones 13 a 18.
 
 | Bloque | Commit | Contenido |
 | --- | --- | --- |
@@ -11,6 +13,7 @@ Fecha: 2026-12-03. Estado: candidato de liberacion **local**. Todo esta en commi
 | Q4 | `5fb26faa9` | fuentes declarativas: Flota, Compras, Tareas, Calendario y Archivos; Inventario pasa a ser una fuente mas |
 | Q4 (RME3) | `4d963ded7` | `manifest.homeQueries`: los modulos del Constructor responden consultas sin codigo |
 | Q5 | `41c1fdb9f` | fuentes listas antes del Enter, graficas neutrales, movimiento reducido, guardia de cero IA |
+| Cierre | `13e48c724` | `homeQueries` nunca expone campos con nombre de credencial (misma regla que la busqueda global) |
 
 ## 1. Arquitectura
 
@@ -196,11 +199,11 @@ Navegador (Playwright contra la API 4019 y un Vite 5189 propios, sin proveedor d
 | 25 | Cambio de empresa con resultado en pantalla | verificado |
 | 26 | Cero peticiones de IA | verificado |
 | 27 | Sin errores de consola | verificado |
-| 28 | Cerrar sesion con resultado o adjuntos en pantalla | por codigo (el estado vive en memoria del arbol autenticado); no probado en el navegador |
-| 29 | Vista previa de PDF adjunto | no probado en el navegador (la ruta usa el lector existente; TXT si se probo) |
-| 30 | Adjuntos en movil | no probado |
-| 31 | MirAI con clave configurada | no probado: la pila de prueba no tiene `GROQ_API_KEY`; el boton se muestra y no llama |
-| 32 | Texto reconocido de una foto (Content Intelligence) | no probado de punta a punta: depende del worker neural de la otra sesion |
+| 28 | Cerrar sesion con resultado o adjuntos en pantalla | verificado en el cierre (seccion 13) |
+| 29 | Vista previa de PDF adjunto | verificado en el cierre |
+| 30 | Adjuntos en movil | verificado en el cierre |
+| 31 | MirAI configurado | verificado en el cierre con un proveedor determinista |
+| 32 | Texto reconocido de una foto (Content Intelligence) | bloqueado: no hay worker operativo en este entorno (seccion 14) |
 
 ## 7. Rendimiento
 
@@ -246,15 +249,123 @@ Capturas en `.e2e/shots/home21/` (local, no se versiona): `01`-`07` (Inventario)
 - El trabajo en pantalla vive en memoria: no sobrevive a recargar la pagina.
 - Los conteos ignoran permisos por registro mas finos que los de cada modulo (por ejemplo, Flota cuenta todos los vehiculos vigentes de la empresa, igual que su pantalla).
 
-## 12. Clasificacion
+## 12. Clasificacion por capacidad
 
 | Capacidad | Clasificacion |
 | --- | --- |
-| Inventario (consultas, resultados, adjuntos, comparacion) | lista para revision del propietario |
-| Flota, Compras, Tareas, Calendario, Archivos | lista para revision del propietario |
-| Extensibilidad RME3 (`homeQueries`) | lista en el ERP; Hub pendiente de adoptar el toolchain |
-| Continuaciones, acciones, nota, exportaciones | lista para revision del propietario |
-| OCR desde el Home | parcial: reutiliza Content Intelligence; sin prueba de punta a punta |
-| Chat sin leer, OCR por estado, cruces entre aplicaciones | no incluido (motivos en la matriz) |
+| Motor determinista y contrato `runly.query/v1` | certificada en local |
+| Inventario (consultas, resultados, adjuntos, comparacion) | certificada en local |
+| Flota, Compras (documental), Tareas, Calendario, Archivos | certificada en local |
+| Continuaciones, graficas, tablas, filtros, informes, exportaciones, nota | certificada en local |
+| Adjuntos: XLSX, CSV, PDF con texto, DOCX, TXT; escritorio y movil | certificada en local |
+| Invalidacion por cierre de sesion, cambio de usuario, cambio de empresa y permiso retirado | certificada en local |
+| Paso explicito a MirAI y cero llamadas en consultas convencionales | certificada en local con proveedor determinista; con Groq real, pendiente de la prueba fisica (seccion 18) |
+| `homeQueries` en el ERP (validador, ejecucion, ciclo de vida) | certificada en local |
+| `homeQueries` en el Developer Hub y en la documentacion publica | bloqueada: requiere publicar los paquetes y adoptarlos en el Hub (seccion 15) |
+| Foto -> Content Intelligence -> identificador -> Inventario | bloqueada: no hay worker operativo en este entorno (seccion 14) |
+| Chat sin leer, OCR por estado, cruces entre aplicaciones, tareas terminadas por periodo, Flota «disponible» | fuera de esta version |
 
-Candidato de liberacion local apto para revision del propietario. Antes de desplegar conviene cerrar las validaciones 28 a 32 y medir con la base local de una instancia. No se publico nada, no se aplicaron migraciones y no se hizo push.
+## 13. Cierre: validaciones pendientes (navegador real)
+
+Pila propia y aislada: API con `RUNLY_API_PORT=4019`, Vite en 5189 apuntando a ella y, para MirAI, un proveedor determinista local compatible con OpenAI (`.e2e/groq-stub.mjs`, puerto 4099) conectado con `GROQ_BASE_URL`; `CHAT_MIRAI_WEB=false` y sin Tavily. No se llamo a Groq ni a ningun servicio de pago. Un segundo usuario temporal (solo en la empresa E2E, rol con `inventory.item.read`) se creo para el cambio de usuario y de autorizacion y se elimino al terminar (perfil, rol, membresia y cuenta de acceso).
+
+`.e2e/home21-close-ui.mjs`: **23 de 23**.
+
+| Validacion | Resultado |
+| --- | --- |
+| Seleccion multiple (PDF, XLSX, TXT) y quitar uno | verificado |
+| Adjuntar PDF, vista previa del texto y extraccion directa de identificadores | verificado (`FOC2201X1AB`, `DL7HX93`) |
+| Cierre de sesion con adjuntos en pantalla | verificado: al volver no queda ningun adjunto ni lectura |
+| Cierre de sesion con resultados visibles | verificado |
+| Cambio de usuario | verificado: el segundo usuario no ve resultados del primero y `GET /home/query/sources` le devuelve solo `runly.inventory:item` |
+| Fuentes sin permiso | verificado: Flota no se ofrece al segundo usuario |
+| Permiso retirado a mitad de sesion | verificado: la siguiente consulta responde «No tienes acceso a Inventario en esta empresa.» sin datos |
+| Cierre de sesion durante una consulta | verificado: la peticion se cancela (`net::ERR_ABORTED`) y el resultado no aparece al volver |
+| Con MirAI configurado, consultas convencionales | verificado: 0 llamadas al proveedor y 0 peticiones generativas |
+| Continuidad consulta -> MirAI | verificado: la aclaracion ofrece «Preguntar a MirAI» sin llamarlo; tras el clic, una clasificacion y un turno, y la respuesta aparece en el Home |
+| Movil (390 px, tactil): adjuntar, procesar hoja, quitar | verificado, sin desbordamiento ni errores |
+| Errores de consola | ninguno |
+
+La invalidacion no depende de ocultar componentes: el cambio de identidad (`AuthProvider.changeIdentity`) cancela las consultas en curso (la consulta del Home pasa la senal de cancelacion) y vacia toda la cache; el cambio de empresa cancela y elimina las consultas de empresa (`clearCompanyQueryCache`); el estado de trabajo se sella con la empresa; y el servidor reautoriza cada peticion (modulo, empresa, permiso) en el momento.
+
+Regresion con MirAI configurado: `home21-ui` 16/16, `home21-ui-extra` 5/5, `home21-q3-ui` 17/17, `home21-q5-ui` 27/27. En las cuatro el proveedor determinista recibio 0 llamadas (las 4 registradas en toda la sesion corresponden a los dos pasos explicitos a MirAI). Ninguna consulta reconocida termino como nota.
+
+Revision del motor (seccion 4 del encargo):
+
+- Los ocho permisos de las fuentes existen y estan activos en la base.
+- Modulo instalado, habilitado por empresa y permiso: registro de capacidades (verificado, incluido el modulo del Constructor desactivado).
+- Ambitos y permisos por registro: Inventario por areas, Tareas por proyectos visibles, Archivos por la visibilidad de Archivos, Calendario por los eventos de la persona. Flota y Compras se cuentan a nivel empresa, igual que sus pantallas y las herramientas de MirAI (no tienen permisos por registro).
+- Campos autorizados: solo los declarados; en el Constructor, ademas, nunca un campo con nombre de credencial (corregido en el cierre, `13e48c724`).
+- `homeQueries` solo admite nombres de campo, palabras y etiquetas; cualquier otra clave se rechaza al instalar y en ejecucion. No hay SQL, JavaScript, HTTP ni expresiones.
+- La prueba que impide importar proveedores de IA en el camino de consultas se conserva.
+
+Defectos corregidos durante Q5 y el cierre: Enter antes de cargar las fuentes creaba una nota (Q5); graficas con nombres de Inventario (Q5); animaciones sin respetar movimiento reducido (Q5); campos de credencial en `homeQueries` (cierre).
+
+## 14. OCR desde una fotografia: bloqueado
+
+No hay ningun worker de Content Intelligence registrado en este entorno (`runly_content.worker` vacio), asi que el flujo no se puede probar aqui sin sustitutos sinteticos, y no se uso ninguno.
+
+Para probarlo en tu instancia (con el worker de Content Intelligence en marcha y Archivos e Inventario habilitados):
+
+1. En Inicio, adjunta una foto de una etiqueta con numero de serie (boton de clip, pegar o arrastrar).
+2. Pulsa «Procesar»: la foto no se lee automaticamente.
+3. Pulsa «Guardar en Archivos y reconocer».
+4. Espera el texto reconocido (el Home consulta el resultado de Content Intelligence; si el worker no esta conectado, lo dice).
+5. Elige el identificador sugerido o corrigelo en el cuadro de texto.
+6. Pulsa «Preparar busqueda» y despues «Comparar».
+7. Abre la coincidencia; con un usuario sin acceso a esa area, la misma serie debe leerse como «No encontrado en tus areas».
+
+## 15. Compatibilidad entre repositorios
+
+| Repositorio | Estado real (2026-12-04) |
+| --- | --- |
+| ERP `main` local | `13e48c724` + este documento; 21 commits por delante de `origin/main`, ninguno por detras |
+| ERP `origin/main` | `d497efe11`; no contiene Home 2.1 |
+| Developer Hub `main` | `302c111`, igual a su `origin/main`; paquetes compartidos fijados en el ERP `fd0ef263a`, que ya incluye `homeSearch: 1` y `homeWidgetPulse: 1` pero no `homeQueries` |
+| runly-web | `5ebcad1`; documenta `homeSearch` y `pulse`, no `homeQueries` (correcto: el validador del Hub aun lo rechaza) |
+
+Commits ajenos en el rango sin publicar: Content Intelligence (`77cb55bca`, `7c95b336b`, `3d97a70b5`, `34e877034`, `3f3e2c5d0`, `969ed828c`, `1587d9a3e`) e instalador (`01a24295a`), y otros dos (`7c95b336b`, `77cb55bca`) intercalados con los de Home 2.1. Un push de `main` los publica juntos; separarlos exigiria reescribir historia, que no se hizo. Hay ademas cambios sin commit de otra sesion en `infra/docker/*.Dockerfile`, `package.json` y `pnpm-lock.yaml`; no forman parte de este candidato.
+
+Adopcion de un unico toolchain: si. El Hub ya tiene las capacidades de Home 2.0, asi que una sola publicacion de los paquetes compartidos desde la SHA del candidato incorpora `homeQueries` sin publicaciones intermedias. Paquetes que publica el workflow oficial (`shared-packages.yml` -> `pnpm release:shared`, lista fija en `shared-packages.release.json`): `core`, `module-engine`, `module-compiler`, `ui`, `sdk`, `preview-runtime`, `studio-interchange`, `website-blocks`, todos como `@runly-mx/<nombre>@0.1.0-source.<SHA>`. `@runly/validators` no es un paquete compartido. Contratos RME3: `RME3_FEATURES` gana `homeQueries: 1` sin cambiar las demas; los modulos existentes no cambian (el bloque es opcional) y un toolchain sin la capacidad rechaza la definicion con un mensaje que la nombra.
+
+Acceso al registro: una consulta de solo lectura (`pnpm view @runly-mx/module-engine versions --registry https://npm.pkg.github.com`) devolvio **401 Unauthorized**. No hay `NODE_AUTH_TOKEN` en este entorno y el token de `gh` no tiene `read:packages`. La adopcion en el Hub se detuvo aqui, como se pidio. Publicar no depende de esta maquina: el workflow usa su propio `GITHUB_TOKEN`. Adoptar si: `pnpm shared:adopt` necesita un token con `read:packages` en `NODE_AUTH_TOKEN` (ver `runly-developer-hub/docs/RUNLY_SHARED_PACKAGES.md`).
+
+## 16. Publicacion (cuando la autorices)
+
+Migraciones: **ninguna**. Variables de entorno nuevas: **ninguna** (las de MirAI no cambian). Imagenes del ERP afectadas por Home 2.1: **api** y **web**. Los commits ajenos del rango pueden requerir otras (por ejemplo `content-worker`); `pnpm docker:release:check` lo dice.
+
+Orden:
+
+1. ERP, publicar el codigo: `git push origin main`. La SHA del candidato es la HEAD de `main` en ese momento (`git rev-parse HEAD`).
+2. ERP, paquetes compartidos (GitHub Actions, entorno protegido `shared-packages`):
+   - prueba: `gh workflow run shared-packages.yml -f revision=<SHA completa> -f publish=false`
+   - publicacion: `gh workflow run shared-packages.yml -f revision=<SHA completa> -f publish=true`
+   - manifiesto: `gh run download <run-id> -n published-shared-package-manifest` (fuera del checkout del Hub)
+3. Hub, adopcion (con `NODE_AUTH_TOKEN` de `read:packages` en el entorno, nunca en la linea de comandos):
+   - `pnpm shared:adopt --manifest <manifest-publicado.json>` (opcional antes con `--check-only`)
+   - `pnpm shared:clean`, pruebas unitarias e integracion; revisar y commitear locks y manifiestos juntos; push del Hub.
+   - despliegue del Hub segun `docs/RUNLY_SHARED_PACKAGES.md` («Camino productivo y VPS», `pnpm prod:release`).
+4. Documentacion publica, solo despues de que el validador desplegado del Hub acepte `homeQueries`:
+   - runly-web: `node scripts/sync-help-content.mjs` (lee `../runly`); desplegar runly.mx.
+   - Hub: `node scripts/sync-mcp-docs.mjs ../runly-web`; commit y push.
+5. ERP, imagenes: `pnpm docker:release:check` y despues `pnpm docker:release` (o `pnpm docker:release:api` y `pnpm docker:release:web`).
+6. Cada VPS: `./update-local.sh` (vive en el VPS).
+
+Despues de actualizar: entrar con un usuario con permisos, comprobar que `GET /home/query/sources` lista las fuentes esperadas, hacer una consulta de Flota y una de Inventario, y revisar la consola.
+
+Rollback: sin migraciones ni variables, revertir los commits de Home 2.1 en orden inverso (`13e48c724`, `41c1fdb9f`, `4d963ded7`, `5fb26faa9`, `302a1fdf8`, `4cecbfe86`, `763541752`, `58218a882` y sus documentos `4def96536`, `772585dc9`, `e493bf4c1` y este) y volver a publicar las imagenes `api` y `web`. Si los paquetes ya se adoptaron en el Hub, volver a fijar el manifiesto anterior (`fd0ef263a`) con `pnpm shared:adopt`; un modulo con `homeQueries` instalado en una version sin la capacidad simplemente no aparece en el Home.
+
+## 17. Recursos temporales
+
+Eliminados: usuario temporal, servidores 4019, 4099 y 5189. Quedan en la empresa E2E, como datos de prueba: dos conversaciones de MirAI con la respuesta determinista y una nota creada desde un resultado. Los guiones y archivos de prueba viven en `.e2e/` (no se versiona).
+
+## 18. Pruebas fisicas recomendadas tras actualizar
+
+- [ ] Telefono real: consulta, grafica, adjuntar foto y hoja, quitar adjunto, gestos y areas seguras.
+- [ ] Groq real con la configuracion autorizada: una sola pregunta a MirAI desde la aclaracion de una consulta.
+- [ ] Foto -> Content Intelligence -> Inventario (seccion 14).
+- [ ] Usuario con areas restringidas: una serie de otra area se lee como «No encontrado en tus areas».
+- [ ] Desactivar y reactivar un modulo del Constructor con `homeQueries` (aparece y desaparece en menos de un minuto).
+- [ ] Tema claro y oscuro, y movimiento reducido del sistema.
+
+Candidato de liberacion local listo para autorizar su publicacion. No se publico nada, no se aplicaron migraciones y no se hizo push.
