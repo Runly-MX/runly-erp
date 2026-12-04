@@ -37,7 +37,7 @@ try {
   await writeFile(path.join(output,'home-text.txt'),await page.locator('body').innerText());
   await page.goto(`${ui}/app/m/runly.core/settings/ocr`);
   await page.getByRole('heading',{name:'Reconocimiento de texto (OCR)',exact:true}).waitFor();
-  const pickScope=async scope=>{await page.getByRole('radio',{name:scope==='instancia'?'Instancia':'Esta empresa',exact:true}).click();await page.locator(`[aria-label="Procesamiento de ${scope}"]`).waitFor();};
+  const pickScope=async scope=>{await page.getByRole('tab',{name:scope==='instancia'?'Instancia':'Esta empresa',exact:true}).click();await page.locator(`[aria-label="Procesamiento de ${scope}"]`).waitFor();};
   const credentials=await page.evaluate(()=>({token:JSON.parse(localStorage.getItem('sb-localhost-auth-token')).access_token,company:localStorage.getItem('runly-active-company')}));
   const headers={Authorization:`Bearer ${credentials.token}`,'X-Runly-Company-Id':credentials.company};
   const request=async(route,options={})=>{

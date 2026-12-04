@@ -1,5 +1,5 @@
-import { Alert, AlertDescription, AlertTitle, ProgressMeter, SectionCard, StatStrip, StatusPill, SwitchField } from '@runly/ui';
-import { Activity, AlertTriangle, Cpu, ScanText } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle, Button, ProgressMeter, SectionCard, StatStrip, StatusPill, SwitchField } from '@runly/ui';
+import { Activity, AlertTriangle, Cpu, Pause, Play, ScanText } from 'lucide-react';
 import { BACKFILL_STATES, OPERATIONAL, PROFILES, STATES, mib } from './ocrConstants';
 
 const fmtDate = (value) => new Date(value).toLocaleString('es-MX');
@@ -14,25 +14,35 @@ export function workerInfo(status) {
   return { connected, physical, compatible, label };
 }
 
-// Master switch + live state. The switch saves on its own: it is the one-click way in.
-export function OcrStatusHeader({ status, config, scope, pending, onToggle }) {
+// Master switch, pause and live state. Both controls save on their own: they are live actions, not draft edits.
+export function OcrStatusHeader({ status, config, scope, pending, onToggle, onPause }) {
   const { compatible, label } = workerInfo(status);
   const [operationalLabel, tone] = OPERATIONAL[status.operational] ?? OPERATIONAL.disabled;
   const on = config.profile !== 'OFF';
+  const paused = on && Boolean(config.paused);
   const profile = PROFILES.find((item) => item.value === config.profile)?.label ?? config.profile;
   return (
     <SectionCard icon={ScanText} title="Reconocimiento de texto (OCR)"
       description="Extrae el texto de imágenes, PDF escaneados y documentos para que puedan encontrarse desde la búsqueda de Archivos.">
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg border bg-[hsl(var(--muted))]/30 p-4">
+        <div className="rounded-lg border bg-[hsl(var(--muted))]/30 px-4 py-3">
           <SwitchField id={`content-ocr-${scope}`} label={scope === 'instance' ? 'Permitir OCR en la instancia' : 'Activar OCR en esta empresa'}
             checked={on} disabled={pending} onChange={onToggle}
-            description={on ? `Activo con el perfil ${profile}.` : 'Desactivado. Al activarlo se aplica el perfil Inteligente, que puedes ajustar después.'} />
+            description={!on ? 'Desactivado. Al activarlo se aplica el perfil Inteligente, que puedes ajustar después.'
+              : paused ? `En pausa con el perfil ${profile}. La cola se conserva.` : `Activo con el perfil ${profile}.`} />
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="status">
-          <StatusPill tone={tone} icon={Activity}>{operationalLabel}</StatusPill>
-          <StatusPill tone={compatible ? 'success' : 'warning'} icon={Cpu}>{label}</StatusPill>
-          <StatusPill tone="neutral">Motor {status.engine}</StatusPill>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2" role="status">
+            <StatusPill tone={tone} icon={Activity}>{operationalLabel}</StatusPill>
+            <StatusPill tone={compatible ? 'success' : 'warning'} icon={Cpu}>{label}</StatusPill>
+            <StatusPill tone="neutral">Motor {status.engine}</StatusPill>
+          </div>
+          {on && (
+            <Button type="button" size="sm" variant={paused ? 'default' : 'outline'} disabled={pending} onClick={() => onPause(!paused)}>
+              {paused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
+              {paused ? 'Reanudar procesamiento' : 'Pausar procesamiento'}
+            </Button>
+          )}
         </div>
         {!compatible && (
           <Alert variant="warning">
@@ -70,7 +80,7 @@ export function OcrWorkerPanel({ status, scope }) {
         {rows.map(([label, value]) => (
           <div key={label} className="flex min-w-0 items-baseline justify-between gap-4 border-b border-[hsl(var(--border))]/60 py-2 text-sm">
             <dt className="shrink-0 text-[hsl(var(--muted-foreground))]">{label}</dt>
-            <dd className="truncate text-right font-medium" title={value}>{value}</dd>
+            <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
           </div>
         ))}
       </dl>
@@ -111,7 +121,7 @@ export function OcrActivityPanel({ status, scope }) {
           {details.map(([label, value]) => (
             <div key={label} className="flex min-w-0 items-baseline justify-between gap-4 border-b border-[hsl(var(--border))]/60 py-2 text-sm">
               <dt className="shrink-0 text-[hsl(var(--muted-foreground))]">{label}</dt>
-              <dd className="truncate text-right font-medium" title={value}>{value}</dd>
+              <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
             </div>
           ))}
         </dl>

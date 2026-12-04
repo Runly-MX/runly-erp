@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Button, ComboboxField, ConfirmDialog, DateField, NumberField,
-  SectionCard, SegmentedControl, SelectField, SwitchField, TagsField, TextField } from '@runly/ui';
-import { FolderClock, Gauge, Hash, ListChecks, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Button, ChoiceCardGroup, ComboboxField, ConfirmDialog, DateField, FieldWrapper,
+  NumberField, SectionCard, SelectField, StatusPill, SwitchField, TagsField, TextField } from '@runly/ui';
+import { FolderClock, Gauge, Hash, ListChecks, Pause, Play, RotateCcw, SlidersHorizontal, Square, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { runly } from '../../../../lib/runly';
 import { useActiveCompany } from '../../../../company/ActiveCompanyProvider';
-import { BACKFILL_MODES, LANGUAGE_NAMES, LANGUAGE_RE, LIMIT_GROUPS, MIME_RE, PROFILES, QUALITIES, QUALITY_HINTS, TOGGLE_GROUPS } from './ocrConstants';
+import { BACKFILL_MODES, BACKFILL_STATES, LANGUAGE_NAMES, LANGUAGE_RE, LIMIT_GROUPS, MIME_RE, PROFILES, QUALITIES, QUALITY_HINTS, TOGGLE_GROUPS } from './ocrConstants';
 import { OcrActivityPanel, OcrStatusHeader, OcrWorkerPanel, workerInfo } from './OcrStatusPanels';
 import { OcrScheduleEditor } from './OcrScheduleEditor';
 
@@ -19,11 +19,16 @@ const limitsValue = (views, config) => Object.fromEntries(LIMIT_FIELDS.map(([key
   return [key, fromView ? fromView(clamped) : Math.round(clamped)];
 }));
 
+// The master switch already turns OCR off; the profile picker only chooses how it runs.
+const ACTIVE_PROFILES = PROFILES.filter((p) => p.value !== 'OFF');
+const SCAN_TONES = { running: 'success', paused: 'warning', cancelled: 'neutral', done: 'neutral' };
+
+// [title, description, confirm label, tone]
 const CONFIRM = {
-  start: ['¿Procesar los archivos históricos?', 'Se recorren los archivos de la empresa activa que coincidan con los filtros. El procesamiento respeta la política guardada.'],
-  cancel: ['¿Cancelar el recorrido histórico?', 'Los archivos ya procesados conservan su texto. Puedes iniciarlo de nuevo después.'],
-  retry: ['¿Reintentar los archivos fallidos?', 'Vuelven a la cola con la calidad elegida en los filtros del histórico.'],
-  purge: ['¿Eliminar los resultados derivados?', 'Se eliminarán los textos e índices de esta empresa. Los archivos originales se conservan.'],
+  start: ['¿Procesar los archivos históricos?', 'Se recorren los archivos de la empresa activa que coincidan con los filtros. El procesamiento respeta la política guardada.', 'Iniciar', 'primary'],
+  cancel: ['¿Cancelar el recorrido histórico?', 'Los archivos ya procesados conservan su texto. Puedes iniciarlo de nuevo después.', 'Cancelar recorrido', 'warning'],
+  retry: ['¿Reintentar los archivos fallidos?', 'Vuelven a la cola con la calidad elegida para el recorrido.', 'Reintentar', 'primary'],
+  purge: ['¿Eliminar los resultados derivados?', 'Se eliminarán los textos e índices de esta empresa. Los archivos originales se conservan.', 'Purgar derivados', 'destructive'],
 };
 
 export function OcrPolicyForm({ status, scope, token }) {
@@ -39,12 +44,13 @@ export function OcrPolicyForm({ status, scope, token }) {
   const [confirm, setConfirm] = useState(null);
   const folders = useQuery({ queryKey: ['content-folders', activeCompanyId], queryFn: () => runly.files.folders.tree(token), enabled: scope === 'company' });
 
-  const draft = () => ({ ...config, ...limitsValue(limits, config), schedule, languages, allowedMimeTypes: types });
+  // `paused` always follows the saved policy: it is toggled live from the header, never through the draft.
+  const draft = () => ({ ...config, ...limitsValue(limits, config), schedule, languages, allowedMimeTypes: types, paused: initial.paused });
   const dirty = JSON.stringify(draft()) !== JSON.stringify({ ...initial, ...limitsValue(limitsView(initial), initial) });
   const filterPayload = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '').map(([k, v]) => [k,
     k === 'fromDate' ? `${v}T00:00:00.000Z` : k === 'toDate' ? `${v}T23:59:59.999Z` : v]));
 
-  // An object is a full policy (the master switch saves at once); a string is an operation.
+  // An object is a full policy (the master switch and pause save at once); a string is an operation.
   const action = useMutation({
     mutationFn: (op) => typeof op === 'object' ? runly.contentIntelligence.configure(scope, op, token)
       : op === 'purge' ? runly.contentIntelligence.purge(token)
@@ -64,24 +70,25 @@ export function OcrPolicyForm({ status, scope, token }) {
   const installed = workerInfo(status).physical?.languages;
   const profileHint = PROFILES.find((p) => p.value === config.profile)?.hint;
   const busy = action.isPending;
+  const scan = status.backfill.find((item) => item.kind === 'historical')?.state;
+  const scanActive = scan === 'running' || scan === 'paused';
+  const failed = status.counts.find((item) => item.state === 'failed')?.count ?? 0;
+  const setFilter = (key) => (value) => setFilters((prev) => ({ ...prev, [key]: value }));
 
   return (
     <div className="flex flex-col gap-6" aria-label={`Procesamiento de ${scope === 'instance' ? 'instancia' : 'empresa'}`}>
       <OcrStatusHeader status={status} config={initial} scope={scope} pending={busy}
-        onToggle={(value) => action.mutate({ ...draft(), profile: value ? 'SMART' : 'OFF', paused: false })} />
+        onToggle={(value) => action.mutate({ ...draft(), profile: value ? 'SMART' : 'OFF', paused: false })}
+        onPause={(value) => action.mutate({ ...initial, paused: value })} />
 
       {on && <>
         <SectionCard icon={SlidersHorizontal} title="Perfil y calidad"
           description={scope === 'instance' ? 'Límites de la instancia. Cada empresa activa su propia política dentro de ellos.' : 'Política de esta empresa. Los límites efectivos nunca superan los de la instancia.'}>
           <div className="flex flex-col gap-5">
-            <div className="grid gap-5 md:grid-cols-2">
-              <SelectField label="Perfil" value={config.profile} options={PROFILES} onChange={(v) => update('profile', v)} hint={profileHint} />
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-foreground/80">Calidad OCR</span>
-                <SegmentedControl ariaLabel="Calidad OCR" variant="subtle" options={QUALITIES} value={config.quality} onChange={(v) => update('quality', v)} />
-                <p className="text-xs text-[hsl(var(--muted-foreground))]">{QUALITY_HINTS[config.quality]}</p>
-              </div>
-            </div>
+            <SelectField label="Perfil" value={config.profile} options={ACTIVE_PROFILES} onChange={(v) => update('profile', v)} hint={profileHint} />
+            <FieldWrapper label="Calidad OCR" hint={QUALITY_HINTS[config.quality]}>
+              <ChoiceCardGroup ariaLabel="Calidad OCR" columns={3} size="sm" options={QUALITIES} value={config.quality} onChange={(v) => update('quality', v)} />
+            </FieldWrapper>
             <TagsField label="Idiomas del documento" value={languages} onChange={setLanguages} placeholder="spa, eng... y Enter"
               normalizeItem={(v) => v.trim().toLowerCase()}
               validateItem={(v) => (!LANGUAGE_RE.test(v) ? 'Usa el código de idioma, por ejemplo spa o eng.' : languages.length >= 4 ? 'Máximo 4 idiomas.' : null)}
@@ -90,10 +97,10 @@ export function OcrPolicyForm({ status, scope, token }) {
         </SectionCard>
 
         <SectionCard icon={ListChecks} title="Comportamiento" description="Qué archivos se procesan, cuándo y cómo se usan los resultados.">
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
             {TOGGLE_GROUPS.map((group) => (
-              <fieldset key={group.title} className="flex flex-col gap-1">
-                <legend className="mb-3 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">{group.title}</legend>
+              <fieldset key={group.title} className="flex flex-col gap-2">
+                <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">{group.title}</legend>
                 <div className="divide-y divide-[hsl(var(--border))] rounded-lg border">
                   {group.items.map(([key, label, description]) => (
                     <SwitchField key={key} id={`ocr-${scope}-${key}`} className="px-4 py-3" label={label} description={description}
@@ -107,20 +114,17 @@ export function OcrPolicyForm({ status, scope, token }) {
 
         <OcrScheduleEditor schedule={schedule} onChange={setSchedule} />
 
-        <SectionCard icon={Gauge} title="Presupuestos y límites" padded={false} className="overflow-hidden">
+        <SectionCard icon={Gauge} title="Presupuestos y límites"
+          description={`${status.effective.memoryMiB} MiB por trabajo · ${status.effective.threads} hilos · ${status.effective.cpuBudgetPercent}% de CPU`}>
           <Accordion type="single" collapsible>
             <AccordionItem value="limits" className="border-0">
-              <AccordionTrigger className="px-5">
-                <span className="text-left text-sm text-[hsl(var(--muted-foreground))]">
-                  {status.effective.memoryMiB} MiB por trabajo · {status.effective.threads} hilos · {status.effective.cpuBudgetPercent}% de CPU
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="px-5 pb-5">
+              <AccordionTrigger className="rounded-md border px-4 py-2.5 text-sm font-medium hover:no-underline">Ajustar límites</AccordionTrigger>
+              <AccordionContent className="px-0 pb-0 pt-5">
                 <div className="flex flex-col gap-6">
                   {LIMIT_GROUPS.map((group) => (
                     <fieldset key={group.title} className="flex flex-col gap-3">
-                      <legend className="mb-3 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">{group.title}</legend>
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-[hsl(var(--muted-foreground))]">{group.title}</legend>
+                      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {group.fields.map(([key, label, min, max, suffix]) => (
                           <NumberField key={key} icon={Hash} label={label} value={limits[key]} min={min} max={max} suffix={suffix}
                             allowNegative={false} allowDecimal={min < 1}
@@ -141,27 +145,51 @@ export function OcrPolicyForm({ status, scope, token }) {
 
         {scope === 'company' && (
           <SectionCard icon={FolderClock} title="Archivos históricos"
-            description={config.historical ? 'Procesa los archivos que se subieron antes de activar el OCR.' : 'Activa "Autorizar indexación histórica" en Comportamiento para usar esta sección.'}>
-            <div className="flex flex-col gap-5">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SelectField label="Archivos a procesar" options={BACKFILL_MODES} value={filters.mode} onChange={(v) => setFilters((p) => ({ ...p, mode: v }))} />
-                <SelectField label="Calidad para el recorrido" options={QUALITIES} value={filters.quality} onChange={(v) => setFilters((p) => ({ ...p, quality: v }))} />
-                <ComboboxField label="Carpeta" placeholder="Todas las carpetas" value={filters.folderId}
-                  options={(folders.data?.data?.folders ?? []).map((f) => ({ value: f.id, label: f.name }))}
-                  onChange={(v) => setFilters((p) => ({ ...p, folderId: v ?? '' }))} />
-                <TextField label="Tipo de archivo (opcional)" placeholder="image/ o application/pdf" value={filters.mime}
-                  onChange={(e) => setFilters((p) => ({ ...p, mime: e.target.value }))} />
-                <DateField label="Subidos desde" value={filters.fromDate} onChange={(e) => setFilters((p) => ({ ...p, fromDate: e.target.value }))} />
-                <DateField label="Subidos hasta" value={filters.toDate} onChange={(e) => setFilters((p) => ({ ...p, toDate: e.target.value }))} />
+            description="Procesa los archivos que se subieron antes de activar el OCR."
+            action={scan ? <StatusPill tone={SCAN_TONES[scan] ?? 'neutral'}>Recorrido {BACKFILL_STATES[scan] ?? scan}</StatusPill> : null}>
+            {!initial.historical ? (
+              <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-[hsl(var(--muted-foreground))]">
+                Activa «Autorizar indexación histórica» en Comportamiento y guarda la política para usar esta sección.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-5">
+                {/* Filters only apply when a run starts, so they hide while one is in progress. */}
+                {!scanActive && (
+                  <div className="grid items-start gap-4 sm:grid-cols-2">
+                    <SelectField label="Archivos a procesar" options={BACKFILL_MODES} value={filters.mode} onChange={setFilter('mode')} />
+                    <SelectField label="Calidad para el recorrido" options={QUALITIES} value={filters.quality} onChange={setFilter('quality')} />
+                    <ComboboxField label="Carpeta" placeholder="Todas las carpetas" value={filters.folderId}
+                      options={(folders.data?.data?.folders ?? []).map((f) => ({ value: f.id, label: f.name }))}
+                      onChange={(v) => setFilter('folderId')(v ?? '')} />
+                    <TextField label="Tipo de archivo" placeholder="image/ o application/pdf" hint="Opcional." value={filters.mime}
+                      onChange={(e) => setFilter('mime')(e.target.value)} />
+                    <DateField label="Subidos desde" value={filters.fromDate} onChange={(e) => setFilter('fromDate')(e.target.value)} />
+                    <DateField label="Subidos hasta" value={filters.toDate} onChange={(e) => setFilter('toDate')(e.target.value)} />
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+                  {!scanActive && (
+                    <Button type="button" size="sm" disabled={busy} onClick={() => setConfirm('start')}><Play className="h-4 w-4" aria-hidden="true" />Iniciar recorrido</Button>
+                  )}
+                  {scan === 'running' && (
+                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => action.mutate('pause')}><Pause className="h-4 w-4" aria-hidden="true" />Pausar recorrido</Button>
+                  )}
+                  {scan === 'paused' && (
+                    <Button type="button" size="sm" disabled={busy} onClick={() => action.mutate('resume')}><Play className="h-4 w-4" aria-hidden="true" />Reanudar recorrido</Button>
+                  )}
+                  {failed > 0 && (
+                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setConfirm('retry')}>
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />Reintentar {failed.toLocaleString('es-MX')} fallidos
+                    </Button>
+                  )}
+                  {scanActive && (
+                    <Button type="button" size="sm" variant="ghost" className="sm:ml-auto" disabled={busy} onClick={() => setConfirm('cancel')}>
+                      <Square className="h-4 w-4" aria-hidden="true" />Cancelar recorrido
+                    </Button>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2 border-t pt-4">
-                <Button type="button" size="sm" disabled={busy || !initial.historical} onClick={() => setConfirm('start')}>Iniciar histórico</Button>
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => action.mutate('pause')}>Pausar</Button>
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => action.mutate('resume')}>Reanudar</Button>
-                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setConfirm('retry')}>Reintentar fallidos</Button>
-                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setConfirm('cancel')}>Cancelar histórico</Button>
-              </div>
-            </div>
+            )}
           </SectionCard>
         )}
       </>}
@@ -170,8 +198,14 @@ export function OcrPolicyForm({ status, scope, token }) {
       <OcrActivityPanel status={status} scope={scope} />
 
       {scope === 'company' && (
-        <SectionCard icon={Trash2} title="Eliminar resultados" description="Borra el texto reconocido y los índices de búsqueda de esta empresa. Los archivos originales no se tocan."
-          action={<Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => setConfirm('purge')}>Purgar derivados</Button>} />
+        <SectionCard icon={Trash2} title="Zona de peligro" className="border-[hsl(var(--destructive))]/30">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-[hsl(var(--muted-foreground))]">
+              Borra el texto reconocido y los índices de búsqueda de esta empresa. Los archivos originales no se tocan.
+            </p>
+            <Button type="button" size="sm" variant="destructive" className="shrink-0" disabled={busy} onClick={() => setConfirm('purge')}>Purgar derivados</Button>
+          </div>
+        </SectionCard>
       )}
 
       {dirty && (
@@ -186,7 +220,8 @@ export function OcrPolicyForm({ status, scope, token }) {
 
       <ConfirmDialog open={Boolean(confirm)} onOpenChange={(open) => !open && setConfirm(null)}
         title={CONFIRM[confirm]?.[0] ?? ''} description={CONFIRM[confirm]?.[1] ?? ''}
-        confirmLabel="Confirmar" onConfirm={() => action.mutate(confirm)} />
+        confirmLabel={CONFIRM[confirm]?.[2] ?? 'Confirmar'} tone={CONFIRM[confirm]?.[3] ?? 'primary'} loading={busy}
+        onConfirm={() => action.mutate(confirm)} />
     </div>
   );
 }

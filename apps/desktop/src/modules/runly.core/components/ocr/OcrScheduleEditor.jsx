@@ -15,9 +15,7 @@ export function OcrScheduleEditor({ schedule, onChange }) {
   };
   return (
     <SectionCard icon={CalendarClock} title="Horario de procesamiento"
-      description="Sin ventanas, el OCR trabaja a cualquier hora. Úsalas para dejar el trabajo pesado fuera del horario laboral."
-      action={<Button type="button" size="sm" variant="outline" disabled={schedule.windows.length >= 14}
-        onClick={() => onChange({ ...schedule, windows: [...schedule.windows, NEW_WINDOW] })}><Plus className="h-4 w-4" />Añadir ventana</Button>}>
+      description="Sin ventanas, el OCR trabaja a cualquier hora. Úsalas para dejar el trabajo pesado fuera del horario laboral.">
       <div className="flex flex-col gap-4">
         <ComboboxField label="Zona horaria" icon={Clock3} options={TIME_ZONE_OPTIONS} value={schedule.timeZone}
           onChange={(value) => onChange({ ...schedule, timeZone: value ?? schedule.timeZone })}
@@ -55,6 +53,8 @@ export function OcrScheduleEditor({ schedule, onChange }) {
             </div>
           </div>
         ))}
+        <Button type="button" size="sm" variant="outline" className="self-start" disabled={schedule.windows.length >= 14}
+          onClick={() => onChange({ ...schedule, windows: [...schedule.windows, NEW_WINDOW] })}><Plus className="h-4 w-4" aria-hidden="true" />Añadir ventana</Button>
       </div>
     </SectionCard>
   );

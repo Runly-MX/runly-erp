@@ -10,9 +10,9 @@ export const PROFILES = [
 ];
 
 export const QUALITIES = [
-  { value: 'fast', label: 'Rápido' },
-  { value: 'balanced', label: 'Equilibrado' },
-  { value: 'accurate', label: 'Alta precisión' },
+  { value: 'fast', label: 'Rápido', description: 'Prioriza velocidad' },
+  { value: 'balanced', label: 'Equilibrado', description: 'Recomendado' },
+  { value: 'accurate', label: 'Alta precisión', description: 'Más lento' },
 ];
 
 export const QUALITY_HINTS = {
@@ -42,10 +42,9 @@ export const TOGGLE_GROUPS = [
     ],
   },
   {
-    title: 'Búsqueda y control',
+    title: 'Búsqueda',
     items: [
       ['searchEnabled', 'Buscar en el texto reconocido', 'Incluye los resultados del OCR en la búsqueda de Archivos.'],
-      ['paused', 'Pausar procesamiento', 'Detiene la cola sin perder la configuración ni los resultados.'],
     ],
   },
 ];
