@@ -1,0 +1,3302 @@
+{
+  "source": "8bcccff2fa9046a923a7323022400171f85eb019",
+  "reconciledSource": "110faef05f537264376c2ced1ecf3c2ece6e26f4",
+  "releaseToolFix": "e53459eafaae0dab6188ef0cd36d27056bc51b98",
+  "counts": {
+    "before-api": {
+      "HIGH": 104,
+      "CRITICAL": 8
+    },
+    "before-worker": {
+      "HIGH": 104,
+      "CRITICAL": 8
+    },
+    "before-web": {
+      "HIGH": 8,
+      "CRITICAL": 1
+    },
+    "before-content-worker": {
+      "HIGH": 2
+    },
+    "after-api": {
+      "LOW": 7,
+      "MEDIUM": 9,
+      "HIGH": 2
+    },
+    "after-worker": {
+      "LOW": 7,
+      "MEDIUM": 9,
+      "HIGH": 2
+    },
+    "after-web": {
+      "LOW": 1,
+      "HIGH": 2
+    },
+    "after-content-worker": {
+      "LOW": 59,
+      "MEDIUM": 7,
+      "HIGH": 5
+    }
+  },
+  "uniqueBefore": 113,
+  "uniqueAfter": 90,
+  "rawReportSHA256": {
+    "baseline-api.sarif": "62bedd3a0555f1a96cdbd7af8b2eee50253a3ef613e28f42ecfdb7157e286075",
+    "baseline-worker.sarif": "c52570c9fe8a01abf73e3408ac4881ba80745fb1e63ec1d31d78b98d10fc7399",
+    "baseline-web.sarif": "78895d5b836260f9025ff8923c4803b8969c66f08395cd7f958af668b1844452",
+    "baseline-content-worker.sarif": "7818c0dd605823199a5ba3f69fa94368e58211d183cb485e50888df4b0775752",
+    "remote-api.sarif": "484cbd72d38e6d5e246fc2eab86ab219f8f69786c139c92f94c2c05cc24b0415",
+    "remote-worker.sarif": "484cbd72d38e6d5e246fc2eab86ab219f8f69786c139c92f94c2c05cc24b0415",
+    "remote-web.sarif": "52f928891ff1b9d873ceabf8d63fa3f582ef4c8366fd487bbbbf0390949ea978",
+    "remote-content-worker.sarif": "75471b873eac85ad59291047e0b53915f5cf2e42cf7b3dbbc9daf4b3c0300bd6"
+  },
+  "images": [
+    {
+      "name": "api",
+      "old": "sha256:ddc0bec880dd9e010aa14f54f697b68a3689b75eb0929bba19d417f98f039fcc",
+      "rollbackTag": "raulbellosom/runlyerp:api-before-ocr-sec-8bcccff2f",
+      "ocr-sec-8bcccff2f": {
+        "digest": "sha256:53b2006fcb94dad50db3d4e97ac0863bd3c13b85d96b136472c3f020d5382ce2",
+        "amd64": "sha256:a49d1506d0292ee761030c26a5af1258ecb16655513d0773c9882686b92dc7b5",
+        "config": "sha256:f52f4292710e693f71943e0f219c34eed9307898de771736cdc22a4438864d1d"
+      },
+      "latest": {
+        "digest": "sha256:f0acb634c6087a22aa670bb4b6cd449be40fda49559d14d37801993b57e661c2",
+        "amd64": "sha256:a49d1506d0292ee761030c26a5af1258ecb16655513d0773c9882686b92dc7b5",
+        "config": "sha256:f52f4292710e693f71943e0f219c34eed9307898de771736cdc22a4438864d1d"
+      }
+    },
+    {
+      "name": "worker",
+      "old": "sha256:823013e45f593e43b4c3b5ff78fc3fb26f6291450227bd21c6373e964475d46c",
+      "rollbackTag": "raulbellosom/runlyerp:worker-before-ocr-sec-8bcccff2f",
+      "ocr-sec-8bcccff2f": {
+        "digest": "sha256:46dbca07fd0e07a2b59be7fc3f4284c633c576f001a5b96ffe300b7bb4b18f7b",
+        "amd64": "sha256:61938b5f80f7bdd945a3c7f4ace31b51becfb34f7054bfe6df744aa9838064b3",
+        "config": "sha256:6b52160daade1a7ef1070d9b2af5b3f63ba9d1691b551be108dcc29694481210"
+      },
+      "latest": {
+        "digest": "sha256:402fb87484ec52b8748fd9d6d2e07a21231917965a3cf38ab852d2d61763ab87",
+        "amd64": "sha256:61938b5f80f7bdd945a3c7f4ace31b51becfb34f7054bfe6df744aa9838064b3",
+        "config": "sha256:6b52160daade1a7ef1070d9b2af5b3f63ba9d1691b551be108dcc29694481210"
+      }
+    },
+    {
+      "name": "web",
+      "old": "sha256:ac1b9350a7239dcfcb740108de1f4ad93d5102870028db91ea21c73d0412e683",
+      "rollbackTag": "raulbellosom/runlyerp:web-before-ocr-sec-8bcccff2f",
+      "ocr-sec-8bcccff2f": {
+        "digest": "sha256:9b305857f91d91a3891174559c000ff19d38b045064e38733a2f986e7e37bc45",
+        "amd64": "sha256:68c639d627c73417b93e0c42fd2b77b24d50b17669643acecfe5d4d7d2ef8b34",
+        "config": "sha256:b56a241da8be5c2a292e2c26bb6c8b02c15b2a7efae923b4f2cb5a27a0767d00"
+      },
+      "latest": {
+        "digest": "sha256:ac5a8069b4058b994e5e5335f8841d79155360f8827c62cae1d0391d28f52f45",
+        "amd64": "sha256:68c639d627c73417b93e0c42fd2b77b24d50b17669643acecfe5d4d7d2ef8b34",
+        "config": "sha256:b56a241da8be5c2a292e2c26bb6c8b02c15b2a7efae923b4f2cb5a27a0767d00"
+      }
+    },
+    {
+      "name": "content-worker",
+      "old": "sha256:c30d236af991510ba916b7b03ed23d4090e30443b526887b26b936fb5f6316d9",
+      "rollbackTag": "raulbellosom/runlyerp:content-worker-before-ocr-sec-8bcccff2f",
+      "ocr-sec-8bcccff2f": {
+        "digest": "sha256:f2430c12d291120c0d38a30ca1c2483ceaa2134cac903cb591af4323b318eaae",
+        "amd64": "sha256:521f76eced9a2da3669470ebd367c1a16b45112ba332fc5077d132a159720b28",
+        "config": "sha256:25933575561ba82113753144d1b41cd3515cda99ab8f56d18cf106f207e2d360"
+      },
+      "latest": {
+        "digest": "sha256:e9000812bab65143bd845158956e0b1210264c2a2bd96666c23be64fe4c0cb03",
+        "amd64": "sha256:521f76eced9a2da3669470ebd367c1a16b45112ba332fc5077d132a159720b28",
+        "config": "sha256:25933575561ba82113753144d1b41cd3515cda99ab8f56d18cf106f207e2d360"
+      }
+    }
+  ],
+  "advisories": [
+    {
+      "id": "CVE-2026-140234",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140240",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.2"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140241",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140242",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "7.5.24"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140251",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140252",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-26960",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.8"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-82392",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.5"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "GHSA-72r4-9c5j-mj57",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.4"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "GHSA-fr4h-3cph-29xv",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.4"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140235",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140236",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140238",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140239",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140244",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140245",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140246",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140247",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1",
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140248",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140249",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140250",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@7.5.22"
+      ],
+      "fixed": [
+        "8.0.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-50015",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-139996",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/react-router@7.18.3"
+      ],
+      "fixed": [
+        "7.18.5"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-58187",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.24.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-58188",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.24.8"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-61723",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.24.8"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-61725",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.24.8"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-61726",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.24.12"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-61729",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.24.11"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-64756",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/glob@10.4.5"
+      ],
+      "fixed": [
+        "11.1.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-69262",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.27.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-69263",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.26.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-102276",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/brace-expansion@2.0.1",
+        "pkg:npm/brace-expansion@2.0.2"
+      ],
+      "fixed": [
+        "2.1.5"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-102278",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/brace-expansion@2.0.1",
+        "pkg:npm/brace-expansion@2.0.2"
+      ],
+      "fixed": [
+        "2.1.6"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-107494",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0",
+        "pkg:apk/alpine/openssl@3.5.9-r1"
+      ],
+      "fixed": [
+        "3.5.10-r0"
+      ],
+      "before": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-107496",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0"
+      ],
+      "fixed": [
+        "3.5.9-r1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-121482",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0",
+        "pkg:apk/alpine/openssl@3.5.9-r1"
+      ],
+      "fixed": [
+        "3.5.10-r0"
+      ],
+      "before": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-124709",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0",
+        "pkg:apk/alpine/openssl@3.5.9-r1"
+      ],
+      "fixed": [
+        "3.5.9-r2"
+      ],
+      "before": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-139995",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/react-router@7.18.3"
+      ],
+      "fixed": [
+        "7.18.5"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140001",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/websocket-driver@0.7.5"
+      ],
+      "fixed": [
+        "0.8.1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140002",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/websocket-driver@0.7.5"
+      ],
+      "fixed": [
+        "0.8.1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140003",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/websocket-driver@0.7.5"
+      ],
+      "fixed": [
+        "0.8.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140005",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/websocket-driver@0.7.5"
+      ],
+      "fixed": [
+        "0.8.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140009",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/ws@8.21.3"
+      ],
+      "fixed": [
+        "8.23.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-14257",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/brace-expansion@2.0.1",
+        "pkg:npm/brace-expansion@2.0.2"
+      ],
+      "fixed": [
+        "5.0.8"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-25679",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.8"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-27903",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/minimatch@9.0.5"
+      ],
+      "fixed": [
+        "9.0.7"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-27904",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/minimatch@9.0.5"
+      ],
+      "fixed": [
+        "9.0.7"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-32280",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-32281",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-32283",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-33671",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/picomatch@4.0.3"
+      ],
+      "fixed": [
+        "4.0.4"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-33811",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.10"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-33814",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.10"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-33818",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.13"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-39820",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.10"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-39836",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.10"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-42499",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.10"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-42504",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.11"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-48815",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/sigstore@3.1.0"
+      ],
+      "fixed": [
+        "4.1.1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-55487",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.2"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-55697",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "11.5.3"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-56853",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.13"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-56859",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.13"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-56862",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.13"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-56866",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-69152",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/brace-expansion@2.0.1",
+        "pkg:npm/brace-expansion@2.0.2"
+      ],
+      "fixed": [
+        "2.1.4"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-73566",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.21"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-78659",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-78660",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-78667",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-78669",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-82393",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.5"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-84786",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0",
+        "pkg:apk/alpine/openssl@3.5.9-r1"
+      ],
+      "fixed": [
+        "3.5.10-r0"
+      ],
+      "before": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-88823",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0"
+      ],
+      "fixed": [
+        "3.5.9-r1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-94439",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-94440",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-95692",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0"
+      ],
+      "fixed": [
+        "3.5.9-r1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-97031",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-97032",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-27013",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/fabric@6.9.1"
+      ],
+      "fixed": [
+        "7.2.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2024-21538",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/cross-spawn@7.0.3"
+      ],
+      "fixed": [
+        "7.0.5"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-107493",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0",
+        "pkg:apk/alpine/openssl@3.5.9-r1"
+      ],
+      "fixed": [
+        "3.5.9-r2"
+      ],
+      "before": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-13149",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/brace-expansion@2.0.1",
+        "pkg:npm/brace-expansion@2.0.2"
+      ],
+      "fixed": [
+        "2.1.2"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-69192",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/ip-address@10.1.0",
+        "pkg:npm/ip-address@9.0.5"
+      ],
+      "fixed": [
+        "10.3.1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-9496",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pacote@19.0.2",
+        "pkg:npm/pacote@20.0.1"
+      ],
+      "fixed": [
+        "21.5.1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-39822",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.12"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-107891",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/musl@1.2.6-r3"
+      ],
+      "fixed": [
+        "1.2.6-r6"
+      ],
+      "before": [
+        "api",
+        "content-worker",
+        "web",
+        "worker"
+      ],
+      "after": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "disposition": "Backport confirmado musl 1.2.6-r3 (Alpine 3.24); libc del runtime."
+    },
+    {
+      "id": "CVE-2026-95691",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/openssl@3.5.9-r0"
+      ],
+      "fixed": [
+        "3.5.9-r1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-23745",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.3"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-24842",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.7"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-29786",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.10"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-31802",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.11"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "GHSA-3f6p-5ww8-9rcr",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/mysql2@3.15.3"
+      ],
+      "fixed": [
+        "3.22.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "GHSA-qrv3-253h-g69c",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.4"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-71329",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/image-size@1.2.1"
+      ],
+      "fixed": [
+        "2.0.3"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-71330",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/image-size@1.2.1"
+      ],
+      "fixed": [
+        "2.0.3"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-121707",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/effect@3.20.0"
+      ],
+      "fixed": [
+        "3.22.1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140044",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/busybox@1.37.0-r31",
+        "pkg:apk/alpine/busybox@1.37.0-r32"
+      ],
+      "fixed": [
+        "1.38.0-r9"
+      ],
+      "before": [
+        "api",
+        "content-worker",
+        "web",
+        "worker"
+      ],
+      "after": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "disposition": "Backport confirmado busybox 1.37.0-r32; busybox-extras-openrc/httpd init ausente."
+    },
+    {
+      "id": "CVE-2026-26996",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/minimatch@9.0.5"
+      ],
+      "fixed": [
+        "10.2.1"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-59874",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.18"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-23950",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.4"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-50016",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-55698",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:npm/pnpm@9.15.0"
+      ],
+      "fixed": [
+        "10.34.2"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-140004",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:npm/websocket-driver@0.7.5"
+      ],
+      "fixed": [
+        "0.8.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-78663",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-137199",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:npm/cross-spawn@7.0.3",
+        "pkg:npm/cross-spawn@7.0.6"
+      ],
+      "fixed": [
+        "7.1.0"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-59873",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:npm/tar@6.2.1"
+      ],
+      "fixed": [
+        "7.5.19"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-4738",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:apk/alpine/zlib@1.3.2-r1"
+      ],
+      "fixed": [
+        "1.4-r0"
+      ],
+      "before": [
+        "api",
+        "web",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "CVE-2026-39821",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.25.13"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-56857",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.26.9"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2025-68121",
+      "severity": "CRITICAL",
+      "packages": [
+        "pkg:golang/stdlib@1.23.12"
+      ],
+      "fixed": [
+        "1.24.13"
+      ],
+      "before": [
+        "api",
+        "worker"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. No atribuido al OCR; presente en API/worker publicados."
+    },
+    {
+      "id": "CVE-2026-86140",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:apk/alpine/libxml2@2.13.9-r3"
+      ],
+      "fixed": [
+        "2.13.9-r4"
+      ],
+      "before": [
+        "web"
+      ],
+      "after": [],
+      "disposition": "Ya no detectado en runtime final: actualización dirigida, backport Fabric o eliminación de cierre de desarrollo/gestor. Base/sistema actualizado."
+    },
+    {
+      "id": "GHSA-c6gr-qvv4-5v3f",
+      "severity": "LOW",
+      "packages": [
+        "pkg:npm/dompurify@3.4.16"
+      ],
+      "fixed": [
+        "3.4.17"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "GHSA-cg2g-xh64-v4q7",
+      "severity": "LOW",
+      "packages": [
+        "pkg:npm/dompurify@3.4.16"
+      ],
+      "fixed": [
+        "3.4.17"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "GHSA-mrv2-3pqr-j5jr",
+      "severity": "LOW",
+      "packages": [
+        "pkg:npm/dompurify@3.4.16"
+      ],
+      "fixed": [
+        "3.4.17"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-39824",
+      "severity": "LOW",
+      "packages": [
+        "pkg:golang/golang.org/x/sys@0.0.0-20220715151400-c0bba94af5f8"
+      ],
+      "fixed": [
+        "0.44.0"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-110095",
+      "severity": "LOW",
+      "packages": [
+        "pkg:npm/fast-uri@3.1.8"
+      ],
+      "fixed": [
+        "3.1.9"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-110725",
+      "severity": "LOW",
+      "packages": [
+        "pkg:npm/fast-uri@3.1.8"
+      ],
+      "fixed": [
+        "3.1.9"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-126066",
+      "severity": "LOW",
+      "packages": [
+        "pkg:npm/fast-xml-parser@5.11.1"
+      ],
+      "fixed": [
+        "5.12.0"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-110180",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:npm/fast-uri@3.1.8"
+      ],
+      "fixed": [
+        "3.1.9"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-118663",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:npm/%40hono/node-server@1.19.18",
+        "pkg:npm/%40hono/node-server@1.19.19"
+      ],
+      "fixed": [
+        "2.1.3"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-141469",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:npm/fast-xml-parser@5.11.1"
+      ],
+      "fixed": [
+        "5.12.1"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-97054",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:golang/stdlib@1.26.9"
+      ],
+      "fixed": [
+        "1.26.11"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "GHSA-rgwj-5xj2-c3m3",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:npm/mysql2@3.22.0"
+      ],
+      "fixed": [
+        "3.23.1"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-110306",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:npm/fast-uri@3.1.8"
+      ],
+      "fixed": [
+        "3.1.9"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-41907",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:npm/uuid@8.3.2",
+        "pkg:npm/uuid@9.0.1"
+      ],
+      "fixed": [
+        "11.1.1"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-111943",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:golang/stdlib@1.26.9"
+      ],
+      "fixed": [
+        "1.26.10"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-85063",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:npm/csv-parse@5.6.0"
+      ],
+      "fixed": [
+        "7.0.2"
+      ],
+      "before": [],
+      "after": [
+        "api",
+        "worker"
+      ],
+      "disposition": "Residual dependencia Node/Go; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-8732",
+      "severity": "LOW",
+      "packages": [
+        "pkg:apk/alpine/libxml2@2.13.9-r5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "web"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-120666",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openssl@3.5.9-1~deb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2005-2541",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tar@1.35%2Bdfsg-3.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2007-5686",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/shadow@1%3A4.17.4-2%2Bdeb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2010-0928",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openssl@3.5.9-1~deb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2010-4756",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glibc@2.41-12%2Bdeb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2011-3374",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/apt@3.0.4"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2011-4116",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/perl@5.40.1-6%2Bdeb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2012-0039",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glib2.0@2.84.4-3~deb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2013-4392",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/systemd@257.13-1~deb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-10505",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-9113",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-9114",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-9115",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-9116",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-9117",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-9580",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2016-9581",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2017-16232",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2017-17973",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2017-18018",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/coreutils@9.7-3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2017-9937",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/jbigkit@2.1-6.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2018-10126",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2018-16376",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2018-20796",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glibc@2.41-12%2Bdeb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2019-1010022",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glibc@2.41-12%2Bdeb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2019-1010023",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glibc@2.41-12%2Bdeb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2019-1010024",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glibc@2.41-12%2Bdeb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2019-1010025",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glibc@2.41-12%2Bdeb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2019-9192",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/glibc@2.41-12%2Bdeb13u5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2021-4214",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/libpng1.6@1.6.48-1%2Bdeb13u6"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2021-45346",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2022-0563",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2022-1210",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2023-31437",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/systemd@257.13-1~deb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2023-31438",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/systemd@257.13-1~deb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2023-31439",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/systemd@257.13-1~deb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2023-39742",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/giflib@5.2.2-1%2Bdeb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2024-45993",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/giflib@5.2.2-1%2Bdeb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2024-6716",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-29069",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/lcms2@2.16-2%2Bdeb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-29070",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/lcms2@2.16-2%2Bdeb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-31344",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/giflib@5.2.2-1%2Bdeb13u1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-5278",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/coreutils@9.7-3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-61143",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-61144",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-61145",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-70873",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/sqlite3@3.46.1-7%2Bdeb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-8176",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-8177",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-8534",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-102473",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/dash@0.5.12-12"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-102474",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/dash@0.5.12-12"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-137898",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/pam@1.7.0-5"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-3713",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/libpng1.6@1.6.48-1%2Bdeb13u6"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-52491",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-52492",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/tiff@4.7.0-3%2Bdeb13u3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-53910",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/diffutils@1%3A3.10-4"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-56391",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/coreutils@9.7-3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-56392",
+      "severity": "LOW",
+      "packages": [
+        "pkg:deb/debian/coreutils@9.7-3"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2025-45582",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:deb/debian/tar@1.35%2Bdfsg-3.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-128241",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-124317",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-134703",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-137951",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-139881",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-107080",
+      "severity": "MEDIUM",
+      "packages": [
+        "pkg:deb/debian/openjpeg2@2.5.3-2.1~deb13u2"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Residual sistema/base nativa; no se declara corregido ni inalcanzable. Revisar uso específico antes de aceptar entradas hostiles."
+    },
+    {
+      "id": "CVE-2026-117610",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Expat corregido en snapshot c878885; parser XML nativo/Python. Aviso retenido."
+    },
+    {
+      "id": "CVE-2026-118370",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Expat corregido en snapshot c878885; parser XML nativo/Python. Aviso retenido."
+    },
+    {
+      "id": "CVE-2026-141596",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Expat corregido en snapshot c878885; parser XML nativo/Python. Aviso retenido."
+    },
+    {
+      "id": "CVE-2026-137992",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Expat corregido en snapshot c878885; parser XML nativo/Python. Aviso retenido."
+    },
+    {
+      "id": "CVE-2026-141595",
+      "severity": "HIGH",
+      "packages": [
+        "pkg:deb/debian/expat@2.11.0%2Bgit20261202.c878885%2Brunly.1"
+      ],
+      "fixed": [
+        "not fixed"
+      ],
+      "before": [],
+      "after": [
+        "content-worker"
+      ],
+      "disposition": "Expat corregido en snapshot c878885; parser XML nativo/Python. Aviso retenido."
+    }
+  ]
+}

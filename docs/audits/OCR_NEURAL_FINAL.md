@@ -1,5 +1,9 @@
 # Cierre medido del OCR y bloqueo de publicación
 
+Actualización posterior: el [cierre de seguridad y publicación](OCR_SECURITY_RELEASE.md)
+resuelve los bloqueos descritos aquí y registra los artefactos publicados.
+Este documento conserva el estado y las mediciones de la evaluación original.
+
 Fecha de evaluación: 3 de diciembre de 2026, México.
 
 El cambio de OCR está verificado. **La release no está aprobada**: los escaneos
