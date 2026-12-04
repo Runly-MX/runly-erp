@@ -64,7 +64,8 @@ function runCommand(id) {
   } else if (id === "reload") window.location.reload();
 }
 
-export function useCommandEngine({ query, active, activeModule = null }) {
+// analytics (Home only): { current, onQuery(query, text) } adds deterministic query rows (Home 2.1).
+export function useCommandEngine({ query, active, activeModule = null, analytics = null }) {
   const { availableModules } = useRuntimeModules();
   const isOnline = useOfflineStore((s) => s.isOnline);
   const { session, userProfile } = useAuth();
@@ -84,8 +85,8 @@ export function useCommandEngine({ query, active, activeModule = null }) {
   const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
   // Deterministic intents, "/" commands, "@" mentions and drafts (no AI), plus the search plan.
   const universal = useMemo(
-    () => (active ? buildUniversal({ mode, text, modules: availableModules, miraiAvailable, scopeKey }) : null),
-    [active, mode, text, availableModules, miraiAvailable, scopeKey],
+    () => (active ? buildUniversal({ mode, text, modules: availableModules, miraiAvailable, scopeKey, analytics: analytics ? { current: analytics.current } : null }) : null),
+    [active, mode, text, availableModules, miraiAvailable, scopeKey, Boolean(analytics), analytics?.current],
   );
   const plan = universal?.search ?? { text, moduleKey: null, sources: null, skip: true };
   const scope = plan.moduleKey && !scopeModule
@@ -182,6 +183,10 @@ export function useCommandEngine({ query, active, activeModule = null }) {
       setWidened(false);
       setQuery(item.text ?? "");
       return "keep";
+    }
+    if (item.kind === "query") {
+      analytics?.onQuery?.(item.query, item.text);
+      return "done";
     }
     if (item.kind === "intent") {
       performIntent(item, { navigate, modules: availableModules, token });

@@ -20,7 +20,7 @@ const IMAGE_LINK_SECONDS = 7 * 24 * 3600;
 const FILTER_KEYS = Object.keys(inventoryFiltersSchema.shape);
 const BOM = '﻿';
 
-const csvCell = (value) => {
+export const csvCell = (value) => {
   const text = value === null || value === undefined ? '' : String(value);
   // Spreadsheet formula injection: a leading = + - @ would execute in Excel.
   const safe = /^[=+@]/.test(text) || (/^-/.test(text) && !/^-?\d+([.,]\d+)?$/.test(text)) ? `'${text}` : text;

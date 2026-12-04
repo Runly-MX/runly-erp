@@ -16,6 +16,7 @@ import { createBookingsDomain } from "./domains/bookings.js";
 import { createTicketingDomain } from "./domains/ticketing.js";
 import { createConnectionsDomain } from "./domains/connections.js";
 import { createTrashDomain } from "./domains/trash.js";
+import { createHomeDomain } from "./domains/home.js";
 import { createInventoryCustodyDomain } from "./domains/inventory-custody.js";
 import { createInventoryLabelsDomain } from "./domains/inventory-labels.js";
 import { createInventoryAreasDomain } from "./domains/inventory-areas.js";
@@ -2406,6 +2407,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     ticketing: createTicketingDomain({ request, withAuthHeaders, toQueryString }),
     connections: createConnectionsDomain({ request, withAuthHeaders, toQueryString }),
     trash: createTrashDomain({ request, withAuthHeaders, toQueryString }),
+    home: createHomeDomain({ request, requestBlob, withAuthHeaders }),
     moduleCatalog: createModuleCatalogDomain({ request, withAuthHeaders }),
     projects: {
       listProjects: (token) =>
