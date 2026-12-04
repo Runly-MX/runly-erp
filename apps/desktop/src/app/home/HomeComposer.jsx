@@ -8,7 +8,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUp, Info, Loader2, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
+import { ArrowUp, Info, Loader2, Paperclip, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
 import { ErrorState, ModuleNavIcon, cn } from "@runly/ui";
 import { useCommandStore } from "../../stores/command";
 import { useCommandEngine } from "../../lib/useCommandEngine";
@@ -17,6 +17,7 @@ import { glassTileStyle, itemAccent } from "../../lib/paletteAccent";
 import { SPRING_SNAP, panelPop } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { ScopeChip } from "../../components/ScopeChip";
+import { ACCEPT } from "../../lib/universal/query/attachments";
 
 const PREFIXES = [
   { prefix: "/", label: "Comandos" },
@@ -80,10 +81,12 @@ const MIRAI_PREFIX = /^@mirai\s+/i;
 
 // onQuery(query, text) (Home 2.1): a deterministic query row was chosen; queryPlan is the plan on screen
 // (continuations like "solo Cisco" change it). Without onQuery the composer offers no query rows.
-export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null }) {
+// onAttach(files) (Home 2.1 Q3): attach button, pasted files. It does not depend on MirAI.
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
+  const fileRef = useRef(null);
   const rootRef = useRef(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -358,6 +361,12 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
+            onPaste={(e) => {
+              // A pasted image or file is attached; pasted text stays text.
+              if (!onAttach || !e.clipboardData?.files?.length) return;
+              e.preventDefault();
+              onAttach(e.clipboardData.files);
+            }}
             placeholder={mirai ? "Pregunta a MirAI..." : dock ? "Busca o ve a cualquier parte..." : "Busca, escribe o realiza una acción..."}
             className={cn(
               "min-w-0 flex-1 bg-transparent text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]",
@@ -376,6 +385,20 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             >
               <X size={16} />
             </button>
+          )}
+          {onAttach && !mirai && (
+            <>
+              <input ref={fileRef} type="file" multiple accept={ACCEPT} className="hidden" tabIndex={-1} aria-hidden onChange={(e) => { onAttach(e.target.files); e.target.value = ""; }} />
+              <button
+                type="button"
+                aria-label="Adjuntar archivo"
+                title="Adjuntar archivo (Excel, CSV, PDF, Word, texto o imagen)"
+                onClick={() => fileRef.current?.click()}
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] transition-[background-color,transform] duration-150 hover:bg-[hsl(var(--foreground)/0.06)] hover:text-[hsl(var(--foreground))] active:scale-[0.94]"
+              >
+                <Paperclip size={dock ? 18 : 17} aria-hidden />
+              </button>
+            </>
           )}
           {!dock && !query && !mirai && (
             <kbd className="hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] transition-opacity duration-150 group-focus-within/composer:opacity-0 lg:inline">Ctrl K</kbd>

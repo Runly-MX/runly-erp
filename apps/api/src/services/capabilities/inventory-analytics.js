@@ -132,7 +132,14 @@ export async function groupItems(prisma, { companyId, where, groupBy, filters = 
   };
 }
 
-const LIST_SELECT = {
+export const toListRow = (r) => ({
+  id: r.id, name: r.name, assetTag: r.assetTag, serialNumber: r.serialNumber, model: r.model,
+  status: STATUS_LABELS[r.status] ?? r.status, adminStatus: ADMIN_STATUS_LABELS[r.adminStatus] ?? r.adminStatus,
+  brand: r.brand?.name ?? null, category: r.category?.name ?? null, location: r.location?.name ?? null, area: r.area?.name ?? null,
+  createdAt: r.createdAt,
+});
+
+export const LIST_SELECT = {
   id: true, name: true, assetTag: true, serialNumber: true, model: true, status: true, adminStatus: true, createdAt: true,
   brand: { select: { name: true } }, category: { select: { name: true } }, location: { select: { name: true } }, area: { select: { name: true } },
 };
@@ -146,12 +153,7 @@ export async function listItems(prisma, { where, page = 1, limit = 20 }) {
   ]);
   return {
     kind: 'list', total, page: Math.floor(skip / take) + 1, limit: take, more: skip + rows.length < total,
-    rows: rows.map((r) => ({
-      id: r.id, name: r.name, assetTag: r.assetTag, serialNumber: r.serialNumber, model: r.model,
-      status: STATUS_LABELS[r.status] ?? r.status, adminStatus: ADMIN_STATUS_LABELS[r.adminStatus] ?? r.adminStatus,
-      brand: r.brand?.name ?? null, category: r.category?.name ?? null, location: r.location?.name ?? null, area: r.area?.name ?? null,
-      createdAt: r.createdAt,
-    })),
+    rows: rows.map(toListRow),
   };
 }
 
