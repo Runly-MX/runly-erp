@@ -79,3 +79,48 @@ test('memory source (calendar): bounded period, only loaded events, scheduled ho
   await assert.rejects(svc.run({ ...plan, op: 'count', filters: { from: '2026-01-01', to: '2026-12-31' } }, ctx), /máximo/);
   assert.equal(sourceCapabilities(sources).find((c) => c.moduleKey === 'runly.files').tools[0].permission, 'files.assets.read');
 });
+
+import { validateHomeQueries } from '@runly/module-engine/browser';
+import { builderSource } from '../sources/builder.js';
+import { vocabularyOf } from '../index.js';
+
+const TICKETS = { key: 'tickets', model: 'ticket', permission: 'mesa.ticket.read', label: 'Tickets', noun: ['ticket', 'tickets'], words: ['ticket', 'tickets'], filters: ['estado'], dimensions: ['estado', 'prioridad'], measures: ['horas'], columns: ['titulo', 'estado'] };
+const MODEL = { name: 'mesa.ticket', tableName: 'mesa_ticket', companyScoped: true, fields: [
+  { name: 'titulo', label: 'Título', type: 'text' },
+  { name: 'estado', label: 'Estado', type: 'select', options: [{ value: 'open', label: 'Abierto' }, { value: 'closed', label: 'Cerrado' }] },
+  { name: 'prioridad', label: 'Prioridad', type: 'select', options: ['ALTA', 'BAJA'] },
+  { name: 'horas', label: 'Horas', type: 'decimal' },
+] };
+const COLS = new Set(['id', 'company_id', 'enabled', 'created_at', 'titulo', 'estado', 'prioridad', 'horas']);
+const MOD = { key: 'custom.mesa', name: 'Mesa', manifest: { navigation: [{ path: '/app/m/custom.mesa/tickets' }] } };
+
+test('RME3 homeQueries: closed contract; stale or wrong-typed fields drop the query', () => {
+  const errors = [];
+  validateHomeQueries({ permissions: [{ key: 'mesa.ticket.read' }], homeQueries: [TICKETS, { ...TICKETS, key: 'x', sql: 'select 1', permission: 'otro.read', columns: ['a;drop'] }] }, errors);
+  assert.ok(errors.some((e) => e.includes('sql is not supported')) && errors.some((e) => e.includes('not declared')) && errors.some((e) => e.includes('columns')));
+  assert.equal(errors.filter((e) => e.startsWith('homeQueries[0]')).length, 0);
+  assert.equal(builderSource(MOD, { ...TICKETS, filters: ['titulo'] }, MODEL, COLS, {}), null);
+  assert.equal(builderSource(MOD, TICKETS, MODEL, new Set([...COLS].filter((c) => c !== 'horas')), {}), null);
+  assert.equal(builderSource(MOD, TICKETS, { ...MODEL, companyScoped: false }, COLS, {}), null);
+  const voc = vocabularyOf(builderSource(MOD, TICKETS, MODEL, COLS, {}));
+  assert.deepEqual(voc.rules.slice(0, 2), [{ w: 'abierto', f: { estado: 'open' } }, { w: 'cerrado', f: { estado: 'closed' } }]);
+  assert.equal(voc.path, '/app/m/custom.mesa/tickets');
+});
+
+test('RME3 homeQueries: company first, values bound, labels from options, drill only through declared filters', async () => {
+  const calls = [];
+  const prisma = { $queryRawUnsafe: async (sql, ...params) => { calls.push({ sql, params }); return sql.includes('GROUP BY') ? [{ key: 'open', count: 3, value: 7.5 }, { key: null, count: 1, value: 0 }] : [{ total: 4, value: 7.5 }]; } };
+  const source = builderSource(MOD, TICKETS, MODEL, COLS, prisma);
+  const svc = createHomeQueryService({ prisma, registry: registry(['home.custom.mesa.tickets']), sources: [source] });
+  const plan = { v: 1, module: 'custom.mesa', entity: 'tickets' };
+  const out = await svc.run({ ...plan, op: 'group', groupBy: 'estado', measure: 'horas', filters: { estado: 'open' } }, ctx);
+  assert.deepEqual(out.result.groups.map((g) => [g.label, g.count, g.value, g.drill]), [['Abierto', 3, 7.5, { filters: { estado: 'open' } }], ['Sin estado', 1, 0, null]]);
+  assert.deepEqual(out.chips.map((c) => c.label), ['Estado: Abierto']);
+  for (const { sql, params } of calls) {
+    assert.match(sql, /WHERE "company_id" = \$1::uuid AND "enabled" = true AND "estado"::text = \$2/);
+    assert.deepEqual(params, [CO, 'open']);
+  }
+  await assert.rejects(svc.run({ ...plan, op: 'count', filters: { estado: "x' OR 1=1" } }, ctx), (e) => e.status === 400);
+  await assert.rejects(svc.run({ ...plan, op: 'group', groupBy: 'titulo' }, ctx), (e) => e.status === 400);
+  await assert.rejects(createHomeQueryService({ prisma, registry: registry([]), sources: [source] }).run({ ...plan, op: 'count' }, ctx), (e) => e.status === 403);
+});

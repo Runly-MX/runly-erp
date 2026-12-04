@@ -114,7 +114,8 @@ import { createPfmRouter } from "./routes/pfm/index.js";
 import { createUsersRouter } from './routes/users-routes.js'
 import { createSearchRouter } from "./routes/search-routes.js";
 import { createHomeQueryRouter } from "./routes/home-query-routes.js";
-import { createHomeSources, sourceCapabilities } from "./services/home-query/sources/index.js";
+import { createHomeQueryCatalog, createHomeSources, sourceCapabilities } from "./services/home-query/sources/index.js";
+import { createHomeQueryService } from "./services/home-query/index.js";
 import { createMiraiCapabilityRegistry } from "./routes/chat/mirai-capability-registry.js";
 import { createScopedErpContextResolver } from "./routes/chat/mirai-scoped-context.js";
 import { createFleetRouter } from "./routes/fleet/index.js";
@@ -2681,13 +2682,17 @@ mountWithAuth(app, createPfmRouter({ prisma, requirePermission, requireAnyPermis
 mountWithAuth(app, createUsersRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
 mountWithAuth(app, createSearchRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
 // Home 2.1: deterministic queries over declared sources, availability decided by the same capability registry MirAI uses (no model, no internet).
-const homeQuerySources = createHomeSources({ prisma });
+// Builder modules join through manifest.homeQueries (the catalog follows installs without a restart).
+const homeQueryScope = createScopedErpContextResolver({ prisma, resolveUserContext: getUserContextByAuthId });
 mountWithAuth(app, createHomeQueryRouter({
-  prisma, requireActiveCompany, supabaseAdmin, sources: homeQuerySources,
-  registry: createMiraiCapabilityRegistry({
+  prisma, requireActiveCompany, supabaseAdmin,
+  service: createHomeQueryCatalog({
     prisma,
-    resolveScopedErpContext: createScopedErpContextResolver({ prisma, resolveUserContext: getUserContextByAuthId }),
-    capabilities: sourceCapabilities(homeQuerySources),
+    base: createHomeSources({ prisma }),
+    build: (sources) => createHomeQueryService({
+      prisma, sources,
+      registry: createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext: homeQueryScope, capabilities: sourceCapabilities(sources) }),
+    }),
   }),
 }));
 mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, enrichFilesWithSignedUrls: filesService.enrichFilesWithSignedUrls.bind(filesService) }));
