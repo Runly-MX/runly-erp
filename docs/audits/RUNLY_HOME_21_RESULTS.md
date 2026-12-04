@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-03 (cierre: 2026-12-04). Estado: candidato de liberacion **local listo para autorizar su publicacion**. Todo esta en commits locales sobre `main`: sin push, sin despliegue, sin migraciones, sin paquetes ni imagenes publicadas. Base: `docs/audits/RUNLY_HOME_21_Q0_AUDIT.md` (`4def96536`). MirAI 2.0 queda fuera.
 
+**Publicado el 2026-12-04** como `95fd6c604` (paquetes `0.1.0-source.95fd6c604...`, Hub `17c835b`/`b52a4f2`, runly-web `c860169`); SHA, CI, imagenes, compatibilidad, actualizacion y rollback en `docs/releases/RUNLY_HOME_21_RELEASE_2026-12-04.md`. Los SHA de esta tabla son los locales originales.
+
 El resultado del cierre (validaciones pendientes, compatibilidad entre repositorios y procedimiento de publicacion) esta en las secciones 13 a 18.
 
 | Bloque | Commit | Contenido |
