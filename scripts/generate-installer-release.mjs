@@ -51,7 +51,7 @@ try {
   outputs.set(`bootstrap-${mode}.ps1`, ps)
 }
 const legacy = {}
-const log = execFileSync('git', ['log', '--format=', '--raw', '--no-abbrev', '--no-renames', '--', directory], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+const log = execFileSync('git', ['log', '--format=', '--raw', '--no-abbrev', '--no-renames', '--', `:(top)${directory}`], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 for (const line of log.split('\n')) {
   const match = /^:\d+ \d+ ([a-f0-9]{40}) ([a-f0-9]{40}) [A-Z]\tinfra\/installer\/(.+)$/.exec(line)
   if (!match) continue
