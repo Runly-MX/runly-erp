@@ -1,0 +1,660 @@
+diff --git a/src/Pattern/Pattern.ts b/src/Pattern/Pattern.ts
+index df2283a2c6ea78917670b0beffda86abf3ff5601..b4046c1a6b86b35b9e3f81a611314837f6f2ac4a 100644
+--- a/src/Pattern/Pattern.ts
++++ b/src/Pattern/Pattern.ts
+@@ -12,6 +12,7 @@ import type {
+   SerializedPatternOptions,
+ } from './types';
+ import { log } from '../util/internals/console';
++import { escapeXml } from '../util/lang_string';
+ 
+ /**
+  * @see {@link http://fabricjs.com/patterns demo}
+@@ -187,12 +188,12 @@ export class Pattern {
+             );
+ 
+     return [
+-      `<pattern id="SVGID_${id}" x="${patternOffsetX}" y="${patternOffsetY}" width="${patternWidth}" height="${patternHeight}">`,
++      `<pattern id="SVGID_${escapeXml(id)}" x="${patternOffsetX}" y="${patternOffsetY}" width="${patternWidth}" height="${patternHeight}">`,
+       `<image x="0" y="0" width="${
+         (patternSource as HTMLImageElement).width
+       }" height="${
+         (patternSource as HTMLImageElement).height
+-      }" xlink:href="${this.sourceToString()}"></image>`,
++      }" xlink:href="${escapeXml(this.sourceToString())}"></image>`,
+       `</pattern>`,
+       '',
+     ].join('\n');
+diff --git a/src/Shadow.ts b/src/Shadow.ts
+index 40cddb19beabe4a6a49bcf1f1cf4650b373ccc67..74b7a02ff8bf31ab1fc16226b43763d4c75c8782 100644
+--- a/src/Shadow.ts
++++ b/src/Shadow.ts
+@@ -6,6 +6,7 @@ import { Point } from './Point';
+ import type { FabricObject } from './shapes/Object/FabricObject';
+ import type { TClassProperties } from './typedefs';
+ import { uid } from './util/internals/uid';
++import { escapeXml } from './util/lang_string';
+ import { pickBy } from './util/misc/pick';
+ import { degreesToRadians } from './util/misc/radiansDegreesConversion';
+ import { toFixed } from './util/misc/toFixed';
+@@ -27,7 +28,6 @@ import { rotateVector } from './util/misc/vectors';
+ 
+ (?:$|\s): This captures either the end of the line or a whitespace character. It ensures that the match ends either at the end of the string or with a whitespace character.
+    */
+-// eslint-disable-next-line max-len
+ 
+ const shadowOffsetRegex = '(-?\\d+(?:\\.\\d*)?(?:px)?(?:\\s?|$))?';
+ 
+@@ -111,7 +111,7 @@ export class Shadow {
+    */
+   declare nonScaling: boolean;
+ 
+-  declare id: number;
++  declare id: number | string;
+ 
+   static ownDefaults = shadowDefaultValues;
+ 
+@@ -169,6 +169,7 @@ export class Shadow {
+         degreesToRadians(-object.angle),
+       ),
+       BLUR_BOX = 20,
++      NUM_FRACTION_DIGITS = config.NUM_FRACTION_DIGITS,
+       color = new Color(this.color);
+     let fBoxX = 40,
+       fBoxY = 40;
+@@ -179,14 +180,14 @@ export class Shadow {
+       fBoxX =
+         toFixed(
+           (Math.abs(offset.x) + this.blur) / object.width,
+-          config.NUM_FRACTION_DIGITS,
++          NUM_FRACTION_DIGITS,
+         ) *
+           100 +
+         BLUR_BOX;
+       fBoxY =
+         toFixed(
+           (Math.abs(offset.y) + this.blur) / object.height,
+-          config.NUM_FRACTION_DIGITS,
++          NUM_FRACTION_DIGITS,
+         ) *
+           100 +
+         BLUR_BOX;
+@@ -198,19 +199,19 @@ export class Shadow {
+       offset.y *= -1;
+     }
+ 
+-    return `<filter id="SVGID_${this.id}" y="-${fBoxY}%" height="${
++    return `<filter id="SVGID_${escapeXml(this.id)}" y="-${fBoxY}%" height="${
+       100 + 2 * fBoxY
+     }%" x="-${fBoxX}%" width="${
+       100 + 2 * fBoxX
+     }%" >\n\t<feGaussianBlur in="SourceAlpha" stdDeviation="${toFixed(
+       this.blur ? this.blur / 2 : 0,
+-      config.NUM_FRACTION_DIGITS,
++      NUM_FRACTION_DIGITS,
+     )}"></feGaussianBlur>\n\t<feOffset dx="${toFixed(
+       offset.x,
+-      config.NUM_FRACTION_DIGITS,
++      NUM_FRACTION_DIGITS,
+     )}" dy="${toFixed(
+       offset.y,
+-      config.NUM_FRACTION_DIGITS,
++      NUM_FRACTION_DIGITS,
+     )}" result="oBlur" ></feOffset>\n\t<feFlood flood-color="${color.toRgb()}" flood-opacity="${color.getAlpha()}"/>\n\t<feComposite in2="oBlur" operator="in" />\n\t<feMerge>\n\t\t<feMergeNode></feMergeNode>\n\t\t<feMergeNode in="SourceGraphic"></feMergeNode>\n\t</feMerge>\n</filter>\n`;
+   }
+ 
+diff --git a/src/canvas/StaticCanvas.ts b/src/canvas/StaticCanvas.ts
+index 62568ecec2b7c879fc8b7c38336c078a3f1be172..819c3ed5763f83545cc97196b395b900918f565a 100644
+--- a/src/canvas/StaticCanvas.ts
++++ b/src/canvas/StaticCanvas.ts
+@@ -44,6 +44,7 @@ import type { StaticCanvasOptions } from './StaticCanvasOptions';
+ import { staticCanvasDefaults } from './StaticCanvasOptions';
+ import { log, FabricError } from '../util/internals/console';
+ import { getDevicePixelRatio } from '../env';
++import { escapeXml } from '../util/lang_string';
+ 
+ /**
+  * Having both options in TCanvasSizeOptions set to true transform the call in a calcOffset
+@@ -997,7 +998,9 @@ export class StaticCanvas<
+     this._setSVGPreamble(markup, options);
+     this._setSVGHeader(markup, options);
+     if (this.clipPath) {
+-      markup.push(`<g clip-path="url(#${this.clipPath.clipPathId})" >\n`);
++      markup.push(
++        `<g clip-path="url(#${escapeXml(this.clipPath.clipPathId ?? '')})" >\n`,
++      );
+     }
+     this._setSVGBgOverlayColor(markup, 'background');
+     this._setSVGBgOverlayImage(markup, 'backgroundImage', reviver);
+diff --git a/src/gradient/Gradient.ts b/src/gradient/Gradient.ts
+index 1d22e2e34fdb577fb8194977ceded625d79537fa..1b2f73740eb970438b697ce10523f6034bdd49b4 100644
+--- a/src/gradient/Gradient.ts
++++ b/src/gradient/Gradient.ts
+@@ -20,6 +20,7 @@ import type {
+ } from './typedefs';
+ import { classRegistry } from '../ClassRegistry';
+ import { isPath } from '../util/typeAssertions';
++import { escapeXml } from '../util/lang_string';
+ 
+ /**
+  * Gradient class
+@@ -209,7 +210,7 @@ export class Gradient<
+     transform[5] -= offsetY;
+ 
+     const commonAttributes = [
+-      `id="SVGID_${this.id}"`,
++      `id="SVGID_${escapeXml(String(this.id))}"`,
+       `gradientUnits="${gradientUnits}"`,
+       `gradientTransform="${
+         preTransform ? preTransform + ' ' : ''
+@@ -217,39 +218,51 @@ export class Gradient<
+       '',
+     ].join(' ');
+ 
++    const sanitizeCoord = (value: unknown) => parseFloat(String(value));
++
+     if (this.type === 'linear') {
+       const { x1, y1, x2, y2 } = this.coords;
++      const sx1 = sanitizeCoord(x1);
++      const sy1 = sanitizeCoord(y1);
++      const sx2 = sanitizeCoord(x2);
++      const sy2 = sanitizeCoord(y2);
+       markup.push(
+         '<linearGradient ',
+         commonAttributes,
+         ' x1="',
+-        x1,
++        sx1,
+         '" y1="',
+-        y1,
++        sy1,
+         '" x2="',
+-        x2,
++        sx2,
+         '" y2="',
+-        y2,
++        sy2,
+         '">\n',
+       );
+     } else if (this.type === 'radial') {
+       const { x1, y1, x2, y2, r1, r2 } = this
+         .coords as GradientCoords<'radial'>;
+-      const needsSwap = r1 > r2;
++      const sx1 = sanitizeCoord(x1);
++      const sy1 = sanitizeCoord(y1);
++      const sx2 = sanitizeCoord(x2);
++      const sy2 = sanitizeCoord(y2);
++      const sr1 = sanitizeCoord(r1);
++      const sr2 = sanitizeCoord(r2);
++      const needsSwap = sr1 > sr2;
+       // svg radial gradient has just 1 radius. the biggest.
+       markup.push(
+         '<radialGradient ',
+         commonAttributes,
+         ' cx="',
+-        needsSwap ? x1 : x2,
++        needsSwap ? sx1 : sx2,
+         '" cy="',
+-        needsSwap ? y1 : y2,
++        needsSwap ? sy1 : sy2,
+         '" r="',
+-        needsSwap ? r1 : r2,
++        needsSwap ? sr1 : sr2,
+         '" fx="',
+-        needsSwap ? x2 : x1,
++        needsSwap ? sx2 : sx1,
+         '" fy="',
+-        needsSwap ? y2 : y1,
++        needsSwap ? sy2 : sy1,
+         '">\n',
+       );
+       if (needsSwap) {
+@@ -259,25 +272,24 @@ export class Gradient<
+           colorStop.offset = 1 - colorStop.offset;
+         });
+       }
+-      const minRadius = Math.min(r1, r2);
++      const minRadius = Math.min(sr1, sr2);
+       if (minRadius > 0) {
+         // i have to shift all colorStops and add new one in 0.
+-        const maxRadius = Math.max(r1, r2),
++        const maxRadius = Math.max(sr1, sr2),
+           percentageShift = minRadius / maxRadius;
+         colorStops.forEach((colorStop) => {
+           colorStop.offset += percentageShift * (1 - colorStop.offset);
+         });
+       }
+     }
+-
+     colorStops.forEach(({ color, offset, opacity }) => {
+       markup.push(
+         '<stop ',
+         'offset="',
+         offset * 100 + '%',
+         '" style="stop-color:',
+-        color,
+-        typeof opacity !== 'undefined' ? ';stop-opacity: ' + opacity : ';',
++        escapeXml(color),
++        typeof opacity !== 'undefined' ? ';stop-opacity: ' + escapeXml(opacity) : ';',
+         '"/>\n',
+       );
+     });
+diff --git a/src/shapes/Circle.ts b/src/shapes/Circle.ts
+index 6512001d70782b2705021536bbd953e79aecda19..7a3b2166e964c79b98063f8f1f273f49216e358b 100644
+--- a/src/shapes/Circle.ts
++++ b/src/shapes/Circle.ts
+@@ -10,6 +10,7 @@ import type { Abortable, TClassProperties, TOptions } from '../typedefs';
+ import type { FabricObjectProps, SerializedObjectProps } from './Object/types';
+ import type { CSSRules } from '../parser/typedefs';
+ import { SCALE_X, SCALE_Y } from '../constants';
++import { escapeXml } from '../util/lang_string';
+ 
+ interface UniqueCircleProps {
+   /**
+@@ -174,7 +175,8 @@ export class Circle<
+    * of the instance
+    */
+   _toSVG(): string[] {
+-    const angle = (this.endAngle - this.startAngle) % 360;
++    const { radius, startAngle, endAngle } = this;
++    const angle = (endAngle - startAngle) % 360;
+ 
+     if (angle === 0) {
+       return [
+@@ -182,13 +184,12 @@ export class Circle<
+         'COMMON_PARTS',
+         'cx="0" cy="0" ',
+         'r="',
+-        `${this.radius}`,
++        `${escapeXml(radius)}`,
+         '" />\n',
+       ];
+     } else {
+-      const { radius } = this;
+-      const start = degreesToRadians(this.startAngle),
+-        end = degreesToRadians(this.endAngle),
++      const start = degreesToRadians(startAngle),
++        end = degreesToRadians(endAngle),
+         startX = cos(start) * radius,
+         startY = sin(start) * radius,
+         endX = cos(end) * radius,
+diff --git a/src/shapes/Ellipse.ts b/src/shapes/Ellipse.ts
+index 0017a49c0d4fb52168273d91ca7f5e848524106a..692869f732e261b353f3e4bfff1639838e1654a4 100644
+--- a/src/shapes/Ellipse.ts
++++ b/src/shapes/Ellipse.ts
+@@ -7,6 +7,7 @@ import { FabricObject, cacheProperties } from './Object/FabricObject';
+ import type { FabricObjectProps, SerializedObjectProps } from './Object/types';
+ import type { ObjectEvents } from '../EventTypeDefs';
+ import type { CSSRules } from '../parser/typedefs';
++import { escapeXml } from '../util/lang_string';
+ 
+ export const ellipseDefaultValues: Partial<TClassProperties<Ellipse>> = {
+   rx: 0,
+@@ -130,7 +131,7 @@ export class Ellipse<
+     return [
+       '<ellipse ',
+       'COMMON_PARTS',
+-      `cx="0" cy="0" rx="${this.rx}" ry="${this.ry}" />\n`,
++      `cx="0" cy="0" rx="${escapeXml(this.rx)}" ry="${escapeXml(this.ry)}" />\n`,
+     ];
+   }
+ 
+diff --git a/src/shapes/Group.ts b/src/shapes/Group.ts
+index 8ca96da06a1c465cd4ae1e053ed65c4acdd23e51..1d0b040e18fe49033a26ec7347d9334940f5b1a7 100644
+--- a/src/shapes/Group.ts
++++ b/src/shapes/Group.ts
+@@ -35,6 +35,7 @@ import {
+ import type { SerializedLayoutManager } from '../LayoutManager/LayoutManager';
+ import type { FitContentLayout } from '../LayoutManager';
+ import type { DrawContext } from './Object/Object';
++import { escapeXml } from '../util/lang_string';
+ 
+ /**
+  * This class handles the specific case of creating a group using {@link Group#fromObject} and is not meant to be used in any other case.
+@@ -652,7 +653,7 @@ export class Group
+   getSvgStyles(): string {
+     const opacity =
+         typeof this.opacity !== 'undefined' && this.opacity !== 1
+-          ? `opacity: ${this.opacity};`
++          ? `opacity: ${escapeXml(this.opacity)};`
+           : '',
+       visibility = this.visible ? '' : ' visibility: hidden;';
+     return [opacity, this.getSvgFilter(), visibility].join('');
+diff --git a/src/shapes/Image.ts b/src/shapes/Image.ts
+index e5a358925288d37a78c4d33245fa163375df8144..85b6ae33618c15adc1d17cb7e5cdfa549449b3a5 100644
+--- a/src/shapes/Image.ts
++++ b/src/shapes/Image.ts
+@@ -31,6 +31,7 @@ import type { CSSRules } from '../parser/typedefs';
+ import type { Resize } from '../filters/Resize';
+ import type { TCachedFabricObject } from './Object/Object';
+ import { log } from '../util/internals/console';
++import { escapeXml } from '../util/lang_string';
+ 
+ // @todo Would be nice to have filtering code not imported directly.
+ 
+@@ -383,9 +384,9 @@ export class FabricImage<
+           '" y="' +
+           y +
+           '" width="' +
+-          this.width +
++          escapeXml(this.width) +
+           '" height="' +
+-          this.height +
++          escapeXml(this.height) +
+           '" />\n',
+         '</clipPath>\n',
+       );
+@@ -397,7 +398,7 @@ export class FabricImage<
+     imageMarkup.push(
+       '\t<image ',
+       'COMMON_PARTS',
+-      `xlink:href="${this.getSvgSrc(true)}" x="${x - this.cropX}" y="${
++      `xlink:href="${escapeXml(this.getSrc(true))}" x="${x - this.cropX}" y="${
+         y - this.cropY
+         // we're essentially moving origin of transformation from top/left corner to the center of the shape
+         // by wrapping it in container <g> element with actual transformation, then offsetting object to the top/left
+@@ -413,9 +414,9 @@ export class FabricImage<
+       const origFill = this.fill;
+       this.fill = null;
+       strokeSvg = [
+-        `\t<rect x="${x}" y="${y}" width="${this.width}" height="${
+-          this.height
+-        }" style="${this.getSvgStyles()}" />\n`,
++        `\t<rect x="${x}" y="${y}" width="${escapeXml(this.width)}" height="${escapeXml(
++          this.height,
++        )}" style="${this.getSvgStyles()}" />\n`,
+       ];
+       this.fill = origFill;
+     }
+@@ -464,7 +465,10 @@ export class FabricImage<
+    * @param {String} src Source string (URL)
+    * @param {LoadImageOptions} [options] Options object
+    */
+-  setSrc(src: string, { crossOrigin, signal }: LoadImageOptions = {}) {
++  setSrc(
++    src: string,
++    { crossOrigin, signal }: LoadImageOptions = {},
++  ): Promise<void> {
+     return loadImage(src, { crossOrigin, signal }).then((img) => {
+       typeof crossOrigin !== 'undefined' && this.set({ crossOrigin });
+       this.setElement(img);
+diff --git a/src/shapes/Line.ts b/src/shapes/Line.ts
+index ba5d3c9690bb67026a29f9ee57ae9f11e2570c8d..ad057e2896ace44f1136d3d42ffcfe1d7317e929 100644
+--- a/src/shapes/Line.ts
++++ b/src/shapes/Line.ts
+@@ -198,18 +198,14 @@ export class Line<
+    */
+   calcLinePoints(): UniqueLineProps {
+     const { x1: _x1, x2: _x2, y1: _y1, y2: _y2, width, height } = this;
+-    const xMult = _x1 <= _x2 ? -1 : 1,
+-      yMult = _y1 <= _y2 ? -1 : 1,
+-      x1 = (xMult * width) / 2,
+-      y1 = (yMult * height) / 2,
+-      x2 = (xMult * -width) / 2,
+-      y2 = (yMult * -height) / 2;
++    const xMult = _x1 <= _x2 ? -0.5 : 0.5,
++      yMult = _y1 <= _y2 ? -0.5 : 0.5;
+ 
+     return {
+-      x1,
+-      x2,
+-      y1,
+-      y2,
++      x1: xMult * width,
++      x2: xMult * -width,
++      y1: yMult * height,
++      y2: yMult * -height,
+     };
+   }
+ 
+diff --git a/src/shapes/Object/FabricObjectSVGExportMixin.ts b/src/shapes/Object/FabricObjectSVGExportMixin.ts
+index 5aa0ab6bcad0d88c4d3c7516d480fcef471a539a..7da6afe4b97d5aae175ad231e8e063bc365cad86 100644
+--- a/src/shapes/Object/FabricObjectSVGExportMixin.ts
++++ b/src/shapes/Object/FabricObjectSVGExportMixin.ts
+@@ -5,6 +5,7 @@ import { FILL, NONE, STROKE } from '../../constants';
+ import type { FabricObject } from './FabricObject';
+ import { isFiller } from '../../util/typeAssertions';
+ import { matrixToSVG } from '../../util/misc/svgExport';
++import { escapeXml } from '../../util/lang_string';
+ 
+ export class FabricObjectSVGExportMixin {
+   /**
+@@ -67,7 +68,9 @@ export class FabricObjectSVGExportMixin {
+       ';',
+       filter,
+       visibility,
+-    ].join('');
++    ]
++      .map((v) => escapeXml(v))
++      .join('');
+   }
+ 
+   /**
+@@ -75,7 +78,9 @@ export class FabricObjectSVGExportMixin {
+    * @return {String}
+    */
+   getSvgFilter(this: FabricObjectSVGExportMixin & FabricObject) {
+-    return this.shadow ? `filter: url(#SVGID_${this.shadow.id});` : '';
++    return this.shadow
++      ? `filter: url(#SVGID_${escapeXml(this.shadow.id)});`
++      : '';
+   }
+ 
+   /**
+@@ -86,7 +91,7 @@ export class FabricObjectSVGExportMixin {
+     this: FabricObjectSVGExportMixin & FabricObject & { id?: string },
+   ) {
+     return [
+-      this.id ? `id="${this.id}" ` : '',
++      this.id ? `id="${escapeXml(String(this.id))}" ` : '',
+       this.clipPath
+         ? `clip-path="url(#${
+             (this.clipPath as FabricObjectSVGExportMixin & FabricObject)
+@@ -248,6 +253,8 @@ export class FabricObjectSVGExportMixin {
+   }
+ 
+   addPaintOrder(this: FabricObjectSVGExportMixin & FabricObject) {
+-    return this.paintFirst !== FILL ? ` paint-order="${this.paintFirst}" ` : '';
++    return this.paintFirst !== FILL
++      ? ` paint-order="${escapeXml(this.paintFirst)}" `
++      : '';
+   }
+ }
+diff --git a/src/shapes/Path.ts b/src/shapes/Path.ts
+index def914840bfa497ad6b7b03cef90f5c0dd3f6e16..5df7415e6d0410f0943f3e5a767d69b867b0d826 100644
+--- a/src/shapes/Path.ts
++++ b/src/shapes/Path.ts
+@@ -215,11 +215,10 @@ export class Path<
+    * of the instance
+    */
+   _toSVG() {
+-    const path = joinPath(this.path, config.NUM_FRACTION_DIGITS);
+     return [
+       '<path ',
+       'COMMON_PARTS',
+-      `d="${path}" stroke-linecap="round" />\n`,
++      `d="${joinPath(this.path, config.NUM_FRACTION_DIGITS)}" stroke-linecap="round" />\n`,
+     ];
+   }
+ 
+diff --git a/src/shapes/Polyline.ts b/src/shapes/Polyline.ts
+index a02e4258a0a98f6b2d765049dc1c9620751e6d77..a3c45a3f38d8122b5ac65f833c8cc91d3b10622f 100644
+--- a/src/shapes/Polyline.ts
++++ b/src/shapes/Polyline.ts
+@@ -25,6 +25,7 @@ import {
+   TOP,
+ } from '../constants';
+ import type { CSSRules } from '../parser/typedefs';
++import { escapeXml } from '../util/lang_string';
+ 
+ export const polylineDefaultValues: Partial<TClassProperties<Polyline>> = {
+   /**
+@@ -324,27 +325,25 @@ export class Polyline<
+    * of the instance
+    */
+   _toSVG() {
+-    const points = [],
+-      diffX = this.pathOffset.x,
++    const diffX = this.pathOffset.x,
+       diffY = this.pathOffset.y,
+       NUM_FRACTION_DIGITS = config.NUM_FRACTION_DIGITS;
+ 
+-    for (let i = 0, len = this.points.length; i < len; i++) {
+-      points.push(
+-        toFixed(this.points[i].x - diffX, NUM_FRACTION_DIGITS),
+-        ',',
+-        toFixed(this.points[i].y - diffY, NUM_FRACTION_DIGITS),
+-        ' ',
+-      );
+-    }
++    const points = this.points
++      .map(
++        ({ x, y }) =>
++          `${toFixed(x - diffX, NUM_FRACTION_DIGITS)},${toFixed(y - diffY, NUM_FRACTION_DIGITS)}`,
++      )
++      .join(' ');
++
+     return [
+       `<${
+-        (this.constructor as typeof Polyline).type.toLowerCase() as
++        escapeXml((this.constructor as typeof Polyline).type).toLowerCase() as
+           | 'polyline'
+           | 'polygon'
+       } `,
+       'COMMON_PARTS',
+-      `points="${points.join('')}" />\n`,
++      `points="${points}" />\n`,
+     ];
+   }
+ 
+diff --git a/src/shapes/Rect.ts b/src/shapes/Rect.ts
+index 53e0962f37c1acaefd51e76dec0ee0f662a3710b..cdb7b6af7366c7c6e3d395af2cf3dfbdb95b4876 100644
+--- a/src/shapes/Rect.ts
++++ b/src/shapes/Rect.ts
+@@ -7,6 +7,7 @@ import { FabricObject, cacheProperties } from './Object/FabricObject';
+ import type { FabricObjectProps, SerializedObjectProps } from './Object/types';
+ import type { ObjectEvents } from '../EventTypeDefs';
+ import type { CSSRules } from '../parser/typedefs';
++import { escapeXml } from '../util/lang_string';
+ 
+ export const rectDefaultValues: Partial<TClassProperties<Rect>> = {
+   rx: 0,
+@@ -166,7 +167,7 @@ export class Rect<
+       'COMMON_PARTS',
+       `x="${-width / 2}" y="${
+         -height / 2
+-      }" rx="${rx}" ry="${ry}" width="${width}" height="${height}" />\n`,
++      }" rx="${escapeXml(rx)}" ry="${escapeXml(ry)}" width="${escapeXml(width)}" height="${escapeXml(height)}" />\n`,
+     ];
+   }
+ 
+diff --git a/src/shapes/Text/TextSVGExportMixin.ts b/src/shapes/Text/TextSVGExportMixin.ts
+index c0fcd4516ba6fc43a2c7407b18c0715b113d389d..3b507178abdfbee30dc3dcf7e96cc182b8a72d70 100644
+--- a/src/shapes/Text/TextSVGExportMixin.ts
++++ b/src/shapes/Text/TextSVGExportMixin.ts
+@@ -77,12 +77,12 @@ export class TextSVGExportMixin extends FabricObjectSVGExportMixin {
+     return [
+       textBgRects.join(''),
+       '\t\t<text xml:space="preserve" ',
+-      `font-family="${this.fontFamily.replace(dblQuoteRegex, "'")}" `,
+-      `font-size="${this.fontSize}" `,
+-      this.fontStyle ? `font-style="${this.fontStyle}" ` : '',
+-      this.fontWeight ? `font-weight="${this.fontWeight}" ` : '',
++      `font-family="${escapeXml(this.fontFamily.replace(dblQuoteRegex, "'"))}" `,
++      `font-size="${escapeXml(this.fontSize)}" `,
++      this.fontStyle ? `font-style="${escapeXml(this.fontStyle)}" ` : '',
++      this.fontWeight ? `font-weight="${escapeXml(this.fontWeight)}" ` : '',
+       textDecoration ? `text-decoration="${textDecoration}" ` : '',
+-      this.direction === 'rtl' ? `direction="${this.direction}" ` : '',
++      this.direction === 'rtl' ? `direction="rtl" ` : '',
+       'style="',
+       this.getSvgStyles(noShadow),
+       '"',
+@@ -112,7 +112,7 @@ export class TextSVGExportMixin extends FabricObjectSVGExportMixin {
+     // bounding-box background
+     this.backgroundColor &&
+       textBgRects.push(
+-        ...createSVGInlineRect(
++        createSVGInlineRect(
+           this.backgroundColor,
+           -this.width / 2,
+           -this.height / 2,
+@@ -270,7 +270,7 @@ export class TextSVGExportMixin extends FabricObjectSVGExportMixin {
+       if (currentColor !== lastColor) {
+         lastColor &&
+           textBgRects.push(
+-            ...createSVGInlineRect(
++            createSVGInlineRect(
+               lastColor,
+               leftOffset + boxStart,
+               textTopOffset,
+@@ -287,7 +287,7 @@ export class TextSVGExportMixin extends FabricObjectSVGExportMixin {
+     }
+     currentColor &&
+       textBgRects.push(
+-        ...createSVGInlineRect(
++        createSVGInlineRect(
+           lastColor,
+           leftOffset + boxStart,
+           textTopOffset,
+@@ -361,17 +361,17 @@ export class TextSVGExportMixin extends FabricObjectSVGExportMixin {
+     const thickness = textDecorationThickness || this.textDecorationThickness;
+     return [
+       stroke ? colorPropToSVG(STROKE, stroke) : '',
+-      strokeWidth ? `stroke-width: ${strokeWidth}; ` : '',
++      strokeWidth ? `stroke-width: ${escapeXml(strokeWidth)}; ` : '',
+       fontFamily
+         ? `font-family: ${
+             !fontFamily.includes("'") && !fontFamily.includes('"')
+-              ? `'${fontFamily}'`
+-              : fontFamily
++              ? `'${escapeXml(fontFamily)}'`
++              : escapeXml(fontFamily)
+           }; `
+         : '',
+-      fontSize ? `font-size: ${fontSize}px; ` : '',
+-      fontStyle ? `font-style: ${fontStyle}; ` : '',
+-      fontWeight ? `font-weight: ${fontWeight}; ` : '',
++      fontSize ? `font-size: ${escapeXml(fontSize)}px; ` : '',
++      fontStyle ? `font-style: ${escapeXml(fontStyle)}; ` : '',
++      fontWeight ? `font-weight: ${escapeXml(fontWeight)}; ` : '',
+       textDecoration
+         ? `text-decoration: ${textDecoration}; text-decoration-thickness: ${toFixed((thickness * this.getObjectScaling().y) / 10, config.NUM_FRACTION_DIGITS)}%; `
+         : '',
+diff --git a/src/util/lang_string.ts b/src/util/lang_string.ts
+index 9988630f54f1110d53cc09ce0e1b7af6d631e682..8e8b83eb2faa5090385b88ac19ae2012cff8361b 100644
+--- a/src/util/lang_string.ts
++++ b/src/util/lang_string.ts
+@@ -18,8 +18,9 @@ export const capitalize = (string: string, firstLetterOnly = false): string =>
+  * @param {String} string String to escape
+  * @return {String} Escaped version of a string
+  */
+-export const escapeXml = (string: string): string =>
+-  string
++export const escapeXml = (stringOrNumber: string | number): string =>
++  stringOrNumber
++    .toString()
+     .replace(/&/g, '&amp;')
+     .replace(/"/g, '&quot;')
+     .replace(/'/g, '&apos;')
+diff --git a/src/util/misc/svgParsing.ts b/src/util/misc/svgParsing.ts
+index 1892d8e7771adf349eeec4842f48d79d777a352b..5726f61d2ec2d9d9af1d40851a66f34fa0981999 100644
+--- a/src/util/misc/svgParsing.ts
++++ b/src/util/misc/svgParsing.ts
+@@ -2,6 +2,7 @@ import { Color } from '../../color/Color';
+ import { config } from '../../config';
+ import { DEFAULT_SVG_FONT_SIZE, FILL, NONE } from '../../constants';
+ import type { TBBox, SVGElementName, SupportedSVGUnit } from '../../typedefs';
++import { escapeXml } from '../lang_string';
+ import { toFixed } from './toFixed';
+ 
+ /**
+@@ -133,7 +134,7 @@ export const colorPropToSVG = (
+   if (!value) {
+     colorValue = 'none';
+   } else if (value.toLive) {
+-    colorValue = `url(#SVGID_${value.id})`;
++    colorValue = `url(#SVGID_${escapeXml(value.id)})`;
+   } else {
+     const color = new Color(value),
+       opacity = color.getAlpha();

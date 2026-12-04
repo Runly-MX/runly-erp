@@ -1369,14 +1369,14 @@ async function main() {
     ...addHostArgs,
     ...migrateNetworkArgs,
     "--env-file", localEnvFile,
-    resolvedApiImage, "pnpm", "exec", "prisma", "migrate", "deploy",
+    resolvedApiImage, "node", "/app/node_modules/prisma/build/index.js", "migrate", "deploy",
   ]);
   run("docker", [
     "run", "--rm",
     ...addHostArgs,
     ...migrateNetworkArgs,
     "--env-file", localEnvFile,
-    resolvedApiImage, "pnpm", "db:seed",
+    resolvedApiImage, "node", "/app/prisma/seed.js",
   ]);
   if (transcriptionMode === "local") {
     run("docker", [
@@ -1384,7 +1384,7 @@ async function main() {
       ...addHostArgs,
       ...migrateNetworkArgs,
       "--env-file", localEnvFile,
-      resolvedApiImage, "pnpm", "db:provision-transcriber-role",
+      resolvedApiImage, "node", "/app/prisma/provision-transcriber-role.mjs",
     ]);
   }
 

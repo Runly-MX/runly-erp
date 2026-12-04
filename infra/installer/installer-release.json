@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.03.1",
+  "version": "2026.12.03.2",
   "files": {
     ".env.local.example": {
       "sha256": "69d738011a6dd8de574795277dc1ab4f3501ae319748f5b1f310605e61a7c756",
@@ -290,12 +290,13 @@
       ]
     },
     "lib/installer-runtime.mjs": {
-      "sha256": "94bfa41feb7b022320674a2877d93a46e0b3d8db5db0ad8b5164813e5f968c31",
+      "sha256": "481f9352d0823cc75380552fc80adc91c5444a34508126165353b4a68ba08990",
       "modes": [
         "local",
         "external"
       ],
       "legacyGitBlobs": [
+        "3270f90b2c4d15a0509c0322cb76fd7bc7d3c146",
         "64685eadb59282a0eeee9900516c846a7bbf0a5a",
         "75c4bede845b43ab3a9db0e303ad45409c3a7ad9",
         "b4b0bee158e37d9f54ed326c4ff5e54051343e6b",
@@ -428,7 +429,7 @@
       ]
     },
     "setup-local.mjs": {
-      "sha256": "610afde0ba0d64bd7d7e1eb2ae6e62affd90796628c1979821c464cf941329c7",
+      "sha256": "38d0b9ec7b12e21e1471f7aa553b526d697c595954b227edb1f12f2fade29d88",
       "modes": [
         "local"
       ],
@@ -446,6 +447,7 @@
         "1e2e575f76a3b2036768940bfda7bc171bba1a23",
         "1fe1e24cd27d60b76bf64ba3b5b0814ad1891e90",
         "22f84b4ee6d5de92ce01edfeb93fc5fcad9f0b67",
+        "265d1920fc2784d5e6746b09dedc35b874d041c5",
         "275f439522bbc66aee4acc9037b646291e40ff5c",
         "40f08838d10069e2e99921faf1bbed26480929c4",
         "443b00601c6d07c3e4a2ec1c06d47cd718dbebe4",
@@ -752,7 +754,7 @@
       ]
     },
     "setup-external.mjs": {
-      "sha256": "85ebf3960733edc8f84424e26385c8225625813f92bb337f88d0ef20acb2ebb8",
+      "sha256": "48af962e4ffe7e1dc8d1ace77c35835c86fadc43d86f5d82306d3460b446d7a4",
       "modes": [
         "external"
       ],
@@ -769,6 +771,7 @@
         "2271f0fcfcc0df61d7f7bdf04cf9781bb840c093",
         "26ea812f604d55ee8a6323602acd09b90e428460",
         "2ebbcd568768e93954daca10fa3d164ba50e5b4a",
+        "35830ffa2fb3d2d62033f9fe790f5a32ba051011",
         "3c1ecd4ae23f3d850c46a530cab134e923d840b0",
         "4a5785aeb08bb006f502729026c898759b813933",
         "4e2850dcb8c5d0368cf4d1597bd3ae15c371866a",

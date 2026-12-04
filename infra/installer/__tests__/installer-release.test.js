@@ -142,6 +142,25 @@ test('images that download pnpm at runtime are rejected before migrating, with t
   assert.equal(calls.filter(args => args[0] === 'run').length, 1, 'web (nginx) has no pnpm to probe')
 })
 
+test('Node launchers are checked offline while legacy pnpm images retain their original probe', t => {
+  const cwd = fixture(t), calls = []
+  const spawn = (_program, args) => {
+    calls.push(args)
+    if (args[0] === 'run') return { status: 0, stdout: 'v22.23.5' }
+    return { status: 0, stdout: JSON.stringify([{ Id: `sha256:${'e'.repeat(64)}`, Config: { Labels: {
+      'io.runly.installer.contract': INSTALLER_CONTRACT, 'io.runly.runtime.launcher': 'node-1',
+    } } }]) }
+  }
+  const result = verifyRuntimeImages({ cwd, mode: 'local', images: { api: 'example/api:node', worker: 'example/worker:node' }, spawn })
+  assert.equal(result.api, `sha256:${'e'.repeat(64)}`)
+  const probes = calls.filter(args => args[0] === 'run')
+  assert.equal(probes.length, 2)
+  assert.ok(probes.every(args => args.includes('none') && args[args.indexOf('--entrypoint') + 1] === 'node'))
+  assert.ok(probes[0].at(-1).includes('/app/node_modules/prisma/build/index.js'))
+  assert.throws(() => verifyRuntimeImages({ cwd: fixture(t), mode: 'local', images: { api: 'example/api:broken' }, spawn: (program, args) =>
+    args[0] === 'run' ? { status: 1, stderr: 'missing executable' } : spawn(program, args) }), /cannot execute its bundled Node runtime offline/)
+})
+
 test('setup/recovery and script replacement cannot overlap', async t => {
   const root = fixture(t), release = acquireInstallerDeployment(root)
   assert.throws(() => acquireInstallerDeployment(root), /DEPLOYMENT_IN_PROGRESS/)

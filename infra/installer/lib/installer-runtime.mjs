@@ -83,7 +83,14 @@ export function acquireInstallerDeployment(cwd) {
 // with networking disabled so an image that would download pnpm at runtime is
 // rejected before any database change, instead of failing midway on EAI_AGAIN.
 const OFFLINE_PNPM_KINDS = new Set(['api', 'worker'])
-export function verifyOfflineRuntime({ cwd, kind, image, reference = image, spawn = spawnSync }) {
+export function verifyOfflineRuntime({ cwd, kind, image, reference = image, launcher, spawn = spawnSync }) {
+  if (launcher === 'node-1') {
+    const entry = kind === 'api' ? '/app/apps/api/src/index.js' : '/app/apps/worker/src/index.js'
+    const probe = `const fs=require('node:fs');for(const p of ${JSON.stringify([entry, '/app/node_modules/prisma/build/index.js'])})fs.accessSync(p);process.stdout.write(process.version)`
+    const result = spawn('docker', ['run', '--rm', '--pull=never', '--network', 'none', '--entrypoint', 'node', image, '-e', probe], { cwd, encoding: 'utf8', shell: false })
+    if (!result.error && result.status === 0 && /^v\d+\.\d+\.\d+\s*$/.test(result.stdout ?? '')) return
+    throw Error(`INSTALLER_RUNTIME_DEPENDENCY_UNAVAILABLE: ${kind} image ${reference} cannot execute its bundled Node runtime offline. Nothing was migrated or restarted.`)
+  }
   const result = spawn('docker', ['run', '--rm', '--pull=never', '--network', 'none', '--entrypoint', 'pnpm', image, '--version'], { cwd, encoding: 'utf8', shell: false })
   if (!result.error && result.status === 0 && /^\d+\.\d+\.\d+\s*$/.test(result.stdout ?? '')) return
   const output = `${result.stderr ?? ''}\n${result.stdout ?? ''}`
@@ -100,7 +107,7 @@ export function verifyRuntimeImages({ cwd, mode, images, spawn = spawnSync }) {
     const [metadata] = JSON.parse(result.stdout)
     if (metadata.Config?.Labels?.['io.runly.installer.contract'] !== INSTALLER_CONTRACT) throw Error(`INSTALLER_IMAGE_INCOMPATIBLE: ${kind}; publish/select images with contract ${INSTALLER_CONTRACT} before migrating`)
     if (!/^sha256:[a-f0-9]{64}$/.test(metadata.Id)) throw Error('INSTALLER_IMAGE_ID_INVALID')
-    if (OFFLINE_PNPM_KINDS.has(kind)) verifyOfflineRuntime({ cwd, kind, image: metadata.Id, reference: image, spawn })
+    if (OFFLINE_PNPM_KINDS.has(kind)) verifyOfflineRuntime({ cwd, kind, image: metadata.Id, reference: image, launcher: metadata.Config?.Labels?.['io.runly.runtime.launcher'], spawn })
     pinned[kind] = metadata.Id
     selected[kind] = { reference: image, id: metadata.Id }
   }

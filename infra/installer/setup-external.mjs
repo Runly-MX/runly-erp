@@ -1183,10 +1183,10 @@ async function main() {
       "--add-host", "host.docker.internal:host-gateway",
       "--env-file", envFile,
     ];
-    run("docker", [...dockerRunBase, resolvedApiImage, "pnpm", "exec", "prisma", "migrate", "deploy"]);
-    run("docker", [...dockerRunBase, resolvedApiImage, "pnpm", "db:seed"]);
+    run("docker", [...dockerRunBase, resolvedApiImage, "node", "/app/node_modules/prisma/build/index.js", "migrate", "deploy"]);
+    run("docker", [...dockerRunBase, resolvedApiImage, "node", "/app/prisma/seed.js"]);
     if (transcription.mode === "local") {
-      run("docker", [...dockerRunBase, resolvedApiImage, "pnpm", "db:provision-transcriber-role"]);
+      run("docker", [...dockerRunBase, resolvedApiImage, "node", "/app/prisma/provision-transcriber-role.mjs"]);
     }
   }
 

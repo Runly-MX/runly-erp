@@ -3,7 +3,7 @@ set -e
 case "${RUNLY_SKIP_DB_INIT:-0}" in
   0)
     echo "[Runly] Applying database migrations..."
-    pnpm exec prisma migrate deploy
+    node /app/node_modules/prisma/build/index.js migrate deploy
     echo "[Runly] Running seed..."
     node prisma/seed.js
     ;;
@@ -16,4 +16,4 @@ case "${RUNLY_SKIP_DB_INIT:-0}" in
     ;;
 esac
 echo "[Runly] Starting API..."
-exec pnpm --filter @runly/api start
+exec node /app/apps/api/src/index.js

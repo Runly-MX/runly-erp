@@ -1,4 +1,4 @@
-FROM node:22-alpine AS deps
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS deps
 WORKDIR /app
 # pnpm is cached in a fixed COREPACK_HOME so the final stage can copy it:
 # runtime containers must never download their package manager.
@@ -34,6 +34,19 @@ COPY prisma/schema.prisma prisma/schema.prisma
 RUN DIRECT_URL=postgresql://postgres:postgres@localhost:5432/postgres pnpm prisma:generate && \
     pnpm prune --prod
 
+FROM --platform=$BUILDPLATFORM golang:1.26.9-alpine@sha256:3082400e369fa24d5fc60bca20edab3f6d604e0c5a690ec66b295eff4dd87ade AS secure-esbuild
+ADD --checksum=sha256:04cb2d38fb6af093577aa8bf174add7286099b65ef7854480cbbb8ff061cef1f https://github.com/evanw/esbuild/archive/609683d892977362a0f99026cb74b96263d728a9.tar.gz /tmp/esbuild.tar.gz
+WORKDIR /src
+ARG TARGETARCH
+RUN tar -xf /tmp/esbuild.tar.gz --strip-components=1 && CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w" -o /out/esbuild ./cmd/esbuild
+
+FROM deps AS runtime-deps
+# pnpm prune is not recursive across workspaces. Install the actual server closure.
+RUN rm -rf /app/node_modules /app/apps/*/node_modules /app/packages/*/node_modules \
+    && pnpm --filter runly-erp-starter --filter '@runly/api...' --filter '@runly/worker...' install --prod --offline --frozen-lockfile \
+    && DIRECT_URL=postgresql://postgres:postgres@localhost:5432/postgres pnpm prisma:generate
+
 FROM deps AS website-runtime
 COPY packages packages
 COPY apps/desktop/src apps/desktop/src
@@ -41,28 +54,25 @@ COPY apps/shared apps/shared
 COPY scripts/build-website-public-runtime.mjs scripts/build-website-public-runtime.mjs
 RUN node scripts/build-website-public-runtime.mjs apps/api/public/website-runtime
 
-FROM node:22-alpine
-LABEL io.runly.installer.contract="studio-realtime-1"
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+LABEL io.runly.installer.contract="studio-realtime-1" io.runly.runtime.launcher="node-1"
+RUN apk upgrade --no-cache
 WORKDIR /app
-# Offline runtime: the exact pnpm (package.json packageManager) is copied from
-# deps and Corepack/pnpm/Prisma are forbidden from reaching the network, so
-# Installer jobs (migrate, seed, recovery) and the Worker start without npm.
-ENV COREPACK_HOME=/opt/corepack \
-    COREPACK_ENABLE_NETWORK=0 \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-    COREPACK_ENABLE_AUTO_PIN=0 \
-    npm_config_update_notifier=false \
-    CHECKPOINT_DISABLE=1
-COPY --from=deps /opt/corepack /opt/corepack
+# Runtime uses Node and Prisma directly. Package managers remain in the builder.
+ENV CHECKPOINT_DISABLE=1
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx
 # Alpine ships no fonts: sharp/librsvg needs at least one to draw text, otherwise
 # the label PNG preview shows empty boxes. Liberation Sans is metric-compatible
 # with Arial (the family the renderer asks for); DejaVu covers accents and symbols.
 RUN apk add --no-cache fontconfig font-liberation ttf-dejavu && fc-cache -f
-RUN corepack enable
 # Pruned production tree only — devDependencies stay behind in the deps stage.
-COPY --from=deps /app /app
-# Fails the build, not the Installer, if pnpm would still need a download.
-RUN pnpm --version
+COPY --from=runtime-deps /app /app
+COPY --from=secure-esbuild /out/esbuild /usr/local/bin/runly-esbuild
+RUN find /app/node_modules -path '*/@esbuild/*/bin/esbuild' -type f -delete \
+    && find /app/node_modules -path '*/esbuild/bin/esbuild' -type f -exec cp /usr/local/bin/runly-esbuild '{}' \;
+ENV ESBUILD_BINARY_PATH=/usr/local/bin/runly-esbuild
+RUN node --version && test -f /app/node_modules/prisma/build/index.js
 # Copy full sources after install: packages/* and modules/* change on nearly every
 # commit but neither is needed for `pnpm install` (modules/ isn't even a workspace
 # member), so copying them here keeps the expensive install+prisma layer cached.

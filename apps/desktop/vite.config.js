@@ -140,6 +140,8 @@ export default defineConfig({
     // QueryClient contexts ("No QueryClient set" at startup).
     dedupe: ["react", "react-dom", "@tanstack/react-query", "@tanstack/react-query-persist-client"],
     alias: {
+      // Compile the source backport of Fabric's SVG security fix, preserving v6 APIs.
+      "fabric": resolve(__dirname, "node_modules/fabric/index.ts"),
       "node:crypto": resolve(__dirname, "src/shims/node-crypto.js"),
       "@atlas/core/native-runtime": resolve(__dirname, "../../packages/core/src/native-runtime.js"),
       "@atlas/core": resolve(__dirname, "../../packages/core/src/index.js"),
