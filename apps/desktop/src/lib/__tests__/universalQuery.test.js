@@ -85,3 +85,31 @@ test("an independent query never inherits filters; a chart over a count asks for
 test("describePlan reads the plan back in Spanish", () => {
   assert.equal(describePlan({ op: "group", groupBy: "brand", filters: { status: "available" }, period: "month" }), "Activos por marca disponibles, registrados este mes");
 });
+
+import { drillPlan, presentationFor, resultToTsv, withoutChip } from "../universal/query/results.js";
+
+test("results: presentation rules never force a chart the data cannot carry", () => {
+  const groups = (n) => ({ kind: "groups", dimension: "brand", groups: Array.from({ length: n }, (_, i) => ({ key: `k${i}`, label: `L${i}`, count: n - i })), more: false });
+  assert.equal(presentationFor({}, { kind: "number", total: 3 }).mode, "number");
+  assert.equal(presentationFor({}, groups(5)).mode, "bar");
+  assert.equal(presentationFor({}, groups(30)).mode, "table");
+  assert.equal(presentationFor({ present: "pie" }, groups(5)).mode, "pie");
+  const crowded = presentationFor({ present: "pie" }, groups(9));
+  assert.equal(crowded.mode, "bar");
+  assert.ok(crowded.note);
+  assert.equal(presentationFor({ present: "table" }, groups(5)).mode, "table");
+  assert.equal(presentationFor({}, { kind: "series", groups: [] }).mode, "line");
+  assert.equal(presentationFor({}, { kind: "groups", duplicates: true, groups: [] }).mode, "table");
+});
+
+test("results: drill-down, chip removal and clipboard", () => {
+  const plan = { v: 1, module: "runly.inventory", entity: "item", op: "group", groupBy: "brand", filters: { status: "available" }, present: "bar" };
+  assert.deepEqual(drillPlan(plan, { dimension: "brand" }, { key: "b1" }), { v: 1, module: "runly.inventory", entity: "item", op: "list", filters: { status: "available", brandId: "b1" }, page: 1 });
+  assert.equal(drillPlan(plan, { dimension: "brand" }, { key: null }), null);
+  assert.deepEqual(drillPlan(plan, { dimension: "area" }, { key: null }).filters.areaId, "__none__");
+  assert.deepEqual(drillPlan({ ...plan, period: "year" }, { dimension: "createdMonth" }, { key: "2026-02" }).filters, { status: "available", createdFrom: "2026-02-01", createdTo: "2026-02-28" });
+  assert.deepEqual(drillPlan(plan, { dimension: "serialNumber", duplicates: true }, { key: "SN1" }).filters, { serialNumber: "SN1" });
+  assert.deepEqual(withoutChip({ ...plan, period: "month" }, { key: "createdFrom", period: true }).period, undefined);
+  assert.deepEqual(withoutChip(plan, { key: "status" }).filters, {});
+  assert.equal(resultToTsv({ kind: "groups", dimensionLabel: "Marca", groups: [{ label: "Cisco\tX", count: 2 }] }), "Marca\tActivos\nCisco X\t2");
+});

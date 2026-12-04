@@ -78,7 +78,9 @@ function ResultRow({ item, id, selected, onRun, onHover, highlightId, delay }) {
 // Only a leading, explicit "@MirAI " switches modes; the word elsewhere is plain text.
 const MIRAI_PREFIX = /^@mirai\s+/i;
 
-export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend }) {
+// onQuery(query, text) (Home 2.1): a deterministic query row was chosen; queryPlan is the plan on screen
+// (continuations like "solo Cisco" change it). Without onQuery the composer offers no query rows.
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
@@ -87,7 +89,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const [open, setOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [miraiMode, setMiraiMode] = useState(false);
-  const engine = useCommandEngine({ query, active: open && !miraiMode });
+  const engine = useCommandEngine({ query, active: open && !miraiMode, analytics: onQuery ? { current: queryPlan, onQuery } : null });
   const { modeMeta, trimmedQuery, searching, searchingContent, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
 
