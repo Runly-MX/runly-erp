@@ -7,9 +7,12 @@ import { ChartTooltip, VIZ_VARS, vizColor } from "../../modules/runly.inventory/
 import { CHART_MAX_BARS } from "../../lib/universal/query/results";
 
 const AXIS = { fontSize: 12, fill: "hsl(var(--muted-foreground))" };
-const fmt = (v) => new Intl.NumberFormat("es-MX").format(v);
+const fmt = (v) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(v);
+// Charts draw at once when the person asked the system for less motion.
+const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export default function HomeResultChart({ mode, groups, onSelect, label }) {
+export default function HomeResultChart({ mode, groups, onSelect, label, series = "Total", decimals = false }) {
+  const animate = !still();
   const data = groups.slice(0, mode === "bar" ? CHART_MAX_BARS : groups.length).map((g, i) => ({ ...g, fill: mode === "pie" ? vizColor(i) : "var(--viz-1)" }));
   const pick = (entry) => entry?.payload && onSelect?.(entry.payload);
   return (
@@ -18,7 +21,7 @@ export default function HomeResultChart({ mode, groups, onSelect, label }) {
         <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
           <ResponsiveContainer width="100%" height={260}>
             <PieChart>
-              <Pie data={data} dataKey="count" nameKey="label" innerRadius="55%" outerRadius="85%" paddingAngle={2} cornerRadius={4} onClick={pick} className="cursor-pointer">
+              <Pie data={data} dataKey="count" nameKey="label" innerRadius="55%" outerRadius="85%" paddingAngle={2} cornerRadius={4} onClick={pick} className="cursor-pointer" isAnimationActive={animate}>
                 {data.map((d) => <Cell key={String(d.key)} fill={d.fill} />)}
               </Pie>
               <Tooltip content={<ChartTooltip formatter={fmt} />} />
@@ -39,19 +42,19 @@ export default function HomeResultChart({ mode, groups, onSelect, label }) {
           <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
             <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} />
-            <YAxis allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} width={40} />
+            <YAxis allowDecimals={decimals} tick={AXIS} tickLine={false} axisLine={false} width={40} />
             <Tooltip content={<ChartTooltip formatter={fmt} />} />
-            <Line type="monotone" dataKey="count" name="Altas" stroke="var(--viz-1)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5, onClick: (_, p) => pick(p) }} />
+            <Line type="monotone" dataKey="count" name={series} isAnimationActive={animate} stroke="var(--viz-1)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5, onClick: (_, p) => pick(p) }} />
           </LineChart>
         </ResponsiveContainer>
       ) : (
         <ResponsiveContainer width="100%" height={Math.max(160, data.length * 34 + 24)}>
           <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, left: 4, bottom: 4 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-            <XAxis type="number" allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
+            <XAxis type="number" allowDecimals={decimals} tick={AXIS} tickLine={false} axisLine={false} />
             <YAxis type="category" dataKey="label" width={140} tick={AXIS} tickLine={false} axisLine={false} interval={0} />
             <Tooltip cursor={{ fill: "hsl(var(--foreground) / 0.05)" }} content={<ChartTooltip formatter={fmt} />} />
-            <Bar dataKey="count" name="Activos" radius={[0, 6, 6, 0]} onClick={pick} className="cursor-pointer" fill="var(--viz-1)" />
+            <Bar dataKey="count" name={series} isAnimationActive={animate} radius={[0, 6, 6, 0]} onClick={pick} className="cursor-pointer" fill="var(--viz-1)" />
           </BarChart>
         </ResponsiveContainer>
       )}

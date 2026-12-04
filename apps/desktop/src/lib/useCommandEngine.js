@@ -84,11 +84,12 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
   const { data: miraiStatus } = useMiraiStatus();
   const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
   // Deterministic intents, "/" commands, "@" mentions and drafts (no AI), plus the search plan.
-  // Home 2.1: what the person may query in this company (declarations only, no counts), read once the composer is in use.
+  // Home 2.1: what the person may query in this company (declarations only, no counts). Read when the Home
+  // composer mounts, not on focus: a quick Enter must find the query row, not fall to the next suggestion.
   const { data: homeSources } = useQuery({
     queryKey: ["home-query-sources", activeCompanyId],
     queryFn: ({ signal }) => runly.home.sources(token, signal),
-    enabled: Boolean(analytics && active && token && activeCompanyId && isOnline),
+    enabled: Boolean(analytics && token && activeCompanyId && isOnline),
     staleTime: 5 * 60_000,
     select: (d) => d?.sources ?? [],
   });
