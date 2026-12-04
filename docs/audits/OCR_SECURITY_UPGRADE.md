@@ -1,8 +1,8 @@
 # Actualizar una instalación existente al OCR neuronal publicado
 
 Release de código/Installer: `110faef05f537264376c2ced1ecf3c2ece6e26f4`.
-Installer `2026.12.03.2`. Imágenes linux/amd64 comprobadas el 4 de diciembre de
-2026. [Seguridad y límites verificados](OCR_SECURITY_RELEASE.md).
+Installer `2026.12.03.2`. Imágenes linux/amd64 comprobadas en esta intervención.
+[Seguridad y límites verificados](OCR_SECURITY_RELEASE.md).
 
 Estos comandos se ejecutan por el propietario, en **Bash, desde la carpeta del
 Installer existente del VPS**. No se ejecutaron en producción. Mantener los

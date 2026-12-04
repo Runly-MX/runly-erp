@@ -1,6 +1,6 @@
 # OCR neuronal: cierre de seguridad y publicación
 
-Fecha: 4 de diciembre de 2026, México. Este informe sustituye el bloqueo de
+Este informe sustituye el bloqueo de
 publicación descrito en [OCR_NEURAL_FINAL.md](OCR_NEURAL_FINAL.md), conservando
 sus mediciones funcionales y límites del corpus. No se accedió ni desplegó en el VPS.
 
@@ -21,6 +21,10 @@ sus mediciones funcionales y límites del corpus. No se accedió ni desplegó en
 Docker Scout 1.24.0, plataforma `linux/amd64`. La comparación inicial recoge
 CRITICAL/HIGH; el escaneo final de los digests publicados recoge **todas** las
 severidades. No se usaron listas de exclusión, filtros VEX ni supresiones.
+El inventario de paquetes del scanner no garantiza identificar dependencias
+JavaScript dentro de bundles estáticos. Por eso el parche Fabric se verificó
+también sobre su fuente y salida SVG; la cifra del escáner Web no certifica
+por sí sola todo el código del navegador.
 
 | Imagen | Críticos antes → después | Altos antes → después, sin ocultar backports | Medios finales | Bajos finales |
 |---|---:|---:|---:|---:|
