@@ -1394,6 +1394,8 @@ app.get("/user/me", authMiddleware, async (c) => {
       email: context.profile.email,
       username: context.profile.username ?? null,
       avatarUrl,
+      // Own data only: MirAI celebrates the person's birthday on the Home.
+      birthDate: context.profile.birthDate ?? null,
       role: tenant.role?.key ?? null,
       isAdmin: tenant.isAdmin,
       // Distinct from isAdmin (company admin OR system admin): only a true

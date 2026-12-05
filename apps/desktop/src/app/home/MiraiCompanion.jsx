@@ -11,7 +11,7 @@ import { MiraiAvatar, cn } from "@runly/ui";
 import { holidaysForYear } from "../../modules/runly.calendar/lib/holidays";
 import { useCalendarStore } from "../../modules/runly.calendar/stores/useCalendarStore";
 import { useChatUnreadCount } from "../../modules/runly.chat/hooks/useChatConversations";
-import { heartBurst, momentFor, unreadLine } from "../../lib/miraiMoments";
+import { heartBurst, isBirthday, momentFor, unreadLine } from "../../lib/miraiMoments";
 
 let greetedThisLoad = false;
 const DOUBLE_MS = 380;
@@ -23,12 +23,25 @@ function todayHoliday(countries) {
   return holidaysForYear(now.getFullYear(), countries).find((h) => h.startAt.startsWith(day)) ?? null;
 }
 
-export function MiraiCompanion({ size = 72, firstName = "", state = "idle", className }) {
+// Soft confetti around MirAI for as long as it is the person's birthday (CSS only, transform/opacity).
+const CONFETTI = ["#f43f5e", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+function Confetti() {
+  return (
+    <span aria-hidden className="mirai-confetti pointer-events-none absolute inset-x-[-40%] -top-6 bottom-0 overflow-visible">
+      {Array.from({ length: 18 }, (_, i) => (
+        <i key={i} style={{ left: `${(i * 37) % 100}%`, background: CONFETTI[i % CONFETTI.length], animationDelay: `${(i * 0.31) % 3}s`, animationDuration: `${2.6 + ((i * 7) % 5) * 0.4}s` }} />
+      ))}
+    </span>
+  );
+}
+
+export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, state = "idle", className }) {
   const navigate = useNavigate();
   const rootRef = useRef(null);
   const countries = useCalendarStore((s) => s.holidayCountries);
   const unread = useChatUnreadCount();
-  const moment = useMemo(() => momentFor({ name: firstName, holiday: todayHoliday(countries ?? []) }), [firstName, countries]);
+  const birthday = isBirthday(birthDate);
+  const moment = useMemo(() => momentFor({ name: firstName, holiday: todayHoliday(countries ?? []), birthday }), [firstName, countries, birthday]);
 
   const [bubble, setBubble] = useState(() => (greetedThisLoad ? null : { text: moment.line, kind: "greeting" }));
   const [hearts, setHearts] = useState([]);
@@ -109,6 +122,7 @@ export function MiraiCompanion({ size = 72, firstName = "", state = "idle", clas
 
   return (
     <div ref={rootRef} className={cn("relative inline-flex flex-col items-center", className)}>
+      {moment.birthday && <Confetti />}
       <AnimatePresence>
         {bubble && (
           <motion.button

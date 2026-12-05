@@ -187,7 +187,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {miraiAvailable && (
         // Stays on screen while typing (smaller and listening); the greeting steps aside, MirAI does not.
         <motion.div variants={fadeRise} className={searchMode ? "mb-3" : "mb-4"}>
-          <MiraiCompanion size={searchMode ? 44 : isMobile ? 64 : 76} firstName={firstName} state={searchMode ? "listening" : "idle"} />
+          <MiraiCompanion size={searchMode ? 44 : isMobile ? 64 : 76} firstName={firstName} birthDate={userProfile?.birthDate} state={searchMode ? "listening" : "idle"} />
         </motion.div>
       )}
       <div className={searchMode ? "sr-only" : "contents"}>

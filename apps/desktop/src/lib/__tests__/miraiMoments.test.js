@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { heartBurst, momentFor, partOfDay, unreadLine } from "../miraiMoments.js";
+import { heartBurst, isBirthday, momentFor, partOfDay, unreadLine } from "../miraiMoments.js";
 
 const at = (h) => new Date(2026, 11, 5, h, 0, 0);
 
@@ -28,4 +28,15 @@ test("unread line and heart burst", () => {
   assert.equal(unreadLine(1), "Tienes 1 mensaje sin leer.");
   assert.equal(unreadLine(150), "Tienes 99+ mensajes sin leer.");
   assert.equal(heartBurst(5).length, 5);
+});
+
+test("on the person's birthday MirAI celebrates all day, even at night, over any holiday", () => {
+  assert.equal(isBirthday("1990-12-05T00:00:00.000Z", at(9)), true);
+  assert.equal(isBirthday("1990-12-06T00:00:00.000Z", at(9)), false);
+  assert.equal(isBirthday(null, at(9)), false);
+  const m = momentFor({ now: at(2), name: "Raúl", holiday: { title: "Navidad" }, birthday: true });
+  assert.equal(m.birthday, true);
+  assert.equal(m.sleepy, false);
+  assert.match(m.line, /Feliz cumpleaños, Raúl/);
+  assert.equal(m.accessory, "party");
 });

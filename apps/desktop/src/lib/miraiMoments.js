@@ -17,12 +17,22 @@ const TAIL = {
 
 // holidays: today's events from holidaysForYear (any shape with `title`), first one wins.
 // -> { greeting, line, accessory: null|"party"|"santa", sleepy, mood: "idle"|"happy" }
-export function momentFor({ now = new Date(), name = "", holiday = null } = {}) {
+// birthDate: the person's own date of birth (ISO string/Date); the day and month decide, in UTC like the stored date.
+export function isBirthday(birthDate, now = new Date()) {
+  const b = birthDate ? new Date(birthDate) : null;
+  if (!b || Number.isNaN(b.getTime())) return false;
+  return b.getUTCMonth() === now.getMonth() && b.getUTCDate() === now.getDate();
+}
+
+export function momentFor({ now = new Date(), name = "", holiday = null, birthday = false } = {}) {
   const part = partOfDay(now);
   const who = name ? `, ${name}` : "";
   const title = holiday?.title ?? null;
   const christmas = title && /navidad|nochebuena/i.test(title);
   const sleepy = part === "night" && (now.getHours() >= 23 || now.getHours() < 5);
+  if (birthday) {
+    return { part, greeting: `¡Feliz cumpleaños${who}!`, line: `¡Feliz cumpleaños${who}! Hoy el día es tuyo.`, accessory: "party", sleepy: false, mood: "happy", birthday: true };
+  }
   return {
     part,
     greeting: `${GREETING[part]}${who}`,
