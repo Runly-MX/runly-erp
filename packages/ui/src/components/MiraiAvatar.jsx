@@ -10,9 +10,9 @@ import "./MiraiAvatar.css";
 // under prefers-reduced-motion). `state` gives it life: "listening" (the person
 // is writing: it looks along and twinkles faster) and "thinking" (analyzing: the
 // orbit pulses, the spark spins, the orb breathes). `mood`: "happy" | "love" (smile and
-// blush) or "sleepy" (half-closed eyes). `accessory`: "party" | "santa" | "crown" | "tophat" hat; `glasses`: "round" | "shades". The Home sets
+// blush) or "sleepy" (half-closed eyes). `accessory`: "party" | "santa" | "crown" | "tophat" | "cowboy" hat; `color`: any CSS color overriding the brand tint; `glasses`: "round" | "shades". The Home sets
 // --mirai-gx / --mirai-gy (-1..1) on the svg so the eyes follow the cursor. Transform/opacity only.
-export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, glasses = null, className, title = "MirAI", ...props }) {
+export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, glasses = null, color = null, className, style, title = "MirAI", ...props }) {
   const uid = useId().replace(/:/g, "");
   const orb = `mirai-orb-${uid}`;
   const shine = `mirai-shine-${uid}`;
@@ -27,6 +27,7 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood 
       data-state={state}
       data-mood={mood}
       className={cn("shrink-0", (animated || state !== "idle") && "mirai-avatar-animated", className)}
+      style={color ? { "--brand-primary": color, ...style } : style}
       {...props}
     >
       <defs>
@@ -49,7 +50,7 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood 
       <g className="mirai-body">
       {/* Orbit ring behind the orb */}
       <g className="mirai-orbit">
-      <ellipse cx="60" cy="64" rx="56" ry="17" fill="none" stroke="var(--brand-primary, #7c3aed)" strokeOpacity="0.28" strokeWidth="3" transform="rotate(-16 60 64)" />
+      <ellipse cx="60" cy="64" rx="56" ry="17" fill="none" stroke="color-mix(in srgb, var(--brand-primary, #7c3aed) 45%, white)" strokeOpacity="0.7" strokeWidth="3" transform="rotate(-16 60 64)" />
 
       </g>
 
@@ -58,7 +59,7 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood 
       <ellipse cx="50" cy="34" rx="26" ry="13" fill={`url(#${shine})`} />
 
       {/* Front arc of the orbit, over the orb */}
-      <path className="mirai-orbit" d="M8 79 A56 17 -16 0 0 112 49" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
+      <path className="mirai-orbit" d="M8 79 A56 17 -16 0 0 112 49" fill="none" stroke="#fff" strokeOpacity="0.85" strokeWidth="3" strokeLinecap="round" />
 
       {/* Glass visor with the face */}
       <rect x="30" y="47" width="60" height="32" rx="16" fill={`url(#${visor})`} />
@@ -81,16 +82,25 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood 
         className="mirai-spark"
         d="M93 14 C94.4 21.6 97.4 24.6 105 26 C97.4 27.4 94.4 30.4 93 38 C91.6 30.4 88.6 27.4 81 26 C88.6 24.6 91.6 21.6 93 14 Z"
         fill="#fff"
-        stroke="var(--brand-primary, #7c3aed)"
+        stroke="color-mix(in srgb, var(--brand-primary, #7c3aed) 70%, #0b1020)"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
-      <circle cx="107" cy="42" r="3" fill="var(--brand-primary, #7c3aed)" fillOpacity="0.55" />
+      <circle cx="107" cy="42" r="3" fill="color-mix(in srgb, var(--brand-primary, #7c3aed) 45%, white)" fillOpacity="0.85" />
       {accessory === "party" && (
         <g>
           <path d="M38 30 L56 3 L76 26 Z" fill="#f59e0b" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
           <path d="M46 19 L66 16 M42 25 L72 21" stroke="#fff" strokeWidth="2" strokeOpacity="0.8" />
           <circle cx="56" cy="3.5" r="3.5" fill="#ec4899" />
+        </g>
+      )}
+      {accessory === "cowboy" && (
+        <g strokeLinejoin="round">
+          <path d="M40 25 C37 8 44 3 51 6 C55 10 65 10 69 6 C76 3 83 8 80 25 Z" fill="#a8703a" stroke="#5b3413" strokeWidth="2" />
+          <path d="M40 19 Q60 25 80 19 L80.5 24.5 Q60 30 39.5 24.5 Z" fill="#5b3413" />
+          <circle cx="60" cy="24" r="2.6" fill="#fbbf24" stroke="#5b3413" strokeWidth="1" />
+          <path d="M16 24 Q22 34 60 31 Q98 34 104 24 Q99 17 90 24 Q60 28 30 24 Q21 17 16 24 Z" fill="#c68a4a" stroke="#5b3413" strokeWidth="2" />
+          <path d="M48 8 Q54 12 60 11" fill="none" stroke="#e7b77f" strokeWidth="2" strokeLinecap="round" />
         </g>
       )}
       {accessory === "crown" && (

@@ -31,7 +31,7 @@ import { useCommandSearch } from "./useCommandSearch";
 import { QUICK_ACTIONS } from "./quickActionRegistry";
 import { buildPaletteCommands } from "./paletteCommands";
 import { visibleSettingsPages } from "./settingsPages";
-import { setCostume, setPlaying } from "./miraiCostume";
+import { randomCostume, setColoring, setCostume, setPlaying } from "./miraiCostume";
 import { useThemeStore } from "../stores/theme";
 import { useChatFloatStore } from "../modules/runly.chat/store/chatFloatStore";
 import { useMiraiStatus } from "../modules/runly.chat/hooks/useMirAI";
@@ -198,6 +198,8 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
     }
     if (item.kind === "costume") {
       if (item.play) setPlaying(true);
+      else if (item.color) setColoring(true);
+      else if (item.random) { setCostume(randomCostume()); toast("MirAI estrenó look."); }
       else { setCostume(item.costume ?? {}); toast("MirAI estrenó look."); }
       return "done";
     }

@@ -143,7 +143,7 @@ export function buildUniversal({ mode, text, modules = [], miraiAvailable = fals
     if (miraiAvailable) {
       items.push(...resolveMiraiCommands(value.split(/\s+/)[0]).map((c) => ({
         key: `mirai-command:${c.id}`, kind: "costume", title: c.title, subtitle: `/${c.names[0]} · MirAI`,
-        keywords: [], icon: c.icon, color: undefined, costume: c.costume ?? null, play: Boolean(c.play), target: null, blocked: false,
+        keywords: [], icon: c.icon, color: undefined, costume: c.costume ?? null, play: Boolean(c.play), random: Boolean(c.random), color: Boolean(c.color), target: null, blocked: false,
       })));
     }
     if (items.length) top.push({ id: "slash", title: "Comandos", items });

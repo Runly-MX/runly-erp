@@ -34,7 +34,7 @@ export function HomeMiraiConversation({ conversation, onClose, onSent }) {
           <ArrowLeft size={16} aria-hidden /> Inicio
         </button>
         <span className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-sm font-semibold text-[hsl(var(--foreground))]">
-          <MiraiAvatar size={26} animated state={state} accessory={costume.hat} glasses={costume.glasses} title="MirAI" /> MirAI
+          <MiraiAvatar size={26} animated state={state} accessory={costume.hat} glasses={costume.glasses} color={costume.color} title="MirAI" /> MirAI
           <span className="sr-only" aria-live="polite">{thinking ? "MirAI está pensando" : ""}</span>
         </span>
         <button

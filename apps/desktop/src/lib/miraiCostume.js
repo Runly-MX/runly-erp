@@ -3,12 +3,13 @@
 import { useSyncExternalStore } from "react";
 
 const KEY = "runly.mirai.costume";
-export const HATS = ["party", "santa", "crown", "tophat"];
+export const HATS = ["party", "santa", "crown", "tophat", "cowboy"];
+export const COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#e11d48", "#db2777", "#475569"];
 export const GLASSES = ["round", "shades"];
-const EMPTY = Object.freeze({ hat: null, glasses: null });
+const EMPTY = Object.freeze({ hat: null, glasses: null, color: null });
 
 export function sanitizeCostume(value) {
-  return { hat: HATS.includes(value?.hat) ? value.hat : null, glasses: GLASSES.includes(value?.glasses) ? value.glasses : null };
+  return { hat: HATS.includes(value?.hat) ? value.hat : null, glasses: GLASSES.includes(value?.glasses) ? value.glasses : null, color: /^#[0-9a-f]{6}$/i.test(value?.color ?? "") ? value.color : null };
 }
 
 let current = EMPTY;
@@ -21,6 +22,9 @@ export function setCostume(patch) {
   try { globalThis.localStorage?.setItem(KEY, JSON.stringify(current)); } catch { /* storage unavailable: the outfit lasts this session */ }
   emit();
 }
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+// A surprise outfit: a random hat (or none), glasses (or none) and tint.
+export const randomCostume = () => ({ hat: pick([...HATS, null]), glasses: pick([...GLASSES, null]), color: pick(COLORS) });
 export const getCostume = () => current;
 export function useMiraiCostume() {
   return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, getCostume, () => EMPTY);
@@ -30,6 +34,13 @@ export function useMiraiCostume() {
 let playing = false;
 const playListeners = new Set();
 export function setPlaying(value) { playing = Boolean(value); playListeners.forEach((l) => l()); }
+// The color picker dialog, opened by /color.
+let coloring = false;
+const colorListeners = new Set();
+export function setColoring(value) { coloring = Boolean(value); colorListeners.forEach((l) => l()); }
+export function useColoring() {
+  return useSyncExternalStore((cb) => { colorListeners.add(cb); return () => colorListeners.delete(cb); }, () => coloring, () => false);
+}
 export function usePlaying() {
   return useSyncExternalStore((cb) => { playListeners.add(cb); return () => playListeners.delete(cb); }, () => playing, () => false);
 }
