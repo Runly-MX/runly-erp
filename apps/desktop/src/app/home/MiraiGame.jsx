@@ -11,7 +11,7 @@ import { H, LANES, LANE_W, W, createGame, laneX, nextRow, playerPos, readBest, s
 import { setPlaying, useMiraiCostume } from "../../lib/miraiCostume";
 import { isMuted, setMuted, sfx } from "../../lib/miraiSound";
 
-const SPRITE = 52;
+const SPRITE = 68;
 const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, s: 1, d: 2, f: 3 };
 
 // The avatar as an image, with the brand color resolved (an image cannot read the page's CSS variables).
@@ -20,7 +20,7 @@ function spriteFor(costume, mood) {
   const svg = renderToStaticMarkup(<MiraiAvatar size={SPRITE * 2} accessory={costume.hat} glasses={costume.glasses} extra={costume.extra} color={costume.color} mood={mood} xmlns="http://www.w3.org/2000/svg" />)
     .replace(/var\(--brand-primary, #7c3aed\)/g, color);
   const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return { img, color };
 }
 
@@ -32,20 +32,20 @@ function draw(ctx, g, view) {
   }
   const target = nextRow(g);
   for (const r of g.rows) {
-    const w = LANE_W - 16;
+    const w = LANE_W - 6;
     const frac = r.crumble == null ? 1 : Math.max(r.crumble / 0.9, 0.1);
     const shake = r.crumble != null ? Math.sin(g.t * 60) * 1.5 * (1 - frac) : 0;
     ctx.fillStyle = r.kind === "crumble" ? "#f59e0b" : view.color;
     ctx.globalAlpha = r.kind === "crumble" ? 0.5 + 0.5 * frac : 1;
     ctx.beginPath();
-    ctx.roundRect(laneX(r.lane) - w / 2 + shake, r.y - 15, w, 30, 10);
+    ctx.roundRect(laneX(r.lane) - w / 2 + shake, r.y - 19, w, 38, 12);
     ctx.fill();
     ctx.globalAlpha = 1;
     if (r === target) {
       ctx.strokeStyle = "rgba(255,255,255,0.85)";
       ctx.lineWidth = 2 + Math.sin(g.t * 10);
       ctx.beginPath();
-      ctx.roundRect(laneX(r.lane) - w / 2 - 3, r.y - 18, w + 6, 36, 12);
+      ctx.roundRect(laneX(r.lane) - w / 2 - 3, r.y - 22, w + 6, 44, 14);
       ctx.stroke();
     }
     if (r.kind === "crumble") { ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(laneX(r.lane) - 8, r.y - 12); ctx.lineTo(laneX(r.lane) + 2, r.y); ctx.lineTo(laneX(r.lane) - 2, r.y + 12); ctx.stroke(); }
@@ -55,7 +55,12 @@ function draw(ctx, g, view) {
     const squash = view.landed > 0 ? 1 - 0.18 * view.landed : 1;
     const h = SPRITE * squash;
     const w = SPRITE / squash ** 0.5;
-    ctx.drawImage(view.img, p.x - w / 2, p.y - 15 - h + 4, w, h);
+    ctx.drawImage(view.img, p.x - w / 2, p.y - 19 - h + 6, w, h);
+  } else {
+    ctx.fillStyle = view.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 19 - SPRITE / 2 + 6, SPRITE / 2.4, 0, Math.PI * 2);
+    ctx.fill();
   }
   for (const pop of view.popups) { ctx.globalAlpha = Math.max(0, 1 - pop.age); ctx.fillStyle = "#fbbf24"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "center"; ctx.fillText(pop.text, pop.x, pop.y - pop.age * 36); }
   ctx.globalAlpha = 1;
