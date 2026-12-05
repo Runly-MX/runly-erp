@@ -6,13 +6,14 @@
 //   homeSearch: {
 //     intents:  [{ id, title, subtitle?, icon?, create?, verbs?, terms, action: { type: 'open'|'scope', path? } }],
 //     commands: [{ name, aliases?, category: 'Crear'|'Ir a', intentId, hint? }],
+//     pages:    [{ id, title, subtitle?, icon?, path, terms, permission? }],  // shortcuts to own sub-pages (settings, reports...)
 //   }
 //
 // The same function validates at install time (errors) and re-checks at runtime in the
 // browser (`sanitizeHomeSearch` drops whatever fails), so a stale or hand-edited manifest
 // can never widen what the input is allowed to do.
 
-export const HOME_SEARCH_LIMITS = Object.freeze({ intents: 8, commands: 6, terms: 8, verbs: 8, aliases: 4, text: 60, hint: 80, word: 24 })
+export const HOME_SEARCH_LIMITS = Object.freeze({ pages: 12, intents: 8, commands: 6, terms: 8, verbs: 8, aliases: 4, text: 60, hint: 80, word: 24 })
 export const HOME_SEARCH_ACTIONS = Object.freeze(['open', 'scope'])
 export const HOME_SEARCH_CATEGORIES = Object.freeze(['Crear', 'Ir a'])
 // Names a module may never claim: platform commands, MirAI and system areas.
@@ -50,6 +51,19 @@ function intentProblems(intent) {
   return out
 }
 
+function pageProblems(page) {
+  const out = []
+  if (!isObj(page)) return ['must be an object']
+  if (!ID_RE.test(String(page.id ?? ''))) out.push('id must be lowercase letters, digits, - or _ (2-32 chars)')
+  if (!text(page.title, HOME_SEARCH_LIMITS.text)) out.push(`title is required (max ${HOME_SEARCH_LIMITS.text} chars)`)
+  if (page.subtitle !== undefined && !text(page.subtitle, HOME_SEARCH_LIMITS.text)) out.push('subtitle must be text (max 60 chars)')
+  if (page.icon !== undefined && !ICON_RE.test(String(page.icon))) out.push('icon must be a Lucide icon name')
+  if (!PATH_RE.test(String(page.path ?? '')) || String(page.path).includes('..')) out.push('path must be a path inside the module')
+  if (!Array.isArray(page.terms) || page.terms.length < 1 || !words(page.terms, HOME_SEARCH_LIMITS.terms)) out.push(`terms must be 1-${HOME_SEARCH_LIMITS.terms} short words`)
+  if (page.permission !== undefined && !/^[a-z][a-z0-9_.-]{1,60}$/i.test(String(page.permission))) out.push('permission must be a permission key')
+  return out
+}
+
 function commandProblems(command, intentIds) {
   const out = []
   if (!isObj(command)) return ['must be an object']
@@ -70,11 +84,14 @@ export function validateHomeSearch(manifest, errors) {
   const block = manifest?.homeSearch
   if (block === undefined) return
   if (!isObj(block)) { errors.push('homeSearch must be an object { intents, commands }'); return }
-  for (const key of Object.keys(block)) if (!['intents', 'commands'].includes(key)) errors.push(`homeSearch.${key} is not supported`)
+  for (const key of Object.keys(block)) if (!['intents', 'commands', 'pages'].includes(key)) errors.push(`homeSearch.${key} is not supported`)
   const intents = block.intents ?? []
   const commands = block.commands ?? []
   if (!Array.isArray(intents) || intents.length > HOME_SEARCH_LIMITS.intents) { errors.push(`homeSearch.intents must be a list of at most ${HOME_SEARCH_LIMITS.intents}`); return }
   if (!Array.isArray(commands) || commands.length > HOME_SEARCH_LIMITS.commands) { errors.push(`homeSearch.commands must be a list of at most ${HOME_SEARCH_LIMITS.commands}`); return }
+  const pages = block.pages ?? []
+  if (!Array.isArray(pages) || pages.length > HOME_SEARCH_LIMITS.pages) { errors.push(`homeSearch.pages must be a list of at most ${HOME_SEARCH_LIMITS.pages}`); return }
+  pages.forEach((page, i) => { for (const p of pageProblems(page)) errors.push(`homeSearch.pages[${i}].${p}`) })
   const ids = new Set()
   intents.forEach((intent, i) => {
     for (const p of intentProblems(intent)) errors.push(`homeSearch.intents[${i}].${p}`)
@@ -96,8 +113,12 @@ export function validateHomeSearch(manifest, errors) {
 // navigation; an "open" path outside it is dropped. `taken` holds command names already
 // owned (reserved + earlier modules): a colliding name or alias is removed, never replaced.
 export function sanitizeHomeSearch(moduleKey, block, { navPaths = new Set(), taken = new Set() } = {}) {
-  const out = { intents: [], commands: [] }
+  const out = { intents: [], commands: [], pages: [] }
   if (!isObj(block) || !Array.isArray(block.intents ?? [])) return out
+  for (const page of (Array.isArray(block.pages) ? block.pages : []).slice(0, HOME_SEARCH_LIMITS.pages)) {
+    if (pageProblems(page).length) continue
+    out.pages.push({ id: `${moduleKey}:${page.id}`, moduleKey, title: page.title, subtitle: page.subtitle, icon: page.icon, path: page.path, terms: page.terms.map((w) => w.trim()), permission: page.permission })
+  }
   const ok = new Set()
   for (const intent of (block.intents ?? []).slice(0, HOME_SEARCH_LIMITS.intents)) {
     if (intentProblems(intent).length || ok.has(intent.id)) continue

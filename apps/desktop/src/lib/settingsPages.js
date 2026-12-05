@@ -1,29 +1,24 @@
-// Settings sub-pages that the module navigation does not list, so Ctrl+K and the Home
-// composer can find them ("ocr" -> Archivos y OCR). `needs` gates by what the person
-// may open: the module must be available and, for admin screens, core.manage.
-export const SETTINGS_PAGES = [
-  { id: "general", moduleKey: "runly.core", path: "/settings", label: "Configuración general", description: "Runly Core · Configuración", icon: "Settings", needs: "manage",
-    keywords: ["configuracion", "ajustes", "instancia", "settings", "empresa"] },
-  { id: "smtp", moduleKey: "runly.core", path: "/settings/smtp", label: "Correo de esta empresa", description: "Runly Core · Configuración", icon: "Mail", needs: "manage",
-    keywords: ["smtp", "correo", "email", "mail", "remitente", "envio"] },
-  { id: "webpush", moduleKey: "runly.core", path: "/settings/webpush", label: "Web Push", description: "Runly Core · Configuración", icon: "BellRing", needs: "manage",
-    keywords: ["push", "notificaciones", "avisos", "navegador", "vapid"] },
-  { id: "ocr", moduleKey: "runly.core", path: "/settings/ocr", label: "Archivos y OCR", description: "Runly Core · Configuración", icon: "ScanText", needs: "manage",
-    keywords: ["ocr", "reconocimiento", "texto", "escaneo", "escaneados", "documentos", "imagenes", "archivos", "content intelligence", "indexar"] },
-];
+// Sub-pages that modules declare in manifest.homeSearch.pages (settings, reports...), so
+// Ctrl+K and the Home composer find them ("ocr" -> Archivos y OCR). Only for modules the
+// person has; a page with a `permission` also needs it (admins always pass).
+import { moduleContributions } from "./universal/moduleContributions.js";
 
-export function visibleSettingsPages(availableModules, { canManage = false } = {}) {
-  return SETTINGS_PAGES
-    .filter((p) => availableModules.some((m) => m.key === p.moduleKey) && (p.needs !== "manage" || canManage))
-    .map((p) => ({
-      key: `settings:${p.moduleKey}:${p.id}`,
-      kind: "action",
-      title: p.label,
-      subtitle: p.description,
-      keywords: p.keywords,
-      icon: p.icon,
-      color: availableModules.find((m) => m.key === p.moduleKey)?.color,
-      target: `/app/m/${p.moduleKey}${p.path}`,
-      blocked: false,
-    }));
+export function visibleSettingsPages(availableModules, profile = null) {
+  const can = (key) => !key || Boolean(profile?.isAdmin || profile?.permissions?.includes(key));
+  return moduleContributions(availableModules).pages
+    .filter((p) => can(p.permission))
+    .map((p) => {
+      const module = availableModules.find((m) => m.key === p.moduleKey);
+      return {
+        key: `page-shortcut:${p.id}`,
+        kind: "action",
+        title: p.title,
+        subtitle: [module?.name, p.subtitle].filter(Boolean).join(" · "),
+        keywords: p.terms,
+        icon: p.icon ?? module?.icon,
+        color: module?.color,
+        target: `/app/m/${p.moduleKey}${p.path}`,
+        blocked: false,
+      };
+    });
 }

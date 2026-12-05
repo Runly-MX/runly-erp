@@ -25,13 +25,14 @@ const cache = new WeakMap();
 export function moduleContributions(modules = []) {
   if (cache.has(modules)) return cache.get(modules);
   const taken = new Set([...RESERVED_COMMAND_NAMES, ...SLASH_COMMANDS.flatMap((c) => [c.name, ...c.aliases])]);
-  const out = { intents: [], commands: [] };
+  const out = { intents: [], commands: [], pages: [] };
   for (const module of [...modules].sort((a, b) => String(a.key).localeCompare(String(b.key)))) {
     const block = module?.manifest?.homeSearch;
     if (!block) continue;
     const part = sanitizeHomeSearch(module.key, block, { navPaths: navPathsOf(module), taken });
     out.intents.push(...part.intents);
     out.commands.push(...part.commands);
+    out.pages.push(...part.pages);
   }
   cache.set(modules, out);
   return out;

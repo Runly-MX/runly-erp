@@ -37,7 +37,7 @@ test("its command works, reserved and built-in names are not stolen", () => {
 test("without the module (uninstalled or unauthorized) nothing is contributed", () => {
   assert.equal(buildUniversal({ mode: null, text: "ver recepcion", modules: [inventory] }).top.length, 0);
   assert.equal(buildUniversal({ mode: "modules", text: "recepcion", modules: [inventory] }).top.length, 0);
-  assert.deepEqual(moduleContributions([inventory]), { intents: [], commands: [] });
+  assert.deepEqual(moduleContributions([inventory]), { intents: [], commands: [], pages: [] });
 });
 
 test("a path outside the module navigation is dropped", () => {

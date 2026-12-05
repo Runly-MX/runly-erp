@@ -37,6 +37,14 @@ export const runlyCoreMap = createModuleManifest({
   pwa: { shortName: "Runly Core", startPath: "/modules" },
   category: "sistema",
   summary: "Modulos, permisos, bitacora y configuracion del sistema",
+  // Shortcuts for the Home input / Ctrl+K to sub-pages that are not in the navigation.
+  homeSearch: {
+    pages: [
+      { id: "smtp", title: "Correo de esta empresa", subtitle: "Configuración", icon: "Mail", path: "/settings/smtp", permission: "core.manage", terms: ["smtp", "correo", "email", "remitente", "envio"] },
+      { id: "webpush", title: "Web Push", subtitle: "Configuración", icon: "BellRing", path: "/settings/webpush", permission: "core.manage", terms: ["push", "notificaciones", "avisos", "navegador", "vapid"] },
+      { id: "ocr", title: "Archivos y OCR", subtitle: "Configuración", icon: "ScanText", path: "/settings/ocr", permission: "core.manage", terms: ["ocr", "reconocimiento", "escaneo", "escaneados", "documentos", "imagenes", "archivos", "indexar"] },
+    ],
+  },
   navigation: [
     {
       label: "Modulos",

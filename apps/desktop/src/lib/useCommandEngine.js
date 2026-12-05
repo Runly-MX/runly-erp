@@ -150,7 +150,7 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
       recents,
       commands,
       quickActions: QUICK_ACTIONS,
-      settingsPages: visibleSettingsPages(availableModules, { canManage: Boolean(userProfile?.isAdmin || userProfile?.permissions?.includes("core.manage")) }),
+      settingsPages: visibleSettingsPages(availableModules, userProfile),
     });
     const extras = buildSearchExtras({ scope, response, searching: searchActive });
     const colorOf = (key) => availableModules.find((m) => m.key === key)?.color;

@@ -225,6 +225,10 @@ Un módulo puede declarar frases, comandos `/` y búsquedas acotadas sin escribi
   ],
   "commands": [
     { "name": "recepcion", "aliases": ["recibir"], "category": "Ir a", "intentId": "pendientes", "hint": "/recepcion" }
+  ],
+  "pages": [
+    { "id": "ajustes-ocr", "title": "Archivos y OCR", "subtitle": "Configuración", "icon": "ScanText",
+      "path": "/settings/ocr", "permission": "core.manage", "terms": ["ocr", "escaneo"] }
   ]
 }
 ```
@@ -232,6 +236,7 @@ Un módulo puede declarar frases, comandos `/` y búsquedas acotadas sin escribi
 - `intents` (hasta 8): `id` (minúsculas, dígitos, `-` o `_`), `title` y `subtitle` (hasta 60 caracteres), `icon` (nombre de icono Lucide), `create` (una frase con verbo de creación), `terms` (1 a 8 palabras cortas, obligatorio) y `verbs` (hasta 8). `action.type` es `open` (abre el módulo o una ruta propia con `path`) o `scope` (limita la búsqueda a tu módulo; lo que escribe la persona después de la frase es la consulta).
 - `action.path` debe ser una de las rutas de la navegación de tu módulo. Si no lo es, el intent se descarta en ejecución. No se admiten URL ni `..`.
 - `commands` (hasta 6): `name` y `aliases` (hasta 4) de 2 a 16 letras minúsculas o dígitos, `category` (`Crear` o `Ir a`), `intentId` (un intent de este mismo módulo) y `hint`.
+- `pages` (hasta 12): atajos a subpáginas propias que no están en la navegación (ajustes, reportes). `id`, `title`, `subtitle`, `icon` y `terms` como en los intents; `path` es una ruta dentro de tu módulo (sin URL ni `..`) y `permission` (opcional) es la clave que la persona debe tener para verlo (los administradores siempre la tienen). Aparecen en Ctrl+K y en Inicio al buscar cualquiera de sus `terms` o su título.
 - Nombres reservados: los comandos de la plataforma (`nota`, `tarea`, `reunion`, `activo`, `chat`, `archivo`, `calendario`), MirAI (`mirai`, `mira`, `ia`, `ai`, `asistente`) y áreas del sistema (`ayuda`, `ajustes`, `admin`, `usuarios`, `permisos`...). Un manifiesto que los use no se instala. Si dos módulos declaran el mismo nombre, gana el de clave menor y el otro lo pierde en silencio.
 - Solo aparecen mientras el módulo esté instalado, activo y autorizado para la persona; al desinstalarlo o desactivarlo desaparecen sin recompilar la aplicación. Nada de esto usa inteligencia artificial.
 - Los registros de tu módulo se siguen buscando por la búsqueda global con el permiso `<modelo>.read`; los campos cuyo nombre sugiere credenciales (`password`, `token`, `secret`, `api_key`...) nunca se buscan, aunque estén marcados como buscables.
