@@ -43,7 +43,7 @@ before(async () => {
       before jsonb,after jsonb,metadata jsonb,created_at timestamp DEFAULT now());`);
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270115000000_content_intelligence/migration.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270116000000_content_intelligence_consolidation/migration.sql', import.meta.url), 'utf8'));
-  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege','20270123000000_content_neural_results','20270124000000_content_neural_upgrade_queue']) {
+  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege','20270123000000_content_neural_results','20270124000000_content_neural_upgrade_queue','20270125000000_content_media_compatibility']) {
     await pool.query(await readFile(new URL(`../../../../../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8'));
   }
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
@@ -215,6 +215,48 @@ test('historical scans select source engine/pipeline and empty results without a
     assert.equal(empty.name,fixtures[3].originalName);
     await service.complete(empty.id,empty.lease,{pages:[]});
     assert.equal((await service.result({...args,id:fixtures[1].id})).publishedEngine.pipelineVersion,'pipeline-v0');
+  } finally {
+    await db.fileAsset.deleteMany({where:{id:{in:fixtures.map(asset=>asset.id)}}});
+    await service.savePolicy('instance',{profile:'OFF'},args.activeContext);
+  }
+});
+
+test('recovery: stored UNSUPPORTED photos are requeued once, valid results never, causes persist', {skip:!url}, async()=>{
+  const settings={...policy,automaticProcessing:false};
+  await service.savePolicy('instance',settings,args.activeContext);
+  await service.savePolicy(companyId,settings,args.activeContext);
+  await pool.query("UPDATE runly_content.backfill SET state='cancelled'; UPDATE runly_content.job SET state='cancelled',lease_hash=NULL,lease_until=NULL WHERE state IN ('pending','processing')");
+  const media={version:'runly-media-1',formats:['jpeg','png','webp','gif','bmp','tiff','avif','heic','heif'],heif:true,heifInstalled:true,avif:true,libheif:'1.23.7'};
+  await service.heartbeat('media-worker',{...worker,media});
+  const fixtures=[], baseline=(await service.status(companyId)).recoverable.count; // never-processed images of earlier tests
+  const make=async(name,mimeType)=>{const asset=await db.fileAsset.create({data:{bucket:'test',objectKey:`media-${name}`,originalName:name,mimeType,sizeBytes:100,
+    entityType:'AtlasFile',moduleKey:'runly.files',entityId:companyId,uploadedById:owner,accessScope:'RESTRICTED'}}); fixtures.push(asset); return asset;};
+  const processed=async(asset,outcome)=>{await service.request({...args,id:asset.id},{}); const job=await service.claim('media-worker');
+    assert.equal(job.id && job.name,asset.originalName); await service.complete(job.id,job.lease,outcome); return job;};
+  try {
+    const legacy=await make('IMG_0001.HEIC','application/octet-stream');
+    const valid=await make('ok.png','image/png');
+    const disabled=await make('IMG_0002.heic','image/heic');
+    await processed(legacy,{pages:[],errorCode:'UNSUPPORTED'});
+    await pool.query("UPDATE runly_content.job SET error_detail=NULL WHERE file_id=$1",[legacy.id]); // a result written before structured causes
+    await processed(valid,{pages:[page('VALID-1')]});
+    await processed(disabled,{pages:[],errorCode:'UNSUPPORTED',errorDetail:{cause:'FORMAT_DISABLED',format:'heic',mediaVersion:'runly-media-1'}});
+    const stored=(await pool.query("SELECT error_detail FROM runly_content.job WHERE file_id=$1",[disabled.id])).rows[0];
+    assert.equal(stored.error_detail.cause,'FORMAT_DISABLED');
+    assert.equal((await service.result({...args,id:disabled.id})).errorDetail.cause,'FORMAT_DISABLED');
+    assert.equal((await service.status(companyId)).recoverable.count,baseline+2);
+    await service.backfill(companyId,'start',{mode:'recoverable',previousState:'unsupported'},args.activeContext);
+    const first=await service.claim('media-worker'), second=await service.claim('media-worker');
+    assert.deepEqual([first.name,second.name].sort(),[disabled.originalName,legacy.originalName].sort());
+    assert.equal(await service.claim('media-worker'),null,'A valid published result is never requeued');
+    const recovered=first.name===legacy.originalName?first:second, still=recovered===first?second:first;
+    await service.complete(recovered.id,recovered.lease,{pages:[page('HEIC-OK')],media:{version:'runly-media-1',format:'heic',width:4032,height:3024}});
+    await service.complete(still.id,still.lease,{pages:[],errorCode:'UNSUPPORTED',errorDetail:{cause:'CORRUPT',format:'heic',mediaVersion:'runly-media-1'}});
+    assert.equal((await service.result({...args,id:legacy.id})).pages[0].text,'HEIC-OK');
+    assert.equal((await service.result({...args,id:legacy.id})).media.format,'heic');
+    assert.equal((await service.status(companyId)).recoverable.count,baseline,'The same media version never reselects a file it could not read');
+    const outcome=(await pool.query("SELECT state,recovered_from FROM runly_content.job WHERE recovered_from IS NOT NULL ORDER BY state")).rows;
+    assert.deepEqual(outcome.map(row=>row.state),['done','unsupported']);
   } finally {
     await db.fileAsset.deleteMany({where:{id:{in:fixtures.map(asset=>asset.id)}}});
     await service.savePolicy('instance',{profile:'OFF'},args.activeContext);

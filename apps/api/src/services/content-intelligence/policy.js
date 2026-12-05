@@ -84,7 +84,7 @@ export function processingAllowed(policy, file, manual = false) {
   if (!supportedFile(file) || policy.noAllowedTypes || (policy.allowedMimeTypes.length && !policy.allowedMimeTypes.includes(file.mimeType))) return false;
   if (!manual && !policy.automaticProcessing) return false;
   const allowOcr = manual ? policy.manualOcr : policy.automaticOcr;
-  if (file.mimeType.startsWith('image/') && file.mimeType !== 'image/svg+xml') return allowOcr && policy.imageOcr;
+  if (isImageFile(file)) return allowOcr && policy.imageOcr;
   if (file.mimeType === 'application/pdf') return policy.digitalExtraction || (allowOcr && policy.pdfOcr);
   return policy.digitalExtraction;
 }
@@ -93,8 +93,22 @@ export function normalizeText(text) {
   return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+// Declared types the worker accepts. The worker still identifies the real format from the bytes (runly-media-1).
+export const SUPPORTED_MIME = /^(image\/(jpeg|pjpeg|png|webp|tiff|heic|heif|heic-sequence|heif-sequence|avif|bmp|x-ms-bmp|gif)|application\/(pdf|json|xml|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))|text\/[a-z.+-]+|image\/svg\+xml)$/;
+export const IMAGE_NAME = /\.(jpe?g|png|webp|gif|bmp|tiff?|heic|heif|avif)$/i;
+const GENERIC_MIME = new Set(['', 'application/octet-stream', 'binary/octet-stream']);
+
+// Photos uploaded without a usable type (iPhone files often arrive as octet-stream) are images when their name says so.
+export function genericImage(file) {
+  return GENERIC_MIME.has(file.mimeType ?? '') && IMAGE_NAME.test(file.originalName ?? '');
+}
+
+export function isImageFile(file) {
+  return (file.mimeType?.startsWith('image/') && file.mimeType !== 'image/svg+xml') || genericImage(file);
+}
+
 export function supportedFile(file) {
-  return /^(image\/(jpeg|png|webp|tiff|heic|heif)|application\/(pdf|json|xml|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))|text\/[a-z.+-]+|image\/svg\+xml)$/.test(file.mimeType);
+  return SUPPORTED_MIME.test(file.mimeType ?? '') || genericImage(file);
 }
 
 // Single, mutually exclusive operator-facing state. Order matters: what the admin chose wins over infrastructure facts.

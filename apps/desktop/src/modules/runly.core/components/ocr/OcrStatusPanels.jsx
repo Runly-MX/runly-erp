@@ -1,6 +1,6 @@
 import { Alert, AlertDescription, AlertTitle, Button, ProgressMeter, SectionCard, StatStrip, StatusPill, SwitchField } from '@runly/ui';
 import { Activity, AlertTriangle, Cpu, Pause, Play, ScanText } from 'lucide-react';
-import { BACKFILL_STATES, OPERATIONAL, PROFILES, STATES, mib } from './ocrConstants';
+import { BACKFILL_STATES, FORMAT_LABELS, OPERATIONAL, PROFILES, STATES, mib } from './ocrConstants';
 
 const fmtDate = (value) => new Date(value).toLocaleString('es-MX');
 const kib = (bytes) => `${Math.round(bytes / 1024).toLocaleString('es-MX')} KiB`;
@@ -71,6 +71,9 @@ export function OcrWorkerPanel({ status, scope }) {
     scope === 'instance' && physical?.tempFreeBytes != null && ['Temporal libre', mib(physical.tempFreeBytes)],
     ['Idiomas instalados', physical?.languages?.join(', ') || 'Sin información'],
     ['Modelos', Object.keys(physical?.models ?? {}).join(', ') || 'Sin información'],
+    ['Formatos de imagen', physical?.media ? physical.media.formats.map((f) => FORMAT_LABELS[f] ?? f).join(', ') : 'Sin información (actualiza el worker)'],
+    ['Fotografías HEIC (iPhone)', !physical?.media ? 'Sin información' : physical.media.heif ? `Disponible${physical.media.libheif ? ` · libheif ${physical.media.libheif}` : ''}`
+      : physical.media.heifInstalled ? 'Desactivado por configuración (RUNLY_CONTENT_HEIC=off)' : 'No incluido en este worker'],
     ['Último heartbeat', connected?.heartbeatAt ? fmtDate(connected.heartbeatAt) : 'Sin conexión'],
   ].filter(Boolean);
   return (
@@ -115,6 +118,12 @@ export function OcrActivityPanel({ status, scope }) {
             <p className="text-xs text-[hsl(var(--muted-foreground))]">
               {history.discovered} recorridos de {history.eligible == null ? '?' : `${history.eligibleCapped ? 'más de ' : ''}${history.eligible}`} elegibles · {history.enqueued} encolados · {history.omitted} omitidos. {eta}.
             </p>
+            {history.recovery && (
+              <p className="text-xs text-[hsl(var(--muted-foreground))]" aria-label="Resultado de la recuperación">
+                Recuperación: {history.recovery.recovered} con texto · {history.recovery.empty} sin texto · {history.recovery.pending} pendientes ·{' '}
+                {history.recovery.failed} fallidos · {history.recovery.stillUnsupported} todavía incompatibles.
+              </p>
+            )}
           </div>
         )}
         <dl className="grid">

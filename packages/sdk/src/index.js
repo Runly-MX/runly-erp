@@ -171,6 +171,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
       process: (id, data, token) => request(`/content/files/${encodeURIComponent(id)}/process`, { method: 'POST', headers: withAuthHeaders(token), body: JSON.stringify(data), onlineOnly: true }),
       generateSearchablePdf: (id, token) => request(`/content/files/${encodeURIComponent(id)}/searchable-pdf`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }),
       searchablePdfLink: (id, token) => request(`/content/files/${encodeURIComponent(id)}/searchable-pdf`, { headers: withAuthHeaders(token), onlineOnly: true }),
+      previewLink: (id, token) => request(`/content/files/${encodeURIComponent(id)}/preview`, { headers: withAuthHeaders(token), onlineOnly: true }),
       cancel: (id, token) => request(`/content/files/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }),
       status: (scope, token) => request(`/content/admin/${scope === 'instance' ? 'instance' : 'company'}`, { headers: withAuthHeaders(token), onlineOnly: true }),
       configure: (scope, config, token) => request(`/content/admin/${scope === 'instance' ? 'instance' : 'company'}`, { method: 'PUT', headers: withAuthHeaders(token), body: JSON.stringify(config), onlineOnly: true }),

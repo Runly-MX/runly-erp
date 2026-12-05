@@ -8,6 +8,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useFileContent } from '../hooks/useFileContent';
 import { contentPageText } from '@runly/core/browser';
 import { pageContainsQuery } from '../lib/content-overlay';
+import { contentCause } from '../lib/content-causes';
 
 const LABELS = { disabled: 'Procesamiento desactivado', unprocessed: 'Sin procesar', pending: 'Pendiente', processing: 'Procesando', done: 'Texto disponible',
   partial: 'Procesamiento parcial', empty: 'Sin texto detectable', failed: 'Error de procesamiento', unsupported: 'No compatible', cancelled: 'Cancelado' };
@@ -50,6 +51,7 @@ export function FileContentPanel({ file,viewer=null }) {
   };
   const noText = !text && !result.isLoading && !result.isError && ['unprocessed', 'cancelled', 'failed', undefined].includes(data?.state);
   const busy = ['pending', 'processing'].includes(data?.state);
+  const cause = contentCause(data);
   const tone = data?.state === 'done' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : data?.state === 'failed' ? 'bg-destructive/15 text-destructive'
     : busy ? 'bg-primary/15 text-primary' : 'bg-[hsl(var(--foreground)/0.07)] text-muted-foreground';
   return <section className={viewer ? 'space-y-3 p-4' : 'space-y-3 rounded-xl border p-3'} aria-label="Texto del archivo">
@@ -66,6 +68,10 @@ export function FileContentPanel({ file,viewer=null }) {
     {data?.state === 'disabled' && <p className="text-xs text-muted-foreground">El reconocimiento de texto no está activado para esta empresa. Un administrador puede activarlo en Configuración.</p>}
     {noText && <p className="text-xs text-muted-foreground">{canProcess ? 'Este archivo aún no tiene texto reconocido. Pulsa Reconocer texto para extraerlo; al terminar podrás seleccionarlo sobre la imagen.' : 'Este archivo aún no tiene texto reconocido.'}</p>}
     {busy && <p className="text-xs text-muted-foreground">Reconociendo el texto. Puedes cerrar el visor; el proceso continúa.</p>}
+    {!busy && cause && <div role="alert" className="space-y-1 rounded-md bg-[hsl(var(--foreground)/0.05)] p-2 text-xs">
+      <p className="font-medium text-foreground">{cause.message}</p>
+      {cause.retry && <p className="text-muted-foreground">{cause.retry}</p>}
+    </div>}
     {data?.publishedAt && (busy || data.errorCode || data.showingPreviousResult) && <p className="text-xs text-muted-foreground" role="note">Se conserva el resultado anterior hasta que el nuevo reconocimiento termine correctamente.</p>}
     <div className="flex flex-wrap gap-1.5">
       {canProcess && <>
@@ -93,7 +99,9 @@ export function FileContentPanel({ file,viewer=null }) {
           <Button type="button" size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label="Coincidencia siguiente" disabled={!viewer.count} onClick={() => viewer.navigate(1)}><ChevronDown className="h-4 w-4" /></Button>
         </>}
       </div>
-      {viewer?.undisplayable && <p className="text-xs text-muted-foreground" role="note">Fotografía HEIC: se muestra una copia reducida generada por el servidor de imágenes (el original no cambia y se puede descargar). Si esa copia no está disponible en esta instalación, el texto reconocido sigue pudiéndose buscar, leer y copiar aquí.</p>}
+      {viewer?.undisplayable && <p className="text-xs text-muted-foreground" role="note">{viewer.previewReady
+        ? 'Este formato no se muestra directamente en el navegador: ves una copia compatible generada al reconocer el texto. El original no cambia y se puede descargar.'
+        : 'Este formato no se muestra directamente en todos los navegadores. Vuelve a reconocer el texto para generar una vista compatible; el texto ya reconocido se puede buscar, leer y copiar aquí.'}</p>}
       {viewer?.coordinatesMissing && <p className="text-xs text-muted-foreground" role="note">Este resultado se generó sin coordenadas compatibles: el texto se puede buscar y copiar, pero no se señala sobre la imagen. Reprocesa el archivo para obtener la ubicación.</p>}
       {viewer?.textMode && <div className="space-y-1.5 rounded-lg bg-[hsl(var(--foreground)/0.05)] p-2" role="group" aria-label="Selección de texto reconocido">
         <p className="text-[11px] text-muted-foreground">Toca las palabras sobre la imagen para seleccionarlas; doble clic selecciona la línea.</p>
@@ -116,6 +124,6 @@ export function FileContentPanel({ file,viewer=null }) {
         </article>)}
         {!pages.length && <EmptyState title="Sin coincidencias en el texto" />}
       </div>
-    </> : data?.state === 'empty' ? <EmptyState title="No se detectó texto" /> : null}
+    </> : data?.state === 'empty' ? <EmptyState title="No se detectó texto" description="La imagen se leyó correctamente, pero no contiene texto reconocible." /> : null}
   </section>;
 }

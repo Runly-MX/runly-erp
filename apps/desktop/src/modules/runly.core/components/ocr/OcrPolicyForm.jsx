@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Button, ChoiceCardGroup, ComboboxField, ConfirmDialog, DateField, FieldWrapper,
   NumberField, SectionCard, SelectField, StatusPill, SwitchField, TagsField, TextField } from '@runly/ui';
-import { FolderClock, Gauge, Hash, ListChecks, Pause, Play, RotateCcw, SlidersHorizontal, Square, Trash2 } from 'lucide-react';
+import { FolderClock, Gauge, Hash, ImageUp, ListChecks, Pause, Play, RotateCcw, SlidersHorizontal, Square, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { runly } from '../../../../lib/runly';
 import { useActiveCompany } from '../../../../company/ActiveCompanyProvider';
-import { BACKFILL_MODES, BACKFILL_STATES, LANGUAGE_NAMES, LANGUAGE_RE, LIMIT_GROUPS, MIME_RE, PROFILES, QUALITIES, QUALITY_HINTS, TOGGLE_GROUPS } from './ocrConstants';
+import { BACKFILL_MODES, BACKFILL_STATES, LANGUAGE_NAMES, LANGUAGE_RE, LIMIT_GROUPS, MEDIA_FORMATS, MIME_RE, PREVIOUS_STATES, PROFILES, QUALITIES, QUALITY_HINTS, TOGGLE_GROUPS } from './ocrConstants';
 import { OcrActivityPanel, OcrStatusHeader, OcrWorkerPanel, workerInfo } from './OcrStatusPanels';
 import { OcrScheduleEditor } from './OcrScheduleEditor';
 
@@ -25,6 +25,7 @@ const SCAN_TONES = { running: 'success', paused: 'warning', cancelled: 'neutral'
 
 // [title, description, confirm label, tone]
 const CONFIRM = {
+  recover: ['¿Recuperar los archivos ahora compatibles?', 'Solo vuelven a la cola los archivos que antes no se pudieron leer o nunca se procesaron. Los resultados válidos existentes, los originales, sus relaciones y permisos no cambian; un resultado anterior se conserva hasta que el nuevo termine.', 'Iniciar recuperación', 'primary'],
   start: ['¿Procesar los archivos históricos?', 'Se recorren los archivos de la empresa activa que coincidan con los filtros. El procesamiento respeta la política guardada.', 'Iniciar', 'primary'],
   cancel: ['¿Cancelar el recorrido histórico?', 'Los archivos ya procesados conservan su texto. Puedes iniciarlo de nuevo después.', 'Cancelar recorrido', 'warning'],
   retry: ['¿Reintentar los archivos fallidos?', 'Vuelven a la cola con la calidad elegida para el recorrido.', 'Reintentar', 'primary'],
@@ -40,14 +41,16 @@ export function OcrPolicyForm({ status, scope, token }) {
   const [types, setTypes] = useState(initial.allowedMimeTypes);
   const [schedule, setSchedule] = useState(initial.schedule);
   const [limits, setLimits] = useState(() => limitsView(initial));
-  const [filters, setFilters] = useState({ mode: 'all', mime: '', folderId: '', fromDate: '', toDate: '', quality: initial.quality, engineVersion: '', pipelineVersion: '' });
+  const [filters, setFilters] = useState({ mode: 'all', mime: '', folderId: '', fromDate: '', toDate: '', quality: initial.quality, engineVersion: '', pipelineVersion: '',
+    format: '', previousState: '', mediaVersion: '' });
   const [confirm, setConfirm] = useState(null);
   const folders = useQuery({ queryKey: ['content-folders', activeCompanyId], queryFn: () => runly.files.folders.tree(token), enabled: scope === 'company' });
 
   // `paused` always follows the saved policy: it is toggled live from the header, never through the draft.
   const draft = () => ({ ...config, ...limitsValue(limits, config), schedule, languages, allowedMimeTypes: types, paused: initial.paused });
   const dirty = JSON.stringify(draft()) !== JSON.stringify({ ...initial, ...limitsValue(limitsView(initial), initial) });
-  const filterPayload = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '').map(([k, v]) => [k,
+  const recoveryOnly = ['format', 'previousState', 'mediaVersion'];
+  const filterPayload = Object.fromEntries(Object.entries(filters).filter(([k, v]) => v !== '' && (filters.mode === 'recoverable' || !recoveryOnly.includes(k))).map(([k, v]) => [k,
     k === 'fromDate' ? `${v}T00:00:00.000Z` : k === 'toDate' ? `${v}T23:59:59.999Z` : v]));
 
   // An object is a full policy (the master switch and pause save at once); a string is an operation.
@@ -55,7 +58,8 @@ export function OcrPolicyForm({ status, scope, token }) {
     mutationFn: (op) => typeof op === 'object' ? runly.contentIntelligence.configure(scope, op, token)
       : op === 'purge' ? runly.contentIntelligence.purge(token)
         : op === 'retry' ? runly.contentIntelligence.retry({ quality: filters.quality }, token)
-          : runly.contentIntelligence.backfill({ action: op, filters: filterPayload }, token),
+          : op === 'recover' ? runly.contentIntelligence.backfill({ action: 'start', filters: { ...filterPayload, mode: 'recoverable' } }, token)
+            : runly.contentIntelligence.backfill({ action: op, filters: filterPayload }, token),
     onSuccess: () => { client.invalidateQueries({ queryKey: ['content-admin'] }); setConfirm(null); toast.success('Cambio aplicado'); },
     onError: (error) => toast.error(error.message),
   });
@@ -153,6 +157,17 @@ export function OcrPolicyForm({ status, scope, token }) {
               </p>
             ) : (
               <div className="flex flex-col gap-5">
+                {!scanActive && status.recoverable?.count > 0 && (
+                  <div className="flex flex-col gap-3 rounded-lg border bg-[hsl(var(--muted))]/30 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
+                    <p className="text-sm">
+                      <span className="font-medium">{status.recoverable.capped ? 'Más de ' : ''}{status.recoverable.count.toLocaleString('es-MX')} archivos</span> que antes no se pudieron leer
+                      (por ejemplo, fotografías HEIC de iPhone) o que nunca se procesaron ya son compatibles con el procesador instalado.
+                    </p>
+                    <Button type="button" size="sm" className="shrink-0" disabled={busy} onClick={() => setConfirm('recover')}>
+                      <ImageUp className="h-4 w-4" aria-hidden="true" />Recuperar archivos
+                    </Button>
+                  </div>
+                )}
                 {/* Filters only apply when a run starts, so they hide while one is in progress. */}
                 {!scanActive && (
                   <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -167,6 +182,14 @@ export function OcrPolicyForm({ status, scope, token }) {
                       value={filters.engineVersion} onChange={(e) => setFilter('engineVersion')(e.target.value)} />
                     <TextField label="Versión del pipeline de origen" placeholder="Todos los pipelines" hint="Opcional. Los originales y el resultado anterior se conservan durante el proceso."
                       value={filters.pipelineVersion} onChange={(e) => setFilter('pipelineVersion')(e.target.value)} />
+                    {filters.mode === 'recoverable' && <>
+                      <SelectField label="Formato" placeholder="Todos los formatos" options={MEDIA_FORMATS} value={filters.format} onChange={(v) => setFilter('format')(v ?? '')}
+                        hint="Formato detectado por el contenido o, si nunca se procesó, por el nombre." />
+                      <SelectField label="Estado anterior" placeholder="Incompatibles, fallidos y sin procesar" options={PREVIOUS_STATES} value={filters.previousState}
+                        onChange={(v) => setFilter('previousState')(v ?? '')} />
+                      <TextField label="Versión de normalización de origen" placeholder="Todas las versiones" hint="Opcional. Por ejemplo legacy o runly-media-1."
+                        value={filters.mediaVersion} onChange={(e) => setFilter('mediaVersion')(e.target.value)} />
+                    </>}
                     <DateField label="Subidos desde" value={filters.fromDate} onChange={(e) => setFilter('fromDate')(e.target.value)} />
                     <DateField label="Subidos hasta" value={filters.toDate} onChange={(e) => setFilter('toDate')(e.target.value)} />
                   </div>

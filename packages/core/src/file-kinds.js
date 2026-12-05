@@ -2,7 +2,7 @@
 // (Prisma where-clauses) and the desktop app (list rendering + filters).
 
 export const FILE_KINDS = Object.freeze({
-  image: { label: 'Imagen', accent: '#0d9488', accentDark: '#2dd4bf', mimePrefixes: ['image/'], mimeTypes: [], extensions: [] },
+  image: { label: 'Imagen', accent: '#0d9488', accentDark: '#2dd4bf', mimePrefixes: ['image/'], mimeTypes: [], extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'avif'] },
   // mimeTypes/extensions cover HLS manifests (runly.chat call recordings —
   // ChatRecordingsGallery.jsx/AdvancedFileViewer.jsx), which aren't a
   // video/* mime type themselves even though they render as video.

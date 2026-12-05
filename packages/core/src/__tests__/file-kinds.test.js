@@ -15,6 +15,7 @@ test('fileKindOf resolves by exact mime type', () => {
 
 test('fileKindOf resolves by mime prefix', () => {
   assert.equal(fileKindOf({ originalName: 'p.heic', mimeType: 'image/heic' }), 'image');
+  assert.equal(fileKindOf({ originalName: 'IMG_0001.HEIC', mimeType: 'application/octet-stream' }), 'image');
   assert.equal(fileKindOf({ originalName: 'clip.mkv', mimeType: 'video/x-matroska' }), 'video');
   assert.equal(fileKindOf({ originalName: 'song.flac', mimeType: 'audio/flac' }), 'audio');
 });

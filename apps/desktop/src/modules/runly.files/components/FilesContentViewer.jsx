@@ -6,11 +6,11 @@ import { useActiveCompany } from '../../../company/ActiveCompanyProvider';
 import { runly } from '../../../lib/runly';
 import { useFileContent } from '../hooks/useFileContent';
 import { findMatches, lineRange, selectedPageText } from '../lib/content-overlay';
+import { needsDisplayCopy } from '../lib/content-causes';
 import { FileContentPanel } from './FileContentPanel';
 import { RecognizedTextLayer } from './RecognizedTextLayer';
 
 const key = (unit, index) => `${unit}:${index}`;
-const isHeif = file => /^image\/(heic|heif)$/i.test(file?.mimeType ?? '') || /\.(heic|heif)$/i.test(file?.originalName ?? '');
 
 export function FilesContentViewer({ initialQuery = '', ...props }) {
   const file = props.files?.[props.activeIndex];
@@ -21,12 +21,21 @@ export function FilesContentViewer({ initialQuery = '', ...props }) {
     if (!token || !activeCompanyId) return {};
     return (await runly.files.batchSignedUrls(ids, token, { variant }))?.data ?? {};
   }), [token, activeCompanyId]);
-  // The viewer requests a medium image and only its nearby filmstrip thumbnails.
-  const resolveVariant = useCallback(async (item, variant) => {
-    if (!['content', 'card'].includes(variant) || !/^image\//i.test(item?.mimeType ?? '') || !token) return null;
-    return variants(item.id, variant);
-  }, [token, variants]);
   const content = useFileContent(file, props.open);
+  const contentData = content.isError ? null : content.data?.data;
+  const displayCopy = needsDisplayCopy(file, contentData?.media);
+  const previewReady = Boolean(contentData?.displayPreview?.available);
+  // The viewer requests a medium image and only its nearby filmstrip thumbnails. Originals a browser cannot render
+  // (HEIC/HEIF/TIFF) use the display copy made when the photo was recognized; the original stays downloadable.
+  const resolveVariant = useCallback(async (item, variant) => {
+    if (!['content', 'card'].includes(variant) || !token) return null;
+    if (variant === 'content' && item?.id === file?.id && displayCopy && previewReady) {
+      const link = await runly.contentIntelligence.previewLink(item.id, token).catch(() => null);
+      if (link?.data?.url) return link.data.url;
+    }
+    if (!/^image\//i.test(item?.mimeType ?? '') && !needsDisplayCopy(item)) return null;
+    return variants(item.id, variant);
+  }, [token, variants, file?.id, displayCopy, previewReady]);
   const [selection, setSelection] = useState({ fileId: null, query: '', index: 0 });
   const [textMode, setTextMode] = useState(false);
   const [picked, setPicked] = useState({ fileId: null, version: null, keys: [] });
@@ -56,7 +65,7 @@ export function FilesContentViewer({ initialQuery = '', ...props }) {
   const viewer = { query: current.query, setQuery: query => setSelection({ fileId: file?.id, query, index: 0 }), count: matches.length, index,
     navigate: direction => setSelection({ ...current, query: current.query, index: (index + direction + matches.length) % Math.max(1, matches.length) }),
     textMode, selectionCount: keys.size, copySelection: () => copy(selectedText()), selectAll, clearSelection: () => setKeys([]),
-    undisplayable: isHeif(file),
+    undisplayable: displayCopy, previewReady,
     coordinatesMissing: pages.some(page => (page.wordCount ?? page.words?.length ?? 0) > 0 && !page.engine?.canvas) };
   // Ctrl/Cmd+C copies the selected recognized words; Ctrl/Cmd+A selects all; Escape clears. Never while typing in a field.
   useEffect(() => {

@@ -82,8 +82,9 @@ const ALLOWED_EXACT_MIME_TYPES = new Set([
 ]);
 
 // Browsers often report .rar/.7z/.xml as octet-stream or leave the type
-// empty; accept those only when the extension is one of these.
-const EXTENSION_FALLBACK_TYPES = new Set(["xml", "zip", "rar", "7z", "dwg"]);
+// empty; accept those only when the extension is one of these. iOS "Files" hands HEIC/HEIF photos over the same way: the
+// original bytes are stored untouched and Content Intelligence identifies the real format from them.
+const EXTENSION_FALLBACK_TYPES = new Set(["xml", "zip", "rar", "7z", "dwg", "heic", "heif", "avif"]);
 
 const ALLOWED_MIME_PREFIXES = ["image/", "text/"];
 // Website sites (and the templates installed into them) may also carry audio/video, processed upstream by the

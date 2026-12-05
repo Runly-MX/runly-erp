@@ -8,6 +8,9 @@ describe('AutoCAD DWG uploads', () => {
       assert.equal(isAllowedMimeType(type, 'planta.dwg'), true, type || 'empty type')
     }
   })
+  it('accepts iPhone photos handed over as octet-stream', () => {
+    for (const name of ['IMG_0001.HEIC', 'foto.heif', 'foto.avif']) assert.equal(isAllowedMimeType('application/octet-stream', name), true, name)
+  })
   it('does not widen octet-stream to other extensions', () => {
     assert.equal(isAllowedMimeType('application/octet-stream', 'planta.exe'), false)
   })

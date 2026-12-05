@@ -106,7 +106,20 @@ export const BACKFILL_MODES = [
   { value: 'failed', label: 'Fallidos' },
   { value: 'empty', label: 'Sin texto' },
   { value: 'oldEngine', label: 'Motor o pipeline anterior' },
+  { value: 'recoverable', label: 'Ahora compatibles (antes no se pudieron leer)' },
 ];
+
+// Filters of the recovery traversal (mode 'recoverable').
+export const MEDIA_FORMATS = [
+  { value: 'heic', label: 'HEIC / HEIF (iPhone)' }, { value: 'avif', label: 'AVIF' },
+  { value: 'jpeg', label: 'JPEG' }, { value: 'png', label: 'PNG' }, { value: 'webp', label: 'WebP' }, { value: 'tiff', label: 'TIFF' },
+  { value: 'gif', label: 'GIF' }, { value: 'bmp', label: 'BMP' },
+];
+export const PREVIOUS_STATES = [
+  { value: 'unsupported', label: 'Antes incompatibles' },
+  { value: 'failed', label: 'Antes fallidos' }, { value: 'never', label: 'Nunca procesados' },
+];
+export const FORMAT_LABELS = { jpeg: 'JPEG', png: 'PNG', webp: 'WebP', gif: 'GIF', bmp: 'BMP', tiff: 'TIFF', avif: 'AVIF', heic: 'HEIC', heif: 'HEIF' };
 
 export const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];

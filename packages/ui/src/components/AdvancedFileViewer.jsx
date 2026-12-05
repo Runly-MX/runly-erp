@@ -240,6 +240,17 @@ export function AdvancedFileViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeIndex, files, filmstripOpen, onResolveSignedUrl, onResolveImageVariant]);
 
+  // A new resolver may know a better source for the open image (e.g. a display copy that just became available):
+  // resolve that image's medium variant again; the current one stays on screen until the new URL arrives.
+  const staleContent = useRef(null);
+  const [variantEpoch, setVariantEpoch] = useState(0);
+  useEffect(() => {
+    if (!file?.id) return;
+    staleContent.current = file.id;
+    setVariantEpoch((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onResolveImageVariant]);
+
   useEffect(() => {
     if (!open || !onResolveImageVariant) return;
     const wanted = [];
@@ -252,7 +263,9 @@ export function AdvancedFileViewer({
     }
     for (const [f, variant] of wanted) {
       const key = `${variant}:${f.id}`;
-      if (f.id in variantUrls[variant] || variantFetching.current.has(key)) continue;
+      const stale = variant === "content" && staleContent.current === f.id;
+      if ((f.id in variantUrls[variant] && !stale) || variantFetching.current.has(key)) continue;
+      if (stale) staleContent.current = null;
       variantFetching.current.add(key);
       Promise.resolve(onResolveImageVariant(f, variant))
         .catch(() => null)
@@ -261,7 +274,7 @@ export function AdvancedFileViewer({
     }
     // variantUrls omitted like mediaThumbUrls above: only an already-fetched guard.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, file, kind, multi, filmstripOpen, activeIndex, files, onResolveImageVariant]);
+  }, [open, file, kind, multi, filmstripOpen, activeIndex, files, onResolveImageVariant, variantEpoch]);
 
   // Latest transform state for the imperative Touch Events handlers —
   // a ref so per-frame reads never force the hook to re-bind its listeners.

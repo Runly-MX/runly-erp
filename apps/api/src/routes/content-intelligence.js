@@ -8,7 +8,11 @@ import { ContentError, createContentIntelligence } from '../services/content-int
 
 const filtersSchema = z.strictObject({ folderId: z.uuid().optional(), mime: z.string().max(100).optional(),
   fromDate: z.iso.datetime().optional(), toDate: z.iso.datetime().optional(),
-  mode: z.enum(['all','never','failed','empty','lowQuality','oldEngine']).default('all'),
+  mode: z.enum(['all','never','failed','empty','lowQuality','oldEngine','recoverable']).default('all'),
+  // Recovery traversal (mode 'recoverable') filters: detected/expected format, previous state and normalization version.
+  format: z.enum(['jpeg','png','webp','gif','bmp','tiff','heic','heif','avif']).optional(),
+  previousState: z.enum(['never','unsupported','failed']).optional(),
+  mediaVersion: z.string().regex(/^[a-z0-9.-]{1,40}$/).optional(),
   engineVersion: z.string().min(1).max(120).optional(), pipelineVersion: z.string().min(1).max(120).optional(),
   belowConfidence: z.number().min(0).max(100).default(70), quality: z.enum(['fast','balanced','accurate']).optional(),
 });
@@ -53,7 +57,7 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
   const smallBodies = bodyLimit({ maxSize: 8 * 1024 * 1024, onError: c => c.json({ error: 'Solicitud excesiva.' }, 413) });
   const derivativeBody = bodyLimit({ maxSize: 64 * 1024 * 1024, onError: c => c.json({ error: 'Solicitud excesiva.' }, 413) });
   // Only the worker's authenticated derivative upload may carry a large body.
-  app.use('/content/*', (c, next) => c.req.method === 'PUT' && /^\/content\/worker\/derivatives\/[^/]+\/file$/.test(c.req.path) ? derivativeBody(c, next) : smallBodies(c, next));
+  app.use('/content/*', (c, next) => c.req.method === 'PUT' && /^\/content\/worker\/(derivatives\/[^/]+\/file|jobs\/[^/]+\/preview)$/.test(c.req.path) ? derivativeBody(c, next) : smallBodies(c, next));
   app.get('/content/search', authMiddleware, read, wrap(async c => c.json(await service.search(args(c), c.req.query()))));
   app.get('/content/files/:id', authMiddleware, read, wrap(async c => c.json({ data: await service.result(args(c), { unit: c.req.query('unit') && /^\d{1,3}$/.test(c.req.query('unit')) ? c.req.query('unit') : null }) })));
   app.post('/content/files/:id/process', authMiddleware, processFiles, wrap(async c => {
@@ -61,6 +65,7 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
     return c.json({ data: await service.request(args(c), input) }, 202);
   }));
   app.post('/content/files/:id/searchable-pdf', authMiddleware, processFiles, wrap(async c => c.json({ data: await service.requestSearchable(args(c)) }, 202)));
+  app.get('/content/files/:id/preview', authMiddleware, read, wrap(async c => c.json({ data: await service.previewLink(args(c)) })));
   app.get('/content/files/:id/searchable-pdf', authMiddleware, read, wrap(async c => c.json({ data: await service.searchableDownload(args(c)) })));
   app.post('/content/files/:id/cancel', authMiddleware, read, wrap(async c => c.json({ data: await service.cancel(args(c)) })));
   app.get('/content/admin/company', authMiddleware, manageCompany, wrap(async c => c.json({ data: await adminStatus(c.get('companyId')) })));
@@ -97,6 +102,8 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
       cpuUsedPercent: z.number().nonnegative().nullable().optional(),
       tempFreeBytes: z.number().nonnegative().optional(),
       heif: z.boolean().optional(),
+      media: z.strictObject({ version: z.string().max(40), formats: z.array(z.string().regex(/^[a-z0-9]{2,12}$/)).max(20),
+        heif: z.boolean(), heifInstalled: z.boolean(), avif: z.boolean(), libheif: z.string().max(40).nullable() }).optional(),
     }) }).parse(await c.req.json());
     await service.heartbeat(input.id, input.capabilities);
     return c.json({ ok: true });
@@ -116,6 +123,7 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
     return c.json(await service.renew(c.req.param('id'), c.req.header('X-Content-Lease'), progress));
   }));
   app.post('/content/worker/jobs/:id/result', workerAuth, wrap(async c => c.json(await service.complete(c.req.param('id'), c.req.header('X-Content-Lease'), await c.req.json()))));
+  app.put('/content/worker/jobs/:id/preview', workerAuth, wrap(async c => c.json(await service.previewUpload(c.req.param('id'), c.req.header('X-Content-Lease'), new Uint8Array(await c.req.arrayBuffer())))));
   app.post('/content/worker/jobs/:id/checkpoint', workerAuth, wrap(async c => c.json(await service.checkpoint(c.req.param('id'),c.req.header('X-Content-Lease'),await c.req.json()))));
   app.post('/content/worker/derivative/claim', workerAuth, wrap(async c => {
     const { id } = z.strictObject({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/) }).parse(await c.req.json());
