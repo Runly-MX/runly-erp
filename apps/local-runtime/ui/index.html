@@ -3,34 +3,85 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Runly - prototipo local</title>
+  <title>Runly - terminal local (referencia de desarrollo)</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; color: #111827; background: #f9fafb; }
-    section { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
-    h1 { font-size: 18px; margin: 0 0 12px; } h2 { font-size: 14px; margin: 0 0 8px; }
-    input, button { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #d1d5db; margin: 2px 0; }
-    button { background: #111827; color: #fff; cursor: pointer; }
-    pre { background: #f3f4f6; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+    :root { --ink: #111827; --muted: #6b7280; --line: #e5e7eb; --ok: #047857; --warn: #b45309; --bad: #b91c1c; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; color: var(--ink); background: #f9fafb; }
+    header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--line); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
+    header strong { font-size: 15px; }
+    .pill { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: #f3f4f6; }
+    .pill.ok { color: var(--ok); border-color: #a7f3d0; background: #ecfdf5; } .pill.warn { color: var(--warn); border-color: #fde68a; background: #fffbeb; } .pill.bad { color: var(--bad); border-color: #fecaca; background: #fef2f2; }
+    main { padding: 12px; display: grid; gap: 12px; max-width: 980px; margin: 0 auto; }
+    section { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+    h2 { font-size: 14px; margin: 0 0 8px; }
+    .banner { background: #fffbeb; border: 1px solid #fde68a; color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+    input, button { font: inherit; min-height: 40px; padding: 6px 10px; border-radius: 6px; border: 1px solid #d1d5db; }
+    button { background: var(--ink); color: #fff; cursor: pointer; } button.secondary { background: #fff; color: var(--ink); }
+    button:disabled { opacity: .5; cursor: default; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    ul { list-style: none; padding: 0; margin: 8px 0 0; } li { padding: 8px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
+    li:hover { background: #f9fafb; } small { color: var(--muted); }
+    pre { background: #f3f4f6; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 220px; overflow: auto; }
   </style>
 </head>
 <body>
-  <h1>Runly - prototipo de runtime local (diagnostico, datos sinteticos)</h1>
-  <section><h2>Estado</h2><pre id="status">Cargando...</pre></section>
-  <section>
-    <h2>Operador</h2>
-    <input id="user" placeholder="Usuario (id)" aria-label="Usuario" />
-    <input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" />
-    <button type="button" id="login">Entrar</button>
-    <button type="button" id="logout">Salir</button>
-  </section>
-  <section>
-    <h2>Recurso local</h2>
-    <button type="button" id="catalog">Ver catalogo</button>
-    <input id="note" placeholder="Nota" aria-label="Nota" />
-    <button type="button" id="create">Crear nota</button>
-    <button type="button" id="recover">Exportar pendientes</button>
-  </section>
-  <section><h2>Resultado</h2><pre id="out"></pre></section>
+  <header>
+    <strong>Runly</strong>
+    <span class="pill" id="p-device">Dispositivo: -</span>
+    <span class="pill" id="p-company">Empresa: -</span>
+    <span class="pill" id="p-operator">Operador: -</span>
+    <span class="pill" id="p-conn">Conexion: -</span>
+    <span class="pill" id="p-sync">Sincronizacion: -</span>
+    <span class="pill" id="p-pending">Pendientes: 0</span>
+    <span class="pill" id="p-grant">Autorizacion: -</span>
+    <span class="pill" id="p-storage">Almacenamiento: -</span>
+  </header>
+  <main>
+    <div class="banner">Entorno de desarrollo: todas las operaciones son simulaciones con datos sinteticos. No hay ventas, pagos, folios ni existencias reales.</div>
+    <section>
+      <h2>Operador</h2>
+      <div class="row">
+        <input id="user" placeholder="Usuario (id)" aria-label="Usuario" />
+        <input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" />
+        <button type="button" id="login">Entrar</button>
+        <button type="button" id="logout" class="secondary">Cambiar operador</button>
+      </div>
+    </section>
+    <section>
+      <h2>Productos de prueba</h2>
+      <div class="row">
+        <input id="q" placeholder="SKU, codigo de barras o nombre" aria-label="Buscar" style="flex:1; min-width:220px" />
+        <input id="qty" type="number" min="1" max="100" value="1" aria-label="Cantidad" style="width:80px" />
+        <button type="button" id="search" class="secondary">Buscar</button>
+        <button type="button" id="register">Registrar simulacion</button>
+      </div>
+      <small id="selected">Sin producto seleccionado</small>
+      <ul id="results"></ul>
+    </section>
+    <section>
+      <h2>Historial local</h2>
+      <ul id="history"></ul>
+    </section>
+    <section>
+      <h2>Sincronizacion</h2>
+      <div class="row">
+        <input id="syncUrl" placeholder="URL del servicio de referencia" aria-label="URL de sincronizacion" style="flex:1; min-width:220px" />
+        <button type="button" id="sync">Sincronizar ahora</button>
+      </div>
+    </section>
+    <section>
+      <h2>Supervisor</h2>
+      <div class="row">
+        <button type="button" id="recover" class="secondary">Exportar pendientes</button>
+        <button type="button" id="backup" class="secondary">Crear respaldo</button>
+        <input id="backupName" placeholder="runly-backup-<n>.db" aria-label="Respaldo" />
+        <button type="button" id="restore" class="secondary">Restaurar</button>
+        <button type="button" id="verify" class="secondary">Verificar integridad</button>
+      </div>
+    </section>
+    <section><h2>Resultado</h2><pre id="out"></pre></section>
+  </main>
   <script src="app.js"></script>
 </body>
 </html>

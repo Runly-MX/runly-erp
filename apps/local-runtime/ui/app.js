@@ -1,6 +1,13 @@
-// Packaged local UI. The lab drives the same functions through window.runly.
+// Packaged local shell (reference terminal). All authority is in Rust: this file only shows state and sends
+// intents. The lab drives the same commands through window.runly.
 const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
 const $ = (id) => document.getElementById(id)
+let selected = null
+const pill = (id, text, cls = '') => { const e = $(id); e.textContent = text; e.className = `pill ${cls}` }
+const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
+const newOpId = () => crypto.randomUUID()
+let pendingOpId = null // one id per intent: a double click or a retry after an error reuses it
+
 async function call(cmd, args) {
   try {
     const result = await invoke(cmd, args)
@@ -13,13 +20,68 @@ async function call(cmd, args) {
     refresh()
   }
 }
+
 async function refresh() {
-  try { $('status').textContent = JSON.stringify(await invoke('identity_status'), null, 2) } catch (err) { $('status').textContent = `Error: ${err}` }
+  try {
+    const s = await invoke('identity_status')
+    pill('p-device', `Dispositivo: ${s.deviceId ? s.deviceId.slice(-6) : 'sin aprovisionar'}`, s.provisioned ? 'ok' : 'warn')
+    pill('p-company', `Empresa: ${s.companyId ? s.companyId.slice(-6) : '-'}`)
+    pill('p-operator', `Operador: ${s.operator ? s.operator.slice(-6) : 'sin sesion'}`, s.operator ? 'ok' : '')
+    pill('p-conn', `Conexion: ${navigator.onLine ? 'red disponible' : 'sin red'}`, navigator.onLine ? 'ok' : 'warn')
+    pill('p-pending', `Pendientes: ${s.pending}`, s.pending ? 'warn' : '')
+    const exp = s.grant?.exp
+    const left = exp ? Math.round((exp - Date.now()) / 3_600_000) : null
+    pill('p-grant', s.revoked ? 'Autorizacion: revocada' : exp ? `Autorizacion: vence en ${left} h` : 'Autorizacion: -', s.revoked || (left !== null && left < 24) ? 'bad' : 'ok')
+    const st = s.storage
+    pill('p-storage', st.ok ? `Almacenamiento: ok (v${st.schemaVersion})` : `Almacenamiento: ${st.error ?? 'error'}`, st.ok ? 'ok' : 'bad')
+    if (s.provisioned) {
+      const sync = await invoke('sync_status').catch(() => null)
+      const stat = sync?.status
+      pill('p-sync', stat ? `Sincronizacion: ${when(stat.lastAckAt)}${stat.reconcile ? ' (requiere conciliacion)' : ''}` : 'Sincronizacion: -', stat?.reconcile ? 'bad' : '')
+      renderHistory(await invoke('local_history', { limit: 15 }).catch(() => null))
+    }
+  } catch (err) {
+    $('out').textContent = `Error: ${err}`
+  }
 }
-window.runly = { invoke, call, refresh }
+
+function renderHistory(h) {
+  const ul = $('history')
+  ul.textContent = ''
+  for (const it of h?.items ?? []) {
+    const li = document.createElement('li')
+    li.textContent = `#${it.seq} ${it.type} ${it.payload?.sku ?? ''} x${it.payload?.qty ?? ''} - ${it.state}${it.lastError ? ` (${it.lastError})` : ''}`
+    ul.append(li)
+  }
+}
+
+async function search() {
+  const r = await call('local_catalog_search', { query: $('q').value, limit: 8 })
+  const ul = $('results')
+  ul.textContent = ''
+  for (const it of r.items ?? []) {
+    const li = document.createElement('li')
+    li.textContent = `${it.sku} ${it.name} - ${(it.priceMinor / 100).toFixed(2)}`
+    li.onclick = () => { selected = it; $('selected').textContent = `Seleccionado: ${it.sku} ${it.name}`; pendingOpId = null }
+    ul.append(li)
+  }
+}
+
+window.runly = { invoke, call, refresh, newOpId }
 $('login').onclick = () => call('identity_login', { userId: $('user').value.trim(), pin: $('pin').value })
 $('logout').onclick = () => call('identity_logout')
-$('catalog').onclick = () => call('local_catalog')
-$('create').onclick = () => call('local_note_create', { text: $('note').value })
+$('search').onclick = search
+$('q').onkeydown = (e) => { if (e.key === 'Enter') search() }
+$('register').onclick = () => {
+  if (!selected) return ($('out').textContent = 'Selecciona un producto')
+  pendingOpId ??= newOpId()
+  call('local_sim_create', { opId: pendingOpId, code: selected.sku, qty: Number($('qty').value) }).then(() => { pendingOpId = null })
+}
+$('sync').onclick = () => call('sync_run', { baseUrl: $('syncUrl').value.trim() })
 $('recover').onclick = () => call('identity_recover_export')
+$('backup').onclick = () => call('storage_backup')
+$('restore').onclick = () => call('storage_restore', { name: $('backupName').value.trim() })
+$('verify').onclick = () => call('storage_verify')
+addEventListener('online', refresh)
+addEventListener('offline', refresh)
 refresh()
