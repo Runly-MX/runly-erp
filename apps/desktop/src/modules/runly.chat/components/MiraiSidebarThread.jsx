@@ -87,7 +87,7 @@ function Bubble({ role, content }) {
 
 // autoSend: text the person already sent from somewhere else (the Home composer);
 // it is submitted once, through the same path as typing it here.
-export function MiraiSidebarThread({ conversationId, onSent, autoSend = null }) {
+export function MiraiSidebarThread({ conversationId, onSent, autoSend = null, onThinkingChange = null, onDraftActive = null }) {
   const { session } = useAuth();
   const location = useLocation();
   const currentRecord = useCurrentMiraiRecord();
@@ -147,6 +147,9 @@ export function MiraiSidebarThread({ conversationId, onSent, autoSend = null }) 
   const [pendingFiles, setPendingFiles] = useState([]);
   const [stopping, setStopping] = useState(false);
   useEffect(() => { if (!miraiTyping) setStopping(false); }, [miraiTyping]);
+  useEffect(() => { onThinkingChange?.(miraiTyping); }, [miraiTyping, onThinkingChange]);
+  const draftActive = draft.trim().length > 0;
+  useEffect(() => { onDraftActive?.(draftActive); }, [draftActive, onDraftActive]);
   const listEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);

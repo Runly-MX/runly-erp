@@ -5,11 +5,11 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Clock3, History, LayoutGrid, SlidersHorizontal, Star } from "lucide-react";
+import { Clock3, History, LayoutGrid, SlidersHorizontal, Star, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, ModuleNavIcon, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useAppViewPrefs } from "../../hooks/useAppViewPrefs";
-import { readRecentModuleKeys } from "../../lib/recentModules";
+import { readRecentModuleKeys, removeRecentModule } from "../../lib/recentModules";
 import { buildHomeShortcuts, getGreeting } from "../../lib/homeViews";
 import { QUICK_ACTIONS } from "../../lib/quickActionRegistry";
 import { glassTileStyle } from "../../lib/paletteAccent";
@@ -33,8 +33,8 @@ const TILE =
   "cursor-pointer outline-none transition-[transform,background-color,box-shadow] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50 motion-reduce:transform-none";
 
 // Phones: an icon over its name (a horizontal carousel). Wider screens: a soft capsule.
-function AppChip({ module, onLaunch, blocked, compact }) {
-  return (
+function AppChip({ module, onLaunch, blocked, compact, onRemove }) {
+  const chip = (
     <button
       type="button"
       onClick={() => onLaunch(module)}
@@ -52,9 +52,29 @@ function AppChip({ module, onLaunch, blocked, compact }) {
       <span className={compact ? "line-clamp-2 w-full text-center" : "truncate"}>{module.name}</span>
     </button>
   );
+  if (!onRemove) return chip;
+  // The X sits on the chip's corner: always visible on touch, on hover/focus with a pointer.
+  return (
+    <span className="group/chip relative shrink-0">
+      {chip}
+      <button
+        type="button"
+        aria-label={`Quitar ${module.name} de la lista`}
+        title="Quitar de la lista"
+        onClick={onRemove}
+        className={cn(
+          "absolute flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-[hsl(var(--background))] text-[hsl(var(--muted-foreground))] shadow-sm outline-none transition-opacity duration-150 hover:text-[hsl(var(--foreground))] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50",
+          compact ? "right-1 top-0.5" : "-right-1 -top-1",
+          "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/chip:opacity-100",
+        )}
+      >
+        <X size={11} aria-hidden />
+      </button>
+    </span>
+  );
 }
 
-function AppRow({ title, icon: Icon, modules, launcher, compact }) {
+function AppRow({ title, icon: Icon, modules, launcher, compact, onRemove }) {
   if (modules.length === 0) return null;
   return (
     <motion.div variants={fadeRise} className="w-full">
@@ -63,7 +83,7 @@ function AppRow({ title, icon: Icon, modules, launcher, compact }) {
       </p>
       {/* Phones scroll the row sideways (no scrollbar, faded edges, no autoplay); wider screens wrap it. */}
       <div className={compact ? "fluid-row-fade -mx-5 flex snap-x gap-1 overflow-x-auto px-4 pb-1" : "flex flex-wrap justify-center gap-2"}>
-        {modules.map((m) => <AppChip key={m.key} module={m} onLaunch={launcher.launch} blocked={launcher.isOfflineBlocked(m)} compact={compact} />)}
+        {modules.map((m) => <AppChip key={m.key} module={m} onLaunch={launcher.launch} blocked={launcher.isOfflineBlocked(m)} compact={compact} onRemove={onRemove ? () => onRemove(m.key) : undefined} />)}
       </div>
     </motion.div>
   );
@@ -96,17 +116,18 @@ export function HomePrefsMenu({ appCount, onShowApps, onClassic }) {
   );
 }
 
-export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, work, onQuery, onWorkChange, onWorkClose, miraiAvailable, onAttach }) {
+export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, work, onQuery, onWorkChange, onWorkClose, miraiAvailable, onAttach, onRemoveAttachment }) {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
-  const { favorites } = useAppViewPrefs();
+  const { favorites, toggleFavorite } = useAppViewPrefs();
   const [playEntrance] = useState(() => !entranceDone);
   useEffect(() => {
     entranceDone = true;
   }, []);
   const firstName = userProfile?.firstName ?? userProfile?.displayName ?? "";
   const byKey = useMemo(() => new Map(modules.map((m) => [m.key, m])), [modules]);
-  const recent = useMemo(() => readRecentModuleKeys().map((k) => byKey.get(k)).filter(Boolean).slice(0, ROW_LIMIT), [byKey]);
+  const [recentVersion, setRecentVersion] = useState(0);
+  const recent = useMemo(() => readRecentModuleKeys().map((k) => byKey.get(k)).filter(Boolean).slice(0, ROW_LIMIT), [byKey, recentVersion]);
   const favoriteModules = useMemo(
     () => favorites.filter((k) => !recent.some((m) => m.key === k)).map((k) => byKey.get(k)).filter(Boolean).slice(0, ROW_LIMIT),
     [favorites, recent, byKey],
@@ -124,21 +145,34 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
     );
   }
 
-  // A query takes the Inicio: the request, its result and the composer to keep working on it.
+  // A query takes the Inicio, laid out like a chat: the result grows from the top and the
+  // composer stays pinned at the bottom to keep working on it.
   if (work) {
+    const files = work.kind === "files" ? work.files : [];
     return (
-      // Phones keep the docked composer over the page bottom: leave room so the last actions stay reachable.
-      <section className={cn("mx-auto w-full max-w-5xl px-3 pt-4 md:px-6 md:pt-6", isMobile ? "pb-44" : "pb-10")}>
+      <section className={cn("mx-auto flex w-full max-w-5xl flex-col px-3 pt-4 md:px-6 md:pt-6", isMobile ? "pb-44" : "min-h-[calc(var(--shell-viewport-height,100dvh)-5rem)] pb-4")}>
+        <div className="min-h-0 flex-1">
+          <Suspense fallback={<div className="fluid-glass h-64 w-full rounded-[1.75rem]" aria-busy="true" />}>
+            {work.kind === "files"
+              ? <HomeAttachmentWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} />
+              : <HomeQueryWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} onMirai={miraiAvailable ? onMiraiSend : null} />}
+          </Suspense>
+        </div>
         {!isMobile && (
-          <div className="mx-auto w-full max-w-2xl">
-            <HomeComposer variant="hero" onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} queryPlan={work.kind === "query" ? work.plan : null} />
+          <div className="sticky bottom-4 z-20 mx-auto mt-6 w-full max-w-2xl">
+            <HomeComposer
+              variant="hero"
+              opensUp
+              onActiveChange={onSearchMode}
+              onMiraiSend={onMiraiSend}
+              onQuery={onQuery}
+              onAttach={onAttach}
+              attachments={files}
+              onRemoveAttachment={onRemoveAttachment}
+              queryPlan={work.kind === "query" ? work.plan : null}
+            />
           </div>
         )}
-        <Suspense fallback={<div className="fluid-glass mt-4 h-64 w-full rounded-[1.75rem]" aria-busy="true" />}>
-          {work.kind === "files"
-            ? <HomeAttachmentWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} />
-            : <HomeQueryWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} onMirai={miraiAvailable ? onMiraiSend : null} />}
-        </Suspense>
       </section>
     );
   }
@@ -216,8 +250,8 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {!searchMode && <HomePulse modules={modules} />}
 
       <div className={cn("mt-10 flex w-full flex-col gap-6 md:mt-14", searchMode && "hidden")}>
-        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} compact={isMobile} />
-        <AppRow title="Favoritos" icon={Star} modules={favoriteModules} launcher={launcher} compact={isMobile} />
+        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} compact={isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
+        <AppRow title="Favoritos" icon={Star} modules={favoriteModules} launcher={launcher} compact={isMobile} onRemove={toggleFavorite} />
       </div>
     </motion.section>
   );

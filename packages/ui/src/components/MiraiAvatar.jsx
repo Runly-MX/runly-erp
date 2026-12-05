@@ -7,8 +7,10 @@ import "./MiraiAvatar.css";
 // visor face, an AI spark and an orbit ring — "an assistant that lives
 // inside every module". Pure SVG: crisp at any size, light and dark themes.
 // `size` is in px; `animated` adds a slow blink + spark twinkle (disabled
-// under prefers-reduced-motion).
-export function MiraiAvatar({ size = 40, animated = false, className, title = "MirAI", ...props }) {
+// under prefers-reduced-motion). `state` gives it life: "listening" (the person
+// is writing: it looks along and twinkles faster) and "thinking" (analyzing: the
+// orbit pulses, the spark spins, the orb breathes). Transform/opacity only.
+export function MiraiAvatar({ size = 40, animated = false, state = "idle", className, title = "MirAI", ...props }) {
   const uid = useId().replace(/:/g, "");
   const orb = `mirai-orb-${uid}`;
   const shine = `mirai-shine-${uid}`;
@@ -20,7 +22,8 @@ export function MiraiAvatar({ size = 40, animated = false, className, title = "M
       height={size}
       role="img"
       aria-label={title}
-      className={cn("shrink-0", animated && "mirai-avatar-animated", className)}
+      data-state={state}
+      className={cn("shrink-0", (animated || state !== "idle") && "mirai-avatar-animated", className)}
       {...props}
     >
       <defs>
@@ -39,15 +42,19 @@ export function MiraiAvatar({ size = 40, animated = false, className, title = "M
         </linearGradient>
       </defs>
 
+      <g className="mirai-body">
       {/* Orbit ring behind the orb */}
+      <g className="mirai-orbit">
       <ellipse cx="60" cy="64" rx="56" ry="17" fill="none" stroke="var(--brand-primary, #7c3aed)" strokeOpacity="0.28" strokeWidth="3" transform="rotate(-16 60 64)" />
+
+      </g>
 
       {/* Orb */}
       <circle cx="60" cy="60" r="44" fill={`url(#${orb})`} />
       <ellipse cx="50" cy="34" rx="26" ry="13" fill={`url(#${shine})`} />
 
       {/* Front arc of the orbit, over the orb */}
-      <path d="M8 79 A56 17 -16 0 0 112 49" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" transform="rotate(0)" />
+      <path className="mirai-orbit" d="M8 79 A56 17 -16 0 0 112 49" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
 
       {/* Glass visor with the face */}
       <rect x="30" y="47" width="60" height="32" rx="16" fill={`url(#${visor})`} />
@@ -67,6 +74,7 @@ export function MiraiAvatar({ size = 40, animated = false, className, title = "M
         strokeLinejoin="round"
       />
       <circle cx="107" cy="42" r="3" fill="var(--brand-primary, #7c3aed)" fillOpacity="0.55" />
+      </g>
     </svg>
   );
 }

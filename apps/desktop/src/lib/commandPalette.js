@@ -214,6 +214,7 @@ export function buildCommandItems({
   recents = [],
   commands = [],
   quickActions = [],
+  settingsPages = [],
 } = {}) {
   const isBlocked = makeBlocked(isOnline, offlineModuleKeys);
   const q = normalizeText(query);
@@ -276,6 +277,8 @@ export function buildCommandItems({
 
   if (commands.length > 0) rawSections.push({ id: "commands", title: "Comandos", items: commands });
 
+  if (settingsPages.length > 0) rawSections.push({ id: "settings", title: "Configuración", items: settingsPages });
+
   rawSections.push({
     id: "pages",
     title: "Páginas",
@@ -283,7 +286,7 @@ export function buildCommandItems({
   });
 
   const MODE_SECTIONS = {
-    actions: ["active", "tools", "actions", "commands"],
+    actions: ["active", "tools", "actions", "commands", "settings"],
     modules: ["modules"],
     people: [],
     records: [],

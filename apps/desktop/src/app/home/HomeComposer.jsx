@@ -5,11 +5,11 @@
 // MirAI mode (H4): entered with the MirAI button, by choosing MirAI in the results,
 // or by starting the text with "@MirAI ". It runs no search and calls nothing until
 // the person sends; leaving it keeps the text. onMiraiSend(text) starts the chat.
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUp, Info, Loader2, Paperclip, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
-import { ErrorState, ModuleNavIcon, cn } from "@runly/ui";
+import { ArrowUp, FileSpreadsheet, FileText, Info, Loader2, Paperclip, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
+import { ErrorState, MiraiAvatar, ModuleNavIcon, cn } from "@runly/ui";
 import { useCommandStore } from "../../stores/command";
 import { useCommandEngine } from "../../lib/useCommandEngine";
 import { isTypingTarget } from "../../lib/homeViews";
@@ -17,7 +17,7 @@ import { glassTileStyle, itemAccent } from "../../lib/paletteAccent";
 import { SPRING_SNAP, panelPop } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { ScopeChip } from "../../components/ScopeChip";
-import { ACCEPT } from "../../lib/universal/query/attachments";
+import { ACCEPT, kindOf } from "../../lib/universal/query/attachments";
 
 const PREFIXES = [
   { prefix: "/", label: "Comandos" },
@@ -26,6 +26,33 @@ const PREFIXES = [
   { prefix: ">", label: "Acciones" },
   { prefix: "?", label: "Ayuda" },
 ];
+
+// An attached file as it will be recognized: a thumbnail for images, the app icon (sheet / document) otherwise.
+function AttachmentChip({ file, onRemove }) {
+  const kind = kindOf(file.name);
+  const [broken, setBroken] = useState(false);
+  const url = useMemo(() => (kind === "image" ? URL.createObjectURL(file) : null), [file, kind]);
+  useEffect(() => () => url && URL.revokeObjectURL(url), [url]);
+  const Icon = kind === "sheet" ? FileSpreadsheet : FileText;
+  const tone = kind === "sheet" ? "bg-emerald-500/15 text-emerald-600" : "bg-sky-500/15 text-sky-600";
+  return (
+    <span className="fluid-pill flex h-11 max-w-48 shrink-0 items-center gap-2 rounded-xl py-1 pl-1 pr-1.5 text-xs">
+      {url && !broken ? (
+        <img src={url} alt="" onError={() => setBroken(true)} className="h-9 w-9 shrink-0 rounded-lg object-cover" />
+      ) : (
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}>
+          <Icon size={17} aria-hidden />
+        </span>
+      )}
+      <span className="min-w-0 truncate font-medium text-[hsl(var(--foreground))]">{file.name}</span>
+      {onRemove && (
+        <button type="button" aria-label={`Quitar ${file.name}`} onClick={onRemove} className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.08)] hover:text-[hsl(var(--foreground))]">
+          <X size={12} aria-hidden />
+        </button>
+      )}
+    </span>
+  );
+}
 
 // Rows animate only when they mount: a row that survives the next keystroke keeps
 // its key and never replays. `delay` staggers the first batch after opening.
@@ -82,7 +109,7 @@ const MIRAI_PREFIX = /^@mirai\s+/i;
 // onQuery(query, text) (Home 2.1): a deterministic query row was chosen; queryPlan is the plan on screen
 // (continuations like "solo Cisco" change it). Without onQuery the composer offers no query rows.
 // onAttach(files) (Home 2.1 Q3): attach button, pasted files. It does not depend on MirAI.
-export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach }) {
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach, attachments = [], onRemoveAttachment, opensUp = false }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
@@ -95,6 +122,8 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const engine = useCommandEngine({ query, active: open && !miraiMode, analytics: onQuery ? { current: queryPlan, onQuery } : null });
   const { modeMeta, trimmedQuery, searching, searchingContent, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
+  // The dock always opens its results above; a desktop composer pinned to the bottom (a conversation) does too.
+  const up = dock || opensUp;
 
   // An empty query shows the prefix hints and the palette recents, not the whole catalog.
   const sections = !trimmedQuery && !modeMeta && !scopeModule ? engine.sections.filter((s) => s.id === "recent") : engine.sections;
@@ -225,14 +254,14 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
     {hasPanel && (
     <motion.div
       key="panel"
-      {...panelPop(dock)}
-      style={{ transformOrigin: dock ? "bottom center" : "top center" }}
+      {...panelPop(up)}
+      style={{ transformOrigin: up ? "bottom center" : "top center" }}
       onMouseDown={(e) => e.preventDefault()}
       className={cn(
         // Same material as the composer: the results grow out of it (scale from its edge).
         // Phones use the denser tint, since the panel sits over page content.
         "fluid-glass absolute inset-x-0 z-40 flex flex-col overflow-hidden rounded-[1.5rem]",
-        dock ? "fluid-glass-strong bottom-full mb-2 max-h-[calc(var(--shell-viewport-height,100dvh)-13rem)]" : "top-full mt-2 max-h-[calc(100dvh-20rem)]",
+        up ? cn("bottom-full mb-2 max-h-[calc(var(--shell-viewport-height,100dvh)-13rem)]", dock && "fluid-glass-strong") : "top-full mt-2 max-h-[calc(100dvh-20rem)]",
       )}
     >
       {(modeMeta || notice || searching || searchingContent) && (
@@ -310,7 +339,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
         if (!rootRef.current?.contains(e.relatedTarget)) setOpen(false);
       }}
     >
-      {dock && panel}
+      {up && panel}
       <div
         className={cn(
           // Organic floating surface: glass, no drawn border; focus lifts it (see .fluid-composer).
@@ -319,10 +348,17 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
           dock ? "rounded-full" : "rounded-[1.75rem]",
         )}
       >
+        {attachments.length > 0 && (
+          <div className={cn("flex gap-2 overflow-x-auto pb-0.5 pt-2.5", dock ? "px-3" : "px-4")} style={{ scrollbarWidth: "none" }}>
+            {attachments.map((a) => <AttachmentChip key={a.id} file={a.file} onRemove={onRemoveAttachment ? () => onRemoveAttachment(a.id) : null} />)}
+          </div>
+        )}
         <div className={cn("flex items-center gap-3", dock ? "pl-4 pr-1.5" : "pl-5 pr-2.5")}>
           <span className={cn("relative flex h-5 w-5 shrink-0 items-center justify-center transition-colors duration-150", mirai && dock && "hidden", mirai ? "text-(--fluid-tint)" : "text-[hsl(var(--muted-foreground))] group-focus-within/composer:text-(--brand-primary)")} aria-hidden>
             <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching || mirai ? "scale-75 opacity-0" : "opacity-100")} />
-            <Sparkles size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", mirai ? "opacity-100" : "scale-75 opacity-0")} />
+            <span className={cn("absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-150", mirai ? "opacity-100" : "scale-75 opacity-0")}>
+              <MiraiAvatar size={dock ? 22 : 26} animated state={mirai && hasText ? "listening" : "idle"} title="MirAI" />
+            </span>
             <Loader2 size={dock ? 17 : 19} className={cn("absolute animate-spin transition-opacity duration-150", searching && !mirai ? "opacity-100" : "opacity-0")} />
           </span>
           {mirai ? (
@@ -386,6 +422,9 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
               <X size={16} />
             </button>
           )}
+          {!dock && !query && !mirai && (
+            <kbd className="hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] transition-opacity duration-150 group-focus-within/composer:opacity-0 lg:inline">Ctrl K</kbd>
+          )}
           {onAttach && !mirai && (
             <>
               <input ref={fileRef} type="file" multiple accept={ACCEPT} className="hidden" tabIndex={-1} aria-hidden onChange={(e) => { onAttach(e.target.files); e.target.value = ""; }} />
@@ -399,9 +438,6 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
                 <Paperclip size={dock ? 18 : 17} aria-hidden />
               </button>
             </>
-          )}
-          {!dock && !query && !mirai && (
-            <kbd className="hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] transition-opacity duration-150 group-focus-within/composer:opacity-0 lg:inline">Ctrl K</kbd>
           )}
           {mirai ? (
             <button
@@ -431,7 +467,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
           )}
         </div>
       </div>
-      {!dock && panel}
+      {!up && panel}
     </div>
   );
 }

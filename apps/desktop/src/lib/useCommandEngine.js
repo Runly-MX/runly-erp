@@ -30,6 +30,7 @@ import {
 import { useCommandSearch } from "./useCommandSearch";
 import { QUICK_ACTIONS } from "./quickActionRegistry";
 import { buildPaletteCommands } from "./paletteCommands";
+import { visibleSettingsPages } from "./settingsPages";
 import { useThemeStore } from "../stores/theme";
 import { useChatFloatStore } from "../modules/runly.chat/store/chatFloatStore";
 import { useMiraiStatus } from "../modules/runly.chat/hooks/useMirAI";
@@ -149,6 +150,7 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
       recents,
       commands,
       quickActions: QUICK_ACTIONS,
+      settingsPages: visibleSettingsPages(availableModules, { canManage: Boolean(userProfile?.isAdmin || userProfile?.permissions?.includes("core.manage")) }),
     });
     const extras = buildSearchExtras({ scope, response, searching: searchActive });
     const colorOf = (key) => availableModules.find((m) => m.key === key)?.color;

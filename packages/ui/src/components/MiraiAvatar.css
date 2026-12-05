@@ -27,3 +27,59 @@
     animation: none;
   }
 }
+
+/* States (see MiraiAvatar `state`). Transform and opacity only. */
+.mirai-avatar-animated .mirai-body,
+.mirai-avatar-animated .mirai-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mirai-avatar-animated[data-state="listening"] .mirai-eyes {
+  animation: mirai-look 1.6s ease-in-out infinite;
+}
+.mirai-avatar-animated[data-state="listening"] .mirai-spark {
+  animation-duration: 1.1s;
+}
+
+.mirai-avatar-animated[data-state="thinking"] .mirai-body {
+  animation: mirai-breathe 1.8s ease-in-out infinite;
+}
+.mirai-avatar-animated[data-state="thinking"] .mirai-orbit {
+  animation: mirai-orbit-pulse 1.8s ease-in-out infinite;
+}
+.mirai-avatar-animated[data-state="thinking"] .mirai-eyes {
+  animation: mirai-scan 2.2s ease-in-out infinite;
+}
+.mirai-avatar-animated[data-state="thinking"] .mirai-spark {
+  animation: mirai-spin 1.4s linear infinite;
+}
+
+@keyframes mirai-look {
+  0%, 100% { transform: translateX(-2px); }
+  50% { transform: translateX(2px); }
+}
+@keyframes mirai-scan {
+  0%, 100% { transform: translate(-3px, -1px); }
+  50% { transform: translate(3px, -1px); }
+}
+@keyframes mirai-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@keyframes mirai-orbit-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.08); }
+}
+@keyframes mirai-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirai-avatar-animated[data-state] .mirai-eyes,
+  .mirai-avatar-animated[data-state] .mirai-spark,
+  .mirai-avatar-animated .mirai-body,
+  .mirai-avatar-animated .mirai-orbit {
+    animation: none;
+  }
+}

@@ -2,13 +2,19 @@
 // the side panel uses (messages, proposal cards with confirmation, attachments,
 // "Detener"), on one of the person's own MirAI conversations. The thread is also made
 // the panel's active one, so "Abrir en el panel" continues it from any module.
+import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft, PanelRightOpen, Sparkles } from "lucide-react";
+import { ArrowLeft, PanelRightOpen } from "lucide-react";
+import { MiraiAvatar } from "@runly/ui";
 import { MiraiSidebarThread } from "../../modules/runly.chat/components/MiraiSidebarThread";
 import { openMiraiSidebar } from "../../modules/runly.chat/lib/miraiPageContext";
 import { fadeRise } from "../../lib/motion";
 
 export function HomeMiraiConversation({ conversation, onClose, onSent }) {
+  // MirAI's mark reacts: it listens while the person writes and thinks while a reply is awaited.
+  const [thinking, setThinking] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const state = thinking ? "thinking" : writing ? "listening" : "idle";
   return (
     <motion.section
       initial="hidden"
@@ -26,7 +32,8 @@ export function HomeMiraiConversation({ conversation, onClose, onSent }) {
           <ArrowLeft size={16} aria-hidden /> Inicio
         </button>
         <span className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-sm font-semibold text-[hsl(var(--foreground))]">
-          <Sparkles size={15} aria-hidden className="text-(--fluid-tint)" /> MirAI
+          <MiraiAvatar size={26} animated state={state} title="MirAI" /> MirAI
+          <span className="sr-only" aria-live="polite">{thinking ? "MirAI está pensando" : ""}</span>
         </span>
         <button
           type="button"
@@ -37,7 +44,7 @@ export function HomeMiraiConversation({ conversation, onClose, onSent }) {
           <PanelRightOpen size={16} aria-hidden /> <span className="max-sm:sr-only">Abrir en el panel</span>
         </button>
       </header>
-      <MiraiSidebarThread key={conversation.id} conversationId={conversation.id} autoSend={conversation.text} onSent={onSent} />
+      <MiraiSidebarThread key={conversation.id} conversationId={conversation.id} autoSend={conversation.text} onSent={onSent} onThinkingChange={setThinking} onDraftActive={setWriting} />
     </motion.section>
   );
 }

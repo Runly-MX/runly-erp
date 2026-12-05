@@ -99,7 +99,7 @@ function AppsView({ modules, loading, launcher }) {
 // and melts into a soft edge (.fluid-edge), with two floating capsules on top
 // (composer, view switcher). Only the capsules take touches. Being sticky and last
 // in the flow, it also leaves the end-of-scroll room the content needs.
-function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan, onAttach }) {
+function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan, onAttach, attachments, onRemoveAttachment }) {
   const ref = useRef(null);
   const { setBottomReserve, setFloatingSuspended, setMiraiInScreen } = useShellLayoutStore.getState();
   const { data: mirai } = useMiraiStatus();
@@ -135,7 +135,7 @@ function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing,
       <div aria-hidden className="fluid-edge" />
       {/* During a MirAI conversation the thread has its own composer; the dock keeps only the views. */}
       {view === "inicio" && !conversing && (
-        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
+        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} attachments={attachments} onRemoveAttachment={onRemoveAttachment} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
       )}
       <HomeViewTabs view={view} onChange={onChangeView} bar className="pointer-events-auto mb-1.5" />
     </div>
@@ -199,6 +199,12 @@ export function WorkspaceHome() {
     if (view !== "inicio") changeView("inicio");
     const added = accepted.map((file) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, file }));
     setWork({ kind: "files", files: [...current, ...added] });
+  }
+  // Removing the last attached file leaves the files workspace.
+  function removeAttachment(id) {
+    if (work?.kind !== "files") return;
+    const files = work.files.filter((f) => f.id !== id);
+    setWork(files.length ? { ...work, files } : null);
   }
   // Dropping files anywhere on the Home attaches them; other drags (text, links) are left alone.
   const [dragging, setDragging] = useState(false);
@@ -286,6 +292,7 @@ export function WorkspaceHome() {
                   onWorkClose={() => setWork(null)}
                   miraiAvailable={miraiAvailable}
                   onAttach={attachFiles}
+                  onRemoveAttachment={removeAttachment}
                 />
               )}
               {view === "space" && <SpaceView modulesByKey={modulesByKey} />}
@@ -293,7 +300,7 @@ export function WorkspaceHome() {
             </motion.div>
           </AnimatePresence>
         </div>
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} queryPlan={work?.kind === "query" ? work.plan : null} />}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} attachments={work?.kind === "files" ? work.files : []} onRemoveAttachment={removeAttachment} queryPlan={work?.kind === "query" ? work.plan : null} />}
       </div>
     </MotionConfig>
   );
