@@ -11,6 +11,7 @@ export const TERM_DIMENSIONS = {
   modelId: 'Modelo',
   locationId: 'Ubicación',
   areaId: 'Área',
+  conditionId: 'Condición',
 };
 const MAX_PHRASE = 4;
 const CATALOG_LIMIT = 2000;
@@ -90,12 +91,13 @@ export function matchTerms(terms, entries) {
 export async function loadCatalogEntries(prisma, companyId, scope) {
   const where = { companyId, enabled: true };
   const pick = { id: true, name: true };
-  const [brands, categories, locations, areas, models] = await Promise.all([
+  const [brands, categories, locations, areas, models, conditions] = await Promise.all([
     prisma.invBrand.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invCategory.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invLocation.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invArea.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invModel.findMany({ where, select: pick, take: CATALOG_LIMIT }),
+    prisma.invCondition.findMany({ where, select: pick, take: CATALOG_LIMIT }),
   ]);
   const visibleArea = (a) => !scope || scope.all || canViewArea(scope, a.id);
   return [
@@ -104,12 +106,13 @@ export async function loadCatalogEntries(prisma, companyId, scope) {
     ...locations.map((r) => ({ filterKey: 'locationId', id: r.id, label: r.name })),
     ...areas.filter(visibleArea).map((r) => ({ filterKey: 'areaId', id: r.id, label: r.name })),
     ...models.map((r) => ({ filterKey: 'modelId', id: r.id, label: r.name })),
+    ...conditions.map((r) => ({ filterKey: 'conditionId', id: r.id, label: r.name })),
   ];
 }
 
 // Labels of the id filters already in a plan (a continuation or a removed chip sends ids only).
 export async function labelIdFilters(prisma, companyId, filters, scope) {
-  const tables = { brandId: 'invBrand', categoryId: 'invCategory', locationId: 'invLocation', areaId: 'invArea', modelId: 'invModel' };
+  const tables = { brandId: 'invBrand', categoryId: 'invCategory', locationId: 'invLocation', areaId: 'invArea', modelId: 'invModel', conditionId: 'invCondition' };
   const out = {};
   await Promise.all(Object.entries(tables).map(async ([key, table]) => {
     const id = filters[key];

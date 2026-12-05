@@ -157,3 +157,15 @@ test("Q4: other applications answer to their own words; a continuation never jum
   assert.equal(continueQuery("mis tareas vencidas", prev, SOURCES), null);
   assert.equal(continueQuery("por marca", prev, SOURCES).plan.groupBy, "brand");
 });
+
+test("a property word before its value is a label, whatever it is called", () => {
+  for (const text of ["cámaras con status alta", "cámaras con estado alta", "equipos con estatus alta"]) {
+    assert.equal(plan(text).filters.adminStatus, "registered", text);
+    assert.equal(plan(text).groupBy, undefined, text);
+  }
+  assert.deepEqual(plan("cámaras con condición nuevo").terms, ["camaras", "nuevo"]);
+  assert.deepEqual(plan("cámaras with conditions descompuesto").terms, ["camaras", "descompuesto"]);
+  assert.equal(plan("equipos tipo cámara").op, "list");
+  assert.deepEqual(plan("equipos tipo cámara").terms, ["camara"]);
+  assert.equal(plan("equipos por estado").groupBy, "status");
+});

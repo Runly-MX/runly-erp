@@ -25,6 +25,7 @@ export const analyticsFiltersSchema = z.object({
   brandId: z.uuid().optional(),
   locationId: z.uuid().optional(),
   modelId: z.uuid().optional(),
+  conditionId: z.uuid().optional(),
   areaId: z.union([z.uuid(), z.literal(AREA_NONE)]).optional(),
   status: z.enum(['available', 'assigned', 'maintenance']).optional(),
   // Default (absent): what the Inventory list shows (alta + propuesta de baja). 'all' includes bajas.

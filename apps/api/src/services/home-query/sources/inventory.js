@@ -117,6 +117,8 @@ export function createInventorySource({ prisma, access = createInventoryAccess({
       { w: 'pendiente de alta', f: { adminStatus: 'registration_pending' } },
       { w: 'incluir|incluyendo|incluye|con baja', f: { adminStatus: 'all' } },
       { w: 'baja', f: { adminStatus: 'deregistered' } },
+      { w: 'estado|estatus|status|administrativo alta|registrado|registrada', f: { adminStatus: 'registered' } },
+      { w: 'condicion|condiciones|condition|conditions', prop: true },
       { w: 'disponible|libre', f: { status: 'available' } },
       { w: 'asignado|asignada|prestado|prestada', f: { status: 'assigned' } },
       { w: 'mantenimiento|reparacion|taller', f: { status: 'maintenance' } },
@@ -138,7 +140,7 @@ export function createInventorySource({ prisma, access = createInventoryAccess({
     filterWords: {
       missingSerial: { true: 'sin número de serie' },
       status: { available: 'disponibles', assigned: 'asignados', maintenance: 'en mantenimiento' },
-      adminStatus: { deregistration_proposed: 'propuestos para baja', deregistered: 'dados de baja', registration_pending: 'pendientes de alta', all: 'incluidas las bajas' },
+      adminStatus: { registered: 'en alta', deregistration_proposed: 'propuestos para baja', deregistered: 'dados de baja', registration_pending: 'pendientes de alta', all: 'incluidas las bajas' },
     },
     columns: [
       { key: 'name', label: 'Activo', link: true }, { key: 'assetTag', label: 'Número de activo', mono: true },

@@ -73,6 +73,7 @@ function fakePrisma(log = []) {
     invLocation: named([{ id: BODEGA_LOC, name: 'Bodega' }]),
     invArea: named([{ id: BODEGA_AREA, name: 'Bodega' }, { id: HIDDEN_AREA, name: 'Dirección' }]),
     invModel: named([]),
+    invCondition: named([]),
   };
 }
 const registry = (tools = [{ name: 'home.runly.inventory.item' }]) => ({ getModule: async () => ({ scope: { isAdmin: false, permissionSet: new Set() }, module: { tools } }) });

@@ -45,7 +45,7 @@ const FILLER = new Set([
   "nuestra", "nuestras", "empresa", "todo", "todos", "todas", "me", "nos", "un", "una", "unos", "unas", "favor", "porfa", "quiero",
   "dame", "dime", "necesito", "puedes", "podrias", "solo", "solamente", "unicamente", "filtrar", "filtra", "sus", "su", "como", "para",
   "registrado", "registrada", "creado", "creada", "nuevo", "nueva", "alta", "dado", "dados", "agregado", "agregada", "mostrar", "hacer",
-  "genera", "generar", "prepara", "preparar", "crear", "crea", "of", "the", "otra", "vez", "luego", "despues", "tambien", "ademas",
+  "genera", "generar", "prepara", "preparar", "crear", "crea", "of", "the", "with", "and", "otra", "vez", "luego", "despues", "tambien", "ademas",
   "tengo", "hay", "quedan", "queda", "van", "voy",
 ]);
 
@@ -85,19 +85,32 @@ export const sourceOfPlan = (plan, sources) => compileSources(sources).find((s) 
 export function scan(text, source) {
   // "no." / "núm." abbreviations: the shared tokenizer keeps dots for folios, the grammar does not need them.
   const tokens = tokenize(text).map((t) => t.replace(/^[.#-]+|[.#-]+$/g, "")).filter(Boolean).slice(0, 24);
-  const s = { op: null, groupBy: null, filters: {}, period: null, chart: null, table: false, action: null, format: null, group: false, reset: false, entity: false, idField: null, measure: null, terms: [], hits: 0, own: 0 };
+  const s = { op: null, groupBy: null, filters: {}, period: null, chart: null, table: false, action: null, format: null, group: false, reset: false, entity: false, idField: null, measure: null, terms: [], hits: 0, own: 0, prop: false };
   const rules = source?.compiled ?? COMMON;
   let i = 0;
+  // A property word ("estado", "condición", "tipo") followed by a value is only a label of that value
+  // ("cámaras con status alta"): it names no grouping, and the value after it is never dropped as filler.
+  let afterProp = false;
+  let afterGroup = false;
   while (i < tokens.length) {
     const rule = rules.find((r) => r.w.length <= tokens.length - i && r.w.every((slot, k) => slotMatches(tokens[i + k], slot, i + k === tokens.length - 1)));
     if (!rule) {
-      if (!FILLER.has(tokens[i]) && !/^\d{1,2}$/.test(tokens[i])) s.terms.push(tokens[i]);
+      if ((afterProp || !FILLER.has(tokens[i])) && !/^\d{1,2}$/.test(tokens[i])) s.terms.push(tokens[i]);
+      afterProp = false;
       i += 1;
       continue;
     }
     i += rule.w.length;
     s.hits += 1;
     if (rule.own || rule.entity) s.own += 1;
+    if (rule.prop || (rule.d && !afterGroup && !s.group && i < tokens.length && !FILLER.has(tokens[i]))) {
+      afterProp = true;
+      s.prop = true;
+      afterGroup = false;
+      continue;
+    }
+    afterProp = false;
+    afterGroup = Boolean(rule.group);
     if (rule.f) Object.assign(s.filters, rule.f);
     if (rule.p && !(rule.weak && s.period)) s.period = rule.p;
     if (rule.d) s.groupBy = rule.d;
@@ -140,7 +153,9 @@ export function describePlan(plan, source) {
 }
 
 const analyticOf = (s) => s.op === "count" || s.op === "duplicates" || s.chart || s.action || (s.groupBy && (s.group || s.entity))
-  || (s.entity && (s.op === "list" || Object.keys(s.filters).length || s.period || s.measure));
+  || (s.entity && (s.op === "list" || Object.keys(s.filters).length || s.period || s.measure))
+  // "cámaras con status alta": no entity word, but a filter of the application plus a catalog word is a list.
+  || ((Object.keys(s.filters).length > 0 || s.prop) && s.terms.length > 0);
 
 // One source's reading of the text -> a query or null. `needsDimension`: a chart was asked for without saying by what.
 function planFor(source, s) {
