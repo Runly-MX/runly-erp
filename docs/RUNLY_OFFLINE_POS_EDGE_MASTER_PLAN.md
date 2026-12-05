@@ -780,3 +780,27 @@ cambió después. El detalle está en
   acción "Descartar" y retiro o reducción del arnés congelado.
 - La sección 16 queda corregida en un punto: las 30 fallas de Commerce eran del laboratorio
   ligero, no de Commerce.
+
+## 22. Anexo F01-B (2026-12-04): recuperación de módulos, conectividad y conflictos
+
+Las secciones 1 a 21 se conservan. Detalle en
+[RUNLY_OFFLINE_F01B_MODULE_RECOVERY.md](RUNLY_OFFLINE_F01B_MODULE_RECOVERY.md).
+
+- Nomenclatura: el encargo llama "D2" a los conflictos; en este registro son **D16**. D2 sigue siendo el arranque
+  en frío.
+- D6 corregido: el SDK encola según la sonda a la instancia (online / degraded / unreachable / offline), nunca por
+  `navigator.onLine`; rechazos de permiso, validación o negocio nunca se encolan.
+- D3 corregido para recursos declarados: `instanceFetch` + lector local con cobertura, antigüedad y completitud
+  (contactos, directorio de RH, calendario). Una copia vacía o parcial nunca se presenta como completa.
+- D16 corregido: versión y valores base por operación; aplicar, fusionar campos disjuntos (sólo contactos) o
+  conflicto `CHANGED` / `DELETED` / `NO_BASE`; resolución autorizada sin "forzar".
+- D2 contenido: sin instancia no se arranca el shell; requiere ADR-04.
+- `OFFLINE_MODULES` se deriva del contrato de capacidades. Catálogo y Ledger salen; RH pasa a sólo lectura con
+  campos sensibles omitidos; Flotilla sigue fuera.
+- Hallazgos N8–N13 corregidos. Los más graves: N11 (actualización perdida entre dos ediciones offline
+  concurrentes, reproducida en PostgreSQL real) y N12 (React Query pausaba todas las consultas y mutaciones sin
+  conexión, así que ni la lectura local ni la cola se ejecutaban desde la UI; encontrado en navegador real).
+- Commerce canónica 217/217; folios, pagos, existencias y devoluciones sin cambios.
+- Requisito futuro: deduplicar ventas POS por identidad comercial permanente, no por la retención de 30 días.
+- Siguiente entrega propuesta (F01-C): lector genérico RME3 con índices, escritura offline de catálogos de RH,
+  activar/desactivar contactos offline, validación en móvil, preparación de ADR-04.
