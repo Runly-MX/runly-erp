@@ -260,3 +260,110 @@ test('client end to end: a lost response and an engine restart resend the same k
   assert.equal((await departments(t.companyId, 'Lost answer')).length, 1)
   local.close()
 })
+
+// F01-B: offline contact writes go through the contacts service and an UPDATE carries the version it
+// started from; the server applies, merges or reports the conflict, never overwriting silently.
+const wire = (v) => JSON.parse(JSON.stringify(v))
+const contactOp = (key, operation, recordId, payload, extra = {}) => ({ idempotencyKey: key, moduleKey: 'runly.contacts', entityType: 'contact', operation, recordId, payload, ...extra })
+async function newContact(t, push, payload = { name: 'Base', type: 'person', email: 'base@example.test', website: 'https://base.example' }) {
+  const r = wire(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [contactOp(await uuid(), 'CREATE', null, payload)] }))
+  assert.equal(r.results[0].status, 'OK', JSON.stringify(r.results[0]))
+  return r.results[0].record
+}
+const editFrom = async (record, payload) => contactOp(await uuid(), 'UPDATE', record.id, payload, {
+  clientUpdatedAt: record.updatedAt, base: Object.fromEntries([...Object.keys(payload), 'enabled'].map((k) => [k, record[k] ?? null])),
+})
+
+test('F01-B: an offline contact create runs through the contacts service and a resend of its key creates nothing more', async () => {
+  const t = await tenant()
+  const push = createSyncPushService({ prisma: db })
+  const key = await uuid()
+  const op = contactOp(key, 'CREATE', null, { name: 'Cliente Offline', type: 'company', email: 'ventas@example.test' })
+  const first = wire(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [op] }))
+  assert.equal(first.results[0].status, 'OK')
+  assert.ok(Array.isArray(first.results[0].record.channels), 'the answer is the full offline record shape')
+  const again = wire(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [op] }))
+  assert.equal(again.results[0].replayed, true)
+  assert.equal(await db.contact.count({ where: { companyId: t.companyId, name: 'Cliente Offline' } }), 1)
+})
+
+test('F01-B scenario 12: two people edit one contact offline at the same time, different fields merge and the same field conflicts', async () => {
+  const t = await tenant()
+  const push = createSyncPushService({ prisma: db })
+  const peer = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
+  try {
+    const base = await newContact(t, push)
+    const [a, b] = await Promise.all([
+      push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [await editFrom(base, { email: 'a@example.test' })] }),
+      createSyncPushService({ prisma: peer }).push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [await editFrom(base, { website: 'https://b.example' })] }),
+    ])
+    assert.deepEqual([a.results[0].status, b.results[0].status], ['OK', 'OK'])
+    assert.equal([a.results[0], b.results[0]].filter((r) => r.merged).length, 1, 'the second one was checked against the first, then merged')
+    const row = await db.contact.findUnique({ where: { id: base.id } })
+    assert.deepEqual([row.email, row.website], ['a@example.test', 'https://b.example'])
+
+    const [c, d] = await Promise.all([
+      push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [await editFrom(base, { name: 'Nombre C' })] }),
+      createSyncPushService({ prisma: peer }).push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [await editFrom(base, { name: 'Nombre D' })] }),
+    ])
+    const statuses = [c.results[0].status, d.results[0].status].sort()
+    assert.deepEqual(statuses, ['CONFLICT', 'OK'], 'never two silent writes of the same field')
+    const lost = [c.results[0], d.results[0]].find((r) => r.status === 'CONFLICT')
+    assert.deepEqual([lost.conflict.reason, lost.conflict.fields], ['CHANGED', ['name']])
+  } finally { await peer.$disconnect() }
+})
+
+test('F01-B scenarios 13-14: an edit of a contact deactivated meanwhile, or changed meanwhile, is a conflict and changes nothing', async () => {
+  const t = await tenant()
+  const push = createSyncPushService({ prisma: db })
+  const base = await newContact(t, push)
+  await db.contact.update({ where: { id: base.id }, data: { email: 'server@example.test' } })
+  const changed = wire(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [await editFrom(base, { email: 'mine@example.test' })] }))
+  assert.equal(changed.results[0].status, 'CONFLICT')
+  assert.equal(changed.results[0].record.email, 'server@example.test', 'the answer carries the current server values')
+  assert.equal(await db.syncMutationLog.count({ where: { idempotencyKey: changed.results[0].idempotencyKey } }), 0, 'a conflict is not consumed: the same key can be resent after resolving')
+
+  const fresh = await newContact(t, push)
+  await db.contact.update({ where: { id: fresh.id }, data: { enabled: false } })
+  const deleted = wire(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [await editFrom(fresh, { email: 'mine@example.test' })] }))
+  assert.deepEqual([deleted.results[0].status, deleted.results[0].conflict.reason], ['CONFLICT', 'DELETED'])
+  assert.equal((await db.contact.findUnique({ where: { id: fresh.id } })).email, 'base@example.test')
+})
+
+test('F01-B: a change the server already has (sent online, answer lost) is confirmed without writing again', async () => {
+  const t = await tenant()
+  const push = createSyncPushService({ prisma: db })
+  const base = await newContact(t, push)
+  await db.contact.update({ where: { id: base.id }, data: { email: 'same@example.test' } })
+  const before = (await db.contact.findUnique({ where: { id: base.id } })).updatedAt
+  const r = wire(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [await editFrom(base, { email: 'same@example.test' })] }))
+  assert.deepEqual([r.results[0].status, r.results[0].replayed], ['OK', true])
+  assert.equal((await db.contact.findUnique({ where: { id: base.id } })).updatedAt.getTime(), before.getTime())
+})
+
+test('F01-B scenario 15 end to end: the client stores the conflict, a person applies the change on the new version, the same operation succeeds', async () => {
+  const t = await tenant()
+  const push = createSyncPushService({ prisma: db })
+  const base = await newContact(t, push)
+  const local = new RunlyOfflineDatabase(`sync-pg-conflict-${++dbCounter}`)
+  await local.open()
+  const { createOfflineTransport } = await import('../../../../../packages/offline/src/offline-transport.js')
+  const session = { companyId: t.companyId, userProfile: { id: 'u', permissions: ['contacts.contacts.update'] } }
+  await local.offline_records.put({ moduleKey: 'runly.contacts', entityType: 'contact', id: base.id, companyId: t.companyId, data: base, dirty: false })
+  const transport = createOfflineTransport({ db: local, getSession: async () => session })
+  await transport.queue(`/contacts/${base.id}`, { method: 'PUT', body: JSON.stringify({ name: 'Mi nombre' }) })
+  await db.contact.update({ where: { id: base.id }, data: { name: 'Nombre del servidor' } })
+  const engine = new SyncEngine({ companyId: t.companyId, db: local, apiBaseUrl: 'http://api.test', getToken: async () => 'tok',
+    fetchImpl: async (_u, o) => ({ ok: true, json: async () => wire(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: JSON.parse(o.body).mutations })) }) })
+  await engine.push()
+  const [item] = await local.mutation_queue.toArray()
+  assert.equal(item.status, 'CONFLICT')
+  const conflict = await local.conflicts.get(item.id)
+  assert.deepEqual([conflict.baseData.name, conflict.localData.name, conflict.serverData.name], ['Base', 'Mi nombre', 'Nombre del servidor'])
+  await transport.mutationQueue.rebase(item.id, { serverData: conflict.serverData, actorId: 'u' })
+  await engine.push()
+  assert.equal((await local.mutation_queue.get(item.id)).status, 'DONE')
+  assert.equal((await db.contact.findUnique({ where: { id: base.id } })).name, 'Mi nombre')
+  assert.equal(await db.syncMutationLog.count({ where: { idempotencyKey: item.idempotencyKey } }), 1)
+  local.close()
+})

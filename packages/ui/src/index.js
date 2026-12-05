@@ -422,6 +422,8 @@ export { OfflineIndicator } from "./components/OfflineIndicator.jsx";
 export { SyncStatusBar } from "./components/SyncStatusBar.jsx";
 export { SyncStatusPopover } from "./components/SyncStatusPopover.jsx";
 export { PendingMutationsPanel } from "./components/PendingMutationsPanel.jsx";
+export { ConflictResolutionDialog } from "./components/ConflictResolutionDialog.jsx";
+export { OfflineDataNotice } from "./components/OfflineDataNotice.jsx";
 export { ConflictDialog } from "./components/ConflictDialog.jsx";
 
 export { OfficeDocumentEditor } from "./components/OfficeDocumentEditor.jsx";
@@ -445,5 +447,5 @@ export {
 // Record title without ever falling back to an id (record-label.js).
 export { resolveRecordLabel } from "./runly-renderer/record-label.js";
 
-export { RuntimeAdaptersProvider } from "./lib/module-runtime/RuntimeAdapters.jsx";
+export { RuntimeAdaptersProvider, setHostFetch } from "./lib/module-runtime/RuntimeAdapters.jsx";
 export { IsolatedComponent } from "./secure-runtime/IsolatedComponent.jsx";

@@ -1,3 +1,6 @@
+import { createContactsService, contactSyncRecord, CONTACT_SYNC_INCLUDE } from './contacts-service.js'
+import { decideUpdate, versionOf } from './sync-conflict.js'
+
 export class SyncPushServiceError extends Error {
   constructor(message, status = 500, code = 'sync_push_error') {
     super(message)
@@ -10,6 +13,9 @@ export class SyncPushServiceError extends Error {
 // How long an applied idempotency key is remembered. Clients may safely resend an operation whose
 // response was lost only while its key is still here (they read this value from /sync/push).
 export const MUTATION_EXPIRY_HOURS = 30 * 24
+
+// Never writable through sync, whatever the entity: identity, tenancy and bookkeeping columns.
+const FORBIDDEN_FIELDS = ['id', 'companyId', 'company_id', 'createdAt', 'updatedAt', 'userProfileId', 'user_profile_id']
 
 function makePushHandler(entityType, prismaKey) {
   return {
@@ -28,15 +34,49 @@ function makePushHandler(entityType, prismaKey) {
   }
 }
 
+// The transaction client stands in for the root client: a service's own $transaction joins this one,
+// so the change, its children, its domain event and the idempotency key commit or roll back together.
+function joinTransaction(tx) {
+  return new Proxy(tx, {
+    get(target, key) {
+      if (key === '$transaction') return (fn) => fn(target)
+      const value = target[key]
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+}
+
+// Contacts go through the contacts service: same validation, collections and domain events as online.
+const contactHandler = {
+  entityType: 'contact',
+  async findById({ prisma, id }) {
+    return prisma.contact.findUnique({ where: { id } })
+  },
+  async snapshot({ prisma, id }) {
+    const row = await prisma.contact.findUnique({ where: { id }, include: CONTACT_SYNC_INCLUDE })
+    return row ? contactSyncRecord(row) : null
+  },
+  async create({ prisma, companyId, payload }) {
+    const created = await createContactsService({ prisma: joinTransaction(prisma) }).create({ companyId, payload })
+    return contactHandler.snapshot({ prisma, id: created.id })
+  },
+  async update({ prisma, companyId, recordId, payload }) {
+    await createContactsService({ prisma: joinTransaction(prisma) }).update({ companyId, id: recordId, payload })
+    return contactHandler.snapshot({ prisma, id: recordId })
+  },
+}
+
+// strategy: 'version' (any concurrent change is a conflict) or 'version-merge' (changes to disjoint
+// fields are combined). Contacts carry no financial, permission or stock invariants.
 const PUSH_MODULE_REGISTRY = {
   'runly.contacts': {
-    strategy: 'last-write-wins',
-    handlers: {
-      contact: makePushHandler('contact', 'contact'),
-    },
+    strategy: 'version-merge',
+    handlers: { contact: contactHandler },
   },
+  // HR, fleet and catalog are no longer queued by the client (F01-B); these handlers only drain
+  // operations queued by older clients, now with a version check instead of last-write-wins.
   'runly.hr': {
-    strategy: 'last-write-wins',
+    strategy: 'version',
     handlers: {
       employee: makePushHandler('employee', 'hrEmployee'),
       department: makePushHandler('department', 'hrDepartment'),
@@ -44,14 +84,14 @@ const PUSH_MODULE_REGISTRY = {
     },
   },
   'custom.fleet': {
-    strategy: 'last-write-wins',
+    strategy: 'version',
     handlers: {
       vehicle: makePushHandler('vehicle', 'fleetVehicle'),
       driver: makePushHandler('driver', 'fleetDriver'),
     },
   },
   'runly.catalog': {
-    strategy: 'last-write-wins',
+    strategy: 'version',
     handlers: {
       product: makePushHandler('product', 'catalogProduct'),
       category: makePushHandler('category', 'catalogCategory'),
@@ -64,6 +104,13 @@ const PUSH_MODULE_REGISTRY = {
 PUSH_MODULE_REGISTRY['atlas.contacts'] = PUSH_MODULE_REGISTRY['runly.contacts']
 PUSH_MODULE_REGISTRY['atlas.hr'] = PUSH_MODULE_REGISTRY['runly.hr']
 PUSH_MODULE_REGISTRY['atlas.catalog'] = PUSH_MODULE_REGISTRY['runly.catalog']
+
+// Answers that resending can never change are reported as such; anything else stays retryable.
+function failureResult(idempotencyKey, err) {
+  const status = err?.name === 'ZodError' || [400, 409, 422].includes(err?.status) ? 'VALIDATION_ERROR'
+    : err?.status === 404 ? 'NOT_FOUND' : 'ERROR'
+  return { idempotencyKey, status, record: null, ...(status === 'ERROR' ? {} : { code: status, message: err?.message ?? null }) }
+}
 
 export function createSyncPushService({ prisma, registry }) {
   const moduleRegistry = registry ?? PUSH_MODULE_REGISTRY
@@ -93,9 +140,22 @@ export function createSyncPushService({ prisma, registry }) {
     return { companyId: membership.companyId, userId: profile.id }
   }
 
+  async function logKey(tx, mutation, companyId, userId, recordId) {
+    const { idempotencyKey, moduleKey, entityType, operation } = mutation
+    await tx.syncMutationLog.create({
+      data: {
+        idempotencyKey, companyId, userId, moduleKey, entityType, operation, recordId,
+        expiresAt: new Date(Date.now() + MUTATION_EXPIRY_HOURS * 60 * 60 * 1000),
+      },
+    })
+  }
+
   async function applyOne(tx, mutation, companyId, userId) {
-    const { idempotencyKey, moduleKey, entityType, operation, recordId, payload, clientUpdatedAt } = mutation
-    const result = (status, record = null) => ({ idempotencyKey, status, record })
+    const { idempotencyKey, moduleKey, entityType, operation, recordId, payload, clientUpdatedAt, base } = mutation
+    const result = (status, record = null, extra = {}) => ({ idempotencyKey, status, record, ...extra })
+    const mod = moduleRegistry[moduleKey]
+    const handler = mod?.handlers[entityType]
+    const view = async (row) => (row && handler?.snapshot ? handler.snapshot({ prisma: tx, id: row.id }) : row)
 
     // 1. Idempotency check — if already applied, return OK with the current record
     const existingLog = await tx.syncMutationLog.findUnique({ where: { idempotencyKey } })
@@ -106,47 +166,48 @@ export function createSyncPushService({ prisma, registry }) {
         || (recordId && existingLog.recordId !== recordId)) {
         return result('PERMISSION_DENIED')
       }
-      const handler = moduleRegistry[moduleKey]?.handlers[entityType]
       const lookupId = existingLog.recordId ?? recordId
       const record = handler && lookupId ? await handler.findById({ prisma: tx, id: lookupId }).catch(() => null) : null
-      return record && record.companyId !== companyId ? result('PERMISSION_DENIED') : result('OK', record)
+      return record && record.companyId !== companyId ? result('PERMISSION_DENIED') : result('OK', await view(record), { replayed: true })
     }
 
-    // 2. Resolve module + handler
-    const mod = moduleRegistry[moduleKey]
-    const handler = mod?.handlers[entityType]
+    // 2. Resolve module + handler; tenancy and identity columns are never writable
     if (!handler) return result('ERROR')
+    if (FORBIDDEN_FIELDS.some((key) => Object.hasOwn(payload ?? {}, key))) return result('PERMISSION_DENIED')
 
     // 3. Apply mutation
     let record = null
+    let merged = false
     if (operation === 'CREATE') {
       record = await handler.create({ prisma: tx, companyId, recordId: recordId ?? null, payload: payload ?? {} })
     } else if (operation === 'UPDATE') {
       const existing = await handler.findById({ prisma: tx, id: recordId })
       if (!existing) return result('NOT_FOUND')
       if (existing.companyId !== companyId) return result('PERMISSION_DENIED')
-      // Conflict detection for conflict-ui modules
-      if (mod.strategy === 'conflict-ui' && clientUpdatedAt != null && existing.updatedAt != null) {
-        const serverTs = existing.updatedAt instanceof Date ? existing.updatedAt.toISOString() : String(existing.updatedAt)
-        if (serverTs !== clientUpdatedAt) return result('CONFLICT', existing)
+      const current = handler.snapshot ? await handler.snapshot({ prisma: tx, id: recordId }) : existing
+      const decision = decideUpdate({ payload: payload ?? {}, base, baseVersion: clientUpdatedAt, current,
+        mergeable: mod.strategy === 'version-merge' })
+      if (decision.action === 'conflict') {
+        return result('CONFLICT', current, { conflict: { reason: decision.reason, fields: decision.fields, serverVersion: versionOf(existing) } })
       }
-      record = await handler.update({ prisma: tx, recordId, payload: payload ?? {} })
+      if (decision.action === 'already-applied') {
+        await logKey(tx, mutation, companyId, userId, recordId)
+        return result('OK', current, { replayed: true })
+      } else {
+        merged = Boolean(decision.merged)
+        record = await handler.update({ prisma: tx, companyId, recordId, payload: decision.payload })
+      }
     } else {
       return result('ERROR')
     }
 
     // 4. Write idempotency log (same transaction as the change)
-    await tx.syncMutationLog.create({
-      data: {
-        idempotencyKey, companyId, userId, moduleKey, entityType, operation,
-        recordId: record?.id ?? recordId ?? null,
-        expiresAt: new Date(Date.now() + MUTATION_EXPIRY_HOURS * 60 * 60 * 1000),
-      },
-    })
-    return result('OK', record)
+    await logKey(tx, mutation, companyId, userId, record?.id ?? recordId ?? null)
+    return result('OK', record, merged ? { merged: true } : {})
   }
 
-  async function push({ authUserId, companyId: activeCompanyId, mutations }) {
+  // onApplied(mutation, record): runs after the change committed (activity entries need the request).
+  async function push({ authUserId, companyId: activeCompanyId, mutations, onApplied }) {
     if (!mutations || mutations.length === 0) {
       return { results: [] }
     }
@@ -159,8 +220,14 @@ export function createSyncPushService({ prisma, registry }) {
       // resend of the same key (two tabs, lost response) can never apply the change twice.
       const result = await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sync:${mutation.idempotencyKey}`}, 0))::text AS locked`
+        // Two offline edits of one record (different keys) check the version one after the other, never
+        // both against the same old version. Always taken after the key lock, so no lock cycle.
+        if (mutation.operation === 'UPDATE' && mutation.recordId) {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sync-record:${mutation.moduleKey}:${mutation.entityType}:${mutation.recordId}`}, 0))::text AS locked`
+        }
         return applyOne(tx, mutation, companyId, userId)
-      }).catch(() => ({ idempotencyKey: mutation.idempotencyKey, status: 'ERROR', record: null }))
+      }).catch((err) => failureResult(mutation.idempotencyKey, err))
+      if (result.status === 'OK' && !result.replayed && onApplied) await onApplied(mutation, result.record).catch(() => {})
       results.push(result)
     }
 

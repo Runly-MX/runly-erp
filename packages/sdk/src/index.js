@@ -105,23 +105,39 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     // DELETE is intentionally excluded: Runly ERP uses soft-delete (PATCH enabled=false) for
     // offline-safe deletions. Hard DELETEs are not queued to avoid replay-after-recreate races.
     const MUTATION_METHODS = ["POST", "PUT", "PATCH"];
-    const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
-    if (
-      !isOnline &&
-      !onlineOnly &&
-      _offlineTransport &&
-      MUTATION_METHODS.includes(method) &&
-      !isFormData
-    ) {
-      const queued = await _offlineTransport.queue(path, options);
+    // Offline queueing follows the instance's reachability (probe-based), not navigator.onLine: a Wi-Fi
+    // without the server queues, a LAN server without internet does not. Only declared offline
+    // operations are queued; permission, validation and business errors always reach the caller.
+    const transport = _offlineTransport;
+    const queueable = Boolean(transport && !onlineOnly && MUTATION_METHODS.includes(method) && !isFormData && transport.canQueue?.(path, method));
+    if (queueable && !transport.isReachable()) {
+      const queued = await transport.queue(path, options);
       if (queued) return queued;
     }
-    const response = await fetchImpl(`${baseUrl}${path}`, {
-      ...fetchOptions,
-      headers: isFormData
-        ? (options.headers ?? {})
-        : { "Content-Type": "application/json", ...(options.headers ?? {}) },
-    });
+    let response;
+    try {
+      response = await fetchImpl(`${baseUrl}${path}`, {
+        ...fetchOptions,
+        headers: isFormData
+          ? (options.headers ?? {})
+          : { "Content-Type": "application/json", ...(options.headers ?? {}) },
+      });
+    } catch (err) {
+      // Other routes keep the platform error untouched (POS and others run their own recovery on it).
+      if (!queueable || options.signal?.aborted) throw err;
+      // Sent, no answer: the server may have applied it. An update is queued (its version check makes a
+      // resend safe); anything else is reported as unknown instead of being repeated blindly.
+      if (transport.canQueueUncertain?.(path, method)) {
+        const queued = await transport.queue(path, options);
+        if (queued) return queued;
+      }
+      throw Object.assign(new Error("No se pudo confirmar si el servidor guardó el cambio. Revisa antes de repetirlo."), { code: "OUTCOME_UNKNOWN", cause: err });
+    }
+    // A gateway that could not reach the API did not apply the request.
+    if (queueable && (response.status === 502 || response.status === 503)) {
+      const queued = await transport.queue(path, options);
+      if (queued) return queued;
+    }
     if (!response.ok) {
       const text = await response.text();
       let details = null;

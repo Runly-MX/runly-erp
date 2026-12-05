@@ -77,10 +77,11 @@ describe('SyncEngine', () => {
 
     await engine.pull({ modules: ['runly.contacts'] })
 
-    const state = await db.sync_state.get(['runly.contacts', 'contact'])
+    const state = await db.sync_state.get(['_meta', 'pull'])
     assert.ok(state)
     assert.equal(state.serverCursor, '2026-06-06T10:00:00Z')
-    assert.ok(state.lastPullAt)
+    assert.ok(state.completeAt, 'a drained pull records when the copy was complete')
+    assert.deepEqual(await engine.coverage({ moduleKey: 'runly.contacts', entityType: 'contact' }), { syncedAt: state.completeAt, complete: true })
   })
 
   it('removes deleted records from offline_records', async () => {
@@ -119,11 +120,8 @@ describe('SyncEngine', () => {
   it('sends stored cursor in the pull request URL', async () => {
     const cursor = '2026-06-05T00:00:00Z'
     await db.sync_state.put({
-      moduleKey: 'runly.contacts',
-      entityType: 'contact',
-      lastPullAt: cursor,
-      serverCursor: cursor,
-      schemaVersion: null,
+      moduleKey: '_meta', entityType: 'pull', signature: 'runly.contacts', modules: ['runly.contacts'],
+      serverCursor: cursor, fullSyncAt: new Date().toISOString(), completeAt: new Date().toISOString(),
     })
 
     let capturedUrl = null
@@ -192,7 +190,7 @@ describe('SyncEngine', () => {
     const first = engine.pull({ modules: ['runly.contacts'] })
     // Second call should return immediately (guard kicks in)
     const second = await engine.pull({ modules: ['runly.contacts'] })
-    assert.deepEqual(second, { pulled: 0, nextCursor: null })
+    assert.deepEqual(second, { pulled: 0, nextCursor: null, complete: false })
 
     // Poll until the first pull has reached fetchImpl (resolveFetch is assigned)
     // Each tick gives the first pull a chance to advance through its awaits

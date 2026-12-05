@@ -32,8 +32,8 @@ export async function sweepOfflineDatabases({ apiBaseUrl, shouldWipe }) {
     const database = new RunlyOfflineDatabase(name)
     try {
       await database.open()
-      // Acknowledged (DONE) items and resolved conflicts are not unsynced work.
-      const pending = (await database.mutation_queue.where('status').notEqual('DONE').count())
+      // Acknowledged (DONE), discarded items and resolved conflicts are not unsynced work.
+      const pending = (await database.mutation_queue.where('status').noneOf(['DONE', 'DISCARDED']).count())
         + (await database.conflicts.where('status').equals('PENDING').count())
       if (pending === 0) { database.close(); await Dexie.delete(name) } else { await wipeOfflineReadData(database); database.close() }
       cleaned += 1

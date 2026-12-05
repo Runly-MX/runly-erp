@@ -1,4 +1,4 @@
-import { RefreshCw, Trash2 } from 'lucide-react'
+import { GitCompare, RefreshCw, Trash2 } from 'lucide-react'
 import { Badge } from './Badge.jsx'
 import { Button } from './Button.jsx'
 import { EmptyState } from './EmptyState.jsx'
@@ -9,6 +9,7 @@ const STATUS_LABEL = {
   CONFLICT: 'Conflicto',
   FAILED: 'Error',
   RECONCILE: 'Sin confirmar',
+  DISCARDED: 'Descartado',
 }
 
 const STATUS_VARIANT = {
@@ -19,13 +20,15 @@ const STATUS_VARIANT = {
   RECONCILE: 'destructive',
 }
 
+const ENTITY_LABEL = { contact: 'contacto', employee: 'colaborador', department: 'departamento', job_title: 'puesto' }
+
 const OP_LABEL = {
   CREATE: 'Crear',
   UPDATE: 'Actualizar',
   DELETE: 'Eliminar',
 }
 
-export function PendingMutationsPanel({ mutations = [], onRetry, onDiscard }) {
+export function PendingMutationsPanel({ mutations = [], onRetry, onResolve, onDiscard }) {
   if (mutations.length === 0) {
     return (
       <EmptyState
@@ -47,7 +50,7 @@ export function PendingMutationsPanel({ mutations = [], onRetry, onDiscard }) {
               {STATUS_LABEL[m.status] ?? m.status}
             </Badge>
             <span className="font-medium truncate text-[hsl(var(--foreground))]">
-              {OP_LABEL[m.operation] ?? m.operation} {m.entityType}
+              {OP_LABEL[m.operation] ?? m.operation} {ENTITY_LABEL[m.entityType] ?? m.entityType}
             </span>
             {m.lastError && (
               <span
@@ -60,8 +63,23 @@ export function PendingMutationsPanel({ mutations = [], onRetry, onDiscard }) {
           </div>
           {['FAILED', 'CONFLICT', 'RECONCILE'].includes(m.status) && (
             <div className="flex shrink-0 items-center gap-1 ml-2">
-              {onRetry && (
+              {m.status === 'CONFLICT' && onResolve && (
                 <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => onResolve(m.id)}
+                  title="Resolver"
+                  aria-label="Resolver"
+                >
+                  <GitCompare size={13} />
+                </Button>
+              )}
+              {/* A conflict is not resent as is: the server would refuse it again. */}
+              {m.status !== 'CONFLICT' && onRetry && (
+                <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7"
@@ -72,8 +90,9 @@ export function PendingMutationsPanel({ mutations = [], onRetry, onDiscard }) {
                   <RefreshCw size={13} />
                 </Button>
               )}
-              {onDiscard && (
+              {onDiscard && m.status !== 'CONFLICT' && (
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 text-[hsl(var(--destructive))]"

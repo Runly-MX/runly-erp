@@ -3,6 +3,10 @@ import { create } from 'zustand'
 
 const stateCreator = (set) => ({
   isOnline: true,
+  // online | degraded | unreachable | offline (OnlineDetector). isOnline is connectivity === 'online'.
+  connectivity: 'online',
+  // Last local answer while the instance was unreachable: { moduleKey, entityType, syncedAt, complete, omitted } or null.
+  localRead: null,
   // pendingCount: waiting or in flight. attentionCount: failed, conflict or reconcile (a person acts).
   pendingCount: 0,
   attentionCount: 0,
@@ -15,7 +19,13 @@ const stateCreator = (set) => ({
   reconnect: null,
   syncNow: null,
   retryMutation: null,
-  setControls: ({ reconnect = null, syncNow = null, retryMutation = null } = {}) => set({ reconnect, syncNow, retryMutation }),
+  getConflict: null,
+  resolveConflict: null,
+  discardMutation: null,
+  setControls: ({ reconnect = null, syncNow = null, retryMutation = null, getConflict = null, resolveConflict = null, discardMutation = null } = {}) =>
+    set({ reconnect, syncNow, retryMutation, getConflict, resolveConflict, discardMutation }),
+  setConnectivity: (connectivity) => set({ connectivity }),
+  setLocalRead: (localRead) => set({ localRead }),
   setCounts: ({ pending = 0, attention = 0 }) => set({ pendingCount: pending, attentionCount: attention }),
   setPullIncomplete: (pullIncomplete) => set({ pullIncomplete }),
   setOnline: (isOnline) => set({ isOnline }),

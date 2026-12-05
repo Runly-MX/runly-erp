@@ -2,11 +2,14 @@
 // DONE (acknowledged by the server), FAILED (needs a person: permanent error or retries exhausted),
 // CONFLICT (server rejected on version), RECONCILE (was in flight and the server may already have
 // applied it, but its idempotency key is older than the server keeps: resending could duplicate).
+// DISCARDED (a person chose not to send it, or kept the server version of a conflict): kept with its
+// payload and resolution for traceability, pruned after DISCARDED_RETENTION_MS.
 // Nothing leaves the queue unless the server acknowledged it or a person discards it.
 export const LEASE_MS = 90_000
 // Used when the server never told us how long it remembers keys (older API: 72 h).
 export const DEFAULT_DEDUPE_WINDOW_MS = 60 * 60 * 60 * 1000
 const DONE_RETENTION_MS = 24 * 60 * 60 * 1000
+const DISCARDED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 export const ATTENTION_STATUSES = ['FAILED', 'CONFLICT', 'RECONCILE']
 
 export class MutationQueue {
@@ -16,7 +19,9 @@ export class MutationQueue {
     this.#db = db
   }
 
-  async enqueue({ id, idempotencyKey, moduleKey, entityType, recordId, operation, payload, companyId, userId, clientUpdatedAt }) {
+  // base: the values this change started from (fields it sends, plus `enabled`); clientUpdatedAt: the
+  // record version they belong to. Together they let the server refuse to overwrite a newer record.
+  async enqueue({ id, idempotencyKey, moduleKey, entityType, recordId, operation, payload, companyId, userId, clientUpdatedAt, base = null }) {
     await this.#db.mutation_queue.put({
       id,
       idempotencyKey,
@@ -32,6 +37,8 @@ export class MutationQueue {
       companyId: companyId ?? null,
       userId: userId ?? null,
       clientUpdatedAt: clientUpdatedAt ?? null,
+      base,
+      resolutions: [],
     })
   }
 
@@ -87,6 +94,7 @@ export class MutationQueue {
         if (safe) resent++; else reconcile++
       }
       const pruned = await table.where('status').equals('DONE').filter((i) => !i.doneAt || now - Date.parse(i.doneAt) > DONE_RETENTION_MS).delete()
+        + await table.where('status').equals('DISCARDED').filter((i) => now - Date.parse(i.discardedAt ?? 0) > DISCARDED_RETENTION_MS).delete()
       return { resent, reconcile, pruned }
     })
   }
@@ -148,12 +156,48 @@ export class MutationQueue {
     return this.#db.mutation_queue.where('status').anyOf(statuses).sortBy('queuedAt')
   }
 
-  async discard(id) {
-    await this.#db.mutation_queue.delete(id)
+  // A person decided not to send this change (FAILED, RECONCILE, or a conflict resolved in favour of the
+  // server). The row stays as DISCARDED with who and why; the local copy drops the unsent values.
+  async discard(id, { actorId = null, reason = 'discarded', serverData = null } = {}) {
+    const db = this.#db
+    await db.transaction('rw', [db.mutation_queue, db.offline_records, db.conflicts], async () => {
+      const item = await db.mutation_queue.get(id)
+      if (!item || !['FAILED', 'CONFLICT', 'RECONCILE'].includes(item.status)) return
+      const at = new Date().toISOString()
+      await db.mutation_queue.put({ ...item, status: 'DISCARDED', discardedAt: at, leaseOwner: null, leaseUntil: null,
+        resolutions: [...(item.resolutions ?? []), { action: reason, at, by: actorId }] })
+      const key = [item.moduleKey, item.entityType, item.recordId ?? item.id]
+      const local = await db.offline_records.get(key)
+      if (item.operation === 'CREATE' && !item.recordId) await db.offline_records.delete(key)
+      else if (local && serverData) await db.offline_records.put({ ...local, data: serverData, version: serverData.updatedAt ?? local.version, dirty: false })
+      else if (local) await db.offline_records.put({ ...local, data: { ...local.data, ...(item.base ?? {}) }, dirty: false })
+      const conflict = await db.conflicts.get(id)
+      if (conflict) await db.conflicts.put({ ...conflict, status: 'RESOLVED', resolution: reason, resolvedAt: at, resolvedBy: actorId })
+    })
   }
 
-  // A person asked to resend (FAILED, CONFLICT, RECONCILE). The idempotency key is kept.
+  // A person asked to resend (FAILED, RECONCILE). The idempotency key is kept. A CONFLICT is not resent
+  // as is (the server would refuse it again): it is resolved with rebase() or discard().
   async resetToRetry(id) {
+    const item = await this.#db.mutation_queue.get(id)
+    if (!item || item.status === 'CONFLICT') return
     await this.#db.mutation_queue.update(id, { status: 'PENDING', attempts: 0, lastError: null, leaseOwner: null, leaseUntil: null })
+  }
+
+  // Conflict resolved by applying this change on top of the server's current version: same operation
+  // (same idempotency key, never applied by the server), new base. The server checks version and
+  // permission again, so a further concurrent change is a new conflict, never an overwrite.
+  async rebase(id, { serverData, actorId = null }) {
+    const db = this.#db
+    await db.transaction('rw', [db.mutation_queue, db.conflicts], async () => {
+      const item = await db.mutation_queue.get(id)
+      if (!item || item.status !== 'CONFLICT' || !serverData?.updatedAt) return
+      const at = new Date().toISOString()
+      const base = Object.fromEntries([...Object.keys(item.payload ?? {}), 'enabled'].map((key) => [key, serverData[key] ?? null]))
+      await db.mutation_queue.put({ ...item, status: 'PENDING', attempts: 0, lastError: null, base, clientUpdatedAt: serverData.updatedAt,
+        resolutions: [...(item.resolutions ?? []), { action: 'apply-mine', at, by: actorId, serverVersion: serverData.updatedAt }] })
+      const conflict = await db.conflicts.get(id)
+      if (conflict) await db.conflicts.put({ ...conflict, status: 'RESOLVED', resolution: 'apply-mine', resolvedAt: at, resolvedBy: actorId })
+    })
   }
 }

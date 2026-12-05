@@ -123,39 +123,34 @@ describe('sync-push-service', () => {
     assert.equal(result.results[0].status, 'OK')
   })
 
-  it('CREATE contact returns OK with the created record', async () => {
+  // Contacts are applied through the contacts service; that path is exercised on real PostgreSQL
+  // (sync-postgres.test.js). The generic handlers below drain operations queued by older clients.
+  it('CREATE through a generic handler returns OK with the created record', async () => {
     let createCalled = false
     const prisma = makePrisma({
-      contact: {
-        findUnique: async () => null,
-        create: async ({ data }) => { createCalled = true; return { id: 'new-c1', updatedAt: now, ...data } },
-        update: async ({ where, data }) => ({ id: where.id, updatedAt: now, ...data }),
-      },
+      hrDepartment: { findUnique: async () => null, create: async ({ data }) => { createCalled = true; return { id: 'd-new', updatedAt: now, ...data } } },
     })
-    const svc = createSyncPushService({ prisma })
-    const result = await svc.push({
+    const result = await createSyncPushService({ prisma }).push({
       authUserId: USER_ID,
-      mutations: [{ idempotencyKey: IK, moduleKey: 'atlas.contacts', entityType: 'contact', operation: 'CREATE', recordId: null, payload: { name: 'Bob', type: 'person' } }],
+      mutations: [{ idempotencyKey: IK, moduleKey: 'runly.hr', entityType: 'department', operation: 'CREATE', recordId: null, payload: { name: 'Ventas' } }],
     })
-    assert.equal(result.results.length, 1)
     assert.equal(result.results[0].status, 'OK')
     assert.ok(result.results[0].record)
     assert.ok(createCalled)
   })
 
-  it('UPDATE contact returns OK with the updated record', async () => {
+  it('UPDATE with the current base version returns OK with the updated record', async () => {
     let updateCalled = false
     const prisma = makePrisma({
-      contact: {
+      hrDepartment: {
         findUnique: async ({ where }) => ({ id: where.id, companyId: COMPANY_ID, name: 'Old', updatedAt: now }),
-        create: async ({ data }) => ({ id: 'x', updatedAt: now, ...data }),
         update: async ({ where, data }) => { updateCalled = true; return { id: where.id, companyId: COMPANY_ID, updatedAt: now, ...data } },
       },
     })
-    const svc = createSyncPushService({ prisma })
-    const result = await svc.push({
+    const result = await createSyncPushService({ prisma }).push({
       authUserId: USER_ID,
-      mutations: [{ idempotencyKey: IK, moduleKey: 'atlas.contacts', entityType: 'contact', operation: 'UPDATE', recordId: RECORD_ID, payload: { name: 'New' } }],
+      mutations: [{ idempotencyKey: IK, moduleKey: 'runly.hr', entityType: 'department', operation: 'UPDATE', recordId: RECORD_ID,
+        payload: { name: 'New' }, base: { name: 'Old' }, clientUpdatedAt: now.toISOString() }],
     })
     assert.equal(result.results[0].status, 'OK')
     assert.equal(result.results[0].record.name, 'New')
@@ -219,8 +214,8 @@ describe('sync-push-service', () => {
     const result = await svc.push({
       authUserId: USER_ID,
       mutations: [
-        { idempotencyKey: IK, moduleKey: 'atlas.contacts', entityType: 'contact', operation: 'CREATE', recordId: null, payload: { name: 'New1', type: 'person' } },
-        { idempotencyKey: IK2, moduleKey: 'atlas.contacts', entityType: 'contact', operation: 'UPDATE', recordId: RECORD_ID, payload: { name: 'Updated' } },
+        { idempotencyKey: IK, moduleKey: 'runly.hr', entityType: 'department', operation: 'CREATE', recordId: null, payload: { name: 'New1' } },
+        { idempotencyKey: IK2, moduleKey: 'atlas.contacts', entityType: 'contact', operation: 'UPDATE', recordId: RECORD_ID, payload: { name: 'Ana' }, base: { name: 'Ana' }, clientUpdatedAt: '2020-01-01T00:00:00.000Z' },
       ],
     })
     assert.equal(result.results.length, 2)
@@ -229,10 +224,10 @@ describe('sync-push-service', () => {
   })
 })
 
-describe('conflict-ui strategy', () => {
+describe('version strategy', () => {
   const CONFLICT_REGISTRY = {
     'atlas.contacts': {
-      strategy: 'conflict-ui',
+      strategy: 'version',
       handlers: {
         contact: {
           entityType: 'contact',
@@ -272,6 +267,7 @@ describe('conflict-ui strategy', () => {
         operation: 'UPDATE',
         recordId: RECORD_ID,
         payload: { name: 'My Version' },
+        base: { name: 'Base Name' },
         clientUpdatedAt: '2026-06-06T09:00:00.000Z', // older than server
       }],
     })
@@ -307,6 +303,7 @@ describe('conflict-ui strategy', () => {
         operation: 'UPDATE',
         recordId: RECORD_ID,
         payload: { name: 'My Version' },
+        base: { name: 'Server Name' },
         clientUpdatedAt: serverUpdatedAt.toISOString(), // exact match
       }],
     })
@@ -370,7 +367,7 @@ describe('atlas.catalog push', () => {
     const svc = createSyncPushService({ prisma })
     const result = await svc.push({
       authUserId: USER_ID,
-      mutations: [{ idempotencyKey: IK, moduleKey: 'atlas.catalog', entityType: 'product', operation: 'UPDATE', recordId: PRODUCT_ID, payload: { name: 'Widget Pro' } }],
+      mutations: [{ idempotencyKey: IK, moduleKey: 'atlas.catalog', entityType: 'product', operation: 'UPDATE', recordId: PRODUCT_ID, payload: { name: 'Widget Pro' }, base: { name: 'Old' }, clientUpdatedAt: now.toISOString() }],
     })
     assert.equal(result.results[0].status, 'OK')
     assert.equal(result.results[0].record.name, 'Widget Pro')
@@ -389,7 +386,7 @@ describe('atlas.catalog push', () => {
     const svc = createSyncPushService({ prisma })
     const result = await svc.push({
       authUserId: USER_ID,
-      mutations: [{ idempotencyKey: IK, moduleKey: 'atlas.catalog', entityType: 'category', operation: 'UPDATE', recordId: CATEGORY_ID, payload: { name: 'Herramientas Pro' } }],
+      mutations: [{ idempotencyKey: IK, moduleKey: 'atlas.catalog', entityType: 'category', operation: 'UPDATE', recordId: CATEGORY_ID, payload: { name: 'Herramientas Pro' }, base: { name: 'Old' }, clientUpdatedAt: now.toISOString() }],
     })
     assert.equal(result.results[0].status, 'OK')
     assert.equal(result.results[0].record.name, 'Herramientas Pro')
@@ -418,3 +415,77 @@ describe('commerce isolation - sync replay', () => {
     assert.equal(result.results[0].status,'PERMISSION_DENIED');assert.equal(result.results[0].record,null);assert.equal(read,false);
   });
 });
+
+describe('F01-B offline update contract', () => {
+  const at = (iso) => new Date(iso)
+  const V1 = '2026-06-06T09:00:00.000Z'
+  const V2 = '2026-06-06T10:00:00.000Z'
+  function registry(strategy, server) {
+    const calls = []
+    const handler = {
+      entityType: 'thing',
+      async findById() { return server },
+      async create() { return null },
+      async update({ payload }) { calls.push(payload); return { ...server, ...payload, updatedAt: at(V2) } },
+    }
+    return { calls, registry: { 'test.mod': { strategy, handlers: { thing: handler } } } }
+  }
+  const push = (reg, mutation, extra = {}) => createSyncPushService({ prisma: makePrisma(), registry: reg }).push({
+    authUserId: USER_ID, mutations: [{ idempotencyKey: IK, moduleKey: 'test.mod', entityType: 'thing', operation: 'UPDATE', recordId: RECORD_ID, ...mutation }], ...extra })
+  const server = { id: RECORD_ID, companyId: COMPANY_ID, name: 'Ana', email: 'srv@x.mx', phone: '1', enabled: true, updatedAt: at(V2) }
+
+  it('rejects tenancy and identity fields in any payload', async () => {
+    const { registry: reg, calls } = registry('version', { ...server, updatedAt: at(V1) })
+    const result = await push(reg, { payload: { name: 'X', companyId: 'other' }, base: { name: 'Ana' }, clientUpdatedAt: V1 })
+    assert.equal(result.results[0].status, 'PERMISSION_DENIED')
+    assert.equal(calls.length, 0)
+  })
+
+  it('an update without a base version is never applied over a newer record', async () => {
+    const { registry: reg, calls } = registry('version', server)
+    const result = await push(reg, { payload: { name: 'Mine' } })
+    assert.equal(result.results[0].status, 'CONFLICT')
+    assert.equal(result.results[0].conflict.reason, 'NO_BASE')
+    assert.equal(calls.length, 0)
+  })
+
+  it('a resend whose values the server already holds is acknowledged without writing or side effects', async () => {
+    const { registry: reg, calls } = registry('version', server)
+    let applied = 0
+    const result = await push(reg, { payload: { name: 'Ana' }, base: { name: 'Old' }, clientUpdatedAt: V1 }, { onApplied: async () => { applied++ } })
+    assert.equal(result.results[0].status, 'OK')
+    assert.equal(calls.length, 0)
+    assert.equal(applied, 0)
+  })
+
+  it('version-merge combines changes to different fields and sends only the local ones', async () => {
+    const { registry: reg, calls } = registry('version-merge', server)
+    const result = await push(reg, { payload: { name: 'Ana', phone: '2' }, base: { name: 'Ana', phone: '1', enabled: true }, clientUpdatedAt: V1 })
+    assert.equal(result.results[0].status, 'OK')
+    assert.equal(result.results[0].merged, true)
+    assert.deepEqual(calls, [{ phone: '2' }])
+  })
+
+  it('the same field changed on both sides is a conflict naming that field, even where merging is allowed', async () => {
+    const { registry: reg, calls } = registry('version-merge', server)
+    const result = await push(reg, { payload: { email: 'mine@x.mx' }, base: { email: 'old@x.mx', enabled: true }, clientUpdatedAt: V1 })
+    assert.equal(result.results[0].status, 'CONFLICT')
+    assert.deepEqual(result.results[0].conflict, { reason: 'CHANGED', fields: ['email'], serverVersion: V2 })
+    assert.equal(result.results[0].record.email, 'srv@x.mx')
+    assert.equal(calls.length, 0)
+  })
+
+  it('editing a record another user deactivated is a conflict, never a silent revival', async () => {
+    const { registry: reg, calls } = registry('version-merge', { ...server, enabled: false })
+    const result = await push(reg, { payload: { phone: '2' }, base: { phone: '1', enabled: true }, clientUpdatedAt: V1 })
+    assert.equal(result.results[0].conflict.reason, 'DELETED')
+    assert.equal(calls.length, 0)
+  })
+
+  it('a version strategy resource treats any concurrent change as a conflict', async () => {
+    const { registry: reg, calls } = registry('version', server)
+    const result = await push(reg, { payload: { phone: '2' }, base: { phone: '1', enabled: true }, clientUpdatedAt: V1 })
+    assert.equal(result.results[0].status, 'CONFLICT')
+    assert.equal(calls.length, 0)
+  })
+})

@@ -35,34 +35,16 @@ describe('parseMutationRoute', () => {
     assert.deepEqual(result, { moduleKey: 'runly.contacts', entityType: 'contact', operation: 'UPDATE', recordId: 'abc-123' })
   })
 
-  it('maps POST /fleet/vehicles to custom.fleet vehicle CREATE', () => {
-    const result = parseMutationRoute('/fleet/vehicles', 'POST')
-    assert.deepEqual(result, { moduleKey: 'custom.fleet', entityType: 'vehicle', operation: 'CREATE', recordId: null })
-  })
-
   it('returns null for unmapped paths', () => {
     const result = parseMutationRoute('/finance/accounts', 'POST')
     assert.equal(result, null)
   })
 
-  it('maps POST /catalog/products to runly.catalog product CREATE', () => {
-    const result = parseMutationRoute('/catalog/products', 'POST')
-    assert.deepEqual(result, { moduleKey: 'runly.catalog', entityType: 'product', operation: 'CREATE', recordId: null })
-  })
-
-  it('maps PATCH /catalog/products/:id to runly.catalog product UPDATE', () => {
-    const result = parseMutationRoute('/catalog/products/prod-abc-123', 'PATCH')
-    assert.deepEqual(result, { moduleKey: 'runly.catalog', entityType: 'product', operation: 'UPDATE', recordId: 'prod-abc-123' })
-  })
-
-  it('maps POST /catalog/categories to runly.catalog category CREATE', () => {
-    const result = parseMutationRoute('/catalog/categories', 'POST')
-    assert.deepEqual(result, { moduleKey: 'runly.catalog', entityType: 'category', operation: 'CREATE', recordId: null })
-  })
-
-  it('maps PATCH /catalog/categories/:id to runly.catalog category UPDATE', () => {
-    const result = parseMutationRoute('/catalog/categories/cat-xyz-456', 'PATCH')
-    assert.deepEqual(result, { moduleKey: 'runly.catalog', entityType: 'category', operation: 'UPDATE', recordId: 'cat-xyz-456' })
+  it('does not queue modules without an OFFLINE_WRITE declaration (F01-B)', () => {
+    for (const [path, method] of [['/fleet/vehicles', 'POST'], ['/catalog/products', 'POST'], ['/catalog/products/p1', 'PATCH'],
+      ['/catalog/categories', 'POST'], ['/hr/employees', 'POST'], ['/hr/departments/d1', 'PUT'], ['/contacts/c1/enabled', 'PATCH']]) {
+      assert.equal(parseMutationRoute(path, method), null, `${method} ${path}`)
+    }
   })
 })
 
@@ -170,16 +152,38 @@ describe('createOfflineTransport.queue', () => {
     assert.equal(items[0].clientUpdatedAt, null)
   })
 
-  it('UPDATE mutation with no matching offline record stores clientUpdatedAt as null', async () => {
-    await transport.queue('/contacts/nonexistent-id', {
-      method: 'PUT',
-      body: JSON.stringify({ name: 'X' }),
-    })
+  it('an UPDATE of a record never downloaded is refused: there is no version to base it on', async () => {
+    await assert.rejects(transport.queue('/contacts/nonexistent-id', { method: 'PUT', body: JSON.stringify({ name: 'X' }) }),
+      (err) => err.code === 'OFFLINE_RECORD_UNAVAILABLE')
+    assert.equal(await db.mutation_queue.count(), 0)
+    assert.equal(await db.offline_records.count(), 0)
+  })
+
+  it('an UPDATE keeps the values it started from as its base, plus the record state', async () => {
+    await db.offline_records.put({ moduleKey: 'runly.contacts', entityType: 'contact', id: 'c2',
+      data: { id: 'c2', name: 'Old', email: 'a@x.mx', enabled: true, updatedAt: '2026-06-06T09:00:00.000Z' }, companyId: 'co-1', dirty: false })
+    await transport.queue('/contacts/c2', { method: 'PUT', body: JSON.stringify({ name: 'New' }) })
+    const [item] = await db.mutation_queue.toArray()
+    assert.deepEqual(item.base, { name: 'Old', enabled: true })
+  })
+
+  it('two offline edits of one record become one operation that keeps the original base', async () => {
+    await db.offline_records.put({ moduleKey: 'runly.contacts', entityType: 'contact', id: 'c3',
+      data: { id: 'c3', name: 'Old', phone: '1', updatedAt: '2026-06-06T09:00:00.000Z' }, companyId: 'co-1', dirty: false })
+    await transport.queue('/contacts/c3', { method: 'PUT', body: JSON.stringify({ name: 'A' }) })
+    await transport.queue('/contacts/c3', { method: 'PUT', body: JSON.stringify({ name: 'B', phone: '2' }) })
     const items = await db.mutation_queue.toArray()
     assert.equal(items.length, 1)
-    assert.equal(items[0].clientUpdatedAt, null)
-    // Optimistic write must not fire — offline_records stays empty
-    const records = await db.offline_records.toArray()
-    assert.equal(records.length, 0)
+    assert.deepEqual(items[0].payload, { name: 'B', phone: '2' })
+    assert.deepEqual(items[0].base, { name: 'Old', phone: '1', enabled: null })
+  })
+
+  it('editing a record created offline and not yet sent folds the edit into the creation', async () => {
+    const { id } = await transport.queue('/contacts', { method: 'POST', body: JSON.stringify({ name: 'Nuevo', type: 'person' }) })
+    await transport.queue(`/contacts/${id}`, { method: 'PUT', body: JSON.stringify({ name: 'Nuevo editado' }) })
+    const items = await db.mutation_queue.toArray()
+    assert.equal(items.length, 1)
+    assert.equal(items[0].operation, 'CREATE')
+    assert.equal(items[0].payload.name, 'Nuevo editado')
   })
 })

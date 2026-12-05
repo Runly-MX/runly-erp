@@ -1,4 +1,5 @@
 import { createRunlyClient } from '@runly/sdk'
+import { instanceFetch } from '@runly/offline/instance-fetch'
 import { getApiUrl, setApiUrl } from './runtimeConfig.js'
 
 let currentRunlyClient = null
@@ -45,13 +46,13 @@ export function initRunlyClient(url) {
   if (url) {
     setApiUrl(url)
   }
-  currentRunlyClient = createRunlyClient({ baseUrl: getApiUrl(), getActiveCompanyId })
+  currentRunlyClient = createRunlyClient({ baseUrl: getApiUrl(), getActiveCompanyId, fetch: instanceFetch })
   return currentRunlyClient
 }
 
 export function getRunlyClient() {
   if (!currentRunlyClient) {
-    currentRunlyClient = createRunlyClient({ baseUrl: getApiUrl(), getActiveCompanyId })
+    currentRunlyClient = createRunlyClient({ baseUrl: getApiUrl(), getActiveCompanyId, fetch: instanceFetch })
   }
   return currentRunlyClient
 }

@@ -1,4 +1,5 @@
 import { MutationQueue, DEFAULT_DEDUPE_WINDOW_MS } from './mutation-queue.js'
+import { OFFLINE_RESOURCES } from './offline-capabilities.js'
 
 const PUSH_TIMEOUT_MS = 60_000 // below LEASE_MS, so an abandoned request expires before its lease
 // Per-item answers that retrying can never fix: a person must see them.
@@ -6,6 +7,8 @@ const PERMANENT_RESULTS = new Set(['PERMISSION_DENIED', 'NOT_FOUND', 'VALIDATION
 const META_KEY = ['_meta', 'push']
 
 const MAX_PULL_PAGES = 20
+const PULL_META = ['_meta', 'pull']
+const FULL_RESYNC_MS = 24 * 60 * 60 * 1000
 
 export class SyncEngine {
   #db
@@ -35,104 +38,106 @@ export class SyncEngine {
     this.#mutationQueue = new MutationQueue({ db })
   }
 
-  async pull({ modules }) {
-    if (this.#pulling) return { pulled: 0, nextCursor: null }
+  // Coverage of the local copy: when the last complete download finished and whether the copy is
+  // complete. Read by the local responder before answering anything from this device.
+  async coverage({ moduleKey, entityType }) {
+    const meta = await this.#db.sync_state.get(PULL_META).catch(() => null)
+    if (!meta || !meta.modules?.includes(moduleKey)) return null
+    if (Array.isArray(meta.readable) && !meta.readable.includes(`${moduleKey}/${entityType}`)) return null
+    const syncedAt = meta.completeAt ?? meta.partialAt ?? null
+    return syncedAt ? { syncedAt, complete: Boolean(meta.completeAt) } : null
+  }
+
+  // Incremental pull from one persisted cursor; every FULL_RESYNC_MS (or when the module set changes) a
+  // full pull re-reads everything and then removes local rows it did not see (rows deleted on the server,
+  // or no longer visible to this user). An interrupted pull resumes from its last saved page.
+  async pull({ modules, now = Date.now() }) {
+    if (this.#pulling) return { pulled: 0, nextCursor: null, complete: false }
     this.#pulling = true
     try {
-      // The server truncates each entity at a page limit and says so with hasMore; keep pulling until
-      // it is drained. Stop if the cursor stops advancing (cannot loop forever on a pathological tie).
-      // The cursor of every page is persisted, so an interrupted or capped pull resumes where it stopped.
-      // `complete` is false while the server still has rows (page cap hit, or a cursor that did not advance).
-      let pulled = 0, nextCursor = null, previous, complete = true
+      // No session or no selected company: nothing to ask for (never an invalid request).
+      if (!this.#companyId || !(await this.#getToken())) return { pulled: 0, nextCursor: null, complete: false }
+      const signature = [...modules].sort().join(',')
+      const meta = (await this.#db.sync_state.get(PULL_META)) ?? null
+      const sameSet = meta?.signature === signature
+      const resuming = sameSet && Boolean(meta?.fullGeneration)
+      const full = resuming || !sameSet || !meta?.fullSyncAt || now - Date.parse(meta.fullSyncAt) > FULL_RESYNC_MS
+      // Stamped with the wall clock rows are written with (`now` only decides whether a full pull is due).
+      const generation = resuming ? meta.fullGeneration : full ? new Date().toISOString() : null
+      let cursor = full ? (resuming ? meta.serverCursor ?? null : null) : meta?.serverCursor ?? null
+      let state = { ...(sameSet ? meta : {}), moduleKey: PULL_META[0], entityType: PULL_META[1], signature, modules, fullGeneration: generation }
+      await this.#db.sync_state.put(state)
+      let pulled = 0, complete = false
       for (let page = 0; page < MAX_PULL_PAGES; page++) {
-        const result = await this.#pullPage({ modules })
+        const result = await this.#pullPage({ modules, cursor })
+        if (!result) return { pulled, nextCursor: cursor, complete: false }
         pulled += result.pulled
-        nextCursor = result.nextCursor
-        complete = !result.hasMore
-        if (complete || !nextCursor || nextCursor === previous) break
-        previous = nextCursor
+        const advanced = result.nextCursor !== cursor
+        cursor = result.nextCursor
+        state = { ...state, serverCursor: cursor, ...(result.readable ? { readable: result.readable } : {}) }
+        await this.#db.sync_state.put(state)
+        if (!result.hasMore) { complete = true; break }
+        if (!cursor || !advanced) break
       }
-      return { pulled, nextCursor, complete }
+      const at = new Date().toISOString()
+      if (complete) {
+        if (generation) {
+          await this.#db.offline_records.where('moduleKey').anyOf(modules)
+            .filter((r) => !r.dirty && (r.pulledAt ?? '') < generation).delete()
+        }
+        state = { ...state, completeAt: at, partialAt: null, fullGeneration: null, ...(generation ? { fullSyncAt: at } : {}) }
+      } else if (!state.completeAt) {
+        state = { ...state, partialAt: at }
+      }
+      await this.#db.sync_state.put(state)
+      return { pulled, nextCursor: cursor, complete }
     } finally {
       this.#pulling = false
     }
   }
 
-  async #pullPage({ modules }) {
+  async #pullPage({ modules, cursor }) {
     const token = await this.#getToken()
-    if (!token || !this.#companyId) return { pulled: 0, nextCursor: null, hasMore: false }
-
-    // Find the oldest stored cursor across requested modules so we don't
-    // miss records changed before a newer module's cursor.
-    const allStates = await this.#db.sync_state.toArray()
-    const relevantStates = allStates.filter((s) => modules.includes(s.moduleKey))
-    const oldestCursor = relevantStates.reduce((min, s) => {
-      if (!s.serverCursor) return min
-      if (min === null || s.serverCursor < min) return s.serverCursor
-      return min
-    }, null)
+    if (!token || !this.#companyId) return null
 
     const url = new URL(`${this.#apiBaseUrl}/sync/pull`)
     url.searchParams.set('modules', modules.join(','))
-    if (oldestCursor) url.searchParams.set('cursor', oldestCursor)
+    if (cursor) url.searchParams.set('cursor', cursor)
 
     const response = await this.#fetchImpl(url.toString(), {
       headers: { Authorization: `Bearer ${token}`, 'X-Runly-Company-Id': this.#companyId },
     })
-    if (!response.ok) {
-      throw new Error(`Pull failed: ${response.status}`)
-    }
+    if (!response.ok) throw Object.assign(new Error(`Pull failed: ${response.status}`), { status: response.status })
 
-    const { records, nextCursor, hasMore } = await response.json()
+    const { records, nextCursor, hasMore, readable } = await response.json()
     const now = new Date().toISOString()
 
-    await this.#db.transaction(
-      'rw',
-      [this.#db.offline_records, this.#db.sync_state],
-      async () => {
-        for (const rec of records) {
-          if (rec.deleted) {
-            await this.#db.offline_records
-              .where('[moduleKey+entityType+id]')
-              .equals([rec.moduleKey, rec.entityType, rec.id])
-              .delete()
-          } else {
-            // A record with a local change still waiting to be pushed keeps the local copy; the server
-            // version is applied by a later pull once the queued mutation has been sent.
-            const local = await this.#db.offline_records.get([rec.moduleKey, rec.entityType, rec.id])
-            if (local?.dirty) continue
-            await this.#db.offline_records.put({
-              moduleKey: rec.moduleKey,
-              entityType: rec.entityType,
-              id: rec.id,
-              data: rec.data,
-              version: rec.version,
-              pulledAt: now,
-              companyId: rec.data?.companyId ?? null,
-              dirty: false,
-            })
-          }
+    await this.#db.transaction('rw', [this.#db.offline_records], async () => {
+      // Permission withdrawn: the server no longer serves an entity, so the device drops its copy.
+      if (Array.isArray(readable)) {
+        for (const resource of OFFLINE_RESOURCES) {
+          if (!modules.includes(resource.moduleKey) || readable.includes(`${resource.moduleKey}/${resource.entityType}`)) continue
+          await this.#db.offline_records.where('[moduleKey+entityType+id]')
+            .between([resource.moduleKey, resource.entityType, ''], [resource.moduleKey, resource.entityType, '\uffff']).delete()
         }
+      }
+      for (const rec of records) {
+        if (rec.deleted) {
+          await this.#db.offline_records.delete([rec.moduleKey, rec.entityType, rec.id])
+          continue
+        }
+        // A record with a local change still waiting to be pushed keeps the local copy (only its
+        // pulledAt is refreshed so a full resync does not sweep it); the server version arrives later.
+        const local = await this.#db.offline_records.get([rec.moduleKey, rec.entityType, rec.id])
+        if (local?.dirty) { await this.#db.offline_records.put({ ...local, pulledAt: now }); continue }
+        await this.#db.offline_records.put({
+          moduleKey: rec.moduleKey, entityType: rec.entityType, id: rec.id, data: rec.data,
+          version: rec.version, pulledAt: now, companyId: rec.data?.companyId ?? null, dirty: false,
+        })
+      }
+    })
 
-        // Update sync_state for each (moduleKey, entityType) seen in the response
-        const seen = new Map()
-        for (const rec of records) {
-          const key = `${rec.moduleKey}/${rec.entityType}`
-          if (!seen.has(key)) seen.set(key, { moduleKey: rec.moduleKey, entityType: rec.entityType })
-        }
-        for (const { moduleKey, entityType } of seen.values()) {
-          await this.#db.sync_state.put({
-            moduleKey,
-            entityType,
-            lastPullAt: now,
-            serverCursor: nextCursor,
-            schemaVersion: null,
-          })
-        }
-      },
-    )
-
-    return { pulled: records.length, nextCursor, hasMore: hasMore === true }
+    return { pulled: records.length, nextCursor: nextCursor ?? cursor ?? null, hasMore: hasMore === true, readable: Array.isArray(readable) ? readable : null }
   }
 
   // How long the server remembers idempotency keys (announced by /sync/push; older servers: default).
@@ -167,6 +172,7 @@ export class SyncEngine {
         payload: item.payload,
         queuedAt: item.queuedAt,
         clientUpdatedAt: item.clientUpdatedAt ?? null,
+        base: item.base ?? null,
       }))
 
       let response
@@ -193,7 +199,7 @@ export class SyncEngine {
         } else {
           for (const id of ids) await this.#mutationQueue.markFailed(id, `Push failed: ${response.status}`)
         }
-        throw new Error(`Push failed: ${response.status}`)
+        throw Object.assign(new Error(`Push failed: ${response.status}`), { status: response.status })
       }
 
       let body
@@ -239,17 +245,20 @@ export class SyncEngine {
               }
               pushed++
             } else if (result.status === 'CONFLICT') {
-              const localRecord = await this.#db.offline_records.get(
-                [item.moduleKey, item.entityType, item.recordId]
-              )
+              // One conflict row per operation (its id): what it started from, what it wanted, what the
+              // server has now and why. The operation keeps its identity until a person resolves it.
               await this.#db.conflicts.put({
-                id: crypto.randomUUID(),
+                id: item.id,
                 mutationId: item.id,
                 moduleKey: item.moduleKey,
                 entityType: item.entityType,
                 recordId: item.recordId,
-                localData: localRecord?.data ?? item.payload,
+                baseData: item.base ?? null,
+                localData: item.payload,
                 serverData: result.record ?? null,
+                reason: result.conflict?.reason ?? 'CHANGED',
+                fields: result.conflict?.fields ?? Object.keys(item.payload ?? {}),
+                serverVersion: result.conflict?.serverVersion ?? result.record?.updatedAt ?? null,
                 detectedAt: new Date().toISOString(),
                 status: 'PENDING',
               })

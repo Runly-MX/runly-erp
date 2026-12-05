@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { RefreshCw, CheckCircle, WifiOff, AlertTriangle, Clock } from 'lucide-react'
 import { Popover, PopoverTrigger, PopoverContent } from './Popover.jsx'
 import { Button } from './Button.jsx'
+import { ConfirmDialog } from './ConfirmDialog.jsx'
 import { PendingMutationsPanel } from './PendingMutationsPanel.jsx'
-import { syncStatusView } from '../lib/sync-status.js'
+import { connectivityDetail, formatRelativeTime, syncStatusView } from '../lib/sync-status.js'
 
 const VIEW_STYLE = {
   offline: { Icon: WifiOff, iconClass: 'text-amber-500 dark:text-amber-400' },
@@ -12,13 +13,6 @@ const VIEW_STYLE = {
   retrying: { Icon: Clock, iconClass: 'text-amber-500 dark:text-amber-400' },
   pending: { Icon: Clock, iconClass: 'text-amber-500 dark:text-amber-400' },
   synced: { Icon: CheckCircle, iconClass: 'text-green-500 dark:text-green-400' },
-}
-
-function formatRelativeTime(isoString) {
-  if (!isoString) return null
-  const diffMs = Date.now() - new Date(isoString).getTime()
-  if (diffMs < 3_600_000) return `hace ${Math.floor(diffMs / 60_000)} min`
-  return `hace ${Math.floor(diffMs / 3_600_000)} h`
 }
 
 /**
@@ -30,6 +24,7 @@ function formatRelativeTime(isoString) {
  */
 export function SyncStatusPopover({
   isOnline = true,
+  connectivity = null,
   isSyncing = false,
   lastSyncAt = null,
   pendingCount = 0,
@@ -41,8 +36,11 @@ export function SyncStatusPopover({
   onSyncNow,
   onReconnect,
   onRetryItem,
+  onResolveItem,
+  onDiscardItem,
 }) {
   const [reconnecting, setReconnecting] = useState(false)
+  const [discardId, setDiscardId] = useState(null)
   const [reconnectFailed, setReconnectFailed] = useState(false)
   const busy = isSyncing || networkBusy
 
@@ -59,7 +57,7 @@ export function SyncStatusPopover({
     }
   }
   const hasPending = pendingCount > 0
-  const view = syncStatusView({ isOnline, busy, pendingCount, attentionCount, pullIncomplete, syncError })
+  const view = syncStatusView({ isOnline, connectivity, busy, pendingCount, attentionCount, pullIncomplete, syncError })
   const { Icon: StatusIcon, iconClass } = VIEW_STYLE[view.kind]
   const statusLabel = view.label
 
@@ -100,9 +98,15 @@ export function SyncStatusPopover({
             {statusLabel}
           </span>
         </div>
+        {!isOnline && connectivityDetail(connectivity) && (
+          <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">{connectivityDetail(connectivity)}</p>
+        )}
         <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">
           Ultima sincronizacion: {relTime ?? '—'}
         </p>
+        {pullIncomplete && (
+          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">La copia de este dispositivo aun no esta completa.</p>
+        )}
         {hasPending && (
           <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
             {pendingCount} {pendingCount === 1 ? 'cambio pendiente' : 'cambios pendientes'}
@@ -111,9 +115,14 @@ export function SyncStatusPopover({
         {attentionCount > 0 && (
           <div className="mt-2 max-h-56 overflow-y-auto">
             <p className="mb-1 text-xs text-[hsl(var(--destructive))]">
-              {attentionCount} {attentionCount === 1 ? 'cambio no se pudo confirmar' : 'cambios no se pudieron confirmar'}. No se borran hasta que los reintentes.
+              {attentionCount} {attentionCount === 1 ? 'cambio requiere' : 'cambios requieren'} tu decision. No se pierden hasta que los reintentes, resuelvas o descartes.
             </p>
-            <PendingMutationsPanel mutations={attentionItems} onRetry={onRetryItem} />
+            <PendingMutationsPanel
+              mutations={attentionItems}
+              onRetry={onRetryItem}
+              onResolve={onResolveItem}
+              onDiscard={onDiscardItem ? (id) => setDiscardId(id) : undefined}
+            />
           </div>
         )}
         {syncError && (
@@ -151,6 +160,14 @@ export function SyncStatusPopover({
           </Button>
         )}
       </PopoverContent>
+      <ConfirmDialog
+        open={Boolean(discardId)}
+        onOpenChange={(open) => !open && setDiscardId(null)}
+        title="Descartar cambio"
+        description="El cambio no se enviara al servidor. Queda registrado en este dispositivo como descartado."
+        confirmLabel="Descartar"
+        onConfirm={() => { onDiscardItem?.(discardId); setDiscardId(null) }}
+      />
     </Popover>
   )
 }

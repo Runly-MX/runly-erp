@@ -1,3 +1,5 @@
+import { contactSyncRecord, CONTACT_SYNC_INCLUDE } from './contacts-service.js'
+
 export class SyncServiceError extends Error {
   constructor(message, status = 500, code = 'sync_error') {
     super(message)
@@ -38,6 +40,11 @@ export function afterCursor(cursor, entityKey) {
   return { OR: [{ updatedAt: { gt: c.at } }, { updatedAt: c.at, id: { gt: c.id } }] }
 }
 const FETCH_CONCURRENCY = 4
+export const EMPLOYEE_OFFLINE_SELECT = Object.fromEntries([
+  'id', 'companyId', 'userProfileId', 'supervisorEmployeeId', 'departmentId', 'jobTitleId', 'employeeCode',
+  'firstName', 'lastName', 'workEmail', 'jobTitle', 'department', 'managerName', 'employmentType',
+  'workLocation', 'hireDate', 'status', 'enabled', 'createdAt', 'updatedAt',
+].map((key) => [key, true]))
 
 function makeHandler(entityType, prismaKey) {
   return {
@@ -64,11 +71,33 @@ function makeHandler(entityType, prismaKey) {
 
 const SYNC_MODULE_REGISTRY = {
   'runly.contacts': {
-    handlers: [makeHandler('contact', 'contact')],
+    handlers: [{
+      entityType: 'contact',
+      async fetch({ prisma, companyId, cursor, limit, entityKey }) {
+        const where = { companyId }
+        attachAfter(where, cursor, entityKey)
+        return prisma.contact.findMany({ where, take: limit, orderBy: ORDER, include: CONTACT_SYNC_INCLUDE })
+      },
+      toRecord(row) {
+        return { id: row.id, data: contactSyncRecord(row), version: row.updatedAt.toISOString(), deleted: false }
+      },
+    }],
   },
   'runly.hr': {
     handlers: [
-      makeHandler('employee', 'hrEmployee'),
+      {
+        // Directory fields only: personal email, phone, emergency contacts, notes, metadata and
+        // termination date never reach a device's offline copy (F01-B data minimization).
+        entityType: 'employee',
+        async fetch({ prisma, companyId, cursor, limit, entityKey }) {
+          const where = { companyId }
+          attachAfter(where, cursor, entityKey)
+          return prisma.hrEmployee.findMany({ where, take: limit, orderBy: ORDER, select: EMPLOYEE_OFFLINE_SELECT })
+        },
+        toRecord(row) {
+          return { id: row.id, data: row, version: row.updatedAt.toISOString(), deleted: false }
+        },
+      },
       makeHandler('department', 'hrDepartment'),
       makeHandler('job_title', 'hrJobTitle'),
     ],
@@ -242,7 +271,7 @@ export function createSyncService({ prisma }) {
   // canRead(moduleKey, entityType) is the caller's authorization; omitted only by internal callers and tests.
   async function pull({ authUserId, companyId: activeCompanyId, modules, cursor, canRead }) {
     if (!modules || modules.length === 0) {
-      return { records: [], nextCursor: cursor ?? null, hasMore: false }
+      return { records: [], nextCursor: cursor ?? null, hasMore: false, readable: [] }
     }
 
     const { companyId, userId } = await resolveCompanyContext(authUserId, activeCompanyId)
@@ -289,7 +318,9 @@ export function createSyncService({ prisma }) {
         ? records.reduce((max, r) => (r.version > max ? r.version : max), records[0].version)
         : cursor ?? null
 
-    return { records, nextCursor, hasMore }
+    // Entities this caller may read now: a device drops its copy of anything no longer listed.
+    const readable = jobs.map(({ moduleKey, handler }) => `${moduleKey}/${handler.entityType}`)
+    return { records, nextCursor, hasMore, readable }
   }
 
   async function getStatus({ authUserId, companyId: activeCompanyId }) {

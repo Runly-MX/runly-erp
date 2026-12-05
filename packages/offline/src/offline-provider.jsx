@@ -11,6 +11,9 @@ import { LedgerSQLiteStore, isTauriAvailable } from './ledger-sqlite.js'
 import { LedgerSyncAdapter } from './ledger-sync-adapter.js'
 import { createDatabaseLifecycle } from './database-lifecycle.js'
 import { sweepOfflineDatabases, takeOfflineWipeRequest, wipeOfflineReadData } from './identity-wipe.js'
+import { createLocalReader } from './local-reader.js'
+import { instanceFetch } from './instance-fetch.js'
+import { findResource, hasPermission } from './offline-capabilities.js'
 
 const INITIAL_SYNC_DELAY_MS = 4000
 const CONTINUE_SYNC_DELAY_MS = 15_000
@@ -18,6 +21,16 @@ const PULL_INTERVAL_MS = 10 * 60 * 1000 // 10 minutes
 const LEDGER_MODULE_KEY = 'runly.ledger'
 
 const OfflineContext = createContext(null)
+
+// Session expired and access withdrawn are told apart from a server that is simply failing.
+function syncErrorMessage(pushError, pullError) {
+  const status = pushError?.status ?? pullError?.status
+  if (status === 401) return 'La sesión expiró. Inicia sesión de nuevo para enviar y recibir cambios.'
+  if (status === 403) return 'Tu acceso a esta empresa cambió; no se pueden sincronizar los cambios.'
+  if (pushError) return 'No se pudieron enviar los cambios pendientes; se reintentará.'
+  if (pullError) return 'No se pudieron descargar los datos; se reintentará.'
+  return null
+}
 
 export function OfflineProvider({ children, apiBaseUrl, onTransportReady, session }) {
   const sessionRef = useRef(session)
@@ -38,6 +51,8 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
   const setSyncError = useOfflineStore((s) => s.setSyncError)
   const setPullIncomplete = useOfflineStore((s) => s.setPullIncomplete)
   const setControls = useOfflineStore((s) => s.setControls)
+  const setConnectivity = useOfflineStore((s) => s.setConnectivity)
+  const setLocalRead = useOfflineStore((s) => s.setLocalRead)
 
   useEffect(() => {
     const databaseName = offlineDatabaseName({ apiBaseUrl, userId, companyId })
@@ -65,10 +80,31 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
     })
     engineRef.current = engine
 
+    const detector = new OnlineDetector({
+      probeUrl: apiBaseUrl ? `${apiBaseUrl}/health` : null,
+    })
+    detectorRef.current = detector
+
     const transport = createOfflineTransport({
       db: database,
       getSession,
+      isReachable: () => detector.isOnline(),
     })
+
+    // Reads of OFFLINE_READ resources are answered from this database while the instance is unreachable.
+    const reader = createLocalReader({
+      db: database,
+      getSession,
+      getCoverage: (resource) => engine.coverage(resource),
+      onServe: (info) => { if (lifecycle.isActive()) setLocalRead(info) },
+    })
+    const fetchRuntime = { apiBaseUrl, connectivity: detector, reader }
+    instanceFetch.attach(fetchRuntime)
+
+    // Data of modules that are no longer offline-capable (catalog, fleet, ledger before F01-B) is
+    // removed; rows with an unsent local change stay until their operation is resolved.
+    // Not through lifecycle.run: that coalesces calls and would swallow the first sync.
+    database.offline_records.where('moduleKey').noneOf(OFFLINE_MODULES).filter((r) => !r.dirty).delete().catch(() => {})
 
     if (onTransportReady) {
       onTransportReady(transport)
@@ -149,18 +185,20 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
           // Push first, then pull so the server sees our changes before we refresh.
           if (!isActive()) return
           let pushError = null
+          let pullError = null
           await engine.push().catch((err) => {
             pushError = err
             console.warn('[runly/offline] Push failed', err?.message ?? err)
           })
           if (!isActive()) return
           const pullResult = await engine.pull({ modules: OFFLINE_MODULES.filter((moduleKey) => moduleKey !== LEDGER_MODULE_KEY) })
+            .catch((err) => { pullError = err; return null })
           if (!isActive()) return
           // Not complete (page cap or stalled cursor): continue from the saved cursor soon, and do not report "synced".
-          const incomplete = pullResult?.complete === false
+          const incomplete = pullError ? true : pullResult?.complete === false
           const counts = await updatePendingCount()
           // More queued work than one batch, or a pull page cap: continue soon while progress is made.
-          if ((incomplete && pullResult.pulled > 0) || (!pushError && counts?.pending > 0)) {
+          if ((incomplete && pullResult?.pulled > 0) || (!pushError && counts?.pending > 0)) {
             clearTimeout(continueTimer)
             continueTimer = setTimeout(runSync, CONTINUE_SYNC_DELAY_MS)
           }
@@ -171,9 +209,9 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
           }
           if (!isActive()) return
           setPullIncomplete(incomplete)
-          setSyncError(pushError ? 'No se pudieron enviar los cambios pendientes; se reintentará.' : null)
+          setSyncError(syncErrorMessage(pushError, pullError))
           // "Synced" only when nothing is waiting to go up and nothing is left to come down.
-          if (!incomplete && !pushError && !counts?.pending) setLastSyncAt(new Date().toISOString())
+          if (!incomplete && !pushError && !pullError && !counts?.pending) setLastSyncAt(new Date().toISOString())
         } catch (err) {
           console.warn('[runly/offline] Pull failed', err?.message ?? err)
           if (isActive()) setSyncError('No se pudieron descargar los datos; se reintentará.')
@@ -192,19 +230,18 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
     // Not through lifecycle.run: that coalesces calls and would swallow the first sync.
     engine.recover().then(() => lifecycle.isActive() && updatePendingCount()).catch(() => {})
 
-    const detector = new OnlineDetector({
-      probeUrl: apiBaseUrl ? `${apiBaseUrl}/health` : null,
-    })
-    detectorRef.current = detector
-
     const initialOnline = detector.isOnline()
     setOnline(initialOnline)
-    onlineManager.setOnline(initialOnline)
+    setConnectivity(detector.status())
+    // Queries and mutations always run: instanceFetch answers declared reads from the device and the SDK
+    // queues declared writes. A paused query never reaches either (it rendered as "not found", F01-B).
+    onlineManager.setEventListener(() => () => {})
+    onlineManager.setOnline(true)
 
-    detector.onChange((online) => {
+    detector.onChange((online, status) => {
       setOnline(online)
-      onlineManager.setOnline(online)
-      if (online) runSync()
+      setConnectivity(status)
+      if (online) { setLocalRead(null); runSync() }
     })
 
     intervalRef.current = setInterval(() => {
@@ -230,10 +267,33 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
         await updatePendingCount()
         if (detector.isOnline()) runSync()
       },
+      getConflict: (mutationId) => database.conflicts.get(mutationId),
+      // keep-server: drop the local change and show the server version. apply-mine: same operation,
+      // rebased on the server version (needs the update permission; the server checks it again).
+      resolveConflict: async (mutationId, action) => {
+        const conflict = await database.conflicts.get(mutationId)
+        if (!conflict) return
+        const actorId = sessionRef.current?.userProfile?.id ?? null
+        if (action === 'apply-mine') {
+          const resource = findResource(conflict.moduleKey, conflict.entityType)
+          if (conflict.reason === 'DELETED' || !resource || !hasPermission(sessionRef.current, `${resource.permission}.update`)) return
+          await transport.mutationQueue.rebase(mutationId, { serverData: conflict.serverData, actorId })
+        } else {
+          await transport.mutationQueue.discard(mutationId, { actorId, reason: 'keep-server', serverData: conflict.serverData })
+        }
+        await updatePendingCount()
+        if (detector.isOnline()) runSync()
+      },
+      discardMutation: async (id) => {
+        await transport.mutationQueue.discard(id, { actorId: sessionRef.current?.userProfile?.id ?? null, reason: 'discarded' })
+        await updatePendingCount()
+      },
     })
 
     return () => {
       setControls()
+      instanceFetch.detach(fetchRuntime)
+      setLocalRead(null)
       detector.destroy()
       clearInterval(intervalRef.current)
       clearTimeout(initialSyncTimer)
@@ -252,7 +312,7 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
         console.warn('[runly/offline] Cleanup failed', err?.message ?? err)
       })
     }
-  }, [apiBaseUrl, companyId, userId, setOnline, setLastSyncAt, setSyncing, setCounts, setSyncError, setPullIncomplete, setControls, onTransportReady])
+  }, [apiBaseUrl, companyId, userId, setOnline, setLastSyncAt, setSyncing, setCounts, setSyncError, setPullIncomplete, setControls, setConnectivity, setLocalRead, onTransportReady])
 
   return (
     <OfflineContext.Provider value={{ dbRef, engineRef, ledgerStoreRef, ledgerSyncAdapterRef }}>

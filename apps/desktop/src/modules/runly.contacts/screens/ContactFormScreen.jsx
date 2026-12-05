@@ -169,6 +169,8 @@ export default function ContactFormScreen() {
         throw err;
       }
       const id = saved?.data?.id ?? contactId;
+      // Saved on this device only (instance unreachable): files and photo need the server, sent later by hand.
+      if (saved?.queued) return { id, queued: true };
       if (avatarPending instanceof File) {
         await runly.contacts.uploadAvatar(id, avatarPending, token).catch(() => {
           toast.error("El contacto se guardó, pero no se pudo subir la foto");
@@ -181,13 +183,14 @@ export default function ContactFormScreen() {
         const result = await attachmentsController.current.flushPending(id);
         if (result?.failed?.length) toast.error("El contacto se guardó, pero algunos archivos no se subieron");
       }
-      return id;
+      return { id, queued: false };
     },
-    onSuccess: (id) => {
+    onSuccess: ({ id, queued }) => {
       queryClient.invalidateQueries({ queryKey: ["contact-profile", id] });
       queryClient.invalidateQueries({ queryKey: ["contacts"] });
       queryClient.invalidateQueries({ queryKey: ["connections"] });
-      toast.success(isEdit ? "Contacto actualizado" : "Contacto creado");
+      if (queued) toast.success("Guardado en este dispositivo. Se enviara al servidor cuando vuelva la conexion.");
+      else toast.success(isEdit ? "Contacto actualizado" : "Contacto creado");
       navigate(detailPath(id));
     },
     onError: (err) => toast.error(err?.message || "No se pudo guardar el contacto"),

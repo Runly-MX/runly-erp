@@ -85,7 +85,7 @@ describe('sync-service', () => {
   it('returns empty records when no modules requested', async () => {
     const svc = createSyncService({ prisma: makePrisma() })
     const result = await svc.pull({ authUserId: USER_ID, companyId: COMPANY_ID, modules: [], cursor: null })
-    assert.deepEqual(result, { records: [], nextCursor: null, hasMore: false })
+    assert.deepEqual(result, { records: [], nextCursor: null, hasMore: false, readable: [] })
   })
 
   it('throws profile_not_found when user has no profile', async () => {

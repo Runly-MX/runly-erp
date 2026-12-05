@@ -93,6 +93,27 @@ export function toListRow(row, avatarUrl) {
   };
 }
 
+// Offline copy of one contact (F01-B): the profile (channels, addresses, persons) plus the list columns,
+// so a device can show the list, the profile and the edit form from one record. Also the snapshot the
+// sync push compares against an offline edit's base. Signed avatar URLs expire and are never stored.
+export const CONTACT_SYNC_INCLUDE = {
+  channels: { orderBy: { sortOrder: "asc" } },
+  addresses: { orderBy: { sortOrder: "asc" } },
+  persons: { orderBy: { sortOrder: "asc" } },
+};
+export function contactSyncRecord(row) {
+  const { channels = [], addresses = [], persons = [], ...contact } = row;
+  const address = addresses.find((a) => a.isDefault) ?? addresses[0] ?? null;
+  const person = persons.find((p) => p.isPrimary) ?? persons[0] ?? null;
+  return {
+    ...toListRow({ ...contact, addresses: address ? [address] : [], persons: person ? [person] : [],
+      _count: { persons: persons.length, addresses: addresses.length } }, null),
+    channels: withLegacyChannels(contact, channels),
+    addresses,
+    persons,
+  };
+}
+
 function normalizeLimit(limit, fallback = 50, max = 100) {
   const parsed = Number.parseInt(String(limit ?? fallback), 10);
   if (!Number.isFinite(parsed) || parsed < 1) return fallback;

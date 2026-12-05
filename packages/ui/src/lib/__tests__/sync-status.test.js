@@ -12,3 +12,9 @@ test('synced only when nothing is pending, failed, in error or left to download'
   assert.equal(syncStatusView({ isOnline: false, attentionCount: 2 }).kind, 'offline')
   assert.equal(syncStatusView({ busy: true, pendingCount: 3 }).kind, 'syncing')
 })
+
+test('scenario 1-2 in the UI: no network, no server and a failing server are told apart', () => {
+  assert.equal(syncStatusView({ isOnline: false, connectivity: 'offline' }).label, 'Sin conexion')
+  assert.equal(syncStatusView({ isOnline: false, connectivity: 'unreachable' }).label, 'Servidor no disponible')
+  assert.equal(syncStatusView({ isOnline: false, connectivity: 'degraded' }).label, 'Servidor con fallas')
+})

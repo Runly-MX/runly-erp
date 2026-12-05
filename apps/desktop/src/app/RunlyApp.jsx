@@ -2,8 +2,8 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { findModuleByKey, getLegacyModuleKey } from '@runly/core';
 import { useEffect, useMemo, useState, useCallback, lazy, Suspense } from "react";
 import { useIsFetching, useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ModuleSidebar, BrandFooter, useKeyboardViewport } from "@runly/ui";
-import { OfflineProvider } from "@runly/offline";
+import { ModuleSidebar, BrandFooter, OfflineDataNotice, setHostFetch, useKeyboardViewport } from "@runly/ui";
+import { OfflineProvider, instanceFetch, useOfflineStore } from "@runly/offline";
 import { useThemeStore } from "../stores/theme";
 import { useLauncherStore } from "../stores/launcher";
 import { Topbar } from "../components/Topbar";
@@ -119,6 +119,16 @@ function TopbarWithNetworkStatus(props) {
   const isMutating = useIsMutating();
   const networkBusy = isFetching > 0 || isMutating > 0;
   return <Topbar {...props} networkBusy={networkBusy} />;
+}
+
+// Blueprint tables fetch through the same instance-aware fetch as the SDK (local reads offline, F01-B).
+setHostFetch(instanceFetch);
+
+// Own subscription, same reason as TopbarWithNetworkStatus: connectivity changes must not re-render the page.
+function OfflineNoticeBar() {
+  const connectivity = useOfflineStore((s) => s.connectivity);
+  const localRead = useOfflineStore((s) => s.localRead);
+  return <OfflineDataNotice connectivity={connectivity} localRead={localRead} />;
 }
 
 export function RunlyApp() {
@@ -291,6 +301,7 @@ export function RunlyApp() {
 
       {/* Body: sidebar + scrollable main, fills viewport below the topbar */}
       <div className="flex flex-col h-full pt-topbar">
+        <OfflineNoticeBar />
         <div className="flex flex-1 min-h-0">
           {showSidebar &&
             (sidebarLoading ? (

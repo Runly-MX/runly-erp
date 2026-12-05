@@ -100,11 +100,17 @@ describe('MutationQueue', () => {
     assert.equal(count, 4)
   })
 
-  it('discard removes the entry from the queue', async () => {
+  it('discard keeps the operation as DISCARDED with who and why, and only for items a person acts on', async () => {
     await queue.enqueue(ITEM)
-    await queue.discard('mut-1')
+    await queue.discard('mut-1', { actorId: 'u1' })
+    assert.equal((await db.mutation_queue.get('mut-1')).status, 'PENDING', 'a pending operation is never discarded')
+    await db.mutation_queue.update('mut-1', { status: 'FAILED' })
+    await queue.discard('mut-1', { actorId: 'u1' })
     const row = await db.mutation_queue.get('mut-1')
-    assert.equal(row, undefined)
+    assert.equal(row.status, 'DISCARDED')
+    assert.equal(row.resolutions.at(-1).by, 'u1')
+    assert.ok(row.payload, 'the intent is kept for traceability')
+    assert.deepEqual(await queue.getCounts(), { pending: 0, attention: 0 })
   })
 
   it('markSyncing sets status to SYNCING', async () => {

@@ -3,6 +3,7 @@ import { createSyncService, SyncServiceError } from '../services/sync-service.js
 import { createSyncPushService, MUTATION_EXPIRY_HOURS } from '../services/sync-push-service.js'
 import { createCatalogSyncWriteService } from './catalog/catalog-sync-write-service.js'
 import { id as catalogId } from './catalog/commerce-contracts.js'
+import { createContactsEffects } from './contacts/contacts-effects.js'
 
 // resolveTenantContext: the same X-Runly-Company-Id-validating resolver
 // requirePermission/requireAnyPermission use, injected rather than imported
@@ -38,6 +39,7 @@ export function createSyncRouter({ prisma, getUserContext, resolveTenantContext,
   const service = createSyncService({ prisma })
   const pushService = createSyncPushService({ prisma })
   const catalogWrites = catalogWriteService ?? createCatalogSyncWriteService({prisma})
+  const contactEffects = createContactsEffects({ prisma })
 
   function handleError(c, err, scope) {
     if (err instanceof SyncServiceError) {
@@ -133,7 +135,13 @@ export function createSyncRouter({ prisma, getUserContext, resolveTenantContext,
         }
         accepted.push(mutation); positions.push(index)
       }
-      const applied = await pushService.push({ authUserId, companyId, mutations: accepted })
+      // Offline contact changes leave the same activity entries as online ones, after they commit.
+      const onApplied = async (mutation, record) => {
+        if (!['runly.contacts', 'atlas.contacts'].includes(mutation.moduleKey) || !record) return
+        if (mutation.operation === 'CREATE') await contactEffects.afterCreate(c, record)
+        else await contactEffects.afterUpdate(c, record, null)
+      }
+      const applied = await pushService.push({ authUserId, companyId, mutations: accepted, onApplied })
       applied.results.forEach((result, index) => { results[positions[index]] = result })
       // Clients resend an unacknowledged key automatically only inside this window.
       return c.json({ results, dedupeWindowHours: MUTATION_EXPIRY_HOURS })

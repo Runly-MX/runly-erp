@@ -1,4 +1,5 @@
 import { LayoutGrid, Menu, Search } from "lucide-react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -6,11 +7,11 @@ import { useCommandStore } from "../stores/command";
 import { useHomeComposerRoute } from "../hooks/useHomeComposerRoute";
 import { ThemeToggle } from "./ThemeToggle";
 import { CompanySwitcher } from "./CompanySwitcher";
-import { SyncStatusPopover } from "@runly/ui";
+import { ConflictResolutionDialog, SyncStatusPopover } from "@runly/ui";
 import { NotificationBell } from "./NotificationBell";
 import { HelpButton } from "./HelpButton";
 import { UserMenu } from "./UserMenu";
-import { ATTENTION_STATUSES, useOfflineStore, usePendingMutations } from "@runly/offline";
+import { ATTENTION_STATUSES, findResource, hasPermission, useOfflineStore, usePendingMutations } from "@runly/offline";
 
 export function Topbar({
   onLauncherOpen,
@@ -40,6 +41,28 @@ export function Topbar({
   const pullIncomplete = useOfflineStore((s) => s.pullIncomplete);
   const retryMutation  = useOfflineStore((s) => s.retryMutation);
   const attentionItems = usePendingMutations({ statuses: ATTENTION_STATUSES, enabled: attentionCount > 0 });
+  const connectivity    = useOfflineStore((s) => s.connectivity);
+  const getConflict     = useOfflineStore((s) => s.getConflict);
+  const resolveConflict = useOfflineStore((s) => s.resolveConflict);
+  const discardMutation = useOfflineStore((s) => s.discardMutation);
+  const [conflict, setConflict] = useState(null);
+  const [resolving, setResolving] = useState(false);
+  const conflictResource = conflict ? findResource(conflict.moduleKey, conflict.entityType) : null;
+  const canApplyMine = Boolean(conflictResource && hasPermission({ userProfile }, `${conflictResource.permission}.update`));
+
+  async function openConflict(mutationId) {
+    const found = await getConflict?.(mutationId);
+    if (found) setConflict(found);
+  }
+  async function resolve(action) {
+    setResolving(true);
+    try {
+      await resolveConflict(conflict.id, action);
+      setConflict(null);
+    } finally {
+      setResolving(false);
+    }
+  }
   const canReadNotifications = Boolean(
     userProfile?.isAdmin ||
     (userProfile?.permissions ?? []).includes("notifications.read"),
@@ -176,6 +199,18 @@ export function Topbar({
             onReconnect={reconnect ?? undefined}
             onSyncNow={syncNow ?? undefined}
             onRetryItem={retryMutation ?? undefined}
+            connectivity={connectivity}
+            onResolveItem={getConflict ? openConflict : undefined}
+            onDiscardItem={discardMutation ?? undefined}
+          />
+          <ConflictResolutionDialog
+            open={Boolean(conflict)}
+            onOpenChange={(next) => { if (!next) setConflict(null); }}
+            conflict={conflict}
+            canApplyMine={canApplyMine}
+            busy={resolving}
+            onKeepServer={() => resolve("keep-server")}
+            onApplyMine={() => resolve("apply-mine")}
           />
           {token && (
             <span className="hidden md:contents">

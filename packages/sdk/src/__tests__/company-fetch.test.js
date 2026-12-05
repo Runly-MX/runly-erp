@@ -132,7 +132,8 @@ test('SDK keeps offline queued mutations scoped without consuming a response', a
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine: false } });
   const queued = { queued: true };
   const client = createRunlyClient({ getActiveCompanyId: () => 'a', fetch: async () => assert.fail('queued mutation must not fetch') });
-  client.setOfflineTransport({ queue: async (path, options) => {
+  // Queueing follows the instance's reachability (F01-B), not navigator.onLine.
+  client.setOfflineTransport({ isReachable: () => false, canQueue: () => true, queue: async (path, options) => {
     assert.equal(path, '/profile/me');
     assert.equal(new Headers(options.headers).get('X-Runly-Company-Id'), 'a');
     return queued;
