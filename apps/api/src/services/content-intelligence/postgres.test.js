@@ -16,6 +16,7 @@ import { ENGINE_VERSION, PIPELINE_VERSION } from './policy.js';
 const url = process.env.CI_CONTENT_DATABASE_URL;
 let db, pool, service, companyId, otherCompany, owner, viewer, file, args, filesService, storage;
 let originalBytes = Buffer.from('synthetic original');
+const uploads = new Map();
 const policy = { profile: 'SMART', historical: true, concurrency: 2 };
 const worker = { engine: 'test', protocol: 3, languages: ['spa','eng'], models: {}, cpuLimit: 1, memoryLimit: 1073741824, memoryUsed: 100000000, governor: 'ready' };
 const page = text => ({ unit: 1, source: 'ocr', reference: 'Imagen 1', text, engine: { version: 'test', languages: 'spa+eng', model: 'synthetic' } });
@@ -53,8 +54,11 @@ before(async () => {
   file = await db.fileAsset.create({ data: { bucket: 'test', objectKey: 'synthetic.png', originalName: 'Etiqueta sintética.png', mimeType: 'image/png', sizeBytes: 1000,
     entityType: 'AtlasFile', moduleKey: 'runly.files', entityId: companyId, uploadedById: owner, accessScope: 'RESTRICTED' } });
   args = { authUserId: 'unused', activeContext: { companyId, profileId: owner, isAdmin: true, permissionSet: new Set() }, id: file.id };
-  const bytes = key => key.startsWith('bulk-') ? Buffer.from('Texto sintético BULK987 para buscar') : originalBytes;
+  const heic = await readFile(new URL('../../../../content-worker/fixtures/label-rotated.heic', import.meta.url));
+  const bytes = key => key.startsWith('bulk-') ? Buffer.from('Texto sintético BULK987 para buscar') : key.toLowerCase().endsWith('.heic') ? heic : originalBytes;
   storage = { storage: { from: () => ({ download: async key => ({ data: new Blob([bytes(key)]) }),
+    upload: async (key, body) => { uploads.set(key, Buffer.from(body)); return { error: null }; },
+    remove: async keys => { keys.forEach(key => uploads.delete(key)); return { error: null }; },
     createSignedUrl: async key => ({ data: { signedUrl: `data:application/octet-stream;base64,${bytes(key).toString('base64')}` } }),
   }) } };
   filesService = createFilesService({ prisma: db, supabaseAdmin: storage });
@@ -364,7 +368,8 @@ test('real isolated Docker worker: historical image -> download -> OCR -> indexe
     ...ownedResources,'--label','purpose=worker-api-integration',
     '--tmpfs','/tmp:size=268435456,mode=1777,noexec,nosuid,nodev','--cap-drop','ALL','--security-opt','no-new-privileges:true',
     '--env',`RUNLY_CONTENT_API_URL=http://host.docker.internal:${port}`,'--env',`RUNLY_CONTENT_WORKER_TOKEN=${workerToken}`,
-    '--env',`RUNLY_CONTENT_WORKER_ID=${id}`,'--mount',`type=bind,source=${fileURLToPath(new URL('../../../../content-worker/worker.py', import.meta.url))},target=/app/worker.py,readonly`, image]);
+    '--env',`RUNLY_CONTENT_WORKER_ID=${id}`,'--mount',`type=bind,source=${fileURLToPath(new URL('../../../../content-worker/worker.py', import.meta.url))},target=/app/worker.py,readonly`,
+    '--mount',`type=bind,source=${fileURLToPath(new URL('../../../../content-worker/media.py', import.meta.url))},target=/app/media.py,readonly`, image]);
     createdWorkerIds.push(created.stdout.trim());
     return created;
   };
@@ -393,6 +398,43 @@ test('real isolated Docker worker: historical image -> download -> OCR -> indexe
     assert.equal(unchanged.contentRevision, 1);
     assert.equal(unchanged.objectKey, 'historic.png');
     console.log(JSON.stringify({ e2e: 'historical-ocr-search', elapsedMs: Date.now()-started, recognized: output.pages[0].text }));
+    // Acceptance: an iPhone photo stored as octet-stream that the old worker left UNSUPPORTED is recovered without re-uploading.
+    if (process.env.CI_CONTENT_MEDIA === '1') {
+      await service.savePolicy(companyId, { ...policy, automaticProcessing: false }, args.activeContext); // the old upload is not requeued by the trigger
+      const photo = await db.fileAsset.create({ data: { bucket: 'test', objectKey: 'iphone/IMG_0042.HEIC', originalName: 'IMG_0042.HEIC',
+        mimeType: 'application/octet-stream', sizeBytes: 38885, entityType: 'AtlasFile', moduleKey: 'runly.files', entityId: companyId,
+        uploadedById: owner, accessScope: 'RESTRICTED' } });
+      await pool.query(`INSERT INTO runly_content.job(company_id,file_id,revision,object_key,state,error_code,quality,priority,finished_at)
+        VALUES ($1,$2,1,$3,'unsupported','UNSUPPORTED','balanced',10,now())`, [companyId, photo.id, photo.objectKey]);
+      assert.equal((await service.result({ ...args, id: photo.id })).state, 'unsupported');
+      let recoverable = 0;
+      for (const begin = Date.now(); Date.now() - begin < 30000 && !recoverable; await new Promise(resolve => setTimeout(resolve, 500))) {
+        recoverable = (await service.status(companyId)).recoverable?.count ?? 0; // needs the real worker's media heartbeat
+      }
+      assert.ok(recoverable >= 1, 'The live worker must report HEIC as decodable');
+      await service.backfill(companyId, 'start', { mode: 'recoverable', format: 'heic' }, args.activeContext);
+      let recovered;
+      for (const begin = Date.now(); Date.now() - begin < 90000; await new Promise(resolve => setTimeout(resolve, 500))) {
+        recovered = await service.result({ ...args, id: photo.id });
+        if (['done','failed','unsupported','partial','empty'].includes(recovered.state) && recovered.media) break;
+      }
+      assert.equal(recovered.state, 'done', JSON.stringify({ state: recovered.state, errorCode: recovered.errorCode, errorDetail: recovered.errorDetail }));
+      assert.equal(recovered.media.format, 'heic');
+      assert.equal(recovered.media.declaredMime, 'application/octet-stream');
+      const ocr = recovered.pages[0];
+      assert.ok(ocr.text.includes('ABC123XYZ'), ocr.text);
+      assert.deepEqual([ocr.engine.canvas.width, ocr.engine.canvas.height], [1800, 800], 'EXIF/irot orientation applied once');
+      assert.ok(ocr.words.some(word => word.text.includes('ABC123XYZ')), 'Word boxes exist for the viewer overlay');
+      assert.ok((await service.search(args, { q: 'ABC123XYZ', searchIn: 'content' })).data.some(f => f.id === photo.id));
+      const display = [...uploads.entries()].find(([key]) => key.includes(photo.id));
+      assert.ok(display && display[1].subarray(8, 12).toString() === 'WEBP', 'A bounded WebP display copy was stored');
+      assert.equal(recovered.displayPreview?.available, true);
+      const stored = await db.fileAsset.findUnique({ where: { id: photo.id } });
+      assert.deepEqual([stored.objectKey, stored.mimeType, stored.contentRevision], ['iphone/IMG_0042.HEIC', 'application/octet-stream', 1]);
+      const jobs = (await pool.query('SELECT state,recovered_from FROM runly_content.job WHERE file_id=$1', [photo.id])).rows;
+      assert.deepEqual(jobs, [{ state: 'done', recovered_from: 'unsupported' }]);
+      console.log(JSON.stringify({ e2e: 'heic-recovery', media: recovered.media, recognized: ocr.text, displayBytes: display[1].length }));
+    }
     if (process.env.CI_CONTENT_BENCH === '1') {
       await service.savePolicy('instance', { profile: 'OFF' }, args.activeContext);
       await pool.query(`INSERT INTO file_asset(bucket,object_key,original_name,mime_type,size_bytes,entity_type,module_key,entity_id,uploaded_by_id,access_scope)

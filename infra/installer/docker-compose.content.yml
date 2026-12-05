@@ -21,8 +21,8 @@ services:
       RUNLY_CONTENT_WORKER_TOKEN: ${RUNLY_CONTENT_WORKER_TOKEN:?Configure a separate worker token}
       RUNLY_CONTENT_WORKER_ID: ${RUNLY_CONTENT_WORKER_ID:-local-1}
       RUNLY_CONTENT_OCR_BACKEND: ${RUNLY_CONTENT_OCR_BACKEND:-onnx}
-      # HEIC decoders remain excluded until their security blockers are resolved.
-      RUNLY_CONTENT_HEIC: 'off'
+      # Decode-only HEIC/HEIF (libheif 1.23.7 + libde265 1.1.3, no encoders/plugins). off disables it.
+      RUNLY_CONTENT_HEIC: ${RUNLY_CONTENT_HEIC:-on}
     # Only the API is reachable from the worker: no database, no Storage, no internet (internal network).
     networks: [content-private]
     cpus: ${RUNLY_CONTENT_CPUS:-1}

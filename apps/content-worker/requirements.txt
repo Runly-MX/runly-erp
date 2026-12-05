@@ -1,6 +1,6 @@
 # CPython 3.11 glibc, Linux amd64/arm64. Install with --no-deps --require-hashes.
 # Headless OpenCV deliberately supplies cv2 instead of RapidOCR's GUI dependency.
-# No runtime package/model downloads; HEIC decoders are excluded while disabled.
+# No runtime package/model downloads. HEIC/HEIF (pillow-heif) is built from source, decode-only, in the image's heif-build stage.
 pillow==13.0.0 \
     --hash=sha256:7c88c10dd432f3b39ccdafc9ed81d0c21b8fd634502574da76d1bfa4fe2c76d0 \
     --hash=sha256:a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c

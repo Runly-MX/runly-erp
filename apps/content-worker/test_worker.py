@@ -16,6 +16,7 @@ FONT = next(str(path) for path in [Path('/usr/share/fonts/truetype/dejavu/DejaVu
 
 POLICY = {"quality": "balanced", "languages": ["spa", "eng"], "allowOcr": True,
           "maxPixels": 16000000, "maxPages": 10, "maxFileBytes": 10485760, "timeoutSeconds": 120}
+FIXTURES = Path(__file__).with_name("fixtures")
 TRUTH = "RUNLY INVENTARIO\nService Tag ABC123XYZ\nNumero de serie O0 I1 S5 B8 Z2\nFactura MXN 1250.50 Fecha 2026-11-25"
 MEASUREMENTS = []
 
@@ -240,38 +241,84 @@ class Corpus(unittest.TestCase):
     @unittest.skipUnless(importlib.util.find_spec("pillow_heif"), "pillow-heif is only in the release image")
     def test_heic_by_content_with_limits_and_controlled_failures(self):
         import os
-        import pillow_heif
-        os.environ["RUNLY_CONTENT_HEIC"] = "on"
+        import media
         self.addCleanup(os.environ.pop, "RUNLY_CONTENT_HEIC", None)
-        pillow_heif.register_heif_opener()
         heic = Path(self.path).with_suffix(".heic")
-        label().save(heic, format="HEIF", quality=85)
-        for mime in ("image/heic", "application/octet-stream"):  # the real brand decides, not the declared type
+        heic.write_bytes((FIXTURES / "label.heic").read_bytes())
+        for mime in ("image/heic", "application/octet-stream", "image/jpeg"):  # the real brand decides, not the declared type
             result = extract(heic, mime, POLICY)
             page = result["pages"][0]
             self.assertIn("ABC123XYZ", page["text"])
             self.assertEqual((page["engine"]["canvas"]["width"], page["engine"]["canvas"]["height"]), (1800, 800))
             self.assertFalse(result["partial"])
             self.assertTrue(any("ABC123XYZ" in word["text"] for word in page["words"]))
+            self.assertEqual((result["media"]["format"], result["media"]["version"]), ("heic", media.MEDIA_VERSION))
         original = heic.read_bytes()
         os.environ["RUNLY_CONTENT_HEIC"] = "off"                           # capability switch: off means the native decoders are never loaded
         with self.assertRaises(ProcessingError) as disabled:
             extract(heic, "image/heic", POLICY)
-        self.assertEqual(disabled.exception.code, "UNSUPPORTED")
+        self.assertEqual((disabled.exception.code, disabled.exception.cause), ("UNSUPPORTED", "FORMAT_DISABLED"))
         os.environ["RUNLY_CONTENT_HEIC"] = "on"
         self.assertEqual(heic.read_bytes(), original)  # source untouched
         with self.assertRaises(ProcessingError) as limit:
             extract(heic, "image/heic", {**POLICY, "maxPixels": 1000})
-        self.assertEqual(limit.exception.code, "LIMIT")
+        self.assertEqual((limit.exception.code, limit.exception.cause), ("LIMIT", "DIMENSIONS"))
         heic.write_bytes(original[:700])
         with self.assertRaises(ProcessingError) as broken:
             extract(heic, "image/heic", POLICY)
-        self.assertEqual(broken.exception.code, "PARSER")
-        heic.write_bytes(original.replace(b"heic", b"avif", 1))
+        self.assertEqual((broken.exception.code, broken.exception.cause), ("PARSER", "CORRUPT"))
+        heic.write_bytes(original.replace(b"heic", b"avif", 1))  # HEVC payload behind an AVIF brand
         with self.assertRaises(ProcessingError) as avif:
             extract(heic, "image/avif", POLICY)
-        self.assertEqual(avif.exception.code, "UNSUPPORTED")
+        self.assertIn(avif.exception.code, {"PARSER", "UNSUPPORTED"})
         heic.unlink()
+
+    @unittest.skipUnless(importlib.util.find_spec("pillow_heif"), "pillow-heif is only in the release image")
+    def test_media_fixtures_orientation_depth_primary_and_avif(self):
+        for name, expect in (("label-rotated.heic", {}), ("label-10bit.heic", {"bitDepth": 10}), ("multi.heic", {"frames": 2}),
+                             ("label.avif", {"format": "avif"})):
+            with self.subTest(name):
+                path = Path(self.path).with_suffix(Path(name).suffix)
+                path.write_bytes((FIXTURES / name).read_bytes())
+                result = extract(path, "application/octet-stream", POLICY)
+                page = result["pages"][0]
+                self.assertEqual(len(result["pages"]), 1)  # HEIF: the primary image only
+                self.assertIn("ABC123XYZ", page["text"])
+                self.assertEqual((page["engine"]["canvas"]["width"], page["engine"]["canvas"]["height"]), (1800, 800))
+                for key, value in expect.items():
+                    self.assertEqual(result["media"][key], value, result["media"])
+                path.unlink()
+
+    def test_banded_downscale_matches_a_single_resize(self):
+        import media
+        from PIL import ImageChops
+        source = label().resize((1803, 2411)).rotate(7, expand=True, fillcolor="white")  # odd sizes, several bands
+        size = (source.width * 2 // 5, source.height * 2 // 5)
+        whole = source.resize(size, Image.Resampling.LANCZOS)
+        banded = media.resize_rows(source.tobytes(), "RGB", source.width, source.height, source.width * 3, size)
+        self.assertLessEqual(max(high for _, high in ImageChops.difference(whole, banded).getextrema()), 1)
+
+    def test_sniff_and_specific_causes(self):
+        import media
+        png = io.BytesIO()
+        label().save(png, format="PNG")
+        bmp = io.BytesIO()
+        label().save(bmp, format="BMP")
+        self.assertEqual(media.sniff(png.getvalue()), "png")
+        self.assertEqual(media.sniff(bmp.getvalue()), "bmp")
+        self.assertEqual(media.sniff(b"\0\0\0\x18ftypheic\0\0\0\0mif1heic"), "heic")
+        self.assertEqual(media.sniff(b"\0\0\0\x18ftypmif1\0\0\0\0mif1miaf"), "heif")
+        self.assertEqual(media.sniff(b"\0\0\0\x18ftypavif\0\0\0\0mif1avif"), "avif")
+        self.assertIsNone(media.sniff(b"plain text"))
+        path = Path(self.path).with_suffix(".bmp")
+        path.write_bytes(bmp.getvalue())
+        result = extract(path, "application/octet-stream", POLICY)  # wrong declared type: the bytes decide
+        self.assertIn("ABC123XYZ", result["pages"][0]["text"])
+        path.write_bytes(b"not an image at all" * 20)
+        with self.assertRaises(ProcessingError) as unknown:
+            extract(path, "image/jpeg", POLICY)
+        self.assertEqual((unknown.exception.code, unknown.exception.cause), ("UNSUPPORTED", "FORMAT_UNKNOWN"))
+        path.unlink()
 
     def test_searchable_pdf_aligns_text_keeps_digital_pages_and_never_touches_the_original(self):
         from PIL import ImageChops
@@ -544,10 +591,8 @@ class Corpus(unittest.TestCase):
         self.path.write_bytes(b"%PDF-1.4 not an image")
         with self.assertRaises(ProcessingError):
             extract(self.path, "image/png", POLICY)
-        Image.new('RGB',(10,10)).save(self.path,'BMP')
-        with self.assertRaises(ProcessingError) as error:
-            extract(self.path,'image/png',POLICY)
-        self.assertEqual(error.exception.code,'UNSUPPORTED')
+        Image.new('RGB',(10,10)).save(self.path,'BMP')  # declared PNG, real BMP: the bytes decide and BMP is supported
+        self.assertEqual(extract(self.path,'image/png',POLICY)['media']['format'],'bmp')
 
     def test_command_timeout(self):
         with self.assertRaises(ProcessingError) as error:

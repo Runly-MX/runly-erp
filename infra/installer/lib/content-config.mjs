@@ -6,9 +6,12 @@ import { parseOfficeEnv } from './office-config.mjs';
 const DEFAULTS = {
   RUNLY_CONTENT_MODE: 'off',
   RUNLY_CONTENT_WORKER_IMAGE: 'raulbellosom/runlyerp:content-worker-latest',
-  RUNLY_CONTENT_CPUS: '1', RUNLY_CONTENT_MEMORY: '1g', RUNLY_CONTENT_HEIC: 'off',
+  RUNLY_CONTENT_CPUS: '1', RUNLY_CONTENT_MEMORY: '1g', RUNLY_CONTENT_HEIC: 'on',
   RUNLY_CONTENT_OCR_BACKEND: 'onnx',
 };
+// Marks a RUNLY_CONTENT_HEIC value written under the certified decoder policy (decode-only libheif 1.23.7 + libde265 1.1.3).
+// Before it, the Installer accepted only "off": that value was imposed, never chosen, so it migrates once to "on".
+const HEIC_POLICY = 'RUNLY_CONTENT_HEIC_POLICY', HEIC_POLICY_VERSION = '2';
 
 // Update only our assignments; never replace the rest of the instance configuration.
 function merge(text, values) {
@@ -25,6 +28,8 @@ export async function configureContent({ envFile, composeEnvFile, environment = 
   const stored = parseOfficeEnv(text);
   const values = {};
   for (const [key, fallback] of Object.entries(DEFAULTS)) values[key] = environment[key] || stored[key] || fallback;
+  if (!environment.RUNLY_CONTENT_HEIC && stored[HEIC_POLICY] !== HEIC_POLICY_VERSION && stored.RUNLY_CONTENT_HEIC === 'off') values.RUNLY_CONTENT_HEIC = 'on';
+  values[HEIC_POLICY] = HEIC_POLICY_VERSION;
   if (!['off', 'local'].includes(values.RUNLY_CONTENT_MODE)) throw Error('RUNLY_CONTENT_MODE must be off or local');
   const enabled = values.RUNLY_CONTENT_MODE === 'local';
   const token = environment.RUNLY_CONTENT_WORKER_TOKEN || stored.RUNLY_CONTENT_WORKER_TOKEN;
@@ -34,7 +39,7 @@ export async function configureContent({ envFile, composeEnvFile, environment = 
   }
   if (!/^(\d+(\.\d+)?)$/.test(values.RUNLY_CONTENT_CPUS) || Number(values.RUNLY_CONTENT_CPUS) <= 0) throw Error('Invalid RUNLY_CONTENT_CPUS');
   if (!/^\d+[mg]$/i.test(values.RUNLY_CONTENT_MEMORY)) throw Error('Invalid RUNLY_CONTENT_MEMORY');
-  if (values.RUNLY_CONTENT_HEIC !== 'off') throw Error('HEIC remains disabled pending decoder security certification');
+  if (!['on', 'off'].includes(values.RUNLY_CONTENT_HEIC)) throw Error('RUNLY_CONTENT_HEIC must be on or off');
   if (!['onnx','tesseract'].includes(values.RUNLY_CONTENT_OCR_BACKEND)) throw Error('Invalid RUNLY_CONTENT_OCR_BACKEND');
   if (Object.values(values).some(value => /[\r\n$#\s]/.test(value))) throw Error('Invalid Content configuration');
   // P-1: original URLs in Runly, transformations disabled separately in managed Storage.

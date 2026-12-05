@@ -31,6 +31,15 @@ ADD --checksum=sha256:85101449af31c3a9749bc596b3b10efd90398c5c3d9e4a587beaa20aad
 COPY infra/docker/build-content-expat.sh /tmp/build-content-expat.sh
 RUN sh /tmp/build-content-expat.sh
 
+FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS heif-build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config && rm -rf /var/lib/apt/lists/*
+ADD --checksum=sha256:554228bd17788c99a7e63b37ab5634722190e6e2bf60c1dcb01cef328e133905 https://github.com/strukturag/libde265/releases/download/v1.1.3/libde265-1.1.3.tar.gz /tmp/libde265.tar.gz
+ADD --checksum=sha256:f7483e818503ea6224c8863e4a56ac02c7089021a98472c811c12aa19faf2475 https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz /tmp/libheif.tar.gz
+ADD --checksum=sha256:8a13d15106c9dbbd66a65966edee2ee0de3950c18dc3ea42912442cda803ea4c https://files.pythonhosted.org/packages/46/b8/bef426073bdb089d30e053bcc6b2800d2be756ff2cf93eea34fa68bc92f0/pillow_heif-1.9.0.tar.gz /tmp/pillow_heif.tar.gz
+COPY apps/content-worker/requirements-build.txt /tmp/requirements-build.txt
+COPY infra/docker/build-content-heif.sh /tmp/build-content-heif.sh
+RUN sh /tmp/build-content-heif.sh
+
 FROM python:3.11-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 COPY --from=expat-build /out/libexpat1.deb /tmp/libexpat1.deb
 RUN dpkg -i /tmp/libexpat1.deb && rm /tmp/libexpat1.deb
@@ -46,12 +55,16 @@ COPY --from=expat-build /out/expat-provenance.txt /usr/share/doc/libexpat1/runly
 COPY --from=native-build /src-tess/LICENSE /usr/share/licenses/content/tesseract-LICENSE
 COPY --from=native-build /src-poppler/COPYING /usr/share/licenses/content/poppler-COPYING
 COPY --from=python-deps /opt/python /opt/python
+COPY --from=heif-build /out/lib/ /usr/local/lib/
+COPY --from=heif-build /out/python/ /opt/python/
+COPY --from=heif-build /out/licenses/ /usr/share/licenses/content/
+COPY --from=heif-build /out/heif-provenance.txt /usr/share/doc/content-heif-provenance.txt
 COPY --from=python-deps /opt/content-models /opt/content-models
 ADD --checksum=sha256:b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx /opt/content-models/latin_PP-OCRv5_rec_mobile.onnx
 ENV PYTHONPATH=/opt/python:/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
     MALLOC_ARENA_MAX=1 MALLOC_TRIM_THRESHOLD_=65536 MALLOC_MMAP_THRESHOLD_=131072 \
-    TESSDATA_PREFIX=/opt/content-tessdata-fast RUNLY_CONTENT_OCR_BACKEND=onnx RUNLY_CONTENT_HEIC=off
+    TESSDATA_PREFIX=/opt/content-tessdata-fast RUNLY_CONTENT_OCR_BACKEND=onnx RUNLY_CONTENT_HEIC=on
 RUN ldconfig && python -m pip uninstall -y pip setuptools wheel && dpkg-query -W > /opt/content-packages.txt && tesseract --version >> /opt/content-packages.txt
 WORKDIR /app
 LABEL io.runly.installer.contract="studio-realtime-1"
@@ -62,9 +75,10 @@ ADD --checksum=sha256:8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560b
 ADD --checksum=sha256:e2c1ffdad8b30f26c45d4017a9183d3a7f9aa69e59918be4f88b126fac99ab2c https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e2aad9b983032bb1beff9133104a67cdbb87ca4d/spa.traineddata /opt/content-tessdata-best/spa.traineddata
 RUN chmod 0755 /opt/content-tessdata-* && chmod 0444 /opt/content-tessdata-*/*.traineddata \
     && sha256sum /opt/content-tessdata-*/*.traineddata > /opt/content-models.sha256
-COPY apps/content-worker/worker.py apps/content-worker/neural.py apps/content-worker/models.json /app/
+COPY apps/content-worker/worker.py apps/content-worker/neural.py apps/content-worker/media.py apps/content-worker/models.json /app/
 RUN chmod 0755 /opt/content-models && chmod 0444 /opt/content-models/*.onnx \
     && python -c "from neural import model_info; model_info()" \
+    && python -c "import media; c = media.capabilities(); assert c['heif'] and c['avif'], c; print(c)" \
     && sha256sum /opt/content-models/*.onnx >> /opt/content-models.sha256
 USER 10001:10001
 CMD ["python3", "/app/worker.py"]

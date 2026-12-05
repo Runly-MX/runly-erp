@@ -19,18 +19,16 @@ import warnings
 import zipfile
 from xml.etree import ElementTree as ET
 
-from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageSequence, ImageStat, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageSequence, ImageStat
+
+import media
+from media import ProcessingError
 
 ENGINE = "runly-neural-3"
 PIPELINE_VERSION = 'neural-photo-2'
 MAX_TEXT = 1_000_000
 OMP_ENV = {**os.environ, "OMP_THREAD_LIMIT": "1", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
 warnings.simplefilter("error", Image.DecompressionBombWarning)
-
-
-class ProcessingError(Exception):
-    def __init__(self, code):
-        self.code = code
 
 
 def command(argv, timeout=30, max_bytes=8_000_000):
@@ -654,63 +652,77 @@ def recognize_tesseract(image, directory, policy, details=None):
     return best
 
 
-HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1"}
+def extract_image(path, media_format, mime, policy, directory, emit, completed, progress, preview):
+    """Original (any supported format) -> detection -> bounded decode -> upright 8-bit RGB -> RapidOCR. Returns (partial, media)."""
+    info = {'version': media.MEDIA_VERSION, 'format': media_format, 'declaredMime': mime[:100]}
+    languages = "+".join(policy["languages"])
+
+    def ocr(unit, image, total, heif=False, prescale=1.0):
+        image, scale = media.fit(image, policy)
+        scale *= prescale
+        if unit == 1:
+            info.update(normalizedWidth=image.width, normalizedHeight=image.height, scale=round(scale, 4))
+        details = {}
+        text, words, confidence = recognize(image, directory, policy, details)
+        canvas = {'width': details['width'], 'height': details['height'], 'coordinateSpace': 'exif-oriented-image'}
+        analysis = {**analysis_of(details), **({'heif': True} if heif else {})}
+        emit(page_result(unit, f"Imagen {unit}", text, "ocr", words, confidence, languages, policy["quality"], canvas,
+                         details['secondPasses'], analysis, codes=details.get('codes')), total)
+
+    def send_preview(image):
+        if preview and media_format in media.NEEDS_PREVIEW:
+            data, size = media.preview_webp(image)
+            if data:
+                info['preview'] = {'width': size[0], 'height': size[1], 'bytes': len(data)}
+                preview(data)
+
+    if media_format in ('heic', 'heif'):
+        image, extra, decoded, prescale = media.decode_heif(path, policy, media_format)
+        info.update(decoded, frames=extra + 1)
+        send_preview(image)
+        if 1 not in completed:
+            ocr(1, image, 1, heif=True, prescale=prescale)
+        return extra > 0, info  # bursts/collections: only the primary image is read
+    image, size = media.open_raster(path, media_format, policy)
+    with image:
+        total, partial = media.frame_limit(media_format, image, policy)
+        info.update(width=size[0], height=size[1], frames=getattr(image, 'n_frames', 1), decoder='pillow-' + Image.__version__)
+        prescale = image.width / size[0]  # < 1 when libjpeg already decoded at a reduced scale
+        for i, frame in enumerate(ImageSequence.Iterator(image)):
+            if i >= total:
+                break
+            upright = media.flatten(ImageOps.exif_transpose(frame))
+            if i == 0:
+                send_preview(upright)
+            if i + 1 not in completed:
+                ocr(i + 1, upright, total, prescale=prescale)
+            progress(min(99, int(100 * (i + 1) / total)))
+    return partial, info
 
 
-def heif_kind(data):
-    """Detect ISO-BMFF stills by the real `ftyp` brands, never by the declared MIME or extension.
-    Returns "heif" (HEVC family), "avif" (not decodable here) or None."""
-    if len(data) < 16 or data[4:8] != b"ftyp":
-        return None
-    size = int.from_bytes(data[:4], "big")
-    end = min(len(data), size if 16 <= size <= 512 else 64)
-    brands = {data[8:12], *(data[i:i + 4] for i in range(16, end - 3, 4))}
-    if brands & {b"avif", b"avis"}:
-        return "avif"
-    return "heif" if brands & HEIF_BRANDS else None
-
-
-def decode_heif(path, policy):
-    """Primary image only, upright (libheif applies irot/imir), 8-bit RGB. Auxiliary/depth/thumbnail images are never decoded.
-    Returns (image, extra_images). HEIC is an explicit capability (RUNLY_CONTENT_HEIC=on): until the bundled native decoders are
-    certified it stays off, and with it off the libraries are never even loaded."""
-    if os.environ.get("RUNLY_CONTENT_HEIC", "off").lower() != "on":
-        raise ProcessingError("UNSUPPORTED")
-    try:
-        import pillow_heif
-    except ImportError:
-        raise ProcessingError("UNSUPPORTED") from None
-    pillow_heif.options.DECODE_THREADS = 1
-    pillow_heif.options.THUMBNAILS = pillow_heif.options.DEPTH_IMAGES = pillow_heif.options.AUX_IMAGES = False
-    try:
-        heif = pillow_heif.open_heif(str(path), convert_hdr_to_8bit=True)
-        width, height = heif.size
-        if width * height > policy["maxPixels"]:  # checked on the header, before any pixel is decoded
-            raise ProcessingError("LIMIT")
-        return heif.to_pillow().convert("RGB"), max(0, len(heif) - 1)
-    except ProcessingError:
-        raise
-    except (ValueError, SyntaxError, OSError, RuntimeError, MemoryError):
-        raise ProcessingError("PARSER") from None
-
-
-def extract(path, mime, policy, progress=lambda value: None, checkpoint=None, resume_units=()):
+def extract(path, mime, policy, progress=lambda value: None, checkpoint=None, resume_units=(), preview=None):
     """Public entry: every parser failure leaves as a ProcessingError with a stable code, never as a raw library exception."""
     try:
-        return _extract(path, mime, policy, progress, checkpoint, resume_units)
+        return _extract(path, mime, policy, progress, checkpoint, resume_units, preview)
     except ProcessingError:
         raise
+    except MemoryError:
+        raise ProcessingError("RESOURCES", "MEMORY") from None
     except (Image.DecompressionBombWarning, Image.DecompressionBombError):
-        raise ProcessingError("LIMIT") from None
+        raise ProcessingError("LIMIT", "DIMENSIONS") from None
     except (OSError, ValueError, SyntaxError, EOFError, KeyError, IndexError, ET.ParseError, zipfile.BadZipFile, UnicodeError, ZeroDivisionError):
-        raise ProcessingError("PARSER") from None
+        raise ProcessingError("PARSER", "CORRUPT") from None
 
 
-def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, resume_units=()):
+def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, resume_units=(), preview=None):
     data = Path(path).read_bytes()
     if len(data) > policy["maxFileBytes"]:
         raise ProcessingError("LIMIT")
-    Image.MAX_IMAGE_PIXELS = policy["maxPixels"]
+    media_format = media.sniff(data)
+    # Decoding is bounded by media.check_dimensions; Pillow's own bomb guard sits at the same ceiling.
+    Image.MAX_IMAGE_PIXELS = min(media.DECODE_CEILING, policy["maxPixels"] * 4)
+    declared_image = mime.startswith("image/") and mime != "image/svg+xml"
+    media_info = None
     pages, partial = [], False
     completed = set(resume_units)
     characters = 0
@@ -730,15 +742,15 @@ def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, r
     with tempfile.TemporaryDirectory(prefix="content-") as directory:
         if data.startswith(b"%PDF-"):
             if mime != "application/pdf":
-                raise ProcessingError("UNSUPPORTED")
+                raise ProcessingError("UNSUPPORTED", "MIME_MISMATCH", "pdf")
             try:
                 info = command(["pdfinfo", str(path)], 10)
             except ProcessingError as error:
                 if error.code == "PARSER" and b"/Encrypt" in data:
-                    raise ProcessingError("UNSUPPORTED") from None  # protected documents are never opened or bypassed
+                    raise ProcessingError("UNSUPPORTED", "ENCRYPTED", "pdf") from None  # protected documents are never opened or bypassed
                 raise
             if re.search(r"^Encrypted:\s+yes", info, re.M) and not policy.get("readEncrypted", False):
-                raise ProcessingError("UNSUPPORTED")
+                raise ProcessingError("UNSUPPORTED", "ENCRYPTED", "pdf")
             count = int(re.search(r"Pages:\s+(\d+)", info)[1])
             partial = count > policy["maxPages"]
             for unit in range(1, min(count, policy["maxPages"]) + 1):
@@ -772,38 +784,13 @@ def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, r
             units, partial = office_pages(path, mime, policy["maxPages"])
             for i, (reference,text) in enumerate(units):
                 emit(page_result(i+1,reference,text),len(units))
-        elif heif_kind(data[:512]):
-            # HEIC/HEIF is recognized by content: a wrong MIME (iPhone uploads often arrive as octet-stream) must not hide it.
-            if heif_kind(data[:512]) != "heif" or not policy["allowOcr"] or not policy.get('imageOcr', True):
-                raise ProcessingError("UNSUPPORTED")
-            image, extra = decode_heif(path, policy)
-            partial = extra > 0  # burst/collection files: only the primary image is read
-            details = {}
-            text, words, confidence = recognize(image, directory, policy, details)
-            canvas = {'width':details['width'],'height':details['height'],'coordinateSpace':'exif-oriented-image','source':'heif-primary'}
-            emit(page_result(1, "Imagen 1", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details),codes=details.get('codes')),1)
-        elif mime.startswith("image/") and mime != "image/svg+xml":
+        elif media_format in media.RASTER and (declared_image or mime in ("", "application/octet-stream")):
+            # The real bytes decide the decoder: iPhone photos often arrive as octet-stream or with a JPEG name.
             if not policy["allowOcr"] or not policy.get('imageOcr', True):
-                raise ProcessingError("UNSUPPORTED")
-            try:
-                opened=Image.open(path,formats=['JPEG','PNG','WEBP','TIFF'])
-            except UnidentifiedImageError:
-                raise ProcessingError('UNSUPPORTED') from None
-            with opened as image:
-                if image.format not in ("JPEG", "PNG", "WEBP", "TIFF"):
-                    raise ProcessingError("UNSUPPORTED")
-                partial = getattr(image, "n_frames", 1) > policy["maxPages"]
-                for i, frame in enumerate(ImageSequence.Iterator(image)):
-                    if i >= policy["maxPages"]:
-                        break
-                    if i+1 in completed:
-                        continue
-                    details = {}
-                    text, words, confidence = recognize(frame, directory, policy, details)
-                    canvas = {'width':details['width'],'height':details['height'],'coordinateSpace':'exif-oriented-image'}
-                    total = min(getattr(image, 'n_frames', 1), policy["maxPages"])
-                    emit(page_result(i+1, f"Imagen {i+1}", text, "ocr", words, confidence, "+".join(policy["languages"]), policy["quality"],canvas,details['secondPasses'],analysis_of(details),codes=details.get('codes')),total)
-                    progress(min(99, int(100 * (i+1) / total)))
+                raise ProcessingError("UNSUPPORTED", "POLICY", media_format)
+            partial, media_info = extract_image(path, media_format, mime, policy, directory, emit, completed, progress, preview)
+        elif declared_image:
+            raise media.unknown_cause(data, mime)
         elif mime.startswith("text/") or mime in ("application/json", "application/xml", "image/svg+xml"):
             if not policy.get('digitalExtraction', True):
                 raise ProcessingError('UNSUPPORTED')
@@ -814,10 +801,13 @@ def _extract(path, mime, policy, progress=lambda value: None, checkpoint=None, r
                 text = xml_text(data)
             emit(page_result(1, "Documento", text),1)
         else:
-            raise ProcessingError("UNSUPPORTED")
+            raise ProcessingError("UNSUPPORTED", "FORMAT_UNKNOWN", media_format)
     if sum(len(p["text"]) for p in pages) > MAX_TEXT:
         raise ProcessingError("LIMIT")
-    return {"pages": pages, "partial": partial, 'metrics': {'secondPasses': second_passes, 'cpuMs':0, 'peakRssBytes':0}}
+    result = {"pages": pages, "partial": partial, 'metrics': {'secondPasses': second_passes, 'cpuMs':0, 'peakRssBytes':0}}
+    if media_info:
+        result['media'] = media_info
+    return result
 
 
 # Helvetica (standard-14) advance widths for ASCII 32..126, per 1000 em. Used only to scale the invisible text to the word box.
@@ -988,7 +978,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise ProcessingError("DOWNLOAD")
 
 
-def api(path, body=None, lease=None, binary_limit=None, raw=None):
+def api(path, body=None, lease=None, binary_limit=None, raw=None, content_type="application/pdf"):
     base = os.environ["RUNLY_CONTENT_API_URL"].rstrip("/")
     token = os.environ["RUNLY_CONTENT_WORKER_TOKEN"]
     target = urllib.parse.urlsplit(base)
@@ -999,7 +989,7 @@ def api(path, body=None, lease=None, binary_limit=None, raw=None):
     if lease:
         headers["X-Content-Lease"] = lease
     if raw is not None:
-        headers["Content-Type"] = "application/pdf"
+        headers["Content-Type"] = content_type
     request = urllib.request.Request(base + "/content/worker/" + path, method="PUT" if raw is not None else None,
                                      data=raw if raw is not None else json.dumps(body).encode() if body is not None else None, headers=headers)
     with urllib.request.build_opener(NoRedirect).open(request, timeout=120 if raw is not None else 25) as response:
@@ -1060,9 +1050,13 @@ def supervise(job, worker_id, capabilities):
                     stop_process(process)
                     break
             if process.exitcode:
-                code = 'TIMEOUT' if time.monotonic()-start>=job['policy']['timeoutSeconds'] else 'PARSER'
+                timed_out = time.monotonic()-start>=job['policy']['timeoutSeconds']
+                code = 'TIMEOUT' if timed_out else 'PARSER'
+                # Killed by the deadline or the kernel (memory): the decoder never reported, so the cause is inferred here.
+                cause = 'TIMEOUT' if timed_out else 'MEMORY' if process.exitcode == -signal.SIGKILL else 'CORRUPT'
+                detail = {'cause': cause, 'mediaVersion': media.MEDIA_VERSION}
                 try:
-                    api(f"{job.get('route','jobs')}/{job['id']}/result",{'errorCode':code} if job.get('kind') else {'pages':[],'errorCode':code},job['lease'])
+                    api(f"{job.get('route','jobs')}/{job['id']}/result",{'errorCode':code} if job.get('kind') else {'pages':[],'errorCode':code,'errorDetail':detail},job['lease'])
                 except Exception:
                     pass
         finally:
@@ -1118,7 +1112,16 @@ def run_job(job, workdir=None):
     signal.signal(signal.SIGALRM, deadline)
     signal.setitimer(signal.ITIMER_REAL, job['policy']['timeoutSeconds'])
     derivative = bool(job.get('kind'))
-    fail = (lambda code: {"errorCode": code}) if derivative else (lambda code: {"pages": [], "errorCode": code})
+    def fail(code, error=None):
+        if derivative:
+            return {"errorCode": code}
+        detail = error.detail() if error else None
+        return {"pages": [], "errorCode": code, **({"errorDetail": detail} if detail else {})}
+    def preview(data):
+        try:  # a display copy is a convenience: its failure never fails the recognition
+            api(f"jobs/{job['id']}/preview", lease=job["lease"], raw=data, content_type="image/webp")
+        except Exception:
+            pass
     route = job.get('route', 'jobs')
     payload = fail("PARSER")
     try:
@@ -1135,15 +1138,17 @@ def run_job(job, workdir=None):
             payload = searchable_pdf_job(job, path, directory) if derivative else extract(path, job["mimeType"], policy,
                               lambda value: api(f"jobs/{job['id']}/heartbeat", {"progress": value}, job["lease"]),
                               checkpoint=lambda page,total: api(f"jobs/{job['id']}/checkpoint", {'page':page,'totalUnits':total},job['lease']),
-                              resume_units=job.get('resumeUnits',()))
+                              resume_units=job.get('resumeUnits',()), preview=preview if job.get('preview') else None)
     except MemoryError:
-        payload = fail('RESOURCES')
+        payload = fail('RESOURCES', ProcessingError('RESOURCES', 'MEMORY'))
     except ProcessingError as error:
-        payload = fail(error.code)
+        payload = fail(error.code, error)
     except urllib.error.HTTPError:
         payload = fail("DOWNLOAD")
-    except Exception:
-        pass
+    except Exception as error:
+        # ONNX Runtime reports a failed allocation as its own RuntimeException, not MemoryError.
+        if 'alloc' in str(error).lower():
+            payload = fail('RESOURCES', ProcessingError('RESOURCES', 'MEMORY'))
     try:
         if derivative:
             api(f"{route}/{job['id']}/result", payload, job["lease"])
@@ -1166,6 +1171,7 @@ def main():
     else:
         languages = sorted(k for k in models if ':' not in k)
     worker_id = os.environ.get("RUNLY_CONTENT_WORKER_ID", "local-1")
+    media_caps = media.capabilities()
     resource_paused = False
     cpu_paused = False
     cpu_debt = 0
@@ -1186,7 +1192,7 @@ def main():
             paused=resource_paused or cpu_paused
             capabilities = {"engine": ENGINE, "pipelineVersion": PIPELINE_VERSION if os.environ.get('RUNLY_CONTENT_OCR_BACKEND', 'onnx') == 'onnx' else 'tesseract-photo-legacy-2', "languages": languages, "models": models, "cpuLimit": cpu,
                             "memoryLimit": limit, "memoryUsed": used, "governor": "paused" if paused else "ready",'protocol':3,
-                            'cpuUsedPercent':cpu_percent,'tempFreeBytes':free_tmp,'heif':os.environ.get("RUNLY_CONTENT_HEIC","off").lower()=="on"}
+                            'cpuUsedPercent':cpu_percent,'tempFreeBytes':free_tmp,'heif':media_caps['heif'],'media':media_caps}
             api("heartbeat", {"id": worker_id, "capabilities": capabilities})
             if paused:
                 time.sleep(10 if resource_paused else max(0.25,min(10,cpu_debt)))

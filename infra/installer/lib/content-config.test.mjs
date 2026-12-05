@@ -29,7 +29,8 @@ for (const mode of ['local', 'external']) {
     assert.equal(first.RUNLY_CONTENT_WORKER_TOKEN.length, 64);
     assert.equal(first.RUNLY_CONTENT_CPUS, '1');
     assert.equal(first.RUNLY_CONTENT_MEMORY, '1g');
-    assert.equal(first.RUNLY_CONTENT_HEIC, 'off');
+    assert.equal(first.RUNLY_CONTENT_HEIC, 'on');
+    assert.equal(first.RUNLY_CONTENT_HEIC_POLICY, '2');
     assert.equal(first.RUNLY_CONTENT_OCR_BACKEND, 'onnx');
     assert.equal(first.SUPABASE_IMAGE_TRANSFORMS, 'off');
     assert.equal(first.CUSTOM, 'preserved');
@@ -70,7 +71,7 @@ test('default is off; invalid tokens/config never reach a file', async t => {
   assert.equal(parseOfficeEnv(await fs.readFile(files.envFile, 'utf8')).RUNLY_CONTENT_WORKER_TOKEN, undefined);
   const before = await fs.readFile(files.envFile, 'utf8');
   for (const environment of [{ RUNLY_CONTENT_MODE: 'invalid' }, { RUNLY_CONTENT_MODE: 'local', RUNLY_CONTENT_WORKER_TOKEN: 'short' },
-    { RUNLY_CONTENT_HEIC: 'on' }, { RUNLY_CONTENT_OCR_BACKEND: 'remote' },
+    { RUNLY_CONTENT_HEIC: 'yes' }, { RUNLY_CONTENT_OCR_BACKEND: 'remote' },
     { RUNLY_CONTENT_WORKER_IMAGE: 'injected\nSETTING=value' }]) {
     await assert.rejects(configureContent({ ...files, environment }));
     assert.equal(await fs.readFile(files.envFile, 'utf8'), before);
@@ -100,7 +101,7 @@ for (const mode of ['local', 'external']) test(`${mode}: real Compose expansion 
   assert.equal(worker.environment.RUNLY_CONTENT_WORKER_TOKEN, config.services[`runly-api-${mode}`].environment.RUNLY_CONTENT_WORKER_TOKEN);
   assert.equal(worker.cpus, 1);
   assert.equal(worker.environment.RUNLY_CONTENT_OCR_BACKEND, 'onnx');
-  assert.equal(worker.environment.RUNLY_CONTENT_HEIC, 'off');
+  assert.equal(worker.environment.RUNLY_CONTENT_HEIC, 'on');
   assert.equal(Number(worker.mem_limit), 1073741824);
   assert.equal(worker.read_only, true);
   assert.deepEqual(worker.cap_drop, ['ALL']);
@@ -110,4 +111,19 @@ for (const mode of ['local', 'external']) test(`${mode}: real Compose expansion 
     assert.ok(!config.services['supabase-imgproxy']);
     assert.ok(!config.services['supabase-storage'].depends_on['supabase-imgproxy']);
   }
+});
+
+test('HEIC: an "off" imposed by the old lock migrates once; a later explicit off is kept across updates', async t => {
+  const files = await fixture(t, 'local');
+  await fs.appendFile(files.envFile, 'RUNLY_CONTENT_MODE=local\nRUNLY_CONTENT_HEIC=off\n');
+  await configureContent({ ...files, environment: {} });
+  let stored = parseOfficeEnv(await fs.readFile(files.envFile, 'utf8'));
+  assert.equal(stored.RUNLY_CONTENT_HEIC, 'on');
+  assert.equal(stored.RUNLY_CONTENT_HEIC_POLICY, '2');
+  // The administrator turns it off afterwards (file edit or one-shot variable): every later update keeps it.
+  await configureContent({ ...files, environment: { RUNLY_CONTENT_HEIC: 'off' } });
+  await configureContent({ ...files, environment: {} });
+  stored = parseOfficeEnv(await fs.readFile(files.envFile, 'utf8'));
+  assert.equal(stored.RUNLY_CONTENT_HEIC, 'off');
+  assert.equal(parseOfficeEnv(await fs.readFile(files.composeEnvFile, 'utf8')).RUNLY_CONTENT_HEIC, 'off');
 });
