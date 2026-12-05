@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { createSyncService, SyncServiceError } from '../services/sync-service.js'
-import { createSyncPushService } from '../services/sync-push-service.js'
+import { createSyncPushService, MUTATION_EXPIRY_HOURS } from '../services/sync-push-service.js'
 import { createCatalogSyncWriteService } from './catalog/catalog-sync-write-service.js'
 import { id as catalogId } from './catalog/commerce-contracts.js'
 
@@ -135,7 +135,8 @@ export function createSyncRouter({ prisma, getUserContext, resolveTenantContext,
       }
       const applied = await pushService.push({ authUserId, companyId, mutations: accepted })
       applied.results.forEach((result, index) => { results[positions[index]] = result })
-      return c.json({ results })
+      // Clients resend an unacknowledged key automatically only inside this window.
+      return c.json({ results, dedupeWindowHours: MUTATION_EXPIRY_HOURS })
     } catch (err) {
       return handleError(c, err, 'POST /sync/push')
     }

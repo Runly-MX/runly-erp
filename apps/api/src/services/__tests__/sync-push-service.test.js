@@ -9,7 +9,9 @@ const RECORD_ID = '01900000-0000-7000-8000-000000000010'
 const now = new Date()
 
 function makePrisma(overrides = {}) {
-  return {
+  const prisma = {
+    $queryRaw: async () => [{ locked: '' }],
+    $transaction: async (fn) => fn(prisma),
     userProfile: {
       findUnique: async () => ({ id: USER_ID }),
       ...(overrides.userProfile ?? {}),
@@ -79,6 +81,7 @@ function makePrisma(overrides = {}) {
       ...(overrides.catalogCategory ?? {}),
     },
   }
+  return prisma
 }
 
 describe('sync-push-service', () => {

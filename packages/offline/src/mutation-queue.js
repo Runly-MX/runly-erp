@@ -1,3 +1,14 @@
+// Persistent states: PENDING (waiting, safe to send), SYNCING (claimed by one engine with a lease),
+// DONE (acknowledged by the server), FAILED (needs a person: permanent error or retries exhausted),
+// CONFLICT (server rejected on version), RECONCILE (was in flight and the server may already have
+// applied it, but its idempotency key is older than the server keeps: resending could duplicate).
+// Nothing leaves the queue unless the server acknowledged it or a person discards it.
+export const LEASE_MS = 90_000
+// Used when the server never told us how long it remembers keys (older API: 72 h).
+export const DEFAULT_DEDUPE_WINDOW_MS = 60 * 60 * 60 * 1000
+const DONE_RETENTION_MS = 24 * 60 * 60 * 1000
+export const ATTENTION_STATUSES = ['FAILED', 'CONFLICT', 'RECONCILE']
+
 export class MutationQueue {
   #db
 
@@ -32,8 +43,63 @@ export class MutationQueue {
     await this.#db.mutation_queue.update(id, { status: 'SYNCING' })
   }
 
+  // Atomically moves up to `limit` PENDING items to SYNCING under this owner's lease. IndexedDB
+  // transactions are serialized across tabs, so two engines never claim the same item.
+  async claim({ owner, limit = 50, now = Date.now(), leaseMs = LEASE_MS } = {}) {
+    const table = this.#db.mutation_queue
+    return this.#db.transaction('rw', table, async () => {
+      const items = (await table.where('status').equals('PENDING').sortBy('queuedAt')).slice(0, limit)
+      const sentAt = new Date(now).toISOString()
+      for (const item of items) {
+        Object.assign(item, { status: 'SYNCING', leaseOwner: owner, leaseUntil: now + leaseMs, firstSentAt: item.firstSentAt ?? sentAt, lastSentAt: sentAt })
+        await table.put(item)
+      }
+      return items
+    })
+  }
+
+  // The request never got an answer we can trust (network drop, abort, 401): back to PENDING with the
+  // same idempotency key, without spending a retry. The server deduplicates the resend.
+  async release(ids, lastError = null) {
+    const table = this.#db.mutation_queue
+    await this.#db.transaction('rw', table, async () => {
+      for (const id of ids) {
+        const item = await table.get(id)
+        if (item?.status === 'SYNCING') await table.put({ ...item, status: 'PENDING', leaseOwner: null, leaseUntil: null, lastError })
+      }
+    })
+  }
+
+  // Run at engine start and before every push. A SYNCING item whose lease expired belongs to a
+  // crashed tab, a closed app or an aborted request. It is resent with the same key only while the
+  // server still remembers that key; otherwise a person decides (RECONCILE). Live leases of other
+  // tabs are never touched. Also prunes acknowledged items after a day.
+  async recover({ now = Date.now(), dedupeWindowMs = DEFAULT_DEDUPE_WINDOW_MS } = {}) {
+    const table = this.#db.mutation_queue
+    return this.#db.transaction('rw', table, async () => {
+      let resent = 0, reconcile = 0
+      for (const item of await table.where('status').equals('SYNCING').toArray()) {
+        if ((item.leaseUntil ?? 0) > now) continue
+        const sentAt = Date.parse(item.firstSentAt ?? item.queuedAt)
+        const safe = Number.isFinite(sentAt) && now - sentAt < dedupeWindowMs
+        await table.put({ ...item, status: safe ? 'PENDING' : 'RECONCILE', leaseOwner: null, leaseUntil: null,
+          lastError: safe ? item.lastError ?? null : 'Sin confirmación del servidor; revisa si el cambio ya se aplicó antes de reenviarlo.' })
+        if (safe) resent++; else reconcile++
+      }
+      const pruned = await table.where('status').equals('DONE').filter((i) => !i.doneAt || now - Date.parse(i.doneAt) > DONE_RETENTION_MS).delete()
+      return { resent, reconcile, pruned }
+    })
+  }
+
   async markDone(id) {
-    await this.#db.mutation_queue.update(id, { status: 'DONE' })
+    await this.#db.mutation_queue.update(id, { status: 'DONE', doneAt: new Date().toISOString(), leaseOwner: null, leaseUntil: null, payload: null })
+  }
+
+  // Permanent rejection (permission, not found, invalid): retrying cannot help, a person must see it.
+  async markPermanent(id, lastError) {
+    const item = await this.#db.mutation_queue.get(id)
+    if (!item) return
+    await this.#db.mutation_queue.update(id, { status: 'FAILED', attempts: (item.attempts ?? 0) + 1, lastError: lastError ?? null, leaseOwner: null, leaseUntil: null })
   }
 
   async markFailed(id, lastError) {
@@ -41,11 +107,20 @@ export class MutationQueue {
     if (!item) return
     const attempts = (item.attempts ?? 0) + 1
     const status = attempts >= 3 ? 'FAILED' : 'PENDING'
-    await this.#db.mutation_queue.update(id, { status, attempts, lastError: lastError ?? null })
+    await this.#db.mutation_queue.update(id, { status, attempts, lastError: lastError ?? null, leaseOwner: null, leaseUntil: null })
   }
 
   async markConflict(id, lastError) {
-    await this.#db.mutation_queue.update(id, { status: 'CONFLICT', lastError: lastError ?? null })
+    await this.#db.mutation_queue.update(id, { status: 'CONFLICT', lastError: lastError ?? null, leaseOwner: null, leaseUntil: null })
+  }
+
+  // pending: waiting or in flight (the engine handles them). attention: a person must act.
+  async getCounts() {
+    if (typeof this.#db.isOpen === 'function' && !this.#db.isOpen()) return { pending: 0, attention: 0 }
+    const count = (status) => this.#db.mutation_queue.where('status').equals(status).count()
+    const [pending, syncing, ...attention] = await Promise.allSettled([count('PENDING'), count('SYNCING'), ...ATTENTION_STATUSES.map(count)])
+    const value = (r) => (r.status === 'fulfilled' ? r.value : 0)
+    return { pending: value(pending) + value(syncing), attention: attention.reduce((sum, r) => sum + value(r), 0) }
   }
 
   async getPendingCount() {
@@ -58,6 +133,7 @@ export class MutationQueue {
       this.#db.mutation_queue.where('status').equals('SYNCING').count(),
       this.#db.mutation_queue.where('status').equals('CONFLICT').count(),
       this.#db.mutation_queue.where('status').equals('FAILED').count(),
+      this.#db.mutation_queue.where('status').equals('RECONCILE').count(),
     ])
     return results.reduce(
       (sum, r) => sum + (r.status === 'fulfilled' ? r.value : 0),
@@ -76,7 +152,8 @@ export class MutationQueue {
     await this.#db.mutation_queue.delete(id)
   }
 
+  // A person asked to resend (FAILED, CONFLICT, RECONCILE). The idempotency key is kept.
   async resetToRetry(id) {
-    await this.#db.mutation_queue.update(id, { status: 'PENDING', attempts: 0, lastError: null })
+    await this.#db.mutation_queue.update(id, { status: 'PENDING', attempts: 0, lastError: null, leaseOwner: null, leaseUntil: null })
   }
 }

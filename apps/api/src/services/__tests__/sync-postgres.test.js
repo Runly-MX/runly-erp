@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { createSyncService } from '../sync-service.js'
+import { createSyncPushService } from '../sync-push-service.js'
 import { createSyncRouter } from '../../routes/sync.js'
 
 // fake-indexeddb is a dependency of packages/offline, not of the API: resolve it from there.
@@ -204,4 +205,58 @@ test('calendar tombstones: a disabled calendar is sent as deleted after the firs
   await db.$executeRaw`UPDATE calendar_calendar SET enabled = false, updated_at = ${new Date(T + 1000)} WHERE id = ${calendarId}::uuid`
   await engine.pull({ modules: ['runly.calendar'] })
   assert.equal(await count(local, 'calendar'), 0)
+})
+
+// F01-A: a resend of the same idempotency key (two tabs, lost response, restart) is applied once,
+// and a failure after the change rolls back both the change and its key.
+const departments = (companyId, name) => db.$queryRaw`SELECT id::text FROM hr_department WHERE company_id=${companyId}::uuid AND name=${name}`
+const createDept = (key, name) => ({ idempotencyKey: key, moduleKey: 'runly.hr', entityType: 'department', operation: 'CREATE', recordId: null, payload: { name } })
+
+test('concurrent pushes of the same key create one row and both answer OK', async () => {
+  const t = await tenant()
+  const peer = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
+  try {
+    const key = await uuid()
+    const [a, b] = await Promise.all([
+      createSyncPushService({ prisma: db }).push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [createDept(key, 'Twice')] }),
+      createSyncPushService({ prisma: peer }).push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [createDept(key, 'Twice')] }),
+    ])
+    assert.equal(a.results[0].status, 'OK')
+    assert.equal(b.results[0].status, 'OK')
+    assert.equal(a.results[0].record.id, b.results[0].record.id)
+    assert.equal((await departments(t.companyId, 'Twice')).length, 1)
+  } finally { await peer.$disconnect() }
+})
+
+test('a failure after applying rolls the change back with its key, so the same key applies once later', async () => {
+  const t = await tenant()
+  const key = await uuid()
+  const failing = { 'runly.hr': { strategy: 'last-write-wins', handlers: { department: {
+    findById: async () => null,
+    create: async ({ prisma, companyId, payload }) => { await prisma.hrDepartment.create({ data: { ...payload, companyId } }); throw new Error('crash after write') },
+  } } } }
+  const first = await createSyncPushService({ prisma: db, registry: failing }).push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [createDept(key, 'Rolled')] })
+  assert.equal(first.results[0].status, 'ERROR')
+  assert.equal((await departments(t.companyId, 'Rolled')).length, 0)
+  assert.equal(await db.syncMutationLog.count({ where: { idempotencyKey: key } }), 0)
+  const again = await createSyncPushService({ prisma: db }).push({ authUserId: t.authUserId, companyId: t.companyId, mutations: [createDept(key, 'Rolled')] })
+  assert.equal(again.results[0].status, 'OK')
+  assert.equal((await departments(t.companyId, 'Rolled')).length, 1)
+})
+
+test('client end to end: a lost response and an engine restart resend the same key once', async () => {
+  const t = await tenant()
+  const push = createSyncPushService({ prisma: db })
+  const server = async (o) => JSON.parse(JSON.stringify(await push.push({ authUserId: t.authUserId, companyId: t.companyId, mutations: JSON.parse(o.body).mutations })))
+  const local = new RunlyOfflineDatabase(`sync-pg-lost-${++dbCounter}`)
+  await local.open()
+  const { MutationQueue } = await import('../../../../../packages/offline/src/mutation-queue.js')
+  await new MutationQueue({ db: local }).enqueue({ id: 'm-lost', idempotencyKey: await uuid(), moduleKey: 'runly.hr', entityType: 'department', operation: 'CREATE', payload: { name: 'Lost answer' }, companyId: t.companyId, userId: 'u' })
+  const engine = (fetchImpl) => new SyncEngine({ companyId: t.companyId, db: local, apiBaseUrl: 'http://api.test', getToken: async () => 'tok', fetchImpl })
+  await assert.rejects(() => engine(async (_u, o) => { await server(o); throw new TypeError('connection reset') }).push())
+  assert.equal((await local.mutation_queue.get('m-lost')).status, 'PENDING')
+  const result = await engine(async (_u, o) => ({ ok: true, json: async () => server(o) })).push()
+  assert.deepEqual(result, { pushed: 1, failed: 0 })
+  assert.equal((await departments(t.companyId, 'Lost answer')).length, 1)
+  local.close()
 })

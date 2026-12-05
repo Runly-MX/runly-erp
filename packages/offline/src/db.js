@@ -16,6 +16,11 @@ export class RunlyOfflineDatabase extends Dexie {
     this.version(2).stores({
       conflicts: 'id, status, moduleKey, entityType, recordId, detectedAt, mutationId',
     })
+
+    // v3 (F01-A): the session vault kept access/refresh tokens in clear text and nothing ever read
+    // them. Dropping the table deletes those tokens in every database as it is opened; the queue,
+    // conflicts and read data are untouched. Supabase keeps the live session on its own.
+    this.version(3).stores({ session_vault: null })
   }
 }
 

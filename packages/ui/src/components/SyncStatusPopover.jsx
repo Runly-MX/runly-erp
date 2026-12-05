@@ -1,7 +1,18 @@
 import { useState } from 'react'
-import { RefreshCw, CheckCircle, WifiOff } from 'lucide-react'
+import { RefreshCw, CheckCircle, WifiOff, AlertTriangle, Clock } from 'lucide-react'
 import { Popover, PopoverTrigger, PopoverContent } from './Popover.jsx'
 import { Button } from './Button.jsx'
+import { PendingMutationsPanel } from './PendingMutationsPanel.jsx'
+import { syncStatusView } from '../lib/sync-status.js'
+
+const VIEW_STYLE = {
+  offline: { Icon: WifiOff, iconClass: 'text-amber-500 dark:text-amber-400' },
+  attention: { Icon: AlertTriangle, iconClass: 'text-[hsl(var(--destructive))]' },
+  syncing: { Icon: RefreshCw, iconClass: 'text-[var(--brand-primary)]' },
+  retrying: { Icon: Clock, iconClass: 'text-amber-500 dark:text-amber-400' },
+  pending: { Icon: Clock, iconClass: 'text-amber-500 dark:text-amber-400' },
+  synced: { Icon: CheckCircle, iconClass: 'text-green-500 dark:text-green-400' },
+}
 
 function formatRelativeTime(isoString) {
   if (!isoString) return null
@@ -22,10 +33,14 @@ export function SyncStatusPopover({
   isSyncing = false,
   lastSyncAt = null,
   pendingCount = 0,
+  attentionCount = 0,
+  attentionItems = [],
+  pullIncomplete = false,
   syncError = null,
   networkBusy = false,
   onSyncNow,
   onReconnect,
+  onRetryItem,
 }) {
   const [reconnecting, setReconnecting] = useState(false)
   const [reconnectFailed, setReconnectFailed] = useState(false)
@@ -44,28 +59,16 @@ export function SyncStatusPopover({
     }
   }
   const hasPending = pendingCount > 0
-
-  let StatusIcon
-  let iconClass
-  let statusLabel
-  if (!isOnline) {
-    StatusIcon = WifiOff
-    iconClass = 'text-amber-500 dark:text-amber-400'
-    statusLabel = 'Sin conexion'
-  } else if (busy) {
-    StatusIcon = RefreshCw
-    iconClass = 'text-[var(--brand-primary)]'
-    statusLabel = 'Sincronizando...'
-  } else {
-    StatusIcon = CheckCircle
-    iconClass = 'text-green-500 dark:text-green-400'
-    statusLabel = 'En linea'
-  }
+  const view = syncStatusView({ isOnline, busy, pendingCount, attentionCount, pullIncomplete, syncError })
+  const { Icon: StatusIcon, iconClass } = VIEW_STYLE[view.kind]
+  const statusLabel = view.label
 
   const triggerLabel =
-    hasPending && isOnline
-      ? `Estado: ${pendingCount} ${pendingCount === 1 ? 'cambio pendiente' : 'cambios pendientes'}`
-      : `Estado: ${statusLabel.toLowerCase()}`
+    attentionCount > 0
+      ? `Estado: ${attentionCount} ${attentionCount === 1 ? 'cambio requiere' : 'cambios requieren'} atencion`
+      : hasPending && isOnline
+        ? `Estado: ${pendingCount} ${pendingCount === 1 ? 'cambio pendiente' : 'cambios pendientes'}`
+        : `Estado: ${statusLabel.toLowerCase()}`
 
   const relTime = formatRelativeTime(lastSyncAt)
 
@@ -80,9 +83,9 @@ export function SyncStatusPopover({
         >
           <StatusIcon
             size={16}
-            className={busy && isOnline ? `${iconClass} animate-spin` : iconClass}
+            className={view.kind === 'syncing' ? `${iconClass} animate-spin` : iconClass}
           />
-          {hasPending && (
+          {(hasPending || attentionCount > 0) && (
             <span
               className="absolute top-1 right-1 h-2 w-2 rounded-full bg-amber-500 dark:bg-amber-400 pointer-events-none shadow-[0_0_6px_rgba(245,158,11,0.6)]"
               aria-hidden="true"
@@ -104,6 +107,14 @@ export function SyncStatusPopover({
           <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
             {pendingCount} {pendingCount === 1 ? 'cambio pendiente' : 'cambios pendientes'}
           </p>
+        )}
+        {attentionCount > 0 && (
+          <div className="mt-2 max-h-56 overflow-y-auto">
+            <p className="mb-1 text-xs text-[hsl(var(--destructive))]">
+              {attentionCount} {attentionCount === 1 ? 'cambio no se pudo confirmar' : 'cambios no se pudieron confirmar'}. No se borran hasta que los reintentes.
+            </p>
+            <PendingMutationsPanel mutations={attentionItems} onRetry={onRetryItem} />
+          </div>
         )}
         {syncError && (
           <p className="mt-1 text-xs text-[hsl(var(--destructive))] break-words">

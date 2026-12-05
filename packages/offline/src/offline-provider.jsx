@@ -34,7 +34,9 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
   const setOnline = useOfflineStore((s) => s.setOnline)
   const setLastSyncAt = useOfflineStore((s) => s.setLastSyncAt)
   const setSyncing = useOfflineStore((s) => s.setSyncing)
-  const setPendingCount = useOfflineStore((s) => s.setPendingCount)
+  const setCounts = useOfflineStore((s) => s.setCounts)
+  const setSyncError = useOfflineStore((s) => s.setSyncError)
+  const setPullIncomplete = useOfflineStore((s) => s.setPullIncomplete)
   const setControls = useOfflineStore((s) => s.setControls)
 
   useEffect(() => {
@@ -74,8 +76,9 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
 
     async function updatePendingCount() {
       try {
-        const count = await transport.mutationQueue.getPendingCount()
-        if (lifecycle.isActive()) setPendingCount(count)
+        const counts = await transport.mutationQueue.getCounts()
+        if (lifecycle.isActive()) setCounts(counts)
+        return counts
       } catch (err) {
         console.warn('[runly/offline] getPendingCount failed', err?.message ?? err)
       }
@@ -145,7 +148,9 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
 
           // Push first, then pull so the server sees our changes before we refresh.
           if (!isActive()) return
+          let pushError = null
           await engine.push().catch((err) => {
+            pushError = err
             console.warn('[runly/offline] Push failed', err?.message ?? err)
           })
           if (!isActive()) return
@@ -153,8 +158,9 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
           if (!isActive()) return
           // Not complete (page cap or stalled cursor): continue from the saved cursor soon, and do not report "synced".
           const incomplete = pullResult?.complete === false
-          // Only while it makes progress; a stalled cursor waits for the regular interval instead of looping.
-          if (incomplete && pullResult.pulled > 0) {
+          const counts = await updatePendingCount()
+          // More queued work than one batch, or a pull page cap: continue soon while progress is made.
+          if ((incomplete && pullResult.pulled > 0) || (!pushError && counts?.pending > 0)) {
             clearTimeout(continueTimer)
             continueTimer = setTimeout(runSync, CONTINUE_SYNC_DELAY_MS)
           }
@@ -163,9 +169,14 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
               console.warn('[runly/offline] Ledger pull failed', err?.message ?? err)
             })
           }
-          if (isActive() && !incomplete) setLastSyncAt(new Date().toISOString())
+          if (!isActive()) return
+          setPullIncomplete(incomplete)
+          setSyncError(pushError ? 'No se pudieron enviar los cambios pendientes; se reintentará.' : null)
+          // "Synced" only when nothing is waiting to go up and nothing is left to come down.
+          if (!incomplete && !pushError && !counts?.pending) setLastSyncAt(new Date().toISOString())
         } catch (err) {
           console.warn('[runly/offline] Pull failed', err?.message ?? err)
+          if (isActive()) setSyncError('No se pudieron descargar los datos; se reintentará.')
         } finally {
           if (isActive()) {
             setSyncing(false)
@@ -176,6 +187,10 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
         if (lifecycle.isActive()) console.warn('[runly/offline] Sync failed', err?.message ?? err)
       })
     }
+
+    // Operations a previous run left in flight (crash, closed tab) become safe again before anything else.
+    // Not through lifecycle.run: that coalesces calls and would swallow the first sync.
+    engine.recover().then(() => lifecycle.isActive() && updatePendingCount()).catch(() => {})
 
     const detector = new OnlineDetector({
       probeUrl: apiBaseUrl ? `${apiBaseUrl}/health` : null,
@@ -200,7 +215,7 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
     // Pending offline changes keep priority: with any queued, sync (push first, then pull) starts at once.
     const initialSyncTimer = initialOnline ? setTimeout(runSync, INITIAL_SYNC_DELAY_MS) : null
     if (initialOnline) {
-      transport.mutationQueue.getPendingCount().then((count) => {
+      transport.mutationQueue.getCounts().then(({ pending: count }) => {
         if (count > 0 && lifecycle.isActive()) { clearTimeout(initialSyncTimer); runSync() }
       }).catch(() => {})
     }
@@ -209,6 +224,12 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
       // onChange above already runs a sync when the probe flips to online.
       reconnect: () => detector.checkNow(),
       syncNow: () => runSync(),
+      // A person resends a failed, conflicting or unconfirmed operation; it keeps its idempotency key.
+      retryMutation: async (id) => {
+        await transport.mutationQueue.resetToRetry(id)
+        await updatePendingCount()
+        if (detector.isOnline()) runSync()
+      },
     })
 
     return () => {
@@ -231,7 +252,7 @@ export function OfflineProvider({ children, apiBaseUrl, onTransportReady, sessio
         console.warn('[runly/offline] Cleanup failed', err?.message ?? err)
       })
     }
-  }, [apiBaseUrl, companyId, userId, setOnline, setLastSyncAt, setSyncing, setPendingCount, setControls, onTransportReady])
+  }, [apiBaseUrl, companyId, userId, setOnline, setLastSyncAt, setSyncing, setCounts, setSyncError, setPullIncomplete, setControls, onTransportReady])
 
   return (
     <OfflineContext.Provider value={{ dbRef, engineRef, ledgerStoreRef, ledgerSyncAdapterRef }}>

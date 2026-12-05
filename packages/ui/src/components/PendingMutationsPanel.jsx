@@ -8,6 +8,7 @@ const STATUS_LABEL = {
   SYNCING: 'Sincronizando',
   CONFLICT: 'Conflicto',
   FAILED: 'Error',
+  RECONCILE: 'Sin confirmar',
 }
 
 const STATUS_VARIANT = {
@@ -15,6 +16,7 @@ const STATUS_VARIANT = {
   SYNCING: 'outline',
   CONFLICT: 'destructive',
   FAILED: 'destructive',
+  RECONCILE: 'destructive',
 }
 
 const OP_LABEL = {
@@ -56,7 +58,7 @@ export function PendingMutationsPanel({ mutations = [], onRetry, onDiscard }) {
               </span>
             )}
           </div>
-          {(m.status === 'FAILED' || m.status === 'CONFLICT') && (
+          {['FAILED', 'CONFLICT', 'RECONCILE'].includes(m.status) && (
             <div className="flex shrink-0 items-center gap-1 ml-2">
               {onRetry && (
                 <Button

@@ -44,3 +44,16 @@ test('wipeOfflineReadData clears read tables only; wipe requests are consumed on
   assert.equal(takeOfflineWipeRequest('carol'), true)
   assert.equal(takeOfflineWipeRequest('carol'), false)
 })
+
+test('cache cleanup: only acknowledged work lets a stale identity database be deleted; any unsynced state keeps it', async () => {
+  const statuses = { done: 'DONE', reconcile: 'RECONCILE', failed: 'FAILED', syncing: 'SYNCING' }
+  for (const [user, status] of Object.entries(statuses)) {
+    const db = new RunlyOfflineDatabase(name(user, 'c9'))
+    await db.mutation_queue.put({ id: 'm', status, moduleKey: 'x', entityType: 'y', queuedAt: 1 })
+    db.close()
+  }
+  await sweepOfflineDatabases({ apiBaseUrl: api, shouldWipe: (owner) => owner in statuses })
+  const names = (await indexedDB.databases()).map((d) => d.name)
+  assert.ok(!names.includes(name('done', 'c9')))
+  for (const user of ['reconcile', 'failed', 'syncing']) assert.ok(names.includes(name(user, 'c9')), `${user} survives`)
+})

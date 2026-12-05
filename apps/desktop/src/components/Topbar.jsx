@@ -10,7 +10,7 @@ import { SyncStatusPopover } from "@runly/ui";
 import { NotificationBell } from "./NotificationBell";
 import { HelpButton } from "./HelpButton";
 import { UserMenu } from "./UserMenu";
-import { useOfflineStore } from "@runly/offline";
+import { ATTENTION_STATUSES, useOfflineStore, usePendingMutations } from "@runly/offline";
 
 export function Topbar({
   onLauncherOpen,
@@ -36,6 +36,10 @@ export function Topbar({
   const syncError    = useOfflineStore((s) => s.syncError);
   const reconnect    = useOfflineStore((s) => s.reconnect);
   const syncNow      = useOfflineStore((s) => s.syncNow);
+  const attentionCount = useOfflineStore((s) => s.attentionCount);
+  const pullIncomplete = useOfflineStore((s) => s.pullIncomplete);
+  const retryMutation  = useOfflineStore((s) => s.retryMutation);
+  const attentionItems = usePendingMutations({ statuses: ATTENTION_STATUSES, enabled: attentionCount > 0 });
   const canReadNotifications = Boolean(
     userProfile?.isAdmin ||
     (userProfile?.permissions ?? []).includes("notifications.read"),
@@ -164,10 +168,14 @@ export function Topbar({
             isSyncing={isSyncing}
             lastSyncAt={lastSyncAt}
             pendingCount={pendingCount}
+            attentionCount={attentionCount}
+            attentionItems={attentionItems}
+            pullIncomplete={pullIncomplete}
             syncError={syncError}
             networkBusy={networkBusy}
             onReconnect={reconnect ?? undefined}
             onSyncNow={syncNow ?? undefined}
+            onRetryItem={retryMutation ?? undefined}
           />
           {token && (
             <span className="hidden md:contents">

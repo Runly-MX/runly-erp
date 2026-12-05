@@ -2,15 +2,11 @@ import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { cancelTrackedMiraiTurns } from '../lib/miraiTurns.js'
 import { supabase } from '../lib/supabase'
 import { runly } from '../lib/runly'
-import { getApiUrl } from '../lib/runtimeConfig.js'
-import { RunlyOfflineDatabase, SessionVault, requestOfflineWipe } from '@runly/offline'
+import { requestOfflineWipe } from '@runly/offline'
 import { isSessionFresh } from './sessionFreshness.js'
 import { useQueryClient } from '@tanstack/react-query'
 import { useChatFloatStore } from '../modules/runly.chat/store/chatFloatStore.js'
 import { setActiveCompanyId, getActiveCompanyId } from '../lib/runly'
-
-const _vaultDb = new RunlyOfflineDatabase()
-const _sessionVault = new SessionVault(_vaultDb)
 
 // Exported so a register opened by link can provide its cashier session.
 export const AuthContext = createContext(null)
@@ -60,7 +56,6 @@ export function AuthProvider({ children }) {
       setActiveCompanyId(null)
       useChatFloatStore.setState({ openChats: [], isOpen: false })
       supabase.removeAllChannels().catch(() => {})
-      if (!nextId) _sessionVault.clear().catch(() => {})
     }
 
     // Guards against a refresh/retry loop when the API keeps rejecting tokens
@@ -106,7 +101,6 @@ export function AuthProvider({ children }) {
       try {
         await supabase.auth.signOut()
       } catch {}
-      _sessionVault.clear().catch(() => {})
       if (!mounted) return
       setSession(null)
       setUserProfile(null)
@@ -135,14 +129,6 @@ export function AuthProvider({ children }) {
         changeIdentity(currentSession?.user?.id ?? null)
         setSession(currentSession)
         if (currentSession) {
-          _sessionVault.store({
-            accessToken: currentSession.access_token,
-            refreshToken: currentSession.refresh_token,
-            expiresAt: new Date(currentSession.expires_at * 1000).toISOString(),
-            userProfile: null,
-            companyId: null,
-            apiBaseUrl: getApiUrl(),
-          }).catch(() => {})
 
           const requestedCompanyId = getActiveCompanyId()
           fetchMeOnce(currentSession.access_token)
@@ -151,10 +137,6 @@ export function AuthProvider({ children }) {
               setUserProfile(profile)
               setProfileSettled(true)
               profileLoadedForAuthUserId = currentSession?.user?.id ?? null
-              _sessionVault.update({
-                userProfile: profile,
-                companyId: profile?.companyId ?? null,
-              }).catch(() => {})
             })
             .catch(async (error) => {
               if (shouldForceLogout(error)) {
@@ -182,14 +164,6 @@ export function AuthProvider({ children }) {
       setSession(session)
       setLoading(false)
       if (session) {
-        _sessionVault.store({
-          accessToken: session.access_token,
-          refreshToken: session.refresh_token,
-          expiresAt: new Date(session.expires_at * 1000).toISOString(),
-          userProfile: null,
-          companyId: null,
-          apiBaseUrl: getApiUrl(),
-        }).catch(() => {})
 
         const eventName = String(event ?? '').toUpperCase()
         const authUserId = session?.user?.id ?? null

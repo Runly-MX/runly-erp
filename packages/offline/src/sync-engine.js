@@ -1,4 +1,9 @@
-import { MutationQueue } from './mutation-queue.js'
+import { MutationQueue, DEFAULT_DEDUPE_WINDOW_MS } from './mutation-queue.js'
+
+const PUSH_TIMEOUT_MS = 60_000 // below LEASE_MS, so an abandoned request expires before its lease
+// Per-item answers that retrying can never fix: a person must see them.
+const PERMANENT_RESULTS = new Set(['PERMISSION_DENIED', 'NOT_FOUND', 'VALIDATION_ERROR'])
+const META_KEY = ['_meta', 'push']
 
 const MAX_PULL_PAGES = 20
 
@@ -11,6 +16,7 @@ export class SyncEngine {
   #pulling = false
   #pushing = false
   #mutationQueue
+  #owner
 
   #abortController = new AbortController()
 
@@ -22,7 +28,9 @@ export class SyncEngine {
     this.#companyId = companyId
     // fetchImpl is injected for testing; in production globalThis.fetch is used
     // Production requests share one signal so abort() cancels everything in flight (logout, identity change).
-    this.#fetchImpl = fetchImpl ?? ((url, options = {}) => globalThis.fetch(url, { ...options, signal: this.#abortController.signal }))
+    this.#fetchImpl = fetchImpl ?? ((url, options = {}) => globalThis.fetch(url, { ...options, signal: AbortSignal.any
+      ? AbortSignal.any([this.#abortController.signal, AbortSignal.timeout(PUSH_TIMEOUT_MS)]) : this.#abortController.signal }))
+    this.#owner = globalThis.crypto.randomUUID()
     this.#apiBaseUrl = (apiBaseUrl ?? '').replace(/\/$/, '')
     this.#mutationQueue = new MutationQueue({ db })
   }
@@ -127,6 +135,17 @@ export class SyncEngine {
     return { pulled: records.length, nextCursor, hasMore: hasMore === true }
   }
 
+  // How long the server remembers idempotency keys (announced by /sync/push; older servers: default).
+  async #dedupeWindowMs() {
+    const meta = await this.#db.sync_state.get(META_KEY).catch(() => null)
+    return meta?.dedupeWindowHours ? meta.dedupeWindowHours * 3_600_000 * 0.9 : DEFAULT_DEDUPE_WINDOW_MS
+  }
+
+  // Returns items stranded in SYNCING (crash, closed tab, dropped request) to a safe state.
+  async recover({ now = Date.now() } = {}) {
+    return this.#mutationQueue.recover({ now, dedupeWindowMs: await this.#dedupeWindowMs() })
+  }
+
   async push() {
     if (this.#pushing) return { pushed: 0, failed: 0 }
     this.#pushing = true
@@ -134,12 +153,10 @@ export class SyncEngine {
       const token = await this.#getToken()
       if (!token || !this.#companyId) return { pushed: 0, failed: 0 }
 
-      const pending = await this.#mutationQueue.getPending({ limit: 50 })
+      await this.recover()
+      const pending = await this.#mutationQueue.claim({ owner: this.#owner, limit: 50 })
       if (pending.length === 0) return { pushed: 0, failed: 0 }
-
-      for (const item of pending) {
-        await this.#mutationQueue.markSyncing(item.id)
-      }
+      const ids = pending.map((item) => item.id)
 
       const mutations = pending.map((item) => ({
         idempotencyKey: item.idempotencyKey,
@@ -152,26 +169,45 @@ export class SyncEngine {
         clientUpdatedAt: item.clientUpdatedAt ?? null,
       }))
 
-      const response = await this.#fetchImpl(`${this.#apiBaseUrl}/sync/push`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'X-Runly-Company-Id': this.#companyId,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ mutations }),
-      })
+      let response
+      try {
+        response = await this.#fetchImpl(`${this.#apiBaseUrl}/sync/push`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'X-Runly-Company-Id': this.#companyId,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ mutations }),
+        })
+      } catch (err) {
+        // The server may or may not have applied the batch: resend later with the same keys.
+        await this.#mutationQueue.release(ids, 'Sin respuesta del servidor; se reintentará.')
+        throw err
+      }
 
       if (!response.ok) {
-        for (const item of pending) {
-          await this.#mutationQueue.markFailed(item.id, `Push failed: ${response.status}`)
+        if ([401, 403, 408, 429].includes(response.status)) {
+          // Session expired, company access changing or throttled: not the operation's fault.
+          await this.#mutationQueue.release(ids, `Push failed: ${response.status}`)
+        } else {
+          for (const id of ids) await this.#mutationQueue.markFailed(id, `Push failed: ${response.status}`)
         }
         throw new Error(`Push failed: ${response.status}`)
       }
 
-      const { results } = await response.json()
+      let body
+      try { body = await response.json() } catch (err) {
+        await this.#mutationQueue.release(ids, 'Respuesta incompleta del servidor; se reintentará.')
+        throw err
+      }
+      const { results = [], dedupeWindowHours } = body ?? {}
+      if (Number.isFinite(dedupeWindowHours) && dedupeWindowHours > 0) {
+        await this.#db.sync_state.put({ moduleKey: META_KEY[0], entityType: META_KEY[1], dedupeWindowHours }).catch(() => {})
+      }
       let pushed = 0
       let failed = 0
+      const answered = new Set()
 
       await this.#db.transaction(
         'rw',
@@ -180,9 +216,15 @@ export class SyncEngine {
           for (const result of results) {
             const item = pending.find((p) => p.idempotencyKey === result.idempotencyKey)
             if (!item) continue
+            answered.add(item.id)
 
             if (result.status === 'OK') {
               await this.#mutationQueue.markDone(item.id)
+              // An offline CREATE was stored under a provisional local id; the server assigns the real one.
+              const localId = item.recordId ?? (item.operation === 'CREATE' ? item.id : null)
+              if (localId && localId !== result.record?.id) {
+                await this.#db.offline_records.delete([item.moduleKey, item.entityType, localId])
+              }
               if (result.record) {
                 await this.#db.offline_records.put({
                   moduleKey: item.moduleKey,
@@ -213,13 +255,19 @@ export class SyncEngine {
               })
               await this.#mutationQueue.markConflict(item.id, 'Conflicto detectado en el servidor')
               failed++
+            } else if (PERMANENT_RESULTS.has(result.status) || PERMANENT_RESULTS.has(result.code)) {
+              await this.#mutationQueue.markPermanent(item.id, result.code ?? result.status)
+              failed++
             } else {
-              await this.#mutationQueue.markFailed(item.id, result.status ?? 'Error')
+              await this.#mutationQueue.markFailed(item.id, result.code ?? result.status ?? 'Error')
               failed++
             }
           }
         },
       )
+      // Items the server did not answer go back with their keys intact.
+      const unanswered = ids.filter((id) => !answered.has(id))
+      if (unanswered.length) await this.#mutationQueue.release(unanswered, 'Sin respuesta para este cambio; se reintentará.')
 
       return { pushed, failed }
     } finally {

@@ -30,8 +30,8 @@ test('db - has sync_state table', () => {
   assert.ok(db.sync_state, 'sync_state table must exist')
 })
 
-test('db - has session_vault table', () => {
-  assert.ok(db.session_vault, 'session_vault table must exist')
+test('db - session_vault table no longer exists', () => {
+  assert.equal(db.session_vault, undefined)
 })
 
 test('db - has conflicts table', () => {
@@ -90,19 +90,26 @@ test('sync_state - can put and get cursor', async () => {
   assert.equal(row.schemaVersion, '0.1.0')
 })
 
-test('session_vault - can put and retrieve session', async () => {
-  await db.session_vault.put({
-    id: 'current',
-    accessToken: 'tok-abc',
-    refreshToken: 'ref-abc',
-    expiresAt: new Date(Date.now() + 3600_000).toISOString(),
-    userProfile: { id: 'user-1', name: 'Raul' },
-    companyId: 'company-1',
-    apiBaseUrl: 'https://api.example.com',
-    storedAt: new Date().toISOString(),
+test('upgrade to v3 deletes stored tokens and keeps pending work and conflicts', async () => {
+  const Dexie = (await import('dexie')).default
+  const name = 'test-vault-upgrade'
+  const legacy = new Dexie(name)
+  legacy.version(2).stores({
+    offline_records: '[moduleKey+entityType+id], moduleKey, entityType, companyId, dirty, pulledAt',
+    mutation_queue: 'id, status, moduleKey, entityType, queuedAt, companyId, userId',
+    sync_state: '[moduleKey+entityType]', session_vault: 'id',
+    conflicts: 'id, status, moduleKey, entityType, recordId, detectedAt, mutationId', _query_cache: 'id',
   })
-  const row = await db.session_vault.get('current')
-  assert.equal(row.accessToken, 'tok-abc')
+  await legacy.session_vault.put({ id: 'current', accessToken: 'tok', refreshToken: 'ref' })
+  await legacy.mutation_queue.put({ id: 'm1', status: 'PENDING', queuedAt: 1 })
+  await legacy.conflicts.put({ id: 'c1', status: 'PENDING' })
+  legacy.close()
+  const upgraded = new RunlyOfflineDatabase(name)
+  await upgraded.open()
+  assert.ok(!upgraded.tables.some((t) => t.name === 'session_vault'))
+  assert.equal(await upgraded.mutation_queue.count(), 1)
+  assert.equal(await upgraded.conflicts.count(), 1)
+  await upgraded.delete()
 })
 
 test('conflicts - can put and get a conflict', async () => {

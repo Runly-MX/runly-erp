@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react'
 import { useOfflineContext } from './offline-provider.jsx'
 
-const ACTIVE_STATUSES = ['PENDING', 'SYNCING', 'CONFLICT', 'FAILED']
+const ACTIVE_STATUSES = ['PENDING', 'SYNCING', 'CONFLICT', 'FAILED', 'RECONCILE']
 const POLL_INTERVAL_MS = 3000
 
-export function usePendingMutations() {
+export function usePendingMutations({ statuses = ACTIVE_STATUSES, enabled = true } = {}) {
   const ctx = useOfflineContext()
   const [mutations, setMutations] = useState([])
 
   useEffect(() => {
-    if (!ctx?.dbRef?.current) return
+    if (!enabled || !ctx?.dbRef?.current) { setMutations([]); return }
     const db = ctx.dbRef.current
     let mounted = true
 
@@ -17,7 +17,7 @@ export function usePendingMutations() {
       try {
         const items = await db.mutation_queue
           .where('status')
-          .anyOf(ACTIVE_STATUSES)
+          .anyOf(statuses)
           .sortBy('queuedAt')
         if (mounted) setMutations(items)
       } catch (err) {
@@ -31,7 +31,7 @@ export function usePendingMutations() {
       mounted = false
       clearInterval(timer)
     }
-  }, [ctx?.dbRef])
+  }, [ctx?.dbRef, enabled, statuses.join()])
 
   return mutations
 }

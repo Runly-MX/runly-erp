@@ -7,7 +7,7 @@
     ".": "./src/index.js"
   },
   "scripts": {
-    "test": "node --test src/__tests__/"
+    "test": "node --test \"src/__tests__/*.test.js\""
   },
   "dependencies": {
     "@runly/core": "workspace:*",

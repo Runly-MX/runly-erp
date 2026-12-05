@@ -7,7 +7,9 @@ export class SyncPushServiceError extends Error {
   }
 }
 
-const MUTATION_EXPIRY_HOURS = 72
+// How long an applied idempotency key is remembered. Clients may safely resend an operation whose
+// response was lost only while its key is still here (they read this value from /sync/push).
+export const MUTATION_EXPIRY_HOURS = 30 * 24
 
 function makePushHandler(entityType, prismaKey) {
   return {
@@ -91,6 +93,59 @@ export function createSyncPushService({ prisma, registry }) {
     return { companyId: membership.companyId, userId: profile.id }
   }
 
+  async function applyOne(tx, mutation, companyId, userId) {
+    const { idempotencyKey, moduleKey, entityType, operation, recordId, payload, clientUpdatedAt } = mutation
+    const result = (status, record = null) => ({ idempotencyKey, status, record })
+
+    // 1. Idempotency check — if already applied, return OK with the current record
+    const existingLog = await tx.syncMutationLog.findUnique({ where: { idempotencyKey } })
+    if (existingLog) {
+      const canonicalModule = (key) => String(key ?? '').replace(/^atlas\./, 'runly.')
+      if (existingLog.companyId !== companyId || canonicalModule(existingLog.moduleKey) !== canonicalModule(moduleKey)
+        || existingLog.entityType !== entityType || existingLog.operation !== operation
+        || (recordId && existingLog.recordId !== recordId)) {
+        return result('PERMISSION_DENIED')
+      }
+      const handler = moduleRegistry[moduleKey]?.handlers[entityType]
+      const lookupId = existingLog.recordId ?? recordId
+      const record = handler && lookupId ? await handler.findById({ prisma: tx, id: lookupId }).catch(() => null) : null
+      return record && record.companyId !== companyId ? result('PERMISSION_DENIED') : result('OK', record)
+    }
+
+    // 2. Resolve module + handler
+    const mod = moduleRegistry[moduleKey]
+    const handler = mod?.handlers[entityType]
+    if (!handler) return result('ERROR')
+
+    // 3. Apply mutation
+    let record = null
+    if (operation === 'CREATE') {
+      record = await handler.create({ prisma: tx, companyId, recordId: recordId ?? null, payload: payload ?? {} })
+    } else if (operation === 'UPDATE') {
+      const existing = await handler.findById({ prisma: tx, id: recordId })
+      if (!existing) return result('NOT_FOUND')
+      if (existing.companyId !== companyId) return result('PERMISSION_DENIED')
+      // Conflict detection for conflict-ui modules
+      if (mod.strategy === 'conflict-ui' && clientUpdatedAt != null && existing.updatedAt != null) {
+        const serverTs = existing.updatedAt instanceof Date ? existing.updatedAt.toISOString() : String(existing.updatedAt)
+        if (serverTs !== clientUpdatedAt) return result('CONFLICT', existing)
+      }
+      record = await handler.update({ prisma: tx, recordId, payload: payload ?? {} })
+    } else {
+      return result('ERROR')
+    }
+
+    // 4. Write idempotency log (same transaction as the change)
+    await tx.syncMutationLog.create({
+      data: {
+        idempotencyKey, companyId, userId, moduleKey, entityType, operation,
+        recordId: record?.id ?? recordId ?? null,
+        expiresAt: new Date(Date.now() + MUTATION_EXPIRY_HOURS * 60 * 60 * 1000),
+      },
+    })
+    return result('OK', record)
+  }
+
   async function push({ authUserId, companyId: activeCompanyId, mutations }) {
     if (!mutations || mutations.length === 0) {
       return { results: [] }
@@ -100,97 +155,13 @@ export function createSyncPushService({ prisma, registry }) {
     const results = []
 
     for (const mutation of mutations) {
-      const { idempotencyKey, moduleKey, entityType, operation, recordId, payload, clientUpdatedAt } = mutation
-
-      // 1. Idempotency check — if already applied, return OK
-      const existingLog = await prisma.syncMutationLog.findUnique({ where: { idempotencyKey } })
-      if (existingLog) {
-        const canonicalModule = (key) => String(key ?? '').replace(/^atlas\./, 'runly.')
-        if (existingLog.companyId !== companyId || canonicalModule(existingLog.moduleKey) !== canonicalModule(moduleKey)
-          || existingLog.entityType !== entityType || existingLog.operation !== operation
-          || (recordId && existingLog.recordId !== recordId)) {
-          results.push({ idempotencyKey, status: 'PERMISSION_DENIED', record: null })
-          continue
-        }
-        const mod = moduleRegistry[moduleKey]
-        let record = null
-        if (mod) {
-          const handler = mod.handlers[entityType]
-          const lookupId = existingLog.recordId ?? recordId
-          if (handler && lookupId) {
-            record = await handler.findById({ prisma, id: lookupId }).catch(() => null)
-          }
-        }
-        if (record && record.companyId !== companyId) results.push({ idempotencyKey, status: 'PERMISSION_DENIED', record: null })
-        else results.push({ idempotencyKey, status: 'OK', record })
-        continue
-      }
-
-      // 2. Resolve module + handler
-      const mod = moduleRegistry[moduleKey]
-      if (!mod) {
-        results.push({ idempotencyKey, status: 'ERROR', record: null })
-        continue
-      }
-      const handler = mod.handlers[entityType]
-      if (!handler) {
-        results.push({ idempotencyKey, status: 'ERROR', record: null })
-        continue
-      }
-
-      // 3. Apply mutation
-      try {
-        let record = null
-
-        if (operation === 'CREATE') {
-          record = await handler.create({ prisma, companyId, recordId: recordId ?? null, payload: payload ?? {} })
-        } else if (operation === 'UPDATE') {
-          const existing = await handler.findById({ prisma, id: recordId })
-          if (!existing) {
-            results.push({ idempotencyKey, status: 'NOT_FOUND', record: null })
-            continue
-          }
-          if (existing.companyId !== companyId) {
-            results.push({ idempotencyKey, status: 'PERMISSION_DENIED', record: null })
-            continue
-          }
-
-          // Conflict detection for conflict-ui modules
-          if (mod.strategy === 'conflict-ui' && clientUpdatedAt != null && existing.updatedAt != null) {
-            const serverTs = existing.updatedAt instanceof Date
-              ? existing.updatedAt.toISOString()
-              : String(existing.updatedAt)
-            if (serverTs !== clientUpdatedAt) {
-              results.push({ idempotencyKey, status: 'CONFLICT', record: existing })
-              continue
-            }
-          }
-
-          record = await handler.update({ prisma, recordId, payload: payload ?? {} })
-        } else {
-          results.push({ idempotencyKey, status: 'ERROR', record: null })
-          continue
-        }
-
-        // 4. Write idempotency log
-        const expiresAt = new Date(Date.now() + MUTATION_EXPIRY_HOURS * 60 * 60 * 1000)
-        await prisma.syncMutationLog.create({
-          data: {
-            idempotencyKey,
-            companyId,
-            userId,
-            moduleKey,
-            entityType,
-            operation,
-            recordId: record?.id ?? recordId ?? null,
-            expiresAt,
-          },
-        })
-
-        results.push({ idempotencyKey, status: 'OK', record })
-      } catch {
-        results.push({ idempotencyKey, status: 'ERROR', record: null })
-      }
+      // Lock, replay check, apply and idempotency log commit together: a crash or a concurrent
+      // resend of the same key (two tabs, lost response) can never apply the change twice.
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sync:${mutation.idempotencyKey}`}, 0))::text AS locked`
+        return applyOne(tx, mutation, companyId, userId)
+      }).catch(() => ({ idempotencyKey: mutation.idempotencyKey, status: 'ERROR', record: null }))
+      results.push(result)
     }
 
     return { results }
