@@ -214,3 +214,42 @@ montadas de solo lectura.
 - `worker.py` sigue por encima del límite blando de 1000 líneas (1222; ya lo estaba).
 - P-1 (imgproxy) sigue siendo un hallazgo de plataforma independiente; `SUPABASE_IMAGE_TRANSFORMS=off`
   continúa forzado.
+
+## 13. Publicación (2026-12-04)
+
+Código en `main`: `9ee4d0736` (API, migración, visor y consola), `28c4163f0` (worker, imagen e
+Installer) y `0188acc01` (documentación). `main` también contiene los commits del trabajo offline
+`c798345e3`, `71e59b378` y `71771609e`, publicados por su sesión; no forman parte de esta entrega.
+
+Imágenes construidas con `infra/docker/release-selective.mjs` desde el commit `48d80bbe3092`
+(etiqueta local `release/media-compat-48d80bbe3092`): árbol igual a `0188acc01` **sin** los tres
+commits offline, por lo que la API y la web publicadas conservan el comportamiento offline
+anterior, coherentes entre sí. No se reconstruyó el worker general (no usa el código cambiado).
+
+| Imagen | Tag inmutable | Digest (amd64) | `-latest` anterior (reversión) |
+|---|---|---|---|
+| api | `api-48d80bbe3092` | `sha256:a708c3b2c25f443015dd5fa441c242a1cb5635e6984b3ead98ebc717f5b1d011` | `sha256:f0acb634c6087a22aa670bb4b6cd449be40fda49559d14d37801993b57e661c2` |
+| web | `web-48d80bbe3092` | `sha256:b15cec430d3f8a24a2c4e432b1480c1df7ef740cb0b5b4436c057145451308ff` | `sha256:ac5a8069b4058b994e5e5335f8841d79155360f8827c62cae1d0391d28f52f45` |
+| content-worker | `content-worker-48d80bbe3092` | `sha256:bc1f1d1549e132cd4d6aa279eda8cc7f4709640d74587f65050a0e431cd1d40f` | `sha256:6ff59166f58c33df2016ae509972889bb49356978abbb35cdbcf2dde5e4bd7e3` |
+
+Cada `-latest` es un índice que apunta exactamente al digest de la tabla (verificado en el
+registro). Antes de publicar, las imágenes de entrega pasaron: capacidades del worker (HEIC,
+HEIF, AVIF), la suite PostgreSQL con el worker de entrega (14/14, recuperación HEIC incluida),
+la migración y el código nuevo presentes en la API, y la consola nueva en el bundle web.
+Installer público: versión `2026.12.04.1`, 56 archivos, idéntico entre `48d80bbe3` y `main`.
+
+Actualización (sin digests manuales): `cd /opt/runly-installer && ./update-local.sh`
+(descarga, migra y recrea). No se desplegó en ningún servidor.
+
+Reversión de imágenes (en el equipo de publicación):
+
+```bash
+docker buildx imagetools create -t raulbellosom/runlyerp:api-latest raulbellosom/runlyerp@sha256:f0acb634c6087a22aa670bb4b6cd449be40fda49559d14d37801993b57e661c2
+docker buildx imagetools create -t raulbellosom/runlyerp:web-latest raulbellosom/runlyerp@sha256:ac5a8069b4058b994e5e5335f8841d79155360f8827c62cae1d0391d28f52f45
+docker buildx imagetools create -t raulbellosom/runlyerp:content-worker-latest raulbellosom/runlyerp@sha256:6ff59166f58c33df2016ae509972889bb49356978abbb35cdbcf2dde5e4bd7e3
+```
+
+Después, `./update-local.sh` en cada servidor. La migración `20270125000000` es aditiva (columnas
+y un índice nuevos, función de admisión ampliada) y la API anterior la ignora, así que no hace
+falta revertirla. Con el worker anterior, los HEIC vuelven a terminar `unsupported` sin perder
+originales ni resultados publicados.
