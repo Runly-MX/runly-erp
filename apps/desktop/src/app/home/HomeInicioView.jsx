@@ -6,7 +6,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { Clock3, History, LayoutGrid, Plus, SlidersHorizontal, Star } from "lucide-react";
-import { DropdownMenu, MiraiAvatar, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, ModuleNavIcon, cn } from "@runly/ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, ModuleNavIcon, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useAppViewPrefs } from "../../hooks/useAppViewPrefs";
 import { readRecentModuleKeys, removeRecentModule } from "../../lib/recentModules";
@@ -16,6 +16,7 @@ import { glassTileStyle } from "../../lib/paletteAccent";
 import { LAYOUT_GLIDE, fadeRise, staggerChildren } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { HomeComposer } from "./HomeComposer";
+import { MiraiCompanion } from "./MiraiCompanion";
 import { HomeRecentChip } from "./HomeAppTiles";
 import { HomePulse } from "./HomePulse";
 
@@ -175,12 +176,13 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
         </div>
       )}
       {/* While searching, the greeting steps aside (kept for screen readers) and the results get the room. */}
+      {miraiAvailable && (
+        // Stays on screen while typing (smaller and listening); the greeting steps aside, MirAI does not.
+        <motion.div variants={fadeRise} className={searchMode ? "mb-3" : "mb-4"}>
+          <MiraiCompanion size={searchMode ? 44 : isMobile ? 64 : 76} firstName={firstName} state={searchMode ? "listening" : "idle"} />
+        </motion.div>
+      )}
       <div className={searchMode ? "sr-only" : "contents"}>
-        {miraiAvailable && (
-          <motion.div variants={fadeRise} className="mb-3">
-            <MiraiAvatar size={isMobile ? 64 : 72} animated />
-          </motion.div>
-        )}
         <motion.p variants={fadeRise} className="text-[15px] font-medium text-[hsl(var(--muted-foreground))] md:text-base">
           {getGreeting()}
           {firstName ? `, ${firstName}` : ""}

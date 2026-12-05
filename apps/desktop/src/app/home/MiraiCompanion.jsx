@@ -1,0 +1,158 @@
+// MirAI's presence on the Inicio: it looks at the cursor, waves when touched, throws hearts on
+// a double click/tap, greets by time of day, sleeps late at night, wears the holiday of the
+// calendars the person enabled and nudges unread messages. Everything is transform/opacity,
+// the cursor follows through CSS variables (no re-render per move) and reduced motion keeps
+// it still. `state` is the live activity: "idle" | "listening" | "thinking".
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { Heart, Moon } from "lucide-react";
+import { MiraiAvatar, cn } from "@runly/ui";
+import { holidaysForYear } from "../../modules/runly.calendar/lib/holidays";
+import { useCalendarStore } from "../../modules/runly.calendar/stores/useCalendarStore";
+import { useChatUnreadCount } from "../../modules/runly.chat/hooks/useChatConversations";
+import { heartBurst, momentFor, unreadLine } from "../../lib/miraiMoments";
+
+let greetedThisLoad = false;
+const DOUBLE_MS = 380;
+const clamp = (v) => Math.max(-1, Math.min(1, v));
+
+function todayHoliday(countries) {
+  const now = new Date();
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return holidaysForYear(now.getFullYear(), countries).find((h) => h.startAt.startsWith(day)) ?? null;
+}
+
+export function MiraiCompanion({ size = 72, firstName = "", state = "idle", className }) {
+  const navigate = useNavigate();
+  const rootRef = useRef(null);
+  const countries = useCalendarStore((s) => s.holidayCountries);
+  const unread = useChatUnreadCount();
+  const moment = useMemo(() => momentFor({ name: firstName, holiday: todayHoliday(countries ?? []) }), [firstName, countries]);
+
+  const [bubble, setBubble] = useState(() => (greetedThisLoad ? null : { text: moment.line, kind: "greeting" }));
+  const [hearts, setHearts] = useState([]);
+  const [wave, setWave] = useState(0);
+  const [love, setLove] = useState(false);
+  const lastTap = useRef(0);
+
+  // Greets once per page load, then rests; a new unread message gets one nudge.
+  useEffect(() => {
+    greetedThisLoad = true;
+  }, []);
+  useEffect(() => {
+    if (!bubble) return undefined;
+    const t = setTimeout(() => setBubble(null), bubble.kind === "greeting" ? 6000 : 5000);
+    return () => clearTimeout(t);
+  }, [bubble]);
+  const lastUnread = useRef(unread);
+  useEffect(() => {
+    if (unread > lastUnread.current && !bubble) {
+      setBubble({ text: unreadLine(unread), kind: "unread" });
+      setWave((n) => n + 1);
+    }
+    lastUnread.current = unread;
+  }, [unread, bubble]);
+
+  // The eyes follow the pointer (and the last touch). rAF-throttled, written straight to CSS variables.
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
+    let raf = 0;
+    let idle = 0;
+    const look = (x, y) => {
+      el.style.setProperty("--mirai-gx", String(x));
+      el.style.setProperty("--mirai-gy", String(y));
+    };
+    const onMove = (e) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect();
+        look(clamp((e.clientX - (r.left + r.width / 2)) / 260), clamp((e.clientY - (r.top + r.height / 2)) / 260));
+      });
+      clearTimeout(idle);
+      // After a few seconds without moving it glances around by itself.
+      idle = setTimeout(function glance() {
+        look(Math.random() * 1.6 - 0.8, Math.random() * 0.8 - 0.3);
+        idle = setTimeout(() => { look(0, 0); idle = setTimeout(glance, 4000 + Math.random() * 5000); }, 900);
+      }, 5000);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onMove);
+      cancelAnimationFrame(raf);
+      clearTimeout(idle);
+    };
+  }, []);
+
+  // One tap waves (and repeats the greeting); two quick taps throw hearts. Works for mouse and touch.
+  function onPointerUp() {
+    const now = performance.now();
+    if (now - lastTap.current < DOUBLE_MS) {
+      lastTap.current = 0;
+      const id = now;
+      setHearts((h) => [...h.slice(-2), { id, items: heartBurst(7) }]);
+      setLove(true);
+      setTimeout(() => setHearts((h) => h.filter((b) => b.id !== id)), 1600);
+      setTimeout(() => setLove(false), 1800);
+      return;
+    }
+    lastTap.current = now;
+    setWave((n) => n + 1);
+    if (!bubble) setBubble({ text: moment.line, kind: "greeting" });
+  }
+
+  const awake = state !== "idle" || !moment.sleepy;
+  const mood = love ? "love" : !awake ? "sleepy" : moment.mood;
+
+  return (
+    <div ref={rootRef} className={cn("relative inline-flex flex-col items-center", className)}>
+      <AnimatePresence>
+        {bubble && (
+          <motion.button
+            key={bubble.kind + bubble.text}
+            type="button"
+            onClick={() => (bubble.kind === "unread" ? navigate("/app/m/runly.chat") : setBubble(null))}
+            initial={{ opacity: 0, y: 6, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+            className="fluid-glass absolute bottom-full z-10 mb-2 max-w-[17rem] cursor-pointer rounded-2xl px-3.5 py-2 text-sm font-medium text-[hsl(var(--foreground))] outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
+          >
+            {bubble.text}
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      <motion.button
+        key={wave}
+        type="button"
+        aria-label="MirAI"
+        onPointerUp={onPointerUp}
+        initial={wave ? { rotate: -10, y: 0 } : false}
+        animate={wave ? { rotate: [-10, 10, -6, 4, 0], y: [0, -8, 0] } : { y: 0 }}
+        transition={{ duration: 0.6, ease: "easeOut" }}
+        whileTap={{ scale: 0.94 }}
+        className="relative cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
+      >
+        <MiraiAvatar size={size} animated state={state} mood={mood} accessory={moment.accessory} title="MirAI" />
+        {unread > 0 && <span aria-hidden className="absolute right-1 top-1 h-3 w-3 rounded-full border-2 border-[hsl(var(--background))] bg-rose-500" />}
+        {!awake && <Moon size={14} aria-hidden className="absolute -right-1 top-0 text-[hsl(var(--muted-foreground))] motion-safe:animate-pulse" />}
+        {hearts.map((burst) => burst.items.map((h) => (
+          <motion.span
+            key={`${burst.id}-${h.i}`}
+            aria-hidden
+            initial={{ opacity: 0, y: 0, x: 0, scale: 0.4 }}
+            animate={{ opacity: [0, 1, 0], y: -h.rise, x: h.angle, scale: [0.4, 1, 0.9] }}
+            transition={{ duration: 1.3, delay: h.delay / 1000, ease: "easeOut" }}
+            className="pointer-events-none absolute left-1/2 top-1/3 text-rose-500"
+          >
+            <Heart size={14} fill="currentColor" />
+          </motion.span>
+        )))}
+      </motion.button>
+    </div>
+  );
+}

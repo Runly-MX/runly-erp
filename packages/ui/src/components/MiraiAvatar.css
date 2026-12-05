@@ -83,3 +83,25 @@
     animation: none;
   }
 }
+
+/* Life: gaze follows the cursor, mood changes the face. */
+.mirai-gaze {
+  transform: translate(calc(var(--mirai-gx, 0) * 4px), calc(var(--mirai-gy, 0) * 2.5px));
+  transition: transform 140ms ease-out;
+}
+.mirai-tilt {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(calc(var(--mirai-gx, 0) * 3deg));
+  transition: transform 180ms ease-out;
+}
+.mirai-blush { opacity: 0; transition: opacity 200ms ease-out; }
+.mirai-mouth, .mirai-mood { transform-box: fill-box; transform-origin: center; transition: transform 200ms ease-out; }
+.mirai-avatar-animated[data-mood="happy"] .mirai-mouth,
+.mirai-avatar-animated[data-mood="love"] .mirai-mouth { transform: scale(1.35); }
+.mirai-avatar-animated[data-mood="happy"] .mirai-blush,
+.mirai-avatar-animated[data-mood="love"] .mirai-blush { opacity: 0.55; }
+.mirai-avatar-animated[data-mood="sleepy"] .mirai-mood { transform: scaleY(0.25); }
+@media (prefers-reduced-motion: reduce) {
+  .mirai-gaze, .mirai-tilt { transform: none; transition: none; }
+}

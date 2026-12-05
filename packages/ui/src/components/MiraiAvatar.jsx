@@ -9,8 +9,10 @@ import "./MiraiAvatar.css";
 // `size` is in px; `animated` adds a slow blink + spark twinkle (disabled
 // under prefers-reduced-motion). `state` gives it life: "listening" (the person
 // is writing: it looks along and twinkles faster) and "thinking" (analyzing: the
-// orbit pulses, the spark spins, the orb breathes). Transform/opacity only.
-export function MiraiAvatar({ size = 40, animated = false, state = "idle", className, title = "MirAI", ...props }) {
+// orbit pulses, the spark spins, the orb breathes). `mood`: "happy" | "love" (smile and
+// blush) or "sleepy" (half-closed eyes). `accessory`: "party" | "santa" hat. The Home sets
+// --mirai-gx / --mirai-gy (-1..1) on the svg so the eyes follow the cursor. Transform/opacity only.
+export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, className, title = "MirAI", ...props }) {
   const uid = useId().replace(/:/g, "");
   const orb = `mirai-orb-${uid}`;
   const shine = `mirai-shine-${uid}`;
@@ -23,6 +25,7 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", class
       role="img"
       aria-label={title}
       data-state={state}
+      data-mood={mood}
       className={cn("shrink-0", (animated || state !== "idle") && "mirai-avatar-animated", className)}
       {...props}
     >
@@ -42,6 +45,7 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", class
         </linearGradient>
       </defs>
 
+      <g className="mirai-tilt">
       <g className="mirai-body">
       {/* Orbit ring behind the orb */}
       <g className="mirai-orbit">
@@ -58,11 +62,19 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", class
 
       {/* Glass visor with the face */}
       <rect x="30" y="47" width="60" height="32" rx="16" fill={`url(#${visor})`} />
-      <g className="mirai-eyes" fill="#1f2340">
-        <rect x="45" y="56" width="7" height="12" rx="3.5" />
-        <rect x="68" y="56" width="7" height="12" rx="3.5" />
+      <g className="mirai-gaze">
+        <g className="mirai-mood">
+          <g className="mirai-eyes" fill="#1f2340">
+            <rect x="45" y="56" width="7" height="12" rx="3.5" />
+            <rect x="68" y="56" width="7" height="12" rx="3.5" />
+          </g>
+        </g>
+        <path className="mirai-mouth" d="M54 72 Q60 76.5 66 72" fill="none" stroke="#1f2340" strokeWidth="2.6" strokeLinecap="round" />
       </g>
-      <path d="M54 72 Q60 76.5 66 72" fill="none" stroke="#1f2340" strokeWidth="2.6" strokeLinecap="round" />
+      <g className="mirai-blush" fill="#fb7185">
+        <ellipse cx="38" cy="72" rx="6" ry="3.5" />
+        <ellipse cx="82" cy="72" rx="6" ry="3.5" />
+      </g>
 
       {/* AI spark */}
       <path
@@ -74,6 +86,21 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", class
         strokeLinejoin="round"
       />
       <circle cx="107" cy="42" r="3" fill="var(--brand-primary, #7c3aed)" fillOpacity="0.55" />
+      {accessory === "party" && (
+        <g>
+          <path d="M38 30 L56 3 L76 26 Z" fill="#f59e0b" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M46 19 L66 16 M42 25 L72 21" stroke="#fff" strokeWidth="2" strokeOpacity="0.8" />
+          <circle cx="56" cy="3.5" r="3.5" fill="#ec4899" />
+        </g>
+      )}
+      {accessory === "santa" && (
+        <g>
+          <path d="M36 30 Q40 6 72 8 Q74 20 78 28 Z" fill="#dc2626" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+          <rect x="33" y="25" width="48" height="8" rx="4" fill="#fff" />
+          <circle cx="73" cy="8" r="5" fill="#fff" />
+        </g>
+      )}
+      </g>
       </g>
     </svg>
   );
