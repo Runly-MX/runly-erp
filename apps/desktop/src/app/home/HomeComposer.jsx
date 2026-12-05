@@ -18,6 +18,7 @@ import { SPRING_SNAP, panelPop } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { ScopeChip } from "../../components/ScopeChip";
 import { ACCEPT, kindOf } from "../../lib/universal/query/attachments";
+import { recordRefOf } from "../../lib/universal/recordSources";
 
 const PREFIXES = [
   { prefix: "/", label: "Comandos" },
@@ -109,7 +110,7 @@ const MIRAI_PREFIX = /^@mirai\s+/i;
 // onQuery(query, text) (Home 2.1): a deterministic query row was chosen; queryPlan is the plan on screen
 // (continuations like "solo Cisco" change it). Without onQuery the composer offers no query rows.
 // onAttach(files) (Home 2.1 Q3): attach button, pasted files. It does not depend on MirAI.
-export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach, attachments = [], onRemoveAttachment, opensUp = false }) {
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach, attachments = [], onRemoveAttachment, opensUp = false, onRecord }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
@@ -206,6 +207,19 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
         return;
       }
       enterMirai(item.text ?? "");
+      return;
+    }
+    // Answers appear here, like a chat: an app with queryable data opens its list, a record opens as a card.
+    // Only a fresh pick qualifies (Enter on a module row); the module itself stays one click away in the workspace.
+    const source = item.kind === "module" && onQuery && !item.blocked ? engine.homeSources?.find((s) => s.module === item.module?.key && s.ops?.includes("list")) : null;
+    const record = onRecord ? recordRefOf(item) : null;
+    if (source || record) {
+      if (source) onQuery({ plan: { v: 1, module: source.module, entity: source.entity, op: "list", filters: {} }, action: null, format: null, needsDimension: false }, item.title);
+      else onRecord({ ...record, title: item.title, subtitle: item.subtitle, target: item.target });
+      setQuery("");
+      clearScope();
+      setOpen(false);
+      inputRef.current?.blur();
       return;
     }
     if (engine.runItem(item, { navigate, setQuery }) === "keep") return;

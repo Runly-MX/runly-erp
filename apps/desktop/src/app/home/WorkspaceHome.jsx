@@ -99,7 +99,7 @@ function AppsView({ modules, loading, launcher }) {
 // and melts into a soft edge (.fluid-edge), with two floating capsules on top
 // (composer, view switcher). Only the capsules take touches. Being sticky and last
 // in the flow, it also leaves the end-of-scroll room the content needs.
-function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan, onAttach, attachments, onRemoveAttachment }) {
+function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan, onAttach, attachments, onRemoveAttachment, onRecord }) {
   const ref = useRef(null);
   const { setBottomReserve, setFloatingSuspended, setMiraiInScreen } = useShellLayoutStore.getState();
   const { data: mirai } = useMiraiStatus();
@@ -135,7 +135,7 @@ function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing,
       <div aria-hidden className="fluid-edge" />
       {/* During a MirAI conversation the thread has its own composer; the dock keeps only the views. */}
       {view === "inicio" && !conversing && (
-        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} attachments={attachments} onRemoveAttachment={onRemoveAttachment} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
+        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} attachments={attachments} onRemoveAttachment={onRemoveAttachment} onRecord={onRecord} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
       )}
       <HomeViewTabs view={view} onChange={onChangeView} bar className="pointer-events-auto mb-1.5" />
     </div>
@@ -185,6 +185,12 @@ export function WorkspaceHome() {
     setWork((prev) => (q.continuation && prev?.kind === "query"
       ? { ...prev, plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, steps: [...(prev.steps ?? []), text].slice(-6) }
       : { kind: "query", plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, text, steps: [text] }));
+  }
+  // A record chosen in the input opens as a card in place (Chat preview data), not as a page change.
+  function openRecord(rec) {
+    setMirai(null);
+    setSearchMode(false);
+    setWork({ kind: "record", ...rec });
   }
   // Attached files (Home 2.1 Q3) open the files workspace; limits are checked before anything is read.
   function attachFiles(list) {
@@ -293,6 +299,7 @@ export function WorkspaceHome() {
                   miraiAvailable={miraiAvailable}
                   onAttach={attachFiles}
                   onRemoveAttachment={removeAttachment}
+                  onRecord={openRecord}
                 />
               )}
               {view === "space" && <SpaceView modulesByKey={modulesByKey} />}
@@ -300,7 +307,7 @@ export function WorkspaceHome() {
             </motion.div>
           </AnimatePresence>
         </div>
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} attachments={work?.kind === "files" ? work.files : []} onRemoveAttachment={removeAttachment} queryPlan={work?.kind === "query" ? work.plan : null} />}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} attachments={work?.kind === "files" ? work.files : []} onRemoveAttachment={removeAttachment} onRecord={openRecord} queryPlan={work?.kind === "query" ? work.plan : null} />}
       </div>
     </MotionConfig>
   );

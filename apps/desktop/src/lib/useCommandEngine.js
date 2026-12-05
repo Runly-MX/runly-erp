@@ -232,6 +232,7 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
     retry,
     showEmpty,
     miraiAvailable,
+    homeSources,
     runItem,
   };
 }

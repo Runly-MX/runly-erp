@@ -26,6 +26,8 @@ const HomeMiraiConversation = lazy(() => import("./HomeMiraiConversation").then(
 const HomeQueryWorkspace = lazy(() => import("./HomeQueryWorkspace"));
 // Attached files (Home 2.1 Q3): readers, tables and the serial comparison load only when a file is attached.
 const HomeAttachmentWorkspace = lazy(() => import("./HomeAttachmentWorkspace"));
+// A record chosen in the input opens as a card in place.
+const HomeRecordWorkspace = lazy(() => import("./HomeRecordWorkspace"));
 
 const ROW_LIMIT = 6;
 let entranceDone = false;
@@ -35,14 +37,15 @@ const TILE =
   "cursor-pointer outline-none transition-[transform,background-color,box-shadow] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50 motion-reduce:transform-none";
 
 // Rows of pill chips (the same chip the classic Home uses) with a remove "x" that stays visible on touch.
-function AppRow({ title, icon: Icon, modules, launcher, onRemove, removeLabel, action }) {
+function AppRow({ title, icon: Icon, modules, launcher, onRemove, removeLabel, action, oneLine = false }) {
   if (modules.length === 0 && !action) return null;
   return (
     <motion.div variants={fadeRise} className="w-full">
       <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">
         <Icon size={13} aria-hidden /> {title}
       </p>
-      <div className="flex flex-wrap justify-center gap-2">
+      {/* oneLine: the row is one chip tall and what wraps past it is clipped (desktop Continuar). */}
+      <div className={cn("flex flex-wrap justify-center gap-2", oneLine && "max-h-10 overflow-hidden")}>
         {modules.map((m) => (
           <HomeRecentChip key={m.key} module={m} onClick={() => launcher.launch(m)} onRemove={onRemove} removeLabel={removeLabel} isOfflineBlocked={launcher.isOfflineBlocked(m)} />
         ))}
@@ -100,7 +103,7 @@ export function HomePrefsMenu({ appCount, onShowApps, onClassic }) {
   );
 }
 
-export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, work, onQuery, onWorkChange, onWorkClose, miraiAvailable, onAttach, onRemoveAttachment }) {
+export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, work, onQuery, onWorkChange, onWorkClose, miraiAvailable, onAttach, onRemoveAttachment, onRecord }) {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
   const { favorites, toggleFavorite } = useAppViewPrefs();
@@ -137,7 +140,9 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
           <Suspense fallback={<div className="fluid-glass h-64 w-full rounded-[1.75rem]" aria-busy="true" />}>
             {work.kind === "files"
               ? <HomeAttachmentWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} />
-              : <HomeQueryWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} onMirai={miraiAvailable ? onMiraiSend : null} />}
+              : work.kind === "record"
+                ? <HomeRecordWorkspace work={work} onClose={onWorkClose} />
+                : <HomeQueryWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} onMirai={miraiAvailable ? onMiraiSend : null} />}
           </Suspense>
         </div>
         {!isMobile && (
@@ -149,6 +154,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
               onMiraiSend={onMiraiSend}
               onQuery={onQuery}
               onAttach={onAttach}
+              onRecord={onRecord}
               attachments={files}
               onRemoveAttachment={onRemoveAttachment}
               queryPlan={work.kind === "query" ? work.plan : null}
@@ -167,6 +173,8 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       className={cn(
         "relative mx-auto flex w-full max-w-3xl flex-col items-center px-5 pb-10 text-center transition-[padding] duration-200 ease-out md:px-6",
         searchMode ? "pt-6 md:pt-8" : "pt-[12vh] md:pt-[13vh]",
+        // Searching on desktop: the box sinks to the bottom of the screen and results open above it, like a chat.
+        searchMode && !isMobile && "min-h-[calc(var(--shell-viewport-height,100dvh)-5rem)]",
       )}
     >
       {/* Desktop shows this menu next to the view switcher (WorkspaceHome). */}
@@ -196,9 +204,9 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       </div>
 
       {!isMobile && (
-        // layout="position": when the greeting steps aside, the composer glides up instead of jumping.
-        <motion.div variants={fadeRise} layout="position" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", !searchMode && "mt-10")}>
-          <HomeComposer variant="hero" onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} />
+        // layout="position": when searching starts the composer glides down to the bottom instead of jumping.
+        <motion.div variants={fadeRise} layout="position" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
+          <HomeComposer variant="hero" opensUp={searchMode} onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} onRecord={onRecord} />
         </motion.div>
       )}
 
@@ -238,7 +246,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {!searchMode && <HomePulse modules={modules} />}
 
       <div className={cn("mt-10 flex w-full flex-col gap-6 md:mt-14", searchMode && "hidden")}>
-        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
+        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" oneLine={!isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
         <AppRow
           title="Favoritos"
           icon={Star}
