@@ -62,3 +62,46 @@ fn files_are_sealed_and_swaps_are_detected() {
     assert!(!rt.audit_chain_valid().unwrap());
     let _ = std::fs::remove_dir_all(d);
 }
+
+fn seal_file(d: &PathBuf, name: &str, data: &[u8]) {
+    let purpose = format!("runly.local-runtime/runly.prototype/{name}/v1");
+    std::fs::write(d.join(name), vault::seal(&purpose, data).unwrap()).unwrap();
+}
+
+#[test]
+fn f01c_pending_queue_moves_into_the_journal_without_loss() {
+    let d = dir("legacy");
+    std::fs::create_dir_all(&d).unwrap();
+    let queue = serde_json::json!([{ "id": "00000000-0000-4000-8000-000000000001", "text": "nota 1", "user": "u1", "at": 5 }, { "id": "00000000-0000-4000-8000-000000000002", "text": "nota 2", "user": "u1", "at": 6 }]);
+    seal_file(&d, "queue.json", queue.to_string().as_bytes());
+    // Without a device identity the notes cannot be attributed: the old file must stay exactly where it is.
+    let rt = Runtime::new(d.clone()).unwrap();
+    assert!(rt.storage_error.as_deref().unwrap_or("").starts_with("LEGACY_IMPORT_FAILED"));
+    assert!(d.join("queue.json").exists() && rt.pending().unwrap().is_empty());
+    drop(rt);
+    let id = serde_json::json!({ "deviceId": "dev1", "companyId": "co", "trust": { "instanceId": "inst", "keys": [] }, "highestSerial": 1, "highWater": 10, "revoked": false, "credentials": {}, "attempts": {} });
+    seal_file(&d, "identity.json", id.to_string().as_bytes());
+    let rt = Runtime::new(d.clone()).unwrap();
+    assert!(rt.storage_error.is_none(), "{:?}", rt.storage_error);
+    assert_eq!(rt.pending().unwrap().len(), 2);
+    assert!(!d.join("queue.json").exists() && d.join("queue.json.imported").exists());
+    let ids: Vec<String> = rt.pending().unwrap().iter().map(|p| p["opId"].as_str().unwrap().to_string()).collect();
+    assert_eq!(ids, ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]);
+    drop(rt);
+    assert_eq!(Runtime::new(d.clone()).unwrap().pending().unwrap().len(), 2, "importing twice does not duplicate");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn storage_fails_closed_when_the_master_key_cannot_be_opened() {
+    let d = dir("nokey");
+    let rt = Runtime::new(d.clone()).unwrap();
+    assert!(rt.store.is_some());
+    rt.audit(1, "x", None).unwrap();
+    drop(rt);
+    // A swapped sealed file (wrong purpose) does not open: no database, no plain-text fallback.
+    std::fs::copy(d.join("audit.key"), d.join("db.master")).unwrap();
+    let rt = Runtime::new(d.clone()).unwrap();
+    assert!(rt.store.is_none() && rt.storage_error.is_some());
+    let _ = std::fs::remove_dir_all(d);
+}
