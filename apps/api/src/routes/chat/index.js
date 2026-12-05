@@ -24,6 +24,7 @@ import { createCallTranscriptService } from "../calls/call-transcript-service.js
 import { createMiraiRoutes } from "./mirai-routes.js";
 import { createMiraiActionsStack } from "./mirai-actions-wiring.js";
 import { createShowRecordsTool } from "./mirai-record-links.js";
+import { createShowQueryResultTool } from "./mirai-query-result.js";
 import { createVisionService } from "../../services/vision-service.js";
 import { createLinkPreviewService } from "../../services/link-preview-service.js";
 import { createChatExternalInboxService } from "./chat-external-inbox-service.js";
@@ -81,7 +82,7 @@ function handleError(c, err, fallback) {
 
 const uuidParamSchema = z.string().uuid();
 
-export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService = null, broadcaster = null, resolveUserContext = null, officeService = null }) {
+export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService = null, broadcaster = null, resolveUserContext = null, officeService = null, homeQuery = null }) {
   requirePermission = withResourceInvitationAccess({ prisma, requirePermission, resourceType: 'chat' });
   const app = new Hono();
   const permissionsService = createChatPermissionsService({ prisma });
@@ -195,6 +196,7 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
     callTranscriptService,
     moduleTools: miraiActions.moduleTools,
     showRecords: createShowRecordsTool({ resolveEntityRefs: entityReferencesService.resolveEntityRefs }),
+    showQueryResult: homeQuery ? createShowQueryResultTool({ getService: homeQuery }) : null,
   });
   const miraiTtsService = createMiraiTtsService();
 

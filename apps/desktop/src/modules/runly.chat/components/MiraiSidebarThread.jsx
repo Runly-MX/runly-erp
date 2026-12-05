@@ -20,6 +20,7 @@ import { trackMiraiTurn, untrackMiraiTurn } from "../../../lib/miraiTurns";
 import { MiraiRichBody } from "./MiraiRichBody";
 import { MiraiProposalCard } from "./MiraiProposalCard";
 import { EntityReferenceCard } from "./EntityReferenceCard";
+import { MiraiResultCard } from "./MiraiResultCard";
 import { AttachmentPreviewCard } from "./AttachmentPreviewCard";
 import { AttachmentsBlock } from "./MessageAttachments";
 import { ChatAttachmentViewer } from "./ChatAttachmentViewer";
@@ -388,6 +389,11 @@ export function MiraiSidebarThread({ conversationId, onSent, autoSend = null, on
                 {m.metadata.entityRefs.map((ref, idx) => (
                   <EntityReferenceCard key={`${ref.entityType}:${ref.recordId}:${idx}`} reference={ref} />
                 ))}
+              </div>
+            )}
+            {m.sender_type !== "user" && m.metadata?.resultBlocks?.length > 0 && (
+              <div className="ml-9 flex flex-col gap-2">
+                {m.metadata.resultBlocks.map((block, idx) => <MiraiResultCard key={idx} block={block} />)}
               </div>
             )}
             {m.metadata?.miraiProposalId && (

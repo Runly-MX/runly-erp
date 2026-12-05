@@ -17,6 +17,7 @@ import { EntityReferenceCard } from "./EntityReferenceCard";
 import "./EntityTokenChip";
 import { FileReferenceGroup } from "./FileReferenceGroup";
 import { MiraiProposalCard } from "./MiraiProposalCard";
+import { MiraiResultCard } from "./MiraiResultCard";
 import { AttachmentsBlock } from "./MessageAttachments";
 import { isMergeableMediaMessage } from "../lib/messageMedia";
 import { MessageQuote } from "./MessageQuote";
@@ -1082,6 +1083,8 @@ export function ChatMessageBubble({
               {fileRefs.length > 0 && <FileReferenceGroup references={fileRefs} isOwn={false} onOpen={onAttachmentClick} />}
             </div>
           )}
+
+          {!isDeleted && isAssistant && message.metadata?.resultBlocks?.map((block, idx) => <MiraiResultCard key={idx} block={block} className="mt-1" />)}
 
           {!isDeleted && isAssistant && message.metadata?.miraiProposalId && (
             <MiraiProposalCard proposalId={message.metadata.miraiProposalId} conversationId={message.conversation_id} />

@@ -2378,7 +2378,16 @@ app.route("/pwa", pwaRouter);
 //    concrete path prefix — `internal.use("*", ...)` + `app.route("/chat", internal)`,
 //    `mirai.use("/chat/mirai/*", ...)`, etc. Regression on 2026-09-08 (MirAI
 //    guard mounted at root, commit 59a439a6); see mirai-mount-scope.test.js.
-app.route("/", createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService, broadcaster, resolveUserContext: getUserContextByAuthId, officeService }));
+const homeQueryScope = createScopedErpContextResolver({ prisma, resolveUserContext: getUserContextByAuthId });
+const homeQueryCatalog = createHomeQueryCatalog({
+  prisma,
+  base: createHomeSources({ prisma }),
+  build: (sources) => createHomeQueryService({
+    prisma, sources,
+    registry: createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext: homeQueryScope, capabilities: sourceCapabilities(sources) }),
+  }),
+});
+app.route("/", createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService, broadcaster, resolveUserContext: getUserContextByAuthId, officeService, homeQuery: homeQueryCatalog }));
 const callsSmtpService = createSmtpService({ prisma });
 app.route("/", createCallsRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService, broadcaster, deliveryWorker: notificationDeliveryWorker, smtpService: callsSmtpService }));
 app.route("/", createNotesRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, broadcaster, notificationService }));
@@ -2683,18 +2692,7 @@ mountWithAuth(app, createUsersRouter({ prisma, requirePermission, requireAnyPerm
 mountWithAuth(app, createSearchRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
 // Home 2.1: deterministic queries over declared sources, availability decided by the same capability registry MirAI uses (no model, no internet).
 // Builder modules join through manifest.homeQueries (the catalog follows installs without a restart).
-const homeQueryScope = createScopedErpContextResolver({ prisma, resolveUserContext: getUserContextByAuthId });
-mountWithAuth(app, createHomeQueryRouter({
-  prisma, requireActiveCompany, supabaseAdmin,
-  service: createHomeQueryCatalog({
-    prisma,
-    base: createHomeSources({ prisma }),
-    build: (sources) => createHomeQueryService({
-      prisma, sources,
-      registry: createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext: homeQueryScope, capabilities: sourceCapabilities(sources) }),
-    }),
-  }),
-}));
+mountWithAuth(app, createHomeQueryRouter({ prisma, requireActiveCompany, supabaseAdmin, service: homeQueryCatalog }));
 mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, enrichFilesWithSignedUrls: filesService.enrichFilesWithSignedUrls.bind(filesService) }));
 mountWithAuth(app, createCatalogRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
 mountWithAuth(app, createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster, deviceService: posDeviceService }));
