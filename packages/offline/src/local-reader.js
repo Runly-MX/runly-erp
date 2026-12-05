@@ -5,7 +5,14 @@
 //   - the resource must have been downloaded, and not longer ago than its maxAgeMs;
 //   - an incomplete copy never answers "no records": an empty result from it is an error, not a list.
 // Responses carry X-Runly-Offline headers so the UI can say it is showing local data and how old it is.
+import Dexie from 'dexie'
 import { findResource, hasPermission } from './offline-capabilities.js'
+
+// Any Dexie write, in this tab or another one (Dexie relays it over BroadcastChannel), invalidates every
+// cached copy. Reading a 50k-record copy from IndexedDB costs ~0.6 s per request (F01-C §15).
+let generation = 0
+Dexie.on('storagemutated', () => { generation++ })
+const CACHE_ENTRIES = 4
 
 const UUID = '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})'
 const fold = (value) => String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -25,12 +32,17 @@ function paginate(rows, params, { defaultSize = 20, maxSize = 200 } = {}) {
   return { data: rows.slice((page - 1) * pageSize, page * pageSize), pagination: { page, pageSize, total: rows.length } }
 }
 
+// One collator for every comparison: localeCompare() per pair costs ~10x more on large copies (F01-C §15).
+const collator = new Intl.Collator('es', { sensitivity: 'base' })
+// ISO timestamps order correctly as plain strings; no locale rules needed.
+const PLAIN_KEYS = new Set(['createdAt', 'updatedAt', 'hireDate'])
+
 function sortRows(rows, keys, dir) {
   const sign = dir === 'desc' ? -1 : 1
   return rows.sort((a, b) => {
     for (const key of keys) {
       const x = a[key] ?? '', y = b[key] ?? ''
-      const cmp = typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y), 'es', { sensitivity: 'base' }) : x < y ? -1 : x > y ? 1 : 0
+      const cmp = (typeof x === 'string' || typeof y === 'string') && !PLAIN_KEYS.has(key) ? collator.compare(String(x), String(y)) : x < y ? -1 : x > y ? 1 : 0
       if (cmp) return cmp * sign
     }
     return 0
@@ -75,7 +87,7 @@ function contactsSummary(rows) {
 function contactTags(rows, params) {
   const needle = fold(params.get('q') ?? '')
   const tags = [...new Set(rows.flatMap((r) => r.tags ?? []))].filter((t) => fold(t).includes(needle))
-  return { data: tags.sort((a, b) => a.localeCompare(b, 'es')).slice(0, 50) }
+  return { data: tags.sort(collator.compare).slice(0, 50) }
 }
 
 // ── HR (mirrors apps/api/src/services/hr-service.js; omitted fields are null, never invented) ──────
@@ -137,8 +149,8 @@ function catalogList(rows, params) {
 const ROUTES = [
   { re: /^\/contacts\/summary$/, resource: ['runly.contacts', 'contact'], view: (ctx) => contactsSummary(ctx.rows) },
   { re: /^\/contacts\/tags$/, resource: ['runly.contacts', 'contact'], view: (ctx) => contactTags(ctx.rows, ctx.params) },
-  { re: new RegExp(`^/contacts/${UUID}/profile$`), resource: ['runly.contacts', 'contact'], detail: true, view: (ctx) => ({ data: ctx.record }) },
-  { re: new RegExp(`^/contacts/${UUID}$`), resource: ['runly.contacts', 'contact'], detail: true, view: (ctx) => ({ data: ctx.record }) },
+  { re: new RegExp(`^/contacts/${UUID}/profile$`), resource: ['runly.contacts', 'contact'], detail: true, byKey: true, view: (ctx) => ({ data: ctx.record }) },
+  { re: new RegExp(`^/contacts/${UUID}$`), resource: ['runly.contacts', 'contact'], detail: true, byKey: true, view: (ctx) => ({ data: ctx.record }) },
   { re: /^\/contacts$/, resource: ['runly.contacts', 'contact'], list: true, view: (ctx) => contactsList(ctx.rows, ctx.params) },
   {
     re: new RegExp(`^/hr/employees/${UUID}$`), resource: ['runly.hr', 'employee'], detail: true, needs: ['department', 'job_title'],
@@ -169,9 +181,24 @@ const ROUTES = [
 
 // getCoverage(resource) -> { syncedAt, complete } | null (the last download that reached this resource).
 export function createLocalReader({ db, getSession, getCoverage, onServe = () => {}, now = () => Date.now() }) {
+  // Views never mutate these arrays or rows (they filter/map into new ones), so a cached copy is safe to share.
+  const cache = new Map()
   async function readAll(moduleKey, entityType, companyId) {
-    const rows = await db.offline_records.where('[moduleKey+entityType+id]').between([moduleKey, entityType, ''], [moduleKey, entityType, '￿']).toArray()
-    return rows.filter((r) => !r.companyId || r.companyId === companyId).map((r) => r.data)
+    const key = `${moduleKey}|${entityType}|${companyId}`
+    const hit = cache.get(key)
+    if (hit && hit.generation === generation) return hit.rows
+    const seen = generation
+    const rows = (await db.offline_records.where('[moduleKey+entityType+id]').between([moduleKey, entityType, ''], [moduleKey, entityType, '￿']).toArray())
+      .filter((r) => !r.companyId || r.companyId === companyId).map((r) => r.data)
+    cache.delete(key)
+    if (cache.size >= CACHE_ENTRIES) cache.delete(cache.keys().next().value)
+    if (seen === generation) cache.set(key, { generation: seen, rows }) // a write landed while reading: do not keep it
+    return rows
+  }
+
+  async function readOne(moduleKey, entityType, id, companyId) {
+    const row = await db.offline_records.get([moduleKey, entityType, id])
+    return row && (!row.companyId || row.companyId === companyId) ? row.data : null
   }
 
   // Path relative to the API base -> route match, or null when this request is not served locally.
@@ -203,13 +230,14 @@ export function createLocalReader({ db, getSession, getCoverage, onServe = () =>
     if (resource.maxAgeMs && now() - Date.parse(coverage.syncedAt) > resource.maxAgeMs) {
       return unavailable('OFFLINE_EXPIRED', 'Sin conexión con el servidor. La copia guardada en este dispositivo es demasiado antigua para mostrarse.', coverage)
     }
-    const rows = await readAll(resource.moduleKey, resource.entityType, session.companyId)
+    // byKey: the view needs only the record itself, so read one row instead of the whole copy.
+    const rows = route.byKey ? [] : await readAll(resource.moduleKey, resource.entityType, session.companyId)
     const related = {
       departments: route.needs?.includes('department') ? await readAll('runly.hr', 'department', session.companyId) : [],
       jobTitles: route.needs?.includes('job_title') ? await readAll('runly.hr', 'job_title', session.companyId) : [],
     }
     related.employees = rows
-    const record = id ? rows.find((r) => r.id === id) ?? null : null
+    const record = !id ? null : route.byKey ? await readOne(resource.moduleKey, resource.entityType, id, session.companyId) : rows.find((r) => r.id === id) ?? null
     if (route.detail && !record) {
       return coverage.complete
         ? localResponse(404, { error: { code: 'NOT_FOUND', message: 'El registro no existe en la copia de este dispositivo.' }, code: 'NOT_FOUND' }, coverage)

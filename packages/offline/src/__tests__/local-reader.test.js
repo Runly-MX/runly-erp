@@ -115,6 +115,21 @@ describe('local reader', () => {
     assert.equal(r.match('/catalog/products'), null)
     assert.equal(r.match('/contacts', 'PUT'), null)
   })
+
+  it('a long-lived reader caches the copy but sees every later write, delete and other company', async () => {
+    const r = reader()
+    const ask = async (path) => (await (await r.respond(r.match(path))).json())
+    assert.equal((await ask('/contacts')).pagination.total, 2)
+    await seedContacts(db, [{ id: id(9), name: 'Nuevo', type: 'person', createdAt: '2026-04-01T00:00:00Z' }])
+    assert.equal((await ask('/contacts')).data[0].name, 'Nuevo')
+    await db.offline_records.update(['runly.contacts', 'contact', id(9)], { data: { id: id(9), companyId: CO, enabled: true, name: 'Editado', type: 'person', createdAt: '2026-04-01T00:00:00Z' } })
+    assert.equal((await ask('/contacts')).data[0].name, 'Editado')
+    await db.offline_records.delete(['runly.contacts', 'contact', id(9)])
+    assert.equal((await ask('/contacts')).pagination.total, 2)
+    assert.equal((await ask(`/contacts/${id(2)}`)).data.name, 'Comercial Norte', 'detail reads the single record')
+    current = { ...session(), companyId: '01900000-0000-7000-8000-0000000000c2' }
+    assert.equal((await ask('/contacts')).pagination.total, 0, 'another company never sees the cached copy')
+  })
 })
 
 describe('instance fetch', () => {
