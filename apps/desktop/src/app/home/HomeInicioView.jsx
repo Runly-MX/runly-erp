@@ -5,8 +5,8 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Clock3, History, LayoutGrid, SlidersHorizontal, Star, X } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, ModuleNavIcon, cn } from "@runly/ui";
+import { Clock3, History, LayoutGrid, Plus, SlidersHorizontal, Star } from "lucide-react";
+import { DropdownMenu, MiraiAvatar, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, ModuleNavIcon, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useAppViewPrefs } from "../../hooks/useAppViewPrefs";
 import { readRecentModuleKeys, removeRecentModule } from "../../lib/recentModules";
@@ -16,6 +16,7 @@ import { glassTileStyle } from "../../lib/paletteAccent";
 import { LAYOUT_GLIDE, fadeRise, staggerChildren } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { HomeComposer } from "./HomeComposer";
+import { HomeRecentChip } from "./HomeAppTiles";
 import { HomePulse } from "./HomePulse";
 
 // The conversation (chat thread, attachments, viewer) loads only when a MirAI chat starts.
@@ -32,60 +33,42 @@ let entranceDone = false;
 const TILE =
   "cursor-pointer outline-none transition-[transform,background-color,box-shadow] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50 motion-reduce:transform-none";
 
-// Phones: an icon over its name (a horizontal carousel). Wider screens: a soft capsule.
-function AppChip({ module, onLaunch, blocked, compact, onRemove }) {
-  const chip = (
-    <button
-      type="button"
-      onClick={() => onLaunch(module)}
-      disabled={blocked}
-      title={module.name}
-      className={cn(
-        TILE,
-        "shrink-0 text-[hsl(var(--foreground))] disabled:cursor-not-allowed disabled:opacity-40",
-        compact
-          ? "flex w-[4.75rem] snap-start flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-[11px] font-medium leading-tight"
-          : "fluid-glass flex min-h-11 max-w-60 items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium hover:bg-[var(--fluid-glass-bg-strong)]",
-      )}
-    >
-      <span className={compact ? undefined : "scale-[0.8]"}><ModuleIcon module={module} size={compact ? "md" : "sm"} /></span>
-      <span className={compact ? "line-clamp-2 w-full text-center" : "truncate"}>{module.name}</span>
-    </button>
-  );
-  if (!onRemove) return chip;
-  // The X sits on the chip's corner: always visible on touch, on hover/focus with a pointer.
-  return (
-    <span className="group/chip relative shrink-0">
-      {chip}
-      <button
-        type="button"
-        aria-label={`Quitar ${module.name} de la lista`}
-        title="Quitar de la lista"
-        onClick={onRemove}
-        className={cn(
-          "absolute flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-[hsl(var(--background))] text-[hsl(var(--muted-foreground))] shadow-sm outline-none transition-opacity duration-150 hover:text-[hsl(var(--foreground))] focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50",
-          compact ? "right-1 top-0.5" : "-right-1 -top-1",
-          "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/chip:opacity-100",
-        )}
-      >
-        <X size={11} aria-hidden />
-      </button>
-    </span>
-  );
-}
-
-function AppRow({ title, icon: Icon, modules, launcher, compact, onRemove }) {
-  if (modules.length === 0) return null;
+// Rows of pill chips (the same chip the classic Home uses) with a remove "x" that stays visible on touch.
+function AppRow({ title, icon: Icon, modules, launcher, onRemove, removeLabel, action }) {
+  if (modules.length === 0 && !action) return null;
   return (
     <motion.div variants={fadeRise} className="w-full">
       <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">
         <Icon size={13} aria-hidden /> {title}
       </p>
-      {/* Phones scroll the row sideways (no scrollbar, faded edges, no autoplay); wider screens wrap it. */}
-      <div className={compact ? "fluid-row-fade -mx-5 flex snap-x gap-1 overflow-x-auto px-4 pb-1" : "flex flex-wrap justify-center gap-2"}>
-        {modules.map((m) => <AppChip key={m.key} module={m} onLaunch={launcher.launch} blocked={launcher.isOfflineBlocked(m)} compact={compact} onRemove={onRemove ? () => onRemove(m.key) : undefined} />)}
+      <div className="flex flex-wrap justify-center gap-2">
+        {modules.map((m) => (
+          <HomeRecentChip key={m.key} module={m} onClick={() => launcher.launch(m)} onRemove={onRemove} removeLabel={removeLabel} isOfflineBlocked={launcher.isOfflineBlocked(m)} />
+        ))}
+        {action}
       </div>
     </motion.div>
+  );
+}
+
+// "+ Agregar": favorites are managed here without leaving the Inicio.
+function AddFavorite({ candidates, onAdd }) {
+  if (candidates.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label="Agregar a favoritos" className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-[hsl(var(--border))] px-3.5 text-sm font-medium text-[hsl(var(--muted-foreground))] outline-none transition-colors hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50">
+          <Plus size={14} aria-hidden /> Agregar
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="center" className="max-h-72 min-w-56 overflow-y-auto">
+        {candidates.map((m) => (
+          <DropdownMenuItem key={m.key} onSelect={() => onAdd(m.key)} className="gap-2.5">
+            <ModuleIcon module={m} size="sm" /> <span className="truncate">{m.name}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -128,10 +111,8 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
   const byKey = useMemo(() => new Map(modules.map((m) => [m.key, m])), [modules]);
   const [recentVersion, setRecentVersion] = useState(0);
   const recent = useMemo(() => readRecentModuleKeys().map((k) => byKey.get(k)).filter(Boolean).slice(0, ROW_LIMIT), [byKey, recentVersion]);
-  const favoriteModules = useMemo(
-    () => favorites.filter((k) => !recent.some((m) => m.key === k)).map((k) => byKey.get(k)).filter(Boolean).slice(0, ROW_LIMIT),
-    [favorites, recent, byKey],
-  );
+  // Every favorite is listed (so each one can be removed from here), not only those absent from Continuar.
+  const favoriteModules = useMemo(() => favorites.map((k) => byKey.get(k)).filter(Boolean), [favorites, byKey]);
   const shortcuts = useMemo(() => buildHomeShortcuts(modules.map((m) => m.key), QUICK_ACTIONS), [modules]);
 
   // A MirAI conversation takes the Inicio: the greeting and shortcuts cede their place.
@@ -195,6 +176,11 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       )}
       {/* While searching, the greeting steps aside (kept for screen readers) and the results get the room. */}
       <div className={searchMode ? "sr-only" : "contents"}>
+        {miraiAvailable && (
+          <motion.div variants={fadeRise} className="mb-3">
+            <MiraiAvatar size={isMobile ? 64 : 72} animated />
+          </motion.div>
+        )}
         <motion.p variants={fadeRise} className="text-[15px] font-medium text-[hsl(var(--muted-foreground))] md:text-base">
           {getGreeting()}
           {firstName ? `, ${firstName}` : ""}
@@ -250,8 +236,16 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {!searchMode && <HomePulse modules={modules} />}
 
       <div className={cn("mt-10 flex w-full flex-col gap-6 md:mt-14", searchMode && "hidden")}>
-        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} compact={isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
-        <AppRow title="Favoritos" icon={Star} modules={favoriteModules} launcher={launcher} compact={isMobile} onRemove={toggleFavorite} />
+        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
+        <AppRow
+          title="Favoritos"
+          icon={Star}
+          modules={favoriteModules}
+          launcher={launcher}
+          removeLabel="de favoritos"
+          onRemove={toggleFavorite}
+          action={<AddFavorite candidates={modules.filter((m) => !favorites.includes(m.key))} onAdd={toggleFavorite} />}
+        />
       </div>
     </motion.section>
   );

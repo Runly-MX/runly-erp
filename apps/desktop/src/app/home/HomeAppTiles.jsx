@@ -192,7 +192,7 @@ export function HomeFeaturedTile({
 // ---- Recent chip: pill shown in the header "Continuar" row ----
 // The remove "x" is a sibling button (no nested buttons); always visible on
 // touch screens, revealed on hover/focus with a mouse.
-export function HomeRecentChip({ module, onClick, onRemove, isOfflineBlocked }) {
+export function HomeRecentChip({ module, onClick, onRemove, isOfflineBlocked, removeLabel = "de recientes" }) {
   return (
     <span className="group/chip relative inline-flex max-w-56">
       <button
@@ -214,8 +214,8 @@ export function HomeRecentChip({ module, onClick, onRemove, isOfflineBlocked }) 
       {onRemove && (
         <button
           type="button"
-          aria-label={`Quitar ${module.name} de recientes`}
-          title="Quitar de recientes"
+          aria-label={`Quitar ${module.name} ${removeLabel}`}
+          title={`Quitar ${removeLabel}`}
           onClick={() => onRemove(module.key)}
           className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] opacity-0 transition-opacity hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))] focus-visible:opacity-100 group-hover/chip:opacity-100 [@media(hover:none)]:opacity-100"
         >

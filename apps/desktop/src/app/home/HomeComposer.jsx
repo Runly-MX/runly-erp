@@ -8,7 +8,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUp, FileSpreadsheet, FileText, Info, Loader2, Paperclip, Search, SearchX, Sparkles, WifiOff, X } from "lucide-react";
+import { ArrowUp, FileSpreadsheet, FileText, Info, Loader2, Paperclip, Search, SearchX, WifiOff, X } from "lucide-react";
 import { ErrorState, MiraiAvatar, ModuleNavIcon, cn } from "@runly/ui";
 import { useCommandStore } from "../../stores/command";
 import { useCommandEngine } from "../../lib/useCommandEngine";
@@ -431,6 +431,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
               <X size={16} />
             </button>
           )}
+          <div className="flex shrink-0 items-center gap-0.5">
           {!dock && !query && !mirai && (
             <kbd className="hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] transition-opacity duration-150 group-focus-within/composer:opacity-0 lg:inline">Ctrl K</kbd>
           )}
@@ -470,10 +471,11 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
                 dock ? "h-10 w-10" : "h-10 px-3.5 text-sm font-medium",
               )}
             >
-              <Sparkles size={dock ? 18 : 16} aria-hidden />
+              <MiraiAvatar size={dock ? 26 : 24} animated={!dock} title="MirAI" />
               {!dock && <span className="max-sm:sr-only">MirAI</span>}
             </button>
           )}
+          </div>
         </div>
       </div>
       {!up && panel}
