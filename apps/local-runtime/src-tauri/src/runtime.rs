@@ -37,6 +37,9 @@ pub struct Identity {
     pub high_water: i64,
     pub revoked: bool,
     pub credentials: BTreeMap<String, Credential>,
+    /// PIN attempts live with the grant: deleting them means deleting the device identity (admin re-provision).
+    #[serde(default)]
+    pub attempts: BTreeMap<String, Attempts>,
 }
 
 pub struct Session {
@@ -261,20 +264,19 @@ impl Runtime {
     }
 
     pub fn login(&mut self, user_id: &str, pin: &str, now: i64) -> Result<Value, String> {
-        let id = self.observe(now)?;
+        let mut id = self.observe(now)?;
         let cred = id.credentials.get(user_id).cloned().ok_or("NOT_ENROLLED")?;
-        let mut attempts: BTreeMap<String, Attempts> = self.read_json("attempts.json")?;
-        let current = attempts.get(user_id).cloned().unwrap_or_default();
+        let current = id.attempts.get(user_id).cloned().unwrap_or_default();
         let pending = match identity::begin_attempt(&current, now) {
             Ok(p) => p,
             Err(retry_at) => return Ok(json!({ "ok": false, "reason": "LOCKED", "retryAt": retry_at })),
         };
-        attempts.insert(user_id.into(), pending.clone());
-        self.write_json("attempts.json", &attempts)?; // persisted before checking: a kill here keeps the count
+        id.attempts.insert(user_id.into(), pending.clone());
+        self.save_identity(&id)?; // persisted before checking: a kill here keeps the count
         let ok = identity::pin_matches(pin, &identity::b64d(&cred.salt).map_err(String::from)?, cred.iterations, &self.secret("pepper.key")?, &identity::b64d(&cred.verifier).map_err(String::from)?);
         if ok {
-            attempts.insert(user_id.into(), Attempts::default());
-            self.write_json("attempts.json", &attempts)?;
+            id.attempts.insert(user_id.into(), Attempts::default());
+            self.save_identity(&id)?;
             self.session = Some(Session { user_id: user_id.into() });
         }
         self.audit(now, if ok { "login" } else { "login-failed" }, Some(user_id))?;

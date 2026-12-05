@@ -804,3 +804,32 @@ Las secciones 1 a 21 se conservan. Detalle en
 - Requisito futuro: deduplicar ventas POS por identidad comercial permanente, no por la retención de 30 días.
 - Siguiente entrega propuesta (F01-C): lector genérico RME3 con índices, escritura offline de catálogos de RH,
   activar/desactivar contactos offline, validación en móvil, preparación de ADR-04.
+
+## 23. Anexo F01-C (2026-12-05): identidad local, seguridad y base del runtime nativo
+
+Las secciones 1 a 22 se conservan. Detalle en
+[RUNLY_OFFLINE_F01C_LOCAL_IDENTITY.md](RUNLY_OFFLINE_F01C_LOCAL_IDENTITY.md).
+
+- Identidad local separada en cinco piezas: usuario en la nube, dispositivo (Ed25519), concesión offline firmada
+  por la instancia, operador local (PIN) y autoridad local `device.recover`. Un JWT vencido nunca autoriza offline.
+- Aprovisionamiento con autorización de administrador (`identity.devices.*`), prueba de posesión de la clave,
+  idempotencia por solicitud, renovación con serie monótona, revocación, rotación por endoso y aviso de respaldo
+  restaurado (`staleSerial`).
+- Modos ONLINE_ONLY y OFFLINE_AUTHORIZED con vigencias de 24h, 7d, 15d y 30d; LOCAL_PERMANENT queda para Edge.
+  Al vencer nunca se borran pendientes; sincronizar siempre está permitido.
+- ADR-04 validado en un crate aislado (`apps/local-runtime`, debug):
+  - comandos acotados, ACL sólo local, origen verificado y CSP sólo IPC;
+  - DPAPI por propósito, PIN con PBKDF2 + pimienta y bloqueo persistente, auditoría con cadena HMAC.
+  - Arranque en frío demostrado en el binario real: 11 de 11 pasos y 22 de 22 comprobaciones.
+  - No reemplaza el host actual. **D2 sigue abierto** en ERP y POS.
+- Versionado: `contact.row_version` gestionado por triggers sustituye a `updatedAt` como versión offline de
+  contactos.
+- Creaciones con resultado desconocido: se reconcilian de forma exacta con una clave de idempotencia y quedan
+  marcadas "Sin confirmar".
+- Lector local: caché invalidado entre pestañas y detalle por clave. A 50 000 registros, las lecturas repetidas
+  pasan de unos 600 ms a entre 6 y 60 ms.
+- §19 en navegador real: LAN sin internet, dos pestañas, cierre total, 390x844 y memoria, 6 de 6.
+- Commerce canónica 217/217. Android NO APTO (sin implementación). RH y activar/desactivar contactos siguen en
+  línea, con motivo.
+- Siguiente entrega propuesta (F01-D): host nativo con UI empaquetada, bóveda TPM/Keystore, persistencia
+  estructurada local, UI de dispositivos y catálogo POS de sólo lectura.
