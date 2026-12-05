@@ -189,7 +189,10 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const users = await grantUsers(companyId, device.users ?? [], device.capabilities)
     // Serial and renewal commit together; a concurrent renewal gets the next serial, never the same one.
     const updated = await prisma.offlineDevice.update({ where: { id: device.id }, data: { grantSerial: { increment: 1 }, users, lastRenewedAt: new Date(now()) } })
-    return { status: 'ACTIVE', device: publicDevice(updated), grant: await issue(updated, users, updated.grantSerial), trust: await trust(), serverTime: now() }
+    // A serial behind the issued one means the device state was restored from a backup (or copied).
+    const staleSerial = Number(body?.serial) < device.grantSerial
+    if (staleSerial) console.warn('[offline-devices] renewal from an older grant serial', device.id)
+    return { status: 'ACTIVE', device: publicDevice(updated), grant: await issue(updated, users, updated.grantSerial), trust: await trust(), serverTime: now(), staleSerial }
   }
 
   async function revoke({ companyId, actorId, deviceId, reason }) {

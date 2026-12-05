@@ -1,0 +1,15 @@
+[[permission]]
+identifier = "allow-local-identity"
+description = "Scoped local identity and synthetic resource commands of the F01-C prototype."
+commands.allow = [
+  "identity_status",
+  "identity_provision",
+  "identity_login",
+  "identity_logout",
+  "identity_authorize",
+  "identity_renew",
+  "local_catalog",
+  "local_note_create",
+  "local_pending",
+  "identity_recover_export",
+]

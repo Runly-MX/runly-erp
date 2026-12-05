@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-identity-authorize"
+description = "Enables the identity_authorize command without any pre-configured scope."
+commands.allow = ["identity_authorize"]
+
+[[permission]]
+identifier = "deny-identity-authorize"
+description = "Denies the identity_authorize command without any pre-configured scope."
+commands.deny = ["identity_authorize"]

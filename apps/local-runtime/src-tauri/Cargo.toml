@@ -1,0 +1,24 @@
+[package]
+name = "runly_local_runtime"
+version = "0.0.1"
+description = "Runly local runtime prototype (F01-C, ADR-04). Diagnostic build, not a product."
+edition = "2021"
+publish = false
+
+[lib]
+name = "runly_local_runtime_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.11.5", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ring = "0.17"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

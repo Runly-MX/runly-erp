@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-identity-recover-export"
+description = "Enables the identity_recover_export command without any pre-configured scope."
+commands.allow = ["identity_recover_export"]
+
+[[permission]]
+identifier = "deny-identity-recover-export"
+description = "Denies the identity_recover_export command without any pre-configured scope."
+commands.deny = ["identity_recover_export"]

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Runly - prototipo local</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; color: #111827; background: #f9fafb; }
+    section { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+    h1 { font-size: 18px; margin: 0 0 12px; } h2 { font-size: 14px; margin: 0 0 8px; }
+    input, button { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #d1d5db; margin: 2px 0; }
+    button { background: #111827; color: #fff; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Runly - prototipo de runtime local (diagnostico, datos sinteticos)</h1>
+  <section><h2>Estado</h2><pre id="status">Cargando...</pre></section>
+  <section>
+    <h2>Operador</h2>
+    <input id="user" placeholder="Usuario (id)" aria-label="Usuario" />
+    <input id="pin" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" />
+    <button type="button" id="login">Entrar</button>
+    <button type="button" id="logout">Salir</button>
+  </section>
+  <section>
+    <h2>Recurso local</h2>
+    <button type="button" id="catalog">Ver catalogo</button>
+    <input id="note" placeholder="Nota" aria-label="Nota" />
+    <button type="button" id="create">Crear nota</button>
+    <button type="button" id="recover">Exportar pendientes</button>
+  </section>
+  <section><h2>Resultado</h2><pre id="out"></pre></section>
+  <script src="app.js"></script>
+</body>
+</html>

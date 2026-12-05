@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-identity-logout"
+description = "Enables the identity_logout command without any pre-configured scope."
+commands.allow = ["identity_logout"]
+
+[[permission]]
+identifier = "deny-identity-logout"
+description = "Denies the identity_logout command without any pre-configured scope."
+commands.deny = ["identity_logout"]

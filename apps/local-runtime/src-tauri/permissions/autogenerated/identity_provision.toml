@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-identity-provision"
+description = "Enables the identity_provision command without any pre-configured scope."
+commands.allow = ["identity_provision"]
+
+[[permission]]
+identifier = "deny-identity-provision"
+description = "Denies the identity_provision command without any pre-configured scope."
+commands.deny = ["identity_provision"]

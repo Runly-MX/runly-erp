@@ -240,6 +240,9 @@ export const identityMap = createModuleManifest({
     { key: "profile.password.update", name: "Update Own Password" },
     { key: "identity.chat_reports.read", name: "Read Chat Reports" },
     { key: "identity.chat_reports.manage", name: "Manage Chat Reports" },
+    { key: "identity.devices.read", name: "Read Offline Devices" },
+    { key: "identity.devices.provision", name: "Provision Offline Devices" },
+    { key: "identity.devices.revoke", name: "Revoke Offline Devices" },
   ],
   acl: {
     module: "identity.access",

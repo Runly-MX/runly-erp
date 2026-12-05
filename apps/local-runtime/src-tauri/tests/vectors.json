@@ -1,0 +1,406 @@
+{
+  "trust": {
+    "instanceId": "0190d000-0000-7000-8000-000000000001",
+    "keys": [
+      {
+        "kid": "k1",
+        "publicKey": "l1Cg_6ploxJl8e2Kb7Cp2hk921Q2ja1Qc3YFG_ykXso"
+      }
+    ]
+  },
+  "claims": {
+    "v": "runly.offline-grant/v1",
+    "iss": {
+      "instanceId": "0190d000-0000-7000-8000-000000000001",
+      "kid": "k1"
+    },
+    "instanceId": "0190d000-0000-7000-8000-000000000001",
+    "companyId": "company-a",
+    "appId": "runly.prototype",
+    "deviceId": "device-a",
+    "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+    "mode": "OFFLINE_AUTHORIZED",
+    "serial": 3,
+    "iat": 1800000000000,
+    "nbf": 1800000000000,
+    "exp": 1800604800000,
+    "readGraceMs": 259200000,
+    "maxClockSkewMs": 600000,
+    "operatorValidityMs": 604800000,
+    "policyVersion": 1,
+    "capabilities": [
+      "prototype.catalog.read",
+      "prototype.note.create",
+      "device.recover"
+    ],
+    "users": [
+      {
+        "userId": "cashier",
+        "capabilities": [
+          "prototype.catalog.read",
+          "prototype.note.create"
+        ]
+      },
+      {
+        "userId": "supervisor",
+        "capabilities": [
+          "prototype.catalog.read",
+          "prototype.note.create",
+          "device.recover"
+        ]
+      }
+    ]
+  },
+  "grants": [
+    {
+      "name": "valid",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.seu1YaZYeac-QdknmoN192A9YAfUGWvqRa2lioMpFSUyMN6sfItP1Jd2ITkDhCasfIcSVLR5J3KblCF-ZnogBw",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "OK"
+    },
+    {
+      "name": "bad-signature",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.seu1YaZYeac-QdknmoN192A9YAfUGWvqRa2lioMpFSUyMN6sfItP1Jd2ITkDhCasfIcSVLR5J3KblCF-ZnAAAA",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "BAD_SIGNATURE"
+    },
+    {
+      "name": "tampered",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODI1OTIwMDAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.seu1YaZYeac-QdknmoN192A9YAfUGWvqRa2lioMpFSUyMN6sfItP1Jd2ITkDhCasfIcSVLR5J3KblCF-ZnogBw",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "BAD_SIGNATURE"
+    },
+    {
+      "name": "foreign-issuer",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.CdefjEgTRziW5ePsj-jGOChlOfXrzo-oYS5oWYfycqmrwAlPd1GAcMtfXiKYOEotUrEVYbeOLciu0gWN9qbZAA",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "BAD_SIGNATURE"
+    },
+    {
+      "name": "unknown-key",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoia1gifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.EeY6baA5BpYEjDryFl13T8nK6dsFWdnmP5fb7PYLyymT7N8euFGm76eVaco5MOwShg9hlmDEYHsL2xyZtzaHBA",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "UNKNOWN_KEY"
+    },
+    {
+      "name": "wrong-device",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.seu1YaZYeac-QdknmoN192A9YAfUGWvqRa2lioMpFSUyMN6sfItP1Jd2ITkDhCasfIcSVLR5J3KblCF-ZnogBw",
+      "expect": {
+        "deviceId": "device-b",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "WRONG_DEVICE"
+    },
+    {
+      "name": "copied-to-other-device",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.seu1YaZYeac-QdknmoN192A9YAfUGWvqRa2lioMpFSUyMN6sfItP1Jd2ITkDhCasfIcSVLR5J3KblCF-ZnogBw",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "WjD43PEJkh7rZRHuUa-bCM5htCa-emYTUDMGQHBOcLw",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "WRONG_DEVICE"
+    },
+    {
+      "name": "wrong-company",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.seu1YaZYeac-QdknmoN192A9YAfUGWvqRa2lioMpFSUyMN6sfItP1Jd2ITkDhCasfIcSVLR5J3KblCF-ZnogBw",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-b",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "WRONG_COMPANY"
+    },
+    {
+      "name": "wrong-instance",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoib3RoZXIiLCJraWQiOiJrMSJ9LCJpbnN0YW5jZUlkIjoib3RoZXIiLCJjb21wYW55SWQiOiJjb21wYW55LWEiLCJhcHBJZCI6InJ1bmx5LnByb3RvdHlwZSIsImRldmljZUlkIjoiZGV2aWNlLWEiLCJkZXZpY2VLZXkiOiJRYTBjcW5YUUNNcVRtNlNCcXNzZm1nY2ZQamNjVlVPb25PZ0NBSXlQTWhRIiwibW9kZSI6Ik9GRkxJTkVfQVVUSE9SSVpFRCIsInNlcmlhbCI6MywiaWF0IjoxODAwMDAwMDAwMDAwLCJuYmYiOjE4MDAwMDAwMDAwMDAsImV4cCI6MTgwMDYwNDgwMDAwMCwicmVhZEdyYWNlTXMiOjI1OTIwMDAwMCwibWF4Q2xvY2tTa2V3TXMiOjYwMDAwMCwib3BlcmF0b3JWYWxpZGl0eU1zIjo2MDQ4MDAwMDAsInBvbGljeVZlcnNpb24iOjEsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXSwidXNlcnMiOlt7InVzZXJJZCI6ImNhc2hpZXIiLCJjYXBhYmlsaXRpZXMiOlsicHJvdG90eXBlLmNhdGFsb2cucmVhZCIsInByb3RvdHlwZS5ub3RlLmNyZWF0ZSJdfSx7InVzZXJJZCI6InN1cGVydmlzb3IiLCJjYXBhYmlsaXRpZXMiOlsicHJvdG90eXBlLmNhdGFsb2cucmVhZCIsInByb3RvdHlwZS5ub3RlLmNyZWF0ZSIsImRldmljZS5yZWNvdmVyIl19XX0.mnAWv5fEt38kOuwXQlxap_YKUrDvvDN3s_fJJjEuYAHaNgGE4qfyDRGwyg-gcZvp6VMDNdimsCg4N3bixGNODQ",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "WRONG_INSTANCE"
+    },
+    {
+      "name": "wrong-app",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucG9zIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.4h6U8KTbDmWvb4yxEu44zBhOF1M7qh0t4qLkRbtiDhmJ_MkiC7cnOJTZhHwqs81lTzBcXGkXgBrJ9Jr44MQTCQ",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "WRONG_APP"
+    },
+    {
+      "name": "old-grant-restored",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.seu1YaZYeac-QdknmoN192A9YAfUGWvqRa2lioMpFSUyMN6sfItP1Jd2ITkDhCasfIcSVLR5J3KblCF-ZnogBw",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 4
+      },
+      "code": "ROLLBACK"
+    },
+    {
+      "name": "wrong-version",
+      "token": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MCIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazEifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjozLCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.7wUWQ4MqFNBycxa5fvydWAh5p-yEp2aEOwxnGcfSL2YE5_QFRen5Lht4RFYZFphFbMfSpmuHFKCkBbu0cwl9DQ",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "WRONG_VERSION"
+    },
+    {
+      "name": "malformed",
+      "token": "not-a-token",
+      "expect": {
+        "deviceId": "device-a",
+        "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+        "companyId": "company-a",
+        "appId": "runly.prototype",
+        "highestSerial": 3
+      },
+      "code": "MALFORMED"
+    }
+  ],
+  "decisions": [
+    {
+      "name": "valid-create",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.note.create",
+        "intent": "create",
+        "now": 1800086400000
+      },
+      "allow": true,
+      "reason": "VALID"
+    },
+    {
+      "name": "expired-create",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.note.create",
+        "intent": "create",
+        "now": 1800691200000
+      },
+      "allow": false,
+      "reason": "EXPIRED"
+    },
+    {
+      "name": "expired-read-grace",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.catalog.read",
+        "intent": "read",
+        "now": 1800691200000
+      },
+      "allow": true,
+      "reason": "READ_GRACE"
+    },
+    {
+      "name": "expired-read-after-grace",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.catalog.read",
+        "intent": "read",
+        "now": 1800950400000
+      },
+      "allow": false,
+      "reason": "EXPIRED"
+    },
+    {
+      "name": "expired-sync",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "x",
+        "intent": "sync",
+        "now": 1803456000000
+      },
+      "allow": true,
+      "reason": "SYNC_ALWAYS"
+    },
+    {
+      "name": "expired-recover-supervisor",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "supervisor",
+        "capability": "device.recover",
+        "intent": "recover",
+        "now": 1803456000000
+      },
+      "allow": true,
+      "reason": "RECOVER"
+    },
+    {
+      "name": "recover-cashier-denied",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "device.recover",
+        "intent": "recover",
+        "now": 1800086400000
+      },
+      "allow": false,
+      "reason": "RECOVER"
+    },
+    {
+      "name": "capability-denied",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.refund",
+        "intent": "create",
+        "now": 1800086400000
+      },
+      "allow": false,
+      "reason": "CAPABILITY_DENIED"
+    },
+    {
+      "name": "unknown-user",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "intruder",
+        "capability": "prototype.note.create",
+        "intent": "create",
+        "now": 1800086400000
+      },
+      "allow": false,
+      "reason": "UNKNOWN_USER"
+    },
+    {
+      "name": "clock-rollback",
+      "input": {
+        "highWater": 1800259200000,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.note.create",
+        "intent": "create",
+        "now": 1800086400000
+      },
+      "allow": false,
+      "reason": "CLOCK_ROLLBACK"
+    },
+    {
+      "name": "clock-before-issue",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.note.create",
+        "intent": "create",
+        "now": 1799913600000
+      },
+      "allow": false,
+      "reason": "CLOCK_ROLLBACK"
+    },
+    {
+      "name": "clock-forward-expires",
+      "input": {
+        "highWater": 0,
+        "revoked": false,
+        "userId": "cashier",
+        "capability": "prototype.note.create",
+        "intent": "create",
+        "now": 1802592000000
+      },
+      "allow": false,
+      "reason": "EXPIRED"
+    },
+    {
+      "name": "revoked-create",
+      "input": {
+        "highWater": 0,
+        "revoked": true,
+        "userId": "supervisor",
+        "capability": "prototype.note.create",
+        "intent": "create",
+        "now": 1800086400000
+      },
+      "allow": false,
+      "reason": "REVOKED"
+    },
+    {
+      "name": "revoked-recover",
+      "input": {
+        "highWater": 0,
+        "revoked": true,
+        "userId": "supervisor",
+        "capability": "device.recover",
+        "intent": "recover",
+        "now": 1800086400000
+      },
+      "allow": true,
+      "reason": "REVOKED"
+    }
+  ],
+  "endorsement": "eyJ2IjoicnVubHkub2ZmbGluZS1rZXktZW5kb3JzZW1lbnQvdjEiLCJpc3MiOnsiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImtpZCI6ImsxIn0sImluc3RhbmNlSWQiOiIwMTkwZDAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJrZXkiOnsia2lkIjoiazIiLCJwdWJsaWNLZXkiOiJxUlYzRTFNbHlLNkVnZ0Rha2lSZUZmUUJ2N29DVTBUZ1NDem5pNzh3VXY0In0sImlhdCI6MTgwMDAwMDAwMDAwMH0.t-1Ff-Oxwc6IRJm37y_v6_p9VFdSmMCYTqTC5KUJVLc6GFXvLUFycPEgyo9b0hNm_aBTX5V8cxZxKQ-oCsKoBg",
+  "forgedEndorsement": "eyJ2IjoicnVubHkub2ZmbGluZS1rZXktZW5kb3JzZW1lbnQvdjEiLCJpc3MiOnsiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImtpZCI6ImsxIn0sImluc3RhbmNlSWQiOiIwMTkwZDAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJrZXkiOnsia2lkIjoiazIiLCJwdWJsaWNLZXkiOiJxUlYzRTFNbHlLNkVnZ0Rha2lSZUZmUUJ2N29DVTBUZ1NDem5pNzh3VXY0In0sImlhdCI6MTgwMDAwMDAwMDAwMH0.zgQradRzsUwInF0q2T1KXg4ADt229pqDjD8yOIxf1hzQi9Kzhf471S7vsqztuFaeKMlx6a9lrTrhimR8Cc08DQ",
+  "rotatedGrant": "eyJ2IjoicnVubHkub2ZmbGluZS1ncmFudC92MSIsImlzcyI6eyJpbnN0YW5jZUlkIjoiMDE5MGQwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwia2lkIjoiazIifSwiaW5zdGFuY2VJZCI6IjAxOTBkMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMSIsImNvbXBhbnlJZCI6ImNvbXBhbnktYSIsImFwcElkIjoicnVubHkucHJvdG90eXBlIiwiZGV2aWNlSWQiOiJkZXZpY2UtYSIsImRldmljZUtleSI6IlFhMGNxblhRQ01xVG02U0Jxc3NmbWdjZlBqY2NWVU9vbk9nQ0FJeVBNaFEiLCJtb2RlIjoiT0ZGTElORV9BVVRIT1JJWkVEIiwic2VyaWFsIjo0LCJpYXQiOjE4MDAwMDAwMDAwMDAsIm5iZiI6MTgwMDAwMDAwMDAwMCwiZXhwIjoxODAwNjA0ODAwMDAwLCJyZWFkR3JhY2VNcyI6MjU5MjAwMDAwLCJtYXhDbG9ja1NrZXdNcyI6NjAwMDAwLCJvcGVyYXRvclZhbGlkaXR5TXMiOjYwNDgwMDAwMCwicG9saWN5VmVyc2lvbiI6MSwiY2FwYWJpbGl0aWVzIjpbInByb3RvdHlwZS5jYXRhbG9nLnJlYWQiLCJwcm90b3R5cGUubm90ZS5jcmVhdGUiLCJkZXZpY2UucmVjb3ZlciJdLCJ1c2VycyI6W3sidXNlcklkIjoiY2FzaGllciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIl19LHsidXNlcklkIjoic3VwZXJ2aXNvciIsImNhcGFiaWxpdGllcyI6WyJwcm90b3R5cGUuY2F0YWxvZy5yZWFkIiwicHJvdG90eXBlLm5vdGUuY3JlYXRlIiwiZGV2aWNlLnJlY292ZXIiXX1dfQ.OC_AxcINDCoA3vOqt8anK97zk7s6ZTdt19ra44kGwM52YQ00giWO4RBgGrAxcly4sJR-h35MQj7e0CTTjeikBw",
+  "expect": {
+    "deviceId": "device-a",
+    "deviceKey": "Qa0cqnXQCMqTm6SBqssfmgcfPjccVUOonOgCAIyPMhQ",
+    "companyId": "company-a",
+    "appId": "runly.prototype",
+    "highestSerial": 3
+  }
+}

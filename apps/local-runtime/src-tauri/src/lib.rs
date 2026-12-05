@@ -1,0 +1,33 @@
+pub mod commands;
+pub mod identity;
+pub mod runtime;
+pub mod vault;
+
+use tauri::Manager;
+
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            // Debug builds only: the lab points each run at its own disposable directory.
+            let dir = match std::env::var("RUNLY_LR_DATA_DIR").ok().filter(|_| cfg!(debug_assertions)) {
+                Some(d) => std::path::PathBuf::from(d),
+                None => app.path().app_local_data_dir()?.join("local-identity"),
+            };
+            app.manage(std::sync::Mutex::new(runtime::Runtime::new(dir)?));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::identity_status,
+            commands::identity_provision,
+            commands::identity_login,
+            commands::identity_logout,
+            commands::identity_authorize,
+            commands::identity_renew,
+            commands::local_catalog,
+            commands::local_note_create,
+            commands::local_pending,
+            commands::identity_recover_export,
+        ])
+        .run(tauri::generate_context!())
+        .expect("runly local runtime failed to start");
+}

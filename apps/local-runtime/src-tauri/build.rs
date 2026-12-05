@@ -1,0 +1,16 @@
+fn main() {
+    // Only these scoped commands exist; there is no SQL, shell, filesystem or secret command.
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+        "identity_status",
+        "identity_provision",
+        "identity_login",
+        "identity_logout",
+        "identity_authorize",
+        "identity_renew",
+        "local_catalog",
+        "local_note_create",
+        "local_pending",
+        "identity_recover_export",
+    ])))
+    .expect("Tauri build configuration failed");
+}
