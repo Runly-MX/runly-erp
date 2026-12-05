@@ -1132,7 +1132,7 @@ mantener el pin. El Installer registra los IDs verificados en
 `.runly-installer/images.json` antes de migrar. No publiques esos archivos privados.
 
 Se conservan el modo OCR, token, imagen y límites en las siguientes actualizaciones.
-Valores iniciales: 1 CPU, 1 GiB RAM, HEIC apagado, red interna exclusiva con la API,
+Valores iniciales: 1 CPU, 1 GiB RAM, HEIC encendido (`RUNLY_CONTENT_HEIC=off` lo apaga y se conserva), red interna exclusiva con la API,
 sin puertos publicados, sin acceso directo a DB/Storage ni salida a Internet.
 El worker conserva su gobernador de recursos y ejecuta un trabajo a la vez.
 

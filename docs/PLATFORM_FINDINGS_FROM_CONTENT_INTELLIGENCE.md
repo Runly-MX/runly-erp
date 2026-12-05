@@ -57,7 +57,7 @@ Fecha: 2026-12-01. Complementa P-1 y `docs/audits/content-intelligence-heic-ipho
 |---|---|---|---|
 | imgproxy v3.8.0 (Storage; vistas previas y variantes) | Sí, por contenido (también HEIC renombrado) | P-1: libheif 1.13.0, libde265 1.0.8, libvips 8.13.2 sin mantenimiento | Solo `SUPABASE_IMAGE_TRANSFORMS=off` (todo o nada; no hay ajuste por formato) |
 | sharp del API (`prepareVisionImage`: Inventarios, recibos, MirAI, importación de Ledger) | No: `format.heif` solo anuncia `.avif`; un HEIC real falla con "HEVC ... a suitable decoder plugin is libde265" (comprobado con un archivo generado en la imagen del worker) | Sin superficie añadida; la rueda precompilada excluye HEVC | No aplica |
-| Worker de Content Intelligence (pillow-heif 1.9.0: libheif 1.23.7, libde265 1.1.3, x265 4.3) | Sí, pero apagado | F-13: CVE-2026-62291 sin versión corregida (consulta del 2026-11-26, repetir antes de decidir), x265 sin evaluar, sin escáner que vea las bibliotecas de la rueda | `RUNLY_CONTENT_HEIC=off` (por defecto): las bibliotecas ni se cargan |
+| Worker de Content Intelligence (pillow-heif 1.9.0: libheif 1.23.7, libde265 1.1.3, x265 4.3) | Sí, encendido | **Resuelto 2026-12-04**: la rueda se sustituyó por libde265 1.1.3 + libheif 1.23.7 + pillow-heif 1.9.0 compilados solo para decodificar (sin x265); CVE-2026-62291 es del codificador, corregido y no compilado | Cadena verificada en la compilación; ver [MEDIA_COMPATIBILITY.md](audits/MEDIA_COMPATIBILITY.md) |
 
 Consecuencia: Inventarios inteligentes y MirAI aceptan `image/heic` en formulario y API, pero fallan en `sharp` si reciben un HEIC real. Si llegan JPEG (selector de iOS) funcionan. No se comprobó con un iPhone físico y no se debe asumir que `accept` fuerza JPEG.
 

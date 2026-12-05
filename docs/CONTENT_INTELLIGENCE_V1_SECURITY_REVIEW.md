@@ -24,7 +24,7 @@ Severidad por exposición real, no por apariencia. «Corregido» significa corre
 | F-10 | P2 | Worker (4C) | El análisis de imagen sobrescribía las dimensiones del lienzo en imágenes rotadas | Overlays desalineados | Corregido en 4C con prueba de regresión |
 | F-11 | P2 | Derivados | Un archivo desactivado perdía su copia buscable aunque la política de producto es no borrar en silencio | Pérdida de resultado | Corregido: solo se elimina por revisión nueva, purga explícita o eliminación definitiva; nunca se sirve mientras el archivo está desactivado |
 | F-12 | P2 | Visor | HEIC no se mostraba en Chrome/Firefox (el visor no pasaba por la variante de imagen existente) | Solo experiencia | Corregido reutilizando el servicio de transformación de imágenes; verificado en Chromium y Firefox |
-| F-13 | P2 | Cadena de suministro | Bibliotecas nativas de HEIC (libheif, libde265, x265) sin evaluar por Scout | Superficie de decodificadores con historial de errores de memoria | Mitigado: HEIC es una capacidad explícita **apagada por defecto** (`RUNLY_CONTENT_HEIC=off`); con ella apagada las bibliotecas no se cargan. Evaluación pendiente: ver §3 |
+| F-13 | P2 | Cadena de suministro | Bibliotecas nativas de HEIC (libheif, libde265, x265) sin evaluar por Scout | Superficie de decodificadores con historial de errores de memoria | **Resuelto 2026-12-04**: cadena solo de decodificación compilada desde fuente fijada (libde265 1.1.3, libheif 1.23.7, pillow-heif 1.9.0), sin x265 ni codificadores; la compilación falla si se enlaza otro códec; avisos revisados manualmente porque Scout no ve bibliotecas compiladas. HEIC encendido por defecto. Ver [MEDIA_COMPATIBILITY.md](audits/MEDIA_COMPATIBILITY.md) |
 | F-14 | P3 | Documentación | 4C decía que los PDF buscables «se eliminan al desactivar el servicio»; la frase correcta es archivo desactivado / revisión nueva | Confusión | Corregida |
 | F-15 | P3 | API | Documento de 30 páginas: 896 KB al abrir | Rendimiento | Corregido en 4C (presupuesto 1500 palabras) |
 | F-16 | P3 | PostgreSQL | Las 4 funciones de disparador de `runly_content` conservaban EXECUTE para PUBLIC | Sin exposición hoy (esquema sin USAGE para anon/authenticated y fuera de PostgREST), pero violaba el mínimo privilegio | Corregido en 5.1: migración `20270120000000_content_least_privilege`; probado instalación desde vacío (305 migraciones con `prisma migrate deploy`), actualización incremental, escritor no propietario, PostgREST 18/18 |
@@ -146,7 +146,7 @@ No se probó: cambio de empresa con una solicitud en vuelo (cubierto solo por el
 | P0/P1 de seguridad sin resolver | Ninguno abierto (F-01 y F-02 son de corrección, resueltos) |
 | Exposición cruzada entre empresas | No observada (32 comprobaciones con identidades reales) |
 | Acceso no autorizado a derivados | No observado |
-| Bibliotecas nativas relevantes sin evaluar **y habilitadas** | HEIC apagado por defecto; no habilitado hasta evaluar |
+| Bibliotecas nativas relevantes sin evaluar **y habilitadas** | HEIC evaluado y habilitado (F-13 resuelto, 2026-12-04) |
 | Vulnerabilidades altas explotables sin mitigación | Ninguna (la alta es falso positivo documentado) |
 | Corrupción silenciosa de texto | No observada; la capa Unicode informa lo que no puede codificar |
 | Resultados antiguos presentados como vigentes | No observado (flujo 7) |

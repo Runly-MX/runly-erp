@@ -26,7 +26,7 @@ PDF digitales y Office mantienen su extracción directa. Un PDF híbrido solo
 reconoce las páginas que lo necesitan. Tesseract permanece como alternativa
 explícita mediante `RUNLY_CONTENT_OCR_BACKEND=tesseract`; no se ejecuta junto a
 ONNX en cada fotografía. Cada backend tiene una identidad de pipeline distinta.
-HEIC continúa desactivado en los dos Compose y el Installer rechaza habilitarlo.
+HEIC está habilitado desde 2026-12-04 con una cadena solo de decodificación certificada; Ver [MEDIA_COMPATIBILITY.md](audits/MEDIA_COMPATIBILITY.md).
 
 ## Perfiles
 
@@ -107,7 +107,7 @@ transcripciones históricas ni un rollback automático.
    imagen verificada mediante `RUNLY_CONTENT_WORKER_IMAGE`; esta sesión no ha
    actualizado ningún tag publicado. El manifiesto fuente del Installer queda en
    `2026.12.03.1`, todavía sin distribuir.
-5. Mantener `RUNLY_CONTENT_OCR_BACKEND=onnx`, HEIC apagado, 1 CPU, 1 GiB,
+5. Mantener `RUNLY_CONTENT_OCR_BACKEND=onnx`, HEIC según `RUNLY_CONTENT_HEIC` (encendido por defecto), 1 CPU, 1 GiB,
    concurrencia 1, **768 MiB por trabajo** y presupuesto medio de CPU 80% en las
    políticas de instancia y empresa. Las políticas existentes no se amplían
    silenciosamente; revisar sus límites efectivos. Equilibrado es la recomendación
