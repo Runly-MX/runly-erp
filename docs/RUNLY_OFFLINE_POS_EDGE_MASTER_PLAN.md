@@ -1,0 +1,758 @@
+# Runly Offline, POS, Edge y Apps nativas: plan maestro (F00)
+
+Fecha: 2026-12-04. Estado: **F00 cerrada (auditoría y arquitectura)**. Ninguna funcionalidad
+nueva fue implementada. F01 no está autorizada por este documento.
+
+Nombres provisionales: Offline Core 2.0, POS 2.0, Runly Edge, Device Hub, Runly Apps, Ticket
+Designer. No se crean módulos ni repositorios nuevos en F00.
+
+Clasificación usada en todo el documento:
+
+- **VERIFICADO (ejecución)**: comprobado ejecutando pruebas o código en esta sesión.
+- **VERIFICADO (inspección)**: camino observable en el código actual, sin reproducción.
+- **REQUIERE VALIDACIÓN**: no hay evidencia suficiente; no se afirma el resultado.
+- **AUSENTE**: no existe código que lo implemente.
+
+---
+
+## 1. Resumen ejecutivo
+
+Runly tiene hoy tres piezas offline distintas y desconectadas entre sí:
+
+1. `@runly/offline` (Dexie/IndexedDB, pull/push, cola de mutaciones, conflictos), diseñado en
+   junio de 2026 para Contactos, RH, Flotilla, Calendario, Catálogo y Libro (Ledger).
+2. El kiosco de Asistencia (`/app/p/kiosk/:link`), que sí es *offline-first*: service worker
+   con shell, roster en IndexedDB, PIN verificado localmente, checadas con UUIDv7 y outbox.
+3. El motor transaccional de Commerce/POS (`/pos/v2`), robusto en línea (bloqueos,
+   idempotencia persistente, versiones, libro de existencias), con un diario de *reintentos*
+   en `localStorage` que **no** es operación offline.
+
+Hallazgos principales:
+
+- **POS no opera sin conexión en ningún sentido.** Cada venta, cobro, apertura o corte es un
+  comando del servidor. El diario local sólo recupera respuestas perdidas.
+- **Parte del offline histórico quedó inutilizado** por la evolución del host nativo y por
+  decisiones posteriores: el SQLite de Ledger no se activa en el host actual (D1), la
+  persistencia de consultas está desactivada (D3), el `SessionVault` se escribe pero nunca se
+  lee (D7) y Flotilla quedó con una clave de módulo distinta (D4). La afirmación de
+  `CLAUDE.md` sobre "Ledger Tier 2.5 offline en Tauri" ya no es cierta en el host remoto.
+- **La aplicación ERP no arranca en frío sin internet** (sin service worker de shell; el host
+  nativo carga un origen remoto).
+- **Las invariantes financieras en línea son sólidas y reutilizables**: 32 pruebas reales sobre
+  PostgreSQL (concurrencia de cobros, reintentos con la misma clave, apertura de sesiones,
+  devoluciones, asignación por asientos) pasaron en esta sesión.
+- **El folio de comprobante es un contador global por empresa** protegido con un bloqueo
+  consultivo de PostgreSQL. Es correcto en línea, pero incompatible con offline y con Edge.
+
+Recomendación central: **evolucionar** `@runly/offline` y el motor Commerce, no crear un segundo
+sistema. Extraer las reglas puras de Commerce a un paquete compartido, añadir un diario local de
+hechos comerciales (ventas, pagos, movimientos de caja) con series de folio por terminal, y
+servir la caja desde una **interfaz POS empaquetada localmente en el host nativo** con comandos
+tipados (nunca SQL arbitrario desde contenido remoto).
+
+Dictamen para iniciar F01: **APTO CON CONDICIONES** (sección 20).
+
+---
+
+## 2. SHA auditado y entorno
+
+| Dato | Valor |
+|---|---|
+| SHA inicial | `27df4fccd84c1a0abc59abc258202009e1ef7a0a` (`main`) |
+| Árbol de trabajo al iniciar | limpio salvo `apps/content-worker/__pycache__/` (ajeno, no tocado) |
+| Sesiones concurrentes | ninguna sobre POS/offline; registro `.git/agent-sessions/claude-f00-offline-pos-edge.md` |
+| Node / Prisma | v22.23.3 / 7.8.0 |
+| Espacio libre | C: 135 GiB, D: 219 GiB (sin operaciones pesadas) |
+| Repos relacionados | `runly-web` y `runly-developer-hub`: sin dependencias para F00 (ver 3.8) |
+
+---
+
+## 3. Estado actual de la plataforma
+
+### 3.1 `@runly/offline` (VERIFICADO inspección + ejecución, 114/114 pruebas)
+
+| Pieza | Archivo | Estado real |
+|---|---|---|
+| Base Dexie por identidad | `packages/offline/src/db.js`, `offline-scope.js` | Nombre `runly-offline-v2:<api>:<user>:<company>`. Aislamiento por instancia, usuario y empresa correcto. |
+| Lista fija de módulos | `offline-modules.js` | `runly.contacts`, `runly.hr`, `custom.fleet`, `runly.calendar`, `runly.catalog`, `runly.ledger`. POS no está. |
+| Pull | `sync-engine.js` + `GET /sync/pull` | Paginado con cursor persistido, permisos por entidad (fail-closed) en `apps/api/src/routes/sync.js`. |
+| Push | `sync-engine.js` + `POST /sync/push` | Lotes de 50, `idempotencyKey`, estrategia **last-write-wins** para contactos/RH/flotilla; Catálogo pasa por servicio con precondiciones. |
+| Cola | `mutation-queue.js`, `offline-transport.js` | Sólo POST/PUT/PATCH de rutas mapeadas a mano. DELETE no se encola por diseño. |
+| Conflictos | `use-conflicts.js`, `PendingMutationsPanel.jsx` | Registro y UI de conflictos; sólo se generan en módulos `conflict-ui` (ninguno de los 4 LWW). |
+| Detector de conexión | `online-detector.js` | Sonda HEAD a `/health` cada 30 s más eventos del navegador. |
+| Borrado por identidad | `identity-wipe.js` | Borra datos de lectura al cerrar sesión; conserva cola y conflictos. Correcto. |
+| Session Vault | `session-vault.js` | Guarda access y refresh token **en texto claro**; nunca se lee (D7). |
+| Ledger SQLite | `ledger-sqlite.js`, `ledger-sync-adapter.js` | Sólo se activa si `isBundledDesktop()`; falso en el host actual (D1). |
+
+### 3.2 Host nativo (VERIFICADO inspección)
+
+- Windows: Tauri 2.11, instalador NSIS por usuario. `frontendDist` es el *native host shell*
+  local (`apps/desktop/native-host/`), que conecta a un **origen remoto** confirmado por el
+  usuario. Capacidades activas: `desktop-shell` (local) y `desktop-remote` (`https://*`,
+  `local:false`). La capacidad `default.json` con `sql:*` y `store:*` **no está en la lista
+  activa** de `tauri.conf.json`.
+- El contenido remoto sólo puede invocar comandos enumerados (`host_info`, `host_device`,
+  notificaciones, abrir externo). `host_device` en Windows sólo abre páginas de configuración.
+- Android: mismo modelo; `host_device` añade permisos, NFC y `bluetooth-print` (SPP, RFCOMM,
+  bloques de 512 B). Documentado como "compilado pero no probado con impresora real".
+- Ausentes en ambos: actualizador firmado (`tauri-plugin-updater`), arranque automático, modo
+  kiosco, impresión RAW/USB/Ethernet, cajón, básculas, intents de lectores industriales.
+
+### 3.3 Service workers y PWA
+
+- `sw-notifications.js`: maneja push; para navegaciones hace `fetch` directo sin caché.
+- `sw-kiosk.js`: shell *network-first* y assets *stale-while-revalidate*, sólo en
+  `/app/p/kiosk/` y `/app/p/attendance/`. Es el único arranque en frío offline del producto.
+- No existe shell offline para `/app/*` ni para `/app/p/pos/:link`.
+
+### 3.4 Autenticación y sesión offline
+
+- Supabase conserva la sesión en almacenamiento web; sin red, el refresh falla y las
+  peticiones también. No hay autenticación offline real en el ERP.
+- POS por enlace: emparejamiento con código de 6 dígitos aprobado por un administrador,
+  `deviceToken` en `localStorage`, PIN de 4–6 dígitos (HMAC con secreto del servidor),
+  bloqueo de 5 intentos / 5 min por dispositivo, token de operador `posop.` de **12 h** válido
+  sólo en `/pos/v2/*`, revocable por reset del enlace (caché de revocación 30 s). El token se
+  guarda en `sessionStorage`: cerrar la ventana obliga a volver a ingresar el PIN, lo que
+  requiere red. (`apps/api/src/routes/pos/pos-device-service.js`,
+  `apps/desktop/src/modules/runly.pos/device/PosDeviceScreen.jsx`)
+- Kiosco de Asistencia: el roster incluye hashes de PIN `p1$<iter>$<salt>$<hash>` (PBKDF2) y el
+  dispositivo verifica localmente; el servidor revalida al sincronizar.
+
+### 3.5 Motor Commerce/POS (VERIFICADO inspección + ejecución)
+
+- Rutas: `/pos/v2/*` (contratos C0–C8 de
+  `docs/superpowers/specs/2026-11-01-pos-catalog-recovery-master.md`) y alias legados `/pos/*`
+  que pasan por el mismo kernel; los escritores legados inseguros devuelven 409
+  `CONTRACT_NOT_AVAILABLE`.
+- Kernel de comandos (`pos-command-service.js`): `Idempotency-Key` obligatoria (428), hash
+  canónico del cuerpo, respuesta persistida en `pos_command` dentro de la misma transacción,
+  `pg_advisory_xact_lock` por clave.
+- Orden de bloqueos: contenedor (sesión/turno) → orden (`FOR UPDATE`) → existencias (claves
+  ordenadas) → contador de comprobantes. CAS adicional sobre `version/paidAmount/status`.
+- Existencias: `catalog_stock_balance` por sucursal + bucket `LEGACY_UNALLOCATED`, movimientos
+  con `operationKey` único, reconciliación agregado = suma de ubicaciones.
+- Folio: `pos_receipt.receipt_number` = máximo + 1 por empresa bajo bloqueo
+  `receipt:<companyId>`; `@@unique([companyId, receiptNumber])`.
+- Recibo: documento JSON inmutable `schemaVersion: 1` (cabecera, líneas, pagos, totales, aviso
+  "Comprobante comercial. No es un CFDI."); intentos de impresión `QUEUED → SUBMITTED|FAILED`
+  sin afirmar papel impreso.
+- Cliente: `pendingCommands.js` guarda ruta/cuerpo/clave en `localStorage` antes de enviar y
+  reintenta con la misma clave. Comentario del propio código: "journal of already requested
+  server commands, not an offline sales engine".
+
+### 3.6 Periféricos existentes
+
+| Capacidad | Dónde | Estado |
+|---|---|---|
+| Impresión por diálogo del navegador | `useReceiptPrinting.js` (iframe sandbox) | Funciona; no silenciosa; sin corte ni cajón. |
+| Bluetooth SPP crudo (ZPL/ESC/POS) | Android `BluetoothPrinter.kt`, `useBluetoothPrinting.js` (Inventario) reutilizado por POS | Implementado; sin prueba con hardware real. |
+| ZPL | `runly.studio/lib/studio-zpl.js`, etiquetas de Inventario | Generación implementada y probada en unidad; sin impresora real certificada. |
+| Escaneo por cámara | `@zxing/browser` en `runly.inventory/components/scan/ScanCamera.jsx` | Implementado en Inventario; no en POS. |
+| Escaneo por teclado (HID) | `SellablePanel.jsx` + `GET /pos/v2/scan` | Coincidencia exacta de barcode y luego SKU; sin detector de ráfaga ni prefijo/sufijo configurable. |
+| Transporte de red (IP:9100) | `label-transports.js` | Retirado explícitamente ("There is no network (IP) transport"). |
+
+### 3.7 Dominios personalizados (Website)
+
+`website_domain` con `kind=custom`, token de verificación, `dns_target`, estado HTTPS
+informativo y conexión Cloudflare opcional (fase 1 implementada). Runly no emite certificados:
+quien opera la instancia termina TLS (nginx + Certbot). El gateway resuelve sitio por `Host`.
+Fuente: `docs/superpowers/specs/2026-11-14-website-custom-domains-design.md`.
+
+### 3.8 Developer Hub, Runly Web y Atlas
+
+No contienen lógica offline, POS ni host nativo. Relevancia futura: documentación de
+capacidades offline para módulos RME3 (`docs/developers/*`, generado hacia runly-web y el Hub)
+cuando se exponga una API offline a terceros (no antes de F07). Atlas Web Builder no interviene.
+
+---
+
+## 4. Matriz offline por módulo
+
+Leyenda: **S** sí, **P** parcial, **N** no. "Arranque frío" = abrir la app sin red.
+"Persiste" = tras cerrar la app / tras reiniciar el equipo (IndexedDB y SQLite sobreviven a
+ambos; `sessionStorage` y memoria no). Windows/Android se refieren al host nativo actual.
+
+Columnas comunes a **todas** las filas (no se repiten): arranque en frío **N** (sin shell
+offline, salvo kiosco de Asistencia); autenticación offline **N**; al expirar la sesión sin red
+la UI conserva el último estado en memoria y las peticiones fallan; al volver la red Supabase
+refresca o exige login.
+
+| Módulo | Lectura offline | Escritura offline | Persiste | Sync posterior | Conflictos | Win / Android | Evidencia y limitaciones |
+|---|---|---|---|---|---|---|---|
+| runly.core, identity, company, files, notifications, activity | N | N | — | — | — | N / N | Sin adaptador. Bloqueados por la guarda de navegación offline. |
+| runly.contacts | P (sólo caché en memoria de la sesión) | P (cola POST/PATCH) | Cola S; lectura N | S push+pull | LWW, sin conflicto | P / P | `offline_records` se descarga pero ninguna pantalla lo lee; persistencia de consultas desactivada (D3). |
+| runly.hr (departamentos, puestos, empleados) | P | P | Cola S; lectura N | S | LWW | P / P | Igual que contactos. |
+| runly.fleet | N | N (la guarda bloquea) | — | Datos se descargan como `custom.fleet` | LWW | N / N | Clave distinta (D4): descarga inútil. |
+| runly.calendar | S (calendarios propios y eventos en `offline_records`) | N (mutaciones no mapeadas en `ROUTE_MAP`) | S | S pull | — | S / S | Calendarios compartidos no se cachean. |
+| runly.catalog | P (memoria) | P (productos, categorías) | Cola S; lectura N | S, con precondiciones | Rechazo por precondición | P / P | POS no lo usa offline. |
+| runly.ledger | N en host actual | N | — | Adaptador SQLite inactivo | — | N / N | D1. En navegador nunca tuvo SQLite. |
+| runly.pos | N | N (sólo recuperación de respuestas perdidas) | Diario de reintentos en `localStorage` | Reintento con misma clave | Servidor autoritativo | N / N | Ver sección 5. |
+| runly.attendance (kiosco y llave de teléfono) | S | S (checadas, selfies) | S | S outbox | Revalidación servidor | S (web) / S (web) | Único offline-first certificable hoy; pruebas en `kiosk/lib`. |
+| runly.inventory, purchases, projects, notes, chat, calls, documents, lms, ticketing, bookings, studio, canvas, website, growth, pfm, automations | N | N | — | — | — | N / N | Sin adaptador. `runly.notes` usa caché propia en algunos flujos públicos, no offline. |
+| Módulos RME3 personalizados | N | N | — | — | — | N / N | No hay contrato offline para terceros. |
+
+Distinción estricta pedida:
+
+1. **Caché de lectura**: calendario (persistente); contactos/RH/catálogo sólo en memoria.
+2. **Recuperación de peticiones interrumpidas**: POS (`pendingCommands.js`) y kiosco.
+3. **Mutaciones offline**: contactos, RH, catálogo (cola), kiosco (checadas).
+4. **Operación transaccional autónoma**: sólo el kiosco, y en un dominio sin dinero. Ningún
+   módulo financiero.
+
+---
+
+## 5. Matriz funcional de POS
+
+| Área | Estado | Evidencia | Observaciones |
+|---|---|---|---|
+| Sucursales (`PosOutlet`, modos RETAIL/RESTAURANT/HYBRID) | S | `schema.prisma` 3391 | — |
+| Cajas y terminales | S | `PosTerminal` | — |
+| Dispositivos vinculados por enlace | S | `pos-device-service.js` | Un dispositivo por enlace; reset/revocación. |
+| Cajeros y PIN | S (online) | `PosOperatorPin` | PIN único por empresa = identidad; ver amenazas. |
+| Sesiones de caja (apertura/cierre/esperado) | S | C8; prueba PG "serializes session opening..." pasó | Índice único parcial OPEN por terminal. |
+| Movimientos de efectivo | S | `cashMovement` | Motivo obligatorio. |
+| Cortes y entregas de mesero | S | `closeShift`, WAITER_DELIVERY | Corte histórico inmutable. |
+| Órdenes con versión | S | C2 | — |
+| Pagos (efectivo con cambio, tarjeta/transferencia declarada) | S | Prueba PG "100 due / 200 tendered" pasó | Sin adquirente bancario (correcto; no simular). |
+| Descuentos por línea autorizados | S | `pos.discounts.apply` | Sin descuentos por orden, promociones ni listas de precios. |
+| Devoluciones parciales/totales | S | Pruebas PG de devolución pasaron | Requieren servidor; sin devolución offline. |
+| Comprobantes y reimpresión como copia | S | `pos-receipt-*` | Folio global por empresa (D10). |
+| Catálogo vendible, variantes, barcode/SKU, paginación 501+ | S | C1 | Prueba PG de 501 productos falló en mi laboratorio por triggers ausentes (sección 16). |
+| Precios e impuestos (incluido/excluido, snapshot) | S | Prueba PG "freezes included/excluded tax" pasó | Sin precios de mayoreo ni por sucursal. |
+| Existencias por sucursal y libro | S | C5 | Stock entero: no hay granel/báscula. |
+| Restaurante: mesas sin plano, comandero, asientos, KDS | S | Fase 4; pruebas PG de asientos y KDS pasaron | Reservaciones y citas integradas con Bookings. |
+| Impresión | P | Navegador + Bluetooth Android | Sin ESC/POS nativo en Windows, sin corte, sin cajón. |
+| Acceso independiente (`/app/p/pos/:link`) | S (online) | `AppEntry.jsx:206` | Sin shell offline. |
+| Personalización (color de acento) | P | `PosSettings.accentColor` | Sin logo ni plantillas de ticket. |
+| Reportes de ventas | AUSENTE | sin rutas ni pantallas | Sólo listados de órdenes y sesiones. |
+| Costos y margen | AUSENTE | `CatalogProduct` sin costo | Imposible calcular utilidad. |
+
+Rutas legadas y duplicación: `/pos/*` comparte kernel con `/pos/v2/*` (no hay doble lógica
+financiera); `/catalog/sellables` y `/pos/v2/sellables` son proyecciones del mismo servicio. No
+se encontró una segunda implementación de cobro. Reglas que no pueden omitirse: idempotencia,
+versión de orden, orden de bloqueos, stock por libro con `operationKey`, snapshot de precios e
+impuestos, moneda única por orden, corte inmutable, devolución como documento.
+
+**Concurrencia entre cajas.** En línea: VERIFICADO (ejecución) para cobros concurrentes, mismo
+intento repetido, edición contra cobro, apertura simultánea de sesión, cierre contra cobro,
+entregas de mesero y devoluciones concurrentes. La venta simultánea de la última unidad desde
+dos cajas tiene prueba, pero en esta sesión **REQUIERE VALIDACIÓN** (ver 16). Offline: no aplica
+hoy porque no existe venta offline; el diseño debe resolverlo (sección 9).
+
+---
+
+## 6. Brechas comerciales (frente a SICAR/Eleventa) y módulo responsable
+
+| Función | Estado | Módulo responsable propuesto | Fase |
+|---|---|---|---|
+| Ventas generales, por hora/día/semana/mes/año, comparativos | AUSENTE | POS (consultas sobre `pos_order`/`pos_payment`) | F05 |
+| Por producto, categoría, SKU | AUSENTE | POS sobre líneas snapshot | F05 |
+| Por línea y marca | AUSENTE (no hay campo marca/línea) | Catálogo (atributos) + POS (reporte) | F05 |
+| Por cajero, caja, sucursal | AUSENTE (datos sí existen) | POS | F05 |
+| Utilidad, margen, costos históricos | AUSENTE (sin costo) | Catálogo (costo vigente) + snapshot de costo en línea POS; Compras alimenta costo | F05 |
+| Formas de pago, cortes, diferencias | P (por sesión) | POS | F05 |
+| Cancelaciones, devoluciones, descuentos | P (datos sí) | POS | F05 |
+| Mermas | AUSENTE en Catálogo (Inventario de activos es otro dominio) | Catálogo (movimiento `WASTE`) | F05 |
+| Rotación, alertas de existencias | AUSENTE | Catálogo | F05 |
+| Precios de mayoreo, promociones, paquetes | AUSENTE | Catálogo (listas y reglas) + motor de precios compartido | F05 |
+| Cotizaciones, apartados, crédito a clientes | AUSENTE | POS + Contactos; crédito requiere cuentas por cobrar (no hay Finanzas desde 2026-05-28) | posterior a F05, con spec |
+| Fidelización, puntos, monederos | AUSENTE | Módulo propio futuro sobre Contactos | fuera del programa inicial |
+| Importación y exportación | P (Catálogo exporta movimientos XLSX/PDF) | Catálogo/POS | F05 |
+| Reportes programados | AUSENTE | Automatizaciones existentes (`runly.automations`) disparando exportes | F05 |
+
+No duplicar: Inventario (`runly.inventory`) gestiona activos físicos y no participa en ventas;
+Ledger es finanzas personales/grupales, no contabilidad de empresa. Ninguno debe recibir lógica
+de POS.
+
+---
+
+## 7. Riesgos técnicos y defectos detectados
+
+| ID | Prioridad | Defecto o riesgo | Evidencia |
+|---|---|---|---|
+| D1 | P1 | SQLite de Ledger inactivo en el host actual: `isTauriAvailable` = `isBundledDesktop()` es falso con `__RUNLY_NATIVE_HOST__`, y la capacidad SQL no está activa ni concedida al origen remoto. Capacidad documentada como existente. | `packages/core/src/native-runtime.js:17`, `tauri.conf.json`, `capabilities/` |
+| D2 | P1 | Sin arranque en frío offline del ERP ni de la caja por enlace. | `public/sw-notifications.js`, alcance de `sw-kiosk.js` |
+| D3 | P1 | `shouldDehydrateQuery: () => false`: contactos/RH/catálogo no conservan lectura tras recargar; `offline_records` se descarga y no se consume (gasto y superficie de datos sin beneficio). | `apps/desktop/src/app/AppEntry.jsx:152-160` |
+| D4 | P2 | Flotilla: `custom.fleet` en sync y lista offline, `runly.fleet` en el manifiesto; la guarda bloquea el módulo y el pull sigue descargando. | `offline-modules.js`, `core-modules.js:640` |
+| D5 | P1 | Mutaciones quedan en `SYNCING` para siempre si `fetch` lanza (corte de red) o la app se cierra durante el push: `getPending` sólo lee `PENDING` y nada restablece `SYNCING`. Pérdida silenciosa de escritura. | `sync-engine.js` push, `mutation-queue.js` |
+| D6 | P2 | El SDK decide encolar con `navigator.onLine`, no con el detector por sonda: con Wi-Fi sin servidor, la escritura falla en vez de encolarse. | `packages/sdk/src/index.js:107` |
+| D7 | P1 | `SessionVault` guarda access/refresh token en texto claro y ningún código lo lee. | `AuthProvider.jsx` (sólo `store/update/clear`) |
+| D8 | P2 | `deviceToken` de POS en `localStorage` en claro; cualquier script del mismo origen lo lee. | `PosDeviceScreen.jsx:25` |
+| D9 | P2 | `scripts/test-commerce-postgres.mjs` falla 62/210 en el código actual por esquema base congelado (falta `pos_settings.accent_color`); el gate PG de Commerce no es fiable salvo con `test-commerce-current-schema.mjs`. | log de esta sesión |
+| D10 | P1 (diseño) | Folio global por empresa con bloqueo consultivo: punto de serialización único entre todas las cajas e incompatible con emisión offline/Edge. | `pos-recovery-store.js` `receipt()` |
+| D11 | P2 | PIN de 4 dígitos con bloqueo sólo por dispositivo (5 intentos / 5 min): ~2 900 intentos/día por enlace; varios enlaces paralelizan. "Ese PIN ya lo usa otra persona" revela PINs ajenos al administrador que asigna. | `pos-device-service.js` |
+| D12 | REQUIERE VALIDACIÓN | El token de operador lleva el enlace (`l`) pero los comandos no verifican que la terminal usada sea la del enlace. | `verifyOperatorToken` devuelve sólo usuario y empresa |
+| D13 | P2 | Existencias enteras: no se pueden vender productos a granel con báscula. | `CatalogProduct.stock Int` |
+| D14 | P2 | El host Windows no puede imprimir silencioso ni abrir cajón. | `windows_device.rs` |
+| D15 | P1 (distribución) | Sin actualizador firmado ni rollback en Tauri; las actualizaciones nativas dependen de reinstalar. | `Cargo.toml` |
+
+Riesgos de programa: reconstruir el ERP en lugar de extraer reglas (P0 de alcance), duplicar
+reglas financieras en Rust y JS (P0), habilitar SQL al contenido remoto (P0 de seguridad).
+
+---
+
+## 8. Arquitectura propuesta
+
+### 8.1 Vista general
+
+```mermaid
+flowchart LR
+  subgraph Device[Dispositivo de caja]
+    UI[POS UI empaquetada localmente] --> CC[commerce-core puro]
+    CC --> LS[(LocalStore: diario + proyecciones)]
+    UI --> DH[Device Hub: comandos nativos tipados]
+  end
+  subgraph Branch[Sucursal opcional]
+    EDGE[Runly Edge: commerce-core + SQLite + API /pos/v2 parcial]
+  end
+  subgraph Cloud[Instancia Runly]
+    API[/pos/v2 y /sync/] --> PG[(PostgreSQL)]
+  end
+  LS <-- outbox de hechos / pull de catálogo --> EDGE
+  LS <-- modo sin Edge --> API
+  EDGE <-- outbox / pull --> API
+```
+
+### 8.2 Offline Core 2.0 (evolución de `@runly/offline`)
+
+Dos canales separados, porque tienen garantías distintas:
+
+| Canal | Uso | Garantía | Reutiliza |
+|---|---|---|---|
+| **Réplica de lectura** | catálogos, maestros, configuración | eventual, descartable, por identidad+empresa | `sync-engine` pull, `offline_records`, borrado por identidad |
+| **Diario de hechos** (nuevo) | ventas, pagos, movimientos de caja, checadas | append-only, nunca descartable, idempotente, firmado por dispositivo | patrón del kiosco (UUIDv7, outbox, revalidación servidor) y `pos_command` |
+
+La cola de mutaciones genérica (LWW) sigue existiendo para maestros no financieros; no se usa
+para dinero.
+
+Componentes:
+
+- **LocalStore** (interfaz única con `transaction(fn)`, `append(fact)`, `project(...)`) con dos
+  adaptadores: IndexedDB (Dexie, navegador/PWA) y SQLite nativo (host, mediante comandos
+  tipados en Rust con una operación `commit(batch)` atómica). Nunca se expone SQL.
+- **Declaración por manifiesto**: `offline: { read: ['product', ...], facts: ['pos.sale', ...],
+  coldStart: true, maxOfflineDays: 30 }`. Sustituye la lista fija `OFFLINE_MODULES` y
+  `ROUTE_MAP`. El servidor sigue siendo fail-closed (`SYNC_PERMISSION_BASE`).
+- **Identidad de dispositivo**: par de claves generado en el dispositivo; clave pública
+  registrada al emparejar; cada lote del outbox se firma. Revocación por servidor.
+- **Cifrado local**: clave de datos aleatoria envuelta con DPAPI (Windows) o Android Keystore
+  mediante comandos del host; en navegador, WebCrypto no extraíble en IndexedDB (protección
+  menor, declarada).
+- **Migraciones locales** versionadas por `schemaVersion` del LocalStore; nunca destructivas
+  con hechos sin sincronizar.
+- **Observabilidad**: contador de hechos pendientes, antigüedad del hecho más viejo, último
+  pull exitoso, versión del catálogo local; enviado como heartbeat al reconectar.
+- **Backups**: exportación cifrada del diario a archivo (USB) desde el host; restauración sólo
+  en el mismo dispositivo o con autorización de administrador.
+
+### 8.3 `commerce-core`: compartir invariantes sin duplicarlas
+
+Extraer de `apps/api/src/routes/pos/pos-contracts.js` y servicios hermanos las funciones puras
+(redondeo, `lineTotals`, impuestos incluido/excluido, descuentos, cambio, esperado de caja,
+cotización de devolución, derivación de estados de ticket) a un paquete JS sin Prisma, usado por
+API, dispositivo y Edge. Persistencia y bloqueos siguen en cada anfitrión. Esto evita tres
+implementaciones financieras incompatibles. No se reescribe en Rust.
+
+### 8.4 POS autónomo
+
+Recorrido offline soportado (objetivo de certificación: **30 días sin conexión** tras el
+aprovisionamiento):
+
+| Operación | Offline individual | Regla |
+|---|---|---|
+| Arranque en frío | S | UI local en el host; en navegador sólo con shell SW (sin certificar 30 días). |
+| PIN local y cambio de cajero | S | Verificador por operador cifrado con clave del dispositivo; política de vigencia (sección 11). |
+| Abrir/cerrar caja, movimientos | S | Sesión creada localmente con UUIDv7; corte local inmutable; el servidor lo acepta como hecho. |
+| Buscar, escanear, carrito persistente | S | Réplica de vendibles e índices locales; carrito en LocalStore. |
+| Venta y pago en efectivo | S | Hecho `pos.sale` con folio de serie local. |
+| Tarjeta/transferencia | P | Sólo "pago externo declarado" con referencia; jamás autorización simulada. Terminal bancaria integrada: estado `PENDING_EXTERNAL` hasta confirmación. |
+| Descuentos | P | Hasta límite configurado por rol; por encima exige PIN de supervisor local. |
+| Devoluciones | P | Sólo de ventas presentes en el diario local de esa caja/Edge, mismas formas de pago, con límite; el resto queda "pendiente de servidor". |
+| Existencias locales | S (proyección) | Descuento local informativo; autoridad final en servidor (sección 9). |
+| Impresión inmediata | S | Device Hub + render local del documento. |
+| Historial, cortes, reportes locales | S | Sobre el diario local. |
+| Apagón | S | Cada hecho se confirma en disco antes de imprimir; recuperación al reiniciar. |
+| Sincronización posterior | S | Outbox idempotente firmado; conciliación de rechazos. |
+
+**Modo local permanente** (sin nube obligatoria): Edge como autoridad única y definitiva de la
+sucursal, con licencia offline y respaldo local. Viable sólo después de F03; requiere decisión
+comercial y de soporte (actualizaciones, respaldos, recuperación ante pérdida del equipo).
+
+### 8.5 Runly Edge
+
+Servicio de sucursal que **habla el mismo contrato `/pos/v2`** (subconjunto) para que los
+clientes sólo cambien `baseUrl`. Autoridad sobre el estado compartido de la sucursal (órdenes de
+mesa abiertas, comandas, KDS, series de folio delegadas) mientras la nube no está disponible.
+
+Modos y autoridad:
+
+| Dato | Cloud | Offline individual | Edge híbrido | Local permanente |
+|---|---|---|---|---|
+| Catálogo, precios, permisos | Nube | Réplica (sólo lectura) | Réplica en Edge | Edge |
+| Venta emitida | Nube | Dispositivo (hecho) | Edge | Edge |
+| Folio | Serie de terminal | Serie de terminal | Serie de terminal vía Edge | Serie de terminal |
+| Orden de mesa compartida | Nube | No disponible (sólo local a esa caja) | Edge | Edge |
+| Existencia definitiva | Nube | Nube (conciliación) | Nube (Edge proyecta) | Edge |
+| Corte | Nube | Dispositivo, sellado | Edge | Edge |
+
+Split-brain: un único Edge activo por sucursal mediante **arrendamiento con época** emitido por
+la nube; la promoción de un segundo Edge es manual e incrementa la época; los hechos de una
+época vieja se aceptan como hechos (no se pierden ventas) pero se marcan para conciliación. Si un
+dispositivo pierde a Edge, pasa a offline individual: sólo ventas de mostrador propias; no
+modifica órdenes de mesa ajenas.
+
+### 8.6 Device Hub
+
+Capa única en el host (Rust) con acciones enumeradas, como `host_device`:
+
+- `printer.list/test/print(raw|document)`: Windows spooler RAW (USB con driver), TCP 9100
+  (Ethernet), Bluetooth SPP (Android existente). ESC/POS para 58/80 mm, ZPL/TSPL reutilizando
+  el generador de Studio.
+- `drawer.open`: pulso ESC/POS por la impresora.
+- `scanner`: HID como teclado en JS (detector de ráfaga, sufijo Enter, prefijo opcional);
+  Android intents de fabricante (Zebra DataWedge, Honeywell, Sunmi) sólo tras prueba física.
+- `scale.read`: serie/USB-serie con protocolos configurables (requiere stock decimal, D13).
+- `display.customer`: segunda ventana del host.
+- Administrador de periféricos por terminal: asignación, diagnóstico, impresión de prueba,
+  registro de última prueba exitosa. Ningún dispositivo se marca compatible sin prueba física.
+
+### 8.7 Ticket Designer
+
+- Plantilla declarativa (bloques: logo, texto con campos, tabla de líneas, impuestos, pagos, QR,
+  código de barras, separador, mensaje, política de devolución) sobre el documento de recibo
+  `schemaVersion: 1` existente.
+- Renderizadores puros compartidos: ESC/POS (58/80 mm, imagen de logo rasterizada), HTML
+  (navegador/vista previa), texto. Ejecutables offline.
+- Plantillas por empresa y sucursal, versionadas e inmutables; el recibo guarda
+  `templateVersionId`, y la reimpresión usa la misma versión.
+- Reutilizar de Studio sólo generadores (QR, código de barras, ZPL); no su editor gráfico.
+- El ticket comercial no es CFDI; el CFDI queda fuera del programa (requiere PAC).
+
+### 8.8 Runly Apps
+
+Recomendación: **runtime común con perfiles de aplicación** (alternativa C con elementos de B):
+
+- Un solo binario firmado de Tauri con perfiles `erp`, `pos`, `inventory`, `attendance`,
+  `ledger` y un launcher. Accesos directos de Windows con argumento de perfil; en Android,
+  `activity-alias` con icono propio por app en el mismo APK.
+- El perfil `pos` carga una **UI POS empaquetada localmente** (capacidad `local: true` con
+  comandos POS tipados), arranca en kiosco opcional y autoarranque; el perfil `erp` mantiene el
+  modelo remoto actual.
+- Actualizaciones: `tauri-plugin-updater` con firma, canal y rollback a la versión previa; la UI
+  POS local viaja con el binario y debe ser compatible con N y N-1 del contrato `/pos/v2`.
+- Instaladores separados por app sólo si el mercado lo exige; comparten el mismo código.
+
+### 8.9 Dominios para apps
+
+Extender `website_domain` (o tabla hermana) con `kind=app` y `app=pos|inventory|attendance`.
+El gateway resuelve `Host` → shell restringido que sólo monta las rutas de esa app (por ejemplo
+`/app/p/pos/:link`). El token de operador ya está limitado a `/pos/v2/*`; se añade restricción
+por `Origin` y cookies *host-only*. CORS con lista explícita; CSP propia del shell; TLS lo
+termina el operador como en Website. Un dominio de POS nunca sirve el ERP completo.
+
+---
+
+## 9. Integridad de ventas y sincronización
+
+Contrato de hecho comercial (borrador):
+
+```json
+{
+  "factId": "<uuidv7 generado en dispositivo>",
+  "kind": "pos.sale",
+  "deviceId": "<dispositivo>",
+  "seriesId": "<serie de la terminal>",
+  "sequence": 1842,
+  "epoch": 3,
+  "operatorId": "<usuario>",
+  "occurredAt": "2026-12-04T18:22:05.120-06:00",
+  "catalogVersion": "<versión de réplica usada>",
+  "payload": { "order": {}, "lines": [], "payments": [], "receiptDocument": {} },
+  "prevHash": "<hash del hecho anterior de la serie>",
+  "signature": "<firma del dispositivo>"
+}
+```
+
+Garantías:
+
+| Garantía | Mecanismo |
+|---|---|
+| Una venta no se duplica | `factId` único y `(seriesId, sequence)` único en servidor; reenvío devuelve la respuesta original (mismo patrón que `pos_command`). |
+| Una venta confirmada no desaparece | Escrita en disco local antes de imprimir; el servidor nunca rechaza un hecho válido, lo acepta y, si viola una regla, lo pasa a conciliación. |
+| Pago contado una vez | Pagos dentro del hecho de venta; movimientos de caja con `operationKey` derivado de `factId`. |
+| Folios inmutables | Serie por terminal, cadena de hashes; huecos detectables y reportados. |
+| Stock trazable | Cada línea genera un movimiento con `operationKey = factId:line`; offline puede dejar saldo negativo marcado `CONCILIATION_REQUIRED`, nunca silencioso. En línea se mantiene el rechazo estricto actual. |
+| Cortes no modificados | Corte local sellado (hash) y transmitido como hecho; el servidor no lo recalcula, registra diferencias. |
+| Devoluciones verificables | Referencia obligatoria a `factId` o `orderId` original; límite acumulado validado en el autor (dispositivo/Edge) y revalidado en servidor. |
+| Rechazos a conciliación | Bandeja de conciliación por empresa: precio fuera de tolerancia, operador revocado, producto deshabilitado, stock negativo, serie con hueco. |
+| Estado visible | Cada venta muestra "Confirmada en esta caja", "Confirmada en sucursal (Edge)" o "Sincronizada". |
+
+Venta simultánea de la última unidad offline: se acepta en ambas cajas (no se puede impedir sin
+coordinación) y genera conciliación; Edge sí puede impedirla dentro de la sucursal. Devoluciones
+concurrentes de la misma venta en dos cajas sin Edge: se limita la devolución offline a ventas
+del propio diario, de modo que sólo la caja emisora puede devolver sin red.
+
+---
+
+## 10. Alternativas evaluadas
+
+### 10.1 Almacenamiento local de la caja (decisión de alto impacto)
+
+| Opción | Pros | Contras | Veredicto |
+|---|---|---|---|
+| A. Conceder `sql:*` al origen remoto | Mínimo cambio | Rompe el límite de confianza documentado: cualquier XSS o módulo remoto obtiene SQL local | **Rechazada** |
+| B. UI POS empaquetada localmente + comandos tipados en Rust (SQLite) | Arranque en frío real, cifrado nativo, límite de confianza claro | Requiere publicar versión del host para cambios de UI POS; compatibilidad N/N-1 | **Recomendada** |
+| C. Sólo IndexedDB en la página remota con SW | Sin cambios nativos; sirve en navegador | Navegador puede desalojar datos; sin cifrado fuerte; no certificable a 30 días | Complemento para navegador, sin certificación |
+| D. Proceso local (sidecar) con API HTTP en localhost | Reutiliza JS del servidor | Superficie de red local, más procesos, autenticación localhost | Reservada para Edge |
+
+### 10.2 Runly Edge
+
+| Alternativa | Complejidad | CPU/RAM | Instalación | Win/Linux | Concurrencia | Reutilización | Veredicto |
+|---|---|---|---|---|---|---|---|
+| Servicio ligero Node + SQLite (`node:sqlite` o binding existente) con `commerce-core` | Media | ~80–150 MB | Instalador o servicio | Sí/Sí | Un escritor, suficiente para 2–15 cajas | Alta (mismo contrato `/pos/v2`) | **Recomendada** |
+| Adaptar la API completa de Runly | Alta | >1 GB con Postgres/Supabase | Docker | Linux principalmente | Alta | Total pero arrastra todo el ERP | Rechazada (reconstrucción) |
+| Servicio especializado con PostgreSQL | Alta | ~300–500 MB | Postgres local | Sí/Sí | Alta | Media | Para sucursales grandes, más adelante |
+| Embebido en la app nativa (rol "caja principal") | Media | bajo | Ninguna extra | Sí/No práctico en Android | Depende de que esa caja esté encendida | Alta si es JS; baja si se reescribe en Rust | Variante de despliegue de la primera opción |
+
+Las cifras de CPU/RAM son estimaciones a medir en F03; no están verificadas.
+
+### 10.3 Runly Apps
+
+| Alternativa | Veredicto |
+|---|---|
+| A. Instaladores independientes | Posible después; hoy multiplica builds y firmas |
+| B. Runtime común con apps instalables | Base de la recomendación |
+| C. Launcher con accesos directos independientes | **Recomendada junto con B** |
+| D. Apps generadas desde base compartida | Útil sólo si se requieren identidades de tienda distintas |
+| Migrar fuera de Tauri | Sin evidencia que lo justifique |
+
+---
+
+## 11. Decisiones arquitectónicas (ADR resumidas)
+
+| ADR | Decisión | Justificación |
+|---|---|---|
+| ADR-01 | Evolucionar `@runly/offline`; no crear un segundo sistema | Aislamiento por identidad, pull paginado y permisos fail-closed ya probados (114 pruebas). |
+| ADR-02 | Separar réplica de lectura y diario de hechos | El dinero no puede usar LWW ni colas descartables. |
+| ADR-03 | `commerce-core` puro compartido | Una sola implementación de cálculo para API, caja y Edge. |
+| ADR-04 | UI POS local + comandos tipados; nunca SQL remoto | Límite de confianza del host (`desktop-remote` sin SQL). |
+| ADR-05 | Series de folio por terminal también en línea | Elimina el contador global (D10) y unifica online/offline. Folios históricos se conservan como serie legada. |
+| ADR-06 | El servidor acepta hechos válidos y concilia; no los rechaza | Una venta cobrada no puede desaparecer. |
+| ADR-07 | Edge habla `/pos/v2`; un Edge activo por época | Reuso de cliente y prevención de split-brain. |
+| ADR-08 | Autorización offline acotada por política | Vigencia máxima offline por dispositivo (p. ej. 30 días), por operador (p. ej. 7 días sin revalidar) y límites de descuento/devolución configurables. |
+| ADR-09 | PIN offline como desbloqueo de credencial local, no como secreto compartido | Un PIN de 4–6 dígitos no resiste fuerza bruta offline; el verificador se cifra con clave envuelta por el sistema operativo y se limita por intentos en el host. Mejora el modelo del kiosco. |
+| ADR-10 | Offline para RME3: sólo lectura declarada, tras F02 | Nunca hechos financieros ni almacenamiento arbitrario para terceros. |
+
+---
+
+## 12. Modelo de amenazas
+
+| Activo | Amenaza | Mitigación propuesta |
+|---|---|---|
+| Diario de ventas local | Cajero borra o altera ventas | Cadena de hashes por serie, firma de dispositivo, huecos reportados, corte sellado. |
+| Efectivo | Ventas no registradas, devoluciones falsas | Devolución offline sólo del diario propio, límites, PIN de supervisor, auditoría al sincronizar. |
+| PIN de operador | Fuerza bruta offline de verificadores | Verificador cifrado con clave del SO; throttling en el host; PIN de 6 dígitos recomendado; no reutilizar el modelo de hash distribuido del kiosco para dinero. |
+| Token de dispositivo | Robo desde `localStorage` (D8) | En el host, almacenamiento nativo protegido; en navegador, alcance mínimo y revocación. |
+| Tokens de sesión | Vault en claro (D7) | Eliminar el vault no usado o cifrarlo. |
+| Equipo robado | Lectura de catálogo y ventas | Cifrado en reposo con clave envuelta; revocación remota; borrado al revocar en la siguiente conexión. |
+| Contenido remoto comprometido | Acceso a SQL/FS local | UI POS local; capacidad remota sin SQL ni FS (vigente). |
+| Módulo RME3 | Leer datos offline de otros módulos | Sin API offline para terceros hasta ADR-10; aislamiento por módulo. |
+| Red local | Suplantar a Edge | TLS con certificado emparejado (pinning) entre Edge y dispositivos; emparejamiento aprobado por administrador. |
+| Edge duplicado | Split-brain | Arrendamiento con época (ADR-07). |
+| Dominio de app | Acceso al ERP completo | Shell restringido por `Host`, token limitado por ruta y `Origin`. |
+| Reloj del dispositivo | Fechas manipuladas | Se guarda reloj del dispositivo y monotónico; el servidor registra hora de recepción y desviación. |
+
+---
+
+## 13. Contratos preliminares
+
+- `POST /pos/v2/devices/:id/facts` (lote firmado, idempotente por `factId`) →
+  `{ data: { accepted: [...], duplicated: [...], conciliation: [...] } }`.
+- `GET /pos/v2/devices/:id/replica?since=<cursor>` → catálogo vendible, impuestos, métodos de
+  pago, operadores con verificadores cifrados para ese dispositivo, plantillas de ticket,
+  política offline. Paginado como `/sync/pull`.
+- `POST /pos/v2/devices/:id/series` → reserva o confirma la serie de folio de la terminal.
+- `POST /pos/v2/edge/lease` → `{ epoch, expiresAt }` para el Edge de una sucursal.
+- Manifiesto: `offline: { read, facts, coldStart, maxOfflineDays }` validado por
+  `@runly/module-engine` y servido en `/runtime/modules`.
+- Comandos del host (Rust, enumerados): `local_store_open`, `local_store_commit`,
+  `local_store_query(namedQuery, params)`, `device_key_sign`, `printer_*`, `drawer_open`.
+
+Todos son borradores para F01/F02; no existen hoy.
+
+---
+
+## 14. Estrategia de migración
+
+1. Corregir D1–D8 sin cambiar contratos (F01).
+2. Añadir series de folio con `seriesId` nullable: folios existentes quedan en serie `LEGACY`
+   por empresa; nuevos comprobantes usan serie de terminal tras activar por empresa. Migración
+   aditiva; no se reescriben recibos.
+3. Introducir `commerce-core` moviendo funciones sin cambiar resultados (pruebas de caracterización
+   antes del movimiento).
+4. Diario de hechos y endpoint de ingestión detrás de bandera por empresa.
+5. UI POS local publicada con el host; el modo remoto actual sigue disponible como respaldo.
+6. Edge como producto opcional; ninguna sucursal lo requiere.
+
+Nunca editar migraciones aplicadas; nunca `UPDATE` masivo por conjetura (regla vigente de
+Commerce).
+
+---
+
+## 15. Estrategia de distribución
+
+- Windows: NSIS por usuario (actual) + actualizador firmado con rollback; perfil POS con acceso
+  directo propio, autoarranque y kiosco opcionales.
+- Android: APK universal con `activity-alias` por app; perfil POS con modo kiosco
+  (`startLockTask`) cuando el dispositivo lo permita.
+- Destino de publicación vigente: GitHub Releases de `Runly-MX/runly-erp` (AGENTS.md).
+- Compatibilidad: instalaciones actuales siguen en modo remoto; el perfil POS local se activa
+  por emparejamiento.
+
+---
+
+## 16. Estrategia de pruebas y resultados de esta sesión
+
+### 16.1 Ejecutado en F00
+
+| Prueba | Resultado |
+|---|---|
+| `node --test` dentro de `packages/offline` (script `test` del paquete) | **114/114** pasan (`node --test <directorio>` falla en Windows; usar el script del paquete). |
+| Unidad POS/Catálogo/sync/guardas (39 archivos) | **196/196** pasan; 5 suites PostgreSQL omitidas sin URL. |
+| `scripts/test-commerce-postgres.mjs` (contenedor desechable propio) | **Falla**: 141 pass, 62 fail; causa = esquema base congelado (D9). Migraciones aditivas sí pasan sus 7 verificaciones. |
+| Suites PG de Commerce sobre esquema actual (`migrate diff` del `schema.prisma` vigente, contenedor tmpfs propio, script desechable en scratchpad) | **32 pass, 30 fail**. Fallos explicados por triggers/funciones SQL de migraciones ausentes en ese método (`RECONCILIATION_REQUIRED` al no inicializar saldos), no por defectos del producto. |
+
+Pruebas reales de concurrencia que **pasaron** en PostgreSQL: reintentos simultáneos del mismo
+pago devuelven un único documento; intentos distintos no sobrecobran ni compiten con edición de
+línea; apertura de sesión, cierre contra cobro y entregas de mesero serializadas; devoluciones
+independientes serializadas; asignación por asientos sin doble cobro; reversión completa ante
+fallo de auditoría; aislamiento empresa/sucursal/estación.
+
+### 16.2 No ejecutado (con motivo)
+
+| Prueba | Motivo |
+|---|---|
+| Última unidad entre dos cajas, catálogo 501+, impresión PG | Requieren `scripts/test-commerce-current-schema.mjs` (Supabase desechable completo); omitido por peso. Condición de F01. |
+| Arranque sin conexión, persistencia tras reinicio, expiración de sesión en navegador real | Sin laboratorio de navegador en F00; conclusiones por inspección. |
+| Host nativo Windows/Android, Bluetooth real, escáneres | Sin hardware. |
+| Cambio de usuario/instancia en vivo | Cubierto por pruebas de unidad de `identity-wipe` y `sync-company-scope`; sin E2E. |
+| `user-isolation.integration.test.js` | Requiere base desechable de aislamiento; no se creó. |
+
+### 16.3 Estrategia del programa
+
+- Unidad: `commerce-core` con vectores dorados compartidos por API, caja y Edge.
+- PG real: `test-commerce-current-schema.mjs` como gate obligatorio de cualquier cambio de
+  Commerce; reparar o retirar el harness congelado (D9).
+- Offline: pruebas con `fake-indexeddb` y SQLite real del host; simulador de reloj para 30 días.
+- Caos: corte de energía durante commit (matar proceso), corte de red durante push, reenvío
+  duplicado, serie con hueco, Edge doble.
+- Certificación F08: 30 días simulados + 72 h reales sin red en Windows y Android, con hardware
+  listado y probado.
+
+---
+
+## 17. Dependencias entre fases y paralelismo
+
+| Fase | Contenido | Depende de | Paralelo con |
+|---|---|---|---|
+| F00 | Auditoría y arquitectura | — | — |
+| F01 | Offline Core 2.0 | F00 | F04a, F05a, F06a |
+| F02 | POS offline individual | F01 | F04b, F05b |
+| F03 | Runly Edge | F02 | F05, F06 |
+| F04 | Device Hub (a: ESC/POS y Windows; b: Android, básculas, pantallas) | F00 | F01, F02 |
+| F05 | POS Commercial Pro (a: costos y reportes online; b: Ticket Designer) | a: F00; b: F04a | F01–F03 |
+| F06 | POS independiente y dominios (a: dominio y shell restringido online; b: modo kiosco) | a: F00; b: F07 | F01–F03 |
+| F07 | Runly Apps y distribución | F02 (UI POS local) | F03 |
+| F08 | Certificación comercial | todas | — |
+
+Ruta crítica: F01 → F02 → F03 → F08. F04a y F05a no tocan offline y pueden empezar ya.
+
+---
+
+## 18. Criterios de aceptación del programa
+
+1. Una caja aprovisionada arranca y vende 30 días sin red, en Windows y Android, sin pérdida ni
+   duplicado de ventas, verificado con el simulador y con 72 h reales.
+2. Todas las ventas offline se sincronizan con estado visible y conciliación explícita.
+3. Ninguna regla financiera existe en dos implementaciones.
+4. Ningún contenido remoto obtiene SQL, archivos ni ejecución nativa.
+5. Folios únicos, inmutables y auditables por serie.
+6. Hardware declarado compatible sólo con prueba física registrada.
+7. Tiempos medidos en equipo de gama baja (4 GB RAM, CPU de 2 núcleos): arranque POS < 3 s,
+   búsqueda < 100 ms con 20 000 SKU, escaneo a línea < 150 ms, venta confirmada localmente
+   < 200 ms, envío a impresora < 1 s. Son objetivos; ninguno está medido hoy.
+
+---
+
+## 19. Propuesta detallada de F01 (Offline Core 2.0)
+
+Entregas pequeñas, verificables y recuperables; cada una con commit propio.
+
+| Entrega | Alcance | Verificación |
+|---|---|---|
+| F01.0 | Restaurar gate PG de Commerce: correr `test-commerce-current-schema.mjs`, reparar o retirar el harness congelado (D9) | Suite verde documentada |
+| F01.1 | Correcciones del offline actual: D5 (restablecer `SYNCING` huérfanos al iniciar y ante error de red), D6 (usar el detector), D4 (clave de flotilla), D7 (retirar vault no usado o cifrarlo) | Pruebas de unidad nuevas por defecto |
+| F01.2 | Decidir D1/D3: retirar la descarga de módulos sin consumidor o reactivar lectura persistente desde `offline_records`; corregir `CLAUDE.md` sobre Ledger | Matriz de la sección 4 actualizada con evidencia |
+| F01.3 | Paquete `commerce-core` con funciones puras extraídas y pruebas de caracterización (sin cambio de resultados) | 196 unidad + PG actual verdes |
+| F01.4 | Interfaz `LocalStore` + adaptador IndexedDB + diario de hechos genérico (append, outbox, idempotencia, `SYNCING` recuperable) | Pruebas con `fake-indexeddb`, corte simulado |
+| F01.5 | Spike desechable: UI local en el host con comando `local_store_commit` en Rust sobre SQLite, sin exponer SQL; medir arranque | Informe con mediciones; código del spike no se integra sin aprobación |
+| F01.6 | Identidad de dispositivo (clave, registro al emparejar, firma de lotes) y envoltura de clave con DPAPI/Keystore | Pruebas Rust + unidad |
+| F01.7 | Declaración `offline` en manifiesto validada por `module-engine`, reemplazando listas fijas | Pruebas de manifiesto |
+| F01.8 | Endpoint de ingestión de hechos detrás de bandera, con conciliación mínima | PG real |
+
+Fuera de F01: venta offline completa (F02), Edge (F03), hardware (F04).
+
+---
+
+## 20. Informe de cierre
+
+**Capacidades existentes verificadas:** aislamiento offline por instancia/usuario/empresa; pull
+paginado con permisos fail-closed; cola de mutaciones con idempotencia; kiosco de Asistencia
+offline-first; kernel Commerce con idempotencia persistente, versiones, bloqueos y libro de
+existencias por sucursal; devoluciones y cortes auditados; emparejamiento de cajas con PIN;
+impresión por navegador; Bluetooth SPP en Android (sin hardware probado).
+
+**Parcialmente implementadas:** lectura offline (sólo calendario persistente); escritura offline
+(contactos, RH, catálogo con LWW o precondiciones); impresión (sin ESC/POS nativo, corte ni
+cajón); escaneo (HID básico y cámara sólo en Inventario).
+
+**Ausentes:** venta offline, arranque en frío del ERP/caja, autenticación offline, series de
+folio por terminal, Edge, Device Hub, Ticket Designer, reportes comerciales, costos, granel,
+actualizador firmado, apps por perfil, dominios de app.
+
+**Infraestructura reutilizable:** `@runly/offline` (scope, pull, wipe, detector), patrón del
+kiosco, kernel `pos_command`, `catalog-commerce-stock`, documento de recibo `schemaVersion 1`,
+`host_device` enumerado, `BluetoothPrinter.kt`, generador ZPL de Studio, `@zxing/browser`,
+infraestructura de dominios de Website.
+
+**Defectos:** D1–D15 (sección 7).
+
+**Riesgos:**
+- P0: duplicar reglas financieras; habilitar SQL al contenido remoto; ampliar el alcance a una
+  reconstrucción del ERP.
+- P1: D1, D2, D3, D5, D7, D10, D15.
+- P2: D4, D6, D8, D9, D11, D13, D14; D12 por validar.
+
+**Resultados de pruebas:** 114/114 offline; 196/196 unidad Commerce/sync; PG actual 32 pass con
+30 fallos atribuidos al método del laboratorio; harness congelado 62 fallos por deriva (D9).
+
+**Decisiones recomendadas:** ADR-01 a ADR-10; en particular ADR-04 (UI POS local con comandos
+tipados) y ADR-05 (series de folio por terminal).
+
+**Archivos creados:** este documento. Sin cambios de código. Script de diagnóstico y logs sólo en
+el scratchpad de la sesión (no versionados).
+
+**Limitaciones:** sin pruebas en navegador real, sin hardware, sin el stack Supabase desechable
+completo; estimaciones de recursos de Edge no medidas.
+
+**Bloqueos:** ninguno para F01. Decisión pendiente del propietario: ADR-04 (perfil POS empaquetado
+localmente en el host), por su impacto en el ciclo de publicación.
+
+**Fases paralelas:** F04a (ESC/POS y Windows), F05a (costos y reportes en línea), F06a (dominio
+de app online) pueden avanzar junto a F01.
+
+**Estado para iniciar F01: APTO CON CONDICIONES.**
+1. Aprobación del propietario de ADR-04 y ADR-05.
+2. F01.0 (gate PG actual verde) antes de cualquier cambio en Commerce.
+3. F01.1 antes de ampliar el offline existente, porque D5 puede perder escrituras hoy.
