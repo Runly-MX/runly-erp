@@ -67,7 +67,7 @@ Tauri requires Rust toolchain + Windows SDK. For development without Tauri, use 
 
 `runly.canvas` can insert AutoCAD `.dwg` plans (view only): the browser sends the file to `POST /canvas/dwg/convert`, which forwards it to the optional stateless `runly-dwg` container (LibreDWG `dwg2dxf`, `apps/dwg/`), and the returned DXF goes through the existing DXF rasterizer, so the conversion happens once per insertion and viewing a board never calls it again. Installer-provisioned with `DWG_CONVERTER_MODE=local` (profile `dwg-converter`, image published with `pnpm docker:release:dwg`); without `DWG_CONVERTER_URL` the API answers 503 and the UI suggests exporting to DXF. Spec: `docs/superpowers/specs/2026-11-02-canvas-dwg-viewer-design.md`.
 
-`runly.ledger` desktop offline mode is Tier 2.5: in Tauri builds the account list, account detail, transaction history, and summary charts read from the local SQLite cache when the app is offline; writes, groups/access management, import, and export remain online-only.
+`runly.ledger` has no working offline mode today. The Tier 2.5 SQLite read cache (`packages/offline/src/ledger-sqlite.js`) only runs in a bundled desktop build (`isBundledDesktop()`); the shipped native host loads a remote origin, which is never granted SQL, so the cache stays inactive (F00 D1). Recovering it belongs to the local trusted runtime (ADR-04), see `docs/RUNLY_OFFLINE_F01A_STABILIZATION.md`.
 
 ## Architecture
 

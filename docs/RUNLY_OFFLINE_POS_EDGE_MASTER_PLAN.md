@@ -756,3 +756,27 @@ de app online) pueden avanzar junto a F01.
 1. Aprobación del propietario de ADR-04 y ADR-05.
 2. F01.0 (gate PG actual verde) antes de cualquier cambio en Commerce.
 3. F01.1 antes de ampliar el offline existente, porque D5 puede perder escrituras hoy.
+
+## 21. Anexo F01-A (2026-12-04): estabilización ejecutada
+
+Las secciones 1 a 20 se conservan tal como se cerraron en F00. Este anexo sólo registra lo que
+cambió después. El detalle está en
+[RUNLY_OFFLINE_F01A_STABILIZATION.md](RUNLY_OFFLINE_F01A_STABILIZATION.md).
+
+- Condiciones de inicio de F01:
+  - 1 cumplida: ADR-04 y ADR-05 aprobadas con condiciones, ninguna implementada.
+  - 2 cumplida: gate PG actual verde, Commerce 210/210 en el arnés de esquema completo.
+  - 3 cumplida: D5 corregido.
+- Defectos corregidos:
+  - D4: Flotilla fuera de `OFFLINE_MODULES`.
+  - D5: leases, recuperación y `RECONCILE`.
+  - D7: Session Vault retirado y purgado por la migración v3 de Dexie.
+- Defectos documentados:
+  - D1: capacidad de Ledger retirada de `CLAUDE.md` y `docs/03_core_modules.md`.
+  - D9: puerta canónica `scripts/test-commerce-current-schema.mjs`.
+- Hallazgos nuevos N1–N7, todos corregidos. El más grave, N1: `/sync/push` no era atómico ni
+  serializado por clave. Se reprodujo en rojo en PostgreSQL real.
+- Pendientes para F01-B: D2, D3 (decisión por módulo), D6 (SDK compartido con otra sesión),
+  acción "Descartar" y retiro o reducción del arnés congelado.
+- La sección 16 queda corregida en un punto: las 30 fallas de Commerce eran del laboratorio
+  ligero, no de Commerce.

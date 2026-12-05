@@ -103,7 +103,7 @@ Permissions: `ledger.accounts.read|create|update|delete`, `ledger.transactions.r
 
 Navigation: Cuentas (`/app/m/runly.ledger/accounts`), Categorias (`/app/m/runly.ledger/categories`), Tipos de mov. (`/app/m/runly.ledger/types`)
 
-Tauri offline mode (Tier 2.5): account list, detail, transaction history, and summary charts read from local SQLite cache when offline. Writes, groups, import, and export remain online-only.
+Offline: none in current builds. The Tier 2.5 SQLite read cache only activates in a bundled desktop build; the native host loads a remote origin without SQL access, so it is inactive (see `docs/RUNLY_OFFLINE_F01A_STABILIZATION.md`).
 
 ## runly.website
 
