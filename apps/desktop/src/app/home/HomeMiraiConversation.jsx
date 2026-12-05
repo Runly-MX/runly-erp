@@ -9,11 +9,13 @@ import { MiraiAvatar } from "@runly/ui";
 import { MiraiSidebarThread } from "../../modules/runly.chat/components/MiraiSidebarThread";
 import { openMiraiSidebar } from "../../modules/runly.chat/lib/miraiPageContext";
 import { fadeRise } from "../../lib/motion";
+import { useMiraiCostume } from "../../lib/miraiCostume";
 
 export function HomeMiraiConversation({ conversation, onClose, onSent }) {
   // MirAI's mark reacts: it listens while the person writes and thinks while a reply is awaited.
   const [thinking, setThinking] = useState(false);
   const [writing, setWriting] = useState(false);
+  const costume = useMiraiCostume();
   const state = thinking ? "thinking" : writing ? "listening" : "idle";
   return (
     <motion.section
@@ -32,7 +34,7 @@ export function HomeMiraiConversation({ conversation, onClose, onSent }) {
           <ArrowLeft size={16} aria-hidden /> Inicio
         </button>
         <span className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-sm font-semibold text-[hsl(var(--foreground))]">
-          <MiraiAvatar size={26} animated state={state} title="MirAI" /> MirAI
+          <MiraiAvatar size={26} animated state={state} accessory={costume.hat} glasses={costume.glasses} title="MirAI" /> MirAI
           <span className="sr-only" aria-live="polite">{thinking ? "MirAI está pensando" : ""}</span>
         </span>
         <button

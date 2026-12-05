@@ -12,6 +12,7 @@ import { holidaysForYear } from "../../modules/runly.calendar/lib/holidays";
 import { useCalendarStore } from "../../modules/runly.calendar/stores/useCalendarStore";
 import { useChatUnreadCount } from "../../modules/runly.chat/hooks/useChatConversations";
 import { heartBurst, isBirthday, momentFor, unreadLine } from "../../lib/miraiMoments";
+import { setPlaying, useMiraiCostume } from "../../lib/miraiCostume";
 
 let greetedThisLoad = false;
 const DOUBLE_MS = 380;
@@ -48,6 +49,8 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   const [wave, setWave] = useState(0);
   const [love, setLove] = useState(false);
   const lastTap = useRef(0);
+  const taps = useRef([]);
+  const costume = useMiraiCostume();
 
   // Greets once per page load, then rests; a new unread message gets one nudge.
   useEffect(() => {
@@ -103,6 +106,13 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   // One tap waves (and repeats the greeting); two quick taps throw hearts. Works for mouse and touch.
   function onPointerUp() {
     const now = performance.now();
+    // Easter egg: five quick taps open the game.
+    taps.current = [...taps.current.filter((t) => now - t < 1800), now];
+    if (taps.current.length >= 5) {
+      taps.current = [];
+      setPlaying(true);
+      return;
+    }
     if (now - lastTap.current < DOUBLE_MS) {
       lastTap.current = 0;
       const id = now;
@@ -151,7 +161,7 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
         whileTap={{ scale: 0.94 }}
         className="relative cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
       >
-        <MiraiAvatar size={size} animated state={state} mood={mood} accessory={moment.accessory} title="MirAI" />
+        <MiraiAvatar size={size} animated state={state} mood={mood} accessory={costume.hat ?? moment.accessory} glasses={costume.glasses} title="MirAI" />
         {unread > 0 && <span aria-hidden className="absolute right-1 top-1 h-3 w-3 rounded-full border-2 border-[hsl(var(--background))] bg-rose-500" />}
         {!awake && <Moon size={14} aria-hidden className="absolute -right-1 top-0 text-[hsl(var(--muted-foreground))] motion-safe:animate-pulse" />}
         {hearts.map((burst) => burst.items.map((h) => (

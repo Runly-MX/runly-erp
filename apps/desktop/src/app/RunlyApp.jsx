@@ -11,6 +11,7 @@ import { enableCallSounds } from "../modules/runly.chat/calls/callSounds.js";
 import { CompanyDeletionBanner } from "../company/CompanyDeletionPanel.jsx";
 import { AppLauncher } from "../components/AppLauncher";
 import { CommandPalette } from "../components/CommandPalette";
+import { MiraiGameHost } from "../components/MiraiGameHost";
 import { useRuntimeModules } from "./useRuntimeModules";
 import { getLayoutMode, matchesFullscreenPath } from "../lib/runtimeModules";
 import { ModuleBundleLoader } from '../shell/ModuleBundleLoader.jsx'
@@ -408,6 +409,7 @@ export function RunlyApp() {
 
         <AppLauncher />
         <CommandPalette activeModule={activeModule} />
+        <MiraiGameHost />
         <ChatQuickActionsHost />
         {/* Floating widgets never cover the POS counter, kitchen or tables. */}
         {!posFullscreen && <FloatingChatHub />}

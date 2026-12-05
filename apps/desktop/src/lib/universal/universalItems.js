@@ -6,6 +6,7 @@ import { tokenize } from "./textMatch.js";
 import { moduleContributions } from "./moduleContributions.js";
 import { continueQuery, querySuggestions } from "./query/grammar.js";
 import { assistantStarters } from "./assistantStarters.js";
+import { resolveMiraiCommands } from "./miraiCommands.js";
 
 function moduleOf(modules, key) {
   return modules.find((m) => m.key === key) ?? null;
@@ -138,6 +139,13 @@ export function buildUniversal({ mode, text, modules = [], miraiAvailable = fals
         subtitleOverride: `/${hit.command.name} · ${hit.command.category}`,
       }),
     );
+    // MirAI's wardrobe and game ("/hat", "/lentes", "/navidad", "/jugar"), in Spanish and English.
+    if (miraiAvailable) {
+      items.push(...resolveMiraiCommands(value.split(/\s+/)[0]).map((c) => ({
+        key: `mirai-command:${c.id}`, kind: "costume", title: c.title, subtitle: `/${c.names[0]} · MirAI`,
+        keywords: [], icon: c.icon, color: undefined, costume: c.costume ?? null, play: Boolean(c.play), target: null, blocked: false,
+      })));
+    }
     if (items.length) top.push({ id: "slash", title: "Comandos", items });
     return { top, bottom, search: { ...search, skip: true } };
   }

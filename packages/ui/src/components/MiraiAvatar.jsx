@@ -10,9 +10,9 @@ import "./MiraiAvatar.css";
 // under prefers-reduced-motion). `state` gives it life: "listening" (the person
 // is writing: it looks along and twinkles faster) and "thinking" (analyzing: the
 // orbit pulses, the spark spins, the orb breathes). `mood`: "happy" | "love" (smile and
-// blush) or "sleepy" (half-closed eyes). `accessory`: "party" | "santa" hat. The Home sets
+// blush) or "sleepy" (half-closed eyes). `accessory`: "party" | "santa" | "crown" | "tophat" hat; `glasses`: "round" | "shades". The Home sets
 // --mirai-gx / --mirai-gy (-1..1) on the svg so the eyes follow the cursor. Transform/opacity only.
-export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, className, title = "MirAI", ...props }) {
+export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, glasses = null, className, title = "MirAI", ...props }) {
   const uid = useId().replace(/:/g, "");
   const orb = `mirai-orb-${uid}`;
   const shine = `mirai-shine-${uid}`;
@@ -91,6 +91,28 @@ export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood 
           <path d="M38 30 L56 3 L76 26 Z" fill="#f59e0b" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
           <path d="M46 19 L66 16 M42 25 L72 21" stroke="#fff" strokeWidth="2" strokeOpacity="0.8" />
           <circle cx="56" cy="3.5" r="3.5" fill="#ec4899" />
+        </g>
+      )}
+      {accessory === "crown" && (
+        <path d="M38 26 L42 6 L51 17 L60 2 L69 17 L78 6 L82 26 Z" fill="#fbbf24" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+      )}
+      {accessory === "tophat" && (
+        <g>
+          <rect x="31" y="22" width="58" height="7" rx="3.5" fill="#1f2340" stroke="#fff" strokeWidth="1.5" />
+          <rect x="42" y="2" width="36" height="22" rx="4" fill="#1f2340" stroke="#fff" strokeWidth="1.5" />
+          <rect x="42" y="16" width="36" height="5" fill="#dc2626" />
+        </g>
+      )}
+      {glasses === "round" && (
+        <g fill="#ffffff" fillOpacity="0.18" stroke="#1f2340" strokeWidth="3">
+          <circle cx="48" cy="62" r="11" /><circle cx="72" cy="62" r="11" />
+          <path d="M59 62 H61" fill="none" /><path d="M37 60 L30 57 M83 60 L90 57" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+      {glasses === "shades" && (
+        <g>
+          <path d="M34 55 H58 V66 Q58 74 48 74 Q34 74 34 64 Z M62 55 H86 V64 Q86 74 72 74 Q62 74 62 66 Z" fill="#0f172a" />
+          <path d="M58 58 H62" stroke="#0f172a" strokeWidth="3" /><path d="M38 58 L52 58" stroke="#fff" strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" />
         </g>
       )}
       {accessory === "santa" && (
