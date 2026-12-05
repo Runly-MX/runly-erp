@@ -5,8 +5,8 @@
 // it still. `state` is the live activity: "idle" | "listening" | "thinking".
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "motion/react";
-import { Heart, Moon } from "lucide-react";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from "motion/react";
+import { Heart, Moon, Sparkle } from "lucide-react";
 import { MiraiAvatar, cn } from "@runly/ui";
 import { holidaysForYear } from "../../modules/runly.calendar/lib/holidays";
 import { useCalendarStore } from "../../modules/runly.calendar/stores/useCalendarStore";
@@ -50,6 +50,20 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   const [love, setLove] = useState(false);
   const lastTap = useRef(0);
   const taps = useRef([]);
+  // Drag / flick / hold: MirAI follows the finger or mouse, stretches with speed, spins when flicked and purrs when held.
+  const reduced = useReducedMotion();
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const vx = useSpring(useVelocity(x), { stiffness: 300, damping: 40 });
+  const vy = useSpring(useVelocity(y), { stiffness: 300, damping: 40 });
+  const stretch = useTransform([vx, vy], ([a, b]) => 1 + Math.min(Math.hypot(a, b) / 5000, 0.22));
+  const squash = useTransform([vx, vy], ([a, b]) => 1 - Math.min(Math.hypot(a, b) / 9000, 0.14));
+  const lean = useTransform(vx, (v) => Math.max(-18, Math.min(18, v / 45)));
+  const [dragging, setDragging] = useState(false);
+  const [dizzy, setDizzy] = useState(false);
+  const [spin, setSpin] = useState({ key: 0, dir: 1 });
+  const dragged = useRef(false);
+  const hold = useRef(0);
   const costume = useMiraiCostume();
 
   // Greets once per page load, then rests; a new unread message gets one nudge.
@@ -104,7 +118,35 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   }, []);
 
   // One tap waves (and repeats the greeting); two quick taps throw hearts. Works for mouse and touch.
+  function onPointerDown() {
+    dragged.current = false;
+    clearTimeout(hold.current);
+    // Holding still is petting: it purrs with slow hearts.
+    hold.current = setTimeout(() => {
+      if (dragged.current) return;
+      lastTap.current = 0;
+      const id = performance.now();
+      setHearts((h) => [...h.slice(-2), { id, items: heartBurst(4) }]);
+      setLove(true);
+      navigator.vibrate?.(15);
+      setTimeout(() => setHearts((h) => h.filter((b) => b.id !== id)), 1600);
+      setTimeout(() => setLove(false), 2200);
+      dragged.current = true; // the release after a long press is not a tap
+    }, 650);
+  }
+  function onDragEnd(_e, info) {
+    setDragging(false);
+    // A fast flick makes it spin; the world keeps turning for a moment (dizzy).
+    if (Math.abs(info.velocity.x) > 800 || Math.abs(info.velocity.y) > 1000) {
+      setSpin((p) => ({ key: p.key + 1, dir: info.velocity.x >= 0 ? 1 : -1 }));
+      setDizzy(true);
+      setTimeout(() => setDizzy(false), 1600);
+      navigator.vibrate?.(20);
+    }
+  }
   function onPointerUp() {
+    clearTimeout(hold.current);
+    if (dragged.current) { dragged.current = false; return; }
     const now = performance.now();
     // Easter egg: five quick taps open the game.
     taps.current = [...taps.current.filter((t) => now - t < 1800), now];
@@ -128,7 +170,7 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   }
 
   const awake = state !== "idle" || !moment.sleepy;
-  const mood = love ? "love" : !awake ? "sleepy" : moment.mood;
+  const mood = dizzy ? "dizzy" : dragging ? "wow" : love ? "love" : !awake ? "sleepy" : moment.mood;
 
   return (
     <div ref={rootRef} className={cn("relative inline-flex flex-col items-center", className)}>
@@ -150,11 +192,25 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
         )}
       </AnimatePresence>
 
+      <motion.div
+        drag={!reduced}
+        dragSnapToOrigin
+        dragElastic={0.6}
+        dragMomentum={false}
+        dragTransition={{ bounceStiffness: 260, bounceDamping: 14 }}
+        onDragStart={() => { dragged.current = true; clearTimeout(hold.current); setDragging(true); }}
+        onDragEnd={onDragEnd}
+        style={{ x, y, scaleX: stretch, scaleY: squash, rotate: lean, touchAction: "none" }}
+        className="relative"
+      >
+      <motion.div key={spin.key} initial={{ rotate: 0 }} animate={{ rotate: spin.key ? 360 * spin.dir * 2 : 0 }} transition={{ duration: 0.9, ease: "easeOut" }}>
       <motion.button
         key={wave}
         type="button"
         aria-label="MirAI"
+        onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
+        onPointerCancel={() => clearTimeout(hold.current)}
         initial={wave ? { rotate: -10, y: 0 } : false}
         animate={wave ? { rotate: [-10, 10, -6, 4, 0], y: [0, -8, 0] } : { y: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
@@ -176,7 +232,14 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
             <Heart size={14} fill="currentColor" />
           </motion.span>
         )))}
+        {dizzy && [0, 1, 2].map((i) => (
+          <motion.span key={i} aria-hidden className="pointer-events-none absolute left-1/2 top-0 text-amber-400" animate={{ rotate: 360 }} transition={{ duration: 1.1, repeat: Infinity, ease: "linear", delay: i * 0.12 }} style={{ transformOrigin: "0 -2px", marginLeft: (i - 1) * 14 }}>
+            <Sparkle size={11} fill="currentColor" />
+          </motion.span>
+        ))}
       </motion.button>
+      </motion.div>
+      </motion.div>
     </div>
   );
 }

@@ -105,3 +105,17 @@
 @media (prefers-reduced-motion: reduce) {
   .mirai-gaze, .mirai-tilt { transform: none; transition: none; }
 }
+
+/* Gesture moods: surprised while dragged, dizzy after a spin. */
+.mirai-avatar-animated[data-mood="wow"] .mirai-mood { transform: scaleY(1.2); }
+.mirai-avatar-animated[data-mood="wow"] .mirai-mouth { transform: scale(0.6, 1.8); }
+.mirai-avatar-animated[data-mood="dizzy"] .mirai-eyes { animation: mirai-dizzy 0.45s linear infinite; }
+.mirai-avatar-animated[data-mood="dizzy"] .mirai-mouth { transform: scale(1.2, 0.6); }
+@keyframes mirai-dizzy {
+  0% { transform: translate(-2px, 0) rotate(-12deg); }
+  50% { transform: translate(2px, 0) rotate(12deg); }
+  100% { transform: translate(-2px, 0) rotate(-12deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mirai-avatar-animated[data-mood="dizzy"] .mirai-eyes { animation: none; }
+}
