@@ -10,7 +10,7 @@ export const MIRAI_COMMANDS = [
   { id: "glasses", title: "Ponerle lentes a MirAI", names: ["lentes", "glasses", "gafas"], costume: { glasses: "round" }, icon: "Glasses" },
   { id: "shades", title: "Ponerle lentes de sol a MirAI", names: ["sol", "shades", "sunglasses", "cool"], costume: { glasses: "shades" }, icon: "Sunglasses" },
   { id: "reset", title: "Quitarle todo a MirAI", names: ["quitar", "reset", "limpiar", "normal", "nada"], costume: { hat: null, glasses: null }, icon: "Eraser" },
-  { id: "play", title: "Jugar con MirAI: Chispas", names: ["jugar", "play", "game", "juego"], play: true, icon: "Gamepad2" },
+  { id: "play", title: "Jugar con MirAI: Saltos", names: ["jugar", "play", "game", "juego"], play: true, icon: "Gamepad2" },
 ];
 
 // "len" -> every command whose name starts with it; "" -> all (the "/" list).

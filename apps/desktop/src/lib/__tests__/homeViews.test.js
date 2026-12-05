@@ -9,6 +9,8 @@ test("resolveHomeView: URL first, then the saved view, then inicio", () => {
 });
 
 test("getGreeting by hour", () => {
+  assert.equal(getGreeting(0), "Buenas noches");
+  assert.equal(getGreeting(4), "Buenas noches");
   assert.equal(getGreeting(8), "Buenos días");
   assert.equal(getGreeting(15), "Buenas tardes");
   assert.equal(getGreeting(22), "Buenas noches");

@@ -1,39 +1,56 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PLAYER_Y, createGame, readBest, saveBest, step } from "../miraiGame.js";
+import { H, createGame, nextRow, playerPos, readBest, saveBest, step, tap } from "../miraiGame.js";
 
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
-const drop = (type, x) => ({ ...createGame(), spawn: 99, items: [{ id: 1, type, x, y: PLAYER_Y - 4, r: 12 }] });
+const rng = () => 0.5;
 
-test("catching sparks scores with a growing combo; a miss breaks it", () => {
-  let g = drop("spark", 180);
-  g = step(g, 0.016, 180);
-  assert.equal(g.score, 10);
-  g = { ...g, items: [{ id: 2, type: "spark", x: 180, y: PLAYER_Y - 4, r: 12 }] };
-  g = step(g, 0.016, 180);
-  assert.equal(g.score, 10 + 20);
-  g = step({ ...g, items: [{ id: 3, type: "spark", x: 20, y: 600, r: 12 }] }, 0.016, 180);
-  assert.equal(g.combo, 0);
+test("tapping the lane of the next platform hops there and scores on landing", () => {
+  let g = createGame(rng);
+  const target = nextRow(g);
+  g = tap(g, target.lane);
+  assert.ok(g.hop);
+  g = step(g, 0.2, rng);
+  assert.equal(g.cur, target.id);
+  assert.equal(g.score, 1);
+  assert.equal(g.over, null);
 });
 
-test("bugs cost lives, hearts give one back (never above three), zero lives ends the game", () => {
-  let g = step(drop("bug", 180), 0.016, 180);
-  assert.equal(g.lives, 2);
-  g = step({ ...g, items: [{ id: 9, type: "heart", x: 180, y: PLAYER_Y - 4, r: 14 }] }, 0.016, 180);
-  assert.equal(g.lives, 3);
-  g = step({ ...g, items: [{ id: 9, type: "heart", x: 180, y: PLAYER_Y - 4, r: 14 }] }, 0.016, 180);
-  assert.equal(g.lives, 3);
-  let dead = { ...createGame(), lives: 1, spawn: 99, items: [{ id: 1, type: "bug", x: 180, y: PLAYER_Y - 4, r: 14 }] };
-  dead = step(dead, 0.016, 180);
-  assert.equal(dead.over, true);
+test("tapping an empty lane ends the run", () => {
+  const g = createGame(rng);
+  const wrong = (nextRow(g).lane + 1) % 4;
+  assert.equal(tap(g, wrong).over, "wrong");
 });
 
-test("it spawns and keeps the personal best", () => {
-  const g = step(createGame(), 1, 100, () => 0.5);
-  assert.ok(g.items.length > 0);
+test("a quick chain builds a combo, a tap during a hop waits for the landing", () => {
+  let g = createGame(rng);
+  g = tap(g, nextRow(g).lane);
+  const after = nextRow({ ...g, cur: g.hop.to }); // the platform above the one being reached
+  g = tap(g, after.lane); // queued
+  assert.equal(g.queued, after.lane);
+  g = step(g, 0.2, rng);
+  assert.ok(g.hop || g.score >= 1);
+  g = step(g, 0.2, rng);
+  assert.equal(g.score >= 2, true);
+  assert.equal(g.over, null);
+});
+
+test("being pushed off the bottom ends the run; a crumbling platform falls", () => {
+  let g = createGame(rng);
+  for (let i = 0; i < 200 && !g.over; i += 1) g = step(g, 0.1, rng);
+  assert.equal(g.over, "bottom");
+  let c = createGame(rng);
+  c = { ...c, rows: c.rows.map((r) => (r.id === c.cur ? { ...r, kind: "crumble", crumble: 0.05 } : r)) };
+  c = step(c, 0.1, rng);
+  assert.equal(c.over, "crumble");
+});
+
+test("player is drawn on its platform and keeps the personal best", () => {
+  const g = createGame(rng);
+  assert.equal(playerPos(g).hopping, false);
+  assert.ok(playerPos(g).y < H);
   const s = mem();
-  assert.equal(saveBest("u1", 120, s), true);
-  assert.equal(saveBest("u1", 80, s), false);
-  assert.equal(readBest("u1", s), 120);
-  assert.equal(readBest("u2", s), 0);
+  assert.equal(saveBest("u1", 30, s), true);
+  assert.equal(saveBest("u1", 10, s), false);
+  assert.equal(readBest("u1", s), 30);
 });
