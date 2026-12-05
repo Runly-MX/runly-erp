@@ -5,6 +5,7 @@ import { mentionSuggestions, parseModuleMention, resolveSlash } from "./commands
 import { tokenize } from "./textMatch.js";
 import { moduleContributions } from "./moduleContributions.js";
 import { continueQuery, querySuggestions } from "./query/grammar.js";
+import { assistantStarters } from "./assistantStarters.js";
 
 function moduleOf(modules, key) {
   return modules.find((m) => m.key === key) ?? null;
@@ -155,6 +156,17 @@ export function buildUniversal({ mode, text, modules = [], miraiAvailable = fals
   if (mode || !value) return { top, bottom, search };
 
   if (analytics && !scopeKey) top.push(...queryItems(value, { modules, current: analytics.current ?? null, sources: analytics.sources ?? null }));
+
+  // "Hacer con MirAI": guided creations and lightweight listings; MirAI proposes, the person confirms.
+  const starters = assistantStarters(value, { moduleKeys, miraiAvailable });
+  if (starters.length) {
+    top.push({ id: "assistant", title: "Hacer con MirAI", items: starters.map((st) => ({
+      key: `assistant:${st.id}`, kind: "intent", title: st.title,
+      subtitle: sourceLabel(moduleOf(modules, st.moduleKey), st.mode === "create" ? "Te guía y pide tu confirmación" : "Respuesta en el chat"),
+      keywords: [], icon: st.icon, color: moduleOf(modules, st.moduleKey)?.color,
+      action: { type: "mirai", moduleKey: st.moduleKey, send: true }, text: st.prompt, target: null, blocked: false,
+    })) });
+  }
 
   const intents = resolveIntents(value, moduleKeys, { extra: extra.intents });
   const best = intents[0];

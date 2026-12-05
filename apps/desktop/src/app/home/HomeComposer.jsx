@@ -196,6 +196,15 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   function runItem(item) {
     // Choosing MirAI in the results switches the composer to MirAI mode instead of opening the side panel.
     if (item.action?.type === "mirai" && canMirai) {
+      // A guided starter ("Crear una solicitud de compra") opens the conversation right away.
+      if (item.action.send && item.text) {
+        onMiraiSend(item.text);
+        setQuery("");
+        clearScope();
+        setOpen(false);
+        inputRef.current?.blur();
+        return;
+      }
       enterMirai(item.text ?? "");
       return;
     }
