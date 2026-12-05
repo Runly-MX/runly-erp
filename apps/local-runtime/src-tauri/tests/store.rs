@@ -1,0 +1,297 @@
+// F01-D store tests: migrations, atomic engine, journal/outbox, encryption at rest, backups, fault injection.
+use runly_local_runtime_lib::store::journal::{Actor, Op};
+use runly_local_runtime_lib::store::{Migration, Store, MIGRATIONS};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+const MASTER: [u8; 32] = [7; 32];
+fn dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("runly-store-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+fn actor(company: &str) -> Actor {
+    Actor { user_id: "u1".into(), device_id: "dev1".into(), instance_id: "inst".into(), company_id: company.into(), app_id: "runly.prototype".into(), grant_serial: 1, clock_high_water: 1 }
+}
+fn open(d: &PathBuf) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
+fn items(n: usize, rev: i64) -> Vec<Value> {
+    (0..n).map(|i| json!({ "id": format!("it-{i}"), "sku": format!("SKU-{i:06}"), "barcode": format!("750{i:010}"), "name": format!("Producto {i} Ñandú"), "priceMinor": 1000 + i as i64, "active": true, "rev": rev })).collect()
+}
+fn uuid(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
+fn seeded(d: &PathBuf, n: usize) -> Store { let mut s = open(d); s.apply_catalog_page("co", &items(n, 1), &[], "c1", 1).unwrap(); s }
+fn row_count(s: &Store, t: &str) -> i64 { s.conn.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap() }
+
+#[test]
+fn migrations_are_versioned_immutable_and_never_rebuild() {
+    let d = dir("mig");
+    let mut s = seeded(&d, 3);
+    s.sim_receipt_create(&actor("co"), &uuid(1), "SKU-000001", 2, 10).unwrap();
+    assert_eq!(s.schema_version().unwrap(), 1);
+    drop(s);
+    assert_eq!(open(&d).schema_version().unwrap(), 1, "reopen is a no-op");
+    // A failing v2 rolls back as a unit, keeps v1 data, and leaves a pre-upgrade snapshot.
+    const BAD: &[Migration] = &[MIGRATIONS[0], Migration { version: 2, name: "bad", sql: "ALTER TABLE catalog_item ADD COLUMN x TEXT; THIS IS NOT SQL;" }];
+    let err = Store::open_with(&d.join("store.db"), &MASTER, BAD).err().unwrap();
+    assert!(err.starts_with("MIGRATION_FAILED:2"), "{err}");
+    let s = open(&d);
+    assert_eq!(s.schema_version().unwrap(), 1);
+    assert_eq!(row_count(&s, "journal"), 1);
+    assert!(s.conn.prepare("SELECT x FROM catalog_item").is_err(), "partial DDL was rolled back");
+    assert!(d.join("store.pre-v1").exists());
+    drop(s);
+    // A good v2 applies, and an edited applied migration is refused.
+    const GOOD: &[Migration] = &[MIGRATIONS[0], Migration { version: 2, name: "good", sql: "CREATE TABLE extra(a INTEGER);" }];
+    let s = Store::open_with(&d.join("store.db"), &MASTER, GOOD).unwrap();
+    assert_eq!(s.schema_version().unwrap(), 2);
+    drop(s);
+    const EDITED: &[Migration] = &[MIGRATIONS[0], Migration { version: 2, name: "good", sql: "CREATE TABLE extra(a INTEGER, b INTEGER);" }];
+    assert_eq!(Store::open_with(&d.join("store.db"), &MASTER, EDITED).err().unwrap(), "MIGRATION_TAMPERED");
+    // A database newer than this binary is refused, not rebuilt.
+    assert_eq!(Store::open(&d.join("store.db"), &MASTER).err().unwrap(), "SCHEMA_TOO_NEW");
+}
+
+#[test]
+fn engine_is_atomic_and_idempotent() {
+    let d = dir("engine");
+    let mut s = seeded(&d, 5);
+    let a = actor("co");
+    // Domain failure: nothing is written anywhere.
+    assert_eq!(s.sim_receipt_create(&a, &uuid(1), "NOPE", 1, 5).unwrap_err(), "ITEM_NOT_FOUND");
+    assert_eq!(s.sim_receipt_create(&a, &uuid(1), "SKU-000001", 0, 5).unwrap_err(), "INVALID_QTY");
+    // A failure inside the transaction after the domain row was written rolls the domain row back too.
+    let op = Op { op_id: &uuid(2), op_type: "sim.receipt.create", contract_version: 1, payload: json!({}) };
+    let err = s.commit(&a, &op, 5, |tx| { tx.execute("INSERT INTO sim_receipt VALUES(?1,'co','i','s',1,1,'u',1)", [uuid(2)]).unwrap(); Err("BOOM".into()) }).unwrap_err();
+    assert_eq!(err, "BOOM");
+    assert_eq!((row_count(&s, "journal"), row_count(&s, "outbox"), row_count(&s, "sim_receipt")), (0, 0, 0));
+    // Success writes all three; a retry with the same id and content applies nothing new.
+    let ok = s.sim_receipt_create(&a, &uuid(3), "SKU-000002", 3, 6).unwrap();
+    assert_eq!(ok["replayed"], false);
+    assert_eq!(ok["result"]["totalMinor"], 3 * 1002);
+    let again = s.sim_receipt_create(&a, &uuid(3), "SKU-000002", 3, 7).unwrap();
+    assert_eq!((again["replayed"].as_bool(), row_count(&s, "journal"), row_count(&s, "sim_receipt")), (Some(true), 1, 1));
+    // Same id with different content is refused.
+    assert_eq!(s.sim_receipt_create(&a, &uuid(3), "SKU-000002", 4, 8).unwrap_err(), "OP_ID_REUSED");
+    // Company isolation: another company cannot see or sell this company's items.
+    assert_eq!(s.sim_receipt_create(&actor("other"), &uuid(4), "SKU-000002", 1, 9).unwrap_err(), "ITEM_NOT_FOUND");
+    assert!(s.verify_integrity().unwrap()["ok"].as_bool().unwrap());
+    // The journal is append-only at the SQL level.
+    assert!(s.conn.execute("DELETE FROM journal", []).is_err());
+    assert!(s.conn.execute("UPDATE journal SET actor_id='x'", []).is_err());
+}
+
+#[test]
+fn payloads_are_sealed_and_tampering_is_detected() {
+    let d = dir("seal");
+    let mut s = seeded(&d, 2);
+    let marker = "MARCADOR-SECRETO-ZZ";
+    let op = Op { op_id: &uuid(1), op_type: "sim.receipt.create", contract_version: 1, payload: json!({ "customer": marker }) };
+    s.commit(&actor("co"), &op, 1, |_| Ok(json!({}))).unwrap();
+    // Everything reaches the WAL and the file before we look at the bytes.
+    let wal = std::fs::read(d.join("store.db-wal")).unwrap_or_default();
+    let main = std::fs::read(d.join("store.db")).unwrap();
+    let contains = |h: &[u8], n: &str| h.windows(n.len()).any(|w| w == n.as_bytes());
+    assert!(!contains(&main, marker) && !contains(&wal, marker), "payload must not appear in the db or the WAL");
+    // Honest limit: catalog columns are searchable, so they are NOT encrypted.
+    assert!(contains(&main, "Producto 1") || contains(&wal, "Producto 1"));
+    // Wrong master key: the sealed payload does not open.
+    let other = Store::open(&d.join("store.db"), &[9; 32]);
+    drop(s);
+    let bad = other.unwrap().verify_integrity().unwrap();
+    assert_eq!(bad["ok"], false);
+    // Row moved to another op id (ciphertext bound to its row) or edited with the trigger removed: chain breaks.
+    let s = open(&d);
+    s.conn.execute_batch("DROP TRIGGER journal_no_update; UPDATE journal SET actor_id='mallory';").unwrap();
+    assert_eq!(s.verify_integrity().unwrap()["chainIntact"], false);
+}
+
+#[test]
+fn disk_full_and_lock_are_clean_errors() {
+    let d = dir("full");
+    let mut s = seeded(&d, 20);
+    s.sim_receipt_create(&actor("co"), &uuid(1), "SKU-000001", 1, 1).unwrap();
+    let pages: i64 = s.conn.query_row("PRAGMA page_count", [], |r| r.get(0)).unwrap();
+    s.limit_pages(pages).unwrap();
+    let mut failed = None;
+    for i in 0..400 {
+        if let Err(e) = s.sim_receipt_create(&actor("co"), &uuid(100 + i), "SKU-000002", 1, 2) { failed = Some(e); break; }
+    }
+    assert_eq!(failed.as_deref(), Some("STORAGE_FULL"));
+    s.limit_pages(1_000_000).unwrap();
+    let report = s.verify_integrity().unwrap();
+    assert!(report["ok"].as_bool().unwrap(), "{report}");
+    s.lock_exclusive().unwrap();
+    assert!(Store::open(&d.join("store.db"), &MASTER).is_err(), "second process is kept out");
+}
+
+#[test]
+fn outbox_state_machine_survives_lost_replies_and_crashes() {
+    let d = dir("outbox");
+    let mut s = seeded(&d, 5);
+    let a = actor("co");
+    for i in 0..3 { s.sim_receipt_create(&a, &uuid(i + 1), "SKU-000001", 1, 10).unwrap(); }
+    let batch = s.claim_batch(100, 10).unwrap();
+    assert_eq!(batch.len(), 3);
+    assert_eq!(batch[0]["opId"], uuid(1));
+    assert!(s.claim_batch(100, 10).unwrap().is_empty(), "in flight ops are not claimed twice");
+    // Unknown outcome (process killed while IN_FLIGHT): back to RETRYABLE with the SAME op ids.
+    drop(s);
+    let mut s = open(&d);
+    assert_eq!(s.recover_in_flight(200).unwrap(), 3);
+    let again = s.claim_batch(200, 10).unwrap();
+    assert_eq!(again.iter().map(|o| o["opId"].clone()).collect::<Vec<_>>(), batch.iter().map(|o| o["opId"].clone()).collect::<Vec<_>>());
+    let ids: Vec<String> = again.iter().map(|o| o["opId"].as_str().unwrap().to_string()).collect();
+    // The server already had op 1 (reply was lost earlier): DUPLICATE counts as delivered. Op 2 conflicts, op 3 got no answer.
+    let reply = json!({ "results": [{ "opId": ids[0], "status": "DUPLICATE", "remoteRef": "R1" }, { "opId": ids[1], "status": "CONFLICT", "code": "PRICE_CHANGED", "detail": "x" }], "maxSeq": 3 });
+    let r = s.apply_push_reply(&ids, &reply, 3, 300).unwrap();
+    assert_eq!((r["acked"].as_i64(), r["conflicts"].as_i64(), r["retry"].as_i64()), (Some(1), Some(1), Some(1)));
+    let states: Vec<(String, String)> = s.conn.prepare("SELECT o.op_id,o.state FROM outbox o JOIN journal j USING(op_id) ORDER BY j.seq").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+    assert_eq!(states.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["ACKNOWLEDGED", "CONFLICT", "RETRYABLE"]);
+    assert_eq!(row_count(&s, "conflict"), 1);
+    // Backoff: not due immediately, due later; the conflicted op is never resent automatically.
+    assert!(s.claim_batch(300, 10).unwrap().is_empty());
+    assert_eq!(s.claim_batch(300 + 400_000, 10).unwrap().len(), 1);
+    // Transport failure keeps it resendable and records why.
+    s.push_failed(&[ids[2].clone()], "UNREACHABLE", 500).unwrap();
+    let (st, err): (String, String) = s.conn.query_row("SELECT state,last_error FROM outbox WHERE op_id=?1", [&ids[2]], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!((st.as_str(), err.as_str()), ("RETRYABLE", "UNREACHABLE"));
+    // A server that has seen more of this device than the local journal: rollback flagged.
+    let r = s.apply_push_reply(&[], &json!({ "results": [], "maxSeq": 99 }), 3, 600).unwrap();
+    assert_eq!(r["reconcile"], true);
+    assert_eq!(s.meta("reconcile").unwrap().as_deref(), Some("RESTORE_BEHIND_REMOTE"));
+}
+
+#[test]
+fn catalog_sync_is_incremental_atomic_and_searchable() {
+    let d = dir("catalog");
+    let mut s = open(&d);
+    s.apply_catalog_page("co", &items(1000, 1), &[], "cur-1", 1).unwrap();
+    assert_eq!((s.catalog_count("co").unwrap(), s.cursor("co", "catalog").unwrap().as_deref()), (1000, Some("cur-1")));
+    // Incremental page: a newer revision wins, an older one is ignored, a tombstone removes.
+    let newer = json!({ "id": "it-5", "sku": "SKU-000005", "name": "Renombrado", "priceMinor": 1, "active": true, "rev": 2 });
+    let older = json!({ "id": "it-6", "sku": "SKU-000006", "name": "Viejo", "priceMinor": 1, "active": true, "rev": 0 });
+    s.apply_catalog_page("co", &[newer, older], &["it-7".into()], "cur-2", 2).unwrap();
+    assert_eq!(s.catalog_by_code("co", "SKU-000005").unwrap().unwrap()["name"], "Renombrado");
+    assert_eq!(s.catalog_by_code("co", "SKU-000006").unwrap().unwrap()["name"], "Producto 6 Ñandú");
+    assert!(s.catalog_by_code("co", "SKU-000007").unwrap().is_none());
+    // A bad item aborts the page and the cursor stays where it was.
+    let err = s.apply_catalog_page("co", &[json!({ "id": "bad" })], &[], "cur-3", 3).unwrap_err();
+    assert_eq!(err, "BAD_ITEM");
+    assert_eq!(s.cursor("co", "catalog").unwrap().as_deref(), Some("cur-2"));
+    // Exact barcode, accent-insensitive prefix, substring, SKU prefix, paging.
+    assert_eq!(s.catalog_by_code("co", "7500000000042").unwrap().unwrap()["sku"], "SKU-000042");
+    assert_eq!(s.catalog_search("co", "producto 42", 5, None).unwrap()["items"][0]["sku"], "SKU-000042");
+    assert!(s.catalog_search("co", "NANDU", 5, None).unwrap()["items"].as_array().unwrap().len() == 5);
+    assert_eq!(s.catalog_search("co", "sku-00099", 50, None).unwrap()["items"].as_array().unwrap().len(), 10);
+    let p1 = s.catalog_search("co", "", 100, None).unwrap();
+    let p2 = s.catalog_search("co", "", 100, p1["next"].as_str()).unwrap();
+    assert_ne!(p1["items"][99]["id"], p2["items"][0]["id"]);
+    assert_eq!(s.catalog_search("other", "producto", 5, None).unwrap()["items"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn backup_restore_keeps_identity_out_and_marks_the_rollback() {
+    let d = dir("backup");
+    let mut s = seeded(&d, 3);
+    let a = actor("co");
+    s.sim_receipt_create(&a, &uuid(1), "SKU-000001", 1, 10).unwrap();
+    let manifest = s.backup_create(&d.join("backups"), "dev1", "co", 1000).unwrap();
+    assert_eq!(manifest["journalMaxSeq"], 1);
+    s.sim_receipt_create(&a, &uuid(2), "SKU-000001", 1, 11).unwrap();
+    drop(s);
+    let file = d.join("backups").join("runly-backup-1000.db");
+    // Wrong device, corrupted file and wrong keys are all refused before anything is replaced.
+    assert_eq!(open(&d).backup_restore(&file, "dev2", &MASTER, 2000).err().unwrap(), "BACKUP_OTHER_DEVICE");
+    assert_eq!(open(&d).backup_restore(&file, "dev1", &[1; 32], 2000).err().unwrap(), "BACKUP_UNREADABLE");
+    let tampered = d.join("backups").join("runly-backup-1001.db");
+    std::fs::copy(&file, &tampered).unwrap();
+    std::fs::copy(file.with_extension("json"), tampered.with_extension("json")).unwrap();
+    let mut bytes = std::fs::read(&tampered).unwrap(); let n = bytes.len() / 2; bytes[n] ^= 0xff; std::fs::write(&tampered, bytes).unwrap();
+    assert_eq!(open(&d).backup_restore(&tampered, "dev1", &MASTER, 2000).err().unwrap(), "BACKUP_CORRUPT");
+    assert_eq!(row_count(&open(&d), "journal"), 2, "refused restores changed nothing");
+    // A good restore: the later operation is rolled back from the live db but the replaced file is kept.
+    let s = open(&d).backup_restore(&file, "dev1", &MASTER, 2000).unwrap();
+    assert_eq!(row_count(&s, "journal"), 1);
+    assert_eq!((s.restore_epoch().unwrap(), s.meta("reconcile").unwrap().as_deref()), (1, Some("RESTORED_BACKUP")));
+    assert!(d.join("store.db.replaced-2000").exists());
+    let kept = Store::open(&d.join("store.db.replaced-2000"), &MASTER).unwrap();
+    assert_eq!(row_count(&kept, "journal"), 2, "the lost operation stays recoverable");
+    assert!(s.verify_integrity().unwrap()["ok"].as_bool().unwrap());
+}
+
+#[test]
+fn concurrent_writers_never_corrupt_the_chain() {
+    let d = dir("conc");
+    drop(seeded(&d, 3));
+    let handles: Vec<_> = (0..4).map(|t| {
+        let path = d.join("store.db");
+        std::thread::spawn(move || {
+            let mut s = Store::open(&path, &MASTER).unwrap();
+            for i in 0..40u32 { s.sim_receipt_create(&actor("co"), &uuid(t * 1000 + i + 1), "SKU-000001", 1, 5).unwrap(); }
+        })
+    }).collect();
+    for h in handles { h.join().unwrap(); }
+    let s = open(&d);
+    assert_eq!(row_count(&s, "journal"), 160);
+    assert!(s.verify_integrity().unwrap()["ok"].as_bool().unwrap());
+}
+
+// Crash safety: a child process that aborts mid-transaction (before commit) and one that aborts right after commit.
+#[test]
+fn abrupt_exit_loses_nothing_committed_and_keeps_nothing_half_done() {
+    if let Ok(mode) = std::env::var("RUNLY_CRASH_MODE") {
+        let d = PathBuf::from(std::env::var("RUNLY_CRASH_DIR").unwrap());
+        let mut s = open(&d);
+        let a = actor("co");
+        let op = Op { op_id: &uuid(if mode == "before" { 1 } else { 2 }), op_type: "sim.receipt.create", contract_version: 1, payload: json!({}) };
+        if mode == "before" {
+            let _ = s.commit(&a, &op, 1, |tx| { tx.execute("INSERT INTO sim_receipt VALUES(?1,'co','i','s',1,1,'u',1)", [uuid(1)]).unwrap(); std::process::abort() });
+        } else {
+            s.commit(&a, &op, 1, |_| Ok(json!({}))).unwrap();
+            std::process::abort();
+        }
+        return;
+    }
+    let d = dir("crash");
+    drop(seeded(&d, 2));
+    for mode in ["before", "after"] {
+        let st = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", "abrupt_exit_loses_nothing_committed_and_keeps_nothing_half_done"]).env("RUNLY_CRASH_MODE", mode).env("RUNLY_CRASH_DIR", &d).status().unwrap();
+        assert!(!st.success());
+    }
+    let s = open(&d);
+    assert_eq!((row_count(&s, "journal"), row_count(&s, "outbox"), row_count(&s, "sim_receipt")), (1, 1, 0), "the committed op survives; the one killed mid-transaction left nothing");
+    assert!(s.verify_integrity().unwrap()["ok"].as_bool().unwrap());
+}
+
+// cargo test --release --test store -- --ignored --nocapture bench
+#[test]
+#[ignore]
+fn bench() {
+    for n in [3_000usize, 10_000, 50_000, 100_000] {
+        let d = dir(&format!("bench{n}"));
+        let t = std::time::Instant::now();
+        let mut s = open(&d);
+        let open_ms = t.elapsed().as_millis();
+        let all = items(n, 1);
+        let t = std::time::Instant::now();
+        for chunk in all.chunks(2000) { s.apply_catalog_page("co", chunk, &[], "c", 1).unwrap(); }
+        let import_ms = t.elapsed().as_millis();
+        let t = std::time::Instant::now();
+        let upd: Vec<Value> = items(n, 2).into_iter().take(500).collect();
+        s.apply_catalog_page("co", &upd, &[], "c2", 2).unwrap();
+        let incr_ms = t.elapsed().as_millis();
+        let avg = |f: &dyn Fn(usize)| { let t = std::time::Instant::now(); for i in 0..50 { f(i * 7 % n) } t.elapsed().as_micros() as f64 / 50.0 / 1000.0 };
+        let exact = avg(&|i| { s.catalog_by_code("co", &format!("SKU-{i:06}")).unwrap(); });
+        let barcode = avg(&|i| { s.catalog_by_code("co", &format!("750{i:010}")).unwrap(); });
+        let prefix = avg(&|i| { s.catalog_search("co", &format!("producto {i}"), 25, None).unwrap(); });
+        let contains = avg(&|_| { s.catalog_search("co", "ndu", 25, None).unwrap(); });
+        let page = avg(&|_| { s.catalog_search("co", "", 50, Some("producto 5\0it-5")).unwrap(); });
+        drop(s);
+        let t = std::time::Instant::now();
+        let s = open(&d);
+        let reopen_ms = t.elapsed().as_millis();
+        s.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").unwrap();
+        let size = std::fs::metadata(d.join("store.db")).unwrap().len() / 1024;
+        println!("BENCH n={n} open={open_ms}ms reopen={reopen_ms}ms import={import_ms}ms incr500={incr_ms}ms exact={exact:.2}ms barcode={barcode:.2}ms prefix={prefix:.2}ms contains={contains:.2}ms page={page:.2}ms size={size}KiB");
+    }
+}

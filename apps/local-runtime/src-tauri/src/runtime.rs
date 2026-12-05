@@ -2,6 +2,8 @@
 //! resource and pending operations. Every file is sealed separately (vault.rs) with its own purpose; the audit
 //! log is an HMAC chain keyed by a sealed secret. Functions take `now` so tests control the clock.
 use crate::identity::{self, Attempts, Expect, Trust};
+use crate::store::journal::Actor;
+use crate::store::Store;
 use crate::vault;
 use ring::rand::{SecureRandom, SystemRandom};
 use ring::signature::{Ed25519KeyPair, KeyPair};
@@ -49,6 +51,10 @@ pub struct Session {
 pub struct Runtime {
     dir: PathBuf,
     pub session: Option<Session>,
+    /// Transactional store (F01-D). None means protected storage or the database could not be opened: the
+    /// runtime stays up (identity still works) and every data command answers `storage_error`.
+    pub store: Option<Store>,
+    pub storage_error: Option<String>,
 }
 
 fn purpose(name: &str) -> String {
@@ -70,7 +76,55 @@ pub fn uuid_v4() -> Result<String, String> {
 impl Runtime {
     pub fn new(dir: PathBuf) -> Result<Self, String> {
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        Ok(Runtime { dir, session: None })
+        let mut rt = Runtime { dir, session: None, store: None, storage_error: None };
+        rt.open_store();
+        Ok(rt)
+    }
+
+    /// Fails closed: no master key (no protected storage) means no database, never a plain-text fallback.
+    fn open_store(&mut self) {
+        let opened = self.secret("db.master").and_then(|master| {
+            let store = Store::open(&self.dir.join("store.db"), &master)?;
+            store.lock_exclusive()?;
+            Ok(store)
+        });
+        match opened {
+            Ok(store) => {
+                let _ = store.recover_in_flight(0);
+                self.store = Some(store);
+                if let Err(e) = self.import_legacy_queue() {
+                    self.storage_error = Some(format!("LEGACY_IMPORT_FAILED:{e}"));
+                }
+            }
+            Err(e) => self.storage_error = Some(e),
+        }
+    }
+
+    pub fn store_mut(&mut self) -> Result<&mut Store, String> {
+        let err = self.storage_error.clone().unwrap_or_else(|| "STORAGE_UNAVAILABLE".into());
+        self.store.as_mut().ok_or(err)
+    }
+
+    pub fn master_key(&self) -> Result<Vec<u8>, String> {
+        self.secret("db.master")
+    }
+
+    /// F01-C kept pending notes in a sealed `queue.json`. They are real pending work: they move into the
+    /// journal (same op ids) and only then is the old file set aside. Nothing is dropped.
+    fn import_legacy_queue(&mut self) -> Result<(), String> {
+        let Some(old) = self.read("queue.json")? else { return Ok(()) };
+        let notes: Vec<Value> = serde_json::from_slice(&old).map_err(|e| e.to_string())?;
+        let id = self.identity()?;
+        if !notes.is_empty() && (id.device_id.is_none() || id.company_id.is_none() || id.trust.is_none()) {
+            return Err("IDENTITY_MISSING".into());
+        }
+        for n in &notes {
+            let actor = Actor { user_id: n["user"].as_str().unwrap_or("unknown").into(), device_id: id.device_id.clone().unwrap_or_default(), instance_id: id.trust.as_ref().map(|t| t.instance_id.clone()).unwrap_or_default(), company_id: id.company_id.clone().unwrap_or_default(), app_id: APP_ID.into(), grant_serial: id.highest_serial, clock_high_water: id.high_water };
+            let op_id = n["id"].as_str().unwrap_or_default().to_string();
+            let op = crate::store::journal::Op { op_id: &op_id, op_type: "prototype.note.create", contract_version: 1, payload: json!({ "text": n["text"] }) };
+            self.store_mut()?.commit(&actor, &op, n["at"].as_i64().unwrap_or(0), |_| Ok(json!({})))?;
+        }
+        fs::rename(self.dir.join("queue.json"), self.dir.join("queue.json.imported")).map_err(|e| e.to_string())
     }
 
     // ---- sealed files -------------------------------------------------------------------------------
@@ -227,9 +281,6 @@ impl Runtime {
         id.high_water = claims["iat"].as_i64().unwrap_or(server_time);
         id.revoked = false;
         self.save_identity(&id)?;
-        if self.read("data.json")?.is_none() {
-            self.write_json("data.json", &json!([{ "sku": "SYN-001", "name": "Producto sintetico 1", "price": 10 }, { "sku": "SYN-002", "name": "Producto sintetico 2", "price": 25 }]))?;
-        }
         Ok(claims)
     }
 
@@ -240,7 +291,10 @@ impl Runtime {
         id.grant = None;
         id.credentials.clear();
         self.save_identity(&id)?;
-        self.remove("data.json");
+        // Downloaded data is rebuildable and goes; the journal, outbox and receipts are never touched.
+        if let Some(st) = self.store.as_ref() {
+            st.conn.execute_batch("DELETE FROM catalog_item; DELETE FROM sync_cursor;").map_err(crate::store::db_err)?;
+        }
         self.session = None;
         self.audit(now, "revoked", None)
     }
@@ -297,28 +351,103 @@ impl Runtime {
         Ok(identity::decide(claims.as_ref(), id.revoked, now, id.high_water, user, capability, intent))
     }
 
-    pub fn catalog(&self, now: i64) -> Result<Value, String> {
-        match self.authorize("prototype.catalog.read", "read", now)? {
-            (true, reason) => Ok(json!({ "ok": true, "reason": reason, "items": self.read_json::<Value>("data.json")? })),
-            (false, reason) => Ok(json!({ "ok": false, "reason": reason })),
-        }
+    // ---- local data commands (F01-D). Authorization is decided here, by Rust, on every call. ---------
+    fn actor(&self, id: &Identity, user: &str) -> Result<Actor, String> {
+        Ok(Actor {
+            user_id: user.into(), device_id: id.device_id.clone().ok_or("NOT_PROVISIONED")?, instance_id: id.trust.as_ref().ok_or("NOT_PROVISIONED")?.instance_id.clone(),
+            company_id: id.company_id.clone().ok_or("NOT_PROVISIONED")?, app_id: APP_ID.into(), grant_serial: id.highest_serial, clock_high_water: id.high_water,
+        })
     }
-
-    pub fn create_note(&self, text: &str, now: i64) -> Result<Value, String> {
-        let (allow, reason) = self.authorize("prototype.note.create", "create", now)?;
+    fn gate(&self, capability: &str, intent: &str, now: i64) -> Result<Result<(Identity, String), Value>, String> {
+        let (allow, reason) = self.authorize(capability, intent, now)?;
         if !allow {
-            return Ok(json!({ "ok": false, "reason": reason }));
+            return Ok(Err(json!({ "ok": false, "reason": reason })));
         }
-        let mut queue: Vec<Value> = self.read_json("queue.json")?;
-        let user = self.session.as_ref().map(|s| s.user_id.clone());
-        queue.push(json!({ "id": uuid_v4()?, "text": text.chars().take(200).collect::<String>(), "user": user, "at": now }));
-        self.write_json("queue.json", &queue)?;
-        self.audit(now, "note-created", user.as_deref())?;
-        Ok(json!({ "ok": true, "pending": queue.len() }))
+        let id = self.identity()?;
+        let user = self.session.as_ref().map(|s| s.user_id.clone()).unwrap_or_default();
+        Ok(Ok((id, user)))
     }
 
+    pub fn catalog_search(&mut self, query: &str, limit: i64, after: Option<String>, now: i64) -> Result<Value, String> {
+        let (id, _) = match self.gate("prototype.catalog.read", "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
+        let company = id.company_id.ok_or("NOT_PROVISIONED")?;
+        let mut page = self.store_mut()?.catalog_search(&company, query, limit, after.as_deref())?;
+        page["ok"] = json!(true);
+        Ok(page)
+    }
+
+    pub fn sim_create(&mut self, op_id: &str, code: &str, qty: i64, now: i64) -> Result<Value, String> {
+        let (id, user) = match self.gate("prototype.sim.create", "create", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
+        if !is_uuid(op_id) {
+            return Err("INVALID_OP_ID".into());
+        }
+        let actor = self.actor(&id, &user)?;
+        let out = self.store_mut()?.sim_receipt_create(&actor, op_id, code, qty, now)?;
+        self.audit(now, "sim-receipt", Some(&user))?;
+        Ok(out)
+    }
+
+    pub fn history(&mut self, limit: i64, now: i64) -> Result<Value, String> {
+        let (id, _) = match self.gate("prototype.catalog.read", "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
+        let company = id.company_id.ok_or("NOT_PROVISIONED")?;
+        Ok(json!({ "ok": true, "items": self.store_mut()?.history(&company, limit)? }))
+    }
+
+    /// Unacknowledged operations. Sync intent is always allowed (pending work must stay deliverable).
     pub fn pending(&self) -> Result<Vec<Value>, String> {
-        self.read_json("queue.json")
+        let Some(st) = self.store.as_ref() else { return Ok(vec![]) };
+        let mut q = st.conn.prepare("SELECT o.op_id, o.state FROM outbox o JOIN journal j USING(op_id) WHERE o.state<>'ACKNOWLEDGED' ORDER BY j.seq").map_err(crate::store::db_err)?;
+        let rows = q.query_map([], |r| Ok(json!({ "opId": r.get::<_, String>(0)?, "state": r.get::<_, String>(1)? }))).map_err(crate::store::db_err)?;
+        rows.collect::<Result<_, _>>().map_err(crate::store::db_err)
+    }
+
+    /// Identity facts the sync client needs; available even after revocation so pending work can be delivered.
+    pub fn sync_context(&self) -> Result<(String, String, String), String> {
+        let id = self.identity()?;
+        Ok((id.device_id.ok_or("NOT_PROVISIONED")?, id.company_id.ok_or("NOT_PROVISIONED")?, id.trust.ok_or("NOT_PROVISIONED")?.instance_id))
+    }
+    /// Device proof for sync requests: fixed-format message over the body digest, never arbitrary content.
+    pub fn sign_sync(&self, instance_id: &str, device_id: &str, timestamp: i64, body: &[u8]) -> Result<String, String> {
+        let digest = ring::digest::digest(&ring::digest::SHA256, body);
+        let hex: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        let msg = format!("runly.sync/v1|{instance_id}|{device_id}|{timestamp}|{hex}");
+        Ok(identity::b64e(self.device_key()?.sign(msg.as_bytes()).as_ref()))
+    }
+
+    /// Restores a named backup from the backups folder (a name, never a path). Identity and grant are not part
+    /// of a backup, so a restore cannot bring back a revoked or older authorization.
+    pub fn restore_backup(&mut self, name: &str, now: i64) -> Result<Value, String> {
+        let valid = name.strip_prefix("runly-backup-").and_then(|n| n.strip_suffix(".db")).map_or(false, |n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        if !valid {
+            return Err("INVALID_BACKUP_NAME".into());
+        }
+        let (device_id, _, _) = self.sync_context()?;
+        let master = self.master_key()?;
+        let file = self.backup_dir().join(name);
+        let store = self.store.take().ok_or("STORAGE_UNAVAILABLE")?;
+        let path = self.dir.join("store.db");
+        match store.backup_restore(&file, &device_id, &master, now) {
+            Ok(restored) => {
+                restored.lock_exclusive()?;
+                let epoch = restored.restore_epoch()?;
+                self.store = Some(restored);
+                self.audit(now, "backup-restored", self.session.as_ref().map(|s| s.user_id.clone()).as_deref())?;
+                Ok(json!({ "ok": true, "restoreEpoch": epoch }))
+            }
+            Err(e) => {
+                // The live file was not replaced unless the error came after the rename; reopen what is on disk.
+                let reopened = Store::open(&path, &master).and_then(|s| { s.lock_exclusive()?; Ok(s) });
+                self.store = reopened.ok();
+                Err(e)
+            }
+        }
+    }
+
+    pub fn backup_dir(&self) -> PathBuf {
+        self.dir.join("backups")
+    }
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
     }
 
     pub fn status(&self, now: i64) -> Result<Value, String> {
@@ -340,7 +469,23 @@ impl Runtime {
             })),
             "operator": self.session.as_ref().map(|s| s.user_id.clone()),
             "pending": self.pending()?.len(),
+            "storage": self.storage_status(),
             "auditIntact": self.audit_chain_valid()?,
         }))
     }
+
+    pub fn storage_status(&self) -> Value {
+        match self.store.as_ref() {
+            None => json!({ "ok": false, "error": self.storage_error, "engine": "sqlite" }),
+            Some(st) => json!({
+                "ok": self.storage_error.is_none(), "error": self.storage_error, "engine": "sqlite-wal", "encryption": "field-aes-256-gcm", "pageEncryption": false,
+                "schemaVersion": st.schema_version().ok(), "restoreEpoch": st.restore_epoch().ok(), "outbox": st.outbox_counts().ok(), "reconcile": st.meta("reconcile").ok().flatten(),
+            }),
+        }
+    }
+}
+
+pub fn is_uuid(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 36 && b.iter().enumerate().all(|(i, c)| if [8, 13, 18, 23].contains(&i) { *c == b'-' } else { c.is_ascii_hexdigit() })
 }

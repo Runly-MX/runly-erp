@@ -7,9 +7,15 @@ fn main() {
         "identity_logout",
         "identity_authorize",
         "identity_renew",
-        "local_catalog",
-        "local_note_create",
+        "local_catalog_search",
+        "local_sim_create",
+        "local_history",
         "local_pending",
+        "sync_run",
+        "sync_status",
+        "storage_backup",
+        "storage_restore",
+        "storage_verify",
         "identity_recover_export",
     ])))
     .expect("Tauri build configuration failed");

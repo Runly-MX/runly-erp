@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod identity;
 pub mod runtime;
+pub mod store;
 pub mod vault;
 
 use tauri::Manager;
@@ -23,9 +24,15 @@ pub fn run() {
             commands::identity_logout,
             commands::identity_authorize,
             commands::identity_renew,
-            commands::local_catalog,
-            commands::local_note_create,
+            commands::local_catalog_search,
+            commands::local_sim_create,
+            commands::local_history,
             commands::local_pending,
+            commands::sync_run,
+            commands::sync_status,
+            commands::storage_backup,
+            commands::storage_restore,
+            commands::storage_verify,
             commands::identity_recover_export,
         ])
         .run(tauri::generate_context!())

@@ -20,6 +20,7 @@ const B64_KEY = /^[A-Za-z0-9_-]{43}$/
 export const CAPABILITY_PERMISSION = Object.freeze({
   'prototype.catalog.read': null,
   'prototype.note.create': null,
+  'prototype.sim.create': null,
   'device.recover': 'identity.devices.provision',
   'pos.catalog.read': 'pos.terminal.use',
   'pos.sale.create': 'pos.orders.create',
@@ -50,21 +51,70 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     return config(INSTANCE_CONFIG)
   }
 
-  // Signing keys: RUNLY_OFFLINE_SIGNING_KEY (PKCS8 base64, from the host's secret store) wins. Without it the
-  // instance generates one and keeps it in instance_config: anyone who can read that table can sign grants.
+  // Signing keys (F01-D P0). Production: RUNLY_OFFLINE_SIGNING_KEY (PKCS8 base64, from the host's secret store).
+  // A private key kept in instance_config is readable by anyone with database access, so it is only used when
+  // RUNLY_OFFLINE_ALLOW_DB_KEY=true (lab/tests). Without either, issuing fails closed (KEY_NOT_CONFIGURED) and a
+  // legacy stored key is verify-only: its public half stays trusted so earlier grants keep verifying until `exp`.
+  // When the env key is set and a legacy private key exists, the legacy key endorses the new one once (devices
+  // accept it at their next renewal) and its private half is then erased. RUNLY_OFFLINE_SIGNING_KEY_RETIRING
+  // (the previous env key) does the same endorsement for an env-to-env rotation and is never stored.
+  const labKeyAllowed = () => env.RUNLY_OFFLINE_ALLOW_DB_KEY === 'true'
+  const notConfigured = () => new OfflineDeviceError('La firma de concesiones offline no está configurada en esta instancia.', 503, 'KEY_NOT_CONFIGURED')
+  const readStored = async () => JSON.parse((await config(KEYS_CONFIG)) ?? 'null')
+
+  async function endorse(signer, kid, publicKey) {
+    const inst = await instanceId()
+    return encodeSigned({ v: ENDORSEMENT_VERSION, iss: { instanceId: inst, kid: signer.kid }, instanceId: inst, key: { kid, publicKey }, iat: now() }, signerFor(signer.privateKey))
+  }
+
   async function keyring() {
+    const stored = await readStored()
     if (env.RUNLY_OFFLINE_SIGNING_KEY) {
       const privateKey = privateKeyFromPkcs8(env.RUNLY_OFFLINE_SIGNING_KEY)
       const publicKey = rawPublicKey(privateKey)
-      return { current: { kid: kidOf(publicKey), privateKey, publicKey }, previous: [], endorsements: [], source: 'env' }
+      const current = { kid: kidOf(publicKey), privateKey, publicKey }
+      const previous = [], endorsements = [...(stored?.endorsements ?? [])]
+      const retiring = []
+      if (env.RUNLY_OFFLINE_SIGNING_KEY_RETIRING) {
+        const pk = privateKeyFromPkcs8(env.RUNLY_OFFLINE_SIGNING_KEY_RETIRING)
+        retiring.push({ kid: kidOf(rawPublicKey(pk)), privateKey: pk, publicKey: rawPublicKey(pk) })
+      }
+      if (stored?.current?.pkcs8) retiring.push({ kid: stored.current.kid, privateKey: privateKeyFromPkcs8(stored.current.pkcs8), publicKey: stored.current.publicKey })
+      let changed = false
+      for (const old of retiring) {
+        if (old.kid === current.kid) continue
+        endorsements.unshift(await endorse(old, current.kid, current.publicKey))
+        previous.push({ kid: old.kid, publicKey: old.publicKey })
+        changed = true
+      }
+      for (const p of [...(stored?.previous ?? []), ...(stored?.current && stored.current.kid !== current.kid ? [{ kid: stored.current.kid, publicKey: stored.current.publicKey }] : [])]) {
+        if (p.kid !== current.kid && !previous.some((x) => x.kid === p.kid)) previous.push({ kid: p.kid, publicKey: p.publicKey })
+      }
+      if (changed || stored?.current?.pkcs8) {
+        // Public halves only: the legacy private key is erased in the same write that stores its endorsement.
+        await setConfig(KEYS_CONFIG, JSON.stringify({ current: { kid: current.kid, publicKey: current.publicKey }, previous: previous.slice(0, 5), endorsements: endorsements.slice(0, 5) }))
+        console.warn('[offline-devices] signing key moved to the managed secret; legacy private key erased')
+      }
+      return { current, previous: previous.slice(0, 5), endorsements: endorsements.slice(0, 5), source: 'env' }
     }
-    let stored = JSON.parse((await config(KEYS_CONFIG)) ?? 'null')
-    if (!stored) {
+    if (stored && !labKeyAllowed()) {
+      return { current: { kid: stored.current.kid, publicKey: stored.current.publicKey, privateKey: null }, previous: stored.previous ?? [], endorsements: stored.endorsements ?? [], source: 'verify-only' }
+    }
+    if (!stored && !labKeyAllowed()) throw notConfigured()
+    let ring = stored
+    if (!ring) {
       const k = generateKeyPair()
       await prisma.instanceConfig.upsert({ where: { key: KEYS_CONFIG }, update: {}, create: { key: KEYS_CONFIG, value: JSON.stringify({ current: { kid: kidOf(k.publicKey), pkcs8: k.pkcs8, publicKey: k.publicKey }, previous: [], endorsements: [] }) } })
-      stored = JSON.parse(await config(KEYS_CONFIG))
+      ring = await readStored()
     }
-    return { current: { ...stored.current, privateKey: privateKeyFromPkcs8(stored.current.pkcs8) }, previous: stored.previous, endorsements: stored.endorsements, source: 'instance_config' }
+    if (!ring.current.pkcs8) return { current: { ...ring.current, privateKey: null }, previous: ring.previous, endorsements: ring.endorsements, source: 'verify-only' }
+    return { current: { ...ring.current, privateKey: privateKeyFromPkcs8(ring.current.pkcs8) }, previous: ring.previous, endorsements: ring.endorsements, source: 'instance_config' }
+  }
+
+  async function signingRing() {
+    const ring = await keyring()
+    if (!ring.current.privateKey) throw notConfigured()
+    return ring
   }
 
   async function trust() {
@@ -78,7 +128,7 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
 
   /** New signing key, endorsed by the current one so provisioned devices accept it at their next renewal. */
   async function rotateKey() {
-    const ring = await keyring()
+    const ring = await signingRing()
     if (ring.source === 'env') throw new OfflineDeviceError('La clave de firma la administra el servidor (variable de entorno).', 409, 'KEY_MANAGED_BY_ENV')
     const next = generateKeyPair()
     const kid = kidOf(next.publicKey)
@@ -107,7 +157,7 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
   }
 
   async function issue(device, users, serial) {
-    const ring = await keyring()
+    const ring = await signingRing()
     const inst = await instanceId()
     const issuedAt = now()
     const policy = normalizePolicy(device.policy)

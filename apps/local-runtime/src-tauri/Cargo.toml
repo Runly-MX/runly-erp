@@ -1,7 +1,7 @@
 [package]
 name = "runly_local_runtime"
 version = "0.0.1"
-description = "Runly local runtime prototype (F01-C, ADR-04). Diagnostic build, not a product."
+description = "Runly local runtime (F01-C identity, F01-D storage and transactions). Diagnostic build, not a product."
 edition = "2021"
 publish = false
 
@@ -18,6 +18,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ring = "0.17"
 base64 = "0.22"
+rusqlite = { version = "0.32", features = ["bundled"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 
 [target.'cfg(windows)'.dependencies]

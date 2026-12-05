@@ -46,7 +46,7 @@ export const RUNLY_APPS = Object.freeze({
   // Diagnostic app of the ADR-04 cold-start prototype (apps/local-runtime). Synthetic data only.
   prototype: defineRunlyApp({
     appId: 'runly.prototype', runtimeVersion: 1, schemaVersion: 1, runtimes: ['tauri-windows'],
-    capabilities: { 'prototype.catalog.read': MODES.OFFLINE_AUTHORIZED, 'prototype.note.create': MODES.OFFLINE_AUTHORIZED, 'device.recover': MODES.OFFLINE_AUTHORIZED },
+    capabilities: { 'prototype.catalog.read': MODES.OFFLINE_AUTHORIZED, 'prototype.note.create': MODES.OFFLINE_AUTHORIZED, 'prototype.sim.create': MODES.OFFLINE_AUTHORIZED, 'device.recover': MODES.OFFLINE_AUTHORIZED },
   }),
 })
 

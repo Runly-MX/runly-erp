@@ -198,21 +198,132 @@ pub async fn identity_renew(window: WebviewWindow, rt: Rt<'_>, api_url: String, 
 }
 
 #[tauri::command]
-pub fn local_catalog(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
+pub fn local_catalog_search(window: WebviewWindow, rt: Rt, query: Option<String>, limit: Option<i64>, after: Option<String>) -> Result<Value, String> {
     guard(&window)?;
-    lock(&rt)?.catalog(now())
+    lock(&rt)?.catalog_search(query.as_deref().unwrap_or("").chars().take(80).collect::<String>().as_str(), limit.unwrap_or(25), after, now())
+}
+
+/// Development simulation only: records a simulated receipt through the Local Transaction Engine.
+#[tauri::command]
+pub fn local_sim_create(window: WebviewWindow, rt: Rt, op_id: String, code: String, qty: i64) -> Result<Value, String> {
+    guard(&window)?;
+    lock(&rt)?.sim_create(&op_id, &code.chars().take(64).collect::<String>(), qty, now())
 }
 
 #[tauri::command]
-pub fn local_note_create(window: WebviewWindow, rt: Rt, text: String) -> Result<Value, String> {
+pub fn local_history(window: WebviewWindow, rt: Rt, limit: Option<i64>) -> Result<Value, String> {
     guard(&window)?;
-    lock(&rt)?.create_note(&text, now())
+    lock(&rt)?.history(limit.unwrap_or(50), now())
 }
 
 #[tauri::command]
 pub fn local_pending(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
     guard(&window)?;
     Ok(json!({ "items": lock(&rt)?.pending()? }))
+}
+
+fn https_or_debug(base: &str) -> Result<String, String> {
+    let base = base.trim_end_matches('/').to_string();
+    if base.starts_with("https://") || (cfg!(debug_assertions) && base.starts_with("http://")) { Ok(base) } else { Err("HTTPS_REQUIRED".into()) }
+}
+
+/// One sync round: send due operations (same op ids on every retry), then download catalog changes by cursor.
+/// The runtime lock is never held across a network call.
+#[tauri::command]
+pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String) -> Result<Value, String> {
+    guard(&window)?;
+    let base = https_or_debug(&base_url)?;
+    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
+    let (device_id, company_id, instance_id) = lock(&rt)?.sync_context()?;
+    let t = now();
+    let (batch, local_max) = { let mut r = lock(&rt)?; let st = r.store_mut()?; (st.claim_batch(t, 50)?, st.max_seq()?) };
+    let sent: Vec<String> = batch.iter().filter_map(|o| o["opId"].as_str().map(String::from)).collect();
+    let mut summary = json!({ "sent": sent.len() });
+    if !batch.is_empty() {
+        let body = serde_json::to_vec(&json!({ "deviceId": device_id, "instanceId": instance_id, "companyId": company_id, "ops": batch })).map_err(|e| e.to_string())?;
+        let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, t, &body)?;
+        let sent_result = http.post(format!("{base}/ref-sync/push")).header("content-type", "application/json").header("x-runly-device", &device_id).header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await;
+        // Resolve the network outcome first; the lock is only taken once nothing is left to await.
+        let outcome: Result<Value, String> = match sent_result {
+            Ok(res) if res.status().is_success() => res.json::<Value>().await.map_err(|_| "REPLY_LOST".to_string()),
+            Ok(res) => Err(format!("HTTP_{}", res.status().as_u16())),
+            Err(_) => Err("UNREACHABLE".into()),
+        };
+        let mut r = lock(&rt)?;
+        match outcome {
+            // A cut-off answer is the same as no answer: the server may have applied the batch, and resending
+            // the same op ids is what resolves it.
+            Ok(reply) => summary["push"] = r.store_mut()?.apply_push_reply(&sent, &reply, local_max, now())?,
+            Err(code) => { r.store_mut()?.push_failed(&sent, &code, now())?; summary["push"] = json!({ "error": code }); }
+        }
+    }
+    // Pull: pages until the server says it is done; each page commits data and cursor together.
+    let mut pages = 0;
+    let mut applied = json!({ "upserts": 0, "deleted": 0 });
+    loop {
+        let cursor = lock(&rt)?.store_mut()?.cursor(&company_id, "catalog")?;
+        let path = format!("/ref-sync/catalog?limit=2000{}", cursor.as_ref().map(|c| format!("&cursor={c}")).unwrap_or_default());
+        let url = format!("{base}{path}");
+        let ts = now();
+        let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, ts, path.as_bytes())?;
+        let res = match http.get(&url).header("x-runly-device", &device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+            Ok(r) if r.status().is_success() => r,
+            Ok(r) => { summary["pull"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }); break; }
+            Err(_) => { summary["pull"] = json!({ "error": "UNREACHABLE" }); break; }
+        };
+        let page: Value = res.json().await.map_err(|_| "BAD_RESPONSE")?;
+        let items = page["items"].as_array().cloned().unwrap_or_default();
+        let tombs: Vec<String> = page["tombstones"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+        let next = page["nextCursor"].as_str().ok_or("BAD_RESPONSE")?.to_string();
+        let r = lock(&rt)?.store_mut()?.apply_catalog_page(&company_id, &items, &tombs, &next, now())?;
+        applied["upserts"] = json!(applied["upserts"].as_i64().unwrap_or(0) + r["upserts"].as_i64().unwrap_or(0));
+        applied["deleted"] = json!(applied["deleted"].as_i64().unwrap_or(0) + r["deleted"].as_i64().unwrap_or(0));
+        pages += 1;
+        if !page["hasMore"].as_bool().unwrap_or(false) || pages >= 500 { break; }
+    }
+    if summary.get("pull").is_none() { summary["pull"] = json!({ "pages": pages, "applied": applied }); }
+    let r = lock(&rt)?;
+    let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;
+    Ok(json!({ "ok": true, "summary": summary, "status": status }))
+}
+
+#[tauri::command]
+pub fn sync_status(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
+    guard(&window)?;
+    let (_, company_id, _) = lock(&rt)?.sync_context()?;
+    let r = lock(&rt)?;
+    Ok(json!({ "ok": true, "status": r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()? }))
+}
+
+/// Supervisor-only storage maintenance. Restore takes a backup NAME from the backups folder, never a path.
+#[tauri::command]
+pub fn storage_backup(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
+    guard(&window)?;
+    let mut r = lock(&rt)?;
+    let t = now();
+    let (allow, reason) = r.authorize("device.recover", "recover", t)?;
+    if !allow { return Ok(json!({ "ok": false, "reason": reason })); }
+    let (device_id, company_id, _) = r.sync_context()?;
+    let dir = r.backup_dir();
+    let manifest = r.store_mut()?.backup_create(&dir, &device_id, &company_id, t)?;
+    r.audit(t, "backup-created", r.session.as_ref().map(|s| s.user_id.clone()).as_deref())?;
+    Ok(json!({ "ok": true, "manifest": manifest }))
+}
+
+#[tauri::command]
+pub fn storage_restore(window: WebviewWindow, rt: Rt, name: String) -> Result<Value, String> {
+    guard(&window)?;
+    let mut r = lock(&rt)?;
+    let t = now();
+    let (allow, reason) = r.authorize("device.recover", "recover", t)?;
+    if !allow { return Ok(json!({ "ok": false, "reason": reason })); }
+    r.restore_backup(&name, t)
+}
+
+#[tauri::command]
+pub fn storage_verify(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
+    guard(&window)?;
+    lock(&rt)?.store_mut()?.verify_integrity()
 }
 
 /// Supervised recovery: pending operations can be exported (never deleted) even when the grant expired.
@@ -227,5 +338,6 @@ pub fn identity_recover_export(window: WebviewWindow, rt: Rt) -> Result<Value, S
     }
     let user = r.session.as_ref().map(|s| s.user_id.clone());
     r.audit(t, "recover-export", user.as_deref())?;
-    Ok(json!({ "ok": true, "reason": reason, "items": r.pending()? }))
+    let items = match r.store.as_ref() { Some(st) => st.pending_export()?, None => vec![] };
+    Ok(json!({ "ok": true, "reason": reason, "items": items }))
 }

@@ -1,0 +1,52 @@
+//! Versioned local schema. Applied migrations are immutable (checksum recorded and re-verified on every open),
+//! each runs in one transaction, and an existing database is snapshotted first (VACUUM INTO) so a failed or
+//! interrupted upgrade leaves the previous version in place. There is no automatic downgrade: a database newer
+//! than this binary is refused (SCHEMA_TOO_NEW) instead of being rebuilt.
+use super::{db_err, Store};
+use ring::digest;
+
+#[derive(Clone, Copy)]
+pub struct Migration {
+    pub version: i64,
+    pub name: &'static str,
+    pub sql: &'static str,
+}
+
+pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, name: "foundation", sql: include_str!("sql/001_foundation.sql") }];
+
+fn checksum(sql: &str) -> String {
+    crate::identity::b64e(digest::digest(&digest::SHA256, sql.as_bytes()).as_ref())
+}
+
+pub fn migrate(store: &mut Store, migrations: &[Migration]) -> Result<(), String> {
+    store.conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at INTEGER NOT NULL) WITHOUT ROWID").map_err(db_err)?;
+    let applied: Vec<(i64, String)> = store.conn.prepare("SELECT version, checksum FROM schema_migrations ORDER BY version").map_err(db_err)?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+    let known_max = migrations.iter().map(|m| m.version).max().unwrap_or(0);
+    for (v, sum) in &applied {
+        match migrations.iter().find(|m| m.version == *v) {
+            None if *v > known_max => return Err("SCHEMA_TOO_NEW".into()),
+            None => return Err("MIGRATION_UNKNOWN".into()),
+            Some(m) if &checksum(m.sql) != sum => return Err("MIGRATION_TAMPERED".into()),
+            _ => {}
+        }
+    }
+    let current = applied.last().map_or(0, |a| a.0);
+    let pending: Vec<&Migration> = migrations.iter().filter(|m| m.version > current).collect();
+    if pending.is_empty() {
+        return Ok(());
+    }
+    if current > 0 {
+        // Pre-upgrade snapshot: the documented rollback is restoring it (there is no reverse migration).
+        let snap = store.path.with_extension(format!("pre-v{current}"));
+        let _ = std::fs::remove_file(&snap);
+        store.conn.execute("VACUUM INTO ?1", [snap.to_string_lossy().as_ref()]).map_err(db_err)?;
+    }
+    for m in pending {
+        let tx = store.conn.transaction().map_err(db_err)?;
+        tx.execute_batch(m.sql).map_err(|e| format!("MIGRATION_FAILED:{}:{}", m.version, db_err(e)))?;
+        tx.execute("INSERT INTO schema_migrations(version,name,checksum,applied_at) VALUES(?1,?2,?3,strftime('%s','now')*1000)", rusqlite::params![m.version, m.name, checksum(m.sql)]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+    }
+    Ok(())
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-local-sim-create"
+description = "Enables the local_sim_create command without any pre-configured scope."
+commands.allow = ["local_sim_create"]
+
+[[permission]]
+identifier = "deny-local-sim-create"
+description = "Denies the local_sim_create command without any pre-configured scope."
+commands.deny = ["local_sim_create"]

@@ -45,7 +45,7 @@ async function tenant() {
   return { companyId: company.id, admin: await user('admin', adminRole.id), cashier: await user('cashier', plainRole.id) }
 }
 
-const svc = (opts = {}) => createOfflineDeviceService({ prisma: db, env: {}, ...opts })
+const svc = (opts = {}) => createOfflineDeviceService({ prisma: db, env: { RUNLY_OFFLINE_ALLOW_DB_KEY: 'true' }, ...opts })
 async function provisionBody(service, t, { key = generateKeyPair(), requestId, users } = {}) {
   const provisionRequestId = requestId ?? await uuid()
   const instanceId = await service.instanceId()
