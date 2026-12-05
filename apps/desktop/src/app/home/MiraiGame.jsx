@@ -17,7 +17,7 @@ const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, s: 1, d: 2, f: 3 };
 // The avatar as an image, with the brand color resolved (an image cannot read the page's CSS variables).
 function spriteFor(costume, mood) {
   const color = costume.color || getComputedStyle(document.documentElement).getPropertyValue("--brand-primary").trim() || "#7c3aed";
-  const svg = renderToStaticMarkup(<MiraiAvatar size={SPRITE * 2} accessory={costume.hat} glasses={costume.glasses} color={costume.color} mood={mood} xmlns="http://www.w3.org/2000/svg" />)
+  const svg = renderToStaticMarkup(<MiraiAvatar size={SPRITE * 2} accessory={costume.hat} glasses={costume.glasses} extra={costume.extra} color={costume.color} mood={mood} xmlns="http://www.w3.org/2000/svg" />)
     .replace(/var\(--brand-primary, #7c3aed\)/g, color);
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}`;

@@ -13,7 +13,7 @@ export default function MiraiColorDialog() {
           <DialogDescription>Elige un color para MirAI. Se guarda en este dispositivo.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center gap-4 py-2">
-          <MiraiAvatar size={96} animated accessory={costume.hat} glasses={costume.glasses} color={costume.color} />
+          <MiraiAvatar size={96} animated accessory={costume.hat} glasses={costume.glasses} extra={costume.extra} color={costume.color} />
           <div className="flex flex-wrap justify-center gap-2">
             {COLORS.map((c) => (
               <button

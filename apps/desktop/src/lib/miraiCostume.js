@@ -3,13 +3,14 @@
 import { useSyncExternalStore } from "react";
 
 const KEY = "runly.mirai.costume";
-export const HATS = ["party", "santa", "crown", "tophat", "cowboy"];
+export const HATS = ["party", "santa", "crown", "tophat", "cowboy", "charro", "grad", "catrina", "cupid", "newyear"];
 export const COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#e11d48", "#db2777", "#475569"];
-export const GLASSES = ["round", "shades"];
-const EMPTY = Object.freeze({ hat: null, glasses: null, color: null });
+export const GLASSES = ["round", "shades", "stars", "mask"];
+export const EXTRAS = ["mustache", "bowtie", "headphones", "wings"];
+const EMPTY = Object.freeze({ hat: null, glasses: null, extra: null, color: null });
 
 export function sanitizeCostume(value) {
-  return { hat: HATS.includes(value?.hat) ? value.hat : null, glasses: GLASSES.includes(value?.glasses) ? value.glasses : null, color: /^#[0-9a-f]{6}$/i.test(value?.color ?? "") ? value.color : null };
+  return { hat: HATS.includes(value?.hat) ? value.hat : null, glasses: GLASSES.includes(value?.glasses) ? value.glasses : null, extra: EXTRAS.includes(value?.extra) ? value.extra : null, color: /^#[0-9a-f]{6}$/i.test(value?.color ?? "") ? value.color : null };
 }
 
 let current = EMPTY;
@@ -24,7 +25,7 @@ export function setCostume(patch) {
 }
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // A surprise outfit: a random hat (or none), glasses (or none) and tint.
-export const randomCostume = () => ({ hat: pick([...HATS, null]), glasses: pick([...GLASSES, null]), color: pick(COLORS) });
+export const randomCostume = () => ({ hat: pick([...HATS, null]), glasses: pick([...GLASSES, null]), extra: pick([...EXTRAS, null]), color: pick(COLORS) });
 export const getCostume = () => current;
 export function useMiraiCostume() {
   return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, getCostume, () => EMPTY);

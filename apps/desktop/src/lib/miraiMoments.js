@@ -24,11 +24,21 @@ export function isBirthday(birthDate, now = new Date()) {
   return b.getUTCMonth() === now.getMonth() && b.getUTCDate() === now.getDate();
 }
 
+// The hat a date calls for: by holiday name, or by calendar day for the ones every calendar shares.
+export function seasonalHat(title, now) {
+  const md = `${now.getMonth() + 1}-${now.getDate()}`;
+  if (/navidad|nochebuena/i.test(title ?? "")) return "santa";
+  if (/a[nñ]o nuevo|new year/i.test(title ?? "") || md === "12-31" || md === "1-1") return "newyear";
+  if (/valent[ií]n|amor y|valentine/i.test(title ?? "") || md === "2-14") return "cupid";
+  if (/muertos|dead/i.test(title ?? "") || md === "11-2") return "catrina";
+  if (/independencia/i.test(title ?? "") || md === "9-16") return "charro";
+  return title ? "party" : null;
+}
+
 export function momentFor({ now = new Date(), name = "", holiday = null, birthday = false } = {}) {
   const part = partOfDay(now);
   const who = name ? `, ${name}` : "";
   const title = holiday?.title ?? null;
-  const christmas = title && /navidad|nochebuena/i.test(title);
   const sleepy = part === "night" && (now.getHours() >= 23 || now.getHours() < 5);
   if (birthday) {
     return { part, greeting: `¡Feliz cumpleaños${who}!`, line: `¡Feliz cumpleaños${who}! Hoy el día es tuyo.`, accessory: "party", sleepy: false, mood: "happy", birthday: true };
@@ -37,9 +47,9 @@ export function momentFor({ now = new Date(), name = "", holiday = null, birthda
     part,
     greeting: `${GREETING[part]}${who}`,
     line: title ? `${GREETING[part]}${who}. Hoy es ${title}.` : `${GREETING[part]}${who}. ${TAIL[part]}`,
-    accessory: title ? (christmas ? "santa" : "party") : null,
+    accessory: seasonalHat(title, now),
     sleepy,
-    mood: title ? "happy" : "idle",
+    mood: title || seasonalHat(null, now) ? "happy" : "idle",
   };
 }
 

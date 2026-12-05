@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { heartBurst, isBirthday, momentFor, partOfDay, unreadLine } from "../miraiMoments.js";
+import { seasonalHat, heartBurst, isBirthday, momentFor, partOfDay, unreadLine } from "../miraiMoments.js";
 
 const at = (h) => new Date(2026, 11, 5, h, 0, 0);
 
@@ -39,4 +39,13 @@ test("on the person's birthday MirAI celebrates all day, even at night, over any
   assert.equal(m.sleepy, false);
   assert.match(m.line, /Feliz cumpleaños, Raúl/);
   assert.equal(m.accessory, "party");
+});
+
+test("seasonal hats follow the holiday name or the shared calendar day", () => {
+  assert.equal(seasonalHat("Navidad", new Date(2026, 5, 3)), "santa");
+  assert.equal(seasonalHat(null, new Date(2026, 1, 14)), "cupid");
+  assert.equal(seasonalHat(null, new Date(2026, 11, 31)), "newyear");
+  assert.equal(seasonalHat("Día de Muertos", new Date(2026, 5, 3)), "catrina");
+  assert.equal(seasonalHat("Otro feriado", new Date(2026, 5, 3)), "party");
+  assert.equal(seasonalHat(null, new Date(2026, 5, 3)), null);
 });
