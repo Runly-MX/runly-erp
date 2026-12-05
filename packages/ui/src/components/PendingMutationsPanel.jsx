@@ -47,7 +47,7 @@ export function PendingMutationsPanel({ mutations = [], onRetry, onResolve, onDi
         >
           <div className="flex min-w-0 items-center gap-2">
             <Badge variant={STATUS_VARIANT[m.status] ?? 'secondary'}>
-              {STATUS_LABEL[m.status] ?? m.status}
+              {m.origin === 'unconfirmed-online' && m.status === 'PENDING' ? 'Sin confirmar' : (STATUS_LABEL[m.status] ?? m.status)}
             </Badge>
             <span className="font-medium truncate text-[hsl(var(--foreground))]">
               {OP_LABEL[m.operation] ?? m.operation} {ENTITY_LABEL[m.entityType] ?? m.entityType}

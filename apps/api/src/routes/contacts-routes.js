@@ -10,7 +10,8 @@
 import { Hono } from "hono";
 import ExcelJS from "exceljs";
 import { formatLocalDateTime, toLocalIso } from "@runly/core";
-import { createContactsService, ContactsServiceError } from "../services/contacts-service.js";
+import { createContactsService, ContactsServiceError, contactSyncRecord, CONTACT_SYNC_INCLUDE } from "../services/contacts-service.js";
+import { applyOnce, IDEMPOTENCY_HEADER } from "../services/sync-push-service.js";
 import { publishActivityFromContext, getActivityContext } from "../services/activity-publisher.js";
 import { registerContactsProfileRoutes } from "./contacts-profile-routes.js";
 import { createContactsEffects } from "./contacts/contacts-effects.js";
@@ -109,6 +110,8 @@ export function createContactsRouter({ prisma, requirePermission, supabaseAdmin 
     async (c) => {
       try {
         const authUserId = c.get("authUserId");
+        const key = c.req.header(IDEMPOTENCY_HEADER);
+        if (key) return await createOnce(c, key, authUserId);
         const { data: payload, afterWrite } = await contactConnections.prepare(c, await c.req.json());
         const contact = await contactsService.create({ authUserId, companyId: c.get("companyId"), payload, afterWrite });
         await effects.afterCreate(c, contact);
@@ -125,10 +128,28 @@ export function createContactsRouter({ prisma, requirePermission, supabaseAdmin 
         if (err instanceof ContactsServiceError) {
           return c.json({ error: err.message }, err.status);
         }
+        if (err?.status === 409) return c.json({ error: err.message }, 409);
         return c.json({ error: "No se pudo crear el contacto." }, 500);
       }
     },
   );
+
+  // Create with an idempotency key (F01-C): applied at most once; a repeat answers with the same contact.
+  // Connections run after the write outside this transaction, so they are not accepted together with a key.
+  async function createOnce(c, key, authUserId) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) return c.json({ error: "Clave de idempotencia inválida." }, 400);
+    const payload = await c.req.json();
+    if (payload?.connections != null) return c.json({ error: "Las conexiones no se pueden enviar con clave de idempotencia." }, 400);
+    const companyId = c.get("companyId");
+    const result = await applyOnce({ prisma, key, companyId, userId: c.get("userId"), moduleKey: "runly.contacts", entityType: "contact",
+      apply: (tx) => createContactsService({ prisma: tx, supabaseAdmin, storageBucket }).create({ authUserId, companyId, payload }) });
+    if (result.replayed) {
+      const row = await prisma.contact.findFirst({ where: { id: result.recordId, companyId }, include: CONTACT_SYNC_INCLUDE });
+      return c.json({ data: row ? contactSyncRecord(row) : { id: result.recordId }, replayed: true }, 200);
+    }
+    await effects.afterCreate(c, result.record);
+    return c.json({ data: result.record }, 201);
+  }
 
   app.patch(
     "/contacts/bulk/enabled",

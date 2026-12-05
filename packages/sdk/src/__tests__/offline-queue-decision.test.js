@@ -11,9 +11,9 @@ function setup({ reachable = true, respond }) {
     isReachable: () => reachable,
     canQueue: (path, method) => (method === 'POST' && path === '/contacts') || (method === 'PUT' && path.startsWith('/contacts/')),
     canQueueUncertain: (path, method) => method === 'PUT',
-    queue: async (path, options) => { queued.push([options.method, path]); return { queued: true, id: ID, data: { id: ID } } },
+    queue: async (path, options, extra = {}) => { queued.push([options.method, path, extra]); return { queued: true, id: ID, data: { id: ID } } },
   }
-  const client = createRunlyClient({ baseUrl: 'http://lan-server:4010', fetch: async (url, init) => { sent.push([init.method, url]); return respond() } })
+  const client = createRunlyClient({ baseUrl: 'http://lan-server:4010', fetch: async (url, init) => { sent.push([init.method, url, init.headers?.['X-Runly-Idempotency-Key'] ?? null]); return respond() } })
   client.setOfflineTransport(transport)
   return { client, queued, sent }
 }
@@ -24,7 +24,7 @@ describe('SDK offline queue decision', () => {
     const { client, queued, sent } = setup({ reachable: false, respond: () => json(200) })
     const result = await client.contacts.create({ name: 'Ana', type: 'person' }, 'tok')
     assert.equal(result.queued, true)
-    assert.deepEqual(queued, [['POST', '/contacts']])
+    assert.deepEqual(queued, [['POST', '/contacts', {}]])
     assert.equal(sent.length, 0)
   })
 
@@ -43,13 +43,20 @@ describe('SDK offline queue decision', () => {
     }
   })
 
-  it('scenarios 4-6: sent and no answer -> an update is queued (version check makes the resend safe), a create reports an unknown outcome', async () => {
+  it('scenarios 4-6: sent and no answer -> an update is queued (version check makes the resend safe); a create is kept with the key it was sent with', async () => {
     const down = () => { throw new TypeError('Failed to fetch') }
     const u = setup({ respond: down })
     assert.equal((await u.client.contacts.update(ID, { name: 'B' }, 'tok')).queued, true)
     const c = setup({ respond: down })
-    await assert.rejects(c.client.contacts.create({ name: 'A', type: 'person' }, 'tok'), (err) => err.code === 'OUTCOME_UNKNOWN')
-    assert.equal(c.queued.length, 0, 'a create whose outcome is unknown is never repeated automatically')
+    const result = await c.client.contacts.create({ name: 'A', type: 'person' }, 'tok')
+    assert.equal(result.unconfirmed, true)
+    const sentKey = c.sent[0][2]
+    assert.match(sentKey, /^[0-9a-f-]{36}$/)
+    assert.deepEqual(c.queued[0][2], { idempotencyKey: sentKey, unconfirmed: true }, 'the resend reuses the key the server may have recorded')
+    const withConnections = setup({ respond: down })
+    await assert.rejects(withConnections.client.contacts.create({ name: 'A', type: 'person', connections: [{ id: 'x' }] }, 'tok'), (err) => err.code === 'OUTCOME_UNKNOWN')
+    assert.equal(withConnections.sent[0][2], null, 'no key when the server cannot honour one')
+    assert.equal(withConnections.queued.length, 0, 'without a key it is never repeated automatically')
   })
 
   it('a gateway that could not reach the API (502/503) did not apply the write: it is queued', async () => {

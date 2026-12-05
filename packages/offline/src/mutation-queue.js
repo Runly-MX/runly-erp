@@ -1,3 +1,4 @@
+import { recordVersion } from './offline-capabilities.js'
 // Persistent states: PENDING (waiting, safe to send), SYNCING (claimed by one engine with a lease),
 // DONE (acknowledged by the server), FAILED (needs a person: permanent error or retries exhausted),
 // CONFLICT (server rejected on version), RECONCILE (was in flight and the server may already have
@@ -21,7 +22,7 @@ export class MutationQueue {
 
   // base: the values this change started from (fields it sends, plus `enabled`); clientUpdatedAt: the
   // record version they belong to. Together they let the server refuse to overwrite a newer record.
-  async enqueue({ id, idempotencyKey, moduleKey, entityType, recordId, operation, payload, companyId, userId, clientUpdatedAt, base = null }) {
+  async enqueue({ id, idempotencyKey, moduleKey, entityType, recordId, operation, payload, companyId, userId, clientUpdatedAt, base = null, origin = 'offline' }) {
     await this.#db.mutation_queue.put({
       id,
       idempotencyKey,
@@ -37,6 +38,8 @@ export class MutationQueue {
       companyId: companyId ?? null,
       userId: userId ?? null,
       clientUpdatedAt: clientUpdatedAt ?? null,
+      // 'unconfirmed-online': sent online, answer lost; same key, so the resend is settled by the server log.
+      origin,
       base,
       resolutions: [],
     })
@@ -194,7 +197,7 @@ export class MutationQueue {
       if (!item || item.status !== 'CONFLICT' || !serverData?.updatedAt) return
       const at = new Date().toISOString()
       const base = Object.fromEntries([...Object.keys(item.payload ?? {}), 'enabled'].map((key) => [key, serverData[key] ?? null]))
-      await db.mutation_queue.put({ ...item, status: 'PENDING', attempts: 0, lastError: null, base, clientUpdatedAt: serverData.updatedAt,
+      await db.mutation_queue.put({ ...item, status: 'PENDING', attempts: 0, lastError: null, base, clientUpdatedAt: recordVersion(serverData),
         resolutions: [...(item.resolutions ?? []), { action: 'apply-mine', at, by: actorId, serverVersion: serverData.updatedAt }] })
       const conflict = await db.conflicts.get(id)
       if (conflict) await db.conflicts.put({ ...conflict, status: 'RESOLVED', resolution: 'apply-mine', resolvedAt: at, resolvedBy: actorId })

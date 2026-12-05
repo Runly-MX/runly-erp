@@ -1181,6 +1181,9 @@ model Contact {
   taxRegime String? @map("tax_regime")
   fiscalPostalCode String? @db.VarChar(5) @map("fiscal_postal_code")
   cfdiUse String? @map("cfdi_use")
+  // F01-C: incremented by a database trigger on every change of the contact or its channels, addresses
+  // and persons (any writer: Prisma, SQL, PostgREST). The offline write version; updatedAt is not enough.
+  rowVersion  Int     @default(0) @map("row_version")
   enabled     Boolean @default(true)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -4060,6 +4063,35 @@ model SyncMutationLog {
   @@index([idempotencyKey])
   @@index([companyId, appliedAt])
   @@map("sync_mutation_log")
+}
+
+// F01-C: a local app installation (POS terminal, inventory handheld...) provisioned by an administrator.
+// The device keeps its private key; the instance stores only the public key and signs offline grants for it.
+model OfflineDevice {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId          String    @db.Uuid @map("company_id")
+  appId              String    @map("app_id")
+  label              String
+  publicKey          String    @unique @map("public_key")
+  provisionRequestId String    @db.Uuid @map("provision_request_id")
+  status             String    @default("ACTIVE")
+  grantSerial        Int       @default(0) @map("grant_serial")
+  policy             Json
+  users              Json
+  capabilities       String[]  @default([])
+  branchId           String?   @db.Uuid @map("branch_id")
+  terminalId         String?   @db.Uuid @map("terminal_id")
+  createdBy          String    @db.Uuid @map("created_by")
+  lastRenewedAt      DateTime? @map("last_renewed_at")
+  revokedAt          DateTime? @map("revoked_at")
+  revokedBy          String?   @db.Uuid @map("revoked_by")
+  revokeReason       String?   @map("revoke_reason")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@unique([companyId, provisionRequestId])
+  @@index([companyId, status])
+  @@map("offline_device")
 }
 
 model Project {

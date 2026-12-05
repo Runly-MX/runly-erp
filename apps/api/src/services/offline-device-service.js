@@ -1,0 +1,218 @@
+// F01-C: provisioning, renewal and revocation of local app installations, and the offline grants the instance
+// signs for them. Contract and verifier: packages/local-identity. The private key of a device never reaches
+// the server; the instance signing key never reaches a device.
+import { createHash } from 'node:crypto'
+import {
+  GRANT_VERSION, ENDORSEMENT_VERSION, encodeSigned, provisionMessage, renewMessage, findApp, offlineCapabilities,
+  normalizePolicy, VALIDITY_PRESETS,
+} from '@runly/local-identity'
+import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyB64 } from '@runly/local-identity/node'
+import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
+
+const KEYS_CONFIG = 'offline_signing_keys'
+const INSTANCE_CONFIG = 'instance_id'
+const PROOF_WINDOW_MS = 5 * 60_000
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const B64_KEY = /^[A-Za-z0-9_-]{43}$/
+
+// App capability -> ERP permission a user must hold for it to enter their grant. Unlisted = never granted.
+// null = company membership is enough (synthetic prototype data only).
+export const CAPABILITY_PERMISSION = Object.freeze({
+  'prototype.catalog.read': null,
+  'prototype.note.create': null,
+  'device.recover': 'identity.devices.provision',
+  'pos.catalog.read': 'pos.terminal.use',
+  'pos.sale.create': 'pos.orders.create',
+  'inventory.items.read': 'inventory.items.read',
+  'inventory.count.create': 'inventory.items.update',
+  'ledger.accounts.read': 'ledger.accounts.read',
+  'attendance.punch.create': null,
+})
+
+export class OfflineDeviceError extends Error {
+  constructor(message, status, code) { super(message); this.status = status; this.code = code }
+}
+
+const kidOf = (publicKey) => createHash('sha256').update(publicKey).digest('base64url').slice(0, 16)
+
+export function createOfflineDeviceService({ prisma, now = () => Date.now(), env = process.env }) {
+  async function config(key) { return (await prisma.instanceConfig.findUnique({ where: { key } }))?.value ?? null }
+  async function setConfig(key, value) {
+    await prisma.instanceConfig.upsert({ where: { key }, update: { value }, create: { key, value } })
+  }
+
+  async function instanceId() {
+    const existing = await config(INSTANCE_CONFIG)
+    if (existing) return existing
+    const [{ id }] = await prisma.$queryRaw`SELECT uuidv7()::text AS id`
+    // Concurrent first calls: the unique key keeps the first writer.
+    await prisma.instanceConfig.upsert({ where: { key: INSTANCE_CONFIG }, update: {}, create: { key: INSTANCE_CONFIG, value: id } })
+    return config(INSTANCE_CONFIG)
+  }
+
+  // Signing keys: RUNLY_OFFLINE_SIGNING_KEY (PKCS8 base64, from the host's secret store) wins. Without it the
+  // instance generates one and keeps it in instance_config: anyone who can read that table can sign grants.
+  async function keyring() {
+    if (env.RUNLY_OFFLINE_SIGNING_KEY) {
+      const privateKey = privateKeyFromPkcs8(env.RUNLY_OFFLINE_SIGNING_KEY)
+      const publicKey = rawPublicKey(privateKey)
+      return { current: { kid: kidOf(publicKey), privateKey, publicKey }, previous: [], endorsements: [], source: 'env' }
+    }
+    let stored = JSON.parse((await config(KEYS_CONFIG)) ?? 'null')
+    if (!stored) {
+      const k = generateKeyPair()
+      await prisma.instanceConfig.upsert({ where: { key: KEYS_CONFIG }, update: {}, create: { key: KEYS_CONFIG, value: JSON.stringify({ current: { kid: kidOf(k.publicKey), pkcs8: k.pkcs8, publicKey: k.publicKey }, previous: [], endorsements: [] }) } })
+      stored = JSON.parse(await config(KEYS_CONFIG))
+    }
+    return { current: { ...stored.current, privateKey: privateKeyFromPkcs8(stored.current.pkcs8) }, previous: stored.previous, endorsements: stored.endorsements, source: 'instance_config' }
+  }
+
+  async function trust() {
+    const ring = await keyring()
+    return {
+      instanceId: await instanceId(),
+      keys: [{ kid: ring.current.kid, publicKey: ring.current.publicKey }, ...ring.previous.map(({ kid, publicKey }) => ({ kid, publicKey }))],
+      endorsements: ring.endorsements,
+    }
+  }
+
+  /** New signing key, endorsed by the current one so provisioned devices accept it at their next renewal. */
+  async function rotateKey() {
+    const ring = await keyring()
+    if (ring.source === 'env') throw new OfflineDeviceError('La clave de firma la administra el servidor (variable de entorno).', 409, 'KEY_MANAGED_BY_ENV')
+    const next = generateKeyPair()
+    const kid = kidOf(next.publicKey)
+    const endorsement = await encodeSigned({ v: ENDORSEMENT_VERSION, iss: { instanceId: await instanceId(), kid: ring.current.kid }, instanceId: await instanceId(), key: { kid, publicKey: next.publicKey }, iat: now() }, signerFor(ring.current.privateKey))
+    await setConfig(KEYS_CONFIG, JSON.stringify({
+      current: { kid, pkcs8: next.pkcs8, publicKey: next.publicKey },
+      previous: [{ kid: ring.current.kid, publicKey: ring.current.publicKey }, ...ring.previous].slice(0, 3),
+      endorsements: [endorsement, ...ring.endorsements].slice(0, 3),
+    }))
+    return { kid }
+  }
+
+  // Current users and their capabilities: a user who left the company or lost the permission drops out.
+  async function grantUsers(companyId, requested, capabilities) {
+    const users = []
+    for (const { userId } of requested) {
+      const profile = await prisma.userProfile.findUnique({ where: { id: userId }, select: { id: true, displayName: true, isBot: true } }).catch(() => null)
+      if (!profile || profile.isBot) continue
+      const perms = await resolveCompanyPermissions({ prisma, profileId: userId, companyId })
+      const member = await prisma.membership.findFirst({ where: { userId, companyId, enabled: true }, select: { id: true } })
+      if (!member) continue
+      const caps = capabilities.filter((cap) => CAPABILITY_PERMISSION[cap] === null || (CAPABILITY_PERMISSION[cap] && hasCompanyPermission(perms, CAPABILITY_PERMISSION[cap])))
+      if (caps.length) users.push({ userId, name: profile.displayName ?? null, capabilities: caps })
+    }
+    return users
+  }
+
+  async function issue(device, users, serial) {
+    const ring = await keyring()
+    const inst = await instanceId()
+    const issuedAt = now()
+    const policy = normalizePolicy(device.policy)
+    const claims = {
+      v: GRANT_VERSION, iss: { instanceId: inst, kid: ring.current.kid }, instanceId: inst, companyId: device.companyId,
+      appId: device.appId, deviceId: device.id, deviceKey: device.publicKey, mode: 'OFFLINE_AUTHORIZED', serial,
+      iat: issuedAt, nbf: issuedAt, exp: issuedAt + policy.deviceValidityMs, readGraceMs: policy.readGraceMs,
+      maxClockSkewMs: policy.maxClockSkewMs, operatorValidityMs: policy.operatorValidityMs,
+      policyVersion: 1, permissionsVersion: createHash('sha256').update(JSON.stringify(users)).digest('base64url').slice(0, 16),
+      branchId: device.branchId ?? null, terminalId: device.terminalId ?? null,
+      capabilities: device.capabilities, users,
+    }
+    return encodeSigned(claims, signerFor(ring.current.privateKey))
+  }
+
+  async function assertManage(companyId, actorId, key) {
+    const perms = await resolveCompanyPermissions({ prisma, profileId: actorId, companyId })
+    if (!hasCompanyPermission(perms, key)) throw new OfflineDeviceError('No tienes permiso para administrar dispositivos.', 403, 'PERMISSION_DENIED')
+  }
+
+  /**
+   * body: { provisionRequestId, appId, label, devicePublicKey, proof, users:[{userId}], validity, capabilities?,
+   * branchId?, terminalId? }. The proof is the device's signature over provisionMessage(): possession of the key.
+   * Repeating the same request (lost answer) returns the same device and a fresh copy of its grant.
+   */
+  async function provision({ companyId, actorId, body }) {
+    await assertManage(companyId, actorId, 'identity.devices.provision')
+    const app = findApp(body?.appId)
+    if (!app) throw new OfflineDeviceError('Aplicación desconocida.', 400, 'UNKNOWN_APP')
+    if (!UUID.test(body?.provisionRequestId ?? '')) throw new OfflineDeviceError('provisionRequestId inválido.', 400, 'INVALID')
+    if (!B64_KEY.test(body?.devicePublicKey ?? '')) throw new OfflineDeviceError('Clave pública inválida.', 400, 'INVALID')
+    const inst = await instanceId()
+    const message = provisionMessage({ instanceId: inst, companyId, appId: app.appId, requestId: body.provisionRequestId, devicePublicKey: body.devicePublicKey })
+    if (!(await verifyB64(body.devicePublicKey, message, body.proof ?? ''))) throw new OfflineDeviceError('La prueba de posesión de la clave no es válida.', 400, 'BAD_PROOF')
+    const allowed = offlineCapabilities(app)
+    const capabilities = (body.capabilities ?? allowed).filter((c) => allowed.includes(c))
+    if (!capabilities.length) throw new OfflineDeviceError('Sin capacidades offline válidas para esta aplicación.', 400, 'NO_CAPABILITIES')
+    const requested = (Array.isArray(body.users) ? body.users : []).filter((u) => UUID.test(u?.userId ?? '')).slice(0, 50)
+
+    const existing = await prisma.offlineDevice.findUnique({ where: { companyId_provisionRequestId: { companyId, provisionRequestId: body.provisionRequestId } } })
+    if (existing) {
+      if (existing.publicKey !== body.devicePublicKey) throw new OfflineDeviceError('Esa solicitud ya se usó con otra clave.', 409, 'REQUEST_REUSED')
+      if (existing.status !== 'ACTIVE') throw new OfflineDeviceError('El dispositivo fue revocado.', 410, 'REVOKED')
+      return { device: publicDevice(existing), grant: await issue(existing, existing.users, existing.grantSerial), trust: await trust(), replayed: true }
+    }
+    const preset = VALIDITY_PRESETS[body.validity] ?? VALIDITY_PRESETS['7d']
+    const policy = normalizePolicy({ deviceValidityMs: preset, operatorValidityMs: Math.min(preset, VALIDITY_PRESETS['7d']) })
+    const users = await grantUsers(companyId, requested, capabilities)
+    if (!users.length) throw new OfflineDeviceError('Ningún usuario indicado puede operar esta aplicación.', 400, 'NO_USERS')
+    const device = await prisma.offlineDevice.create({
+      data: {
+        companyId, appId: app.appId, label: String(body.label ?? app.appId).slice(0, 80), publicKey: body.devicePublicKey,
+        provisionRequestId: body.provisionRequestId, grantSerial: 1, policy, users, capabilities,
+        branchId: UUID.test(body.branchId ?? '') ? body.branchId : null, terminalId: UUID.test(body.terminalId ?? '') ? body.terminalId : null,
+        createdBy: actorId,
+      },
+    }).catch((err) => {
+      if (err?.code === 'P2002') throw new OfflineDeviceError('Esa clave ya pertenece a otro dispositivo.', 409, 'KEY_IN_USE')
+      throw err
+    })
+    return { device: publicDevice(device), grant: await issue(device, users, 1), trust: await trust() }
+  }
+
+  /**
+   * The device signs renewMessage(serial, timestamp) and a signed-in user of the grant (or an administrator)
+   * calls this. Users and capabilities are recomputed, so permission changes and departures take effect.
+   */
+  async function renew({ companyId, actorId, deviceId, body }) {
+    const device = await prisma.offlineDevice.findFirst({ where: { id: deviceId, companyId } })
+    if (!device) throw new OfflineDeviceError('Dispositivo no encontrado.', 404, 'NOT_FOUND')
+    if (device.status !== 'ACTIVE') return { status: 'REVOKED', revokedAt: device.revokedAt, trust: await trust() }
+    const timestamp = Number(body?.timestamp)
+    if (!Number.isFinite(timestamp) || Math.abs(now() - timestamp) > PROOF_WINDOW_MS) throw new OfflineDeviceError('La hora del dispositivo difiere demasiado de la del servidor.', 400, 'CLOCK_SKEW')
+    const message = renewMessage({ instanceId: await instanceId(), deviceId, serial: body?.serial, timestamp })
+    if (!(await verifyB64(device.publicKey, message, body?.proof ?? ''))) throw new OfflineDeviceError('La firma del dispositivo no es válida.', 400, 'BAD_PROOF')
+    const perms = await resolveCompanyPermissions({ prisma, profileId: actorId, companyId })
+    const isListed = (device.users ?? []).some((u) => u.userId === actorId)
+    if (!isListed && !hasCompanyPermission(perms, 'identity.devices.provision')) throw new OfflineDeviceError('No puedes renovar este dispositivo.', 403, 'PERMISSION_DENIED')
+    const users = await grantUsers(companyId, device.users ?? [], device.capabilities)
+    // Serial and renewal commit together; a concurrent renewal gets the next serial, never the same one.
+    const updated = await prisma.offlineDevice.update({ where: { id: device.id }, data: { grantSerial: { increment: 1 }, users, lastRenewedAt: new Date(now()) } })
+    return { status: 'ACTIVE', device: publicDevice(updated), grant: await issue(updated, users, updated.grantSerial), trust: await trust(), serverTime: now() }
+  }
+
+  async function revoke({ companyId, actorId, deviceId, reason }) {
+    await assertManage(companyId, actorId, 'identity.devices.revoke')
+    const device = await prisma.offlineDevice.findFirst({ where: { id: deviceId, companyId } })
+    if (!device) throw new OfflineDeviceError('Dispositivo no encontrado.', 404, 'NOT_FOUND')
+    if (device.status === 'REVOKED') return publicDevice(device)
+    return publicDevice(await prisma.offlineDevice.update({ where: { id: device.id }, data: { status: 'REVOKED', revokedAt: new Date(now()), revokedBy: actorId, revokeReason: String(reason ?? '').slice(0, 200) || null } }))
+  }
+
+  async function list({ companyId, actorId }) {
+    await assertManage(companyId, actorId, 'identity.devices.read')
+    const rows = await prisma.offlineDevice.findMany({ where: { companyId }, orderBy: { createdAt: 'desc' }, take: 200 })
+    return rows.map(publicDevice)
+  }
+
+  return { instanceId, trust, rotateKey, provision, renew, revoke, list }
+}
+
+function publicDevice(d) {
+  return {
+    id: d.id, companyId: d.companyId, appId: d.appId, label: d.label, status: d.status, grantSerial: d.grantSerial,
+    capabilities: d.capabilities, users: (d.users ?? []).map((u) => ({ userId: u.userId, name: u.name ?? null, capabilities: u.capabilities })),
+    policy: d.policy, createdAt: d.createdAt, lastRenewedAt: d.lastRenewedAt, revokedAt: d.revokedAt,
+  }
+}

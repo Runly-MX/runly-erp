@@ -302,6 +302,24 @@ export const PERMISSION_CATALOG = {
     groupKey: "identity",
     order: 10,
   },
+  "identity.devices.read": {
+    displayNameEs: "Ver dispositivos offline",
+    descriptionEs: "Permite consultar las aplicaciones locales aprovisionadas de la empresa.",
+    groupKey: "identity",
+    order: 92,
+  },
+  "identity.devices.provision": {
+    displayNameEs: "Aprovisionar dispositivos offline",
+    descriptionEs: "Permite vincular una aplicación local (caja, inventario) y concederle autorización offline.",
+    groupKey: "identity",
+    order: 93,
+  },
+  "identity.devices.revoke": {
+    displayNameEs: "Revocar dispositivos offline",
+    descriptionEs: "Permite retirar la autorización offline de un dispositivo.",
+    groupKey: "identity",
+    order: 94,
+  },
   "identity.users.read": {
     displayNameEs: "Ver usuarios",
     descriptionEs: "Permite consultar usuarios de la instancia.",

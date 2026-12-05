@@ -30,7 +30,7 @@ try {
   const sql = execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', join(root, 'prisma/schema.prisma'), '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   psql(sql)
   console.log('Current Prisma schema applied (core tables only; RME3 tables are not part of /sync/pull)')
-  const result = spawnSync(process.execPath, ['--test', 'apps/api/src/services/__tests__/sync-postgres.test.js'], { cwd: root, stdio: 'inherit', env: { ...process.env, RUNLY_SYNC_TEST_DATABASE_URL: url, RUNLY_SYNC_TEST_DISPOSABLE: name } })
+  const result = spawnSync(process.execPath, ['--test', 'apps/api/src/services/__tests__/sync-postgres.test.js', 'apps/api/src/services/__tests__/offline-device-postgres.test.js'], { cwd: root, stdio: 'inherit', env: { ...process.env, RUNLY_SYNC_TEST_DATABASE_URL: url, RUNLY_SYNC_TEST_DISPOSABLE: name } })
   process.exitCode = result.status ?? 1
 } finally {
   if (started && docker(['inspect', '--format', '{{index .Config.Labels "runly.test"}}', name]).trim() === 'sync') docker(['stop', name])

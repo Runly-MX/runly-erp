@@ -165,6 +165,9 @@ importers:
       '@runly/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@runly/local-identity':
+        specifier: workspace:^
+        version: link:../../packages/local-identity
       '@runly/module-compiler':
         specifier: workspace:*
         version: link:../../packages/module-compiler
@@ -579,6 +582,8 @@ importers:
         version: 17.4.2
 
   packages/core: {}
+
+  packages/local-identity: {}
 
   packages/module-compiler:
     dependencies:
@@ -2652,8 +2657,8 @@ packages:
     peerDependencies:
       '@types/react': '*'
       '@types/react-dom': '*'
-      react: 19.3.0
-      react-dom: 19.3.0
+      react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+      react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
     peerDependenciesMeta:
       '@types/react':
         optional: true

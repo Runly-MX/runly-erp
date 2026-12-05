@@ -98,6 +98,11 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     return withMeta ? { blob, headers: response.headers } : blob;
   }
 
+  function hasField(body, field) {
+    if (typeof body !== "string") return false;
+    try { const parsed = JSON.parse(body); return parsed?.[field] != null; } catch { return false; }
+  }
+
   async function request(path, options = {}) {
     const { onlineOnly = false, ...fetchOptions } = options;
     const isFormData = options.body instanceof FormData;
@@ -114,13 +119,17 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
       const queued = await transport.queue(path, options);
       if (queued) return queued;
     }
+    // A declared create carries an idempotency key, so a lost answer can be settled later without guessing
+    // (F01-C). Bodies with `connections` are excluded: the server cannot apply those under one key.
+    const idempotencyKey = queueable && method === "POST" && !transport.canQueueUncertain?.(path, method) && !hasField(options.body, "connections")
+      ? globalThis.crypto.randomUUID() : null;
     let response;
     try {
       response = await fetchImpl(`${baseUrl}${path}`, {
         ...fetchOptions,
         headers: isFormData
           ? (options.headers ?? {})
-          : { "Content-Type": "application/json", ...(options.headers ?? {}) },
+          : { "Content-Type": "application/json", ...(options.headers ?? {}), ...(idempotencyKey ? { "X-Runly-Idempotency-Key": idempotencyKey } : {}) },
       });
     } catch (err) {
       // Other routes keep the platform error untouched (POS and others run their own recovery on it).
@@ -130,6 +139,12 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
       if (transport.canQueueUncertain?.(path, method)) {
         const queued = await transport.queue(path, options);
         if (queued) return queued;
+      }
+      // A create sent with a key: kept on the device and resent through /sync/push with the same key, which
+      // either finds it applied or applies it once. Never repeated without the key.
+      if (idempotencyKey) {
+        const queued = await transport.queue(path, options, { idempotencyKey, unconfirmed: true });
+        if (queued) return { ...queued, unconfirmed: true };
       }
       throw Object.assign(new Error("No se pudo confirmar si el servidor guardó el cambio. Revisa antes de repetirlo."), { code: "OUTCOME_UNKNOWN", cause: err });
     }

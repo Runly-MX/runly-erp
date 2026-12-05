@@ -51,6 +51,12 @@ export function matchWriteRoute(path, method) {
   return null
 }
 
+// Version an offline write starts from; must match apps/api/src/services/sync-conflict.js versionOf().
+export function recordVersion(data) {
+  if (Number.isInteger(data?.rowVersion)) return `r:${data.rowVersion}`
+  return data?.updatedAt ?? null
+}
+
 export function hasPermission(session, key) {
   const profile = session?.userProfile
   return Boolean(profile?.isAdmin || (profile?.permissions ?? []).includes(key))

@@ -36,7 +36,7 @@ function makePushHandler(entityType, prismaKey) {
 
 // The transaction client stands in for the root client: a service's own $transaction joins this one,
 // so the change, its children, its domain event and the idempotency key commit or roll back together.
-function joinTransaction(tx) {
+export function joinTransaction(tx) {
   return new Proxy(tx, {
     get(target, key) {
       if (key === '$transaction') return (fn) => fn(target)
@@ -110,6 +110,27 @@ function failureResult(idempotencyKey, err) {
   const status = err?.name === 'ZodError' || [400, 409, 422].includes(err?.status) ? 'VALIDATION_ERROR'
     : err?.status === 404 ? 'NOT_FOUND' : 'ERROR'
   return { idempotencyKey, status, record: null, ...(status === 'ERROR' ? {} : { code: status, message: err?.message ?? null }) }
+}
+
+// F01-C: an online create sent with X-Runly-Idempotency-Key is applied at most once, under the same lock and
+// log as /sync/push. If its answer is lost, the device resends it later through /sync/push with the same key:
+// the log tells whether it was applied, never a guess. apply(tx) runs inside the transaction.
+export const IDEMPOTENCY_HEADER = 'x-runly-idempotency-key'
+export async function applyOnce({ prisma, key, companyId, userId, moduleKey, entityType, apply }) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sync:${key}`}, 0))::text AS locked`
+    const log = await tx.syncMutationLog.findUnique({ where: { idempotencyKey: key } })
+    if (log) {
+      if (log.companyId !== companyId || log.moduleKey !== moduleKey || log.entityType !== entityType || log.operation !== 'CREATE') {
+        throw Object.assign(new Error('Esa clave de idempotencia ya se usó para otra operación.'), { status: 409 })
+      }
+      return { replayed: true, recordId: log.recordId }
+    }
+    const record = await apply(joinTransaction(tx))
+    await tx.syncMutationLog.create({ data: { idempotencyKey: key, companyId, userId, moduleKey, entityType, operation: 'CREATE', recordId: record?.id ?? null,
+      expiresAt: new Date(Date.now() + MUTATION_EXPIRY_HOURS * 60 * 60 * 1000) } })
+    return { replayed: false, record }
+  })
 }
 
 export function createSyncPushService({ prisma, registry }) {

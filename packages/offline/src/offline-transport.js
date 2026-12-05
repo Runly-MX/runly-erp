@@ -1,5 +1,5 @@
 import { MutationQueue } from './mutation-queue.js'
-import { matchWriteRoute } from './offline-capabilities.js'
+import { matchWriteRoute, recordVersion } from './offline-capabilities.js'
 
 // Kept for callers and tests that only need the route classification.
 export function parseMutationRoute(path, method) {
@@ -17,7 +17,7 @@ export function createOfflineTransport({ db, getSession, isReachable = () => tru
 
   // Queues `path` as an offline operation. Returns { queued, id, data } (data: the local record shown
   // until the server confirms) or null when this request is not an offline operation.
-  async function queue(path, options) {
+  async function queue(path, options, extra = {}) {
     const method = (options?.method ?? 'GET').toUpperCase()
     const match = matchWriteRoute(path, method)
     if (!match) return null
@@ -45,7 +45,8 @@ export function createOfflineTransport({ db, getSession, isReachable = () => tru
     return db.transaction('rw', [db.mutation_queue, db.offline_records], async () => {
       if (operation === 'CREATE') {
         const id = crypto.randomUUID()
-        await mutationQueue.enqueue({ ...common, id, idempotencyKey: crypto.randomUUID(), recordId: null, operation, payload })
+        await mutationQueue.enqueue({ ...common, id, idempotencyKey: extra.idempotencyKey ?? crypto.randomUUID(), recordId: null, operation, payload,
+          origin: extra.unconfirmed ? 'unconfirmed-online' : 'offline' })
         const data = { id, companyId: session.companyId, enabled: true, createdAt: now, updatedAt: null, ...payload }
         await db.offline_records.put({ moduleKey, entityType, id, data, version: null, pulledAt: now, companyId: session.companyId, dirty: true })
         return { queued: true, id, data }
@@ -73,7 +74,7 @@ export function createOfflineTransport({ db, getSession, isReachable = () => tru
         } else {
           const base = Object.fromEntries([...Object.keys(payload), 'enabled'].map((key) => [key, existing.data?.[key] ?? null]))
           await mutationQueue.enqueue({ ...common, id: crypto.randomUUID(), idempotencyKey: crypto.randomUUID(), recordId, operation, payload,
-            base, clientUpdatedAt: existing.data?.updatedAt ?? null })
+            base, clientUpdatedAt: recordVersion(existing.data) })
         }
       }
       await db.offline_records.put({ ...existing, data, dirty: true })

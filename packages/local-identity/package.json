@@ -1,0 +1,13 @@
+{
+  "name": "@runly/local-identity",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./node": "./src/node-crypto.js"
+  },
+  "scripts": {
+    "test": "node --test \"src/__tests__/*.test.js\""
+  }
+}

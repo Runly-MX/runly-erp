@@ -5,7 +5,7 @@
 
 // Bookkeeping keys of nested rows (contact channels, addresses, persons): they change on every rewrite
 // and say nothing about what a person edited.
-const VOLATILE_KEYS = new Set(['id', 'companyId', 'contactId', 'createdAt', 'updatedAt', 'sortOrder'])
+const VOLATILE_KEYS = new Set(['id', 'companyId', 'contactId', 'createdAt', 'updatedAt', 'sortOrder', 'rowVersion'])
 
 function normalize(value) {
   if (value === undefined || value === null) return null
@@ -28,10 +28,20 @@ export function sameValue(a, b) {
   return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b))
 }
 
+// Records with a database-managed revision (contacts, F01-C) use it: every writer moves it, two changes in
+// the same millisecond differ. Others fall back to updatedAt (only reliable for Prisma writes).
 export function versionOf(row) {
+  if (Number.isInteger(row?.rowVersion)) return `r:${row.rowVersion}`
   const at = row?.updatedAt
   if (!at) return null
   return at instanceof Date ? at.toISOString() : new Date(at).toISOString()
+}
+
+// A base version queued before F01-C is an updatedAt ISO string: compared with updatedAt, as it was then.
+function sameVersion(baseVersion, current, currentVersion) {
+  if (String(baseVersion).startsWith('r:')) return baseVersion === currentVersion
+  const at = current?.updatedAt
+  return Boolean(at) && new Date(at).toISOString() === new Date(baseVersion).toISOString()
 }
 
 // Returns one of:
@@ -42,7 +52,7 @@ export function versionOf(row) {
 export function decideUpdate({ payload, base, baseVersion, current, mergeable = false }) {
   const keys = Object.keys(payload ?? {})
   const currentVersion = versionOf(current)
-  if (baseVersion && currentVersion === new Date(baseVersion).toISOString()) return { action: 'apply', payload }
+  if (baseVersion && sameVersion(baseVersion, current, currentVersion)) return { action: 'apply', payload }
   const changed = keys.filter((key) => !base || !(key in base) || !sameValue(payload[key], base[key]))
   if (changed.every((key) => sameValue(current?.[key], payload[key]))) return { action: 'already-applied' }
   // Without the version it started from, no one can tell what the change would overwrite.
