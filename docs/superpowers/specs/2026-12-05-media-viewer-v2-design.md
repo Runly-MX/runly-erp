@@ -84,3 +84,28 @@ engine); dark theme not visually checked (the app theme is its own setting, the 
 - Physical iPhone (Safari) and Android (Chrome) pass, including the original-on-zoom memory behaviour.
 - "Centrar en la imagen" for a selected sidebar word (explicit pan to a region) was left out.
 - Signed URL expiry while the viewer stays open more than the URL lifetime still needs a reopen.
+
+## 5. Publication (2026-12-05)
+
+Code on `main`: `37619d2f6`. Frontend only, so only the web image was rebuilt; API, worker, content worker and the
+Installer are unchanged.
+
+`web-latest` before this release was built at 2026-12-06T02:26Z with `build-push.mjs` from the working tree (no
+immutable tag; its bundle contains Home U5 from `1cc124d4b`). To keep everything already published and avoid shipping
+unpublished work, the image was built with `infra/docker/release-selective.mjs` from release commit `c657f9e19ce4`
+(local tag `release/media-viewer-v2-c657f9e19ce4`): `origin/main` at `5d3b4f8e4` plus exactly the change of `37619d2f6`
+(identical diff). Between `1cc124d4b` and `5d3b4f8e4` the web side only adds already-pushed, API-independent fixes.
+
+| Image | Immutable tag | Digest (amd64) | Previous `-latest` (rollback) |
+|---|---|---|---|
+| web | `web-c657f9e19ce4` | `sha256:c9b0325f557ed543838a3fe83df87fd2ea72129dd9662ee30a3010d29c6ed43d` | `sha256:4a362aeca6ca1b8ed1655574cca86890c9627336f1e11ecdd52c9ee7f9313d3e` |
+
+`web-latest` is an index pointing exactly at that digest (verified in the registry). Before publishing, the bundle was
+checked for the new viewer and for Home U5; standalone, the container answers like the previous image (500 from the
+website gate without the `api` service).
+
+Update: `cd /opt/runly-installer && ./update-local.sh`. Rollback (on the publishing machine), then the same update:
+
+```bash
+docker buildx imagetools create -t raulbellosom/runlyerp:web-latest raulbellosom/runlyerp@sha256:4a362aeca6ca1b8ed1655574cca86890c9627336f1e11ecdd52c9ee7f9313d3e
+```
