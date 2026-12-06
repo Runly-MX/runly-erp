@@ -117,6 +117,22 @@ test('renewal: device proof required, serial grows (old grants become rollbacks)
   assert.notEqual(x.device.grantSerial, y.device.grantSerial)
 })
 
+test('F02-E capability upgrade: never automatic, only by a device administrator, only capabilities the app declares', async () => {
+  const t = await tenant()
+  const s = svc()
+  const { key, body } = await provisionBody(s, t)
+  const p = await s.provision({ companyId: t.companyId, actorId: t.admin, body })
+  // A device provisioned before a capability existed keeps its older set.
+  await db.offlineDevice.update({ where: { id: p.device.id }, data: { capabilities: ['prototype.catalog.read'] } })
+  const plain = await s.renew({ companyId: t.companyId, actorId: t.admin, deviceId: p.device.id, body: await renewBody(s, p.device.id, key, 1) })
+  assert.deepEqual(plain.device.capabilities, ['prototype.catalog.read'], 'a renewal alone grants nothing new')
+  await assert.rejects(s.renew({ companyId: t.companyId, actorId: t.cashier, deviceId: p.device.id, body: { ...await renewBody(s, p.device.id, key, 2), capabilityUpgrade: ['prototype.note.create'] } }), (e) => e.code === 'PERMISSION_DENIED')
+  await assert.rejects(s.renew({ companyId: t.companyId, actorId: t.admin, deviceId: p.device.id, body: { ...await renewBody(s, p.device.id, key, 2), capabilityUpgrade: ['ledger.accounts.read'] } }), (e) => e.code === 'UNKNOWN_CAPABILITY')
+  const up = await s.renew({ companyId: t.companyId, actorId: t.admin, deviceId: p.device.id, body: { ...await renewBody(s, p.device.id, key, 2), capabilityUpgrade: ['prototype.note.create'] } })
+  assert.deepEqual([...up.device.capabilities].sort(), ['prototype.catalog.read', 'prototype.note.create'])
+  assert.equal((await verifyFor(up.grant, up.trust, p.device.id, key, 2)).ok, true)
+})
+
 test('16: revocation takes effect at the next renewal; 17: a rotated key is accepted through its endorsement', async () => {
   const t = await tenant()
   const s = svc()

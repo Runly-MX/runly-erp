@@ -205,7 +205,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     const cash = await tx.posPaymentMethod.findFirst({ where: { companyId, kind: 'CASH', enabled: true }, orderBy: { createdAt: 'asc' } });
     if (!cash) reconcile('NO_CASH_METHOD', 'La empresa no tiene un método de pago en efectivo activo.');
     const receipt = attachments.receipt, at = asDate(p.localAt), currency = receipt.currency ?? p.lines[0].snapshot.currency;
-    await commands.lock(tx, `pos-order-number:${companyId}`);
+    // Same lock key as online order creation (pos-recovery-orders.js): both take order numbers from one sequence.
+    await commands.lock(tx, `order-number:${companyId}`);
     const last = await tx.posOrder.findFirst({ where: { companyId }, orderBy: { orderNumber: 'desc' }, select: { orderNumber: true } });
     const discount = p.lines.reduce((t, l) => t.plus(l.discountAmount ?? '0'), decimal(0));
     const order = await tx.posOrder.create({ data: { id: p.saleId, companyId, outletId: p.outletId, sessionId: session.id, terminalId: device.terminalId, orderNumber: (last?.orderNumber ?? 0) + 1,

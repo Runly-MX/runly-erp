@@ -42,6 +42,7 @@ export function createPosV2Router({ prisma, requirePermission, requireAnyPermiss
     const code = err instanceof CommerceError ? err.code : known?(err.status===404?'NOT_FOUND':err.status===400?'VALIDATION_ERROR':'INVALID_TRANSITION'):'INTERNAL_ERROR';
     const status = known ? err.status : 500;
     const message = known ? err.message : 'No se pudo confirmar la operación. Reintenta con la misma clave.';
+    if (!known) console.error('[pos/v2]', err?.code ?? '', err?.message ?? err);
     return c.json(legacy ? { error: message, code } : { error: { code, message }, requestId: c.get('requestId') ?? `pos-${Date.now().toString(36)}` }, status);
   }
 

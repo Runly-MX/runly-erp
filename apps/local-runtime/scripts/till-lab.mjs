@@ -306,11 +306,13 @@ try {
   step('X2. after closing: a second close and any sale are refused; the closed session stays in the local history with its cut', !reclose.ok && !afterClose.ok && /NO_OPEN_SESSION/.test(why(afterClose)) && hist2.some((s) => s.state === 'CLOSED'), `${why(reclose)} | ${why(afterClose)}`)
   await page.evaluate(() => window.runlyPos.clear())
 
-  // ---- 14. Reconnect: commerce ops wait for F02-E, nothing reaches the server's sales tables ----
+  // ---- 14. Reconnect: since F02-E the till's commercial operations are delivered and consolidated (verified acks) ----
   B.faults.offline = false
   const sy = await sync(); const h3 = (await inv('local_history', { limit: 500 })).v.items.filter((h) => h.type.startsWith('commerce.'))
   const srvReceipts = await B.db.posReceipt.count({ where: { companyId: B.company.id } }), srvT1Sessions = await B.db.posSession.count({ where: { companyId: B.company.id, terminalId: T1 } })
-  step('Y1. reconnecting syncs the catalog but pushes NO commerce operation (all stay PENDING locally); the server has no receipt and no session for terminal 1', sy.ok && h3.length > 0 && h3.every((h) => h.state === 'PENDING') && srvReceipts === 0 && srvT1Sessions === 0, `${h3.length} commerce ops, receipts=${srvReceipts}, T1 sessions=${srvT1Sessions}`)
+  // F02-E changed this assertion (was: nothing pushed, all PENDING). Now every local sale has one central receipt and the closed till one session.
+  const localSales = await salesN(), stuck = h3.filter((h) => !['ACKNOWLEDGED', 'COMMITTED'].includes(h.state))
+  step('Y1. reconnecting consolidates the till (F02-E): every commerce op acknowledged; one central receipt per local sale and the closed session of terminal 1 on the server', sy.ok && h3.length > 0 && stuck.length === 0 && srvReceipts === localSales && srvT1Sessions === 1, `${h3.length} commerce ops, not acknowledged ${JSON.stringify(stuck.map((h) => h.state))}, receipts=${srvReceipts}/${localSales}, T1 sessions=${srvT1Sessions}`)
 
   // ---- 15. Expiry: closing what is open stays possible, selling does not ----
   const open2 = await T('open', { opId: randomUUID(), opening: '200.00' })
