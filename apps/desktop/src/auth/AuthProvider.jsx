@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { cancelTrackedMiraiTurns } from '../lib/miraiTurns.js'
 import { supabase } from '../lib/supabase'
 import { runly } from '../lib/runly'
+import { resetWorkSession, workSessionId } from '../lib/universal/workSession.js'
 import { requestOfflineWipe } from '@runly/offline'
 import { isSessionFresh } from './sessionFreshness.js'
 import { requestWithRetry } from '../lib/withTimeout.js'
@@ -263,7 +264,13 @@ export function AuthProvider({ children }) {
       profileCompanyId,
       refreshProfile,
       // Cancel the running MirAI turns first: after sign-out there is no token to do it with.
-      logout: async () => { await cancelTrackedMiraiTurns(); return supabase.auth.signOut() }
+      logout: async () => {
+        await cancelTrackedMiraiTurns();
+        // Discard every temporary recognition of this work session while the token still works, then retire the session id.
+        if (session?.access_token) await runly.home.tempDiscard(null, workSessionId(), session.access_token).catch(() => {});
+        resetWorkSession();
+        return supabase.auth.signOut();
+      }
     }}>
       {children}
     </AuthContext.Provider>

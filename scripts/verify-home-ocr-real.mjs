@@ -165,8 +165,12 @@ try {
   const denied1 = await call('owner', A, 'GET', `/content/temp/${k.json.data.id}`, { session: 'sess-owner-0004' })
   check('permission withdrawn: the very next read is refused (403), the server stays the authority', denied1.status === 403, String(denied1.status))
   await pool.query("INSERT INTO public.role_permission(id,role_id,permission_id) SELECT uuidv7(),$1,id FROM public.permission WHERE key='files.assets.read'", [A.roleId])
+  // what the browser does on logout: discard the whole work session while the token still works, then sign out
+  const logoutDiscard = await call('owner', A, 'DELETE', '/content/temp', { session: 'sess-owner-0004' })
   await sessions.owner.client.auth.signOut({ scope: 'global' })
   const afterLogout = await call('owner', A, 'GET', `/content/temp/${k.json.data.id}`, { session: 'sess-owner-0004' })
+  const afterDiscardRead = await call('owner', A, 'GET', `/content/temp/${k.json.data.id}`, { session: 'sess-owner-0004' })
+  check('logout: the work session was discarded first, so the previous token can no longer recover the job, its text or its original', logoutDiscard.status === 200 && afterDiscardRead.status === 404 && (await counts()).objects === 0, `discard ${logoutDiscard.status}, read ${afterDiscardRead.status}`)
   // Supabase access tokens are stateless JWTs: a global sign-out revokes the refresh token, the access token lives until it expires (documented limit)
   const refreshed = await sessions.owner.client.auth.refreshSession({ refresh_token: sessions.owner.refresh })
   check('logout: the session can no longer be renewed (refresh token revoked); the short-lived access token expires on its own', Boolean(refreshed.error), `old access token read: ${afterLogout.status}`)
