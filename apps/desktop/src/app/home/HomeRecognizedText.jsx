@@ -3,16 +3,15 @@
 // permissions, same company), and the Home only reads the published result. The
 // candidates are suggestions: the person picks or corrects the identifiers before
 // anything is searched, and nothing is created or changed.
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, ScanText } from "lucide-react";
-import { Button, TextareaField, cn } from "@runly/ui";
+import { Button } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useActiveCompany } from "../../company/ActiveCompanyProvider";
 import { runly } from "../../lib/runly";
-import { recognizedIdentifiers } from "../../lib/universal/query/attachments";
-import { HomeSerialCompare } from "./HomeSerialCompare";
+import { HomeRecognizedValues } from "./HomeRecognizedValues";
 
 const WAITING = ["pending", "processing", "unprocessed"];
 const MESSAGES = {
@@ -26,8 +25,6 @@ export function HomeRecognizedText({ fileId }) {
   const { session } = useAuth();
   const token = session?.access_token;
   const { activeCompanyId } = useActiveCompany();
-  const [text, setText] = useState("");
-  const [values, setValues] = useState(null);
   const [requesting, setRequesting] = useState(false);
   const { data, isError } = useQuery({
     queryKey: ["home-recognized", activeCompanyId, fileId],
@@ -38,18 +35,11 @@ export function HomeRecognizedText({ fileId }) {
     refetchInterval: (q) => (WAITING.includes(q.state.data?.data?.state) ? 4000 : false),
   });
   const result = data?.data;
-  const candidates = useMemo(() => recognizedIdentifiers(result?.pages), [result]);
-  const lines = text.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
 
   async function recognize() {
     setRequesting(true);
     try { await runly.contentIntelligence.process(fileId, {}, token); } catch (err) { toast.error(err?.message ?? "No se pudo solicitar el reconocimiento."); } finally { setRequesting(false); }
   }
-  const toggle = (value) => setText((t) => {
-    const list = t.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
-    return (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]).join("\n");
-  });
-
   const state = isError ? "failed" : result?.state;
   return (
     <div className="space-y-4">
@@ -65,24 +55,7 @@ export function HomeRecognizedText({ fileId }) {
         </div>
       ) : MESSAGES[state] ? (
         <p className="text-sm text-[hsl(var(--muted-foreground))]">{MESSAGES[state]}</p>
-      ) : candidates.length ? (
-        <div className="space-y-2">
-          <p className="text-sm">Posibles identificadores reconocidos. El reconocimiento puede equivocarse: elige o corrige los valores antes de buscar.</p>
-          <div className="flex flex-wrap gap-2">
-            {candidates.map((c) => (
-              <button key={c} type="button" aria-pressed={lines.includes(c)} onClick={() => toggle(c)}
-                className={cn("cursor-pointer rounded-full px-3 py-1 font-mono text-xs", lines.includes(c) ? "bg-(--brand-primary)/15 text-(--brand-primary)" : "fluid-glass")}>
-                {c}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-[hsl(var(--muted-foreground))]">No se reconoció ningún valor con forma de número de serie. Escríbelo para buscarlo.</p>
-      )}
-      <TextareaField label="Números de serie a buscar (uno por línea)" rows={3} value={text} onChange={(e) => { setText(e.target.value); setValues(null); }} />
-      <Button type="button" variant="outline" disabled={!lines.length} onClick={() => setValues(lines.slice(0, 500).map((value, i) => ({ row: i + 1, value })))}>Preparar búsqueda</Button>
-      {values && <HomeSerialCompare values={values} sourceLabel="los identificadores elegidos" rowLabel="N.º" />}
+      ) : <HomeRecognizedValues pages={result?.pages} />}
     </div>
   );
 }

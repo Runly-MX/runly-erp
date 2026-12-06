@@ -14,6 +14,17 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders }) {
       form.append('file', upload)
       return request('/home/attachments/inspect', { method: 'POST', headers: withAuthHeaders(token), body: form, onlineOnly: true, signal })
     },
+    // Temporary text recognition (Content Intelligence): a file read by the worker without being saved to Archivos. Every call
+    // carries the work session (one per browser tab); another session, person or company never sees the job.
+    recognizeTemp: (upload, session, token, signal) => {
+      const form = new FormData()
+      form.append('file', upload)
+      return request('/content/temp', { method: 'POST', headers: withAuthHeaders(token, { 'X-Work-Session': session }), body: form, onlineOnly: true, signal })
+    },
+    tempStatus: (id, session, token, signal) => request(`/content/temp/${id}`, { headers: withAuthHeaders(token, { 'X-Work-Session': session }), onlineOnly: true, signal }),
+    tempCancel: (id, session, token) => request(`/content/temp/${id}/cancel`, { method: 'POST', headers: withAuthHeaders(token, { 'X-Work-Session': session }), onlineOnly: true }),
+    // id omitted: everything of this work session (closing the Home work, logout)
+    tempDiscard: (id, session, token) => request(id ? `/content/temp/${id}` : '/content/temp', { method: 'DELETE', headers: withAuthHeaders(token, { 'X-Work-Session': session }), onlineOnly: true, keepalive: true }),
     // values: [{ row, value }] -> per-row results limited to what the caller can see
     compareSerials: (values, token, signal) => post('/home/inventory/serials/compare', { values }, token, signal),
     exportSerials: ({ values, format, only }, token, signal) => file('/home/inventory/serials/export', { values, format, only }, token, signal),

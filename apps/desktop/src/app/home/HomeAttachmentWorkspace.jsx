@@ -1,8 +1,9 @@
 // Home 2.1 Q3: files attached to the Home, worked on in place. Nothing is read
 // until the person presses «Procesar»; files go only to this instance's API
 // (deterministic readers, never an AI provider) and are never stored. Images
-// and scanned PDFs are not read here: saving them to Archivos (explicit) lets
-// Content Intelligence recognize their text. Loaded on demand.
+// and scanned PDFs are recognized by the instance's Content Intelligence as a
+// temporary job (HomeTempRecognition); saving to Archivos stays explicit.
+// Loaded on demand.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -15,11 +16,14 @@ import { ATTACH_LIMITS, columnStats, columnValues, detectSerialColumn, formatByt
 import { fadeRise } from "../../lib/motion";
 import { HomeSerialCompare } from "./HomeSerialCompare";
 import { HomeRecognizedText } from "./HomeRecognizedText";
+import { HomeDocumentText } from "./HomeDocumentText";
+import { HomeTempRecognition } from "./HomeTempRecognition";
 
 // Rows read per sheet by the server (ATTACHMENT_LIMITS.rows).
 const ATTACH_LIMITS_ROWS = 5000;
 const fmt = (v) => new Intl.NumberFormat("es-MX").format(v ?? 0);
 const ICONS = { sheet: FileSpreadsheet, document: FileText, image: ImageIcon };
+const DOC_KIND = { digital: "PDF con texto digital", scanned: "PDF escaneado", mixed: "PDF mixto (texto digital y escaneo)" };
 const STATUS = { pending: "Sin procesar", processing: "Procesando...", done: "Listo", error: "Error", cancelled: "Cancelado" };
 
 const NO_HEADER = "none";
@@ -98,11 +102,36 @@ function SheetDetail({ data }) {
   );
 }
 
-function DocumentDetail({ data }) {
+// Word, text and PDF: the text page by page (reading order for PDFs), what was and was not read said out loud, then the
+// identifiers found. Scanned or partly scanned PDFs offer recognition without saving the file.
+function DocumentDetail({ entry, data }) {
   const values = useMemo(() => data.identifiers.map((value, i) => ({ row: i + 1, value })), [data.identifiers]);
+  const pages = useMemo(() => (data.pages
+    ? data.pages.map((p) => ({ key: p.page, label: `Página ${p.page}`, text: p.text, source: "digital", note: p.status === "empty" ? "sin texto digital" : p.status === "low" ? "muy poco texto" : p.columns === 2 ? "dos columnas" : null }))
+    : [{ key: 1, label: entry.file.name, text: data.text, source: "digital" }]), [data, entry.file.name]);
+  const weak = (data.pages ?? []).filter((p) => p.status !== "ok").map((p) => p.page);
+  const tables = (data.pages ?? []).reduce((n, p) => n + (p.tables?.length ?? 0), 0);
+  const limited = data.pageCount && data.pagesRead < data.pageCount;
   return (
     <div className="space-y-4">
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-[hsl(var(--muted)/0.5)] p-3 text-xs leading-relaxed">{data.text.slice(0, 4000)}{data.text.length > 4000 || data.truncated ? "\n…" : ""}</pre>
+      {data.pageCount != null && (
+        <p className="text-sm text-[hsl(var(--muted-foreground))]">
+          {DOC_KIND[data.docKind] ?? "PDF"} · {fmt(data.pagesRead)} de {fmt(data.pageCount)} {data.pageCount === 1 ? "página leída" : "páginas leídas"}
+          {tables ? ` · ${fmt(tables)} ${tables === 1 ? "tabla reconstruida" : "tablas reconstruidas"} (aproximado, revisa las columnas)` : ""}
+        </p>
+      )}
+      {(limited || data.truncated) && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          {limited ? `Solo se leyeron las primeras ${fmt(data.pagesRead)} páginas de ${fmt(data.pageCount)}.` : "El texto es muy largo y se cortó."} Para el resto, guarda el archivo en Archivos y búscalo ahí.
+        </p>
+      )}
+      {weak.length > 0 && data.docKind === "mixed" && (
+        <div className="space-y-2">
+          <p className="text-sm">Las páginas {weak.slice(0, 12).join(", ")}{weak.length > 12 ? "…" : ""} no tienen texto digital. Puedes reconocerlas con OCR sin guardar el archivo.</p>
+          <HomeTempRecognition file={entry.file} label="Reconocer el documento completo" />
+        </div>
+      )}
+      {pages.some((p) => p.text.trim()) && <HomeDocumentText name={entry.file.name} pages={pages} />}
       {values.length ? (
         <>
           <p className="text-sm text-[hsl(var(--muted-foreground))]">{fmt(values.length)} posibles identificadores encontrados en el texto (por ejemplo {data.identifiers.slice(0, 3).join(", ")}).</p>
@@ -113,7 +142,8 @@ function DocumentDetail({ data }) {
   );
 }
 
-// Images and scanned PDFs: no OCR here. The only path is the explicit save to Archivos.
+// Images and scanned PDFs: the text is recognized by the instance's recognition service as a temporary job (nothing is saved);
+// saving to Archivos stays an explicit second choice that also keeps the file and makes it searchable.
 function NeedsRecognition({ entry, data, url }) {
   const navigate = useNavigate();
   const { session } = useAuth();
@@ -137,15 +167,14 @@ function NeedsRecognition({ entry, data, url }) {
     <div className="space-y-4">
       {url && <img src={url} alt={`Vista previa de ${entry.file.name}`} className="max-h-80 rounded-xl object-contain" />}
       {savedId ? <HomeRecognizedText fileId={savedId} /> : (<>
-      <p className="text-sm">
-        {data.scanned ? "Este PDF no tiene texto: parece un escaneo." : "Las imágenes no se leen automáticamente."}{" "}
-        {data.contentIntelligence
-          ? "Para reconocer su texto, guárdalo en Archivos; el reconocimiento de texto de Runly lo procesará ahí y podrás buscar en Inventario los números de serie reconocidos."
-          : "El reconocimiento de texto no está disponible en este momento; puedes guardarlo en Archivos para procesarlo después."}
-      </p>
-      <Button type="button" variant="outline" className="gap-2" disabled={saving} onClick={save}>
-        {saving ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Save size={15} aria-hidden />} Guardar en Archivos y reconocer
-      </Button>
+        <p className="text-sm">{data.scanned ? "Este PDF no tiene texto digital: parece un escaneo." : "Las imágenes no se leen automáticamente."} Puedes reconocer su texto sin guardarlo.</p>
+        <HomeTempRecognition file={entry.file} />
+        <div className="flex flex-wrap items-center gap-3 border-t border-[hsl(var(--border))] pt-3">
+          <Button type="button" variant="outline" size="sm" className="gap-2" disabled={saving} onClick={save}>
+            {saving ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />} Guardar en Archivos y reconocer
+          </Button>
+          <p className="max-w-md text-xs text-[hsl(var(--muted-foreground))]">Opcional: conserva el archivo y lo vuelve buscable desde Archivos.</p>
+        </div>
       </>)}
     </div>
   );
@@ -263,7 +292,7 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
         ) : st.data.kind === "image" || st.data.scanned ? (
           <NeedsRecognition key={current.id} entry={current} data={st.data} url={urls.get(current.id)} />
         ) : (
-          <DocumentDetail key={current.id} data={st.data} />
+          <DocumentDetail key={current.id} entry={current} data={st.data} />
         )}
       </div>
     </motion.section>
