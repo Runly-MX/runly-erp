@@ -1,5 +1,6 @@
 import { createCatalogCommerceStock } from '../catalog/catalog-commerce-stock.js';
 import { createPosReceiptDocuments } from './pos-receipt-documents.js';
+import { createPosFolioService } from './pos-folio-service.js';
 import { amount, commerceDto, decimal, fail, json, lineTotals, money, sum } from './pos-contracts.js';
 
 export function createPosRecoveryStore({ commands, prisma }) {
@@ -117,8 +118,11 @@ export function createPosRecoveryStore({ commands, prisma }) {
     // may hold this counter and then request an order or container lock.
     await commands.lock(tx, `receipt:${value.companyId}`);
     const last = await tx.posReceipt.findFirst({ where: { companyId: value.companyId }, orderBy: { receiptNumber: 'desc' } });
+    // F02-A: terminals with an ACTIVE server series also get a permanent per-terminal folio (legacy number stays).
+    const folio = await createPosFolioService({ prisma: tx }).allocateOnline(tx, { companyId: value.companyId, terminalId: value.terminalId });
     return tx.posReceipt.create({ data: { companyId: value.companyId, orderId: value.id,
       receiptNumber: (last?.receiptNumber ?? 0) + 1, kind, printedCount: 0,
+      ...(folio ? { seriesId: folio.seriesId, folioNumber: folio.number, folioText: folio.text } : {}),
       payload: await createPosReceiptDocuments().snapshot(tx,await dto(tx,value.companyId,value.id),kind,(last?.receiptNumber??0)+1,extra),
     } });
   }

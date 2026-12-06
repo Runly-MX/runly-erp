@@ -3436,6 +3436,7 @@ model PosTerminal {
   orders   PosOrder[]
 
   deviceLinks PosDeviceLink[]
+  receiptSeries PosReceiptSeries[]
   @@unique([companyId, code])
   @@index([companyId, outletId])
   @@map("pos_terminal")
@@ -3985,11 +3986,72 @@ model PosReceipt {
   payload       Json
   printedCount  Int      @default(0) @map("printed_count")
   createdAt     DateTime @default(now()) @map("created_at")
+  seriesId        String? @db.Uuid @map("series_id")
+  folioNumber     BigInt? @map("folio_number")
+  folioText       String? @map("folio_text")
+  sourceReceiptId String? @db.Uuid @map("source_receipt_id")
 
   order PosOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, receiptNumber])
   @@map("pos_receipt")
+}
+
+// F02-A (ADR-05). The partial unique index on (company_id, folio_text) and the lease exclusion constraint live in SQL.
+model PosReceiptSeries {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String    @db.Uuid @map("company_id")
+  outletId      String    @db.Uuid @map("outlet_id")
+  terminalId    String    @db.Uuid @map("terminal_id")
+  code          String
+  generation    Int       @default(1)
+  issuer        String    @default("SERVER")
+  status        String    @default("ACTIVE")
+  nextNumber    BigInt    @default(1) @map("next_number")
+  maxNumber     BigInt    @default(99999999) @map("max_number")
+  restoreEpoch  Int       @default(0) @map("restore_epoch")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  revokedAt     DateTime? @map("revoked_at")
+  leases        PosFolioLease[]
+
+  terminal PosTerminal @relation(fields: [terminalId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, code])
+  @@index([companyId, outletId])
+  @@map("pos_receipt_series")
+}
+
+model PosFolioLease {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId String    @db.Uuid @map("company_id")
+  seriesId  String    @db.Uuid @map("series_id")
+  deviceId  String?   @db.Uuid @map("device_id")
+  epoch     Int       @default(0)
+  rangeFrom BigInt    @map("range_from")
+  rangeTo   BigInt    @map("range_to")
+  status    String    @default("ACTIVE")
+  grantedAt DateTime  @default(now()) @map("granted_at")
+  revokedAt DateTime? @map("revoked_at")
+
+  series PosReceiptSeries @relation(fields: [seriesId], references: [id], onDelete: Restrict)
+
+  @@map("pos_folio_lease")
+}
+
+model PosCommercialIdentity {
+  companyId   String   @db.Uuid @map("company_id")
+  kind        String
+  id          String   @db.Uuid
+  opId        String   @db.Uuid @map("op_id")
+  deviceId    String?  @db.Uuid @map("device_id")
+  terminalId  String?  @db.Uuid @map("terminal_id")
+  payloadHash String   @map("payload_hash")
+  folioText   String?  @map("folio_text")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@id([companyId, kind, id])
+  @@unique([companyId, opId])
+  @@map("pos_commercial_identity")
 }
 
 model PosPrintJob {

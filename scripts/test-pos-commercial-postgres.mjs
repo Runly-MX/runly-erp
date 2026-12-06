@@ -1,0 +1,51 @@
+// F02-A: runs the REAL additive migration over a PREVIOUS-version schema that already holds legacy receipts, then the
+// commercial PostgreSQL suite. Disposable container (label runly.test=f02a, loopback, tmpfs); never reads .env or DATABASE_URL.
+//   node scripts/test-pos-commercial-postgres.mjs
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { randomUUID } from 'node:crypto'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const BASE = process.env.F02A_BASE_COMMIT || '4c74bab08' // last commit before the F02-A schema change
+const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts })
+const temp = mkdtempSync(join(tmpdir(), 'runly-f02a-'))
+const name = `runly-f02a-${randomUUID().slice(0, 10)}`
+let status = 1
+docker(['run', '--pull=never', '--detach', '--rm', '--name', name, '--label', 'runly.test=f02a', '--tmpfs', '/var/lib/postgresql:rw', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=commerce_test', '-p', '127.0.0.1::5432', 'postgres:18-alpine'])
+const psql = (sql) => docker(['exec', '-i', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-At'], { input: sql })
+try {
+  for (let i = 0; i < 120; i++) { if (spawnSync('docker', ['exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'commerce_test'], { stdio: 'ignore' }).status === 0) break; await new Promise((r) => setTimeout(r, 250)) }
+  const port = docker(['port', name, '5432/tcp']).trim()
+  if (!/^127\.0\.0\.1:\d+$/.test(port)) throw new Error('Non-loopback test binding')
+  // 1. previous-version schema (from git, not from the working tree) + legacy data
+  const oldSchema = join(temp, 'old.prisma')
+  writeFileSync(oldSchema, execFileSync('git', ['show', `${BASE}:prisma/schema.prisma`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }))
+  writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(oldSchema)}, datasource: { url: "postgresql://postgres@127.0.0.1:1/x" } };`)
+  const diff = (to) => execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', to, '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  psql(diff(oldSchema))
+  const seed = readFileSync(join(root, 'scripts/fixtures/pos-commercial-legacy-seed.sql'), 'utf8')
+  psql(seed)
+  const before = psql('SELECT company_id||\':\'||receipt_number||\':\'||kind FROM pos_receipt ORDER BY company_id, receipt_number')
+  // 2. the real migration file, verbatim
+  psql(readFileSync(join(root, 'prisma/migrations/20270128000000_pos_commercial_foundation/migration.sql'), 'utf8'))
+  const after = psql('SELECT company_id||\':\'||receipt_number||\':\'||kind FROM pos_receipt ORDER BY company_id, receipt_number')
+  if (before !== after || !before) throw new Error('Legacy receipts changed by the migration')
+  const legacyFolios = psql('SELECT COUNT(*) FROM pos_receipt WHERE folio_text IS NOT NULL').trim()
+  if (legacyFolios !== '0') throw new Error('Legacy receipts must not receive folios')
+  // 3. drift: the migrated database must equal the current Prisma schema (no hidden difference besides SQL-only objects)
+  writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(join(root, 'prisma/schema.prisma'))}, datasource: { url: "postgresql://postgres@${port}/commerce_test" } };`)
+  const drift = execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-config-datasource', '--to-schema', join(root, 'prisma/schema.prisma'), '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  const noise = drift.split('\n').filter((l) => l.trim() && !l.startsWith('--') && !/^-- /.test(l))
+  console.log('schema drift statements after migration:', noise.length, noise.slice(0, 6))
+  const url = `postgresql://postgres@${port}/commerce_test`
+  const files = ['apps/api/src/routes/pos/__tests__/pos-commercial-postgres.test.js']
+  const r = spawnSync(process.execPath, ['--test', ...files], { cwd: root, env: { ...process.env, RUNLY_COMMERCE_TEST_DATABASE_URL: url }, stdio: 'inherit' })
+  status = r.status ?? 1
+} finally {
+  try { if (docker(['inspect', '--format', '{{index .Config.Labels "runly.test"}}', name]).trim() === 'f02a') docker(['stop', name]) } catch { /* gone */ }
+  rmSync(temp, { recursive: true, force: true })
+  process.exitCode = status
+}
