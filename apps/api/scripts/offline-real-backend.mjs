@@ -14,6 +14,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { Hono } from 'hono'
 import { createOfflineDevicesRouter, createOfflineDeviceSyncRouter } from '../src/routes/offline-devices.js'
 import { createOfflineDeviceService } from '../src/services/offline-device-service.js'
+import { createPosCommercialRouter } from '../src/routes/pos/pos-commercial-routes.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts })
@@ -41,14 +42,15 @@ export async function startRealBackend({ products = 300, variableEvery = 10 } = 
 
     // Tenant: administrator (can provision/revoke), supervisor and cashier (terminal use), outlets, settings, catalog.
     const perm = {}
-    for (const key of ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use']) perm[key] = await db.permission.upsert({ where: { key }, update: {}, create: { key, name: key } })
+    for (const key of ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply']) perm[key] = await db.permission.upsert({ where: { key }, update: {}, create: { key, name: key } })
     const company = await db.company.create({ data: { id: await uuid(), name: 'Empresa de laboratorio', slug: `lab-${Date.now()}` } })
     const role = async (key, keys) => { const r = await db.role.create({ data: { id: await uuid(), companyId: company.id, key, name: key } }); for (const k of keys) await db.rolePermission.create({ data: { roleId: r.id, permissionId: perm[k].id } }); return r }
-    const adminRole = await role('lab-admin', ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use'])
-    const cashRole = await role('lab-cashier', ['pos.terminal.use'])
+    const adminRole = await role('lab-admin', ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply'])
+    const cashRole = await role('lab-cashier', ['pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply'])
+    const plainRole = await role('lab-cashier-plain', ['pos.terminal.use', 'pos.orders.create'])
     const noRole = await role('lab-none', [])
     const user = async (displayName, r) => { const p = await db.userProfile.create({ data: { id: await uuid(), authUserId: await uuid(), email: `${displayName}-${Date.now()}@example.test`, displayName } }); await db.membership.create({ data: { companyId: company.id, userId: p.id, roleId: r.id } }); return p.id }
-    const users = { admin: await user('Administrador', adminRole), supervisor: await user('Supervisor', adminRole), cashier: await user('Cajero', cashRole), nobody: await user('Sin permiso', noRole) }
+    const users = { admin: await user('Administrador', adminRole), supervisor: await user('Supervisor', adminRole), cashier: await user('Cajero', cashRole), plain: await user('Cajero sin descuentos', plainRole), nobody: await user('Sin permiso', noRole) }
     const outletA = await db.posOutlet.create({ data: { id: await uuid(), companyId: company.id, name: 'Sucursal Centro', mode: 'RETAIL' } })
     const outletB = await db.posOutlet.create({ data: { id: await uuid(), companyId: company.id, name: 'Sucursal Norte', mode: 'RETAIL' } })
     await db.posSettings.create({ data: { companyId: company.id, mode: 'RETAIL', currency: 'MXN', defaultTaxRate: 16, pricesIncludeTax: true } })
@@ -77,6 +79,11 @@ export async function startRealBackend({ products = 300, variableEvery = 10 } = 
     const guarded = new Hono()
     guarded.use('*', async (c, next) => (c.req.header('authorization') === 'Bearer lab-token' ? next() : c.json({ error: 'No autorizado.' }, 401)))
     guarded.route('/', api)
+    // F02-B admin surface (series, leases, quotas) as the administrator; the lab stubs only the session.
+    const posAdmin = new Hono()
+    posAdmin.use('*', async (c, next) => { c.set('companyId', company.id); c.set('userId', users.admin); c.set('userContext', { isAdmin: true, permissionSet: new Set() }); return next() })
+    posAdmin.route('/', createPosCommercialRouter({ prisma: db, requirePermission: () => async (c, next) => next() }))
+    guarded.route('/', posAdmin)
     app.post('/auth/login', async (c) => { const b = await c.req.json().catch(() => ({})); return b.identifier === 'admin@example.test' && b.password === 'lab-pass' ? c.json({ data: { access_token: 'lab-token' } }) : c.json({}, 401) })
     app.route('/', createOfflineDeviceSyncRouter({ prisma: db, service, now }))
     app.route('/', guarded)

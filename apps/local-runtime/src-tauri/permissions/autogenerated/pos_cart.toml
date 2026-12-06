@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pos-cart"
+description = "Enables the pos_cart command without any pre-configured scope."
+commands.allow = ["pos_cart"]
+
+[[permission]]
+identifier = "deny-pos-cart"
+description = "Denies the pos_cart command without any pre-configured scope."
+commands.deny = ["pos_cart"]

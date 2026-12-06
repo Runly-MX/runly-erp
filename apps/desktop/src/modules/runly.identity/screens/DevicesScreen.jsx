@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { runly } from "../../../lib/runly";
+import TerminalAuthorityPanel from "./TerminalAuthorityPanel.jsx";
 
 const APP_LABELS = { "runly.pos": "Punto de venta", "runly.inventory": "Inventarios", "runly.attendance": "Asistencia", "runly.ledger": "Contabilidad", "runly.prototype": "Prototipo" };
 const when = (v) => (v ? new Date(v).toLocaleString("es-MX") : "-");
@@ -49,6 +50,7 @@ export default function DevicesScreen() {
       <PageHeader title="Dispositivos offline" description="Equipos con autorizacion firmada para operar sin conexion. Revocar impide nuevas operaciones; el trabajo pendiente del equipo se conserva y se puede recuperar." />
       <DataTable columns={columns} data={query.data?.data ?? []} isLoading={query.isLoading} isError={query.isError} onRetry={query.refetch} emptyTitle="Sin dispositivos" emptyDescription="Los equipos se aprovisionan desde la propia aplicacion local con una cuenta administradora." getRowId={(d) => d.id} />
       <ConfirmDialog open={Boolean(target)} onOpenChange={(o) => !o && setTarget(null)} title="Revocar dispositivo" description={`El equipo "${target?.label ?? ""}" dejara de poder crear operaciones y de descargar datos. Lo que ya registro se conserva y debera conciliarse.`} confirmLabel="Revocar" loading={revoke.isPending} onConfirm={() => revoke.mutate(target)} />
+      <TerminalAuthorityPanel can={can} />
     </div>
   );
 }

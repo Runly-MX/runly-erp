@@ -285,7 +285,13 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
         let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, ts, path.as_bytes())?;
         let res = match http.get(&url).header("x-runly-device", &device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
             Ok(r) if r.status().is_success() => r,
-            Ok(r) => { summary["pull"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }); break; }
+            Ok(r) => {
+                summary["pull"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) });
+                // 410 on a device-authenticated request means the instance revoked this device: stop operating now,
+                // not at the next renewal. Pending work stays deliverable and recoverable.
+                if r.status().as_u16() == 410 { lock(&rt)?.apply_revocation(now())?; summary["revoked"] = json!(true); }
+                break;
+            }
             Err(_) => { summary["pull"] = json!({ "error": "UNREACHABLE" }); break; }
         };
         let page: Value = res.json().await.map_err(|_| "BAD_RESPONSE")?;

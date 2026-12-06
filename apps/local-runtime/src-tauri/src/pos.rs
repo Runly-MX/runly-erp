@@ -56,7 +56,11 @@ impl Runtime {
         let st = self.store_mut()?;
         let r = match action {
             "create" => { let cid = crate::runtime::uuid_v4()?; st.cart_create(&who, op(a)?, &cid, now) }
-            "add" => st.cart_add(&who, s(a, "cartId")?, op(a)?, a["code"].as_str(), a["itemId"].as_str(), a["qty"].as_i64().unwrap_or(1), now),
+            "add" => {
+                // Pieces only: a fractional or non-numeric quantity is an error, never silently rounded to 1.
+                let qty = if a["qty"].is_null() { 1 } else { a["qty"].as_i64().ok_or("INVALID_QTY")? };
+                st.cart_add(&who, s(a, "cartId")?, op(a)?, a["code"].as_str(), a["itemId"].as_str(), qty, now)
+            }
             "setQty" => st.cart_set_qty(&who, s(a, "cartId")?, op(a)?, s(a, "lineId")?, int(a, "qty")?, now),
             "discount" => st.cart_discount(&who, s(a, "cartId")?, op(a)?, s(a, "lineId")?, s(a, "kind")?, a["value"].as_str().unwrap_or(""), approver.as_deref(), now),
             "suspend" => st.cart_suspend(&who, s(a, "cartId")?, op(a)?, now),

@@ -10,6 +10,7 @@ fn main() {
         "local_catalog_search",
         "local_sim_create",
         "local_history",
+        "pos_cart",
         "local_pending",
         "sync_run",
         "sync_status",

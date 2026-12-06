@@ -298,7 +298,7 @@ impl Runtime {
         self.save_identity(&id)?;
         // Downloaded data is rebuildable and goes; the journal, outbox and receipts are never touched.
         if let Some(st) = self.store.as_ref() {
-            st.conn.execute_batch("DELETE FROM catalog_item; DELETE FROM sync_cursor;").map_err(crate::store::db_err)?;
+            st.conn.execute_batch("DELETE FROM catalog_item; DELETE FROM sync_cursor; DELETE FROM stock_quota;").map_err(crate::store::db_err)?;
         }
         self.session = None;
         self.audit(now, "revoked", None)
