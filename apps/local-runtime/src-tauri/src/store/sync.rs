@@ -93,7 +93,7 @@ impl Store {
     pub fn sync_status(&self, company: &str, now: i64) -> Result<Value, String> {
         let next: Option<i64> = self.conn.query_row("SELECT MIN(next_attempt_at) FROM outbox WHERE state IN ('PENDING','RETRYABLE')", [], |r| r.get(0)).map_err(db_err)?;
         Ok(json!({
-            "counts": self.outbox_counts()?, "catalogCursor": self.cursor(company, "catalog")?, "catalogItems": self.catalog_count(company)?,
+            "counts": self.outbox_counts()?, "catalogCursor": self.cursor(company, "catalog")?, "catalogItems": self.catalog_count(company)?, "projection": self.projection_status(company)?,
             "lastAckAt": self.conn.query_row("SELECT MAX(acked_at) FROM outbox", [], |r| r.get::<_, Option<i64>>(0)).map_err(db_err)?,
             "nextAttemptAt": next, "reconcile": self.meta("reconcile")?, "now": now,
         }))

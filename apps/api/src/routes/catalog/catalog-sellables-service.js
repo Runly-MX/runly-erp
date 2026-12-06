@@ -119,5 +119,17 @@ export function createCatalogSellablesService({ prisma, supabaseAdmin }) {
     return result;
   }
 
-  return {list,variants,categories,scan,snapshot};
+  // F01-E offline projection: the same DTO the till uses online, flattened to sellable units (variants of a
+  // VARIABLE product, or the product itself). Stock is deliberately not part of it (central authority).
+  async function project(companyId, outletId, productIds) {
+    return prisma.$transaction(async (tx) => {
+      const current = await scope(tx, companyId, outletId);
+      const products = await tx.catalogProduct.findMany({ where: { companyId, id: { in: productIds } }, include: { variants: { where: { companyId } }, category: true }, orderBy: { id: 'asc' } });
+      const support = await context(tx, products, current);
+      return { currency: current.settings.currency, products: products.map((p) => ({ productId: p.id,
+        rows: p.productType === 'VARIABLE' ? p.variants.map((v) => dto(p, v, support)) : [dto(p, null, support)] })) };
+    }, { isolationLevel: 'RepeatableRead', timeout: 20000 });
+  }
+
+  return {list,variants,categories,scan,snapshot,project};
 }

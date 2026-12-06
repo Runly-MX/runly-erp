@@ -89,6 +89,10 @@ pub struct ProvisionInput {
     company_id: String,
     label: Option<String>,
     validity: Option<String>,
+    #[serde(rename = "branchId")]
+    branch_id: Option<String>,
+    #[serde(rename = "terminalId")]
+    terminal_id: Option<String>,
     operators: Vec<Operator>,
 }
 
@@ -124,7 +128,7 @@ pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: Provis
     let (status, body) = api
         .call(reqwest::Method::POST, "/offline-devices/provision", Some(json!({
             "provisionRequestId": request_id, "appId": APP_ID, "label": input.label.unwrap_or_else(|| "Prototipo local".into()),
-            "devicePublicKey": public_key, "proof": proof, "users": users, "validity": input.validity.unwrap_or_else(|| "7d".into()),
+            "devicePublicKey": public_key, "proof": proof, "users": users, "validity": input.validity.unwrap_or_else(|| "7d".into()), "branchId": input.branch_id, "terminalId": input.terminal_id,
         })))
         .await?;
     if status != 201 {
@@ -230,7 +234,7 @@ fn https_or_debug(base: &str) -> Result<String, String> {
 /// One sync round: send due operations (same op ids on every retry), then download catalog changes by cursor.
 /// The runtime lock is never held across a network call.
 #[tauri::command]
-pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String) -> Result<Value, String> {
+pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real: Option<bool>) -> Result<Value, String> {
     guard(&window)?;
     let base = https_or_debug(&base_url)?;
     let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
@@ -258,11 +262,17 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String) -> Re
         }
     }
     // Pull: pages until the server says it is done; each page commits data and cursor together.
+    // `real` reads the instance's cashier projection (verified against its manifest); otherwise the lab reference feed.
+    let real = real.unwrap_or(false);
+    let (gen, full) = if real { lock(&rt)?.store_mut()?.projection_begin(&company_id, now())? } else { (0, false) };
     let mut pages = 0;
     let mut applied = json!({ "upserts": 0, "deleted": 0 });
+    let mut verdict = Value::Null;
     loop {
         let cursor = lock(&rt)?.store_mut()?.cursor(&company_id, "catalog")?;
-        let path = format!("/ref-sync/catalog?limit=2000{}", cursor.as_ref().map(|c| format!("&cursor={c}")).unwrap_or_default());
+        let enc = |c: &String| c.replace('|', "%7C").replace(':', "%3A");
+        let path = if real { format!("/offline-devices/sync/catalog?limit=500{}", cursor.as_ref().map(|c| format!("&cursor={}", enc(c))).unwrap_or_default()) }
+            else { format!("/ref-sync/catalog?limit=2000{}", cursor.as_ref().map(|c| format!("&cursor={c}")).unwrap_or_default()) };
         let url = format!("{base}{path}");
         let ts = now();
         let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, ts, path.as_bytes())?;
@@ -272,16 +282,27 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String) -> Re
             Err(_) => { summary["pull"] = json!({ "error": "UNREACHABLE" }); break; }
         };
         let page: Value = res.json().await.map_err(|_| "BAD_RESPONSE")?;
-        let items = page["items"].as_array().cloned().unwrap_or_default();
-        let tombs: Vec<String> = page["tombstones"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
         let next = page["nextCursor"].as_str().ok_or("BAD_RESPONSE")?.to_string();
-        let r = lock(&rt)?.store_mut()?.apply_catalog_page(&company_id, &items, &tombs, &next, now())?;
-        applied["upserts"] = json!(applied["upserts"].as_i64().unwrap_or(0) + r["upserts"].as_i64().unwrap_or(0));
-        applied["deleted"] = json!(applied["deleted"].as_i64().unwrap_or(0) + r["deleted"].as_i64().unwrap_or(0));
+        let more = page["hasMore"].as_bool().unwrap_or(false);
+        if real {
+            let items = page["items"].as_array().cloned().unwrap_or_default();
+            let r = lock(&rt)?.store_mut()?.apply_projection_page(&company_id, &items, &next, gen, now())?;
+            applied["upserts"] = json!(applied["upserts"].as_i64().unwrap_or(0) + r["rows"].as_i64().unwrap_or(0));
+            if !more {
+                if page["manifest"].is_null() { summary["pull"] = json!({ "error": "NO_MANIFEST" }); break; }
+                verdict = lock(&rt)?.store_mut()?.projection_finish(&company_id, &page["manifest"], full, gen, &page, now())?;
+            }
+        } else {
+            let items = page["items"].as_array().cloned().unwrap_or_default();
+            let tombs: Vec<String> = page["tombstones"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+            let r = lock(&rt)?.store_mut()?.apply_catalog_page(&company_id, &items, &tombs, &next, now())?;
+            applied["upserts"] = json!(applied["upserts"].as_i64().unwrap_or(0) + r["upserts"].as_i64().unwrap_or(0));
+            applied["deleted"] = json!(applied["deleted"].as_i64().unwrap_or(0) + r["deleted"].as_i64().unwrap_or(0));
+        }
         pages += 1;
-        if !page["hasMore"].as_bool().unwrap_or(false) || pages >= 500 { break; }
+        if !more || pages >= 500 { break; }
     }
-    if summary.get("pull").is_none() { summary["pull"] = json!({ "pages": pages, "applied": applied }); }
+    if summary.get("pull").is_none() { summary["pull"] = json!({ "pages": pages, "applied": applied, "verdict": verdict }); }
     let r = lock(&rt)?;
     let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;
     Ok(json!({ "ok": true, "summary": summary, "status": status }))

@@ -25,30 +25,97 @@ fn row_count(s: &Store, t: &str) -> i64 { s.conn.query_row(&format!("SELECT COUN
 #[test]
 fn migrations_are_versioned_immutable_and_never_rebuild() {
     let d = dir("mig");
-    let mut s = seeded(&d, 3);
-    s.sim_receipt_create(&actor("co"), &uuid(1), "SKU-000001", 2, 10).unwrap();
+    // A database created by the F01-D binary (schema v1) with a committed local operation.
+    let v1 = || Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..1]);
+    let mut s = v1().unwrap();
+    for i in 0..3 { s.conn.execute("INSERT INTO catalog_item(company_id,id,sku,name,name_norm,price_minor,active,rev) VALUES('co',?1,?2,'N','n',100,1,1)", [format!("it-{i}"), format!("SKU-{i:06}")]).unwrap(); }
+    let op = Op { op_id: &uuid(1), op_type: "sim.receipt.create", contract_version: 1, payload: json!({}) };
+    s.commit(&actor("co"), &op, 10, |_| Ok(json!({}))).unwrap();
     assert_eq!(s.schema_version().unwrap(), 1);
     drop(s);
-    assert_eq!(open(&d).schema_version().unwrap(), 1, "reopen is a no-op");
-    // A failing v2 rolls back as a unit, keeps v1 data, and leaves a pre-upgrade snapshot.
-    const BAD: &[Migration] = &[MIGRATIONS[0], Migration { version: 2, name: "bad", sql: "ALTER TABLE catalog_item ADD COLUMN x TEXT; THIS IS NOT SQL;" }];
+    // Upgrading keeps the data, adds the projection columns and leaves a pre-upgrade snapshot.
+    let mut s = open(&d);
+    assert_eq!(s.schema_version().unwrap(), 2);
+    assert_eq!(row_count(&s, "journal"), 1);
+    assert_eq!(row_count(&s, "catalog_item"), 3);
+    assert!(d.join("store.pre-v1").exists());
+    assert!(s.catalog_by_code("co", "SKU-000001").unwrap().is_some(), "legacy rows stay readable (no projection state)");
+    drop(s);
+    assert_eq!(open(&d).schema_version().unwrap(), 2, "reopen is a no-op");
+    // A failing v3 rolls back as a unit, keeps the data, and leaves a pre-upgrade snapshot.
+    const BAD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], Migration { version: 3, name: "bad", sql: "ALTER TABLE catalog_item ADD COLUMN x TEXT; THIS IS NOT SQL;" }];
     let err = Store::open_with(&d.join("store.db"), &MASTER, BAD).err().unwrap();
-    assert!(err.starts_with("MIGRATION_FAILED:2"), "{err}");
+    assert!(err.starts_with("MIGRATION_FAILED:3"), "{err}");
     let s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 1);
+    assert_eq!(s.schema_version().unwrap(), 2);
     assert_eq!(row_count(&s, "journal"), 1);
     assert!(s.conn.prepare("SELECT x FROM catalog_item").is_err(), "partial DDL was rolled back");
-    assert!(d.join("store.pre-v1").exists());
+    assert!(d.join("store.pre-v2").exists());
     drop(s);
-    // A good v2 applies, and an edited applied migration is refused.
-    const GOOD: &[Migration] = &[MIGRATIONS[0], Migration { version: 2, name: "good", sql: "CREATE TABLE extra(a INTEGER);" }];
+    // A good v3 applies, and an edited applied migration is refused.
+    const GOOD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], Migration { version: 3, name: "good", sql: "CREATE TABLE extra(a INTEGER);" }];
     let s = Store::open_with(&d.join("store.db"), &MASTER, GOOD).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 2);
+    assert_eq!(s.schema_version().unwrap(), 3);
     drop(s);
-    const EDITED: &[Migration] = &[MIGRATIONS[0], Migration { version: 2, name: "good", sql: "CREATE TABLE extra(a INTEGER, b INTEGER);" }];
+    const EDITED: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], Migration { version: 3, name: "good", sql: "CREATE TABLE extra(a INTEGER, b INTEGER);" }];
     assert_eq!(Store::open_with(&d.join("store.db"), &MASTER, EDITED).err().unwrap(), "MIGRATION_TAMPERED");
     // A database newer than this binary is refused, not rebuilt.
     assert_eq!(Store::open(&d.join("store.db"), &MASTER).err().unwrap(), "SCHEMA_TOO_NEW");
+}
+
+fn rows_for(pid: &str, n: usize, price: i64) -> Value {
+    json!({ "productId": pid, "ver": "v", "rows": (0..n).map(|i| json!({ "id": format!("{pid}-{i}"), "productId": pid, "variantId": if n > 1 { json!(format!("v{i}")) } else { Value::Null }, "sku": format!("{pid}-S{i}"), "barcode": format!("{pid}-B{i}"),
+        "name": format!("Prod {pid}"), "variantLabel": if n > 1 { json!(format!("T{i}")) } else { Value::Null }, "priceMinor": price, "price": "10.0000", "currency": "MXN", "tax": { "rate": "0.1600", "included": true }, "priceVersion": 3, "active": true })).collect::<Vec<_>>() })
+}
+fn manifest(ids: &[&str]) -> Value {
+    let mut v: Vec<&str> = ids.to_vec();
+    v.sort();
+    let d = ring::digest::digest(&ring::digest::SHA256, v.join(",").as_bytes());
+    json!({ "count": v.len(), "digest": d.as_ref().iter().map(|b| format!("{b:02x}")).collect::<String>() })
+}
+
+#[test]
+fn projection_is_unusable_until_the_manifest_matches_and_hard_deletes_are_dropped() {
+    let d = dir("proj");
+    let mut s = open(&d);
+    let (gen, full) = s.projection_begin("co", 1).unwrap();
+    assert!(full);
+    s.apply_projection_page("co", &[rows_for("p1", 1, 1000), rows_for("p2", 3, 2000)], "c1", gen, 2).unwrap();
+    assert_eq!(s.catalog_by_code("co", "p1-S0").unwrap_err(), "PROJECTION_INCOMPLETE", "a partial download is not usable");
+    assert_eq!(s.catalog_search("co", "prod", 10, None).unwrap_err(), "PROJECTION_INCOMPLETE");
+    // A manifest that does not match (server lists a product we never received) keeps it blocked and restarts.
+    let v = s.projection_finish("co", &manifest(&["p1", "p2", "p3"]), full, gen, &json!({}), 3).unwrap();
+    assert_eq!(v["state"], "INCOMPLETE");
+    assert_eq!(s.cursor("co", "catalog").unwrap(), None);
+    // The restarted pass receives everything and verifies.
+    let (gen, full) = s.projection_begin("co", 4).unwrap();
+    assert!(full && gen == 2);
+    s.apply_projection_page("co", &[rows_for("p1", 1, 1000), rows_for("p2", 3, 2000), rows_for("p3", 1, 300)], "c2", gen, 5).unwrap();
+    let v = s.projection_finish("co", &manifest(&["p1", "p2", "p3"]), full, gen, &json!({ "projectionVersion": 1, "outletId": "o1", "currency": "MXN" }), 6).unwrap();
+    assert_eq!(v["state"], "COMPLETE");
+    let hit = s.catalog_by_code("co", "p2-S1").unwrap().unwrap();
+    assert_eq!((hit["variantLabel"].as_str(), hit["taxRate"].as_str(), hit["price"].as_str(), hit["priceVersion"].as_i64()), (Some("T1"), Some("0.1600"), Some("10.0000"), Some(3)));
+    // Incremental: a price change and a variant removed from p2 replace that product's rows together.
+    let (gen, full) = s.projection_begin("co", 7).unwrap();
+    assert!(!full);
+    s.apply_projection_page("co", &[rows_for("p2", 2, 2500)], "c3", gen, 8).unwrap();
+    assert!(s.catalog_by_code("co", "p2-S2").unwrap().is_none(), "removed variant is gone");
+    assert_eq!(s.catalog_by_code("co", "p2-S1").unwrap().unwrap()["priceMinor"], 2500);
+    assert_eq!(s.projection_finish("co", &manifest(&["p1", "p2", "p3"]), full, gen, &json!({}), 9).unwrap()["state"], "COMPLETE");
+    // The server hard-deleted p3: no cursor shows it, the manifest does. Reads block, then a full pass drops it.
+    let (gen, full) = s.projection_begin("co", 10).unwrap();
+    let v = s.projection_finish("co", &manifest(&["p1", "p2"]), full, gen, &json!({}), 11).unwrap();
+    assert_eq!(v["state"], "INCOMPLETE");
+    assert_eq!(s.catalog_by_code("co", "p1-S0").unwrap_err(), "PROJECTION_INCOMPLETE");
+    let (gen, full) = s.projection_begin("co", 12).unwrap();
+    assert!(full);
+    s.apply_projection_page("co", &[rows_for("p1", 1, 1000), rows_for("p2", 2, 2500)], "c4", gen, 13).unwrap();
+    assert_eq!(s.projection_finish("co", &manifest(&["p1", "p2"]), full, gen, &json!({}), 14).unwrap()["state"], "COMPLETE");
+    assert!(s.catalog_by_code("co", "p3-S0").unwrap().is_none(), "the deleted product no longer sells");
+    // A cut pass resumes as a full pass (it must still drop what the server no longer lists).
+    drop(s);
+    let mut s = open(&d);
+    assert_eq!(s.projection_status("co").unwrap()["state"], "COMPLETE");
 }
 
 #[test]

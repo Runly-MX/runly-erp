@@ -142,7 +142,7 @@ import { createGrowthPublicRouter, createGrowthRouter } from "./routes/growth/gr
 import { createDocumentsRouter } from "./routes/documents/documents-router.js";
 import { createDocumentsHub } from "./routes/documents/documents-hub.js";
 import { createSyncRouter } from "./routes/sync.js";
-import { createOfflineDevicesRouter } from "./routes/offline-devices.js";
+import { createOfflineDevicesRouter, createOfflineDeviceSyncRouter } from "./routes/offline-devices.js";
 import { createPwaRouter } from "./routes/pwa.js";
 import { createChatRouter } from "./routes/chat/index.js";
 import { createCallsRouter } from "./routes/calls/index.js";
@@ -2719,6 +2719,7 @@ mountWithAuth(
   createDocumentsRouter({ prisma, supabaseAdmin, requirePermission, requireActiveCompany, hub: documentsHub }),
 );
 mountWithAuth(app, createSyncRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
+app.route("/", createOfflineDeviceSyncRouter({ prisma, supabaseAdmin })); // device-proof auth, no user session
 mountWithAuth(app, createOfflineDevicesRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
 mountWithAuth(
   app,

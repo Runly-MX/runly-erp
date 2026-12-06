@@ -14,7 +14,12 @@ use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 
-pub const APP_ID: &str = "runly.prototype";
+/// One binary per app (each app has its own vault and data directory): `RUNLY_LR_APP_ID=runly.pos cargo build`
+/// makes the POS preparation shell. Anything else is the diagnostic prototype.
+pub const APP_ID: &str = match option_env!("RUNLY_LR_APP_ID") { Some(v) => v, None => "runly.prototype" };
+/// Capability of this app for `name` ("catalog.read" -> "pos.catalog.read" or "prototype.catalog.read").
+pub fn cap(name: &str) -> String { format!("{}.{name}", APP_ID.trim_start_matches("runly.")) }
+pub const PREPARATION_ONLY: bool = !matches!(option_env!("RUNLY_LR_APP_ID"), None);
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Credential {
@@ -369,7 +374,7 @@ impl Runtime {
     }
 
     pub fn catalog_search(&mut self, query: &str, limit: i64, after: Option<String>, now: i64) -> Result<Value, String> {
-        let (id, _) = match self.gate("prototype.catalog.read", "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
+        let (id, _) = match self.gate(&cap("catalog.read"), "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
         let company = id.company_id.ok_or("NOT_PROVISIONED")?;
         let mut page = self.store_mut()?.catalog_search(&company, query, limit, after.as_deref())?;
         page["ok"] = json!(true);
@@ -377,6 +382,7 @@ impl Runtime {
     }
 
     pub fn sim_create(&mut self, op_id: &str, code: &str, qty: i64, now: i64) -> Result<Value, String> {
+        if PREPARATION_ONLY { return Err("PREPARATION_ONLY".into()); }
         let (id, user) = match self.gate("prototype.sim.create", "create", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
         if !is_uuid(op_id) {
             return Err("INVALID_OP_ID".into());
@@ -388,7 +394,7 @@ impl Runtime {
     }
 
     pub fn history(&mut self, limit: i64, now: i64) -> Result<Value, String> {
-        let (id, _) = match self.gate("prototype.catalog.read", "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
+        let (id, _) = match self.gate(&cap("catalog.read"), "read", now)? { Ok(v) => v, Err(denied) => return Ok(denied) };
         let company = id.company_id.ok_or("NOT_PROVISIONED")?;
         Ok(json!({ "ok": true, "items": self.store_mut()?.history(&company, limit)? }))
     }

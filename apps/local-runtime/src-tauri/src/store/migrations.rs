@@ -12,7 +12,9 @@ pub struct Migration {
     pub sql: &'static str,
 }
 
-pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, name: "foundation", sql: include_str!("sql/001_foundation.sql") }];
+pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, name: "foundation", sql: include_str!("sql/001_foundation.sql") },
+    Migration { version: 2, name: "projection", sql: include_str!("sql/002_projection.sql") },
+];
 
 fn checksum(sql: &str) -> String {
     crate::identity::b64e(digest::digest(&digest::SHA256, sql.as_bytes()).as_ref())

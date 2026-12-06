@@ -6,6 +6,7 @@ pub mod catalog;
 pub mod crypto;
 pub mod journal;
 pub mod migrations;
+pub mod projection;
 pub mod sim;
 pub mod sync;
 
