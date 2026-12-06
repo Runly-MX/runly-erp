@@ -1,0 +1,102 @@
+{
+  "viewBox": [
+    120,
+    120
+  ],
+  "orb": {
+    "cx": 60,
+    "cy": 60,
+    "r": 44
+  },
+  "visor": {
+    "x": 30,
+    "y": 47,
+    "w": 60,
+    "h": 32,
+    "rx": 16
+  },
+  "eyes": [
+    {
+      "x": 45,
+      "y": 56,
+      "w": 7,
+      "h": 12,
+      "rx": 3.5
+    },
+    {
+      "x": 68,
+      "y": 56,
+      "w": 7,
+      "h": 12,
+      "rx": 3.5
+    }
+  ],
+  "mouth": "M54 72 Q60 76.5 66 72",
+  "anchors": {
+    "hat-base": [
+      60,
+      20
+    ],
+    "hat-zone": {
+      "x": [
+        20,
+        100
+      ],
+      "y": [
+        0,
+        20
+      ]
+    },
+    "eye-line": {
+      "y": 62,
+      "x": [
+        48.5,
+        71.5
+      ]
+    },
+    "mouth-top": [
+      60,
+      70
+    ],
+    "neck": [
+      60,
+      100
+    ],
+    "ear-pair": [
+      [
+        16,
+        60
+      ],
+      [
+        104,
+        60
+      ]
+    ],
+    "back-pair": [
+      [
+        20,
+        58
+      ],
+      [
+        100,
+        58
+      ]
+    ]
+  },
+  "layerOrder": [
+    "wings",
+    "orbit-back",
+    "orb",
+    "shine",
+    "orbit-front",
+    "visor",
+    "eyes+mouth",
+    "blush",
+    "spark",
+    "hat (santa last)",
+    "glasses",
+    "mustache",
+    "bowtie",
+    "headphones"
+  ]
+}

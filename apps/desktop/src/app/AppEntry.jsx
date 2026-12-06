@@ -32,6 +32,7 @@ const WorkScreen = lazy(() => import("./WorkScreen"));
 const PublicNoteScreen = lazy(() => import("../modules/runly.notes/PublicNoteScreen.jsx"));
 const AuthenticatedShell = lazy(() => import("./AuthenticatedShell.jsx"));
 const CompanyScope = lazy(() => import("./AuthenticatedShell.jsx").then((m) => ({ default: m.CompanyScope })));
+const MiraiLab = import.meta.env.DEV ? lazy(() => import("./mirai-lab/MiraiLab.jsx")) : null;
 const MarketplaceScreen = lazy(() => import('./MarketplaceScreen.jsx'));
 import { LegacyPublicRedirect } from "./LegacyPublicRedirect.jsx";
 import { runly } from "../lib/runly";
@@ -178,6 +179,7 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
                 <ErrorBoundary>
                 <Routes>
                   <Route path="/" element={<Suspense fallback={null}><PublicWebsiteEntry /></Suspense>} />
+                  {MiraiLab && <Route path="/app/mirai-lab" element={<Suspense fallback={null}><MiraiLab /></Suspense>} />}
                   <Route path="/app/setup" element={<AppRouteGuard mode="setup" />} />
                   <Route path="/app/login" element={<AppRouteGuard mode="login" />} />
                   <Route path="/app/reset-password" element={<Suspense fallback={null}><ResetPasswordScreen /></Suspense>} />

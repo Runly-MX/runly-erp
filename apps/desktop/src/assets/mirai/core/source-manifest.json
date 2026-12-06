@@ -1,0 +1,118 @@
+{
+  "schema": "mirai-production-draft/1",
+  "status": "partial-core-not-integrated",
+  "viewBox": "0 0 120 120",
+  "palette": [
+    {
+      "id": "violet",
+      "hex": "#7c3aed",
+      "rendered": "character/rendered/mirai-violet-512.webp"
+    },
+    {
+      "id": "blue",
+      "hex": "#2563eb",
+      "rendered": "character/rendered/mirai-blue-512.webp"
+    },
+    {
+      "id": "cyan",
+      "hex": "#0891b2",
+      "rendered": "character/rendered/mirai-cyan-512.webp"
+    },
+    {
+      "id": "green",
+      "hex": "#059669",
+      "rendered": "character/rendered/mirai-green-512.webp"
+    },
+    {
+      "id": "amber",
+      "hex": "#d97706",
+      "rendered": "character/rendered/mirai-amber-512.webp"
+    },
+    {
+      "id": "rose",
+      "hex": "#e11d48",
+      "rendered": "character/rendered/mirai-rose-512.webp"
+    },
+    {
+      "id": "pink",
+      "hex": "#db2777",
+      "rendered": "character/rendered/mirai-pink-512.webp"
+    },
+    {
+      "id": "slate",
+      "hex": "#475569",
+      "rendered": "character/rendered/mirai-slate-512.webp"
+    }
+  ],
+  "vectorLayers": [
+    "orbit-back",
+    "orb",
+    "shine",
+    "orbit-front",
+    "visor",
+    "spark"
+  ],
+  "expressions": [
+    "defeated",
+    "dizzy",
+    "happy",
+    "idle",
+    "love",
+    "sad",
+    "sleepy",
+    "wow"
+  ],
+  "audio": [
+    {
+      "id": "greeting",
+      "file": "audio/greeting.wav"
+    },
+    {
+      "id": "tap",
+      "file": "audio/tap.wav"
+    },
+    {
+      "id": "success",
+      "file": "audio/success.wav"
+    },
+    {
+      "id": "celebration",
+      "file": "audio/celebration.wav"
+    },
+    {
+      "id": "jump",
+      "file": "audio/jump.wav"
+    },
+    {
+      "id": "land",
+      "file": "audio/land.wav"
+    },
+    {
+      "id": "combo",
+      "file": "audio/combo.wav"
+    },
+    {
+      "id": "defeat",
+      "file": "audio/defeat.wav"
+    },
+    {
+      "id": "record",
+      "file": "audio/record.wav"
+    },
+    {
+      "id": "error",
+      "file": "audio/error.wav"
+    }
+  ],
+  "audioDefaults": {
+    "enabled": false,
+    "volume": 0.35
+  },
+  "anchors": "anchors.json",
+  "limitations": [
+    "Rendered mascot is a complete illustration, not a modular layer; different geometry from the current avatar.",
+    "Vector draft follows the existing anchors but is not an exact reproduction of the rendered concept.",
+    "Wardrobe, seasonal art and game sprites are not included.",
+    "No Runly integration or browser/device test."
+  ]
+}
