@@ -81,6 +81,9 @@ const SCREEN_MAP = {
   "runly.identity:/identity/users/:id/edit": lazy(
     () => import("../modules/runly.identity/screens/UserEditScreen.jsx"),
   ),
+  "runly.identity:/identity/devices": lazy(
+    () => import("../modules/runly.identity/screens/DevicesScreen.jsx"),
+  ),
   "runly.identity:/identity/roles": lazy(
     () => import("../modules/runly.identity/screens/RolesScreen.jsx"),
   ),
