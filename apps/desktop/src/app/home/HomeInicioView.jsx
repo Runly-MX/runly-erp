@@ -23,12 +23,6 @@ import { HomePulse } from "./HomePulse";
 
 // The conversation (chat thread, attachments, viewer) loads only when a MirAI chat starts.
 const HomeMiraiConversation = lazy(() => import("./HomeMiraiConversation").then((m) => ({ default: m.HomeMiraiConversation })));
-// Query results (Home 2.1) load only when the first query runs: no recharts or tables on the Inicio.
-const HomeQueryWorkspace = lazy(() => import("./HomeQueryWorkspace"));
-// Attached files (Home 2.1 Q3): readers, tables and the serial comparison load only when a file is attached.
-const HomeAttachmentWorkspace = lazy(() => import("./HomeAttachmentWorkspace"));
-// A record chosen in the input opens as a card in place.
-const HomeRecordWorkspace = lazy(() => import("./HomeRecordWorkspace"));
 
 const ROW_LIMIT = 6;
 let entranceDone = false;
@@ -114,7 +108,8 @@ export function HomePrefsMenu({ appCount, onShowApps, onClassic }) {
   );
 }
 
-export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, work, onQuery, onWorkChange, onWorkClose, miraiAvailable, onAttach, onRemoveAttachment, onRecord }) {
+// conversation (Home 3): the open conversation view, built by WorkspaceHome; it takes the Inicio like a MirAI chat does.
+export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, conversation, onHistory, onQuery, miraiAvailable, onAttach, onRecord }) {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
   const { favorites, toggleFavorite } = useAppViewPrefs();
@@ -142,40 +137,8 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
     );
   }
 
-  // A query takes the Inicio, laid out like a chat: the result grows from the top and the
-  // composer stays pinned at the bottom to keep working on it.
-  if (work) {
-    const files = work.kind === "files" ? work.files : [];
-    return (
-      <section className={cn("mx-auto flex w-full max-w-5xl flex-col px-3 pt-4 md:px-6 md:pt-6", isMobile ? "pb-44" : "min-h-[calc(var(--shell-viewport-height,100dvh)-5rem)] pb-4")}>
-        <div className="min-h-0 flex-1">
-          <Suspense fallback={<div className="fluid-glass h-64 w-full rounded-[1.75rem]" aria-busy="true" />}>
-            {work.kind === "files"
-              ? <HomeAttachmentWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} />
-              : work.kind === "record"
-                ? <HomeRecordWorkspace work={work} onClose={onWorkClose} />
-                : <HomeQueryWorkspace work={work} onChange={onWorkChange} onClose={onWorkClose} onMirai={miraiAvailable ? onMiraiSend : null} />}
-          </Suspense>
-        </div>
-        {!isMobile && (
-          <div className="sticky bottom-4 z-20 mx-auto mt-6 w-full max-w-2xl">
-            <HomeComposer
-              variant="hero"
-              opensUp
-              onActiveChange={onSearchMode}
-              onMiraiSend={onMiraiSend}
-              onQuery={onQuery}
-              onAttach={onAttach}
-              onRecord={onRecord}
-              attachments={files}
-              onRemoveAttachment={onRemoveAttachment}
-              queryPlan={work.kind === "query" ? work.plan : null}
-            />
-          </div>
-        )}
-      </section>
-    );
-  }
+  // A Home conversation (queries, records, files) takes the Inicio, laid out like a chat with the composer at the bottom.
+  if (conversation) return conversation;
 
   return (
     <motion.section
@@ -191,9 +154,16 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
     >
       {/* Desktop shows this menu next to the view switcher (WorkspaceHome). */}
       {isMobile && (
-        <div className={cn("absolute right-4 top-3", searchMode && "hidden")}>
-          <HomePrefsMenu appCount={modules.length} onShowApps={onShowApps} onClassic={onClassic} />
-        </div>
+        <>
+          <div className={cn("absolute left-4 top-3", searchMode && "hidden")}>
+            <button type="button" aria-label="Historial de conversaciones" title="Historial" onClick={onHistory} className="fluid-glass flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] outline-none transition-transform duration-150 hover:text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50 active:scale-[0.95]">
+              <History size={16} aria-hidden />
+            </button>
+          </div>
+          <div className={cn("absolute right-4 top-3", searchMode && "hidden")}>
+            <HomePrefsMenu appCount={modules.length} onShowApps={onShowApps} onClassic={onClassic} />
+          </div>
+        </>
       )}
       {/* While searching, the greeting steps aside (kept for screen readers) and the results get the room. */}
       {miraiAvailable && (

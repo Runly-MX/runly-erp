@@ -2,11 +2,13 @@
 // Aplicaciones). One view is mounted at a time: the outgoing one fades for 90 ms,
 // then the next slides in (never both on screen), so widgets never load on Inicio. The view lives in
 // ?view= (links, back/forward) and is remembered in "app.view".
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Briefcase, Search } from "lucide-react";
-import { Button, Input, useIsMobile } from "@runly/ui";
+import { Briefcase, History, Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Button, Input, Sheet, SheetContent, SheetDescription, SheetTitle, useIsMobile } from "@runly/ui";
+import { useAuth } from "../../auth/AuthProvider";
 import { useRuntimeModules } from "../useRuntimeModules";
 import { useActiveCompany } from "../../company/ActiveCompanyProvider";
 import { useModuleLauncher } from "../../hooks/useModuleLauncher";
@@ -18,6 +20,12 @@ import { filterModulesByQuery } from "../../lib/recentModules";
 import { isTypingTarget, resolveHomeView } from "../../lib/homeViews";
 import { admitFiles, pastedFiles } from "../../lib/universal/query/attachments";
 import { viewSlide } from "../../lib/motion";
+import { sourceOfPlan } from "../../lib/universal/query/grammar";
+import { runly } from "../../lib/runly";
+import { ENTITY_TYPE_BY_VALUE } from "../../modules/runly.chat/lib/entityReferenceTypes";
+import { useHomeConversation } from "./conversation/useHomeConversation";
+import { attachedFileOf } from "./conversation/turns";
+import { rememberFiles } from "./conversation/tabFiles";
 import { useShellLayoutStore } from "../../stores/shellLayout";
 import { HomeComposer } from "./HomeComposer";
 import { HomeWidgetsSection } from "./HomeWidgetsSection";
@@ -25,6 +33,28 @@ import { HomeAppCatalog } from "./HomeAppCatalog";
 import { HOME_TABS, HomeViewTabs } from "./HomeViewTabs";
 import { HomeInicioView, HomePrefsMenu } from "./HomeInicioView";
 import "./home-fluid.css";
+
+// Home 3: the conversation and its history load only when used; the Inicio stays as light as in Home 2.x.
+const HomeConversationView = lazy(() => import("./conversation/HomeConversationView"));
+const HomeHistory = lazy(() => import("./conversation/HomeHistory").then((m) => ({ default: m.HomeHistory })));
+const HISTORY_PREF = "runly.home.history";
+const readHistoryPref = () => { try { return localStorage.getItem(HISTORY_PREF) === "1"; } catch { return false; } };
+
+// Opens the history: a floating glass button, the same family as the preferences menu.
+export function HistoryButton({ onClick, open = false, className }) {
+  return (
+    <button
+      type="button"
+      aria-label={open ? "Ocultar historial" : "Historial de conversaciones"}
+      aria-expanded={open}
+      title="Historial"
+      onClick={onClick}
+      className={`fluid-glass flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[hsl(var(--muted-foreground))] outline-none transition-transform duration-150 hover:text-[hsl(var(--foreground))] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50 active:scale-[0.95] ${className ?? ""}`}
+    >
+      <History size={16} aria-hidden />
+    </button>
+  );
+}
 
 // Glass tier, decided once: very low-end devices get the same shapes with an opaque
 // tint (no backdrop blur). Browsers without these hints keep the full tier.
@@ -159,60 +189,140 @@ export function WorkspaceHome() {
   // A conversation belongs to one company: switching company closes it so nothing of the previous one stays on screen.
   const { activeCompanyId } = useActiveCompany();
   const mirai = miraiOwned?.companyId === activeCompanyId ? miraiOwned : null;
-  // Home 2.1 workspace: { kind: 'query', plan, text, steps, action, format, needsDimension }. Structured
-  // state only (no conversation); it belongs to one company like the MirAI conversation.
-  const [ownedWork, setOwnedWork] = useState(null);
-  // Work is stamped with its company and only shown while that company is active, so a switch hides it in the
-  // same render (no frame with the previous company's results, files or plan); the effect below then drops it.
-  const work = ownedWork && ownedWork.companyId === activeCompanyId ? ownedWork.value : null;
-  const setWork = (next) => setOwnedWork((prev) => {
-    const value = typeof next === "function" ? next(prev?.companyId === activeCompanyId ? prev.value : null) : next;
-    return value ? { companyId: activeCompanyId, value } : null;
+  // Home 3 conversation: its id lives in ?c= (links, reload, back/forward). Every query, record, file and recognition
+  // is a turn of it; a new one is created by its first turn (no empty conversations).
+  const convId = params.get("c");
+  const openConversation = useCallback((id, { replace = false } = {}) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (id) next.set("c", id); else next.delete("c");
+    next.delete("view");
+    return next;
+  }, { replace }), [setParams]);
+  const conversation = useHomeConversation(convId, { onCreated: openConversation });
+  // Ephemeral, never stored: a chart asked for without a dimension ({ q, text }), and "Continuar desde aquí" ({ plan, title }).
+  // Both are stamped with their company, like the MirAI conversation.
+  const [ownedAsk, setAsk] = useState(null);
+  const ask = ownedAsk?.companyId === activeCompanyId ? ownedAsk : null;
+  const [ownedContinue, setContinueFrom] = useState(null);
+  const continueFrom = ownedContinue?.companyId === activeCompanyId ? ownedContinue : null;
+  const basePlan = continueFrom?.plan ?? conversation.activePlan;
+  const conversing = Boolean(convId) || conversation.items.length > 0 || Boolean(ask);
+  const [historyPinned, setHistoryPinned] = useState(readHistoryPref);
+  const [historySheet, setHistorySheet] = useState(false);
+  const { session } = useAuth();
+  const { data: sources } = useQuery({
+    queryKey: ["home-query-sources", activeCompanyId],
+    queryFn: ({ signal }) => runly.home.sources(session?.access_token, signal),
+    enabled: Boolean(session?.access_token && activeCompanyId && conversing),
+    staleTime: 5 * 60_000,
+    select: (d) => d?.sources ?? [],
   });
+  const resetConversationState = () => {
+    conversation.reset();
+    setAsk(null);
+    setContinueFrom(null);
+  };
   const miraiCompany = useRef(activeCompanyId);
   useEffect(() => {
     if (miraiCompany.current !== activeCompanyId) {
       miraiCompany.current = activeCompanyId;
       setMirai(null);
-      setOwnedWork(null);
+      resetConversationState();
+      // A conversation belongs to its company: the other company never opens it (the API would refuse it anyway).
+      if (params.get("c")) openConversation(null, { replace: true });
     }
-  }, [activeCompanyId]);
+  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data: miraiStatus } = useMiraiStatus();
   const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
-  // A continuation ("solo Cisco") changes the plan on screen; any other query starts clean (no inherited filters).
-  function runQuery(q, text) {
-    setMirai(null);
-    setSearchMode(false);
-    setWork((prev) => (q.continuation && prev?.kind === "query"
-      ? { ...prev, plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, steps: [...(prev.steps ?? []), text].slice(-6) }
-      : { kind: "query", plan: q.plan, action: q.action, format: q.format, needsDimension: q.needsDimension, text, steps: [text] }));
-  }
-  // A record chosen in the input opens as a card in place (Chat preview data), not as a page change.
-  function openRecord(rec) {
-    setMirai(null);
-    setSearchMode(false);
-    setWork({ kind: "record", ...rec });
-  }
-  // Attached files (Home 2.1 Q3) open the files workspace; limits are checked before anything is read.
-  function attachFiles(list) {
-    const incoming = Array.from(list ?? []);
-    if (!incoming.length) return;
-    const current = work?.kind === "files" ? work.files : [];
-    const { accepted, rejected } = admitFiles(current.map((f) => f.file), incoming);
-    rejected.forEach((r) => toast.error(`«${r.name}»: ${r.reason}`));
-    if (!accepted.length) return;
+  const stamp = (value) => ({ ...value, companyId: activeCompanyId });
+  function enterConversation() {
     setMirai(null);
     setSearchMode(false);
     if (view !== "inicio") changeView("inicio");
-    const added = accepted.map((file) => ({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, file }));
-    setWork({ kind: "files", files: [...current, ...added] });
   }
-  // Removing the last attached file leaves the files workspace.
-  function removeAttachment(id) {
-    if (work?.kind !== "files") return;
-    const files = work.files.filter((f) => f.id !== id);
-    setWork(files.length ? { ...work, files } : null);
+  // Every query is a new turn; a continuation ("solo Cisco") was already applied by the composer to the plan on screen
+  // (the server memory, or the answer chosen with "Continuar desde aquí"). No model is involved.
+  function sendQuery(q, text, plan = q.plan) {
+    setAsk(null);
+    setContinueFrom(null);
+    conversation.send({ text, user: { kind: "query", plan, continuation: Boolean(q.continuation), action: q.action ?? null, format: q.action ? q.format ?? null : null } });
   }
+  function runQuery(q, text) {
+    enterConversation();
+    if (q.needsDimension) setAsk(stamp({ q, text }));
+    else sendQuery(q, text);
+  }
+  // A record chosen in the input opens as a card in the conversation. Only its type and id are stored, never its name.
+  function openRecord(rec) {
+    enterConversation();
+    const label = (ENTITY_TYPE_BY_VALUE[rec.entityType]?.label ?? "registro").toLowerCase();
+    conversation.send({ text: `Ver ficha de ${label}`, user: { kind: "text" }, reply: { kind: "record", entityType: rec.entityType, recordId: rec.recordId, body: `Ficha de ${label}` } });
+  }
+  // Attached files become a turn with their names and sizes; the files stay in this tab and are read only on "Procesar".
+  function attachFiles(list) {
+    const incoming = Array.from(list ?? []);
+    if (!incoming.length) return;
+    const { accepted, rejected } = admitFiles([], incoming);
+    rejected.forEach((r) => toast.error(`«${r.name}»: ${r.reason}`));
+    if (!accepted.length) return;
+    enterConversation();
+    const added = accepted.map((file) => ({ id: `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`, file }));
+    rememberFiles(added);
+    conversation.send({ text: "", user: { kind: "attachments", files: added.map(attachedFileOf) } });
+  }
+  // A temporary recognition started in the conversation is referenced by a turn, so a reload of this tab finds it again.
+  const onDocumentJob = useCallback(({ refId, name, jobId }) => {
+    const short = String(name ?? "documento").slice(0, 160);
+    conversation.send({ text: `Reconocer el texto de «${short}»`, user: { kind: "text" }, reply: { kind: "document", attachmentRefId: refId, name: short, jobId, body: `Reconocimiento temporal de «${short}»` } });
+  }, [conversation.send]); // eslint-disable-line react-hooks/exhaustive-deps
+  function newConversation() {
+    resetConversationState();
+    setHistorySheet(false);
+    openConversation(null);
+  }
+  function pickConversation(id) {
+    resetConversationState();
+    setMirai(null);
+    setHistorySheet(false);
+    if (view !== "inicio") changeView("inicio");
+    openConversation(id);
+  }
+  function toggleHistory() {
+    if (isMobile) { setHistorySheet(true); return; }
+    setHistoryPinned((v) => {
+      try { localStorage.setItem(HISTORY_PREF, v ? "0" : "1"); } catch { /* private mode */ }
+      return !v;
+    });
+  }
+  const history = (
+    <Suspense fallback={null}>
+      <HomeHistory activeId={convId} onOpen={pickConversation} onNew={newConversation} onDeleted={(id) => { if (id === convId) newConversation(); }} />
+    </Suspense>
+  );
+  const askSource = ask ? sourceOfPlan(ask.q.plan, sources) : null;
+  const composer = { onActiveChange: setSearchMode, onMiraiSend: startMirai, onQuery: runQuery, onAttach: attachFiles, onRecord: openRecord, queryPlan: basePlan };
+  const conversationView = conversing ? (
+    <Suspense fallback={<div className="fluid-glass mx-auto mt-6 h-64 w-full max-w-5xl rounded-[1.75rem]" aria-busy="true" />}>
+      <HomeConversationView
+        conv={conversation}
+        sources={sources}
+        isMobile={isMobile}
+        composer={composer}
+        continueFrom={continueFrom}
+        onClearContinue={() => setContinueFrom(null)}
+        onContinueFrom={(plan, title) => setContinueFrom(stamp({ plan, title }))}
+        ask={ask}
+        askSource={askSource}
+        onAskPick={(dim) => sendQuery(ask.q, ask.text, { ...ask.q.plan, op: "group", groupBy: dim, present: ask.q.plan.present ?? "bar" })}
+        onAskCancel={() => setAsk(null)}
+        onMirai={miraiAvailable ? startMirai : null}
+        onNew={newConversation}
+        onHome={() => { resetConversationState(); openConversation(null); }}
+        onHistory={toggleHistory}
+        onDocumentJob={onDocumentJob}
+      />
+    </Suspense>
+  ) : null;
   // Dropping files anywhere on the Home attaches them; other drags (text, links) are left alone.
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
@@ -263,7 +373,8 @@ export function WorkspaceHome() {
     const main = rootRef.current?.closest("main");
     if (main) scrollByView.current[view] = main.scrollTop;
     setSearchMode(false);
-    setParams(next === "inicio" ? {} : { view: next }, { replace: true });
+    // The open conversation stays in the URL while another view is shown, so coming back finds it.
+    setParams({ ...(convId ? { c: convId } : {}), ...(next === "inicio" ? {} : { view: next }) }, { replace: true });
     setHomeView(next);
   }
 
@@ -285,6 +396,9 @@ export function WorkspaceHome() {
           // A floating control: it stays at the top while the content scrolls under its glass.
           <div className="pointer-events-none sticky top-0 z-30 flex justify-center px-4 pt-4">
             <HomeViewTabs view={view} onChange={changeView} className="pointer-events-auto" />
+            {view === "inicio" && !mirai && !conversing && !historyPinned && (
+              <div className="pointer-events-auto absolute left-6 top-4"><HistoryButton onClick={toggleHistory} /></div>
+            )}
             {view === "inicio" && !mirai && (
               <div className="pointer-events-auto absolute right-6 top-4">
                 <HomePrefsMenu appCount={availableModules.length} onShowApps={() => changeView("apps")} onClassic={() => setHomeLayout("classic")} />
@@ -292,7 +406,19 @@ export function WorkspaceHome() {
             )}
           </div>
         )}
-        <div className="relative flex-1">
+        <div className="relative flex flex-1">
+          {!isMobile && historyPinned && view === "inicio" && !mirai && (
+            <aside className="sticky top-20 z-20 ml-4 h-[calc(var(--shell-viewport-height,100dvh)-7rem)] w-72 shrink-0">
+              <div className="fluid-glass flex h-full flex-col gap-2 rounded-[1.5rem] p-3">
+                <div className="flex items-center justify-between px-1">
+                  <p className="text-sm font-semibold">Historial</p>
+                  <HistoryButton open onClick={toggleHistory} className="h-8 w-8" />
+                </div>
+                <div className="min-h-0 flex-1">{history}</div>
+              </div>
+            </aside>
+          )}
+          <div className="relative min-w-0 flex-1">
           {/* No initial={false} on AnimatePresence: it would also switch off the Inicio entrance inside. */}
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className="w-full">
@@ -309,13 +435,11 @@ export function WorkspaceHome() {
                   mirai={mirai}
                   onMiraiClose={() => setMirai(null)}
                   onMiraiSent={() => setMirai((m) => (m ? { ...m, text: null } : m))}
-                  work={mirai ? null : work}
+                  conversation={mirai ? null : conversationView}
+                  onHistory={toggleHistory}
                   onQuery={runQuery}
-                  onWorkChange={setWork}
-                  onWorkClose={() => setWork(null)}
                   miraiAvailable={miraiAvailable}
                   onAttach={attachFiles}
-                  onRemoveAttachment={removeAttachment}
                   onRecord={openRecord}
                 />
               )}
@@ -323,8 +447,18 @@ export function WorkspaceHome() {
               {view === "apps" && <AppsView modules={availableModules} loading={isLoading} launcher={launcher} />}
             </motion.div>
           </AnimatePresence>
+          </div>
         </div>
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} attachments={work?.kind === "files" ? work.files : []} onRemoveAttachment={removeAttachment} onRecord={openRecord} queryPlan={work?.kind === "query" ? work.plan : null} />}
+        {isMobile && (
+          <Sheet open={historySheet} onOpenChange={setHistorySheet}>
+            <SheetContent side="left" className="safe-top safe-bottom flex w-[86vw] flex-col gap-3 p-4 sm:max-w-sm">
+              <SheetTitle>Historial</SheetTitle>
+              <SheetDescription className="sr-only">Tus conversaciones de Inicio</SheetDescription>
+              <div className="min-h-0 flex-1">{historySheet && history}</div>
+            </SheetContent>
+          </Sheet>
+        )}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} onRecord={openRecord} queryPlan={basePlan} />}
       </div>
     </MotionConfig>
   );

@@ -3,7 +3,7 @@
 // drill-down, exports, the PDF report and a note draft. Loaded on demand. The plan
 // is the only state; every number comes from POST /home/query (server-side
 // permissions and scopes); labels come from the source declaration. No AI.
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -21,6 +21,8 @@ import { describePlan, sourceOfPlan } from "../../lib/universal/query/grammar";
 import { drillPlan, presentationFor, resultToHtml, resultToTsv, withoutChip } from "../../lib/universal/query/results";
 import { fadeRise } from "../../lib/motion";
 import { useRuntimeModules } from "../useRuntimeModules";
+import { liveQueries } from "./conversation/turns";
+import { takeFreshAction } from "./conversation/useHomeConversation";
 
 const HomeResultChart = lazy(() => import("./HomeResultChart"));
 const fmt = (v) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(v ?? 0);
@@ -51,7 +53,7 @@ function Pill({ active, onClick, children, ...props }) {
   );
 }
 
-function Clarify({ data, source, onResolve, onMirai }) {
+export function Clarify({ data, source, onResolve, onMirai }) {
   const [picks, setPicks] = useState({});
   const ready = data.ambiguities.every((a) => picks[a.term]);
   const reason = { several: "coincide con más de un catálogo", similar: "no existe tal cual; ¿quisiste decir…?", "one-per-filter": "solo se admite un valor por filtro" };
@@ -145,9 +147,12 @@ function ListTable({ result, source, onOpen }) {
   );
 }
 
-// work: { plan, text, steps, action, format, needsDimension }
-export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
+// work: { plan, text, steps, needsDimension }. In a conversation (Home 3) it is one answer among others: onClose is
+// absent, `note` says when the figures were read, and `freshKey` names a reply created in this tab by an explicit
+// "exporta" / "informe": that export runs once, never on a reload, a remount or a re-render.
+export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey = null, note = null }) {
   const navigate = useNavigate();
+  const titleId = useId();
   const queryClient = useQueryClient();
   const { session } = useAuth();
   const token = session?.access_token;
@@ -165,7 +170,8 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
   });
   const q = useQuery({
     queryKey: ["home-query", activeCompanyId, request],
-    queryFn: ({ signal }) => runly.home.query(request, token, signal),
+    // At most a few live re-runs at once; one that leaves the screen is cancelled (React Query aborts the signal).
+    queryFn: ({ signal }) => liveQueries(() => runly.home.query(request, token, signal), signal),
     enabled: Boolean(token && activeCompanyId) && !work.needsDimension,
     staleTime: 30_000,
     retry: false,
@@ -199,17 +205,16 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
     }
   }
 
-  // "Exportar a Excel" / "Informe" typed in the composer run once the result is on screen.
-  const actionDone = useRef(null);
+  // "Exportar a Excel" / "Informe" typed in this tab: taken once from the in-memory registry (a second mount finds nothing).
   useEffect(() => {
-    if (!ok || !work.action || q.isPlaceholderData || actionDone.current === work) return;
-    actionDone.current = work;
-    if (work.action === "report") download("pdf", "table");
-    else download(work.format ?? "xlsx", ok.result.kind === "list" ? "records" : "table");
-    onChange({ ...work, action: null });
-  }, [ok, work, q.isPlaceholderData]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!ok || !freshKey || q.isPlaceholderData) return;
+    const fresh = takeFreshAction(freshKey);
+    if (!fresh) return;
+    if (fresh.action === "report") download("pdf", "table");
+    else download(fresh.format ?? "xlsx", ok.result.kind === "list" ? "records" : "table");
+  }, [ok, freshKey, q.isPlaceholderData]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setPlan = (next, extra = {}) => onChange({ ...work, plan: next, needsDimension: false, action: null, ...extra });
+  const setPlan = (next, extra = {}) => onChange({ ...work, plan: next, needsDimension: false, ...extra });
   // A note draft with the result as shown (fixed template). Explicit: the person presses the button.
   async function toNote() {
     setBusy("note");
@@ -236,14 +241,15 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai }) {
   const opValue = plan.op === "duplicates" ? "duplicates" : plan.op;
 
   return (
-    <motion.section variants={fadeRise} initial="hidden" animate="show" aria-labelledby="home-query-title" className="fluid-glass mt-4 w-full rounded-[1.75rem] p-4 text-left md:p-6">
+    <motion.section variants={fadeRise} initial="hidden" animate="show" aria-labelledby={titleId} className={cn("fluid-glass w-full rounded-[1.75rem] p-4 text-left md:p-6", !freshKey && !note && "mt-4")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">{(() => { const Icon = ICONS[source?.icon] ?? Package; return <Icon size={13} aria-hidden />; })()} Consulta · {source?.label ?? "Runly"}</p>
-          <h2 id="home-query-title" className="mt-1 text-balance text-xl font-semibold tracking-[-0.02em] text-[hsl(var(--foreground))] md:text-2xl">{title}</h2>
+          <h2 id={titleId} className="mt-1 text-balance text-xl font-semibold tracking-[-0.02em] text-[hsl(var(--foreground))] md:text-2xl">{title}</h2>
           {work.steps?.length > 0 && <p className="mt-1 truncate text-xs text-[hsl(var(--muted-foreground))]">{work.steps.map((s) => `«${s}»`).join(" → ")}</p>}
+          {note && <div className="mt-1.5 text-xs text-[hsl(var(--muted-foreground))]">{note}</div>}
         </div>
-        <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" aria-label="Volver a Inicio" onClick={onClose}><ArrowLeft size={15} aria-hidden /> Inicio</Button>
+        {onClose && <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" aria-label="Volver a Inicio" onClick={onClose}><ArrowLeft size={15} aria-hidden /> Inicio</Button>}
       </div>
 
       {ok?.chips?.length > 0 && (

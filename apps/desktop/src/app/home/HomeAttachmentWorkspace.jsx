@@ -4,7 +4,7 @@
 // and scanned PDFs are recognized by the instance's Content Intelligence as a
 // temporary job (HomeTempRecognition); saving to Archivos stays explicit.
 // Loaded on demand.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "motion/react";
@@ -148,7 +148,7 @@ function DocumentDetail({ entry, data }) {
       {weak.length > 0 && data.docKind === "mixed" && (
         <div className="space-y-2">
           <p className="text-sm">Las páginas {weak.slice(0, 12).join(", ")}{weak.length > 12 ? "…" : ""} no tienen texto digital. Puedes reconocerlas con OCR sin guardar el archivo.</p>
-          <HomeTempRecognition file={entry.file} label="Reconocer el documento completo" />
+          <HomeTempRecognition file={entry.file} refId={entry.id} label="Reconocer el documento completo" />
         </div>
       )}
       {pages.some((p) => p.text.trim()) && <HomeDocumentText name={entry.file.name} pages={pages} />}
@@ -188,7 +188,7 @@ function NeedsRecognition({ entry, data, url }) {
       {url && <img src={url} alt={`Vista previa de ${entry.file.name}`} className="max-h-80 rounded-xl object-contain" />}
       {savedId ? <HomeRecognizedText fileId={savedId} /> : (<>
         <p className="text-sm">{data.scanned ? "Este PDF no tiene texto digital: parece un escaneo." : "Las imágenes no se leen automáticamente."} Puedes reconocer su texto sin guardarlo.</p>
-        <HomeTempRecognition file={entry.file} />
+        <HomeTempRecognition file={entry.file} refId={entry.id} />
         <div className="flex flex-wrap items-center gap-3 border-t border-[hsl(var(--border))] pt-3">
           <Button type="button" variant="outline" size="sm" className="gap-2" disabled={saving} onClick={save}>
             {saving ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />} Guardar en Archivos y reconocer
@@ -205,6 +205,7 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
   const { activeCompanyId } = useActiveCompany();
   const token = session?.access_token;
   const [states, setStates] = useState({});
+  const titleId = useId();
   const ctxKey = contextKey({ companyId: activeCompanyId, userId: session?.user?.id, permissions: userProfile?.permissions });
   const ctxRef = useRef(ctxKey);
   // A different company, person or set of permissions drops every reading and dataset of this work: what was read before
@@ -257,7 +258,7 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
     controllers.current.get(id)?.abort();
     const files = work.files.filter((f) => f.id !== id);
     setStates(({ [id]: _gone, ...rest }) => rest);
-    if (files.length) onChange({ ...work, files }); else onClose();
+    if (files.length || !onClose) onChange({ ...work, files }); else onClose();
   }
 
   const pending = work.files.some((f) => !["done", "processing"].includes(states[f.id]?.status));
@@ -265,13 +266,13 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
   const st = current ? states[current.id] : null;
 
   return (
-    <motion.section variants={fadeRise} initial="hidden" animate="show" aria-labelledby="home-files-title" className="fluid-glass mt-4 w-full rounded-[1.75rem] p-4 text-left md:p-6">
+    <motion.section variants={fadeRise} initial="hidden" animate="show" aria-labelledby={titleId} className={cn("fluid-glass w-full rounded-[1.75rem] p-4 text-left md:p-6", onClose && "mt-4")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-[hsl(var(--muted-foreground))]">Archivos adjuntos · no se guardan ni se envían a ningún asistente</p>
-          <h2 id="home-files-title" className="mt-1 text-2xl font-semibold tracking-tight">{work.files.length === 1 ? work.files[0].file.name : `${work.files.length} archivos`}</h2>
+          <h2 id={titleId} className="mt-1 text-2xl font-semibold tracking-tight">{work.files.length === 1 ? work.files[0].file.name : `${work.files.length} archivos`}</h2>
         </div>
-        <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" aria-label="Volver a Inicio" onClick={onClose}><ArrowLeft size={15} aria-hidden /> Inicio</Button>
+        {onClose && <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" aria-label="Volver a Inicio" onClick={onClose}><ArrowLeft size={15} aria-hidden /> Inicio</Button>}
       </div>
 
       <ul className="mt-4 flex flex-wrap gap-2" aria-label="Archivos">

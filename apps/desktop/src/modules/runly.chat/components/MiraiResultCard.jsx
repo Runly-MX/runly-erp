@@ -12,6 +12,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { useInView } from "./media/mediaUtils";
 import { cardFrom, isLiveBlock } from "../lib/miraiResultBlock";
+import { liveQueries } from "../../../app/home/conversation/turns";
 
 const fmt = (n) => new Intl.NumberFormat("es-MX").format(n ?? 0);
 
@@ -30,7 +31,7 @@ export function MiraiResultCard({ block, className }) {
   const many = source.noun?.[1] ?? "registros";
   const q = useQuery({
     queryKey: ["mirai-card", activeCompanyId, block.plan],
-    queryFn: ({ signal }) => runly.home.query(block.plan, token, signal),
+    queryFn: ({ signal }) => liveQueries(() => runly.home.query(block.plan, token, signal), signal),
     enabled: live && inView && Boolean(token && activeCompanyId),
     staleTime: 60_000,
     retry: false,

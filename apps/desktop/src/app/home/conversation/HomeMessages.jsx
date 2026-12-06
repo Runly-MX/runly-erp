@@ -1,0 +1,246 @@
+// Renderers of the typed Home messages (Home 3 Block B). Each kind has its own controlled renderer; nothing stored is
+// rendered as HTML. Historical answers never re-run on their own: a result shows what it counted when it was asked
+// (its receipt) and re-reads the figures, with the reader's current permissions, only when the person opens it.
+import { Suspense, lazy, useState } from "react";
+import { AlertCircle, ArrowDownToLine, ChevronDown, CornerDownRight, FileWarning, Loader2, RotateCcw, ScanText, Sparkles, X, Zap } from "lucide-react";
+import { toast } from "sonner";
+import { Button, cn } from "@runly/ui";
+import { useAuth } from "../../../auth/AuthProvider";
+import { runly } from "../../../lib/runly";
+import { FileTypeIcon, fileTypeStyle } from "../../../components/FileTypeIcon";
+import { formatBytes } from "../../../lib/universal/query/attachments";
+import { describePlan, sourceOfPlan } from "../../../lib/universal/query/grammar";
+import { ENTITY_TYPE_BY_VALUE } from "../../../modules/runly.chat/lib/entityReferenceTypes";
+import { saveBlob } from "../../../modules/runly.inventory/lib/save-blob";
+import { HomeTempRecognition } from "../HomeTempRecognition";
+import { filesFor } from "./tabFiles";
+import { isFreshReply } from "./useHomeConversation";
+
+const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
+const HomeAttachmentWorkspace = lazy(() => import("../HomeAttachmentWorkspace"));
+const HomeRecordWorkspace = lazy(() => import("../HomeRecordWorkspace"));
+const ClarifyLazy = lazy(() => import("../HomeQueryWorkspace").then((m) => ({ default: m.Clarify })));
+
+const when = (iso) => (iso ? new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" }) : "");
+const Fallback = () => <div className="fluid-glass h-40 w-full rounded-[1.75rem]" aria-busy="true" />;
+const withoutPresent = ({ present: _p, ...rest }) => rest;
+
+// Who answered: Runly (deterministic, no model) or MirAI (generative). Never shown the other way around.
+export function OriginBadge({ origin }) {
+  const mirai = origin === "mirai";
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", mirai ? "bg-violet-500/12 text-violet-700 dark:text-violet-300" : "bg-[hsl(var(--foreground)/0.06)] text-[hsl(var(--muted-foreground))]")}>
+      {mirai ? <Sparkles size={11} aria-hidden /> : <Zap size={11} aria-hidden />} {mirai ? "MirAI" : "Runly"}
+    </span>
+  );
+}
+
+function Bubble({ children }) {
+  return <div className="fluid-glass max-w-[min(42rem,100%)] rounded-[1.25rem] px-4 py-3 text-sm leading-relaxed text-[hsl(var(--foreground))]">{children}</div>;
+}
+
+function FileChips({ files }) {
+  return (
+    <ul className="mt-2 flex flex-wrap justify-end gap-1.5" aria-label="Archivos adjuntos">
+      {files.map((f) => (
+        <li key={f.refId} className="flex items-center gap-1.5 rounded-full bg-[hsl(var(--background)/0.6)] py-0.5 pl-0.5 pr-2.5 text-xs">
+          <span className={cn("flex h-6 w-6 items-center justify-center rounded-full", fileTypeStyle(null, f.name).tile)}><FileTypeIcon name={f.name} size={12} /></span>
+          <span className="max-w-44 truncate">{f.name}</span>
+          <span className="text-[hsl(var(--muted-foreground))]">{formatBytes(f.bytes)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// The person's own turn, right-aligned. Pending turns show their state; a failed one offers retry with the same key.
+export function UserMessage({ message, pending, onRetry, onCancel }) {
+  const files = message.home?.kind === "attachments" ? message.home.files : [];
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className={cn("max-w-[min(36rem,92%)] rounded-[1.25rem] rounded-br-md bg-(--brand-primary) px-4 py-2.5 text-sm text-white", pending?.status === "sending" && "opacity-80")}>
+        <p className="whitespace-pre-wrap break-words">{message.body || (files.length ? "Archivos adjuntos" : "")}</p>
+      </div>
+      {files.length > 0 && <FileChips files={files} />}
+      {pending?.status === "sending" && (
+        <p className="flex items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))]" role="status">
+          <Loader2 size={12} className="animate-spin" aria-hidden /> {message.home?.kind === "query" ? "Consultando..." : "Enviando..."}
+          <button type="button" onClick={onCancel} className="cursor-pointer underline-offset-2 hover:underline">Cancelar</button>
+        </p>
+      )}
+      {pending?.status === "failed" && (
+        <p className="flex flex-wrap items-center justify-end gap-2 text-xs text-[hsl(var(--destructive))]" role="alert">
+          <AlertCircle size={12} aria-hidden /> {pending.error}
+          <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onRetry}><RotateCcw size={12} aria-hidden /> Reintentar</Button>
+          <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onCancel}><X size={12} aria-hidden /> Descartar</Button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Files are never stored: while this tab still has them they open here; otherwise the message asks to attach them again.
+export function AttachmentsBlock({ message }) {
+  const refs = message.home.files.map((f) => f.refId);
+  const [work, setWork] = useState(() => {
+    const files = filesFor(refs);
+    return files ? { kind: "files", files } : null;
+  });
+  if (!work) {
+    return (
+      <div className="flex items-start gap-2 text-sm text-[hsl(var(--muted-foreground))]">
+        <FileWarning size={15} className="mt-0.5 shrink-0" aria-hidden />
+        <p>Los archivos no se guardan en la conversación. Para volver a leer {message.home.files.length === 1 ? "este archivo (Excel, CSV o documento)" : "estos archivos"}, adjúntalos de nuevo.</p>
+      </div>
+    );
+  }
+  if (!work.files.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Quitaste los archivos de esta vista.</p>;
+  return <Suspense fallback={<Fallback />}><HomeAttachmentWorkspace work={work} onChange={setWork} /></Suspense>;
+}
+
+function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
+  const { session } = useAuth();
+  const home = message.home;
+  const fresh = isFreshReply(message.clientKey);
+  const [open, setOpen] = useState(fresh);
+  const [work, setWork] = useState(() => ({ plan: { ...home.plan, ...(home.presentation ? { present: home.presentation } : {}) }, text: "" }));
+  const [busy, setBusy] = useState(false);
+  const source = sourceOfPlan(home.plan, sources);
+  const title = describePlan(home.plan, source);
+  const at = when(home.receipt?.at);
+
+  // "Regenerar": an explicit new export of a past request, checked again by the server with today's permissions.
+  async function regenerate() {
+    setBusy(true);
+    try {
+      const target = intent.action === "report" ? "table" : home.receipt?.kind === "list" ? "records" : "table";
+      const format = intent.action === "report" ? "pdf" : intent.format ?? "xlsx";
+      const { blob, headers } = await runly.home.exportQuery({ plan: withoutPresent(home.plan), format, target, title }, session?.access_token);
+      saveBlob(blob, /filename="([^"]+)"/.exec(headers.get("Content-Disposition") ?? "")?.[1] ?? `consulta.${format}`);
+      toast.success("Exportación generada de nuevo con los datos actuales.");
+    } catch (err) {
+      toast.error(err?.message ?? "No se pudo exportar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const actions = (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => onContinueFrom(work.plan, title)}><CornerDownRight size={14} aria-hidden /> Continuar desde aquí</Button>
+      {intent?.action && !fresh && (
+        <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={busy} onClick={regenerate}>
+          {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ArrowDownToLine size={14} aria-hidden />} Regenerar {intent.action === "report" ? "informe" : "exportación"}
+        </Button>
+      )}
+    </div>
+  );
+
+  if (!open) {
+    return (
+      <div className="fluid-glass w-full rounded-[1.5rem] p-4 md:p-5">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><OriginBadge origin="runly" /> Consulta · {source?.label ?? "Runly"}</div>
+        <p className="mt-1.5 text-base font-semibold tracking-[-0.01em] text-[hsl(var(--foreground))]">{title}</p>
+        <p className="mt-1 text-sm text-[hsl(var(--foreground))]">{message.body}</p>
+        <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">Cifras del {at}. Se guardó la consulta, no los registros: al abrirla se cuenta de nuevo con tus permisos actuales.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <Button type="button" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
+          {actions}
+        </div>
+      </div>
+    );
+  }
+  const note = fresh
+    ? <span>Consultado {at}</span>
+    : <span><span className="font-medium text-[hsl(var(--foreground))]">Actualizado ahora.</span> Al consultar ({at}): {message.body}</span>;
+  return (
+    <div className="w-full space-y-2">
+      <Suspense fallback={<Fallback />}>
+        <HomeQueryWorkspace work={work} onChange={setWork} freshKey={fresh ? message.clientKey : null} note={note} onMirai={onMirai} />
+      </Suspense>
+      <div className="flex flex-wrap items-center gap-1.5 px-1">
+        {!fresh && <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Contraer</Button>}
+        {actions}
+      </div>
+    </div>
+  );
+}
+
+function ClarifyMessage({ message, sources, onSend, onMirai }) {
+  const home = message.home;
+  const source = sourceOfPlan(home.plan, sources);
+  const labels = (ids) => home.ambiguities.flatMap((a) => a.options).filter((o) => ids[o.filterKey] === o.id).map((o) => `${o.dimension}: ${o.label}`);
+  return (
+    <div className="fluid-glass w-full rounded-[1.5rem] p-4 md:p-5">
+      <div className="mb-3 flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><OriginBadge origin="runly" /> Aclaración · {source?.label ?? "Runly"}</div>
+      <Suspense fallback={null}>
+        <ClarifyLazy
+          data={home}
+          source={source}
+          onResolve={(ids) => onSend({ text: labels(ids).join(", ") || "Consultar", user: { kind: "query", plan: { ...home.plan, filters: { ...home.plan.filters, ...ids } }, continuation: false } })}
+          onMirai={onMirai}
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+function RecordMessage({ message }) {
+  const { entityType, recordId } = message.home;
+  const [open, setOpen] = useState(() => isFreshReply(message.clientKey));
+  const label = ENTITY_TYPE_BY_VALUE[entityType]?.label ?? "Registro";
+  if (open) return <Suspense fallback={<Fallback />}><HomeRecordWorkspace work={{ entityType, recordId }} /></Suspense>;
+  return (
+    <div className="fluid-glass flex w-full max-w-2xl flex-wrap items-center gap-3 rounded-[1.5rem] p-4">
+      <OriginBadge origin="runly" />
+      <p className="min-w-0 flex-1 text-sm">Ficha de {label.toLowerCase()}. Se muestra con tus permisos actuales.</p>
+      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Ver ficha</Button>
+    </div>
+  );
+}
+
+function DocumentMessage({ message }) {
+  const home = message.home;
+  const expired = home.expiresAt && new Date(home.expiresAt).getTime() <= Date.now();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="fluid-glass w-full rounded-[1.5rem] p-4 md:p-5">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><OriginBadge origin="runly" /> Reconocimiento temporal</div>
+      <p className="mt-1.5 flex items-center gap-2 text-sm font-medium"><ScanText size={15} aria-hidden /> {home.name ?? "Documento"}</p>
+      {expired || !home.jobId ? (
+        <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">El texto reconocido expiró y no se guardó. Vuelve a adjuntar el archivo para reconocerlo de nuevo.</p>
+      ) : open ? (
+        <div className="mt-3"><HomeTempRecognition resumeJobId={home.jobId} name={home.name} /></div>
+      ) : (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Ver texto</Button>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">Disponible en esta pestaña hasta {when(home.expiresAt)}; no se guarda en Archivos ni sobrevive al cerrar sesión.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// One assistant message, by kind. intent: the export/report the person asked for in the matching turn.
+export function AssistantMessage({ message, sources, onSend, onContinueFrom, onMirai, intent }) {
+  const home = message.home ?? { kind: "unsupported" };
+  if (home.kind === "result") return <ResultMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intent} />;
+  if (home.kind === "clarify") return <ClarifyMessage message={message} sources={sources} onSend={onSend} onMirai={onMirai} />;
+  if (home.kind === "record") return <RecordMessage message={message} />;
+  if (home.kind === "document") return <DocumentMessage message={message} />;
+  if (home.kind === "error") {
+    return (
+      <div className="flex w-full max-w-2xl items-start gap-2 rounded-[1.25rem] border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.06)] px-4 py-3 text-sm" role="alert">
+        <AlertCircle size={15} className="mt-0.5 shrink-0 text-[hsl(var(--destructive))]" aria-hidden />
+        <p className="min-w-0 flex-1">{home.message ?? message.body}</p>
+      </div>
+    );
+  }
+  if (home.kind === "unsupported") return <Bubble><span className="text-[hsl(var(--muted-foreground))]">Este mensaje no se puede mostrar en esta versión.</span></Bubble>;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <OriginBadge origin={home.origin} />
+      <Bubble><p className="whitespace-pre-wrap break-words">{message.body}</p></Bubble>
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import { runly } from "../../lib/runly";
 import { workSessionId } from "../../lib/universal/workSession";
 import { HomeDocumentText } from "./HomeDocumentText";
 import { HomeRecognizedValues } from "./HomeRecognizedValues";
+import { useHomeConversationContext } from "./conversation/context";
 
 const TERMINAL = ["done", "partial", "empty", "failed", "cancelled", "unsupported"];
 const POLL_MS = 1500;
@@ -20,22 +21,26 @@ const EXPLAIN = {
   cancelled: "El reconocimiento se canceló.",
 };
 
-export function HomeTempRecognition({ file, label = "Reconocer texto", hint, onResult }) {
+// In a Home conversation (Home 3) the job is referenced by a message: it is not discarded when this view unmounts, so a
+// reload of the same tab finds it again (resumeJobId, without the file) until it expires or the person logs out.
+export function HomeTempRecognition({ file = null, name = file?.name, refId = null, resumeJobId = null, label = "Reconocer texto", hint, onResult }) {
   const { session } = useAuth();
   const token = session?.access_token;
-  const [phase, setPhase] = useState("idle"); // idle | uploading | running | finished | error | expired
+  const conv = useHomeConversationContext();
+  const [phase, setPhase] = useState(resumeJobId ? "running" : "idle"); // idle | uploading | running | finished | error | expired
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
   const ctrl = useRef(null);
-  const jobId = useRef(null);
+  const jobId = useRef(resumeJobId);
+  const keep = Boolean(conv);
   const tokenRef = useRef(token);
   tokenRef.current = token;
 
   // Leaving (another file, back to Inicio, company switch, logout) discards the temporary job and its original.
   useEffect(() => () => {
     ctrl.current?.abort();
-    if (jobId.current) runly.home.tempDiscard(jobId.current, workSessionId(), tokenRef.current).catch(() => {});
-  }, []);
+    if (jobId.current && !keep) runly.home.tempDiscard(jobId.current, workSessionId(), tokenRef.current).catch(() => {});
+  }, [keep]);
 
   const start = useCallback(async () => {
     ctrl.current?.abort();
@@ -49,12 +54,13 @@ export function HomeTempRecognition({ file, label = "Reconocer texto", hint, onR
       jobId.current = created.data.id;
       setJob(created.data);
       setPhase("running");
+      if (conv && refId) conv.onDocumentJob({ refId, name, jobId: created.data.id });
     } catch (err) {
       if (ctrl.current.signal.aborted) return;
       setError(err?.message ?? "No se pudo iniciar el reconocimiento.");
       setPhase("error");
     }
-  }, [file, token]);
+  }, [file, token, conv, refId, name]);
 
   useEffect(() => {
     if (phase !== "running" || !jobId.current) return undefined;
@@ -109,12 +115,12 @@ export function HomeTempRecognition({ file, label = "Reconocer texto", hint, onR
       </div>
     );
   }
-  if (phase === "error") return <ErrorState title="No se pudo reconocer el texto" description={error} showReport={false} onRetry={start} />;
+  if (phase === "error") return <ErrorState title="No se pudo reconocer el texto" description={error} showReport={false} onRetry={file ? start : undefined} />;
   if (phase === "expired") {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-[hsl(var(--muted-foreground))]">El resultado temporal expiró.</p>
-        <Button type="button" variant="outline" size="sm" onClick={start}>Reconocer de nuevo</Button>
+        <p className="text-sm text-[hsl(var(--muted-foreground))]">{file ? "El resultado temporal expiró." : "El resultado temporal expiró. Vuelve a adjuntar el archivo para reconocerlo de nuevo."}</p>
+        {file && <Button type="button" variant="outline" size="sm" onClick={start}>Reconocer de nuevo</Button>}
       </div>
     );
   }
@@ -126,12 +132,12 @@ export function HomeTempRecognition({ file, label = "Reconocer texto", hint, onR
       {EXPLAIN[job?.state] && !hasText && (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-[hsl(var(--muted-foreground))]">{EXPLAIN[job.state]}</p>
-          {job.state !== "unsupported" && <Button type="button" variant="outline" size="sm" onClick={start}>Intentar de nuevo</Button>}
+          {job.state !== "unsupported" && file && <Button type="button" variant="outline" size="sm" onClick={start}>Intentar de nuevo</Button>}
         </div>
       )}
       {hasText && (
         <>
-          <HomeDocumentText name={file.name} pages={pages} />
+          <HomeDocumentText name={name} pages={pages} />
           <HomeRecognizedValues pages={job.pages} />
         </>
       )}
