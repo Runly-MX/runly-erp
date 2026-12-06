@@ -83,6 +83,17 @@ test("structured continuation: the required sequence", () => {
   assert.deepEqual(continueQuery("quitar filtros", d.plan).plan.filters, {});
 });
 
+test("ordering is a deterministic continuation; it keeps filters and grouping", () => {
+  const prev = { v: 1, module: "runly.inventory", entity: "item", op: "group", groupBy: "location", filters: { brandId: "b1" } };
+  const asc = continueQuery("ordénalos de menor a mayor", prev);
+  assert.equal(asc.plan.order, "asc");
+  assert.equal(asc.plan.groupBy, "location");
+  assert.deepEqual(asc.plan.filters, { brandId: "b1" });
+  assert.equal(continueQuery("ordenar", { ...prev, order: "asc" }).plan.order, "desc");
+  assert.equal(continueQuery("descendente", asc.plan).plan.order, "desc");
+  assert.equal(continueQuery("ascendente", prev).plan.order, "asc");
+});
+
 test("an independent query never inherits filters; a chart over a count asks for a dimension", () => {
   const prev = { v: 1, module: "runly.inventory", entity: "item", op: "count", filters: { brandId: "b1" } };
   assert.equal(continueQuery("cuántos equipos en mantenimiento", prev), null);

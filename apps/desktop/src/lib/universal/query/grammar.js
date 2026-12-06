@@ -37,6 +37,13 @@ const COMMON = [
   { w: "csv", format: "csv" },
   { w: "por|agrupar|agrupa|agrupalos|agrupado|agrupados|separar|separa|desglose|desglosar|dividir|comparar|compara|comparativo", group: true },
   { w: "quitar|limpiar|reiniciar|borrar filtros|filtro", reset: true },
+  // Order of the groups (most first unless asked otherwise).
+  { w: "menor a mayor", order: "asc" },
+  { w: "mayor a menor", order: "desc" },
+  // Exact: with typo tolerance "descendente" and "ascendente" read as each other.
+  { w: "ascendente|creciente", order: "asc", exact: true },
+  { w: "descendente|decreciente", order: "desc", exact: true },
+  { w: "ordena|ordenar|ordenalos|ordenalas|ordenado|ordenados|ordenadas|orden", order: "sort" },
 ].map((r) => ({ ...r, w: slotsOf(r.w) }));
 
 const FILLER = new Set([
@@ -85,7 +92,7 @@ export const sourceOfPlan = (plan, sources) => compileSources(sources).find((s) 
 export function scan(text, source) {
   // "no." / "núm." abbreviations: the shared tokenizer keeps dots for folios, the grammar does not need them.
   const tokens = tokenize(text).map((t) => t.replace(/^[.#-]+|[.#-]+$/g, "")).filter(Boolean).slice(0, 24);
-  const s = { op: null, groupBy: null, filters: {}, period: null, chart: null, table: false, action: null, format: null, group: false, reset: false, entity: false, idField: null, measure: null, terms: [], hits: 0, own: 0, prop: false };
+  const s = { op: null, groupBy: null, filters: {}, period: null, chart: null, table: false, action: null, format: null, group: false, reset: false, entity: false, idField: null, measure: null, order: null, terms: [], hits: 0, own: 0, prop: false };
   const rules = source?.compiled ?? COMMON;
   let i = 0;
   // A property word ("estado", "condición", "tipo") followed by a value is only a label of that value
@@ -93,7 +100,7 @@ export function scan(text, source) {
   let afterProp = false;
   let afterGroup = false;
   while (i < tokens.length) {
-    const rule = rules.find((r) => r.w.length <= tokens.length - i && r.w.every((slot, k) => slotMatches(tokens[i + k], slot, i + k === tokens.length - 1)));
+    const rule = rules.find((r) => r.w.length <= tokens.length - i && r.w.every((slot, k) => (r.exact ? [slot].flat().includes(tokens[i + k]) : slotMatches(tokens[i + k], slot, i + k === tokens.length - 1))));
     if (!rule) {
       if ((afterProp || !FILLER.has(tokens[i])) && !/^\d{1,2}$/.test(tokens[i])) s.terms.push(tokens[i]);
       afterProp = false;
@@ -124,6 +131,7 @@ export function scan(text, source) {
     if (rule.format) s.format = rule.format;
     if (rule.group) s.group = true;
     if (rule.reset) s.reset = true;
+    if (rule.order && (rule.order !== "sort" || !s.order)) s.order = rule.order;
     if (rule.entity) s.entity = true;
   }
   return s;
@@ -256,6 +264,10 @@ export function continueQuery(text, prev, sources) {
   if (s.terms.length) {
     plan.terms = s.terms;
     changes.push(`solo «${s.terms.join(" ")}»`);
+  }
+  if (s.order) {
+    plan.order = s.order === "asc" ? "asc" : "desc";
+    changes.push(plan.order === "asc" ? "de menor a mayor" : "de mayor a menor");
   }
   if (s.measure) {
     plan.measure = s.measure;
