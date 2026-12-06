@@ -3,6 +3,8 @@
 // the instance's trust authority for exactly this declaration (same digest, same module version) enables it,
 // and then only within the user's permissions and the company scope.
 
+import { CLASSES, canStore } from './data-classification.js'
+
 const FIELD = /^[a-z][a-zA-Z0-9_]*$/
 const MAX_BYTES = 50 * 1024 * 1024
 
@@ -17,6 +19,11 @@ export function validateOfflineDeclaration(decl) {
   if (decl?.access === 'read-write' && !['version', 'version-merge'].includes(decl?.conflicts)) errors.push('read-write needs a version conflict strategy')
   if (!(decl?.maxAgeMs > 0 && decl.maxAgeMs <= 30 * 86_400_000)) errors.push('maxAgeMs must be between 1 ms and 30 days')
   if (!(decl?.maxBytes > 0 && decl.maxBytes <= MAX_BYTES)) errors.push(`maxBytes must be between 1 and ${MAX_BYTES}`)
+  // F01-E: the module states how sensitive its data is; the runtime refuses what it cannot protect.
+  if (!(decl?.classification in CLASSES)) errors.push('classification is required (PUBLIC, INTERNAL, COMMERCIAL_CONFIDENTIAL, PERSONAL, FINANCIAL)')
+  else if (['CREDENTIAL', 'CRYPTO_MATERIAL', 'PAYMENT_CARD'].includes(decl.classification)) errors.push(`${decl.classification} data is never an offline resource`)
+  else if (!canStore(decl.classification, 'tauri-windows').allow) errors.push(`${decl.classification} cannot be protected by the runtime`)
+  if (!Number.isInteger(decl?.minRuntimeVersion) || decl.minRuntimeVersion < 1) errors.push('minRuntimeVersion must be a positive integer')
   if (!decl?.usedBy?.length) errors.push('usedBy must name the screens that read it (nothing is downloaded for nobody)')
   return errors
 }

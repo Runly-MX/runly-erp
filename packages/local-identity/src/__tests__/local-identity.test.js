@@ -120,7 +120,7 @@ describe('app and RME3 contracts', () => {
     assert.throws(() => defineRunlyApp({ appId: 'runly.x', runtimeVersion: 1, schemaVersion: 1, runtimes: ['web'], capabilities: { 'pos.sale.create': 'OFFLINE_AUTHORIZED' } }))
   })
   it('an RME3 declaration alone grants nothing; only a matching approval does', () => {
-    const decl = { moduleKey: 'custom.fleet', resource: 'vehicle', permission: 'fleet.vehicles.read', fields: ['plate', 'model'], scope: 'company', access: 'read', maxAgeMs: DAY, maxBytes: 1_000_000, usedBy: ['VehiclesScreen'] }
+    const decl = { moduleKey: 'custom.fleet', resource: 'vehicle', permission: 'fleet.vehicles.read', fields: ['plate', 'model'], scope: 'company', access: 'read', maxAgeMs: DAY, maxBytes: 1_000_000, usedBy: ['VehiclesScreen'], classification: 'INTERNAL', minRuntimeVersion: 1 }
     assert.deepEqual(validateOfflineDeclaration(decl), [])
     assert.equal(effectiveOfflineResource(decl, { moduleVersion: '1.0.0', digest: 'abc' }), null)
     assert.equal(effectiveOfflineResource(decl, { moduleVersion: '1.0.1', digest: 'abc', approval: { moduleKey: 'custom.fleet', moduleVersion: '1.0.0', digest: 'abc', access: 'read' } }), null)

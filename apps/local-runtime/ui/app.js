@@ -6,6 +6,7 @@ let selected = null
 const pill = (id, text, cls = '') => { const e = $(id); e.textContent = text; e.className = `pill ${cls}` }
 const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
 const newOpId = () => crypto.randomUUID()
+let isPos = false
 let pendingOpId = null // one id per intent: a double click or a retry after an error reuses it
 
 async function call(cmd, args) {
@@ -24,6 +25,10 @@ async function call(cmd, args) {
 async function refresh() {
   try {
     const s = await invoke('identity_status')
+    isPos = s.appId === 'runly.pos'
+    $('prep').hidden = !isPos
+    $('register').hidden = isPos
+    $('qty').hidden = isPos
     pill('p-device', `Dispositivo: ${s.deviceId ? s.deviceId.slice(-6) : 'sin aprovisionar'}`, s.provisioned ? 'ok' : 'warn')
     pill('p-company', `Empresa: ${s.companyId ? s.companyId.slice(-6) : '-'}`)
     pill('p-operator', `Operador: ${s.operator ? s.operator.slice(-6) : 'sin sesion'}`, s.operator ? 'ok' : '')
@@ -37,7 +42,9 @@ async function refresh() {
     if (s.provisioned) {
       const sync = await invoke('sync_status').catch(() => null)
       const stat = sync?.status
-      pill('p-sync', stat ? `Sincronizacion: ${when(stat.lastAckAt)}${stat.reconcile ? ' (requiere conciliacion)' : ''}` : 'Sincronizacion: -', stat?.reconcile ? 'bad' : '')
+      const pj = stat?.projection
+      if (isPos && pj) pill('p-sync', `Catalogo: ${pj.state === 'COMPLETE' ? `completo, ${stat.catalogItems} articulos, ${when(pj.completedAt)}` : `NO UTILIZABLE (${pj.state})`}`, pj.state === 'COMPLETE' ? 'ok' : 'bad')
+      else pill('p-sync', stat ? `Sincronizacion: ${when(stat.lastAckAt)}${stat.reconcile ? ' (requiere conciliacion)' : ''}` : 'Sincronizacion: -', stat?.reconcile ? 'bad' : '')
       renderHistory(await invoke('local_history', { limit: 15 }).catch(() => null))
     }
   } catch (err) {
@@ -56,12 +63,12 @@ function renderHistory(h) {
 }
 
 async function search() {
-  const r = await call('local_catalog_search', { query: $('q').value, limit: 8 })
+  const r = await call('local_catalog_search', { query: $('q').value, limit: 8 }).catch(() => ({ items: [] }))
   const ul = $('results')
   ul.textContent = ''
   for (const it of r.items ?? []) {
     const li = document.createElement('li')
-    li.textContent = `${it.sku} ${it.name} - ${(it.priceMinor / 100).toFixed(2)}`
+    li.textContent = `${it.sku} ${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ''} - ${(it.priceMinor / 100).toFixed(2)}${it.currency ? ` ${it.currency}` : ''}${it.active === false ? ' - INACTIVO' : ''}`
     li.onclick = () => { selected = it; $('selected').textContent = `Seleccionado: ${it.sku} ${it.name}`; pendingOpId = null }
     ul.append(li)
   }
@@ -77,7 +84,7 @@ $('register').onclick = () => {
   pendingOpId ??= newOpId()
   call('local_sim_create', { opId: pendingOpId, code: selected.sku, qty: Number($('qty').value) }).then(() => { pendingOpId = null })
 }
-$('sync').onclick = () => call('sync_run', { baseUrl: $('syncUrl').value.trim() })
+$('sync').onclick = () => call('sync_run', { baseUrl: $('syncUrl').value.trim(), real: isPos })
 $('recover').onclick = () => call('identity_recover_export')
 $('backup').onclick = () => call('storage_backup')
 $('restore').onclick = () => call('storage_restore', { name: $('backupName').value.trim() })

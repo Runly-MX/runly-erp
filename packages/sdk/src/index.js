@@ -23,6 +23,7 @@ import { createInventoryAreasDomain } from "./domains/inventory-areas.js";
 import { createModuleCatalogDomain } from "./domains/module-catalog.js";
 export { createCompanyFetch } from "./company-fetch.js";
 export { createRunlyDeviceClient, bluetoothErrorCode } from './native-device.js';
+export { ENVIRONMENTS, detectEnvironment, createLocalClient, createNativeAdapter, createRemoteAdapter, LocalSdkError, toSdkError, COMMANDS as LOCAL_COMMANDS } from './local-runtime.js';
 
 export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImpl = (...args) => globalThis.fetch(...args) } = {}) {
   let _offlineTransport = null;
