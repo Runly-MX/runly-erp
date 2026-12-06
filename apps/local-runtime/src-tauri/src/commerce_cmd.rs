@@ -1,0 +1,131 @@
+//! F02-E: HTTP side of commercial synchronization and of revoked-device recovery. The runtime lock is never held
+//! across a network call. Every request is signed with the device key over the exact body.
+use crate::commands::{guard, https_or_debug, lock, now, Rt};
+use crate::identity;
+use crate::store::commerce_sync::{package_message, seal_recovery, RECOVERY_PACKAGE_VERSION, RECOVERY_TOKEN_VERSION};
+use serde_json::{json, Value};
+use tauri::WebviewWindow;
+
+const BATCH: i64 = 100;
+const MAX_BATCHES: usize = 50;
+const AUTH_PAUSE_MS: i64 = 15 * 60_000;
+
+/// Delivers due commercial operations in journal order, batch by batch. Stops at the first transport problem.
+/// 410 = revoked (the device stops; pending work waits for an authorized recovery); 401/403 = paused, not retried hot.
+pub async fn commerce_push(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, instance_id: &str) -> Value {
+    let mut out = json!({ "batches": 0, "sent": 0 });
+    for _ in 0..MAX_BATCHES {
+        let batch = match lock(rt).and_then(|mut r| r.store_mut()?.claim_commerce(now(), BATCH)) { Ok(b) => b, Err(e) => { out["error"] = json!(e); break; } };
+        if batch.is_empty() { break; }
+        let sent: Vec<(String, String)> = batch.iter().map(|o| (o["opId"].as_str().unwrap_or("").to_string(), o["hash"].as_str().unwrap_or("").to_string())).collect();
+        let ops: Vec<Value> = batch.into_iter().map(|mut o| { o.as_object_mut().map(|m| m.remove("hash")); o }).collect();
+        let body = match serde_json::to_vec(&json!({ "ops": ops })) { Ok(b) => b, Err(e) => { out["error"] = json!(e.to_string()); break; } };
+        let t = now();
+        let proof = match lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, t, &body)) { Ok(p) => p, Err(e) => { out["error"] = json!(e); break; } };
+        let res = http.post(format!("{base}/offline-devices/sync/commerce")).timeout(std::time::Duration::from_secs(60)).header("content-type", "application/json")
+            .header("x-runly-device", device_id).header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await;
+        let outcome: Result<Value, (String, Option<i64>, bool)> = match res {
+            Ok(r) if r.status().is_success() => r.json::<Value>().await.map_err(|_| ("REPLY_LOST".to_string(), None, false)),
+            Ok(r) if r.status().as_u16() == 410 => Err(("REVOKED".into(), Some(AUTH_PAUSE_MS), true)),
+            Ok(r) if [401, 403].contains(&r.status().as_u16()) => {
+                let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)).unwrap_or_else(|| "AUTH".into());
+                Err((format!("AUTH_PAUSED:{code}"), Some(AUTH_PAUSE_MS), false))
+            }
+            Ok(r) => Err((format!("HTTP_{}", r.status().as_u16()), None, false)),
+            Err(e) if e.is_timeout() => Err(("TIMEOUT".into(), None, false)),
+            Err(_) => Err(("UNREACHABLE".into(), None, false)),
+        };
+        let mut r = match lock(rt) { Ok(r) => r, Err(e) => { out["error"] = json!(e); break; } };
+        match outcome {
+            Ok(reply) => {
+                let acks = reply["acks"].as_array().cloned().unwrap_or_default();
+                let trust = match r.identity().ok().and_then(|i| i.trust) { Some(t) => t, None => { out["error"] = json!("NOT_PROVISIONED"); break; } };
+                match r.store_mut().and_then(|s| s.apply_commerce_acks(&sent, &acks, &trust, device_id, now())) {
+                    Ok(tally) => { out["batches"] = json!(out["batches"].as_i64().unwrap_or(0) + 1); out["sent"] = json!(out["sent"].as_i64().unwrap_or(0) + sent.len() as i64); merge(&mut out, &tally); }
+                    Err(e) => { out["error"] = json!(e); break; }
+                }
+                // A batch where nothing moved forward (all waiting / reconcile) ends this round.
+                if out["acknowledged"].as_i64().unwrap_or(0) == 0 && sent.len() < BATCH as usize { break; }
+            }
+            Err((code, delay, revoked)) => {
+                let _ = r.store_mut().and_then(|s| s.commerce_failed(&sent, &code, delay, now()));
+                if revoked { let _ = r.apply_revocation(now()); out["revoked"] = json!(true); }
+                out["error"] = json!(code);
+                break;
+            }
+        }
+    }
+    out
+}
+
+fn merge(out: &mut Value, tally: &Value) {
+    for (k, v) in tally.as_object().into_iter().flatten() { out[k] = json!(out[k].as_i64().unwrap_or(0) + v.as_i64().unwrap_or(0)); }
+}
+
+/// Builds (or reuses) the recovery package for an instance-signed recovery authorization. The token is the authority:
+/// it is verified against the PINNED trust and must name this device and company. Works on a revoked device.
+fn build_package(rt: &Rt<'_>, token: &str) -> Result<(Value, i64, String), String> {
+    let r = lock(rt)?;
+    let id = r.identity()?;
+    let trust = id.trust.clone().ok_or("NOT_PROVISIONED")?;
+    let (device_id, company_id) = (id.device_id.clone().ok_or("NOT_PROVISIONED")?, id.company_id.clone().ok_or("NOT_PROVISIONED")?);
+    let claims = identity::decode_verified(token.trim(), &trust.keys).map_err(|e| format!("TOKEN_{e}"))?;
+    if claims["v"].as_str() != Some(RECOVERY_TOKEN_VERSION) || claims["instanceId"].as_str() != Some(trust.instance_id.as_str()) { return Err("TOKEN_INVALID".into()); }
+    if claims["deviceId"].as_str() != Some(device_id.as_str()) || claims["companyId"].as_str() != Some(company_id.as_str()) { return Err("TOKEN_OTHER_DEVICE".into()); }
+    let recovery_id = claims["recoveryId"].as_str().ok_or("TOKEN_INVALID")?.to_string();
+    let st = r.store.as_ref().ok_or("NO_STORE")?;
+    if let Some((pkg, n)) = st.recovery_existing(&recovery_id)? { return Ok((pkg, n, recovery_id)); }
+    // A new package is only built while the authorization is valid by this device's clock.
+    if claims["exp"].as_i64().unwrap_or(0) < now() { return Err("TOKEN_EXPIRED".into()); }
+    let ops = st.recovery_ops()?;
+    let last_seq = st.max_seq()?;
+    let plain = serde_json::to_vec(&json!({ "recoveryId": recovery_id, "deviceId": device_id, "ops": ops.iter().map(|o| { let mut o = o.clone(); o.as_object_mut().map(|m| m.remove("hash")); o }).collect::<Vec<_>>(),
+        "pendingCount": ops.len(), "lastSeq": last_seq })).map_err(|e| e.to_string())?;
+    let (epk, nonce, ciphertext) = seal_recovery(claims["recoveryKey"].as_str().ok_or("TOKEN_INVALID")?, &recovery_id, &device_id, &plain)?;
+    let mut pkg = json!({ "v": RECOVERY_PACKAGE_VERSION, "recoveryId": recovery_id, "deviceId": device_id, "companyId": company_id, "createdAt": now(), "epk": epk, "nonce": nonce, "ciphertext": ciphertext });
+    pkg["sig"] = json!(r.sign_recovery_package(&package_message(&pkg))?);
+    st.recovery_record(&recovery_id, ops.len() as i64, &pkg, now())?;
+    r.audit(now(), "recovery-package", None)?;
+    Ok((pkg, ops.len() as i64, recovery_id))
+}
+
+/// mode "file": returns the package for the operator to save and upload in the ERP. mode "network": sends it now.
+#[tauri::command]
+pub async fn commerce_recovery(window: WebviewWindow, rt: Rt<'_>, token: String, mode: String, base_url: Option<String>) -> Result<Value, String> {
+    guard(&window)?;
+    let (pkg, n, recovery_id) = match build_package(&rt, &token) { Ok(v) => v, Err(e) => return Ok(json!({ "ok": false, "reason": e })) };
+    if mode != "network" { return Ok(json!({ "ok": true, "ops": n, "recoveryId": recovery_id, "package": pkg })); }
+    let base = https_or_debug(base_url.as_deref().unwrap_or(""))?;
+    let (device_id, _, instance_id) = lock(&rt)?.sync_context()?;
+    let body = serde_json::to_vec(&pkg).map_err(|e| e.to_string())?;
+    let t = now();
+    let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, t, &body)?;
+    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(120)).build().map_err(|e| e.to_string())?;
+    let res = http.post(format!("{base}/offline-devices/sync/commerce-recovery")).header("content-type", "application/json").header("x-runly-device", &device_id)
+        .header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await;
+    let reply: Value = match res {
+        Ok(r) if r.status().is_success() => match r.json().await { Ok(v) => v, Err(_) => return Ok(json!({ "ok": false, "reason": "REPLY_LOST", "ops": n, "recoveryId": recovery_id })) },
+        Ok(r) => { let s = r.status().as_u16(); let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)); return Ok(json!({ "ok": false, "reason": code.unwrap_or_else(|| format!("HTTP_{s}")), "ops": n, "recoveryId": recovery_id })); }
+        Err(_) => return Ok(json!({ "ok": false, "reason": "UNREACHABLE", "ops": n, "recoveryId": recovery_id })),
+    };
+    let mut r = lock(&rt)?;
+    let trust = r.identity()?.trust.ok_or("NOT_PROVISIONED")?;
+    let sent: Vec<(String, String)> = r.store.as_ref().ok_or("NO_STORE")?.recovery_ops()?.iter().map(|o| (o["opId"].as_str().unwrap_or("").to_string(), o["hash"].as_str().unwrap_or("").to_string())).collect();
+    let acks = reply["acks"].as_array().cloned().unwrap_or_default();
+    // Only ops still unacknowledged locally are updated; their acks are verified exactly as in ordinary sync.
+    let tally = r.store_mut()?.apply_commerce_acks(&sent, &acks, &trust, &device_id, now())?;
+    r.store.as_ref().ok_or("NO_STORE")?.recovery_delivered(&recovery_id, now())?;
+    r.audit(now(), "recovery-delivered", None)?;
+    Ok(json!({ "ok": true, "ops": n, "recoveryId": recovery_id, "summary": reply["summary"], "replayed": reply["replayed"], "result": tally }))
+}
+
+/// Cashier-facing commercial sync state (counters, oldest pending, last ack) and per-sale states.
+#[tauri::command]
+pub fn commerce_status(window: WebviewWindow, rt: Rt<'_>, sale_ids: Option<Vec<String>>) -> Result<Value, String> {
+    guard(&window)?;
+    let r = lock(&rt)?;
+    let Some(st) = r.store.as_ref() else { return Ok(json!({ "ok": true, "status": null })) };
+    let revoked = r.identity().map(|i| i.revoked).unwrap_or(false);
+    let ids = sale_ids.unwrap_or_default();
+    Ok(json!({ "ok": true, "revoked": revoked, "status": st.commerce_status()?, "sales": if ids.is_empty() { Value::Null } else { st.commerce_sale_states(&ids[..ids.len().min(200)])? } }))
+}

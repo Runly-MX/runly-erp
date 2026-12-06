@@ -236,7 +236,7 @@ pub fn trust_update_message(u: &Value) -> String {
     add.sort();
     ["runly.trust-update/v1", u["instanceId"].as_str().unwrap_or(""), &u["trustVersion"].as_i64().unwrap_or(0).to_string(), u["action"].as_str().unwrap_or(""), &retire.join(","), &add.join(","), &u["minGrantSerial"].as_i64().unwrap_or(0).to_string()].join("|")
 }
-fn verify_with(public_key: &str, msg: &str, sig: &str) -> bool {
+pub(crate) fn verify_with(public_key: &str, msg: &str, sig: &str) -> bool {
     match (b64d(public_key), b64d(sig)) { (Ok(k), Ok(sig)) => UnparsedPublicKey::new(&ED25519, k).verify(msg.as_bytes(), &sig).is_ok(), _ => false }
 }
 /// Next pinned trust, or why not. Retirement is authorised ONLY by the recovery authority: a compromised signing

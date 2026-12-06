@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod commerce_cmd;
 pub mod identity;
 pub mod localtime;
 pub mod money;
@@ -44,6 +45,8 @@ pub fn run() {
             commands::storage_restore,
             commands::storage_verify,
             commands::identity_recover_export,
+            commerce_cmd::commerce_recovery,
+            commerce_cmd::commerce_status,
         ])
         .run(tauri::generate_context!())
         .expect("runly local runtime failed to start");

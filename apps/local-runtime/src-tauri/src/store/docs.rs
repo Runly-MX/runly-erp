@@ -163,8 +163,10 @@ impl Store {
         };
         let copy = origin == "REPRINT" || prior > 0;
         let id = crate::runtime::uuid_v4()?;
-        conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,printer,note,created_by,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,'QUEUED',?8,?9,?10,?11,?11)",
-            params![id, who.company, who.terminal, kind, doc, origin, copy as i64, printer, note, who.user, now]).map_err(db_err)?;
+        // F02-E: the reprint note (who and why) is sealed; the plain column stays empty for new jobs.
+        let (nb, nm) = match note { Some(n) => { let (b, m) = self.seal_json(&format!("print-note|{}|{}", who.company, id), &json!(n))?; (Some(b), Some(m)) } None => (None, None) };
+        conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,printer,note,note_sealed,note_mac,created_by,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,'QUEUED',?8,NULL,?9,?10,?11,?12,?12)",
+            params![id, who.company, who.terminal, kind, doc, origin, copy as i64, printer, nb, nm, who.user, now]).map_err(db_err)?;
         Ok(id)
     }
 
@@ -181,20 +183,22 @@ impl Store {
         Ok(id)
     }
 
-    fn job_row(conn: &Connection, who: &Who, job: &str) -> Result<Value, String> {
-        conn.query_row("SELECT job_id,doc_kind,doc_id,origin,copy,state,printer,attempts,spool_job,error,note,created_by,created_at,updated_at,resolved_by FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", [job, who.company, who.terminal],
-            |r| Ok(json!({ "jobId": r.get::<_, String>(0)?, "docKind": r.get::<_, String>(1)?, "docId": r.get::<_, Option<String>>(2)?, "origin": r.get::<_, String>(3)?, "copy": r.get::<_, i64>(4)? == 1,
+    fn job_row(&self, conn: &Connection, who: &Who, job: &str) -> Result<Value, String> {
+        let mut v = conn.query_row("SELECT job_id,doc_kind,doc_id,origin,copy,state,printer,attempts,spool_job,error,note,created_by,created_at,updated_at,resolved_by,note_sealed,note_mac FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", [job, who.company, who.terminal],
+            |r| Ok((r.get::<_, Option<Vec<u8>>>(15)?, r.get::<_, Option<String>>(16)?, json!({ "jobId": r.get::<_, String>(0)?, "docKind": r.get::<_, String>(1)?, "docId": r.get::<_, Option<String>>(2)?, "origin": r.get::<_, String>(3)?, "copy": r.get::<_, i64>(4)? == 1,
                 "state": r.get::<_, String>(5)?, "printer": r.get::<_, Option<String>>(6)?, "attempts": r.get::<_, i64>(7)?, "spoolJob": r.get::<_, Option<i64>>(8)?, "error": r.get::<_, Option<String>>(9)?,
-                "note": r.get::<_, Option<String>>(10)?, "createdBy": r.get::<_, String>(11)?, "createdAt": r.get::<_, i64>(12)?, "updatedAt": r.get::<_, i64>(13)?, "resolvedBy": r.get::<_, Option<String>>(14)? })))
-            .optional().map_err(db_err)?.ok_or_else(|| "JOB_NOT_FOUND".into())
+                "note": r.get::<_, Option<String>>(10)?, "createdBy": r.get::<_, String>(11)?, "createdAt": r.get::<_, i64>(12)?, "updatedAt": r.get::<_, i64>(13)?, "resolvedBy": r.get::<_, Option<String>>(14)? }))))
+            .optional().map_err(db_err)?.ok_or_else(|| "JOB_NOT_FOUND".to_string())?;
+        if let (Some(b), Some(m)) = (&v.0, &v.1) { v.2["note"] = self.open_json(&format!("print-note|{}|{}", who.company, job), b, m)?; }
+        Ok(v.2)
     }
-    pub fn job_get(&self, who: &Who, job: &str) -> Result<Value, String> { Self::job_row(&self.conn, who, job) }
+    pub fn job_get(&self, who: &Who, job: &str) -> Result<Value, String> { self.job_row(&self.conn, who, job) }
 
     /// QUEUED/FAILED -> SENDING, committed BEFORE anything reaches Windows: a crash while sending leaves SENDING,
     /// which the next start turns into UNKNOWN (never retried automatically). UNKNOWN must be resolved by a person.
     pub fn print_claim(&mut self, who: &Who, job: &str, now: i64) -> Result<PrintTask, String> {
         let tx = self.begin()?;
-        let j = Self::job_row(&tx, who, job)?;
+        let j = self.job_row(&tx, who, job)?;
         let state = j["state"].as_str().unwrap_or("");
         if !["QUEUED", "FAILED"].contains(&state) { return Err(format!("JOB_NOT_DISPATCHABLE:{state}")); }
         let cfg = self.printer_get(&tx, who)?;
@@ -214,6 +218,8 @@ impl Store {
     pub fn print_finish(&mut self, who: &Who, job: &str, outcome: &Result<i64, String>, now: i64) -> Result<Value, String> {
         let n = match outcome {
             Ok(spool) => self.conn.execute("UPDATE print_job SET state='SUBMITTED', spool_job=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, spool, now]),
+            // The spooler did not answer in time: the paper may still come out, so it is UNKNOWN (never auto-resent).
+            Err(code) if code == "SPOOLER_TIMEOUT" => self.conn.execute("UPDATE print_job SET state='UNKNOWN', error=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, code, now]),
             Err(code) => self.conn.execute("UPDATE print_job SET state='FAILED', error=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, code.chars().take(120).collect::<String>(), now]),
         }.map_err(db_err)?;
         if n != 1 { return Err("JOB_STATE_CHANGED".into()); }

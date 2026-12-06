@@ -430,6 +430,12 @@ impl Runtime {
         Ok(identity::b64e(self.device_key()?.sign(msg.as_bytes()).as_ref()))
     }
 
+    /// F02-E: device signature over a recovery package message (fixed prefix; never arbitrary content).
+    pub fn sign_recovery_package(&self, msg: &str) -> Result<String, String> {
+        if !msg.starts_with(crate::store::commerce_sync::RECOVERY_PACKAGE_VERSION) { return Err("BAD_MESSAGE".into()); }
+        Ok(identity::b64e(self.device_key()?.sign(msg.as_bytes()).as_ref()))
+    }
+
     /// Restores a named backup from the backups folder (a name, never a path). Identity and grant are not part
     /// of a backup, so a restore cannot bring back a revoked or older authorization.
     pub fn restore_backup(&mut self, name: &str, now: i64) -> Result<Value, String> {

@@ -3,6 +3,7 @@
 //! lives in the vault; the SQLite file itself is NOT page-encrypted (see docs, section "Cifrado").
 pub mod backup;
 pub mod cart;
+pub mod commerce_sync;
 pub mod catalog;
 pub mod crypto;
 pub mod docs;

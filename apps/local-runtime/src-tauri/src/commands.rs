@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 use tauri::{State, Url, WebviewWindow};
 
-type Rt<'a> = State<'a, Mutex<Runtime>>;
+pub(crate) type Rt<'a> = State<'a, Mutex<Runtime>>;
 
 pub fn local_ui(url: &Url) -> bool {
     ((url.scheme() == "tauri" && url.host_str() == Some("localhost"))
@@ -17,19 +17,19 @@ pub fn local_ui(url: &Url) -> bool {
         && url.username().is_empty()
         && url.password().is_none()
 }
-fn guard(w: &WebviewWindow) -> Result<(), String> {
+pub(crate) fn guard(w: &WebviewWindow) -> Result<(), String> {
     match w.url() {
         Ok(u) if w.label() == "main" && local_ui(&u) => Ok(()),
         _ => Err("LOCAL_ONLY".into()),
     }
 }
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     let real = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
     // Debug builds only: the lab simulates a moved system clock across restarts.
     let offset = if cfg!(debug_assertions) { std::env::var("RUNLY_LR_CLOCK_OFFSET_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0) } else { 0 };
     real + offset
 }
-fn lock<'a>(rt: &'a Rt) -> Result<std::sync::MutexGuard<'a, Runtime>, String> {
+pub(crate) fn lock<'a>(rt: &'a Rt) -> Result<std::sync::MutexGuard<'a, Runtime>, String> {
     rt.lock().map_err(|_| "STATE_POISONED".into())
 }
 
@@ -253,7 +253,16 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             let task = match lock(&rt)?.doc_claim(&job, now())? { Ok(t) => t, Err(denied) => return Ok(denied) };
             let output = crate::print::lab_output_dir().map(|d| d.join(format!("{job}.pdf")));
             let t2 = task.clone();
-            let outcome = tauri::async_runtime::spawn_blocking(move || crate::print::print(&t2, output.as_deref())).await.map_err(|_| "PRINT_THREAD".to_string())?;
+            // F02-E: a hung spooler must not freeze the till. After the timeout the job becomes UNKNOWN (it may still
+            // print) and is never resent automatically; the detached thread finishes or dies on its own.
+            let outcome = tauri::async_runtime::spawn_blocking(move || {
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    if cfg!(debug_assertions) { if let Some(ms) = std::env::var("RUNLY_LR_PRINT_HANG_MS").ok().and_then(|v| v.parse::<u64>().ok()) { std::thread::sleep(std::time::Duration::from_millis(ms)); } }
+                    let _ = tx.send(crate::print::print(&t2, output.as_deref()));
+                });
+                rx.recv_timeout(spooler_timeout()).unwrap_or_else(|_| Err("SPOOLER_TIMEOUT".to_string()))
+            }).await.map_err(|_| "PRINT_THREAD".to_string())?;
             let spooler = match &outcome { Ok(id) => { let (p, id) = (task.printer.clone(), *id); blocking(Box::new(move || Ok(crate::print::job_status(&p, id)))).await.unwrap_or(Value::Null) } Err(_) => Value::Null };
             let rec = lock(&rt)?.doc_finish(&job, &outcome, now())?;
             Ok(json!({ "ok": outcome.is_ok(), "job": rec, "error": outcome.err(), "spooler": spooler }))
@@ -305,7 +314,12 @@ pub fn local_pending(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
     Ok(json!({ "items": lock(&rt)?.pending()? }))
 }
 
-fn https_or_debug(base: &str) -> Result<String, String> {
+fn spooler_timeout() -> std::time::Duration {
+    let lab = if cfg!(debug_assertions) { std::env::var("RUNLY_LR_SPOOLER_TIMEOUT_MS").ok().and_then(|v| v.parse::<u64>().ok()) } else { None };
+    std::time::Duration::from_millis(lab.unwrap_or(45_000))
+}
+
+pub(crate) fn https_or_debug(base: &str) -> Result<String, String> {
     let base = base.trim_end_matches('/').to_string();
     if base.starts_with("https://") || (cfg!(debug_assertions) && base.starts_with("http://")) { Ok(base) } else { Err("HTTPS_REQUIRED".into()) }
 }
@@ -338,6 +352,16 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
             // the same op ids is what resolves it.
             Ok(reply) => summary["push"] = r.store_mut()?.apply_push_reply(&sent, &reply, local_max, now())?,
             Err(code) => { r.store_mut()?.push_failed(&sent, &code, now())?; summary["push"] = json!({ "error": code }); }
+        }
+    }
+    // F02-E: commercial operations (sessions, sales + receipts, movements, closes) go to the instance's dedicated
+    // endpoint, independent of the catalog pull below; acks are verified before anything is marked consolidated.
+    if real.unwrap_or(false) {
+        summary["commerce"] = crate::commerce_cmd::commerce_push(&rt, &http, &base, &device_id, &instance_id).await;
+        if summary["commerce"]["revoked"] == json!(true) {
+            let r = lock(&rt)?;
+            let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;
+            return Ok(json!({ "ok": true, "summary": summary, "status": status, "revoked": true }));
         }
     }
     // Pull: pages until the server says it is done; each page commits data and cursor together.

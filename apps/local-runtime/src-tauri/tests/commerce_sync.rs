@@ -1,0 +1,177 @@
+//! F02-E: commercial delivery state machine on real SQLite: claim order and attachments, acks that only count when
+//! signed by the pinned trust AND bound to the op id + content hash, waiting/reconciliation polling, crash while in
+//! flight, sealed reprint notes, spooler timeout -> UNKNOWN, and in-place upgrades v5 -> v7 and v6 -> v7 with data.
+use ring::rand::SystemRandom;
+use ring::signature::{Ed25519KeyPair, KeyPair};
+use runly_local_runtime_lib::identity::{b64e, Trust, TrustKey};
+use runly_local_runtime_lib::store::cart::{sha_hex, Who};
+use runly_local_runtime_lib::store::commerce_sync::{ack_message, ACK_VERSION, RECONCILE_POLL_MS};
+use runly_local_runtime_lib::store::journal::Actor;
+use runly_local_runtime_lib::store::{Store, MIGRATIONS};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+
+const MASTER: [u8; 32] = [7u8; 32];
+fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02e-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn open(d: &Path) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
+fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
+fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }
+fn actor(user: &str) -> Actor { Actor { user_id: user.into(), device_id: "dev".into(), instance_id: "inst".into(), company_id: "co".into(), app_id: "runly.pos".into(), grant_serial: 1, clock_high_water: 0 } }
+fn hexsha(b: &[u8]) -> String { ring::digest::digest(&ring::digest::SHA256, b).as_ref().iter().map(|x| format!("{x:02x}")).collect() }
+fn state(s: &Store, op: &str) -> (String, Option<String>, i64) { s.conn.query_row("SELECT state,last_error,next_attempt_at FROM outbox WHERE op_id=?1", [op], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap() }
+
+fn catalog(s: &mut Store) {
+    let row = json!({ "productId": "p-A", "rows": [{ "id": "A", "productId": "p-A", "variantId": null, "sku": "SKU-A", "barcode": "750A", "name": "Producto A", "variantLabel": null,
+        "priceMinor": 100, "price": "10.00", "currency": "MXN", "tax": { "rate": "16.0000", "included": false }, "priceVersion": 1, "active": true, "trackStock": false }] });
+    let (g, f) = s.projection_begin("co", 1).unwrap();
+    s.apply_projection_page("co", &[row], "c", g, 2).unwrap();
+    s.projection_finish("co", &json!({ "count": 1, "digest": hexsha(b"p-A"), "variantCount": 0, "variantDigest": hexsha(b"") }), f, g, &json!({ "projectionVersion": 1, "outletId": "o1", "currency": "MXN" }), 3).unwrap();
+    s.folio_install_series("co", &json!({ "seriesId": "s1", "code": "T1", "outletId": "o1", "terminalId": "t1", "generation": 1, "status": "ACTIVE" }), 5).unwrap();
+    s.folio_install_lease("co", &json!({ "leaseId": "l1", "seriesId": "s1", "from": 1, "to": 500, "epoch": 0 }), 5).unwrap();
+}
+fn setup(d: &Path) -> Store { let mut s = open(d); catalog(&mut s); s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap(); s }
+fn sell(s: &mut Store, n: u32, at: i64) -> Value {
+    let w = who("u1");
+    let c = id(n);
+    s.cart_create(&w, &id(10_000 + n), &c, at).unwrap();
+    s.cart_add(&w, &c, &id(20_000 + n), Some("SKU-A"), None, 1, at).unwrap();
+    let total = s.cart_get(&w, &c, at).unwrap()["totals"]["totalAmount"].as_str().unwrap().to_string();
+    let hash = s.cart_prepare(&w, &c, &id(30_000 + n), &total, at).unwrap()["preparedHash"].as_str().unwrap().to_string();
+    s.charge_begin(&w, &id(40_000 + n), &c, &hash, at).unwrap();
+    s.charge_confirm(&w, &actor("u1"), &id(40_000 + n), &json!([{ "method": "CASH", "tendered": "100.00" }]), &json!({ "cashierName": "Ana" }), 1, at).unwrap()
+}
+
+struct Instance { key: Ed25519KeyPair, trust: Trust }
+fn instance() -> Instance {
+    let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+    let key = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+    let trust = Trust { instance_id: "inst".into(), keys: vec![TrustKey { kid: "k1".into(), public_key: b64e(key.public_key().as_ref()) }], recovery_key: None, trust_version: 1, min_grant_serial: 0 };
+    Instance { key, trust }
+}
+fn ack(i: &Instance, op: &Value, state: &str, code: Option<&str>) -> Value {
+    let mut a = json!({ "v": ACK_VERSION, "opId": op["opId"], "entityId": "e", "payloadHash": op["hash"], "state": state, "centralRef": format!("ref:{}", op["seq"]), "reasonCode": code, "kid": "k1" });
+    a["sig"] = json!(b64e(i.key.sign(ack_message("inst", "dev", &a).as_bytes()).as_ref()));
+    a
+}
+fn sent(batch: &[Value]) -> Vec<(String, String)> { batch.iter().map(|o| (o["opId"].as_str().unwrap().to_string(), o["hash"].as_str().unwrap().to_string())).collect() }
+
+#[test]
+fn claim_sends_in_journal_order_with_the_receipt_and_only_verified_acks_count() {
+    let d = dir("acks");
+    let mut s = setup(&d);
+    let w = who("u1");
+    let sales: Vec<Value> = (1..=4).map(|n| sell(&mut s, n, 10 + n as i64)).collect();
+    s.till_movement(&w, &actor("u1"), &id(2), "IN", "20.00", &json!({ "reason": "Cambio" }), None, 30).unwrap();
+    let batch = s.claim_commerce(100, 100).unwrap();
+    let types: Vec<&str> = batch.iter().map(|o| o["opType"].as_str().unwrap()).collect();
+    assert_eq!(types, ["commerce.session.open", "commerce.sale.commit", "commerce.sale.commit", "commerce.sale.commit", "commerce.sale.commit", "commerce.cash.movement"]);
+    assert!(batch.windows(2).all(|p| p[0]["seq"].as_i64() < p[1]["seq"].as_i64()));
+    let sale = &batch[1];
+    let receipt = &sale["attachments"]["receipt"];
+    assert_eq!(receipt["saleId"], sale["payload"]["saleId"]);
+    let mut body = receipt.clone(); body.as_object_mut().unwrap().remove("integrity");
+    assert_eq!(json!(sha_hex(&body)), sale["payload"]["receiptHash"], "the receipt travels exactly as it was issued");
+    assert_eq!(sale["hash"], json!(sha_hex(&sale["payload"])));
+    assert_eq!(state(&s, batch[0]["opId"].as_str().unwrap()).0, "IN_FLIGHT");
+    assert!(s.claim_commerce(100, 100).unwrap().is_empty(), "an op in flight is never claimed twice");
+
+    let i = instance();
+    let mut forged = ack(&i, &batch[5], "APPLIED", None); forged["sig"] = json!(b64e(&[1u8; 64]));
+    let mut rebound = ack(&i, &batch[4], "APPLIED", None); rebound["payloadHash"] = json!("0".repeat(64)); // valid shape, other content
+    let acks = vec![ack(&i, &batch[0], "APPLIED", None), ack(&i, &batch[1], "DUPLICATE", None), ack(&i, &batch[2], "WAITING_DEPENDENCY", Some("SESSION_PENDING")),
+        ack(&i, &batch[3], "RECONCILE", Some("QUOTA_EXCEEDED")), rebound, forged];
+    let tally = s.apply_commerce_acks(&sent(&batch), &acks, &i.trust, "dev", 1_000).unwrap();
+    assert_eq!(tally["acknowledged"], 2); assert_eq!(tally["waiting"], 1); assert_eq!(tally["reconcile"], 1); assert_eq!(tally["invalidAck"], 2);
+    let st: Vec<(String, Option<String>, i64)> = batch.iter().map(|o| state(&s, o["opId"].as_str().unwrap())).collect();
+    assert_eq!(st[0].0, "ACKNOWLEDGED"); assert_eq!(st[1].0, "ACKNOWLEDGED");
+    assert_eq!((st[2].0.as_str(), st[2].1.as_deref(), st[2].2), ("RETRYABLE", Some("SESSION_PENDING"), 31_000));
+    assert_eq!((st[3].0.as_str(), st[3].1.as_deref(), st[3].2), ("RECONCILIATION_REQUIRED", Some("QUOTA_EXCEEDED"), 1_000 + RECONCILE_POLL_MS));
+    assert_eq!((st[4].0.as_str(), st[4].1.as_deref()), ("RETRYABLE", Some("ACK_INVALID")), "an ack for other content is no answer");
+    assert_eq!((st[5].0.as_str(), st[5].1.as_deref()), ("RETRYABLE", Some("ACK_INVALID")), "a forged signature is no answer");
+    assert_eq!(s.conn.query_row("SELECT remote_ref FROM outbox WHERE op_id=?1", [batch[0]["opId"].as_str().unwrap()], |r| r.get::<_, String>(0)).unwrap(), "ref:1");
+    assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM commerce_ack", [], |r| r.get::<_, i64>(0)).unwrap(), 4, "only verified acks are kept as evidence");
+    let c = s.commerce_status().unwrap();
+    assert_eq!((c["consolidated"].as_i64(), c["waiting"].as_i64(), c["reconcile"].as_i64(), c["pending"].as_i64()), (Some(2), Some(1), Some(1), Some(2)));
+    assert_eq!(c["salesPending"], 3);
+    let states = s.commerce_sale_states(&[sales[0]["saleId"].as_str().unwrap().to_string()]).unwrap();
+    assert_eq!(states[sales[0]["saleId"].as_str().unwrap()]["state"], "ACKNOWLEDGED");
+
+    // Polling: waits come back after ~30 s, reconciliation after its poll interval; acknowledged ops never.
+    let later: Vec<String> = s.claim_commerce(31_000 + 4_000, 100).unwrap().iter().map(|o| o["opId"].as_str().unwrap().to_string()).collect();
+    assert!(later.contains(&batch[2]["opId"].as_str().unwrap().to_string()) && !later.contains(&batch[3]["opId"].as_str().unwrap().to_string()));
+    s.commerce_failed(&later.iter().map(|x| (x.clone(), String::new())).collect::<Vec<_>>(), "UNREACHABLE", Some(0), 40_000).unwrap();
+    let poll: Vec<Value> = s.claim_commerce(1_000 + RECONCILE_POLL_MS, 100).unwrap();
+    assert!(poll.iter().any(|o| o["opId"] == batch[3]["opId"]), "a person may have resolved it: ask again");
+    assert!(!poll.iter().any(|o| o["opId"] == batch[0]["opId"]));
+    // A refusal is final (CONFLICT) and recorded.
+    let refused: Vec<Value> = poll.iter().filter(|o| o["opId"] == batch[3]["opId"]).cloned().collect();
+    s.apply_commerce_acks(&sent(&refused), &[ack(&i, &refused[0], "RESOLVED", Some("REJECTED_BY_REVIEW"))], &i.trust, "dev", 2_000_000).unwrap();
+    assert_eq!(state(&s, batch[3]["opId"].as_str().unwrap()).0, "CONFLICT");
+    assert_eq!(s.conn.query_row("SELECT code FROM conflict WHERE op_id=?1", [batch[3]["opId"].as_str().unwrap()], |r| r.get::<_, String>(0)).unwrap(), "REJECTED_BY_REVIEW");
+}
+
+#[test]
+fn a_crash_in_flight_resends_the_same_ops_with_the_same_content() {
+    let d = dir("crash");
+    let mut s = setup(&d);
+    sell(&mut s, 1, 10);
+    let first = s.claim_commerce(100, 100).unwrap();
+    drop(s); // killed while the request was on the wire
+    let mut s = open(&d);
+    assert_eq!(s.recover_in_flight(200).unwrap(), 2);
+    let again = s.claim_commerce(200, 100).unwrap();
+    assert_eq!(sent(&first), sent(&again), "same op ids, same hashes: the instance answers DUPLICATE, never a second sale");
+}
+
+#[test]
+fn reprint_notes_are_sealed_and_a_hung_spooler_leaves_the_job_unknown() {
+    let d = dir("print");
+    let mut s = setup(&d);
+    let w = who("u1");
+    s.printer_set(&w, &json!({ "printer": "Lab Printer", "paper": 80, "columns": 42, "mode": "MANUAL", "version": 0 }), 5).unwrap();
+    let sid = sell(&mut s, 1, 20)["saleId"].as_str().unwrap().to_string();
+    let j = s.job_enqueue(&w, "SALE", Some(&sid), "REPRINT", Some("Ana Lopez: cliente pidió copia"), 30).unwrap();
+    let (plain, sealed): (Option<String>, Option<Vec<u8>>) = s.conn.query_row("SELECT note, note_sealed FROM print_job WHERE job_id=?1", [&j], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert!(plain.is_none() && sealed.is_some(), "the note is not stored in clear");
+    assert!(!String::from_utf8_lossy(&sealed.unwrap()).contains("Ana Lopez"));
+    assert_eq!(s.job_get(&w, &j).unwrap()["note"], "Ana Lopez: cliente pidió copia");
+    s.print_claim(&w, &j, 31).unwrap();
+    let r = s.print_finish(&w, &j, &Err("SPOOLER_TIMEOUT".into()), 90).unwrap();
+    assert_eq!((r["state"].as_str(), r["error"].as_str()), (Some("UNKNOWN"), Some("SPOOLER_TIMEOUT")), "never FAILED: it may still print, so it is not resent");
+    assert!(s.print_claim(&w, &j, 91).is_err(), "UNKNOWN is only resolved by a person");
+}
+
+#[test]
+fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable() {
+    // v5 (F02-C): an open till with a movement written by that schema.
+    let d = dir("v5");
+    {
+        let mut s = Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..5]).unwrap();
+        catalog(&mut s);
+        s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
+        s.till_movement(&who("u1"), &actor("u1"), &id(2), "IN", "5.00", &json!({ "reason": "Cambio" }), None, 2).unwrap();
+        assert_eq!(s.schema_version().unwrap(), 5);
+    }
+    let mut s = open(&d);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().version);
+    assert!(d.join("store.pre-v5").exists(), "pre-upgrade snapshot kept");
+    assert_eq!(s.till_current(&who("u1"), true).unwrap()["summary"]["expected"], "105.00");
+    sell(&mut s, 1, 10);
+    let ops = s.claim_commerce(100, 100).unwrap();
+    assert_eq!(ops.len(), 3, "the v5 session + movement and the new sale are all deliverable");
+    assert!(s.verify_integrity().unwrap()["ok"].as_bool().unwrap());
+    // v6 (F02-D): sales and a print job with a plain note survive; the old note stays readable.
+    let d = dir("v6");
+    {
+        let mut s = Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..6]).unwrap();
+        catalog(&mut s);
+        s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
+        let sid = sell(&mut s, 1, 10)["saleId"].as_str().unwrap().to_string();
+        s.conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,note,created_by,created_at,updated_at) VALUES('j-old','co','t1','SALE',?1,'REPRINT',1,'QUEUED','nota antigua','u1',11,11)", [sid]).unwrap();
+    }
+    let s = open(&d);
+    assert_eq!(s.schema_version().unwrap(), 7);
+    assert_eq!(s.job_get(&who("u1"), "j-old").unwrap()["note"], "nota antigua");
+    assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM sale", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+}
