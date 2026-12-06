@@ -2,6 +2,7 @@ pub mod commands;
 pub mod identity;
 pub mod money;
 pub mod pos;
+pub mod receipt;
 pub mod runtime;
 pub mod store;
 pub mod vault;

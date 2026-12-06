@@ -17,3 +17,4 @@ export { lineTotals, percentDiscount, parseScaled, formatMinor, MoneyError } fro
 export { AVAILABILITY, STOCK_POLICIES, validateQuota, remainingQuota, decideLine } from './stock-contracts.js'
 export { UNITS, UNITS_ENABLED, assertQuantity } from './units-contract.js'
 export { TRUST_UPDATE_VERSION, trustUpdateMessage, initialTrust, applyTrustUpdate, grantAcceptable } from './trust-recovery.js'
+export { RECEIPT_LAYOUT_VERSION, PAPER, layoutReceipt, modelFromDeviceSnapshot, modelFromServerDocument, modelFromCashClose, receiptHtml, receiptText, receiptEscPos, groupAmount, ratePercent, wrap as wrapReceiptText } from './receipt-layout.js'

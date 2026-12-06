@@ -1,0 +1,7166 @@
+[
+ {
+  "name": "v1-single",
+  "kind": "SALE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v1",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "43.00",
+     "tendered": "43.00",
+     "change": "0.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "5.93",
+     "totalAmount": "43.00",
+     "snapshot": {
+      "name": "Producto 3",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "43.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "37.07",
+    "taxAmount": "5.93",
+    "totalAmount": "43.00"
+   }
+  },
+  "lines": [
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "             VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha           2026-12-06 13:59",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Producto 3",
+    "b": 0
+   },
+   {
+    "t": "  1 x 43.00                43.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                   37.07",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                   5.93",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                 $43.00",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                  $43.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                  $43.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                     $0.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": " Comprobante de venta. No es un",
+    "b": 0
+   },
+   {
+    "t": "             CFDI.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "1cdb22ed-de28-4573-a16b-06379f1b",
+    "b": 0
+   },
+   {
+    "t": "              8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v1-single",
+  "kind": "SALE",
+  "columns": 42,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v1",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "43.00",
+     "tendered": "43.00",
+     "change": "0.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "5.93",
+     "totalAmount": "43.00",
+     "snapshot": {
+      "name": "Producto 3",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "43.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "37.07",
+    "taxAmount": "5.93",
+    "totalAmount": "43.00"
+   }
+  },
+  "lines": [
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                  VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                     LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                     2026-12-06 13:59",
+    "b": 0
+   },
+   {
+    "t": "Cajero                           Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Producto 3",
+    "b": 0
+   },
+   {
+    "t": "  1 x 43.00                          43.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                             37.07",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                             5.93",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                           $43.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                            $43.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                            $43.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                               $0.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "   Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": " Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v1-single",
+  "kind": "SALE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v1",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "43.00",
+     "tendered": "43.00",
+     "change": "0.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "5.93",
+     "totalAmount": "43.00",
+     "snapshot": {
+      "name": "Producto 3",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "43.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "37.07",
+    "taxAmount": "5.93",
+    "totalAmount": "43.00"
+   }
+  },
+  "lines": [
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                     VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                           2026-12-06 13:59",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Producto 3",
+    "b": 0
+   },
+   {
+    "t": "  1 x 43.00                                43.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                   37.07",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                                   5.93",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                 $43.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                                  $43.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                                  $43.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                                     $0.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "      Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": "    Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-full",
+  "kind": "SALE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": true,
+    "showTaxBreakdown": true,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!",
+    "promo": "2x1 en postres los martes",
+    "returnPolicy": "Cambios dentro de 7 dias con este comprobante."
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "1234593.50",
+     "tendered": "1234600.00",
+     "change": "6.50"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "1.50",
+     "taxAmount": "3.66",
+     "totalAmount": "26.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada extra caliente",
+      "variantLabel": "Grande",
+      "sku": "SKU-000004",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "1234567.00",
+     "snapshot": {
+      "name": "Libro de cocina mexicana",
+      "variantLabel": null,
+      "sku": "LIB-1",
+      "unitPrice": "1234567.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "1234589.84",
+    "taxAmount": "3.66",
+    "totalAmount": "1234593.50"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "             VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche",
+    "b": 0
+   },
+   {
+    "t": "deslactosada extra caliente",
+    "b": 0
+   },
+   {
+    "t": "(Grande)",
+    "b": 0
+   },
+   {
+    "t": "  2 x 14.00                26.50",
+    "b": 0
+   },
+   {
+    "t": "  SKU SKU-000004",
+    "b": 0
+   },
+   {
+    "t": "  Descuento                -1.50",
+    "b": 0
+   },
+   {
+    "t": "Libro de cocina mexicana",
+    "b": 0
+   },
+   {
+    "t": "  1 x 1,234,567.00  1,234,567.00",
+    "b": 0
+   },
+   {
+    "t": "  SKU LIB-1",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal            1,234,589.84",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                3.66",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN          $1,234,593.50",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo           $1,234,593.50",
+    "b": 0
+   },
+   {
+    "t": "Recibido           $1,234,600.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                     $6.50",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "    ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "   2x1 en postres los martes",
+    "b": 0
+   },
+   {
+    "t": "  Cambios dentro de 7 dias con",
+    "b": 0
+   },
+   {
+    "t": "       este comprobante.",
+    "b": 0
+   },
+   {
+    "t": " Comprobante de venta. No es un",
+    "b": 0
+   },
+   {
+    "t": "             CFDI.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "1cdb22ed-de28-4573-a16b-06379f1b",
+    "b": 0
+   },
+   {
+    "t": "              8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-full",
+  "kind": "SALE",
+  "columns": 32,
+  "opts": {
+   "copy": true,
+   "copyNote": "Reimpresion 2026-12-06 15:00 por Ana",
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": true,
+    "showTaxBreakdown": true,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!",
+    "promo": "2x1 en postres los martes",
+    "returnPolicy": "Cambios dentro de 7 dias con este comprobante."
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "1234593.50",
+     "tendered": "1234600.00",
+     "change": "6.50"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "1.50",
+     "taxAmount": "3.66",
+     "totalAmount": "26.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada extra caliente",
+      "variantLabel": "Grande",
+      "sku": "SKU-000004",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "1234567.00",
+     "snapshot": {
+      "name": "Libro de cocina mexicana",
+      "variantLabel": null,
+      "sku": "LIB-1",
+      "unitPrice": "1234567.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "1234589.84",
+    "taxAmount": "3.66",
+    "totalAmount": "1234593.50"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "             VENTA",
+    "b": 1
+   },
+   {
+    "t": "         *** COPIA ***",
+    "b": 1
+   },
+   {
+    "t": "Reimpresion 2026-12-06 15:00 por",
+    "b": 0
+   },
+   {
+    "t": "              Ana",
+    "b": 0
+   },
+   {
+    "t": "Folio           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche",
+    "b": 0
+   },
+   {
+    "t": "deslactosada extra caliente",
+    "b": 0
+   },
+   {
+    "t": "(Grande)",
+    "b": 0
+   },
+   {
+    "t": "  2 x 14.00                26.50",
+    "b": 0
+   },
+   {
+    "t": "  SKU SKU-000004",
+    "b": 0
+   },
+   {
+    "t": "  Descuento                -1.50",
+    "b": 0
+   },
+   {
+    "t": "Libro de cocina mexicana",
+    "b": 0
+   },
+   {
+    "t": "  1 x 1,234,567.00  1,234,567.00",
+    "b": 0
+   },
+   {
+    "t": "  SKU LIB-1",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal            1,234,589.84",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                3.66",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN          $1,234,593.50",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo           $1,234,593.50",
+    "b": 0
+   },
+   {
+    "t": "Recibido           $1,234,600.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                     $6.50",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "    ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "   2x1 en postres los martes",
+    "b": 0
+   },
+   {
+    "t": "  Cambios dentro de 7 dias con",
+    "b": 0
+   },
+   {
+    "t": "       este comprobante.",
+    "b": 0
+   },
+   {
+    "t": " Comprobante de venta. No es un",
+    "b": 0
+   },
+   {
+    "t": "             CFDI.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "1cdb22ed-de28-4573-a16b-06379f1b",
+    "b": 0
+   },
+   {
+    "t": "              8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-full",
+  "kind": "SALE",
+  "columns": 42,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": true,
+    "showTaxBreakdown": true,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!",
+    "promo": "2x1 en postres los martes",
+    "returnPolicy": "Cambios dentro de 7 dias con este comprobante."
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "1234593.50",
+     "tendered": "1234600.00",
+     "change": "6.50"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "1.50",
+     "taxAmount": "3.66",
+     "totalAmount": "26.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada extra caliente",
+      "variantLabel": "Grande",
+      "sku": "SKU-000004",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "1234567.00",
+     "snapshot": {
+      "name": "Libro de cocina mexicana",
+      "variantLabel": null,
+      "sku": "LIB-1",
+      "unitPrice": "1234567.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "1234589.84",
+    "taxAmount": "3.66",
+    "totalAmount": "1234593.50"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "            Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "    Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "               55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "            RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "             Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                  VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                     LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                     2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                           Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche",
+    "b": 0
+   },
+   {
+    "t": "deslactosada extra caliente (Grande)",
+    "b": 0
+   },
+   {
+    "t": "  2 x 14.00                          26.50",
+    "b": 0
+   },
+   {
+    "t": "  SKU SKU-000004",
+    "b": 0
+   },
+   {
+    "t": "  Descuento                          -1.50",
+    "b": 0
+   },
+   {
+    "t": "Libro de cocina mexicana",
+    "b": 0
+   },
+   {
+    "t": "  1 x 1,234,567.00            1,234,567.00",
+    "b": 0
+   },
+   {
+    "t": "  SKU LIB-1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                      1,234,589.84",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                          3.66",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                    $1,234,593.50",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                     $1,234,593.50",
+    "b": 0
+   },
+   {
+    "t": "Recibido                     $1,234,600.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                               $6.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "         ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "        2x1 en postres los martes",
+    "b": 0
+   },
+   {
+    "t": "    Cambios dentro de 7 dias con este",
+    "b": 0
+   },
+   {
+    "t": "               comprobante.",
+    "b": 0
+   },
+   {
+    "t": "   Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": " Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-full",
+  "kind": "SALE",
+  "columns": 42,
+  "opts": {
+   "copy": true,
+   "copyNote": "Reimpresion 2026-12-06 15:00 por Ana",
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": true,
+    "showTaxBreakdown": true,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!",
+    "promo": "2x1 en postres los martes",
+    "returnPolicy": "Cambios dentro de 7 dias con este comprobante."
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "1234593.50",
+     "tendered": "1234600.00",
+     "change": "6.50"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "1.50",
+     "taxAmount": "3.66",
+     "totalAmount": "26.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada extra caliente",
+      "variantLabel": "Grande",
+      "sku": "SKU-000004",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "1234567.00",
+     "snapshot": {
+      "name": "Libro de cocina mexicana",
+      "variantLabel": null,
+      "sku": "LIB-1",
+      "unitPrice": "1234567.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "1234589.84",
+    "taxAmount": "3.66",
+    "totalAmount": "1234593.50"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "            Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "    Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "               55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "            RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "             Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                  VENTA",
+    "b": 1
+   },
+   {
+    "t": "              *** COPIA ***",
+    "b": 1
+   },
+   {
+    "t": "   Reimpresion 2026-12-06 15:00 por Ana",
+    "b": 0
+   },
+   {
+    "t": "Folio                     LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                     2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                           Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche",
+    "b": 0
+   },
+   {
+    "t": "deslactosada extra caliente (Grande)",
+    "b": 0
+   },
+   {
+    "t": "  2 x 14.00                          26.50",
+    "b": 0
+   },
+   {
+    "t": "  SKU SKU-000004",
+    "b": 0
+   },
+   {
+    "t": "  Descuento                          -1.50",
+    "b": 0
+   },
+   {
+    "t": "Libro de cocina mexicana",
+    "b": 0
+   },
+   {
+    "t": "  1 x 1,234,567.00            1,234,567.00",
+    "b": 0
+   },
+   {
+    "t": "  SKU LIB-1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                      1,234,589.84",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                          3.66",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                    $1,234,593.50",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                     $1,234,593.50",
+    "b": 0
+   },
+   {
+    "t": "Recibido                     $1,234,600.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                               $6.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "         ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "        2x1 en postres los martes",
+    "b": 0
+   },
+   {
+    "t": "    Cambios dentro de 7 dias con este",
+    "b": 0
+   },
+   {
+    "t": "               comprobante.",
+    "b": 0
+   },
+   {
+    "t": "   Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": " Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-full",
+  "kind": "SALE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": true,
+    "showTaxBreakdown": true,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!",
+    "promo": "2x1 en postres los martes",
+    "returnPolicy": "Cambios dentro de 7 dias con este comprobante."
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "1234593.50",
+     "tendered": "1234600.00",
+     "change": "6.50"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "1.50",
+     "taxAmount": "3.66",
+     "totalAmount": "26.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada extra caliente",
+      "variantLabel": "Grande",
+      "sku": "SKU-000004",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "1234567.00",
+     "snapshot": {
+      "name": "Libro de cocina mexicana",
+      "variantLabel": null,
+      "sku": "LIB-1",
+      "unitPrice": "1234567.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "1234589.84",
+    "taxAmount": "3.66",
+    "totalAmount": "1234593.50"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                     VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche deslactosada",
+    "b": 0
+   },
+   {
+    "t": "extra caliente (Grande)",
+    "b": 0
+   },
+   {
+    "t": "  2 x 14.00                                26.50",
+    "b": 0
+   },
+   {
+    "t": "  SKU SKU-000004",
+    "b": 0
+   },
+   {
+    "t": "  Descuento                                -1.50",
+    "b": 0
+   },
+   {
+    "t": "Libro de cocina mexicana",
+    "b": 0
+   },
+   {
+    "t": "  1 x 1,234,567.00                  1,234,567.00",
+    "b": 0
+   },
+   {
+    "t": "  SKU LIB-1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                            1,234,589.84",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                                3.66",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                          $1,234,593.50",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                           $1,234,593.50",
+    "b": 0
+   },
+   {
+    "t": "Recibido                           $1,234,600.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                                     $6.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "            ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "           2x1 en postres los martes",
+    "b": 0
+   },
+   {
+    "t": " Cambios dentro de 7 dias con este comprobante.",
+    "b": 0
+   },
+   {
+    "t": "      Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": "    Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-full",
+  "kind": "SALE",
+  "columns": 48,
+  "opts": {
+   "copy": true,
+   "copyNote": "Reimpresion 2026-12-06 15:00 por Ana",
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": true,
+    "showTaxBreakdown": true,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!",
+    "promo": "2x1 en postres los martes",
+    "returnPolicy": "Cambios dentro de 7 dias con este comprobante."
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "1234593.50",
+     "tendered": "1234600.00",
+     "change": "6.50"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "1.50",
+     "taxAmount": "3.66",
+     "totalAmount": "26.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada extra caliente",
+      "variantLabel": "Grande",
+      "sku": "SKU-000004",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "1234567.00",
+     "snapshot": {
+      "name": "Libro de cocina mexicana",
+      "variantLabel": null,
+      "sku": "LIB-1",
+      "unitPrice": "1234567.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "1234589.84",
+    "taxAmount": "3.66",
+    "totalAmount": "1234593.50"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                     VENTA",
+    "b": 1
+   },
+   {
+    "t": "                 *** COPIA ***",
+    "b": 1
+   },
+   {
+    "t": "      Reimpresion 2026-12-06 15:00 por Ana",
+    "b": 0
+   },
+   {
+    "t": "Folio                           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche deslactosada",
+    "b": 0
+   },
+   {
+    "t": "extra caliente (Grande)",
+    "b": 0
+   },
+   {
+    "t": "  2 x 14.00                                26.50",
+    "b": 0
+   },
+   {
+    "t": "  SKU SKU-000004",
+    "b": 0
+   },
+   {
+    "t": "  Descuento                                -1.50",
+    "b": 0
+   },
+   {
+    "t": "Libro de cocina mexicana",
+    "b": 0
+   },
+   {
+    "t": "  1 x 1,234,567.00                  1,234,567.00",
+    "b": 0
+   },
+   {
+    "t": "  SKU LIB-1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                            1,234,589.84",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                                3.66",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                          $1,234,593.50",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                           $1,234,593.50",
+    "b": 0
+   },
+   {
+    "t": "Recibido                           $1,234,600.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                                     $6.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "            ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "           2x1 en postres los martes",
+    "b": 0
+   },
+   {
+    "t": " Cambios dentro de 7 dias con este comprobante.",
+    "b": 0
+   },
+   {
+    "t": "      Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": "    Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-mixed-tax",
+  "kind": "SALE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showTaxBreakdown": true
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "90.00",
+     "tendered": "100.00",
+     "change": "10.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "8.28",
+     "totalAmount": "60.00",
+     "snapshot": {
+      "name": "Refresco",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "20.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.33",
+     "totalAmount": "18.00",
+     "snapshot": {
+      "name": "Pan dulce",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "9.00",
+      "tax": {
+       "rate": "8.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "12.00",
+     "snapshot": {
+      "name": "Agua",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "12.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "80.39",
+    "taxAmount": "9.61",
+    "totalAmount": "90.00"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "             VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Refresco",
+    "b": 0
+   },
+   {
+    "t": "  3 x 20.00                60.00",
+    "b": 0
+   },
+   {
+    "t": "Pan dulce",
+    "b": 0
+   },
+   {
+    "t": "  2 x 9.00                 18.00",
+    "b": 0
+   },
+   {
+    "t": "Agua",
+    "b": 0
+   },
+   {
+    "t": "  1 x 12.00                12.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                   80.39",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                8.28",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 8%                 1.33",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                 $90.00",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                  $90.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                 $100.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                    $10.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": " Comprobante de venta. No es un",
+    "b": 0
+   },
+   {
+    "t": "             CFDI.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "1cdb22ed-de28-4573-a16b-06379f1b",
+    "b": 0
+   },
+   {
+    "t": "              8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-mixed-tax",
+  "kind": "SALE",
+  "columns": 42,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showTaxBreakdown": true
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "90.00",
+     "tendered": "100.00",
+     "change": "10.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "8.28",
+     "totalAmount": "60.00",
+     "snapshot": {
+      "name": "Refresco",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "20.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.33",
+     "totalAmount": "18.00",
+     "snapshot": {
+      "name": "Pan dulce",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "9.00",
+      "tax": {
+       "rate": "8.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "12.00",
+     "snapshot": {
+      "name": "Agua",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "12.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "80.39",
+    "taxAmount": "9.61",
+    "totalAmount": "90.00"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "            Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "    Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "               55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "            RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "             Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                  VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                     LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                     2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                           Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Refresco",
+    "b": 0
+   },
+   {
+    "t": "  3 x 20.00                          60.00",
+    "b": 0
+   },
+   {
+    "t": "Pan dulce",
+    "b": 0
+   },
+   {
+    "t": "  2 x 9.00                           18.00",
+    "b": 0
+   },
+   {
+    "t": "Agua",
+    "b": 0
+   },
+   {
+    "t": "  1 x 12.00                          12.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                             80.39",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                          8.28",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 8%                           1.33",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                           $90.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                            $90.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                           $100.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                              $10.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "   Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": " Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-mixed-tax",
+  "kind": "SALE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showTaxBreakdown": true
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "90.00",
+     "tendered": "100.00",
+     "change": "10.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "8.28",
+     "totalAmount": "60.00",
+     "snapshot": {
+      "name": "Refresco",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "20.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.33",
+     "totalAmount": "18.00",
+     "snapshot": {
+      "name": "Pan dulce",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "9.00",
+      "tax": {
+       "rate": "8.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.00",
+     "totalAmount": "12.00",
+     "snapshot": {
+      "name": "Agua",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "12.00",
+      "tax": {
+       "rate": "0.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "80.39",
+    "taxAmount": "9.61",
+    "totalAmount": "90.00"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                     VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Refresco",
+    "b": 0
+   },
+   {
+    "t": "  3 x 20.00                                60.00",
+    "b": 0
+   },
+   {
+    "t": "Pan dulce",
+    "b": 0
+   },
+   {
+    "t": "  2 x 9.00                                 18.00",
+    "b": 0
+   },
+   {
+    "t": "Agua",
+    "b": 0
+   },
+   {
+    "t": "  1 x 12.00                                12.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                   80.39",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                                8.28",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 8%                                 1.33",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                 $90.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                                  $90.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                                 $100.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                                    $10.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "      Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": "    Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-many",
+  "kind": "SALE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": false,
+    "showTaxBreakdown": false,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!"
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "800.00",
+     "tendered": "1000.00",
+     "change": "200.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 1",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 2",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 3",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 4",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 5",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 6",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 7",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 8",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 9",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 10",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 11",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 12",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 13",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 14",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 15",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 16",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 17",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 18",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 19",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 20",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 21",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 22",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 23",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 24",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 25",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 26",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 27",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 28",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 29",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 30",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 31",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 32",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 33",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 34",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 35",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 36",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 37",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 38",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 39",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 40",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "700.00",
+    "taxAmount": "55.20",
+    "totalAmount": "800.00"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "             VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Producto 1",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 2",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 3",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 4",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 5",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 6",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 7",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 8",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 9",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 10",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 11",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 12",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 13",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 14",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 15",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 16",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 17",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 18",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 19",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 20",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 21",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 22",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 23",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 24",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 25",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 26",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 27",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 28",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 29",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 30",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 31",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 32",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 33",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 34",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 35",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 36",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 37",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 38",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 39",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 40",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                10.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                  700.00",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                  55.20",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                $800.00",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                 $800.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido               $1,000.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                   $200.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "    ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": " Comprobante de venta. No es un",
+    "b": 0
+   },
+   {
+    "t": "             CFDI.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "1cdb22ed-de28-4573-a16b-06379f1b",
+    "b": 0
+   },
+   {
+    "t": "              8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-many",
+  "kind": "SALE",
+  "columns": 42,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": false,
+    "showTaxBreakdown": false,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!"
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "800.00",
+     "tendered": "1000.00",
+     "change": "200.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 1",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 2",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 3",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 4",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 5",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 6",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 7",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 8",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 9",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 10",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 11",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 12",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 13",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 14",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 15",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 16",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 17",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 18",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 19",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 20",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 21",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 22",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 23",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 24",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 25",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 26",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 27",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 28",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 29",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 30",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 31",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 32",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 33",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 34",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 35",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 36",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 37",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 38",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 39",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 40",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "700.00",
+    "taxAmount": "55.20",
+    "totalAmount": "800.00"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "            Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "    Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "               55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "            RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "             Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                  VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                     LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                     2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                           Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Producto 1",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 2",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 3",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 4",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 5",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 6",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 7",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 8",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 9",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 10",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 11",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 12",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 13",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 14",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 15",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 16",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 17",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 18",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 19",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 20",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 21",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 22",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 23",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 24",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 25",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 26",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 27",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 28",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 29",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 30",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 31",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 32",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 33",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 34",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 35",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 36",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 37",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 38",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                          20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 39",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                          30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 40",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                          10.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                            700.00",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                            55.20",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                          $800.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                           $800.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                         $1,000.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                             $200.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "         ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "   Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": " Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-many",
+  "kind": "SALE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": false,
+    "showTaxBreakdown": false,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!"
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "800.00",
+     "tendered": "1000.00",
+     "change": "200.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 1",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 2",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 3",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 4",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 5",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 6",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 7",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 8",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 9",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 10",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 11",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 12",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 13",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 14",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 15",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 16",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 17",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 18",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 19",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 20",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 21",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 22",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 23",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 24",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 25",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 26",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 27",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 28",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 29",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 30",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 31",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 32",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 33",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 34",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 35",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 36",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 37",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Producto 38",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "3",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "30.00",
+     "snapshot": {
+      "name": "Producto 39",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.38",
+     "totalAmount": "10.00",
+     "snapshot": {
+      "name": "Producto 40",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "10.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "700.00",
+    "taxAmount": "55.20",
+    "totalAmount": "800.00"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                     VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Producto 1",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 2",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 3",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 4",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 5",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 6",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 7",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 8",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 9",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 10",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 11",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 12",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 13",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 14",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 15",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 16",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 17",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 18",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 19",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 20",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 21",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 22",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 23",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 24",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 25",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 26",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 27",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 28",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 29",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 30",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 31",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 32",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 33",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 34",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 35",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 36",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 37",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 38",
+    "b": 0
+   },
+   {
+    "t": "  2 x 10.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 39",
+    "b": 0
+   },
+   {
+    "t": "  3 x 10.00                                30.00",
+    "b": 0
+   },
+   {
+    "t": "Producto 40",
+    "b": 0
+   },
+   {
+    "t": "  1 x 10.00                                10.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                  700.00",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                                  55.20",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                $800.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                                 $800.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                               $1,000.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                                   $200.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "            ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "      Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": "    Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-special",
+  "kind": "SALE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Tienda <b>\"Ñ\"</b> & Cía‮\u0007",
+    "address": null,
+    "phone": null,
+    "taxId": null,
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": null
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": false,
+    "showTaxBreakdown": false,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!"
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "100.00",
+     "tendered": "100.00",
+     "change": "0.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "13.78",
+     "totalAmount": "99.90",
+     "snapshot": {
+      "name": "Ⓡ Señal™ — piñata ÁÉÍÓÚ üñ ¿qué? <script>",
+      "variantLabel": "Rojo/Azul",
+      "sku": "SKU-000001",
+      "unitPrice": "99.90",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.01",
+     "totalAmount": "0.10",
+     "snapshot": {
+      "name": "SUPERCALIFRAGILISTICOESPIALIDOSOSUPERCALIFRAGILISTICO",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "0.10",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "86.21",
+    "taxAmount": "13.79",
+    "totalAmount": "100.00"
+   }
+  },
+  "lines": [
+   {
+    "t": "    Tienda <b>\"Ñ\"</b> & Cía",
+    "b": 1
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "             VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Ⓡ Señal™ — piñata ÁÉÍÓÚ üñ ¿qué?",
+    "b": 0
+   },
+   {
+    "t": "<script> (Rojo/Azul)",
+    "b": 0
+   },
+   {
+    "t": "  1 x 99.90                99.90",
+    "b": 0
+   },
+   {
+    "t": "SUPERCALIFRAGILISTICOESPIALIDOSO",
+    "b": 0
+   },
+   {
+    "t": "SUPERCALIFRAGILISTICO",
+    "b": 0
+   },
+   {
+    "t": "  1 x 0.10                  0.10",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                   86.21",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                  13.79",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                $100.00",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                 $100.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                 $100.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                     $0.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "    ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": " Comprobante de venta. No es un",
+    "b": 0
+   },
+   {
+    "t": "             CFDI.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "1cdb22ed-de28-4573-a16b-06379f1b",
+    "b": 0
+   },
+   {
+    "t": "              8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-special",
+  "kind": "SALE",
+  "columns": 42,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Tienda <b>\"Ñ\"</b> & Cía‮\u0007",
+    "address": null,
+    "phone": null,
+    "taxId": null,
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": null
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": false,
+    "showTaxBreakdown": false,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!"
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "100.00",
+     "tendered": "100.00",
+     "change": "0.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "13.78",
+     "totalAmount": "99.90",
+     "snapshot": {
+      "name": "Ⓡ Señal™ — piñata ÁÉÍÓÚ üñ ¿qué? <script>",
+      "variantLabel": "Rojo/Azul",
+      "sku": "SKU-000001",
+      "unitPrice": "99.90",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.01",
+     "totalAmount": "0.10",
+     "snapshot": {
+      "name": "SUPERCALIFRAGILISTICOESPIALIDOSOSUPERCALIFRAGILISTICO",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "0.10",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "86.21",
+    "taxAmount": "13.79",
+    "totalAmount": "100.00"
+   }
+  },
+  "lines": [
+   {
+    "t": "         Tienda <b>\"Ñ\"</b> & Cía",
+    "b": 1
+   },
+   {
+    "t": "             Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                  VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                     LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                     2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                           Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Ⓡ Señal™ — piñata ÁÉÍÓÚ üñ ¿qué? <script>",
+    "b": 0
+   },
+   {
+    "t": "(Rojo/Azul)",
+    "b": 0
+   },
+   {
+    "t": "  1 x 99.90                          99.90",
+    "b": 0
+   },
+   {
+    "t": "SUPERCALIFRAGILISTICOESPIALIDOSOSUPERCALIF",
+    "b": 0
+   },
+   {
+    "t": "RAGILISTICO",
+    "b": 0
+   },
+   {
+    "t": "  1 x 0.10                            0.10",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                             86.21",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                            13.79",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                          $100.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                           $100.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                           $100.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                               $0.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "         ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "   Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": " Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "v2-special",
+  "kind": "SALE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-06 13:59"
+  },
+  "snapshot": {
+   "contract": "runly.receipt-snapshot/v2",
+   "schemaVersion": 2,
+   "localTime": "2026-12-06 14:03",
+   "header": {
+    "businessName": "Tienda <b>\"Ñ\"</b> & Cía‮\u0007",
+    "address": null,
+    "phone": null,
+    "taxId": null,
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": null
+   },
+   "presentation": {
+    "showLogo": true,
+    "showSku": false,
+    "showTaxBreakdown": false,
+    "showCashier": true,
+    "thanks": "¡Gracias por su compra!"
+   },
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 1,
+    "text": "LAB-C01-00000001"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "currency": "MXN",
+   "notice": "Comprobante de venta. No es un CFDI.",
+   "payments": [
+    {
+     "method": "CASH",
+     "applied": "100.00",
+     "tendered": "100.00",
+     "change": "0.00"
+    }
+   ],
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "13.78",
+     "totalAmount": "99.90",
+     "snapshot": {
+      "name": "Ⓡ Señal™ — piñata ÁÉÍÓÚ üñ ¿qué? <script>",
+      "variantLabel": "Rojo/Azul",
+      "sku": "SKU-000001",
+      "unitPrice": "99.90",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "0.01",
+     "totalAmount": "0.10",
+     "snapshot": {
+      "name": "SUPERCALIFRAGILISTICOESPIALIDOSOSUPERCALIFRAGILISTICO",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "0.10",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     }
+    }
+   ],
+   "totals": {
+    "netBase": "86.21",
+    "taxAmount": "13.79",
+    "totalAmount": "100.00"
+   }
+  },
+  "lines": [
+   {
+    "t": "            Tienda <b>\"Ñ\"</b> & Cía",
+    "b": 1
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                     VENTA",
+    "b": 1
+   },
+   {
+    "t": "Folio                           LAB-C01-00000001",
+    "b": 1
+   },
+   {
+    "t": "Fecha                           2026-12-06 14:03",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Ⓡ Señal™ — piñata ÁÉÍÓÚ üñ ¿qué? <script>",
+    "b": 0
+   },
+   {
+    "t": "(Rojo/Azul)",
+    "b": 0
+   },
+   {
+    "t": "  1 x 99.90                                99.90",
+    "b": 0
+   },
+   {
+    "t": "SUPERCALIFRAGILISTICOESPIALIDOSOSUPERCALIFRAGILI",
+    "b": 0
+   },
+   {
+    "t": "STICO",
+    "b": 0
+   },
+   {
+    "t": "  1 x 0.10                                  0.10",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                   86.21",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                                  13.79",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                $100.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Efectivo                                 $100.00",
+    "b": 0
+   },
+   {
+    "t": "Recibido                                 $100.00",
+    "b": 0
+   },
+   {
+    "t": "Cambio                                     $0.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "            ¡Gracias por su compra!",
+    "b": 0
+   },
+   {
+    "t": "      Comprobante de venta. No es un CFDI.",
+    "b": 0
+   },
+   {
+    "t": "    Id 1cdb22ed-de28-4573-a16b-06379f1b8007",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "close-v2",
+  "kind": "CASH_CLOSE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "syncLabel": "Pendiente de sincronizar"
+  },
+  "snapshot": {
+   "contract": "runly.cash-close/v2",
+   "sessionId": "01a24bea-0000-7000-8000-000000000123",
+   "currency": "MXN",
+   "counted": "1653.00",
+   "difference": "-10.00",
+   "countedBy": "u1",
+   "closedBy": "u1",
+   "approvedBy": "s1",
+   "reason": "Faltante en arqueo",
+   "summary": {
+    "opening": "500.00",
+    "cashSales": "1113.00",
+    "salesCount": 67,
+    "cashIn": "100.00",
+    "cashOut": "50.00",
+    "correctionsIn": "20.00",
+    "correctionsOut": "5.00",
+    "expected": "1663.00",
+    "movements": 70
+   },
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "openedBy": "u1",
+   "openedLocal": "2026-12-06 08:00",
+   "closedLocal": "2026-12-06 21:15",
+   "names": {
+    "u1": "Ana Lopez",
+    "s1": "Sara Supervisora"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "         CORTE DE CAJA",
+    "b": 1
+   },
+   {
+    "t": "Folio             CORTE-01a24bea",
+    "b": 1
+   },
+   {
+    "t": "Fecha           2026-12-06 21:15",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Sesion",
+    "b": 0
+   },
+   {
+    "t": "01a24bea-0000-7000-8000-00000000",
+    "b": 0
+   },
+   {
+    "t": "                            0123",
+    "b": 0
+   },
+   {
+    "t": "Apertura        2026-12-06 08:00",
+    "b": 0
+   },
+   {
+    "t": "Cierre          2026-12-06 21:15",
+    "b": 0
+   },
+   {
+    "t": "Abrio                  Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "Cerro                  Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "Fondo inicial             500.00",
+    "b": 0
+   },
+   {
+    "t": "Ventas efectivo (67)    1,113.00",
+    "b": 0
+   },
+   {
+    "t": "Entradas                  100.00",
+    "b": 0
+   },
+   {
+    "t": "Retiros                    50.00",
+    "b": 0
+   },
+   {
+    "t": "Correcciones +             20.00",
+    "b": 0
+   },
+   {
+    "t": "Correcciones -              5.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo esperado       1,663.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo contado        1,653.00",
+    "b": 0
+   },
+   {
+    "t": "Diferencia                -10.00",
+    "b": 0
+   },
+   {
+    "t": "Motivo        Faltante en arqueo",
+    "b": 0
+   },
+   {
+    "t": "Autorizo        Sara Supervisora",
+    "b": 0
+   },
+   {
+    "t": "Movimientos                   70",
+    "b": 0
+   },
+   {
+    "t": "Estado  Pendiente de sincronizar",
+    "b": 0
+   },
+   {
+    "t": "Documento interno de caja. No es",
+    "b": 0
+   },
+   {
+    "t": "     un comprobante fiscal.",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "close-v2",
+  "kind": "CASH_CLOSE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "syncLabel": "Pendiente de sincronizar"
+  },
+  "snapshot": {
+   "contract": "runly.cash-close/v2",
+   "sessionId": "01a24bea-0000-7000-8000-000000000123",
+   "currency": "MXN",
+   "counted": "1653.00",
+   "difference": "-10.00",
+   "countedBy": "u1",
+   "closedBy": "u1",
+   "approvedBy": "s1",
+   "reason": "Faltante en arqueo",
+   "summary": {
+    "opening": "500.00",
+    "cashSales": "1113.00",
+    "salesCount": 67,
+    "cashIn": "100.00",
+    "cashOut": "50.00",
+    "correctionsIn": "20.00",
+    "correctionsOut": "5.00",
+    "expected": "1663.00",
+    "movements": 70
+   },
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "openedBy": "u1",
+   "openedLocal": "2026-12-06 08:00",
+   "closedLocal": "2026-12-06 21:15",
+   "names": {
+    "u1": "Ana Lopez",
+    "s1": "Sara Supervisora"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                 CORTE DE CAJA",
+    "b": 1
+   },
+   {
+    "t": "Folio                             CORTE-01a24bea",
+    "b": 1
+   },
+   {
+    "t": "Fecha                           2026-12-06 21:15",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Sesion      01a24bea-0000-7000-8000-000000000123",
+    "b": 0
+   },
+   {
+    "t": "Apertura                        2026-12-06 08:00",
+    "b": 0
+   },
+   {
+    "t": "Cierre                          2026-12-06 21:15",
+    "b": 0
+   },
+   {
+    "t": "Abrio                                  Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "Cerro                                  Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "Fondo inicial                             500.00",
+    "b": 0
+   },
+   {
+    "t": "Ventas efectivo (67)                    1,113.00",
+    "b": 0
+   },
+   {
+    "t": "Entradas                                  100.00",
+    "b": 0
+   },
+   {
+    "t": "Retiros                                    50.00",
+    "b": 0
+   },
+   {
+    "t": "Correcciones +                             20.00",
+    "b": 0
+   },
+   {
+    "t": "Correcciones -                              5.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo esperado                       1,663.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo contado                        1,653.00",
+    "b": 0
+   },
+   {
+    "t": "Diferencia                                -10.00",
+    "b": 0
+   },
+   {
+    "t": "Motivo                        Faltante en arqueo",
+    "b": 0
+   },
+   {
+    "t": "Autorizo                        Sara Supervisora",
+    "b": 0
+   },
+   {
+    "t": "Movimientos                                   70",
+    "b": 0
+   },
+   {
+    "t": "Estado                  Pendiente de sincronizar",
+    "b": 0
+   },
+   {
+    "t": "Documento interno de caja. No es un comprobante",
+    "b": 0
+   },
+   {
+    "t": "                    fiscal.",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "close-v1",
+  "kind": "CASH_CLOSE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "syncLabel": "Pendiente de sincronizar"
+  },
+  "snapshot": {
+   "contract": "runly.cash-close/v1",
+   "sessionId": "01a24bea-0000-7000-8000-000000000123",
+   "currency": "MXN",
+   "counted": "1653.00",
+   "difference": "-10.00",
+   "countedBy": "u1",
+   "closedBy": "u1",
+   "approvedBy": null,
+   "reason": "Faltante en arqueo",
+   "summary": {
+    "opening": "500.00",
+    "cashSales": "1113.00",
+    "salesCount": 67,
+    "cashIn": "100.00",
+    "cashOut": "50.00",
+    "correctionsIn": "0.00",
+    "correctionsOut": "0.00",
+    "expected": "1663.00",
+    "movements": 70
+   }
+  },
+  "lines": [
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "         CORTE DE CAJA",
+    "b": 1
+   },
+   {
+    "t": "Folio             CORTE-01a24bea",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Sesion",
+    "b": 0
+   },
+   {
+    "t": "01a24bea-0000-7000-8000-00000000",
+    "b": 0
+   },
+   {
+    "t": "                            0123",
+    "b": 0
+   },
+   {
+    "t": "Cerro                         u1",
+    "b": 0
+   },
+   {
+    "t": "Fondo inicial             500.00",
+    "b": 0
+   },
+   {
+    "t": "Ventas efectivo (67)    1,113.00",
+    "b": 0
+   },
+   {
+    "t": "Entradas                  100.00",
+    "b": 0
+   },
+   {
+    "t": "Retiros                    50.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo esperado       1,663.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo contado        1,653.00",
+    "b": 0
+   },
+   {
+    "t": "Diferencia                -10.00",
+    "b": 0
+   },
+   {
+    "t": "Motivo        Faltante en arqueo",
+    "b": 0
+   },
+   {
+    "t": "Movimientos                   70",
+    "b": 0
+   },
+   {
+    "t": "Estado  Pendiente de sincronizar",
+    "b": 0
+   },
+   {
+    "t": "Documento interno de caja. No es",
+    "b": 0
+   },
+   {
+    "t": "     un comprobante fiscal.",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "close-v1",
+  "kind": "CASH_CLOSE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "syncLabel": "Pendiente de sincronizar"
+  },
+  "snapshot": {
+   "contract": "runly.cash-close/v1",
+   "sessionId": "01a24bea-0000-7000-8000-000000000123",
+   "currency": "MXN",
+   "counted": "1653.00",
+   "difference": "-10.00",
+   "countedBy": "u1",
+   "closedBy": "u1",
+   "approvedBy": null,
+   "reason": "Faltante en arqueo",
+   "summary": {
+    "opening": "500.00",
+    "cashSales": "1113.00",
+    "salesCount": 67,
+    "cashIn": "100.00",
+    "cashOut": "50.00",
+    "correctionsIn": "0.00",
+    "correctionsOut": "0.00",
+    "expected": "1663.00",
+    "movements": 70
+   }
+  },
+  "lines": [
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                 CORTE DE CAJA",
+    "b": 1
+   },
+   {
+    "t": "Folio                             CORTE-01a24bea",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Sesion      01a24bea-0000-7000-8000-000000000123",
+    "b": 0
+   },
+   {
+    "t": "Cerro                                         u1",
+    "b": 0
+   },
+   {
+    "t": "Fondo inicial                             500.00",
+    "b": 0
+   },
+   {
+    "t": "Ventas efectivo (67)                    1,113.00",
+    "b": 0
+   },
+   {
+    "t": "Entradas                                  100.00",
+    "b": 0
+   },
+   {
+    "t": "Retiros                                    50.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo esperado                       1,663.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo contado                        1,653.00",
+    "b": 0
+   },
+   {
+    "t": "Diferencia                                -10.00",
+    "b": 0
+   },
+   {
+    "t": "Motivo                        Faltante en arqueo",
+    "b": 0
+   },
+   {
+    "t": "Movimientos                                   70",
+    "b": 0
+   },
+   {
+    "t": "Estado                  Pendiente de sincronizar",
+    "b": 0
+   },
+   {
+    "t": "Documento interno de caja. No es un comprobante",
+    "b": 0
+   },
+   {
+    "t": "                    fiscal.",
+    "b": 0
+   }
+  ]
+ }
+]
