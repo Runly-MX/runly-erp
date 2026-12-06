@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { cancelTrackedMiraiTurns } from '../lib/miraiTurns.js'
 import { supabase } from '../lib/supabase'
 import { runly } from '../lib/runly'
-import { resetWorkSession, workSessionId } from '../lib/universal/workSession.js'
+import { bindWorkSession, resetWorkSession, workSessionId } from '../lib/universal/workSession.js'
 import { requestOfflineWipe } from '@runly/offline'
 import { isSessionFresh } from './sessionFreshness.js'
 import { requestWithRetry } from '../lib/withTimeout.js'
@@ -48,6 +48,8 @@ export function AuthProvider({ children }) {
 
     function changeIdentity(nextId) {
       if (currentAuthId === nextId) return
+      // Same person after a reload keeps their Home work session (temporary recognitions); anybody else starts clean.
+      bindWorkSession(nextId)
       // The previous identity's synced data must not outlive it (logout or switch to another user).
       requestOfflineWipe(profileIdRef.current)
       window.dispatchEvent(new Event('runly:identity-change')) // frees the MirAI audio of the previous identity
