@@ -21,6 +21,8 @@ fn main() {
         "storage_restore",
         "storage_verify",
         "identity_recover_export",
+        "commerce_recovery",
+        "commerce_status",
     ])))
     .expect("Tauri build configuration failed");
 }

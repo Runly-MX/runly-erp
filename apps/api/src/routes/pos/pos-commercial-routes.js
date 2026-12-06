@@ -13,7 +13,8 @@ import { createPosCommerceRecoveryService } from './pos-commerce-recovery-servic
 
 const ser = (v) => JSON.parse(JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? Number(x) : x)));
 
-export function createPosCommercialRouter({ prisma, requirePermission }) {
+// offlineDevices: optional injected device service (labs pass theirs, configured with a lab signing key).
+export function createPosCommercialRouter({ prisma, requirePermission, offlineDevices = null }) {
   const app = new Hono();
   const folios = createPosFolioService({ prisma });
   const quotas = createPosQuotaService({ prisma });
@@ -29,7 +30,7 @@ export function createPosCommercialRouter({ prisma, requirePermission }) {
   };
   const body = (c) => c.req.json().catch(() => ({}));
   // F02-E: offline terminal synchronization, reconciliation center and revoked-device recovery.
-  const devices = createOfflineDeviceService({ prisma });
+  const devices = offlineDevices ?? createOfflineDeviceService({ prisma });
   const importer = createPosCommerceImportService({ prisma, sign: devices.sign, instanceId: devices.instanceId });
   const recon = createPosCommerceReconciliationService({ prisma, importer });
   const recovery = createPosCommerceRecoveryService({ prisma, devices, importer });

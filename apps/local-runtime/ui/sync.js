@@ -54,7 +54,7 @@
       const blob = new Blob([JSON.stringify(r.package)], { type: 'application/json' })
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `runly-recuperacion-${r.recoveryId.slice(0, 8)}.json` })
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5_000)
-      $('recoveryMsg').textContent = `Paquete cifrado con ${r.ops} operaciones. Subelo en el ERP: Punto de venta > Sincronizacion > Recuperaciones.`
+      $('recoveryMsg').textContent = `Paquete cifrado con ${r.ops} operaciones. Subelo en el ERP: Identidad > Dispositivos offline > Recuperacion.`
     } else {
       const b = r.summary?.byState ?? {}
       $('recoveryMsg').textContent = `Recuperacion entregada: ${r.ops} operaciones. Aplicadas ${(b.APPLIED ?? 0) + (b.DUPLICATE ?? 0)}, en conciliacion ${b.RECONCILE ?? 0}, en espera ${b.WAITING_DEPENDENCY ?? 0}, rechazadas ${(b.REJECTED_INTEGRITY ?? 0) + (b.REJECTED_AUTH ?? 0)}.`

@@ -82,17 +82,19 @@ export async function startRealBackend({ products = 300, variableEvery = 10 } = 
     // F02-B admin surface (series, leases, quotas) as the administrator; the lab stubs only the session.
     const posAdmin = new Hono()
     posAdmin.use('*', async (c, next) => { c.set('companyId', company.id); c.set('userId', users.admin); c.set('userContext', { isAdmin: true, permissionSet: new Set() }); return next() })
-    posAdmin.route('/', createPosCommercialRouter({ prisma: db, requirePermission: () => async (c, next) => next() }))
+    posAdmin.route('/', createPosCommercialRouter({ prisma: db, requirePermission: () => async (c, next) => next(), offlineDevices: service }))
     guarded.route('/', posAdmin)
     app.post('/auth/login', async (c) => { const b = await c.req.json().catch(() => ({})); return b.identifier === 'admin@example.test' && b.password === 'lab-pass' ? c.json({ data: { access_token: 'lab-token' } }) : c.json({}, 401) })
     app.route('/', createOfflineDeviceSyncRouter({ prisma: db, service, now }))
     app.route('/', guarded)
-    const faults = { offline: false, cutNthSync: 0 }
+    // dropCommerceReply (F02-E): the server COMMITS the batch, then the connection dies before the reply reaches the device.
+    const faults = { offline: false, cutNthSync: 0, dropCommerceReply: 0 }
     server = createServer(async (req, res) => {
       if (faults.offline) return req.socket.destroy()
       if (faults.cutNthSync && req.url.startsWith('/offline-devices/sync/catalog') && --faults.cutNthSync === 0) return req.socket.destroy()
       const chunks = []; for await (const ch of req) chunks.push(ch)
       const r = await app.request(`http://127.0.0.1${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) })
+      if (faults.dropCommerceReply > 0 && req.url.startsWith('/offline-devices/sync/commerce')) { faults.dropCommerceReply--; await r.arrayBuffer(); return req.socket.destroy() }
       res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()))
     })
     await new Promise((r) => server.listen(0, '127.0.0.1', r))

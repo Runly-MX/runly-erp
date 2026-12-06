@@ -22,4 +22,6 @@ commands.allow = [
   "storage_restore",
   "storage_verify",
   "identity_recover_export",
+  "commerce_recovery",
+  "commerce_status",
 ]
