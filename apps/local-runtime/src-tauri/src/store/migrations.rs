@@ -17,7 +17,10 @@ pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, name: "foundation
 ];
 
 fn checksum(sql: &str) -> String {
-    crate::identity::b64e(digest::digest(&digest::SHA256, sql.as_bytes()).as_ref())
+    // Line endings differ between a Windows and a Linux/Android checkout of the same file; the checksum must not.
+    crate::identity::b64e(digest::digest(&digest::SHA256, sql.replace("
+", "
+").as_bytes()).as_ref())
 }
 
 pub fn migrate(store: &mut Store, migrations: &[Migration]) -> Result<(), String> {
