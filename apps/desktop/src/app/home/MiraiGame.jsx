@@ -3,6 +3,7 @@
 // the finite effects, the defeat sequence, pause and the sounds of the shared MirAI sound service (off by default).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gamepad2, Pause, Play, RotateCcw, Trophy, Volume2, VolumeX } from "lucide-react";
+import "./mirai-game.css";
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@runly/ui";
 import { toast } from "sonner";
 import { useAuth } from "../../auth/AuthProvider";
@@ -64,6 +65,7 @@ function GameCanvas({ onOver, best }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     let raf = 0;
     let last = performance.now();
+    const frames = { n: 0, sum: 0, prev: last };
     const loop = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
@@ -84,7 +86,7 @@ function GameCanvas({ onOver, best }) {
             v.popups.push({ x: p.x, y: p.y - 40, age: 0, text: big ? `x${e.combo + 1}` : "+1" });
             if (!v.reduced) {
               v.dust.push({ x: p.x, y: p.y, age: 0 });
-              v.particles.push(...makeParticles(p.x, p.y - 4, big ? 10 : 5, { color: big ? "#fbbf24" : "#c4b5fd" }));
+              v.particles.push(...makeParticles(p.x, p.y - 4, (big ? 10 : 5) >> (v.lite ? 1 : 0), { color: big ? "#fbbf24" : "#c4b5fd" }));
               if (big) v.sparks.push({ x: p.x, y: p.y - 50, age: 0 });
             }
           }
@@ -117,10 +119,22 @@ function GameCanvas({ onOver, best }) {
           setHud({ score: s.g.score, combo: 0, over: s.g.over, started: true, newBest: Boolean(isBest) });
         }
       }
-      if (artRef.current) draw(ctx, s.g, v, artRef.current);
+      // Controlled degradation: when frames run long for about a second the run drops the mid parallax layer, the hop trail
+      // and half the particles. It never changes the rules; it lasts the run.
+      frames.n += 1; frames.sum += now - frames.prev; frames.prev = now;
+      if (frames.n >= 45) { if (!v.lite && !v.reduced && frames.sum / frames.n > 24 && !s.paused) v.lite = true; frames.n = 0; frames.sum = 0; }
+      // Nothing changes while paused or once the result card is up: draw one last frame and stop repainting.
+      const still = s.paused || s.reported;
+      if (artRef.current && (!still || !s.stillDrawn)) draw(ctx, s.g, v, artRef.current);
+      s.stillDrawn = still;
       // The lane of the platform to tap, exposed for assistive tools and browser tests (written only when it changes).
       const nl = String(s.started && !s.g.over ? nextRow(s.g)?.lane ?? "" : "");
       if (canvas.dataset.nextLane !== nl) canvas.dataset.nextLane = nl;
+      const here = s.g.rows.find((r) => r.id === s.g.cur)?.kind ?? "";
+      if (canvas.dataset.here !== here) canvas.dataset.here = here;
+      const ov = s.defeat?.kind ?? "";
+      if (canvas.dataset.over !== ov) canvas.dataset.over = ov;
+      if ((canvas.dataset.lite === "1") !== Boolean(v.lite)) canvas.dataset.lite = v.lite ? "1" : "0";
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -206,7 +220,7 @@ export default function MiraiGame({ open }) {
   }, [userId]);
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) setPlaying(false); }}>
-      <DialogContent size="md">
+      <DialogContent size="md" className="mirai-game-dialog">
         <DialogHeader icon={Gamepad2}>
           <DialogTitle>Saltos</DialogTitle>
           <DialogDescription>Salta de plataforma en plataforma con MirAI. Tu mejor marca se guarda en este dispositivo.</DialogDescription>

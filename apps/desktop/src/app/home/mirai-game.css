@@ -1,0 +1,16 @@
+/* "Saltos" repaints a canvas every frame. A live backdrop blur over the (static) page behind it forces the glass layers to be
+   recomposited every frame: measured 14-17 fps with the glass against 49-56 fps with flat surfaces (headless, software
+   compositing). So while the game dialog is open, its panel and the scrim are flat. Every other dialog keeps the glass. */
+.mirai-game-dialog.glass-overlay {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.98) 0%, rgba(241, 245, 249, 0.98) 100%);
+}
+.dark .mirai-game-dialog.glass-overlay {
+  background: linear-gradient(180deg, rgba(38, 50, 70, 0.99) 0%, rgba(26, 35, 52, 0.99) 100%);
+}
+body:has(.mirai-game-dialog) .overlay-scrim {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(15, 23, 42, 0.6);
+}
