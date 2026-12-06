@@ -299,7 +299,7 @@ try {
   const closed = await until(async () => (await T('current')).v?.state === 'NONE')
   const inc = (await T('incidents')).v.incidents
   const cutTxt = await page.evaluate(() => document.getElementById('tillout').textContent)
-  step('X1. F7 counts: expected vs counted with a -10.00 difference; while counting no sale is accepted; closing asks for the reason and records a CASH_SHORTAGE incident', countTxt.includes('Diferencia -10.00') && !busyCharge.ok && closed && inc.some((i) => i.kind === 'CASH_SHORTAGE' && i.detail.difference === '-10.00') && /diferencia -10\.00/.test(cutTxt), `${countTxt.slice(0, 90)} | ${why(busyCharge)} | ${cutTxt.slice(0, 120)}`)
+  step('X1. F7 counts: expected vs counted with a -10.00 difference; while counting no sale is accepted; closing asks for the reason and records a CASH_SHORTAGE incident', countTxt.includes('Diferencia -10.00') && !busyCharge.ok && closed && inc.some((i) => i.kind === 'CASH_SHORTAGE' && i.detail.difference === '-10.00') && /Diferencia\s+-10\.00/i.test(cutTxt), `${countTxt.slice(0, 90)} | ${why(busyCharge)} | ${cutTxt.slice(0, 120)}`)
   await shot('closed')
   const reclose = await T('close', { opId: randomUUID(), reason: 'x' }), afterClose = await chargeDirect((await prepCart([[{ code: SK3 }, 1]])).v, '100.00')
   const hist2 = (await T('sessions')).v.sessions
