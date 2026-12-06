@@ -100,18 +100,22 @@ fn projection_is_unusable_until_the_manifest_matches_and_hard_deletes_are_droppe
     let (gen, full) = s.projection_begin("co", 7).unwrap();
     assert!(!full);
     s.apply_projection_page("co", &[rows_for("p2", 2, 2500)], "c3", gen, 8).unwrap();
-    assert!(s.catalog_by_code("co", "p2-S2").unwrap().is_none(), "removed variant is gone");
+    assert!(s.catalog_by_code("co", "p2-S2").unwrap().is_some(), "an update in progress does not change what the till sells");
+    assert_eq!(s.projection_finish("co", &manifest(&["p1", "p2", "p3"]), full, gen, &json!({}), 9).unwrap()["activated"], true);
+    assert!(s.catalog_by_code("co", "p2-S2").unwrap().is_none(), "removed variant is gone once activated");
     assert_eq!(s.catalog_by_code("co", "p2-S1").unwrap().unwrap()["priceMinor"], 2500);
-    assert_eq!(s.projection_finish("co", &manifest(&["p1", "p2", "p3"]), full, gen, &json!({}), 9).unwrap()["state"], "COMPLETE");
-    // The server hard-deleted p3: no cursor shows it, the manifest does. Reads block, then a full pass drops it.
+    // The server hard-deleted p3: no cursor shows it, the manifest does. The update is rejected as a whole, the
+    // previous COMPLETE version keeps serving, and the next run stages a full pass that drops p3 on activation.
     let (gen, full) = s.projection_begin("co", 10).unwrap();
     let v = s.projection_finish("co", &manifest(&["p1", "p2"]), full, gen, &json!({}), 11).unwrap();
-    assert_eq!(v["state"], "INCOMPLETE");
-    assert_eq!(s.catalog_by_code("co", "p1-S0").unwrap_err(), "PROJECTION_INCOMPLETE");
+    assert_eq!((v["activated"].clone(), v["rejected"].clone()), (json!(false), json!("MANIFEST_MISMATCH")));
+    assert!(s.catalog_by_code("co", "p1-S0").unwrap().is_some());
     let (gen, full) = s.projection_begin("co", 12).unwrap();
-    assert!(full);
+    assert!(s.projection_cursor("co").unwrap().is_none(), "a forced full pass restarts from the beginning");
     s.apply_projection_page("co", &[rows_for("p1", 1, 1000), rows_for("p2", 2, 2500)], "c4", gen, 13).unwrap();
-    assert_eq!(s.projection_finish("co", &manifest(&["p1", "p2"]), full, gen, &json!({}), 14).unwrap()["state"], "COMPLETE");
+    assert!(s.catalog_by_code("co", "p3-S0").unwrap().is_some(), "still the previous version until activation");
+    let v = s.projection_finish("co", &manifest(&["p1", "p2"]), full, gen, &json!({}), 14).unwrap();
+    assert_eq!((v["state"].clone(), v["mode"].clone()), (json!("COMPLETE"), json!("FULL")));
     assert!(s.catalog_by_code("co", "p3-S0").unwrap().is_none(), "the deleted product no longer sells");
     // A cut pass resumes as a full pass (it must still drop what the server no longer lists).
     drop(s);

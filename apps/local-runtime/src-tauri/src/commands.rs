@@ -269,7 +269,7 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
     let mut applied = json!({ "upserts": 0, "deleted": 0 });
     let mut verdict = Value::Null;
     loop {
-        let cursor = lock(&rt)?.store_mut()?.cursor(&company_id, "catalog")?;
+        let cursor = if real { lock(&rt)?.store_mut()?.projection_cursor(&company_id)? } else { lock(&rt)?.store_mut()?.cursor(&company_id, "catalog")? };
         let enc = |c: &String| c.replace('|', "%7C").replace(':', "%3A");
         let path = if real { format!("/offline-devices/sync/catalog?limit=500{}", cursor.as_ref().map(|c| format!("&cursor={}", enc(c))).unwrap_or_default()) }
             else { format!("/ref-sync/catalog?limit=2000{}", cursor.as_ref().map(|c| format!("&cursor={c}")).unwrap_or_default()) };
@@ -284,6 +284,12 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
         let page: Value = res.json().await.map_err(|_| "BAD_RESPONSE")?;
         let next = page["nextCursor"].as_str().ok_or("BAD_RESPONSE")?.to_string();
         let more = page["hasMore"].as_bool().unwrap_or(false);
+        if real && page["invalidate"] == json!(true) {
+            // Server order: the catalog is no longer authorised for commercial use on this device.
+            lock(&rt)?.store_mut()?.projection_invalidate(&company_id, now())?;
+            summary["pull"] = json!({ "error": "CATALOG_INVALIDATED" });
+            break;
+        }
         if real {
             let items = page["items"].as_array().cloned().unwrap_or_default();
             let r = lock(&rt)?.store_mut()?.apply_projection_page(&company_id, &items, &next, gen, now())?;

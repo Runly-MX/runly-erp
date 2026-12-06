@@ -3,6 +3,7 @@ use runly_local_runtime_lib::money::{line_totals, Line};
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
+use ring as _;
 use std::path::PathBuf;
 
 const MASTER: [u8; 32] = [7u8; 32];
@@ -126,4 +127,74 @@ fn money_matches_the_shared_vectors() {
         n += 1;
     }
     assert!(n > 300);
+}
+
+// ---- F02-A: atomic catalog activation ----
+fn prow(pid: &str, n: usize, price: i64) -> Value {
+    json!({ "productId": pid, "rows": (0..n).map(|i| json!({ "id": format!("{pid}-{i}"), "productId": pid, "variantId": if n > 1 { json!(format!("v{pid}{i}")) } else { Value::Null }, "sku": format!("{pid}-S{i}"), "barcode": format!("{pid}-B{i}"),
+        "name": format!("Prod {pid}"), "variantLabel": if n > 1 { json!(format!("T{i}")) } else { Value::Null }, "priceMinor": price, "price": "10.0000", "currency": "MXN", "tax": { "rate": "0.1600", "included": true }, "priceVersion": 3, "active": true })).collect::<Vec<_>>() })
+}
+fn man(ids: &[&str], vids: &[&str]) -> Value {
+    let h = |v: &[&str]| { let mut v = v.to_vec(); v.sort(); ring::digest::digest(&ring::digest::SHA256, v.join(",").as_bytes()).as_ref().iter().map(|b| format!("{b:02x}")).collect::<String>() };
+    json!({ "count": ids.len(), "digest": h(ids), "variantCount": vids.len(), "variantDigest": h(vids) })
+}
+fn complete(s: &mut Store) {
+    let (g, f) = s.projection_begin("co", 1).unwrap();
+    s.apply_projection_page("co", &[prow("p1", 1, 1000), prow("p2", 2, 2000)], "c1", g, 2).unwrap();
+    assert_eq!(s.projection_finish("co", &man(&["p1", "p2"], &["vp20", "vp21"]), f, g, &json!({"projectionVersion":1}), 3).unwrap()["state"], "COMPLETE");
+}
+fn price(s: &Store, code: &str) -> i64 { s.catalog_by_code("co", code).unwrap().unwrap()["priceMinor"].as_i64().unwrap() }
+
+#[test]
+fn a_cut_update_keeps_the_previous_complete_catalog_and_resumes_after_a_restart() {
+    let d = dir("stage1"); let mut s = open(&d); complete(&mut s);
+    let (g, f) = s.projection_begin("co", 10).unwrap();
+    s.apply_projection_page("co", &[prow("p1", 1, 1111)], "c2", g, 11).unwrap();
+    // "Download cut here": the till still sells at the OLD price, from the old complete version.
+    assert_eq!(price(&s, "p1-S0"), 1000);
+    drop(s);
+    let mut s = open(&d); // restart during the download
+    assert_eq!(price(&s, "p1-S0"), 1000, "restart does not expose or lose the previous version");
+    assert_eq!(s.projection_cursor("co").unwrap().as_deref(), Some("c2"), "resumes where it stopped");
+    let (g, f2) = s.projection_begin("co", 12).unwrap(); let _ = f;
+    s.apply_projection_page("co", &[prow("p2", 2, 2500)], "c3", g, 13).unwrap();
+    let v = s.projection_finish("co", &man(&["p1", "p2"], &["vp20", "vp21"]), f2, g, &json!({"projectionVersion":2}), 14).unwrap();
+    assert_eq!(v["activated"], true);
+    assert_eq!((price(&s, "p1-S0"), price(&s, "p2-S1")), (1111, 2500), "both changes arrive together on activation");
+    assert_eq!(s.projection_status("co").unwrap()["projectionVersion"], 2);
+}
+
+#[test]
+fn a_rejected_update_never_mixes_versions_and_removed_variants_are_detected() {
+    let d = dir("stage2"); let mut s = open(&d); complete(&mut s);
+    let (g, f) = s.projection_begin("co", 10).unwrap();
+    s.apply_projection_page("co", &[prow("p1", 1, 999), prow("p3", 1, 300)], "c2", g, 11).unwrap();
+    // The server says it has p1,p2 only (p3 is not part of it): the whole update is refused, nothing is mixed.
+    let v = s.projection_finish("co", &man(&["p1", "p2"], &["vp20", "vp21"]), f, g, &json!({}), 12).unwrap();
+    assert_eq!(v["activated"], false);
+    assert_eq!((price(&s, "p1-S0"), s.catalog_by_code("co", "p3-S0").unwrap().is_none()), (1000, true));
+    // A variant removed on the server (product count unchanged) is caught by the variant digest.
+    let (g, f) = s.projection_begin("co", 13).unwrap();
+    s.apply_projection_page("co", &[prow("p1", 1, 1000), prow("p2", 2, 2000)], "c3", g, 14).unwrap();
+    let v = s.projection_finish("co", &man(&["p1", "p2"], &["vp20"]), f, g, &json!({}), 15).unwrap();
+    assert_eq!(v["activated"], false);
+}
+
+#[test]
+fn invalidation_and_first_download_fail_closed() {
+    let d = dir("stage3"); let mut s = open(&d);
+    // First download interrupted: unusable.
+    let (g, _) = s.projection_begin("co", 1).unwrap();
+    s.apply_projection_page("co", &[prow("p1", 1, 1000)], "c1", g, 2).unwrap();
+    assert_eq!(s.catalog_by_code("co", "p1-S0").unwrap_err(), "PROJECTION_INCOMPLETE");
+    drop(s); let mut s = open(&d);
+    assert_eq!(s.catalog_search("co", "prod", 5, None).unwrap_err(), "PROJECTION_INCOMPLETE", "a restart does not make a partial first download usable");
+    let (g, f) = s.projection_begin("co", 3).unwrap();
+    s.apply_projection_page("co", &[prow("p1", 1, 1000), prow("p2", 2, 2000)], "c1", g, 4).unwrap();
+    s.projection_finish("co", &man(&["p1", "p2"], &["vp20", "vp21"]), f, g, &json!({}), 5).unwrap();
+    assert_eq!(price(&s, "p1-S0"), 1000);
+    // Server-ordered invalidation (mandatory block): the previous version is NOT kept.
+    s.projection_invalidate("co", 6).unwrap();
+    assert_eq!(s.catalog_by_code("co", "p1-S0").unwrap_err(), "PROJECTION_INCOMPLETE");
+    assert!(s.projection_cursor("co").unwrap().is_none(), "recovery restarts from a full pass");
 }

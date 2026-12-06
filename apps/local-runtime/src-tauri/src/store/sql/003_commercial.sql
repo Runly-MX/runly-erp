@@ -28,3 +28,13 @@ CREATE TABLE commercial_identity(
 ) WITHOUT ROWID;
 CREATE TRIGGER commercial_identity_no_update BEFORE UPDATE ON commercial_identity BEGIN SELECT RAISE(ABORT, 'IDENTITY_IMMUTABLE'); END;
 CREATE TRIGGER commercial_identity_no_delete BEFORE DELETE ON commercial_identity BEGIN SELECT RAISE(ABORT, 'IDENTITY_IMMUTABLE'); END;
+
+-- F02-A: staged catalog updates. The ACTIVE catalog (catalog_item) is only replaced by an atomic activation of a
+-- verified stage; a cut-off or rejected update leaves the previous complete version in service.
+CREATE TABLE catalog_stage_item(
+  company_id TEXT NOT NULL, id TEXT NOT NULL, sku TEXT NOT NULL, barcode TEXT, name TEXT NOT NULL, name_norm TEXT NOT NULL,
+  price_minor INTEGER NOT NULL CHECK(price_minor >= 0), active INTEGER NOT NULL CHECK(active IN (0,1)), product_id TEXT NOT NULL, variant_id TEXT, variant_label TEXT,
+  category_id TEXT, category_name TEXT, price TEXT, currency TEXT, tax_rate TEXT, tax_included INTEGER, price_version INTEGER, PRIMARY KEY(company_id, id)
+) WITHOUT ROWID;
+CREATE TABLE catalog_stage_seen(company_id TEXT NOT NULL, product_id TEXT NOT NULL, PRIMARY KEY(company_id, product_id)) WITHOUT ROWID;
+CREATE TABLE catalog_stage(company_id TEXT PRIMARY KEY, mode TEXT NOT NULL CHECK(mode IN ('INCREMENTAL','FULL')), cursor TEXT, started_at INTEGER NOT NULL) WITHOUT ROWID;
