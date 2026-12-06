@@ -24,7 +24,7 @@
     li:hover { background: #f9fafb; } small { color: var(--muted); }
     pre { background: #f3f4f6; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 220px; overflow: auto; }
     /* POS workspace (F02-B) */
-    @media (prefers-color-scheme: dark) { :root { --ink: #e5e7eb; --muted: #9ca3af; --line: #374151; } body { background: #111827; } header, section, #pos .panel { background: #1f2937 !important; } .pill { background: #374151; } input { background: #111827; color: var(--ink); border-color: #4b5563; } li:hover { background: #374151; } button.secondary { background: #1f2937; color: var(--ink); } pre { background: #111827; } }
+    @media (prefers-color-scheme: dark) { :root { --ink: #e5e7eb; --muted: #9ca3af; --line: #374151; } body { background: #111827; } header, section, #pos .panel { background: #1f2937 !important; } .pill { background: #374151; } input { background: #111827; color: var(--ink); border-color: #4b5563; } li:hover { background: #374151; } button { color: #111827; } button.secondary { background: #1f2937; color: var(--ink); } pre { background: #111827; } }
     #pos { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.1fr); gap: 12px; padding: 12px; max-width: 1200px; margin: 0 auto; }
     @media (max-width: 760px) { #pos { grid-template-columns: 1fr; } }
     #pos .panel { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -37,6 +37,7 @@
     #pos kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
     /* Till and charge (F02-C) */
     #tillbar { grid-column: 1 / -1; }
+    #chargebox[hidden] { display: none; }
     #chargebox { border: 2px solid var(--ink); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
     #chargebox .due { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
     #chargebox .change { font-size: 22px; font-variant-numeric: tabular-nums; }
@@ -87,7 +88,7 @@
     </div>
   </div>
   <main id="devmain">
-    <div class="banner">Entorno de desarrollo: todas las operaciones son simulaciones con datos sinteticos. No hay ventas, pagos, folios ni existencias reales.</div>
+    <div class="banner">Entorno de desarrollo: todas las operaciones son simulaciones con datos sinteticos. En el POS, las ventas en efectivo y sus folios son locales de laboratorio: no hay pagos bancarios, facturacion ni existencias reales.</div>
     <section>
       <h2>Operador</h2>
       <div class="row">

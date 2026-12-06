@@ -1,0 +1,332 @@
+// F02-C integrated lab: the POS binary (RUNLY_LR_APP_ID=runly.pos) driven through WebView2's DevTools port with REAL
+// keyboard events, against the REAL offline-device/commercial routers over a disposable PostgreSQL
+// (apps/api/scripts/offline-real-backend.mjs). Synthetic data only; no 4010/5173, no real DB, no TLS relaxation:
+// provisioning and sync run on the debug build over loopback HTTP; the release pass only runs OFFLINE flows on a copy
+// of the provisioned data under its own lab identifier (mx.runly.local-runtime.f02c-lab), removed afterwards.
+//   cd apps/local-runtime/src-tauri
+//   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
+//   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos-lab TAURI_CONFIG='{"identifier":"mx.runly.local-runtime.f02c-lab"}' cargo build --release   (optional, perf)
+//   node apps/local-runtime/scripts/till-lab.mjs        LAB_SHOTS=<dir>  LAB_PERF_SALES=30
+import { spawn, execFileSync } from 'node:child_process'
+import { existsSync, rmSync, readFileSync, statSync, mkdirSync, cpSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { chromium } from 'playwright'
+import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { validateEnvelopeV2 } from '../../../packages/local-identity/src/commerce-v2.js'
+import { lineTotals as serverLineTotals } from '../../api/src/routes/pos/pos-contracts.js'
+import { createPosSessionService } from '../../api/src/routes/pos/pos-session-service.js'
+
+const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+const RELEASE_EXE = resolve('apps/local-runtime/src-tauri/target-pos-lab/release/runly_local_runtime.exe')
+const RELEASE_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.local-runtime.f02c-lab')
+const DATA = join(tmpdir(), `runly-f02c-lab-${process.pid}`)
+const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02c-shots')
+const CDP = 9733 + (process.pid % 200)
+const DAY = 86_400_000
+const out = { metrics: {} }
+let failed = false
+const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 260)}` : ''}`) }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(fn, ms = 30000, every = 120) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
+const sha256Hex = (s) => createHash('sha256').update(s).digest('hex')
+const cents = (s) => { const [i, f = ''] = String(s).split('.'); return BigInt(i) * 100n + BigInt(f.padEnd(2, '0')) }
+const fmt = (c) => `${c / 100n}.${String(c % 100n).padStart(2, '0')}`
+const med = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.floor(v.length / 2)] }
+const p95 = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] }
+const PIN = { cashier: '735204', plain: '618273', supervisor: '482913' }
+if (!existsSync(DEBUG_EXE)) throw new Error('Build the debug POS binary first (see header)')
+if (existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
+mkdirSync(SHOTS, { recursive: true })
+const B = await startRealBackend({ products: 1000 })
+
+let app, browser, page
+async function launch({ offsetMs = 0, env = {}, exe = DEBUG_EXE } = {}) {
+  const t0 = Date.now()
+  app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), RUNLY_LR_FAULT: '', ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`)
+  page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
+  await page.waitForFunction(() => Boolean(window.runly && window.runlyPos && window.runlyTill), null, { timeout: 30000 })
+  return Date.now() - t0
+}
+async function kill() {
+  await browser?.close().catch(() => {})
+  try { execFileSync('taskkill', ['/F', '/T', '/PID', String(app.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
+  await until(async () => { try { await fetch(`http://127.0.0.1:${CDP}/json/version`); return false } catch { return true } }, 20000)
+  await sleep(600)
+}
+const wrap = (fn) => (...a) => page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 120)}` }))
+const inv = wrap(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })))
+const cartCmd = wrap(([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })))
+const T = wrap(([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })))
+const why = (r) => r.e ?? r.v?.reason ?? JSON.stringify(r.v).slice(0, 120)
+const sync = () => inv('sync_run', { baseUrl: B.apiUrl, real: true })
+const login = async (user, pin) => { const r = await inv('identity_login', { userId: user, pin }); await page.evaluate(() => window.runly.refresh()); await sleep(300); return r }
+const msg = () => page.evaluate(() => document.getElementById('posmsg').textContent)
+const box = () => page.evaluate(() => { const b = document.getElementById('chargebox'); return b.hidden ? '' : b.textContent })
+async function scan(code) { await page.focus('#scan'); await page.fill('#scan', ''); await page.keyboard.type(code, { delay: 0 }); await page.keyboard.press('Enter'); await sleep(80) }
+/** Answers the next inline prompt of the till bar (no native dialogs exist). */
+async function answer(text) { const i = page.locator('#tillform input').last(); await i.waitFor({ timeout: 5000 }); await i.fill(text); await i.press('Enter'); await sleep(150) }
+async function prepCart(codes) {
+  const c = (await cartCmd('create')).v
+  for (const [code, qty] of codes) { const r = await cartCmd('add', { cartId: c.cartId, ...code, qty }); if (!r.ok) return r }
+  const g = (await cartCmd('get', { cartId: c.cartId })).v
+  return cartCmd('prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })
+}
+async function chargeDirect(cart, tendered, attemptId = randomUUID()) {
+  const b = await T('chargeBegin', { attemptId, cartId: cart.cartId, hash: cart.preparedHash })
+  if (!b.ok) return b
+  return T('charge', { attemptId, payments: [{ method: 'CASH', tendered }] })
+}
+const salesN = async () => (await T('sales', { limit: 500 })).v?.sales?.length ?? -1
+/** UI sale: scan codes, F8 prepares and opens the charge panel, cash typed at human speed, Enter confirms. */
+async function uiSale(codes, tendered) {
+  await page.evaluate(() => window.runlyPos.clear()); for (const c of codes) await scan(c)
+  await page.keyboard.press('F8')
+  await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  if (tendered === 'EXACT') await page.click('#chargebox button:has-text("Exacto")'); else await page.type('#chargebox input.cash', tendered, { delay: 60 })
+  await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter')
+  return until(async () => /Venta confirmada/.test(await box()) && box(), 10000, 50)
+}
+const shot = async (name) => { for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.screenshot({ path: join(SHOTS, `f02c-${name}-${scheme}.png`) }) } await page.emulateMedia({ colorScheme: 'light' }) }
+
+try {
+  rmSync(DATA, { recursive: true, force: true })
+  const auth = { authorization: 'Bearer lab-token', 'content-type': 'application/json' }
+  const admin = async (method, path, body) => { const r = await fetch(B.apiUrl + path, { method, headers: auth, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) } }
+  const T1 = await B.uuid(), T2 = await B.uuid()
+  for (const [id, name] of [[T1, 'Caja 1'], [T2, 'Caja 2']]) await B.db.posTerminal.create({ data: { id, companyId: B.company.id, outletId: B.outletA, name } })
+  const prod = async (k) => B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[k] } })
+  const [SK3, SK4, SK5] = (await Promise.all([3, 4, 5].map(prod))).map((p) => p.sku)
+  const X = B.ids.simple[10]
+  await B.db.catalogProduct.update({ where: { id: X }, data: { trackStock: true, stock: 10 } })
+  await B.db.catalogStockBalance.create({ data: { companyId: B.company.id, productId: X, outletId: B.outletA, scope: 'OUTLET', quantity: 10 } })
+  const s1 = await admin('POST', '/pos/commercial/series', { outletId: B.outletA, terminalId: T1, code: 'LAB-C01', issuer: 'DEVICE' })
+  const qx = await admin('POST', '/pos/commercial/quotas', { outletId: B.outletA, terminalId: T1, productId: X, quantity: 5, requestId: await B.uuid() })
+  step('S0. lab setup: device-issued series LAB-C01 and a 5-unit quota for terminal 1', s1.status === 200 && qx.status === 200, `${s1.status} ${qx.status}`)
+
+  // ---- 1. One authority per till: the server refuses an online session on a device-authority terminal ----
+  const sessions = createPosSessionService({ prisma: B.db })
+  const tryOpen = (terminalId) => sessions.openSession({ companyId: B.company.id, actorId: B.users.admin, data: { outletId: B.outletA, terminalId, openingCashAmount: '0' } }).then((v) => ({ ok: true, v }), (e) => ({ ok: false, status: e.status ?? e.statusCode, e: e.message }))
+  const g1 = await tryOpen(T1), g2 = await tryOpen(T2)
+  step('A1. online session on terminal 1 (device-issued series) is refused with 409; terminal 2 (no device series) still opens online', !g1.ok && g1.status === 409 && /caja local/i.test(g1.e) && g2.ok, `${g1.status} ${g1.e} | T2 ${g2.ok ? 'opened' : g2.e}`)
+
+  // ---- 2. Provision, download, disconnect, cold start ----
+  await launch()
+  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: B.company.id, label: 'Caja 1', validity: '30d', branchId: B.outletA, terminalId: T1, operators: [{ userId: B.users.cashier, pin: PIN.cashier }, { userId: B.users.plain, pin: PIN.plain }, { userId: B.users.supervisor, pin: PIN.supervisor }] } })
+  const first = await sync()
+  step('N1. provisioned with three operators; first sync installs catalog, quota and folio range', prov.ok && first.v?.summary?.pull?.verdict?.state === 'COMPLETE' && first.v.summary.commercial?.folio?.ok === true, JSON.stringify(first.v?.summary?.commercial ?? prov.e).slice(0, 160))
+  await kill(); B.faults.offline = true
+  out.metrics.coldStartMs = await launch()
+
+  // ---- 3. Operator lock screen (UI) ----
+  await page.waitForSelector('#tillform input[aria-label="PIN"]', { timeout: 8000 })
+  const label = await page.evaluate((u) => { const x = window.runlyTill.status.grant.users.find((v) => v.userId === u); return x.name ?? u.slice(-6) }, B.users.cashier)
+  await page.click(`#tillform button:text-is("${label}")`)
+  await page.fill('#tillform input[aria-label="PIN"]', '000000'); await page.press('#tillform input[aria-label="PIN"]', 'Enter')
+  const badMsg = (await until(async () => (await msg()) || null, 4000)) ?? ''
+  await page.fill('#tillform input[aria-label="PIN"]', PIN.cashier); await page.press('#tillform input[aria-label="PIN"]', 'Enter')
+  const opOk = await until(async () => (await page.evaluate(() => window.runlyTill.status?.operator)) || null, 6000)
+  step('U1. offline cold start shows the PIN lock; a wrong PIN is refused, the right one unlocks the cashier', /PIN/i.test(badMsg) && opOk === B.users.cashier, `${badMsg} | ${opOk}`)
+  await shot('lock-after-login')
+
+  // ---- 4. Session: no charge without it, open through the UI, no second live session ----
+  const noSess = await prepCart([[{ code: SK3 }, 1]])
+  const noCharge = await chargeDirect(noSess.v, '100.00')
+  step('T1. with no open till a prepared sale cannot be charged', !noCharge.ok && /NO_OPEN_SESSION/.test(why(noCharge)), why(noCharge))
+  await cartCmd('cancel', { cartId: noSess.v.cartId })
+  await page.click('#tillOpen'); await answer('500.00')
+  const cur1 = await until(async () => { const c = await T('current'); return c.v?.state === 'OPEN' && c.v })
+  step('T2. the cashier opens the till from the UI with a 500.00 float', cur1?.opening === '500.00' && cur1.salesCount === 0, JSON.stringify(cur1).slice(0, 160))
+  const opId = randomUUID()
+  const dupOpen = await T('open', { opId, opening: '10.00' })
+  step('T3. a second open (new op id) is refused while the session is live: one session per terminal', !dupOpen.ok && /SESSION_ALREADY_OPEN/.test(why(dupOpen)), why(dupOpen))
+
+  // ---- 5. Cash sale through the UI: insufficient cash, exact change, double Enter ----
+  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); await scan(SK3); await scan(SK4)
+  await page.keyboard.press('F8')
+  await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  const due = (await page.evaluate(() => window.runlyPos.current.totals.totalAmount))
+  await shot('charge-panel')
+  await page.type('#chargebox input.cash', '1', { delay: 60 }); await page.keyboard.press('Enter'); await sleep(400)
+  const insuff = await msg(); const n0 = await salesN()
+  step('C1. F8 prepares and opens the cash panel; 1.00 for a larger total is refused and nothing is recorded', /insuficiente/i.test(insuff) && n0 === 0, `${insuff} sales=${n0} due=${due}`)
+  await page.fill('#chargebox input.cash', ''); await page.type('#chargebox input.cash', '1000', { delay: 60 })
+  const preview = await page.evaluate(() => document.querySelector('#chargebox .change').textContent)
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter')
+  const done1 = await until(async () => /Venta confirmada/.test(await box()) && box(), 10000, 50)
+  const n1 = await salesN()
+  const expChange = fmt(cents('1000.00') - cents(due))
+  step('C2. 1000 tendered: one sale only despite a double Enter; folio LAB-C01-00000001; change = tendered - total in exact cents (preview equals the committed value)', n1 === 1 && /LAB-C01-00000001/.test(done1) && done1.includes(`Cambio ${expChange}`) && preview.includes(expChange), `${done1} | preview ${preview} | sales ${n1}`)
+  await shot('charge-done')
+  const sale1 = (await T('sales', { limit: 5 })).v.sales[0]
+  const det = (await T('sale', { saleId: sale1.saleId })).v
+  const srvMatch = det.receipt.lines.every((l) => { const s = serverLineTotals({ quantity: l.quantity, unitPrice: l.snapshot.unitPrice, taxRate: l.snapshot.tax.rate, taxIncluded: l.snapshot.tax.included, discountAmount: l.discountAmount ?? '0' }); return s.totalAmount === l.totalAmount && s.taxAmount === l.taxAmount })
+  step('C3. the receipt snapshot verifies its own integrity, says it is not a CFDI, and every line equals the server pos-contracts Decimal result', det.receiptIntact === true && /No es un CFDI/.test(det.receipt.notice) && srvMatch && det.receipt.totals.totalAmount === due, JSON.stringify(det.receipt.totals))
+  const hist = (await inv('local_history', { limit: 50 })).v.items
+  const commit = hist.find((h) => h.type === 'commerce.sale.commit')
+  const envErr = validateEnvelopeV2(commit?.payload, { sha256Hex })
+  step('C4. the journal holds a commerce.sale.commit whose payload is a valid envelope v2 (JS validator + sha256 of canonical JSON), PENDING in the outbox', commit && envErr.length === 0 && commit.state === 'PENDING' && commit.payload.receiptHash === det.receipt.integrity.payloadHash, envErr.join(','))
+
+  // ---- 6. Scanner burst in the cash field, exact-amount button ----
+  await page.click('#chargebox button:has-text("Nueva venta")')
+  await scan(SK5); await page.keyboard.press('F8')
+  await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  await page.focus('#chargebox input.cash'); await page.keyboard.type('7501234567890', { delay: 0 }); await page.keyboard.press('Enter'); await sleep(400)
+  const burst = await msg(), n2 = await salesN(), cashVal = await page.inputValue('#chargebox input.cash')
+  step('C5. a barcode burst typed into the cash field is ignored: no sale, field cleared', /Escaneo ignorado/.test(burst) && n2 === 1 && cashVal === '', `${burst} sales=${n2} field='${cashVal}'`)
+  await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter')
+  const done2 = await until(async () => /Venta confirmada/.test(await box()) && box(), 10000, 50)
+  step('C6. the exact-amount button charges with change 0.00 and the next folio', /LAB-C01-00000002/.test(done2) && /Cambio 0\.00/.test(done2), done2)
+  await page.click('#chargebox button:has-text("Nueva venta")')
+
+  // ---- 7. Idempotency at the runtime boundary ----
+  const pc = (await prepCart([[{ code: SK3 }, 1]])).v
+  const att = randomUUID()
+  await T('chargeBegin', { attemptId: att, cartId: pc.cartId, hash: pc.preparedHash })
+  const [r1, r2] = await Promise.all([T('charge', { attemptId: att, payments: [{ method: 'CASH', tendered: '500.00' }] }), T('charge', { attemptId: att, payments: [{ method: 'CASH', tendered: '500.00' }] })])
+  const conflict = await T('charge', { attemptId: att, payments: [{ method: 'CASH', tendered: '600.00' }] })
+  step('I1. two concurrent confirms of the same attempt give ONE sale (one replayed); the same attempt with another amount is a grave conflict', r1.ok && r2.ok && r1.v.saleId === r2.v.saleId && [r1.v.replayed, r2.v.replayed].filter(Boolean).length === 1 && !conflict.ok && /ATTEMPT_CONFLICT/.test(why(conflict)) && (await salesN()) === 3, `${why(conflict)}`)
+  const again = await T('chargeBegin', { attemptId: randomUUID(), cartId: pc.cartId, hash: pc.preparedHash })
+  step('I2. a new attempt on an already charged cart reports ALREADY_CHARGED with the sale id (never a second charge)', again.v?.reason === 'ALREADY_CHARGED' && again.v.saleId === r1.v.saleId, JSON.stringify(again.v ?? again.e))
+  const pcard = (await prepCart([[{ code: SK4 }, 1]])).v, acard = randomUUID()
+  await T('chargeBegin', { attemptId: acard, cartId: pcard.cartId, hash: pcard.preparedHash })
+  const card = await T('charge', { attemptId: acard, payments: [{ method: 'CARD', tendered: '10.00' }] })
+  const split = await T('charge', { attemptId: acard, payments: [{ method: 'CASH', tendered: '1.00' }, { method: 'CASH', tendered: '1.00' }] })
+  step('I3. card / transfer are unavailable offline and split payments are not enabled', /PAYMENT_METHOD_UNAVAILABLE_OFFLINE/.test(why(card)) && /SPLIT_NOT_ENABLED/.test(why(split)), `${why(card)} | ${why(split)}`)
+  await T('chargeAbandon', { attemptId: acard }); await cartCmd('cancel', { cartId: pcard.cartId })
+
+  // ---- 8. Real crash before and after the commit (debug-only fault injection, real process abort) ----
+  const crashCart = (await prepCart([[{ code: SK5 }, 2]])).v
+  await kill(); await launch({ env: { RUNLY_LR_FAULT: 'precommit:abort' } }); await login(B.users.cashier, PIN.cashier)
+  const crashAtt = randomUUID()
+  await T('chargeBegin', { attemptId: crashAtt, cartId: crashCart.cartId, hash: crashCart.preparedHash })
+  const dead = await T('charge', { attemptId: crashAtt, payments: [{ method: 'CASH', tendered: '1000.00' }] })
+  await sleep(800); await kill(); await launch(); await login(B.users.cashier, PIN.cashier)
+  await page.waitForSelector('#tillalert:not([hidden]) button:has-text("Registrar cobro")', { timeout: 8000 }).catch(() => {})
+  const alertTxt = await page.evaluate(() => document.getElementById('tillalert').textContent)
+  const n3 = await salesN()
+  step('F1. the process dies just before the commit: after restart no sale exists and the UI asks for an explicit resolution of the interrupted charge', !dead.ok && n3 === 3 && /Cobro interrumpido/.test(alertTxt), `${dead.e?.slice(0, 60)} | sales=${n3} | ${alertTxt.slice(0, 80)}`)
+  await shot('interrupted-alert')
+  await page.click('#tillalert button:has-text("Registrar cobro")')
+  await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  await page.type('#chargebox input.cash', '1000', { delay: 60 }); await page.keyboard.press('Enter')
+  const done3 = await until(async () => /Venta confirmada/.test(await box()) && box(), 10000, 50)
+  const st3 = await T('chargeStatus', { attemptId: crashAtt })
+  step('F2. "Registrar cobro" completes the SAME attempt exactly once (no automatic charge happened)', /LAB-C01-00000004/.test(done3) && st3.v?.attemptState === 'CONFIRMED' && (await salesN()) === 4, `${done3?.slice(0, 80)} ${st3.v?.attemptState}`)
+  await page.click('#chargebox button:has-text("Nueva venta")')
+  const postCart = (await prepCart([[{ code: SK3 }, 1]])).v
+  await kill(); await launch({ env: { RUNLY_LR_FAULT: 'postcommit:abort' } }); await login(B.users.cashier, PIN.cashier)
+  const postAtt = randomUUID()
+  await T('chargeBegin', { attemptId: postAtt, cartId: postCart.cartId, hash: postCart.preparedHash })
+  const dead2 = await T('charge', { attemptId: postAtt, payments: [{ method: 'CASH', tendered: '200.00' }] })
+  await sleep(800); await kill(); await launch(); await login(B.users.cashier, PIN.cashier)
+  const st4 = await T('chargeStatus', { attemptId: postAtt }), pend4 = (await T('attempts')).v?.attempts ?? []
+  const rep4 = await T('charge', { attemptId: postAtt, payments: [{ method: 'CASH', tendered: '200.00' }] })
+  step('F3. the process dies right after the commit: the sale survives, the attempt is CONFIRMED, nothing is pending, a retry only replays it', !dead2.ok && st4.v?.attemptState === 'CONFIRMED' && st4.v.folio === 'LAB-C01-00000005' && pend4.length === 0 && rep4.v?.replayed === true && (await salesN()) === 5, `${st4.v?.attemptState} ${st4.v?.folio} pending=${pend4.length}`)
+
+  // ---- 9. Cash movements, roles ----
+  await page.click('#tillMove'); await answer('E'); await answer('100.00'); await answer('Cambio adicional')
+  const mvIn = await until(async () => (await T('movements')).v?.movements?.find((m) => m.kind === 'IN'))
+  const outNoSup = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor' })
+  const outSelf = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor', approver: { userId: B.users.cashier, pin: PIN.cashier } })
+  const outBad = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '50.00', reason: 'Pago proveedor', approver: { userId: B.users.supervisor, pin: '111111' } })
+  const outOp = randomUUID(); const outOk = await T('movement', { opId: outOp, kind: 'OUT', amount: '50.00', reason: 'Pago proveedor', approver: { userId: B.users.supervisor, pin: PIN.supervisor } })
+  const outRe = await T('movement', { opId: outOp, kind: 'OUT', amount: '50.00', reason: 'Pago proveedor', approver: { userId: B.users.supervisor, pin: PIN.supervisor } })
+  const tooBig = await T('movement', { opId: randomUUID(), kind: 'OUT', amount: '999999.00', reason: 'x', approver: { userId: B.users.supervisor, pin: PIN.supervisor } })
+  const noReason = await T('movement', { opId: randomUUID(), kind: 'IN', amount: '5.00', reason: '' })
+  step('M1. cash in from the UI with a reason; a withdrawal needs a supervisor other than the cashier with a correct PIN; a retry with the same op id is not counted twice; no withdrawal above the expected cash; no movement without reason', mvIn?.amount === '100.00' && !outNoSup.ok && !outSelf.ok && !outBad.ok && outOk.ok && (await T('movements')).v.movements.filter((m) => m.kind === 'OUT').length === 1 && !tooBig.ok && !noReason.ok, [why(outNoSup), why(outSelf), why(outBad), why(outRe), why(tooBig), why(noReason)].join(' | '))
+  await page.keyboard.press('F3'); await page.waitForSelector('#tillform input[aria-label="PIN"]', { timeout: 6000 })
+  await login(B.users.plain, PIN.plain)
+  const plainMv = await T('movement', { opId: randomUUID(), kind: 'IN', amount: '5.00', reason: 'x' }), plainCount = await T('count', { counted: '1.00' })
+  const plainSale = (await prepCart([[{ code: SK3 }, 1]])).v, plainCharge = await chargeDirect(plainSale, '100.00')
+  step('M2. F3 locks the terminal; an operator with only pos.caja.operate can sell into the open till but cannot move cash or count/close it', plainCharge.ok && !plainMv.ok && !plainCount.ok, `${why(plainMv)} | ${why(plainCount)} | sale ${plainCharge.ok}`)
+  await login(B.users.cashier, PIN.cashier)
+
+  // ---- 10. Stock: the quota is consumed by sales, not by carts ----
+  const itemX = (await inv('local_catalog_search', { query: (await B.db.catalogProduct.findUnique({ where: { id: X } })).sku, limit: 2 })).v.items[0]
+  const sx = (await prepCart([[{ itemId: itemX.id }, 5]])).v, sxr = await chargeDirect(sx, '100000.00')
+  const qv = (await cartCmd('quotas')).v.quotas.find((q) => q.itemId === itemX.id)
+  const more = await cartCmd('add', { cartId: (await cartCmd('create')).v.cartId, itemId: itemX.id, qty: 1 })
+  step('K1. selling the last 5 quota units turns reservations into local consumption (soldLocal 5, reserved 0, available 0); the next unit is refused', sxr.ok && qv.soldLocal === 5 && qv.reserved === 0 && qv.available === 0 && /QUOTA_EXCEEDED/.test(more.e ?? ''), JSON.stringify(qv))
+  await page.evaluate(() => window.runlyPos.clear())
+
+  // ---- 11. Restart keeps session, sales, consumption ----
+  const before = (await T('current')).v
+  await kill(); await launch(); await login(B.users.cashier, PIN.cashier)
+  const after = (await T('current')).v, qAfter = (await cartCmd('quotas')).v.quotas.find((q) => q.itemId === itemX.id), sv = await inv('storage_verify')
+  step('R1. after a restart the till is still OPEN with the same sales, expected cash and consumption; storage verifies', after.state === 'OPEN' && after.sessionId === before.sessionId && after.salesCount === before.salesCount && after.summary.expected === before.summary.expected && qAfter.soldLocal === 5 && sv.v?.ok === true, `${after.salesCount} sales, expected ${after.summary?.expected}`)
+
+  // ---- 12. Release measurement (offline only, own lab identifier, copy of the provisioned data) ----
+  if (existsSync(RELEASE_EXE)) {
+    await kill()
+    cpSync(DATA, join(RELEASE_DIR, 'local-identity'), { recursive: true })
+    try {
+      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE }); await login(B.users.cashier, PIN.cashier)
+      const ui = [], ipc = [], n = Number(process.env.LAB_PERF_SALES ?? 30)
+      for (let i = 0; i < n; i++) { await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); const t = Date.now(); await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }); await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); await until(async () => /Venta confirmada/.test(await box()), 10000, 10); ui.push(Date.now() - t); await page.click('#chargebox button:has-text("Nueva venta")') }
+      for (let i = 0; i < n; i++) { const c = (await prepCart([[{ code: SK4 }, 1]])).v; ipc.push(await page.evaluate(async ([cart]) => { const a = crypto.randomUUID(); await window.runlyTill.till('chargeBegin', { attemptId: a, cartId: cart.cartId, hash: cart.preparedHash }); const t = performance.now(); await window.runlyTill.till('charge', { attemptId: a, payments: [{ method: 'CASH', tendered: '1000.00' }] }); return performance.now() - t }, [c])) }
+      const mem = (() => { try { return Number(execFileSync('powershell', ['-NoProfile', '-Command', '(Get-Process runly_local_runtime | Measure-Object WorkingSet64 -Sum).Sum / 1MB'], { encoding: 'utf8' }).trim()).toFixed(0) } catch { return null } })()
+      Object.assign(out.metrics, { releaseSales: n, releaseF8ToConfirmedUiMsMedian: med(ui), releaseF8ToConfirmedUiMsP95: p95(ui), releaseChargeIpcMsMedian: Number(med(ipc).toFixed(1)), releaseChargeIpcMsP95: Number(p95(ipc).toFixed(1)), releaseMemoryMb: mem })
+      step('P1. release build, offline: F8 to confirmed sale through the UI under 300 ms median; confirm IPC under 50 ms median', med(ui) < 300 && med(ipc) < 50, `ui med ${med(ui)} p95 ${p95(ui)} ms | ipc med ${med(ipc).toFixed(1)} ms`)
+      await kill()
+      // The release copy is now the newest state of this device: bring it back so folios never fork.
+      rmSync(DATA, { recursive: true, force: true }); cpSync(join(RELEASE_DIR, 'local-identity'), DATA, { recursive: true })
+    } finally { await kill().catch(() => {}); rmSync(RELEASE_DIR, { recursive: true, force: true }) }
+    await launch(); await login(B.users.cashier, PIN.cashier)
+  } else console.log('SKIP P1. release binary not built (see header)')
+
+  // ---- 13. Count and close through the UI (shortage of 10.00 needs a reason, no supervisor below 50.00) ----
+  const exp = (await T('current')).v.summary.expected
+  const counted = fmt(cents(exp) - 1000n)
+  await page.keyboard.press('F7'); await answer(counted)
+  await page.waitForSelector('#tillform button:has-text("Cerrar caja")', { timeout: 6000 })
+  const countTxt = await page.evaluate(() => document.getElementById('tillform').textContent)
+  const busyCharge = await chargeDirect((await prepCart([[{ code: SK3 }, 1]])).v, '100.00')
+  await shot('count')
+  await page.click('#tillform button:has-text("Cerrar caja")'); await answer('Faltante en arqueo de laboratorio')
+  const closed = await until(async () => (await T('current')).v?.state === 'NONE')
+  const inc = (await T('incidents')).v.incidents
+  const cutTxt = await page.evaluate(() => document.getElementById('tillout').textContent)
+  step('X1. F7 counts: expected vs counted with a -10.00 difference; while counting no sale is accepted; closing asks for the reason and records a CASH_SHORTAGE incident', countTxt.includes('Diferencia -10.00') && !busyCharge.ok && closed && inc.some((i) => i.kind === 'CASH_SHORTAGE' && i.detail.difference === '-10.00') && /diferencia -10\.00/.test(cutTxt), `${countTxt.slice(0, 90)} | ${why(busyCharge)} | ${cutTxt.slice(0, 120)}`)
+  await shot('closed')
+  const reclose = await T('close', { opId: randomUUID(), reason: 'x' }), afterClose = await chargeDirect((await prepCart([[{ code: SK3 }, 1]])).v, '100.00')
+  const hist2 = (await T('sessions')).v.sessions
+  step('X2. after closing: a second close and any sale are refused; the closed session stays in the local history with its cut', !reclose.ok && !afterClose.ok && /NO_OPEN_SESSION/.test(why(afterClose)) && hist2.some((s) => s.state === 'CLOSED'), `${why(reclose)} | ${why(afterClose)}`)
+  await page.evaluate(() => window.runlyPos.clear())
+
+  // ---- 14. Reconnect: commerce ops wait for F02-E, nothing reaches the server's sales tables ----
+  B.faults.offline = false
+  const sy = await sync(); const h3 = (await inv('local_history', { limit: 500 })).v.items.filter((h) => h.type.startsWith('commerce.'))
+  const srvReceipts = await B.db.posReceipt.count({ where: { companyId: B.company.id } }), srvT1Sessions = await B.db.posSession.count({ where: { companyId: B.company.id, terminalId: T1 } })
+  step('Y1. reconnecting syncs the catalog but pushes NO commerce operation (all stay PENDING locally); the server has no receipt and no session for terminal 1', sy.ok && h3.length > 0 && h3.every((h) => h.state === 'PENDING') && srvReceipts === 0 && srvT1Sessions === 0, `${h3.length} commerce ops, receipts=${srvReceipts}, T1 sessions=${srvT1Sessions}`)
+
+  // ---- 15. Expiry: closing what is open stays possible, selling does not ----
+  const open2 = await T('open', { opId: randomUUID(), opening: '200.00' })
+  await kill(); B.faults.offline = true; await launch({ offsetMs: 40 * DAY }); await login(B.users.cashier, PIN.cashier)
+  const expBegin = await T('chargeBegin', { attemptId: randomUUID(), cartId: randomUUID(), hash: '0'.repeat(64) })
+  const expMv = await T('movement', { opId: randomUUID(), kind: 'IN', amount: '1.00', reason: 'x' })
+  const expCount = await T('count', { counted: '200.00' }), expClose = await T('close', { opId: randomUUID() })
+  step('E1. with the authorization expired (simulated +40 days): no sale and no movement, but the open till can still be counted and closed', !expBegin.ok && !expMv.ok && expCount.ok && expClose.ok && expClose.v.state === 'CLOSED', `${why(expBegin)} | ${why(expMv)} | count ${why(expCount)} | close ${why(expClose)} | reopen ${why(open2)}`)
+
+  // ---- 16. Revocation keeps every commercial record ----
+  B.clock.offset = 40 * DAY; B.faults.offline = false
+  await inv('identity_renew', { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass' }); await login(B.users.cashier, PIN.cashier)
+  const op3 = await T('open', { opId: randomUUID(), opening: '0.00' })
+  const devId = (await inv('identity_status')).v.deviceId
+  await B.service.revoke({ companyId: B.company.id, actorId: B.users.admin, deviceId: devId, reason: 'lab' })
+  const rv = await sync(); const denied = await T('current')
+  await kill()
+  const files = ['store.db', 'store.db-wal'].map((f) => join(DATA, f)).filter(existsSync)
+  step('V1. revoked: the device stops selling at once, and the store with every sale and session stays on disk for supervised reconciliation', op3.ok && rv.v?.summary?.revoked === true && !denied.ok && files.length >= 1 && statSync(files[0]).size > 0, `revoked=${rv.v?.summary?.revoked} ${why(denied)} open3 ${why(op3)} files ${files.length}`)
+
+  // ---- 17. Data at rest ----
+  const raw = files.map((f) => readFileSync(f).toString('latin1'))
+  step('G1. receipts, payments and cash bodies are sealed: no tendered amounts, cashier names or receipt notice in store.db / WAL', !raw.some((t) => t.includes('"tendered"') || t.includes('No es un CFDI') || t.includes('"openingAmount"') || t.includes('"cashier"')))
+  console.log(JSON.stringify(out.metrics))
+  console.log(`screenshots: ${SHOTS}`)
+  console.log(failed ? 'TILL LAB FAILED' : 'TILL LAB OK')
+} catch (e) { failed = true; console.error('LAB ERROR', e) }
+finally { await kill().catch(() => {}); await B.stop(); rmSync(DATA, { recursive: true, force: true }); rmSync(RELEASE_DIR, { recursive: true, force: true }); process.exitCode = failed ? 1 : 0 }

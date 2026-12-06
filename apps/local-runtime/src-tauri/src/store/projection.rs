@@ -143,7 +143,7 @@ impl Store {
             tx.commit().map_err(db_err)?;
             return Ok(json!({ "state": "COMPLETE", "activated": false, "rejected": "MANIFEST_MISMATCH", "kept": "PREVIOUS_VERSION", "localProducts": n, "serverProducts": manifest["count"] }));
         }
-        tx.execute("UPDATE projection_state SET projection_version=?2, outlet_id=?3, currency=?4, manifest_count=?5, manifest_digest=?6, completed_at=?7, updated_at=?7 WHERE company_id=?1 AND resource='catalog'",
+        tx.execute("UPDATE projection_state SET projection_version=?2, outlet_id=?3, currency=COALESCE(?4, currency), manifest_count=?5, manifest_digest=?6, completed_at=?7, updated_at=?7 WHERE company_id=?1 AND resource='catalog'",
             params![company, meta["projectionVersion"].as_i64(), meta["outletId"].as_str(), meta["currency"].as_str(), manifest["count"].as_i64(), manifest["digest"].as_str(), now]).map_err(db_err)?;
         tx.execute("INSERT INTO sync_cursor(company_id,resource,cursor,updated_at) VALUES(?1,'catalog',?2,?3) ON CONFLICT(company_id,resource) DO UPDATE SET cursor=excluded.cursor, updated_at=excluded.updated_at", params![company, cursor.unwrap_or_default(), now]).map_err(db_err)?;
         for t in ["catalog_stage_item", "catalog_stage_seen", "catalog_stage"] { tx.execute(&format!("DELETE FROM {t} WHERE company_id=?1"), [company]).map_err(db_err)?; }
@@ -176,7 +176,8 @@ impl Store {
         let variants_ok = manifest["variantCount"].is_null() || (manifest["variantCount"].as_i64() == Some(vids.len() as i64) && manifest["variantDigest"].as_str() == Some(vdigest.as_str()));
         let ok = variants_ok && manifest["count"].as_i64() == Some(sorted.len() as i64) && manifest["digest"].as_str() == Some(digest_hex.as_str());
         let state = if ok { "COMPLETE" } else { "INCOMPLETE" };
-        tx.execute("UPDATE projection_state SET state=?2, projection_version=?3, outlet_id=?4, currency=?5, manifest_count=?6, manifest_digest=?7, completed_at=CASE WHEN ?2='COMPLETE' THEN ?8 ELSE completed_at END, updated_at=?8 WHERE company_id=?1 AND resource='catalog'",
+        // An incremental page with no changed product carries no currency: keep the one already known.
+        tx.execute("UPDATE projection_state SET state=?2, projection_version=?3, outlet_id=?4, currency=COALESCE(?5, currency), manifest_count=?6, manifest_digest=?7, completed_at=CASE WHEN ?2='COMPLETE' THEN ?8 ELSE completed_at END, updated_at=?8 WHERE company_id=?1 AND resource='catalog'",
             params![company, state, meta["projectionVersion"].as_i64(), meta["outletId"].as_str(), meta["currency"].as_str(), manifest["count"].as_i64(), manifest["digest"].as_str(), now]).map_err(db_err)?;
         // A mismatch means something was deleted (or lost) that no cursor can show: restart from the beginning.
         if !ok { tx.execute("DELETE FROM sync_cursor WHERE company_id=?1 AND resource='catalog'", [company]).map_err(db_err)?; }

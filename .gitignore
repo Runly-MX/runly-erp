@@ -51,6 +51,7 @@ modules/official/*
 # Tauri native build
 apps/desktop/src-tauri/target
 apps/local-runtime/src-tauri/target-pos
+apps/local-runtime/src-tauri/target-pos-lab
 apps/desktop/src-tauri/tauri.native.generated.json
 # Recreated by tauri-build; platform-specific output is not source code.
 apps/desktop/src-tauri/gen/schemas/

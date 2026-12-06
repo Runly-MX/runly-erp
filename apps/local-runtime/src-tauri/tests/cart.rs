@@ -166,6 +166,7 @@ fn catalog_changes_are_flagged_never_applied_silently_and_must_be_reviewed() {
     s.apply_projection_page("co", &[row("A", "12.00", "16.0000", false, Some(true), 2), b], "c2", g, 31).unwrap();
     assert_eq!(total(&s.cart_get(&w, &c, 31).unwrap()), before, "staged data does not touch an open cart");
     s.projection_finish("co", &man(&["p-A", "p-B", "p-C", "p-D"]), f, g, &json!({ "projectionVersion": 2 }), 32).unwrap();
+    assert_eq!(s.projection_status("co").unwrap()["currency"], "MXN", "a pass without currency keeps the known one (till open needs it)");
     let v = s.cart_get(&w, &c, 33).unwrap();
     let reasons: Vec<String> = v["review"].as_array().unwrap().iter().map(|r| r["reason"].as_str().unwrap().to_string()).collect();
     assert!(reasons.contains(&"PRICE_CHANGED".to_string()) && reasons.contains(&"INACTIVE".to_string()), "{reasons:?}");
