@@ -21,14 +21,25 @@ export class AttachmentReaderError extends Error {
   }
 }
 
-export function readDocument(buffer, kind = 'pdf') {
+// PDF: { text, truncated, empty, pages, totalPages, pagesRead, docKind } with pages in reading order (pdf-layout.js).
+// `text` keeps the legacy shape ("Página N: ...") capped at maxChars: that is the context MirAI gets. Callers that
+// show the whole document (the Home) pass bigger limits and use `pages`. Truncation is always reported.
+// Office kinds: { text, truncated, empty } as before.
+export function readDocument(buffer, kind = 'pdf', { maxPages = 20, maxChars = 12000, timeoutMs = 15000 } = {}) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL(kind === 'pdf' ? './attachment-pdf-worker.js' : './attachment-office-worker.js', import.meta.url), {
-      workerData: kind === 'pdf' ? buffer : { buffer, kind },
+      workerData: kind === 'pdf' ? { buffer, maxPages, maxChars } : { buffer, kind },
       resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 },
     });
-    const timeout = setTimeout(() => { void worker.terminate(); reject(new Error('PDF processing timeout')); }, 15000);
-    worker.once('message', result => { clearTimeout(timeout); void worker.terminate(); if (result.error) reject(new Error('Invalid PDF')); else resolve(result); });
+    const timeout = setTimeout(() => { void worker.terminate(); reject(new Error('PDF processing timeout')); }, timeoutMs);
+    worker.once('message', result => {
+      clearTimeout(timeout); void worker.terminate();
+      if (result.error) return reject(new Error('Invalid PDF'));
+      if (kind !== 'pdf') return resolve(result);
+      const joined = result.pages.map(p => `Página ${p.page}: ${p.text}`).join('\n');
+      resolve({ ...result, text: joined.slice(0, maxChars), truncated: result.truncated || joined.length > maxChars,
+        empty: result.pages.every(p => p.status === 'empty') });
+    });
     worker.once('error', error => { clearTimeout(timeout); reject(error); });
     worker.once('exit', () => { clearTimeout(timeout); reject(new Error('PDF worker stopped')); });
   });

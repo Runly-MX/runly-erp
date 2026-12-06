@@ -17,7 +17,7 @@ export const ATTACHMENT_LIMITS = Object.freeze({
   sheets: 10, rows: 5000, columns: 50, cells: 150_000, cellChars: 200,
   zipEntries: 3000, zipBytes: 150 * 1024 * 1024,
   workerMemoryMb: 256, workerMs: 20_000,
-  documentChars: 12_000, identifiers: 500,
+  documentChars: 200_000, pdfPages: 100, pdfMs: 30_000, identifiers: 500,
   compareValues: 10_000, valueChars: 500, identifierChars: 120,
 });
 
@@ -64,6 +64,13 @@ export function extractIdentifiers(text, max = ATTACHMENT_LIMITS.identifiers) {
   return [...out.values()];
 }
 
+// What the Home shows about a PDF: how it reads (digital / scanned / mixed), what was read of how many pages (a limit is
+// said, never silent) and each page with its status. Tables are approximate reconstructions and say so.
+const pdfFields = (pdf) => ({
+  docKind: pdf.docKind, pageCount: pdf.totalPages, pagesRead: pdf.pagesRead,
+  pages: pdf.pages.map((p) => ({ page: p.page, status: p.status, columns: p.columns, rotated: p.rotated, tables: p.tables, text: p.text })),
+});
+
 // -> { kind: 'sheet', sheets, moreSheets } | { kind: 'document', text, truncated, identifiers, scanned } | { kind: 'image' }
 export async function inspectAttachment({ buffer, name }) {
   if (!buffer?.length) throw new HomeQueryError(`«${name}» está vacío.`, 400);
@@ -73,16 +80,20 @@ export async function inspectAttachment({ buffer, name }) {
   if (kind === 'image') return { kind: 'image' };
   let text = '';
   let truncated = false;
+  let pdf = null;
   if (kind === 'text') {
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { text = new TextDecoder('windows-1252').decode(buffer); }
     truncated = text.length > ATTACHMENT_LIMITS.documentChars;
   } else {
-    const out = await readDocument(buffer, kind).catch(() => { throw new HomeQueryError(`No se pudo leer «${name}». Comprueba que no esté dañado ni protegido con contraseña.`, 422); });
-    if (out.empty) return { kind: 'document', format: kind, text: '', truncated: false, identifiers: [], scanned: kind === 'pdf' };
+    const out = await readDocument(buffer, kind, { maxPages: ATTACHMENT_LIMITS.pdfPages, maxChars: ATTACHMENT_LIMITS.documentChars, timeoutMs: ATTACHMENT_LIMITS.pdfMs }).catch(() => { throw new HomeQueryError(`No se pudo leer «${name}». Comprueba que no esté dañado ni protegido con contraseña.`, 422); });
+    if (out.pages) pdf = out;
+    if (out.empty) return { kind: 'document', format: kind, text: '', truncated: false, identifiers: [], scanned: kind === 'pdf', ...(pdf && pdfFields(pdf)) };
     ({ text, truncated } = out);
   }
   text = text.slice(0, ATTACHMENT_LIMITS.documentChars);
-  return { kind: 'document', format: kind, text, truncated, identifiers: extractIdentifiers(text), scanned: false };
+  // The PDF's own pages (reading order, per-page status, rebuilt tables) travel with the text; identifiers come from all of it.
+  const body = pdf ? pdf.pages.map((p) => p.text).join('\n') : text;
+  return { kind: 'document', format: kind, text, truncated, identifiers: extractIdentifiers(body), scanned: pdf ? pdf.docKind === 'scanned' : false, ...(pdf && pdfFields(pdf)) };
 }
 
 const normKey = (v) => String(v).trim().toLowerCase();
