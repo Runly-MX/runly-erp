@@ -9,3 +9,8 @@ export function workSessionId() {
   }
   return id;
 }
+
+// Logout and identity changes start a new work session: nothing recognized before can be addressed again.
+export function resetWorkSession() {
+  id = null;
+}

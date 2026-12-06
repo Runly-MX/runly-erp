@@ -143,6 +143,7 @@ export function modelFromServerDocument(doc, { copy = false, profile = null } = 
     kind: doc.kind === 'REFUND' ? 'REFUND' : 'SALE', copy,
     folio: h.folioText ? { text: h.folioText, legacyRef: `#${h.receiptNumber}` } : { text: `#${h.receiptNumber}`, legacyRef: null },
     refs: h.orderNumber != null ? [['Orden', `#${h.orderNumber}`]] : [],
+    // eslint-disable-next-line no-restricted-syntax -- an historical document without a stored local time: the UTC value is shown and labelled UTC on purpose
     localTime: issued && !Number.isNaN(issued.getTime()) ? `${issued.toISOString().slice(0, 16).replace('T', ' ')} UTC` : null,
     header: { businessName: p.businessName ?? h.companyName ?? 'Comprobante historico', address: p.address ?? null, phone: p.phone ?? null, taxId: p.taxId ?? null, outletName: h.outletName ?? null, terminalName: h.terminalName ?? null, cashierName: null, logo: null },
     lines: (doc.lines ?? []).map((l) => ({ quantity: String(l.quantity).replace(/\.000$/, ''), name: l.name, variantLabel: l.variantLabel, sku: l.sku, unitPrice: l.unitPrice, discountAmount: l.discountAmount, taxRate: null, taxAmount: l.taxAmount, totalAmount: l.totalAmount })),
