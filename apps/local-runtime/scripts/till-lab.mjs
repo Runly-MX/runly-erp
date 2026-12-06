@@ -39,14 +39,15 @@ const PIN = { cashier: '735204', plain: '618273', supervisor: '482913' }
 if (!existsSync(DEBUG_EXE)) throw new Error('Build the debug POS binary first (see header)')
 if (existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
 mkdirSync(SHOTS, { recursive: true })
-const B = await startRealBackend({ products: 1000 })
+const B = await startRealBackend({ products: Number(process.env.LAB_PRODUCTS ?? 1000) })
 
 let app, browser, page
 async function launch({ offsetMs = 0, env = {}, exe = DEBUG_EXE } = {}) {
   const t0 = Date.now()
   app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), RUNLY_LR_FAULT: '', ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
-  browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`)
+  // WebView2 may answer /json/version before its browser endpoint is ready: retry the attach.
+  browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
   await page.waitForFunction(() => Boolean(window.runly && window.runlyPos && window.runlyTill), null, { timeout: 30000 })
   return Date.now() - t0
@@ -264,12 +265,20 @@ try {
     await kill()
     cpSync(DATA, join(RELEASE_DIR, 'local-identity'), { recursive: true })
     try {
-      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE }); await login(B.users.cashier, PIN.cashier)
+      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE })
+      const tl = Date.now(); await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); out.metrics.releaseLoginMs = Date.now() - tl; await page.evaluate(() => window.runly.refresh()); await sleep(300)
+      const dbKiB = () => Math.round(['store.db', 'store.db-wal'].map((f) => join(RELEASE_DIR, 'local-identity', f)).filter(existsSync).reduce((a, f) => a + statSync(f).size, 0) / 1024)
+      const kib0 = dbKiB()
       const ui = [], ipc = [], n = Number(process.env.LAB_PERF_SALES ?? 30)
       for (let i = 0; i < n; i++) { await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); const t = Date.now(); await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }); await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); await until(async () => /Venta confirmada/.test(await box()), 10000, 10); ui.push(Date.now() - t); await page.click('#chargebox button:has-text("Nueva venta")') }
       for (let i = 0; i < n; i++) { const c = (await prepCart([[{ code: SK4 }, 1]])).v; ipc.push(await page.evaluate(async ([cart]) => { const a = crypto.randomUUID(); await window.runlyTill.till('chargeBegin', { attemptId: a, cartId: cart.cartId, hash: cart.preparedHash }); const t = performance.now(); await window.runlyTill.till('charge', { attemptId: a, payments: [{ method: 'CASH', tendered: '1000.00' }] }); return performance.now() - t }, [c])) }
+      out.metrics.releaseSalesListMs = await page.evaluate(async () => { const t = performance.now(); await window.runlyTill.till('sales', { limit: 50 }); return Number((performance.now() - t).toFixed(1)) })
+      out.metrics.releaseJournalHistoryMs = await page.evaluate(async () => { const t = performance.now(); await window.runly.invoke('local_history', { limit: 100 }); return Number((performance.now() - t).toFixed(1)) })
+      const expNow = (await T('current')).v.summary.expected
+      out.metrics.releaseCountMs = await page.evaluate(async (c) => { const t = performance.now(); await window.runlyTill.till('count', { counted: c }); return Number((performance.now() - t).toFixed(1)) }, expNow); await T('resume')
+      Object.assign(out.metrics, { releaseStoreKiBBefore: kib0, releaseStoreKiBAfter: dbKiB(), releaseStoreKiBPerSale: Number(((dbKiB() - kib0) / (2 * n)).toFixed(1)) })
       const mem = (() => { try { return Number(execFileSync('powershell', ['-NoProfile', '-Command', '(Get-Process runly_local_runtime | Measure-Object WorkingSet64 -Sum).Sum / 1MB'], { encoding: 'utf8' }).trim()).toFixed(0) } catch { return null } })()
-      Object.assign(out.metrics, { releaseSales: n, releaseF8ToConfirmedUiMsMedian: med(ui), releaseF8ToConfirmedUiMsP95: p95(ui), releaseChargeIpcMsMedian: Number(med(ipc).toFixed(1)), releaseChargeIpcMsP95: Number(p95(ipc).toFixed(1)), releaseMemoryMb: mem })
+      Object.assign(out.metrics, { products: Number(process.env.LAB_PRODUCTS ?? 1000), releaseSales: n, releaseF8ToConfirmedUiMsMedian: med(ui), releaseF8ToConfirmedUiMsP95: p95(ui), releaseF8ToConfirmedUiMsMax: Math.max(...ui), releaseChargeIpcMsMedian: Number(med(ipc).toFixed(1)), releaseChargeIpcMsP95: Number(p95(ipc).toFixed(1)), releaseChargeIpcMsMax: Number(Math.max(...ipc).toFixed(1)), releaseMemoryMb: mem })
       step('P1. release build, offline: F8 to confirmed sale through the UI under 300 ms median; confirm IPC under 50 ms median', med(ui) < 300 && med(ipc) < 50, `ui med ${med(ui)} p95 ${p95(ui)} ms | ipc med ${med(ipc).toFixed(1)} ms`)
       await kill()
       // The release copy is now the newest state of this device: bring it back so folios never fork.
