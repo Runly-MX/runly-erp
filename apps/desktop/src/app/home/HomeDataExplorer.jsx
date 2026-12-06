@@ -73,12 +73,11 @@ export function HomeDataExplorer({ ds, onDataset }) {
                 <TableRow key={c.index}>
                   <TableCell className="max-w-48 truncate font-medium">{c.name}</TableCell>
                   <TableCell className="min-w-40">
-                    <label htmlFor={`type-${c.index}`} className="sr-only">Tipo de {c.name}</label>
-                    <SelectField id={`type-${c.index}`} value={c.type} onValueChange={(v) => onDataset(setColumn(ds, c.index, { type: v }))} options={TYPES} />
+                    <SelectField aria-label={`Tipo de ${c.name}`} value={c.type} onValueChange={(v) => onDataset(setColumn(ds, c.index, { type: v }))} options={TYPES} />
                   </TableCell>
                   <TableCell className="min-w-56">
-                    {c.type === "number" && <><label htmlFor={`fmt-${c.index}`} className="sr-only">Formato numérico de {c.name}</label><SelectField id={`fmt-${c.index}`} value={c.format ?? undefined} placeholder={c.ambiguous && !c.confirmed ? "Confirma el formato" : "Automático"} onValueChange={(v) => onDataset(setColumn(ds, c.index, { format: v }))} options={NUMBER_FORMATS} /></>}
-                    {c.type === "date" && <><label htmlFor={`fmt-${c.index}`} className="sr-only">Formato de fecha de {c.name}</label><SelectField id={`fmt-${c.index}`} value={c.format ?? undefined} placeholder={c.ambiguous && !c.confirmed ? "Confirma el orden" : "Automático"} onValueChange={(v) => onDataset(setColumn(ds, c.index, { format: v }))} options={DATE_FORMATS} /></>}
+                    {c.type === "number" && <SelectField aria-label={`Formato numérico de ${c.name}`} value={c.format ?? undefined} placeholder={c.ambiguous && !c.confirmed ? "Confirma el formato" : "Automático"} onValueChange={(v) => onDataset(setColumn(ds, c.index, { format: v }))} options={NUMBER_FORMATS} />}
+                    {c.type === "date" && <SelectField aria-label={`Formato de fecha de ${c.name}`} value={c.format ?? undefined} placeholder={c.ambiguous && !c.confirmed ? "Confirma el orden" : "Automático"} onValueChange={(v) => onDataset(setColumn(ds, c.index, { format: v }))} options={DATE_FORMATS} />}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{fmt(ds.rows.filter((r) => !r[c.index]).length)}</TableCell>
                 </TableRow>

@@ -81,6 +81,8 @@ export const Combobox = forwardRef(function Combobox(
   {
     label,
     id: providedId,
+    "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
     required,
     error,
     hint,
@@ -535,6 +537,8 @@ export const Combobox = forwardRef(function Combobox(
           onClick={handleOpen}
           onKeyDown={handleTriggerKeyDown}
           aria-haspopup="listbox"
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           className={fieldCls(
