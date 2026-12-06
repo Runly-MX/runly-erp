@@ -339,3 +339,73 @@ Orden de despliegue: migraciones antes que la API (como siempre). La API con est
 4. Exportar e informe se disparan solo en el turno nuevo, nunca al volver a pintar mensajes anteriores (hoy `HomeQueryWorkspace` los lanza al montar).
 5. Historial: barra lateral plegable en escritorio y `Sheet` en móvil (Nuevo chat, buscar, fijadas, Hoy / Ayer / 7 días / Anteriores, renombrar, archivar, eliminar con `ConfirmDialog`).
 6. Verificación: Playwright sobre el arranque desechable (escritorio y móvil, claro y oscuro), recarga a mitad de conversación, dos pestañas con la misma conversación.
+
+## 18. Bloque B (Conversational Experience) — cierre
+
+Estado: completo en local, sin publicar, migración nueva sin aplicar a bases compartidas. Fecha: 2026-12-06.
+
+### Commits
+
+| SHA | Contenido |
+|---|---|
+| `17b51bb39` | Contrato del Bloque B: turno `attachments` (solo nombre, tipo y tamaño), intención de exportar/informe en el turno de consulta, referencia `document` a un OCR temporal comprobada contra persona, empresa, sesión de trabajo y caducidad; tarjeta `record` sin nombre del registro. Tarjetas de registros de MirAI (`entityRefs`) resueltas en cada lectura con los permisos del lector y migración que elimina las copias guardadas. |
+| `b54e70337` | Continuación determinista de orden («ordénalos de menor a mayor», «ascendente», «descendente») → `plan.order`. |
+| `8bde2b7b8` | Experiencia: `?c=<id>`, `useHomeConversation`, historial, renderizadores por tipo, resultados históricos, exportación única, recuperación de OCR. |
+| `c9359c262` | API: `X-Work-Session` permitido en CORS (encontrado por la prueba E2E: los turnos y el OCR temporal entre orígenes fallaban en el preflight). |
+| `bab3e8b20` | SDK: `get/turn/update/remove` de conversaciones devuelven el contenido de `data`. |
+| `3bde67757` | Una conversación abierta en otra pestaña lee los turnos nuevos al volver a ella. |
+
+### Migraciones
+
+- `20270201120000_mirai_entity_refs_redact`: en mensajes de MirAI (`sender_type = 'assistant'`) reduce `metadata.entityRefs` a `{ entityType, recordId }`; idempotente; no toca las referencias que comparten las personas en Chat. Hacia adelante y retrocompatible. Orden: migraciones antes que la API.
+
+### Arquitectura
+
+- **Estados.** Inicio (MirAI, saludo, vestuario, festividades, sonidos, juegos, accesos, Continuar, Favoritos, Pulse, compositor) se conserva sin cambios. La conversación sustituye a las antiguas ranuras `work` (Home 2.1); la conversación de MirAI (`startMirai`) sigue igual y separada.
+- **URL.** `?c=<id>`. Crear una conversación agrega una entrada al historial del navegador (atrás vuelve a Inicio); cambiar de vista conserva `c`; cambiar de empresa la quita.
+- **`useHomeConversation(id)`** (`apps/desktop/src/app/home/conversation/`): conversación y memoria (`useQuery`), mensajes por páginas de 30 (`useInfiniteQuery`, `before = id`), turnos en vuelo con mensaje optimista, `clientKey` aleatoria reutilizada al reintentar, cancelar (AbortController), errores por turno («Reintentar» / «Descartar»), caché sembrada con la respuesta del turno (cero peticiones extra) y conversación creada solo por su primer turno (un segundo turno espera el id del primero). «Nueva» no escribe nada.
+- **Historial** (`HomeHistory`): panel plegable en escritorio (cerrado por defecto, preferencia en `localStorage`) y `Sheet` lateral en móvil. Nueva conversación, búsqueda por título, Recientes/Archivadas, Fijadas primero, secciones Hoy / Ayer / Últimos 7 días / Anteriores, renombrar (`Dialog`), fijar, archivar/restaurar, eliminar (`ConfirmDialog`), paginación, vacío y carga. Solo lee títulos y vistas previas; nunca los mensajes de todas las conversaciones. Sin títulos generados por modelo.
+- **Renderizadores** (`HomeMessages.jsx`), uno por `home.kind`, sin HTML: usuario (con chips de archivo), `result`, `clarify` (reutiliza `Clarify`; la elección es un turno nuevo), `record` (ficha en vivo con `previewEntity`), `document`, `error`, texto y `unsupported`. Insignia de origen discreta: «Runly» (determinista) o «MirAI»; nada determinista se presenta como generado. Resultados, tablas y gráficas usan el ancho completo (`max-w-5xl`), no el de una burbuja.
+- **Resultados históricos.** No se re-ejecutan al abrir: tarjeta compacta con el recibo (conteos), la fecha de la consulta y «Ver con cifras actuales». Al abrirla se consulta de nuevo con los permisos actuales y se rotula «Actualizado ahora. Al consultar (fecha): cifras de entonces», sin sustituir en silencio las cifras anteriores. La tarjeta dice que se guardó la consulta y no los registros. Reejecuciones: compuerta de 3 a la vez para toda la pestaña (también tarjetas de MirAI), caché de 30 s por empresa, deduplicación de React Query y cancelación por `AbortSignal` al salir de pantalla.
+- **Exportaciones.** Eliminado el efecto que descargaba al montar `HomeQueryWorkspace`. Un «exporta a Excel» o «informe» escrito en esta pestaña queda en un registro en memoria por respuesta y se consume una sola vez (también en StrictMode). Nunca al recargar, remontar, desplazarse o abrir en otro dispositivo. Los mensajes históricos ofrecen «Regenerar exportación/informe» explícito, revalidado por el servidor.
+- **Continuaciones.** El compositor aplica `continueQuery` sobre `memory.state.active.plan` del servidor (sobrevive a la recarga), o sobre el resultado elegido con «Continuar desde aquí» cuando hay varios contextos. Una conversación nueva no hereda nada. Gráfica sin dimensión: elección efímera en la conversación, sin guardar hasta elegir.
+- **Compositor.** Se conserva `a205aec93` (selector, arrastrar y soltar, pegar imágenes y archivos, celdas de Excel, varios archivos, iconos y colores por tipo). Adjuntar crea un turno `attachments` con nombre, tipo y tamaño; los archivos quedan en memoria de la pestaña (`tabFiles`, se vacía con `runly:identity-change`) y se leen solo con «Procesar». Nada se envía a proveedores generativos.
+- **OCR temporal.** Al iniciar un reconocimiento dentro de una conversación se crea un turno `document` con el `jobId`; el servidor comprueba persona, empresa, sesión de trabajo y vigencia, y fija la caducidad (45 min). Dentro de una conversación el trabajo no se descarta al desmontar; tras recargar, «Ver texto» lo retoma sin el archivo. Caducado: «El resultado temporal expiró. Vuelve a adjuntar el archivo». Logout descarta los trabajos de la sesión (sin cambios). Excel/CSV: tras recargar el mensaje pide adjuntarlos de nuevo. No se guarda el original, el texto ni el contenido.
+- **Reutilización de MirAI.** Ninguna: las conversaciones del Home siguen siendo `type = 'mirai'`, `surface = 'home'` (Bloque A) y no aparecen en Chat; MirAI no participa en ningún turno de este bloque.
+
+### Seguridad
+
+- Aislamiento sin cambios (empresa, propietario, superficie, borrado; ids ajenos = 404). Verificado con otra empresa en el navegador.
+- `entityRefs` de MirAI revalidados en cada lectura (`chat-assistant-refs.js`); la copia guardada ya no tiene nombres.
+- Tarjeta `record` del Home: solo tipo e id; el texto del turno es genérico («Ver ficha de activo»), así el título automático tampoco filtra el nombre.
+- Exportaciones y re-ejecuciones pasan siempre por el servidor con los permisos actuales; retirar el permiso deja la tarjeta histórica sin cifras actuales (verificado).
+- Conversaciones privadas no indexadas (Bloque A) y sin ampliación de permisos.
+
+### Verificación (2026-12-06)
+
+- `node .e2e/home3-block-b.mjs` (Supabase desechable, migraciones y semilla, API real del árbol de trabajo con `GROQ_API_KEY` vacío, web compilada, Playwright): **26/26**. Escenarios: chat nuevo, consultas acumuladas, cadena de continuaciones (filtro, agrupar, cambiar dimensión, ordenar, gráfica), exportación única, recarga (sin re-ejecución ni segunda descarga), continuación desde la memoria tras recargar, resultado histórico actualizado a petición, «Continuar desde aquí», reintento sin duplicados (respuesta perdida a propósito, mismo `clientKey`), dos pestañas, archivo pegado del portapapeles, referencia OCR (sesión, empresa, persona, vigencia), OCR recuperado tras recargar, caducidad, chat nuevo sin herencia ni conversaciones vacías, historial completo, conversación larga, otra empresa, retiro de permisos, logout, diseño en 1440 y 390 en claro y oscuro sin desbordamiento horizontal, cero llamadas generativas (`chat_mirai_run` vacío), sin errores de cliente ni 5xx.
+- Las tres fallas reales que encontró la prueba (CORS, sobre `data` del SDK, actualización en otra pestaña) están corregidas en los commits de arriba.
+- Unitarias: gramática y consultas, ayudas de conversación (claves, mensaje optimista, agrupación por fecha, fusión sin duplicados, compuerta), portapapeles, sesión de trabajo, tarjetas de MirAI, servicio y referencias del Bloque A/B.
+- `eslint` sin errores en los archivos tocados; `vite build` correcto.
+- Capturas: `.e2e/shots/home3b/` (local, no versionado).
+
+### Rendimiento (stack desechable, local)
+
+- Abrir una conversación de 140+ mensajes: ~1.1 s hasta la primera tarjeta; peticiones del Home: lista del historial (ya en caché en uso normal), fuentes, conversación y **una** página de mensajes; **cero** `/home/query`. «Ver mensajes anteriores» pide una página más y tampoco re-ejecuta consultas.
+- Recargar a mitad de conversación: conversación + mensajes + fuentes; cero consultas y cero descargas.
+
+### Limitaciones
+
+- Certificación física (teléfonos reales, teclado virtual, áreas seguras reales) no realizada: solo emulación de viewport en Playwright.
+- El reconocimiento OCR real no se ejecutó en la prueba (sin worker en el stack desechable); se usó un trabajo terminado insertado en `runly_content.temp_job`.
+- Dos pestañas se sincronizan al volver a la pestaña (no en tiempo real).
+- Las exploraciones dentro de una tarjeta (chips, agrupar, paginar) son locales; para que la siguiente frase parta de ellas se usa «Continuar desde aquí».
+- El recibo histórico (conteos de entonces) sigue visible tras retirar permisos; no contiene registros ni etiquetas.
+- La base de desarrollo necesita `pnpm db:migrate` (migraciones del Bloque A y `20270201120000`).
+
+### Pendiente para el Bloque C (MirAI Memory)
+
+- Resumen incremental (`summary`, `summary_upto_message_id`) y política de contexto para el modelo (historial completo ≠ contexto).
+- Memoria de datasets adjuntos y operaciones sobre hojas (`dataset`).
+- Continuar desde respuestas de MirAI y conversaciones híbridas (MirAI dentro de la conversación del Home, con insignia de origen ya preparada).
+- Purga física de conversaciones eliminadas (30 días) y sincronización en tiempo real entre pestañas si se requiere.

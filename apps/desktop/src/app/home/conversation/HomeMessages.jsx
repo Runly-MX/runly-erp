@@ -142,7 +142,7 @@ function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
         <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><OriginBadge origin="runly" /> Consulta · {source?.label ?? "Runly"}</div>
         <p className="mt-1.5 text-base font-semibold tracking-[-0.01em] text-[hsl(var(--foreground))]">{title}</p>
         <p className="mt-1 text-sm text-[hsl(var(--foreground))]">{message.body}</p>
-        <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">Cifras del {at}. Se guardó la consulta, no los registros: al abrirla se cuenta de nuevo con tus permisos actuales.</p>
+        <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">Cifras del {at}; se guardó la consulta, no los registros. Al abrirla se cuenta de nuevo con tus permisos actuales.</p>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <Button type="button" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
           {actions}
