@@ -86,8 +86,11 @@ export function createMiraiSounds({ storage = globalThis.localStorage, createCon
     c?.close?.().catch?.(() => {});
   }
 
+  // Tab in the background: silence the voices and let the context sleep; the next play() resumes it.
+  function suspend() { stopAll(); ctx?.suspend?.().catch?.(() => {}); }
+
   return {
-    play, stopAll, dispose,
+    play, stopAll, dispose, suspend,
     getPrefs: () => prefs,
     isAudible: audible,
     setEnabled(v) { prefs = { ...prefs, enabled: Boolean(v) }; if (!prefs.enabled) stopAll(); save(); emit(); },

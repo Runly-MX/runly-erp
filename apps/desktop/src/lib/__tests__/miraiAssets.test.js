@@ -49,7 +49,7 @@ function fakeAudio() {
   const made = { ctx: 0, sources: [], closed: 0 };
   const createContext = () => {
     made.ctx += 1;
-    return { state: "running", destination: {}, createGain: () => ({ gain: { value: 1 }, connect() {} }), decodeAudioData: async () => ({ dur: 1 }), close: async () => { made.closed += 1; },
+    return { state: "running", destination: {}, createGain: () => ({ gain: { value: 1 }, connect() {} }), decodeAudioData: async () => ({ dur: 1 }), close: async () => { made.closed += 1; }, suspend: async () => { made.suspended = (made.suspended ?? 0) + 1; },
       createBufferSource: () => { const s = { connect() {}, disconnect() {}, start() { made.sources.push(s); }, stop() { s.onended?.(); } }; return s; } };
   };
   return { made, createContext, fetchSound: async () => new ArrayBuffer(8) };
@@ -95,4 +95,16 @@ test("sounds: limits simultaneous voices and repeats, disposes everything", asyn
   assert.equal(f.made.closed, 1);
   t = 300; assert.equal(await s.play("tap"), true, "starts afresh after dispose");
   assert.equal(f.made.ctx, 2);
+});
+
+test("sounds: a hidden tab silences the voices and suspends the single context; the next play reuses it", async () => {
+  const f = fakeAudio();
+  const s = createMiraiSounds({ storage: mem(), createContext: f.createContext, fetchSound: f.fetchSound, minGapMs: 0 });
+  s.setEnabled(true);
+  await s.play("tap"); await s.play("jump");
+  s.suspend();
+  assert.equal(s.stats().voices, 0);
+  assert.equal(f.made.suspended, 1);
+  assert.equal(await s.play("land"), true);
+  assert.equal(f.made.ctx, 1, "never a second AudioContext");
 });

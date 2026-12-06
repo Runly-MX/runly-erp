@@ -49,6 +49,7 @@ export function AuthProvider({ children }) {
       if (currentAuthId === nextId) return
       // The previous identity's synced data must not outlive it (logout or switch to another user).
       requestOfflineWipe(profileIdRef.current)
+      window.dispatchEvent(new Event('runly:identity-change')) // frees the MirAI audio of the previous identity
       currentAuthId = nextId
       currentIdentityRef.current = nextId
       queryClient.cancelQueries()
