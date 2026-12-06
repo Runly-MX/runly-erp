@@ -1,0 +1,247 @@
+# Runly Home 3 — Espacio de trabajo conversacional: auditoría C0
+
+Escrito para: quien revisa y aprueba la arquitectura antes de C1. Fecha: 2026-12-06. SHA de referencia: `a205aec93`.
+Alcance: solo auditoría y propuesta. No hay código, migraciones ni cambios de contrato aplicados.
+
+## 1. Resumen
+
+Runly ya tiene casi todo lo necesario para que el Home sea una conversación persistente. Lo que falta es poco y está bien localizado:
+
+- **La persistencia de conversaciones ya existe**: los hilos de MirAI son filas de `chat_conversations` (`type = 'mirai'`) con mensajes en `chat_messages`, `metadata jsonb`, borrado lógico, renombrado, título automático determinista, cancelación y paginación por cursor.
+- **La memoria determinista ya existe en el cliente**: `continueQuery(text, prevPlan)` (`apps/desktop/src/lib/universal/query/grammar.js`) ya resuelve «solo Cisco», «por ubicación», «haz una gráfica», «exporta a Excel» sobre el plan `runly.query/v1` anterior. Hoy ese plan vive en un único `useState` (`work`) que se reemplaza y se pierde al recargar.
+- **El Home sustituye resultados** porque `WorkspaceHome` guarda una sola ranura (`work` o `mirai`), no una lista de turnos.
+
+Recomendación: **no crear un segundo sistema de chats**. Las conversaciones del Home son conversaciones de `chat_conversations` de tipo `mirai` marcadas con una nueva superficie `home`, con mensajes tipados en `chat_messages.metadata.home`, más una tabla lateral pequeña para la memoria estructurada. Todo turno convencional se escribe por un endpoint del Home que **nunca** despacha a MirAI.
+
+## 2. Estado real (auditoría)
+
+### 2.1 Home 2.2 (frontend)
+
+| Pieza | Archivo | Estado |
+|---|---|---|
+| Orquestación | `apps/desktop/src/app/home/WorkspaceHome.jsx` | `work` = `{kind:'query'|'record'|'files', ...}` y `mirai` = `{id, text}`. Una ranura; cada consulta nueva la reemplaza. Se descarta al cambiar de empresa. |
+| Vista | `HomeInicioView.jsx` | Si hay `mirai` muestra el hilo; si hay `work` muestra un único workspace; si no, el saludo. |
+| Consultas | `HomeQueryWorkspace.jsx` (390 líneas) | Ejecuta `POST /home/query`; resultado en caché de TanStack Query. Chips, agrupación, gráfica, paginación, exportes, PDF, nota, aclaraciones. Sin IA. |
+| Gramática | `lib/universal/query/grammar.js` | `parseQueries`, `continueQuery`, `describePlan`. Determinista, en el navegador. `steps` guarda hasta 6 frases (solo texto). |
+| Adjuntos | `HomeAttachmentWorkspace.jsx`, `lib/universal/data/dataset.js` | Los `File` viven en memoria del navegador; el dataset (hasta 5,000 filas) se calcula en cliente. Nada se guarda. |
+| OCR temporal | `routes/content-intelligence.js`, `services/content-intelligence/temp-jobs.js` | Clave `X-Work-Session` = un id **por pestaña y carga de página** (`workSession.js`); TTL 45 min; se borra al terminar. Una recarga lo vuelve inalcanzable por diseño. |
+| MirAI en Home | `HomeMiraiConversation.jsx` | Reutiliza `MiraiSidebarThread`; crea un hilo nuevo por cada envío a MirAI desde el compositor. |
+| Portapapeles | `lib/universal/query/attachments.js` (`pastedFiles`, `clipboardTable`) | Ya lee `clipboardData.files/items` y celdas TSV/HTML (commit `a205aec93`). C7 lo reutiliza tal cual. |
+
+### 2.2 Motor determinista (API)
+
+- `routes/home-query-routes.js`: `/home/query`, `/home/query/sources`, exportes, inspección de adjuntos, comparación de series. Empresa y usuario salen de la sesión; permisos y alcance por petición; límite de 3 consultas en curso por persona; timeouts y `AbortSignal`.
+- `services/home-query/plan.js`: contrato `runly.query/v1` (Zod estricto, claves cortas, sin SQL). Es el contrato ideal para persistir: es pequeño, validable y re-ejecutable.
+- Confirmado: ninguna ruta de `home-query` llama a `aiRouter`.
+
+### 2.3 Conversaciones de MirAI
+
+| Pieza | Archivo | Comportamiento relevante |
+|---|---|---|
+| Hilos | `routes/chat/mirai-threads-service.js` | `list` (máx. 50, sin cursor ni búsqueda), `create` (bloqueo consultivo por usuario+empresa, mensaje de bienvenida), `rename`, `remove` (borrado lógico + cancela propuestas), `autoTitle` (primeras 60 letras del primer mensaje, sin LLM). |
+| Rutas | `routes/chat/mirai-routes.js` | Todas exigen `chat.mirai.use`. `cancel` aborta el turno en curso. |
+| Turno | `routes/chat/mirai-service.js` (1013 líneas, ya sobre el límite) | **Cualquier** mensaje enviado a una conversación `mirai` por `POST /chat/conversations/:id/messages` dispara `handleUserMessage` (`routes/chat/index.js:422`), que primero hace una llamada de clasificación al modelo. |
+| Historial al modelo | `loadHistory` | Últimos 20 mensajes, 4,000 caracteres por mensaje, 10,000 en total; se reenvía en cada ronda de herramientas. Sin resumen, sin memoria estructurada. |
+| Resultados | `mirai-query-result.js` | `show_query_result` usa el **mismo** motor del Home y guarda tarjetas en `metadata.resultBlocks` (hasta 8 filas por tarjeta = copia persistente de datos). |
+| Auditoría | `chat_mirai_run` (Prisma `ChatMiraiRun`) | Modelo, herramientas, latencia, ruta. **Sin tokens**: `services/ai/ai-router.js` no expone `usage`. |
+| Respuesta | `insertMiraiReply` (`routes/chat/index.js:129`) | Inserta con `metadata`, emite `chat.message.new` a los miembros. No crea notificaciones. |
+
+### 2.4 Chat social (lo que hay que aislar)
+
+- `chat-conversation-reads-service.js:138`: la bandeja de Chat **muestra el hilo de MirAI más reciente** del usuario. Una conversación del Home aparecería en Chat.
+- `chat-search-service.js`: no excluye `mirai`; los mensajes del Home aparecerían en la búsqueda de mensajes de Chat.
+- `chat-message-send-service.js:298`: notifica a los demás miembros (en `mirai`, solo el bot). Un turno del Home no debe pasar por aquí.
+- `chatSendMessageSchema` (`packages/validators/src/chat.js`): `metadata` libre (`z.record(z.unknown())`) y **sin clave de idempotencia**; un reintento duplica mensajes.
+- Lista de mensajes: cursor `before`, 40 por página, máx. 100. Reutilizable para conversaciones largas.
+
+## 3. Qué se reutiliza y qué no
+
+| Necesidad | Reutilizar | Cambio |
+|---|---|---|
+| Conversación, título, actividad, borrado | `chat_conversations` + `mirai-threads-service` | Añadir superficie `home`, paginación por cursor y búsqueda. |
+| Mensajes ordenados y paginados | `chat_messages` + `listMessages` | Clave de cliente para idempotencia; contrato `metadata.home`. |
+| Fijar / archivar | `chat_conversation_members.pinned_at` y el archivo por miembro que ya usa Chat | Ninguno de esquema; solo rutas del Home. |
+| Cancelación | `cancelTurn` (MirAI) y `AbortSignal` de `home-query` | Ninguno. |
+| Consulta determinista y continuaciones | `grammar.js`, `/home/query`, `HomeQueryWorkspace` | Renderizar el workspace por mensaje en vez de una ranura. |
+| Tarjetas de MirAI | `MiraiSidebarThread`, `resultBlocks`, propuestas | Renderizar dentro de la conversación del Home. |
+| Adjuntos y OCR | `HomeAttachmentWorkspace`, `/content/temp` | Guardar solo referencias con caducidad. |
+| Tokens / coste | `chat_mirai_run` | Columnas de tokens estimados/medidos. |
+| **No** reutilizar | `POST /chat/conversations/:id/messages` para turnos del Home | Dispara MirAI y notificaciones. |
+| **No** reutilizar | `chat_attachments` para adjuntos temporales | Son archivos permanentes en Storage. |
+
+Descartado: tablas `home_conversations`/`home_messages` propias. Duplicarían hilos, cancelación, borrado, realtime y obligarían a portar el bucle de herramientas de MirAI para las conversaciones híbridas (C6).
+
+## 4. Arquitectura propuesta
+
+```
+HomeComposer ──► grammar (navegador) ──► plan runly.query/v1
+     │                                     │
+     │ texto libre / @MirAI                ▼
+     │                         POST /home/conversations/:id/turns   (nunca despacha a MirAI)
+     │                            valida plan (parsePlan + authorize) y guarda
+     │                            mensaje usuario + respuesta Runly (tx, client_key)
+     │                            actualiza memoria estructurada
+     ▼
+POST /home/conversations/:id/mirai   (solo con @MirAI o botón explícito)
+     reutiliza miraiService.runTurn con Context Builder (C5)
+```
+
+- **Superficie**: `chat_conversations.surface = 'home'` (por defecto `'chat'`). Los hilos de la barra lateral de MirAI siguen igual. Recomendación: el panel lateral de MirAI lista ambas superficies (es la misma persona y el mismo asistente); la bandeja y la búsqueda de Chat excluyen `surface = 'home'`.
+- **Permiso**: las rutas `/home/conversations/*` exigen sesión y empresa activa (`requireActiveCompany`), **no** `chat.mirai.use`. Un usuario sin MirAI tiene historial del Home. El paso a MirAI sí exige `chat.mirai.use` y configuración.
+- **Resultados**: el mensaje guarda la **receta** (plan) y un recibo mínimo, no las filas. Al abrir la conversación, cada resultado se re-ejecuta bajo demanda (solo los visibles) con los permisos actuales.
+
+## 5. Migraciones necesarias (una migración nueva, hacia adelante, no aplicada)
+
+1. `chat_conversations.surface text NOT NULL DEFAULT 'chat' CHECK (surface IN ('chat','home'))` + índice parcial `(company_id, created_by_user_id, last_message_at DESC) WHERE surface = 'home' AND deleted_at IS NULL`.
+2. `chat_messages.client_key text NULL` + `UNIQUE (conversation_id, client_key) WHERE client_key IS NOT NULL` (idempotencia de reintentos y recargas).
+3. Tabla `chat_conversation_memory` (1:1 con la conversación):
+   `conversation_id uuid PK FK`, `company_id uuid`, `owner_profile_id uuid`, `state jsonb` (memoria estructurada, §7), `summary text NULL`, `summary_upto_message_id uuid NULL`, `version int` (concurrencia optimista entre dispositivos), `updated_at timestamptz`.
+4. `chat_mirai_run`: `prompt_tokens int NULL`, `completion_tokens int NULL`, `context_chars int NULL`, `estimated boolean`. Además `ai-router` debe devolver `usage` cuando el proveedor lo informe.
+5. Búsqueda: índice GIN `to_tsvector('spanish', title)` en conversaciones `home`; para cuerpos, primero medir con `ILIKE` limitado a las conversaciones del usuario antes de añadir otro índice.
+
+Notas: tablas de Chat gestionadas con SQL crudo y modelos Prisma; añadir los campos al `schema.prisma` en la misma migración. No se aplica a bases compartidas en esta fase.
+
+## 6. Contratos
+
+### 6.1 Conversación (respuesta de `GET /home/conversations`)
+
+```json
+{ "id": "uuid", "title": "string", "titleSource": "auto|user", "createdAt": "iso", "lastActivityAt": "iso",
+  "status": "active|archived", "pinned": false, "preview": "string", "hasMirai": false }
+```
+Paginación por cursor `(last_activity_at, id)`, 30 por página; `?q=` busca en títulos.
+
+### 6.2 Mensaje del Home (`chat_messages.metadata.home`, validado con Zod en el servidor)
+
+```json
+{ "v": 1, "origin": "user|runly|mirai", "kind": "<tipo>", "...": "campos del tipo" }
+```
+
+| `kind` | Campos persistidos | Se re-ejecuta |
+|---|---|---|
+| `text` | solo `body` | no |
+| `query` (usuario) | `plan`, `continuation:boolean` | no |
+| `result` (Runly) | `plan`, `receipt {total, groups?, at}`, `presentation`, `sourceKey` | sí, al hacerse visible |
+| `clarify` | `ambiguities`, `unmatched`, `plan` | no (resuelve en un nuevo turno) |
+| `record` | `{ entityType, recordId, sourceKey }` | sí (ficha revalidada) |
+| `export` | `{ plan, format, target }` (nunca el archivo) | regenera solo con clic |
+| `report` | `{ plan, title }` | regenera solo con clic |
+| `attachment` | `{ refId, name, kind, bytes, expiresAt, temp: true }` | no; se muestra caducado |
+| `dataset` | `{ attachmentRefId, ops: [...] }` (operaciones, no celdas) | requiere el archivo |
+| `document` | `{ attachmentRefId, pages, chars }` (sin texto reconocido) | requiere el OCR vivo |
+| `error` | `{ code, message }` | no |
+| `proposal` | `miraiProposalId` (contrato actual) | estado leído del servidor |
+
+Reglas: sin HTML ni componentes; cada `kind` tiene un renderizador cerrado en el cliente; tipos desconocidos muestran «Contenido no compatible»; `body` siempre lleva un resumen de texto plano (vista previa, copiar, contexto de MirAI).
+
+### 6.3 Turno
+
+`POST /home/conversations/:id/turns` — `{ clientKey, text, kind, plan?, attachments? }` → `{ user, reply, memory }`.
+Si `:id` es `new`, crea la conversación en la misma transacción (el nuevo chat no existe en la base hasta el primer turno: no hay conversaciones vacías). Un `clientKey` repetido devuelve los mensajes ya guardados.
+
+## 7. Estrategia de memoria
+
+### 7.1 Memoria determinista (C4)
+
+`chat_conversation_memory.state`, mantenida por el servidor en cada turno, sin IA:
+
+```json
+{ "v": 1, "active": { "plan": {...}, "sourceKey": "runly.inventory/item", "presentation": "bar", "columns": [] },
+  "attachments": [{ "refId": "...", "name": "...", "kind": "sheet", "expiresAt": "iso" }],
+  "dataset": { "attachmentRefId": "...", "headerRow": 1, "ops": [] },
+  "prefs": { "chart": "bar" } }
+```
+
+- El flujo «Cuántos equipos → Solo Cisco → Por ubicación → Gráfica → Excel» ya funciona con `continueQuery`; C4 consiste en tomar `prevPlan` de la memoria de la conversación en vez de la ranura `work`.
+- Un nuevo chat empieza con `state = {}`: no hereda filtros, documentos ni contexto.
+- Al reabrir: el plan se valida de nuevo con `parsePlan` + `authorize`; si el módulo ya no está o se perdió el permiso, la memoria marca `active.unavailable` y el resultado no se muestra.
+- Las referencias temporales caducadas se conservan como «Archivo caducado · volver a adjuntar», nunca como disponibles.
+
+### 7.2 Context Builder para MirAI (C5)
+
+Función pura `buildMiraiContext({ messages, memory, summary, budgetTokens })` que sustituye `loadHistory`:
+
+1. Sistema + línea de memoria estructurada (≈ 150 tokens, generada desde `state`, sin LLM).
+2. Resumen incremental, si existe.
+3. Mensajes recientes hasta el presupuesto (por defecto 3,000 tokens, `MIRAI_CONTEXT_BUDGET`); los resultados entran como su `body` resumido, nunca filas.
+4. Si sobra presupuesto: mensajes antiguos relevantes por coincidencia de texto en PostgreSQL (`to_tsvector('spanish')` sobre la conversación), sin embeddings.
+5. Estimación `caracteres / 4`, registrada en `chat_mirai_run.context_chars`; tokens reales cuando el proveedor los devuelva.
+
+Resumen generativo: solo en un turno de MirAI, solo si los mensajes que quedan fuera del presupuesto superan un umbral (p. ej. 6,000 tokens), con límite diario por persona y registrado como tarea `mirai_summary`. El historial original no se toca. Los turnos deterministas nunca resumen.
+
+Coste oculto actual: cada turno de MirAI hace una llamada de clasificación (`mirai_classify`) antes del turno. Para el presupuesto de 5–10 USD de MirAI 2.0 conviene saltarla cuando el turno viene del Home con intención explícita (@MirAI = `chat`).
+
+## 8. Conversaciones híbridas (C6)
+
+- MirAI solo se invoca con @MirAI, el botón «Preguntar a MirAI» o texto que la gramática no entiende **y** la persona confirma. Nunca de forma automática en una consulta resoluble.
+- MirAI recibe la memoria estructurada y los resúmenes de resultados; si necesita números, usa `show_query_result`, que ya ejecuta el mismo motor con los mismos permisos. Nunca se le envían todos los registros.
+- Origen visible: una marca discreta por mensaje (Runly / MirAI), sin cambiar el estilo de las tarjetas.
+
+## 9. Adjuntos y documentos (C7)
+
+Distinguir en el contrato: referencia (`attachment`), archivo original (solo en memoria del navegador), dataset temporal (operaciones), texto reconocido (OCR temporal, 45 min, por sesión de trabajo) y archivo guardado (solo con «Guardar en Archivos», acción explícita que ya pasa por `runly.files`).
+
+Decisión necesaria: el OCR temporal hoy se pierde en cada recarga porque la sesión de trabajo es por carga de página. Propuesta: mantenerlo así (privacidad), mostrar caducado y ofrecer volver a adjuntar. Alternativa: ligar la sesión de trabajo a la conversación durante el TTL de 45 min.
+
+Nada de esto se indexa en la búsqueda empresarial ni en la de Chat.
+
+## 10. Seguridad y conservación (C8)
+
+- Aislamiento: toda consulta filtra por `company_id` de la sesión, `created_by_user_id = actor`, `surface = 'home'`, `deleted_at IS NULL`. Identificadores ajenos devuelven 404 (patrón actual de `assertOwned`).
+- Revalidación al reabrir: plan, módulo habilitado, permiso, alcance y existencia del registro. Lo no autorizado se muestra como «Ya no tienes acceso a este resultado», sin datos.
+- Riesgo existente: `metadata.resultBlocks` de MirAI guarda hasta 8 filas reales; al reabrir se muestran aunque se haya retirado el permiso. Propuesta: en conversaciones del Home, MirAI guarda solo el plan y el renderizador re-ejecuta; para los hilos actuales del panel, ocultar `resultBlocks` cuando el plan ya no autoriza.
+- Cambio de empresa/usuario/logout: limpiar la caché de TanStack de `home-conversations` y `home-query`, y `resetWorkSession()` (ya existe).
+- Resultados tardíos: cada turno lleva `conversationId` + `clientKey`; el cliente descarta respuestas de una conversación que ya no está en pantalla.
+- Varios dispositivos: `chat.message.new` ya llega por realtime; la memoria usa `version` (concurrencia optimista, el último turno gana y el otro dispositivo recarga la memoria).
+- Conservación: borrado lógico inmediato (oculto), purga física a los 30 días por un job; conversaciones sin actividad 12 meses se archivan. La memoria entre conversaciones queda **fuera** de esta fase y será opcional.
+
+## 11. Diseño (C3)
+
+- Escritorio: barra lateral plegable a la izquierda del Inicio (Nuevo chat, buscar, fijadas, Hoy / Ayer / 7 días / Anteriores), conversación centrada `max-w-3xl`, compositor flotante fijo abajo (ya existe en modo `work`). Las pestañas Inicio / Mi espacio / Aplicaciones no cambian.
+- Móvil: historial en `Sheet` lateral desde un botón en la cabecera; el dock actual mantiene el compositor; se reutiliza `--shell-viewport-height` y `safe-bottom` ya probados con teclado.
+- Saludo y accesos directos solo en una conversación vacía. MirAI con su atuendo actual en la cabecera de la conversación, sin animación de entrada repetida.
+- Cada respuesta se renderiza con el workspace que ya existe (`HomeQueryWorkspace`, `HomeRecordWorkspace`, `HomeAttachmentWorkspace`), en una variante compacta para mensajes anteriores y completa para el último.
+
+## 12. Rendimiento y economía (C9)
+
+- El historial no se carga al iniciar Runly: la lista se pide al abrir la barra lateral o al entrar al Inicio, 30 por página.
+- Mensajes: últimas 30 al abrir, más hacia atrás con cursor. Resultados re-ejecutados solo al entrar en pantalla (`IntersectionObserver`) y con caché de 30 s.
+- Virtualización: no hace falta al principio (30–60 mensajes con resultados compactos); medir en C9 con 300 mensajes antes de añadirla.
+- Cero llamadas generativas para abrir, nombrar, buscar o continuar conversaciones convencionales. Verificable contando filas de `chat_mirai_run` y llamadas a `aiRouter.runTask` durante la batería de C10.
+
+## 13. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Un turno del Home dispara MirAI por pasar por el endpoint de Chat | Endpoint propio del Home; prueba que cuenta 0 llamadas a `runTask`. |
+| Conversaciones del Home visibles en la bandeja o búsqueda de Chat | Filtro `surface` en `chat-conversation-reads-service` y `chat-search-service`, con prueba. |
+| Datos sensibles congelados en mensajes | Guardar planes, no filas; revalidar al abrir. |
+| `mirai-service.js` (1013 líneas) supera el límite | Extraer `loadHistory`/Context Builder a `mirai-context.js` como primer paso de C5. |
+| `HomeQueryWorkspace` asume ser el único resultado en pantalla (efecto de acción «exportar» al montar) | Las acciones se ejecutan solo en el turno nuevo, nunca al re-renderizar mensajes antiguos (no repetir mutaciones ni descargas). |
+| Recargas que restauran adjuntos caducados | Caducidad explícita en el contrato y en la UI. |
+| Coste del clasificador por turno de MirAI | Saltarlo con intención explícita. |
+| Sesiones paralelas (POS, otras) en `main` | Commits por bloque, solo archivos propios. |
+
+## 14. Plan incremental
+
+| Fase | Entrega | Verificación |
+|---|---|---|
+| C1a | Migración (no aplicada a bases compartidas), contrato Zod `metadata.home`, servicio `home-conversations` sobre `mirai-threads-service` (listar con cursor/búsqueda, crear en primer turno, renombrar, fijar, archivar, eliminar) y filtros `surface` en Chat | `node --test` del servicio y de los filtros; base desechable |
+| C1b | `POST /home/conversations/:id/turns` con idempotencia, sin MirAI | Prueba de duplicados y de 0 llamadas a `runTask` |
+| C2 | `WorkspaceHome` pasa de ranura a conversación: lista de turnos, compositor abajo, Nuevo chat, Inicio | E2E local: 3 consultas seguidas quedan en pantalla y tras recargar |
+| C3 | Barra lateral / Sheet de historial, agrupación por fecha | Claro/oscuro, movimiento reducido, móvil |
+| C4 | Memoria estructurada en servidor; `continueQuery` desde la memoria; revalidación al reabrir | Flujo Cisco → ubicación → gráfica → Excel tras recargar |
+| C5 | `mirai-context.js` (Context Builder), presupuesto, medición, columnas de tokens | Pruebas puras del builder; medición en `chat_mirai_run` |
+| C6 | @MirAI dentro de la conversación del Home | Conversación híbrida de 7 pasos |
+| C7 | Referencias de adjuntos con caducidad y «volver a adjuntar» | OCR caducado tras recarga |
+| C8 | Revalidación de permisos, purga, limpieza en logout/cambio de empresa | Retirar permiso y reabrir |
+| C9–C10 | Mediciones y batería completa | Informe de cierre |
+
+## 15. Decisiones que necesitan aprobación antes de C1
+
+1. Reutilizar `chat_conversations`/`chat_messages` con `surface = 'home'` (recomendado) en vez de tablas propias.
+2. Persistir **planes y recibos, no filas**, y re-ejecutar al abrir.
+3. Historial del Home sin depender de `chat.mirai.use`.
+4. Las conversaciones del Home **sí** aparecen en el panel lateral de MirAI y **no** en Chat.
+5. OCR temporal: caduca al recargar (recomendado) o se liga a la conversación durante 45 min.
+6. Conservación: purga física a 30 días del borrado.
