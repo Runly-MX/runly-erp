@@ -13,7 +13,7 @@ const SetupWizard = lazy(() => import("../setup/SetupWizard").then((m) => ({ def
 function useInstanceStatus() {
   return useQuery({
     ...instanceStatusQuery,
-    retry: 1,
+    retry: false, // the query function already retries network-level failures
     gcTime: 60_000,
   });
 }

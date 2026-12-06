@@ -4,6 +4,18 @@ import { RUNLY_PUBLIC_DESKTOP_CONFIG_PATH } from './appConfig.js'
 import { getApiUrl, runtimeConfig } from './runtimeConfig.js'
 import { isNativeDesktop } from '@runly/core/native-runtime'
 
+// Auth calls (session recovery, token refresh) get a deadline: supabase-js retries failed refreshes with
+// backoff, but a request that never answers (mobile radio waking from suspension) would block getSession()
+// and the whole boot. A timeout turns it into a retryable failure. Other calls (storage, REST) are untouched.
+const AUTH_REQUEST_TIMEOUT_MS = 10000
+function authAwareFetch(input, init = {}) {
+  const url = typeof input === 'string' ? input : input?.url ?? ''
+  if (!url.includes('/auth/v1/') || init.signal) return fetch(input, init)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS)
+  return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer))
+}
+
 let currentSupabaseClient = null
 let currentSupabaseKey = null
 let currentSupabaseConfig = null
@@ -63,6 +75,7 @@ export async function initSupabaseClient({
       autoRefreshToken: true,
       detectSessionInUrl: false,
     },
+    global: { fetch: authAwareFetch },
   })
   currentSupabaseKey = nextKey
   currentSupabaseConfig = { ...resolvedConfig }
@@ -84,6 +97,7 @@ export function getSupabaseClient() {
         autoRefreshToken: true,
         detectSessionInUrl: false,
       },
+      global: { fetch: authAwareFetch },
     })
     currentSupabaseKey = `${fallbackConfig.url}::${fallbackConfig.anonKey}`
     currentSupabaseConfig = { ...fallbackConfig }

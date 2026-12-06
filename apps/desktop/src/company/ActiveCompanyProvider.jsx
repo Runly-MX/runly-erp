@@ -11,6 +11,8 @@ import { cancelTrackedMiraiTurns } from '../lib/miraiTurns.js'
 import { CompanyAccessScreen } from './CompanyAccessScreen.jsx'
 import { ErrorState, Button } from '@runly/ui'
 import { guardNavigation } from '../lib/navigation-guard.js'
+import { fetchMemberships } from './membershipsQuery.js'
+import { bootMark } from '../lib/bootTrace.js'
 
 const STORAGE_KEY = 'runly-active-company'
 
@@ -49,7 +51,7 @@ export function ActiveCompanyProvider({ children }) {
 
   const { data, isLoading: membershipsLoading, error: membershipsError } = useQuery({
     queryKey: ['memberships-me', authUserId],
-    queryFn: () => runly.memberships.me(token),
+    queryFn: () => fetchMemberships(token),
     enabled: Boolean(token),
     staleTime: 10_000,
     // Safety net only: grant changes rotate the shared Realtime revision (polled
@@ -188,6 +190,7 @@ export function ActiveCompanyGate({ children }) {
   // for this company, otherwise they flash "Sin acceso" with the company-less one.
   const awaitingProfile = activeCompanyId != null && profileCompanyId !== activeCompanyId
   useBootLoader('company', isLoading || awaitingProfile)
+  useEffect(() => { if (!isLoading && !awaitingProfile && activeCompanyId) bootMark('company-ready') }, [isLoading, awaitingProfile, activeCompanyId])
   if (isLoading || awaitingProfile) return null
   if (membershipsError && !activeCompanyId) return <div className="p-8"><ErrorState title="No se pudo verificar tu acceso" description="Vuelve a comprobar la conexión para continuar." /><Button onClick={() => queryClient.invalidateQueries({ queryKey: ['memberships-me'] })}>Reintentar</Button></div>
   if (!activeCompanyId) return <CompanyAccessScreen />

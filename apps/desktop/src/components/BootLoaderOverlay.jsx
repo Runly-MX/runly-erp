@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useBootLoaderStore } from "../stores/bootLoader";
 import { AppLoader } from "./AppLoader";
 
+const SLOW_AFTER_MS = 12000;
+const RETRY_AFTER_MS = 20000;
+
 // Mounted once at a fixed position in the tree (see AppEntry.jsx) so it
 // survives every boot-phase transition instead of being unmounted and
 // remounted alongside the gate that currently needs it.
@@ -27,6 +30,24 @@ export function BootLoaderOverlay() {
     return () => clearTimeout(t);
   }, [active]);
 
+  // Slow is not failed: after SLOW_AFTER_MS of continuous loading a notice appears and, later, a
+  // retry. The boot keeps going underneath; nothing is cancelled and no session is touched.
+  const [slow, setSlow] = useState(false);
+  const [canRetry, setCanRetry] = useState(false);
+  useEffect(() => {
+    if (!visible) {
+      setSlow(false);
+      setCanRetry(false);
+      return undefined;
+    }
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    const retryTimer = setTimeout(() => setCanRetry(true), RETRY_AFTER_MS);
+    return () => {
+      clearTimeout(slowTimer);
+      clearTimeout(retryTimer);
+    };
+  }, [visible]);
+
   if (!active && !visible) return null;
-  return <AppLoader message={message} />;
+  return <AppLoader message={message} slow={slow} onRetry={canRetry ? () => window.location.reload() : undefined} />;
 }

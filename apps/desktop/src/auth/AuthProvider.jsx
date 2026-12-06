@@ -4,6 +4,9 @@ import { supabase } from '../lib/supabase'
 import { runly } from '../lib/runly'
 import { requestOfflineWipe } from '@runly/offline'
 import { isSessionFresh } from './sessionFreshness.js'
+import { requestWithRetry } from '../lib/withTimeout.js'
+import { bootMark } from '../lib/bootTrace.js'
+import { fetchMemberships, membershipsQueryKey } from '../company/membershipsQuery.js'
 import { useQueryClient } from '@tanstack/react-query'
 import { useChatFloatStore } from '../modules/runly.chat/store/chatFloatStore.js'
 import { setActiveCompanyId, getActiveCompanyId } from '../lib/runly'
@@ -16,7 +19,7 @@ export const AuthContext = createContext(null)
 const meInflight = new Map()
 function fetchMeOnce(token) {
   const key = token + "|" + (getActiveCompanyId() ?? "")
-  if (!meInflight.has(key)) meInflight.set(key, runly.auth.me(token).finally(() => meInflight.delete(key)))
+  if (!meInflight.has(key)) meInflight.set(key, requestWithRetry(() => runly.auth.me(token), { ms: 12000, label: 'perfil' }).finally(() => meInflight.delete(key)))
   return meInflight.get(key)
 }
 
@@ -123,16 +126,29 @@ export function AuthProvider({ children }) {
 
     async function hydrateSession() {
       try {
-        const { data } = await supabase.auth.getSession()
+        bootMark('session-start')
+        // A refresh that cannot reach the server is not a logout: the stored session is intact. Keep the
+        // boot loader up (it offers a retry after a while) and ask again instead of showing the login screen.
+        let result = await supabase.auth.getSession()
+        for (let wait = 3000; mounted && result.error?.name === 'AuthRetryableFetchError'; wait = Math.min(wait * 2, 15000)) {
+          await new Promise((resolve) => setTimeout(resolve, wait))
+          result = await supabase.auth.getSession()
+        }
+        const { data } = result
+        bootMark('session-end')
         if (!mounted) return
         const currentSession = data?.session ?? null
         changeIdentity(currentSession?.user?.id ?? null)
         setSession(currentSession)
         if (currentSession) {
 
+          // Memberships do not depend on the profile: start them now so the company gate finds them
+          // cached instead of waiting for /me and the shell chunk first (one round trip off the boot path).
+          queryClient.prefetchQuery({ queryKey: membershipsQueryKey(currentSession.user.id), queryFn: () => fetchMemberships(currentSession.access_token), staleTime: 10_000 })
           const requestedCompanyId = getActiveCompanyId()
           fetchMeOnce(currentSession.access_token)
             .then(profile => {
+              bootMark('profile-end')
               if (!mounted || currentAuthId !== currentSession?.user?.id || requestedCompanyId !== getActiveCompanyId()) return
               setUserProfile(profile)
               setProfileSettled(true)
