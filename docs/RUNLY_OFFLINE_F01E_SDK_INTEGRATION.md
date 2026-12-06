@@ -1,6 +1,6 @@
 # F01-E: SDK local, integración real de Catálogo y preparación de POS
 
-Fecha de cierre: 2026-12-05. SHA inicial (cierre F01-D): `71be8f303`. Commits F01-E: `e9dab008b`, migración-checksum, `47cd64e97`, `a0ca95214`, `450ba94f9`, `afdb5c0ed` y el commit de este informe (SHA final en el historial).
+Fecha de cierre: 2026-12-05. SHA inicial (cierre F01-D): `71be8f303`. Commits F01-E: `e9dab008b`, `d85937bd9`, `47cd64e97`, `a0ca95214`, `450ba94f9`, `afdb5c0ed` y `2d76f2dd7` (este informe).
 Referencias: plan maestro, F01-A, F01-B, F01-C, F01-D. Defectos y decisiones (ADR-04, ADR-05, ADR-08) conservados.
 
 ## 1. Dictámenes
