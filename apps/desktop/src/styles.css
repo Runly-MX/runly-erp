@@ -4,3 +4,9 @@
 @import "../../../packages/ui/src/tailwind-theme.css";
 
 @import "../../../packages/ui/src/runtime.css";
+
+/* Baseline keyboard focus ring for controls that define none (zero specificity: any component style still wins). */
+:where(button, a[href], [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}

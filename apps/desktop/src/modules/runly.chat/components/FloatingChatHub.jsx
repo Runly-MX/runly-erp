@@ -42,7 +42,7 @@ function BubbleAvatar({ avatarUrl, name }) {
     return (
       <img
         src={avatarUrl}
-        alt={name}
+        alt=""
         className="w-full h-full object-cover"
         onError={() => setErr(true)}
       />
@@ -618,7 +618,7 @@ function FloatingChatHubInner() {
       <div style={bubbleStyle} inert={(suspended && !isOpen) || undefined}>
         <button
           type="button"
-          aria-label={isOpen ? "Cerrar chat" : "Abrir chat"}
+          aria-label={(isOpen ? "Cerrar chat" : "Abrir chat") + (totalUnread > 0 ? `, ${totalUnread > 99 ? "99+" : totalUnread} sin leer` : "")}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -636,7 +636,7 @@ function FloatingChatHubInner() {
             <BubbleAvatar avatarUrl={userProfile?.avatarUrl} name={userProfile?.displayName} />
           </div>
           {totalUnread > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 h-5 min-w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-md pointer-events-none ring-2 ring-[hsl(var(--background))]">
+            <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 h-5 min-w-5 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center px-1 shadow-md pointer-events-none ring-2 ring-[hsl(var(--background))]">
               {totalUnread > 99 ? "99+" : totalUnread}
             </span>
           )}
