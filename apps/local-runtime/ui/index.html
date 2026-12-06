@@ -35,10 +35,19 @@
     #pos .review { background: #fffbeb; border: 1px solid #fde68a; color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
     #pos .nopay { font-size: 12px; color: var(--muted); }
     #pos kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+    /* Till and charge (F02-C) */
+    #tillbar { grid-column: 1 / -1; }
+    #chargebox { border: 2px solid var(--ink); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    #chargebox .due { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #chargebox .change { font-size: 22px; font-variant-numeric: tabular-nums; }
+    #chargebox input.cash { font-size: 24px; width: 200px; text-align: right; }
+    #tillout li { cursor: default; } .done { background: #ecfdf5; border: 1px solid #a7f3d0; color: var(--ok); border-radius: 6px; padding: 8px 10px; }
+    .alert { background: #fef2f2; border: 1px solid #fecaca; color: var(--bad); border-radius: 6px; padding: 8px 10px; }
+    @media (prefers-color-scheme: dark) { .done { background: #064e3b; color: #a7f3d0; } .alert { background: #450a0a; color: #fecaca; } #chargebox { border-color: #e5e7eb; } }
   </style>
 </head>
 <body>
-  <div id="prep" hidden style="background:#fef3c7;color:#92400e;padding:6px 12px;font-size:13px">Entorno de preparacion de Runly POS: consulta de catalogo sin conexion. No registra ventas, pagos ni comprobantes.</div>
+  <div id="prep" hidden style="background:#fef3c7;color:#92400e;padding:6px 12px;font-size:13px">Runly POS - laboratorio: ventas en efectivo sin conexion con datos sinteticos. No usar en un establecimiento real.</div>
   <header>
     <strong>Runly</strong>
     <span class="pill" id="p-device">Dispositivo: -</span>
@@ -51,9 +60,17 @@
     <span class="pill" id="p-storage">Almacenamiento: -</span>
   </header>
   <div id="pos" hidden>
+    <div class="panel" id="tillbar" aria-label="Caja">
+      <div class="row"><strong>Caja</strong><span id="tillstate" class="pill">-</span>
+        <button type="button" id="tillOpen">Abrir caja</button><button type="button" id="tillMove" class="secondary">Movimiento (F6)</button><button type="button" id="tillClose" class="secondary">Arqueo y corte (F7)</button>
+        <button type="button" id="tillSales" class="secondary">Ventas (F10)</button><button type="button" id="tillIncidents" class="secondary">Incidencias</button><button type="button" id="switchOp" class="secondary">Cambiar operador (F3)</button></div>
+      <div id="tillalert" class="alert" hidden></div>
+      <div id="tillform"></div>
+      <ul id="tillout"></ul>
+    </div>
     <div class="panel" aria-label="Productos">
       <div class="row"><input id="scan" placeholder="Escanea o escribe SKU, codigo o nombre" aria-label="Escanear o buscar" autocomplete="off" style="flex:1" /><span id="catpill" class="pill">Catalogo: -</span></div>
-      <small class="sub">Atajos: <kbd>F2</kbd> buscar &nbsp; <kbd>F4</kbd> suspender &nbsp; <kbd>F8</kbd> preparar cobro &nbsp; <kbd>Esc</kbd> limpiar</small>
+      <small class="sub">Atajos: <kbd>F2</kbd> buscar &nbsp; <kbd>F4</kbd> suspender &nbsp; <kbd>F8</kbd> preparar cobro &nbsp; <kbd>F9</kbd> cobrar &nbsp; <kbd>Esc</kbd> limpiar</small>
       <ul id="found" role="listbox" aria-label="Resultados"></ul>
       <div id="posmsg" class="sub" role="status" aria-live="polite"></div>
     </div>
@@ -63,8 +80,9 @@
       <ul id="lines"></ul>
       <div class="sub" id="sums"></div>
       <div class="tot" id="total">0.00</div>
-      <div class="row"><button type="button" id="prepare">Preparar cobro (F8)</button><button type="button" id="suspend" class="secondary">Suspender (F4)</button><button type="button" id="cancelCart" class="secondary">Cancelar venta</button><button type="button" id="accept" class="secondary" hidden>Revisar y aceptar cambios</button></div>
-      <div class="nopay">El cobro, los comprobantes y los folios no estan disponibles en esta entrega: una venta preparada no es una venta pagada.</div>
+      <div class="row"><button type="button" id="prepare">Preparar cobro (F8)</button><button type="button" id="charge">Cobrar (F9)</button><button type="button" id="suspend" class="secondary">Suspender (F4)</button><button type="button" id="cancelCart" class="secondary">Cancelar venta</button><button type="button" id="accept" class="secondary" hidden>Revisar y aceptar cambios</button></div>
+      <div id="chargebox" hidden aria-label="Cobro"></div>
+      <div class="nopay">Cobro en efectivo con folio local. Las ventas quedan confirmadas en esta terminal y pendientes de sincronizar con la instancia. Tarjeta y transferencia no disponibles sin conexion. Entorno de laboratorio: no usar en un establecimiento real.</div>
       <strong>Ventas suspendidas</strong><ul id="held"></ul>
     </div>
   </div>
@@ -115,5 +133,6 @@
   </main>
   <script src="app.js"></script>
   <script src="pos.js"></script>
+  <script src="till.js"></script>
 </body>
 </html>

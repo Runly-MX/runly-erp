@@ -25,6 +25,10 @@ export const CAPABILITY_PERMISSION = Object.freeze({
   'pos.catalog.read': 'pos.terminal.use',
   'pos.sale.create': 'pos.orders.create',
   'pos.discount.apply': 'pos.discounts.apply',
+  // F02-C till on the device: the same permissions the online caja screens require.
+  'pos.session.open': 'pos.caja.operate',
+  'pos.session.close': 'pos.caja.close',
+  'pos.cash.movement': 'pos.cash.manage',
   'inventory.items.read': 'inventory.items.read',
   'inventory.count.create': 'inventory.items.update',
   'ledger.accounts.read': 'ledger.accounts.read',

@@ -48,6 +48,11 @@ export function createPosSessionService({ prisma }) {
     if (existing) {
       throw new PosServiceError("La terminal ya tiene una sesion abierta.", 409);
     }
+    // F02-C: a terminal whose active series is issued by a device keeps its till on the local runtime; a parallel
+    // online session would put one drawer, folio range and stock quota under two authorities.
+    if (await prisma.posReceiptSeries.findFirst({ where: { companyId: scopedCompanyId, terminalId: data.terminalId, issuer: "DEVICE", status: "ACTIVE" } })) {
+      throw new PosServiceError("La terminal opera con su caja local sin conexion; la caja se abre en el dispositivo.", 409);
+    }
 
     const session = await prisma.posSession.create({
       data: {

@@ -4,6 +4,12 @@ import { createPosSessionService } from "../pos-session-service.js";
 import { PosServiceError } from "../service-helpers.js";
 
 function makePrisma() {
+  const p = makePrismaRaw();
+  p.posReceiptSeries._owner = p;
+  return p;
+}
+
+function makePrismaRaw() {
   const sessions = new Map();
   const cashMovements = [];
   const payments = [];
@@ -20,6 +26,10 @@ function makePrisma() {
     posTerminal: {
       findFirst: async ({ where }) => where.id === 'terminal-1' && where.companyId === 'company-1' && where.outletId === 'outlet-1'
         ? { id: 'terminal-1', outletId: 'outlet-1', companyId: 'company-1' } : null,
+    },
+    deviceSeries: new Set(),
+    posReceiptSeries: {
+      findFirst: async function ({ where }) { return where.issuer === 'DEVICE' && where.status === 'ACTIVE' && this._owner.deviceSeries.has(where.terminalId) ? { id: 'series-1' } : null; },
     },
     posSession: {
       findMany: async ({ where }) =>
@@ -106,6 +116,17 @@ describe("createPosSessionService", () => {
         }),
       (err) => err instanceof PosServiceError && err.status === 409,
     );
+  });
+
+  it("refuses an online session on a terminal whose till runs on the offline device (F02-C)", async () => {
+    const prisma = makePrisma();
+    prisma.deviceSeries.add("terminal-1");
+    const svc = createPosSessionService({ prisma });
+    await assert.rejects(
+      () => svc.openSession({ companyId: "company-1", actorId: "user-1", data: { outletId: "outlet-1", terminalId: "terminal-1", openingCashAmount: 0 } }),
+      (err) => err instanceof PosServiceError && err.status === 409 && /caja local/.test(err.message),
+    );
+    assert.equal(prisma.sessions.size, 0);
   });
 
   it("adds cash movements only to open sessions", async () => {

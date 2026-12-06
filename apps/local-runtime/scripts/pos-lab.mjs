@@ -261,7 +261,8 @@ try {
   await page.evaluate((c) => window.runlyPos.render(c), fresh)
   await page.keyboard.press('F8'); await sleep(300)
   const prepared = await uiCart()
-  step('F2. F8 prepares the sale: state READY_FOR_PAYMENT with a verifiable hash, and the UI says it is not charged', prepared?.state === 'READY_FOR_PAYMENT' && /^[0-9a-f]{64}$/.test(prepared.preparedHash) && /no esta disponible|no disponible/i.test(await msg()), `${prepared?.state} ${await msg()}`)
+  // F02-C: preparing hands off to the charge panel, which needs an open till; with none open nothing is charged.
+  step('F2. F8 prepares the sale: state READY_FOR_PAYMENT with a verifiable hash; without an open till the charge does not start', prepared?.state === 'READY_FOR_PAYMENT' && /^[0-9a-f]{64}$/.test(prepared.preparedHash) && /Abre la caja/i.test(await msg()), `${prepared?.state} ${await msg()}`)
   const pr = await cartCmd('prepared', { cartId: rc, hash: prepared.preparedHash })
   step('F3. F02-C can read the prepared snapshot only with its exact hash; any other hash is refused', pr.ok && pr.v.prepared.contract === 'runly.prepared-sale/v1' && pr.v.prepared.totals.totalAmount === prepared.totals.totalAmount && /PREPARED_CHANGED/.test((await cartCmd('prepared', { cartId: rc, hash: '0'.repeat(64) })).e ?? ''))
   const hist = (await inv('local_history', { limit: 50 })).v, srvSales = await B.db.posReceipt.count({ where: { companyId: B.company.id } }), srvOrders = await B.db.posOrder.count({ where: { companyId: B.company.id } }), srvIdent = await B.db.posCommercialIdentity.count({ where: { companyId: B.company.id } })

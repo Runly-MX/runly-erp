@@ -19,6 +19,8 @@ export function createPosRecoverySessions({ commands, store }) {
     await store.row(tx, 'posTerminal', ctx.companyId, data.terminalId, { outletId: data.outletId, enabled: true });
     const existing = await tx.posSession.findFirst({ where: { companyId: ctx.companyId, terminalId: data.terminalId, status: 'OPEN' } });
     if (existing) fail('INVALID_TRANSITION', 'La terminal ya tiene una sesión abierta.');
+    // F02-C: one authority per till; a device-issued series means the cash session lives on the device.
+    if (await tx.posReceiptSeries.findFirst({ where: { companyId: ctx.companyId, terminalId: data.terminalId, issuer: 'DEVICE', status: 'ACTIVE' } })) fail('TERMINAL_DEVICE_AUTHORITY', 'La terminal opera con su caja local sin conexión; la caja se abre en el dispositivo.');
     const settings = await store.settings(tx, ctx.companyId);
     const value = await tx.posSession.create({ data: { ...data, companyId: ctx.companyId, openedById: ctx.actorId, currency: settings.currency } });
     await commands.audit(tx, { ...ctx, entityType: 'PosSession', entityId: value.id, action: 'pos.session.open', after: value });

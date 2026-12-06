@@ -42,12 +42,12 @@ export async function startRealBackend({ products = 300, variableEvery = 10 } = 
 
     // Tenant: administrator (can provision/revoke), supervisor and cashier (terminal use), outlets, settings, catalog.
     const perm = {}
-    for (const key of ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply']) perm[key] = await db.permission.upsert({ where: { key }, update: {}, create: { key, name: key } })
+    for (const key of ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply', 'pos.caja.operate', 'pos.caja.close', 'pos.cash.manage']) perm[key] = await db.permission.upsert({ where: { key }, update: {}, create: { key, name: key } })
     const company = await db.company.create({ data: { id: await uuid(), name: 'Empresa de laboratorio', slug: `lab-${Date.now()}` } })
     const role = async (key, keys) => { const r = await db.role.create({ data: { id: await uuid(), companyId: company.id, key, name: key } }); for (const k of keys) await db.rolePermission.create({ data: { roleId: r.id, permissionId: perm[k].id } }); return r }
-    const adminRole = await role('lab-admin', ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply'])
-    const cashRole = await role('lab-cashier', ['pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply'])
-    const plainRole = await role('lab-cashier-plain', ['pos.terminal.use', 'pos.orders.create'])
+    const adminRole = await role('lab-admin', ['identity.devices.read', 'identity.devices.provision', 'identity.devices.revoke', 'pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply', 'pos.caja.operate', 'pos.caja.close', 'pos.cash.manage'])
+    const cashRole = await role('lab-cashier', ['pos.terminal.use', 'pos.orders.create', 'pos.discounts.apply', 'pos.caja.operate', 'pos.caja.close', 'pos.cash.manage'])
+    const plainRole = await role('lab-cashier-plain', ['pos.terminal.use', 'pos.orders.create', 'pos.caja.operate'])
     const noRole = await role('lab-none', [])
     const user = async (displayName, r) => { const p = await db.userProfile.create({ data: { id: await uuid(), authUserId: await uuid(), email: `${displayName}-${Date.now()}@example.test`, displayName } }); await db.membership.create({ data: { companyId: company.id, userId: p.id, roleId: r.id } }); return p.id }
     const users = { admin: await user('Administrador', adminRole), supervisor: await user('Supervisor', adminRole), cashier: await user('Cajero', cashRole), plain: await user('Cajero sin descuentos', plainRole), nobody: await user('Sin permiso', noRole) }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pos-till"
+description = "Enables the pos_till command without any pre-configured scope."
+commands.allow = ["pos_till"]
+
+[[permission]]
+identifier = "deny-pos-till"
+description = "Denies the pos_till command without any pre-configured scope."
+commands.deny = ["pos_till"]

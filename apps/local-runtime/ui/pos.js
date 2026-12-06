@@ -1,4 +1,4 @@
-// POS workspace (F02-B). All authority is in Rust: this file shows state and sends intents (pos_cart).
+// POS workspace (F02-B, charge hand-off F02-C). All authority is in Rust: this file shows state and sends intents (pos_cart).
 // Amounts are rendered from what Rust returned; nothing is computed here.
 (() => {
   const $ = (id) => document.getElementById(id)
@@ -11,6 +11,7 @@
     CART_OWNED_BY_OTHER: 'Esta venta pertenece a otro operador', DISCOUNT_NOT_AUTHORIZED: 'No tienes permiso para dar descuentos', SUPERVISOR_REQUIRED: 'Descuento mayor al limite: requiere supervisor',
     SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la linea', INVALID_DISCOUNT: 'Descuento invalido', CART_EMPTY: 'La venta esta vacia',
     TOTAL_MISMATCH: 'El total cambio: vuelve a revisar', PREPARATION_ONLY: 'No disponible en esta entrega', CAPABILITY_DENIED: 'Sin permiso', NO_OPERATOR: 'Inicia sesion con tu PIN',
+    CART_PAID: 'La venta ya esta cobrada', EXPIRED: 'Autorizacion vencida: renueva conectandote', REVOKED: 'Dispositivo revocado',
   }
   const say = (m, cls = '') => { const e = $('posmsg'); e.textContent = m; e.className = `sub ${cls}` }
   const explain = (e) => { const code = String(e?.reason ?? e).replace(/^Error: /, ''); const base = code.split(':')[0]; return ERR[base] ?? ERR[code] ?? code }
@@ -29,7 +30,7 @@
   function render(c) {
     current = c
     $('cartTitle').textContent = c ? `Venta ${c.cartId.slice(-6)}` : 'Sin venta'
-    const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'Borrador', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro (sin cobrar)', CANCELLED: 'Cancelada' }[c.state] ?? c.state) : ''; st.className = `pill ${c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''}`
+    const st = $('cartState'); st.textContent = c ? ({ DRAFT: 'Borrador', SUSPENDED: 'Suspendida', READY_FOR_PAYMENT: 'Lista para cobro', CANCELLED: 'Cancelada', PAID: 'Cobrada' }[c.state] ?? c.state) : ''; st.className = `pill ${c?.state === 'READY_FOR_PAYMENT' ? 'ok' : ''}`
     const ul = $('lines'); ul.textContent = ''
     const editable = c?.state === 'DRAFT' && !(c.review?.length)
     for (const l of c?.lines ?? []) {
@@ -56,7 +57,8 @@
     rv.textContent = reasons.length ? `Cambios que requieren revision: ${reasons.map((r) => r.reason).join(', ')}. Los importes no se han modificado hasta que los aceptes.` : ''
     $('prepare').disabled = !c || c.state !== 'DRAFT' || !c.lines.length || reasons.length > 0
     $('suspend').disabled = !c || !['DRAFT', 'READY_FOR_PAYMENT'].includes(c.state)
-    $('cancelCart').disabled = !c || c.state === 'CANCELLED'
+    $('cancelCart').disabled = !c || ['CANCELLED', 'PAID'].includes(c.state)
+    $('charge').disabled = c?.state !== 'READY_FOR_PAYMENT'
   }
 
   async function reload() { if (current) { const r = await run('get', { cartId: current.cartId }); if (r) render(r) } }
@@ -140,10 +142,11 @@
   $('cancelCart').onclick = async () => { const r = await run('cancel', { cartId: current.cartId }, 'Venta cancelada: reservas liberadas'); if (r) { render(null); current = null } focusScan() }
   $('accept').onclick = async () => { const r = await run('accept', { cartId: current.cartId }, 'Cambios aceptados'); if (r) render(r); focusScan() }
   $('prepare').onclick = async () => {
-    const r = await run('prepare', { cartId: current.cartId, expectedTotal: $('total').textContent }, 'Venta preparada para cobro. El cobro no esta disponible en esta entrega.')
-    if (r) render(r); else await reload()
+    const r = await run('prepare', { cartId: current.cartId, expectedTotal: $('total').textContent }, 'Venta lista para cobro')
+    if (r) { render(r); window.runlyTill?.charge(r) } else await reload()
   }
   addEventListener('keydown', (e) => {
+    if (window.runlyTill?.busy()) return // the charge panel owns the keyboard while open
     if (e.key === 'F2') { e.preventDefault(); $('scan').focus(); $('scan').select() }
     if (e.key === 'F4' && !$('suspend').disabled) { e.preventDefault(); $('suspend').click() }
     if (e.key === 'F8' && !$('prepare').disabled) { e.preventDefault(); $('prepare').click() }
@@ -160,5 +163,5 @@
     if (!s.operator) { current = null; render(null) }
   })
   render(null)
-  window.runlyPos = { cart, render, get current() { return current } }
+  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, get current() { return current }, clear() { current = null; render(null) } }
 })()
