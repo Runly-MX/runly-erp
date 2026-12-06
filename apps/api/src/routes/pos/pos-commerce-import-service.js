@@ -1,0 +1,381 @@
+// F02-E: consolidates what offline terminals did into Commerce. Every operation goes through the durable inbox
+// (pos_commerce_inbox): its final state and its business effects (order, lines, payment, receipt with the folio the
+// device printed, quota consumption + stock ledger, cash session/movements/close) commit in ONE transaction, so a lost
+// reply, a retry months later or a recovery package can never apply anything twice. The instance never recomputes a
+// sale from today's catalog: amounts, taxes and folio are the device's, verified (envelope hash, totals, receipt hash).
+// Every answer is an ack signed by the instance key, bound to the operation id, entity id, content hash and state.
+import { createHash } from 'node:crypto';
+import { validateEnvelopeV2, canonicalJson } from '@runly/local-identity';
+import { CommerceError, amount, decimal, sum } from './pos-contracts.js';
+import { createPosCommandService } from './pos-command-service.js';
+import { createPosFolioService } from './pos-folio-service.js';
+import { createCatalogCommerceStock } from '../catalog/catalog-commerce-stock.js';
+
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
+const NIL = '00000000-0000-0000-0000-000000000000';
+export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_OPEN', 'commerce.sale.commit': 'SALE', 'commerce.cash.movement': 'CASH_MOVEMENT', 'commerce.session.close': 'CASH_SESSION_CLOSE' });
+export const FINAL_STATES = Object.freeze(['APPLIED', 'DUPLICATE', 'RECONCILE', 'RESOLVED', 'REJECTED_INTEGRITY', 'REJECTED_AUTH']);
+/** Reasons a reviewer may accept after looking at the evidence. Integrity, identity and folio conflicts are never acceptable. */
+export const REVIEWABLE = Object.freeze(['AFTER_REVOCATION', 'DEVICE_LOST', 'KEY_COMPROMISED', 'LEASE_REVOKED', 'QUOTA_EXPIRED', 'QUOTA_EXCEEDED', 'FUTURE_TIME']);
+export const ACK_VERSION = 'runly.commerce-ack/v1';
+export const ackMessage = (a) => [ACK_VERSION, a.instanceId, a.deviceId, a.opId, a.entityId ?? '', a.payloadHash ?? '', a.state, a.centralRef ?? ''].join('|');
+export const MAX_BATCH = 200;
+const FUTURE_SKEW_MS = 10 * 60_000;
+
+class Outcome extends Error {
+  constructor(state, code, reason, severity = null) { super(reason); this.state = state; this.code = code; this.severity = severity; }
+}
+const reconcile = (code, reason, severity = 'REVIEW') => { throw new Outcome('RECONCILE', code, reason, severity); };
+const waitFor = (code, reason) => { throw new Outcome('WAITING_DEPENDENCY', code, reason); };
+const reject = (state, code, reason) => { throw new Outcome(state, code, reason, 'GRAVE'); };
+/** Deterministic uuid-shaped key from a stable string (quota event request ids of a sale line). */
+const uuidFrom = (s) => { const h = sha(s); return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
+const asDate = (v) => (Number.isFinite(v) ? new Date(v) : null);
+const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+
+export function entityOf(type, p) {
+  return { SALE: p?.saleId, CASH_SESSION_OPEN: p?.sessionId, CASH_MOVEMENT: p?.movementId, CASH_SESSION_CLOSE: p?.sessionId }[type];
+}
+const localAtOf = (type, p) => ({ SALE: p.localAt, CASH_SESSION_OPEN: p.openedAt, CASH_MOVEMENT: p.localAt, CASH_SESSION_CLOSE: p.closedAt }[type]);
+
+/** Pure content checks (no database). Throws REJECTED_INTEGRITY: the payload is not what a genuine terminal builds. */
+export function checkIntegrity(type, p, attachments) {
+  const bad = (code, reason) => reject('REJECTED_INTEGRITY', code, reason);
+  if (type === 'SALE') {
+    if (p.kind !== 'SALE') bad('ENVELOPE_INVALID', 'Solo se importan ventas.');
+    const errors = validateEnvelopeV2(p, { sha256Hex: sha });
+    if (errors.length) bad('ENVELOPE_INVALID', `Sobre de venta inválido: ${errors.slice(0, 4).join(', ')}`);
+    if (!UUID.test(p.sessionId ?? '') || p.dependsOn?.[0] !== p.sessionId) bad('ENVELOPE_INVALID', 'La venta no indica su caja.');
+    const pays = p.payments ?? [];
+    if (!pays.length || pays.some((x) => x.method !== 'CASH' || !MONEY.test(x.applied ?? '') || !MONEY.test(x.tendered ?? '') || !MONEY.test(x.change ?? ''))) bad('PAYMENT_INVALID', 'Solo se aceptan pagos en efectivo con importes válidos.');
+    if (!sum(pays, 'applied').eq(decimal(p.totals.totalAmount))) bad('PAYMENT_INVALID', 'El pago aplicado no coincide con el total.');
+    if (pays.some((x) => !decimal(x.tendered).minus(x.change).eq(decimal(x.applied)))) bad('PAYMENT_INVALID', 'Recibido menos cambio no coincide con lo aplicado.');
+    const perItem = new Map();
+    for (const l of p.lines) perItem.set(l.snapshot.itemId, decimal(perItem.get(l.snapshot.itemId) ?? 0).plus(l.quantity));
+    for (const c of p.consumption ?? []) {
+      if (!Number.isSafeInteger(Number(c.qty)) || Number(c.qty) < 1 || !perItem.get(c.itemId)?.eq(decimal(c.qty))) bad('CONSUMPTION_INVALID', 'El consumo de inventario no coincide con las líneas.');
+    }
+    const r = attachments?.receipt;
+    if (!r || typeof r !== 'object') bad('RECEIPT_MISSING', 'Falta el comprobante emitido.');
+    const { integrity, ...rbody } = r;
+    if (sha(canonicalJson(rbody)) !== p.receiptHash || integrity?.payloadHash !== p.receiptHash) bad('RECEIPT_HASH', 'El comprobante no corresponde a la venta.');
+    if (r.saleId !== p.saleId || r.folio?.text !== p.folio.text || r.totals?.totalAmount !== p.totals.totalAmount) bad('RECEIPT_HASH', 'El comprobante no corresponde a la venta.');
+  } else if (type === 'CASH_SESSION_OPEN') {
+    if (p.contract !== 'runly.cash-session/v1' || p.event !== 'OPEN' || !UUID.test(p.sessionId ?? '') || !UUID.test(p.openedBy ?? '') || !MONEY.test(p.openingAmount ?? '') || !Number.isFinite(p.openedAt)) bad('ENVELOPE_INVALID', 'Apertura de caja inválida.');
+  } else if (type === 'CASH_MOVEMENT') {
+    if (p.contract !== 'runly.cash-movement/v1' || !UUID.test(p.movementId ?? '') || !UUID.test(p.sessionId ?? '') || !['IN', 'OUT', 'CORRECTION_IN', 'CORRECTION_OUT'].includes(p.movementKind)
+      || !MONEY.test(p.amount ?? '') || decimal(p.amount).lte(0) || typeof p.reason !== 'string' || !p.reason.trim() || !UUID.test(p.operatorId ?? '') || !Number.isFinite(p.localAt)) bad('ENVELOPE_INVALID', 'Movimiento de caja inválido.');
+  } else if (type === 'CASH_SESSION_CLOSE') {
+    const body = without(p, ['integrity', 'kind', 'event', 'dependsOn']);
+    if (p.contract !== 'runly.cash-close/v2' || p.event !== 'CLOSE' || !UUID.test(p.sessionId ?? '') || !Number.isFinite(p.closedAt) || !UUID.test(p.closedBy ?? '')) bad('ENVELOPE_INVALID', 'Cierre de caja inválido.');
+    if (p.integrity?.payloadHash !== sha(canonicalJson(body))) bad('ENVELOPE_INVALID', 'El cierre no coincide con su sello.');
+    const s = p.summary ?? {};
+    for (const k of ['opening', 'cashSales', 'cashIn', 'cashOut', 'correctionsIn', 'correctionsOut', 'expected']) if (!MONEY.test(s[k] ?? '')) bad('ENVELOPE_INVALID', `Resumen de cierre inválido (${k}).`);
+    if (!Number.isInteger(s.salesCount) || !MONEY.test(p.counted ?? '') || !/^-?\d{1,10}(\.\d{1,2})?$/.test(p.difference ?? '')) bad('ENVELOPE_INVALID', 'Cierre de caja inválido.');
+    if (!decimal(p.counted).minus(s.expected).eq(decimal(p.difference))) bad('ENVELOPE_INVALID', 'La diferencia del cierre no cuadra.');
+    if (!decimal(s.opening).plus(s.cashSales).plus(s.cashIn).minus(s.cashOut).plus(s.correctionsIn).minus(s.correctionsOut).eq(decimal(s.expected))) bad('ENVELOPE_INVALID', 'El esperado del cierre no cuadra.');
+  } else bad('UNKNOWN_TYPE', 'Tipo de operación desconocido.');
+}
+
+/** Scope: an operation may only touch the company, terminal and outlet the device was provisioned for. */
+export function checkScope(device, type, p) {
+  const no = (reason) => reject('REJECTED_AUTH', 'SCOPE', reason);
+  if (p.companyId !== device.companyId) no('La operación es de otra empresa.');
+  if (p.deviceId !== undefined && p.deviceId !== device.id) no('La operación es de otro dispositivo.');
+  if (!device.terminalId || p.terminalId !== device.terminalId) no('La operación es de otra terminal.');
+  if (p.outletId !== undefined && device.branchId && p.outletId !== device.branchId) no('La operación es de otra sucursal.');
+  if (Number.isInteger(p.grantSerial) && p.grantSerial > device.grantSerial) no('La operación cita una autorización que la instancia no emitió.');
+  if (type === 'SALE' && !UUID.test(p.operatorId ?? '')) no('La venta no identifica a su operador.');
+}
+
+/** Revoked/expired authorization policy (spec section 5-6). `reviewed` = a person accepted it in the reconciliation center. */
+export function checkPolicy(device, type, p, { channel, reviewed, nowMs }) {
+  const at = localAtOf(type, p);
+  if (!reviewed && at > nowMs + FUTURE_SKEW_MS) reconcile('FUTURE_TIME', 'La hora local de la operación está en el futuro.');
+  if (device.status === 'ACTIVE' || reviewed) return;
+  if (channel !== 'RECOVERY') reject('REJECTED_AUTH', 'DEVICE_REVOKED', 'El dispositivo fue revocado: solo se recupera con autorización.');
+  const kind = device.revocationKind ?? 'ADMINISTRATIVE';
+  if (kind === 'COMPROMISED') reconcile('KEY_COMPROMISED', 'La clave del dispositivo se declaró comprometida: requiere revisión reforzada.', 'GRAVE');
+  if (kind === 'LOST') reconcile('DEVICE_LOST', 'El dispositivo se declaró perdido: requiere revisión reforzada.', 'GRAVE');
+  if (!device.revokedAt || at > new Date(device.revokedAt).getTime()) reconcile('AFTER_REVOCATION', 'La operación es posterior a la revocación del dispositivo.');
+}
+
+export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now() }) {
+  const commands = createPosCommandService({ prisma });
+  const folios = createPosFolioService({ prisma });
+  const stock = createCatalogCommerceStock({ prisma });
+
+  async function makeAck(device, row) {
+    const a = { instanceId: await instanceId(), deviceId: device.id, opId: row.opId, entityId: row.entityId, payloadHash: row.payloadHash, state: row.state, centralRef: row.centralRef ?? null };
+    const s = await sign(ackMessage(a));
+    return { v: ACK_VERSION, opId: a.opId, entityId: a.entityId, payloadHash: a.payloadHash, state: a.state, centralRef: a.centralRef, reasonCode: row.reasonCode ?? null,
+      reason: row.reason ?? null, severity: row.severity ?? null, kid: s.kid, sig: s.sig };
+  }
+
+  // ---------- appliers (inside the op transaction; any Outcome rolls every effect back) ----------
+  async function sessionOf(tx, device, id) {
+    const s = await tx.posSession.findFirst({ where: { id, companyId: device.companyId } });
+    if (!s) waitFor('SESSION_PENDING', 'Espera la apertura de caja de la que depende.');
+    if (s.source !== 'OFFLINE_DEVICE' || s.deviceId !== device.id) reconcile('SESSION_FOREIGN', 'La caja pertenece a otro origen.', 'GRAVE');
+    return s;
+  }
+  const conflict = (verdict) => reconcile(verdict, verdict === 'FOLIO_CONFLICT' ? 'El folio ya pertenece a otro documento.' : 'La misma identidad llegó con otro contenido.', 'GRAVE');
+
+  async function applyOpen(tx, device, op, p) {
+    const terminal = await tx.posTerminal.findFirst({ where: { id: device.terminalId, companyId: device.companyId, outletId: p.outletId } });
+    if (!terminal) reconcile('TERMINAL_UNKNOWN', 'La terminal o sucursal ya no existe.');
+    await commands.lock(tx, `terminal:${device.companyId}:${device.terminalId}`);
+    const id = await folios.registerIdentity(tx, { companyId: device.companyId, kind: 'CASH_SESSION', id: p.sessionId, opId: op.opId, deviceId: device.id, terminalId: device.terminalId, payload: p });
+    if (id.verdict === 'DUPLICATE') return { state: 'DUPLICATE', centralRef: `session:${p.sessionId}` };
+    if (id.verdict !== 'NEW') conflict(id.verdict);
+    const other = await tx.posSession.findFirst({ where: { companyId: device.companyId, terminalId: device.terminalId, status: 'OPEN', id: { not: p.sessionId } } });
+    if (other) reconcile('SESSION_OVERLAP', 'La terminal tiene otra caja abierta en la instancia.');
+    await tx.posSession.create({ data: { id: p.sessionId, companyId: device.companyId, outletId: p.outletId, terminalId: device.terminalId, openedById: p.openedBy, status: 'OPEN',
+      openingCashAmount: p.openingAmount, openedAt: asDate(p.openedAt), currency: p.currency ?? null, source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()) } });
+    return { state: 'APPLIED', centralRef: `session:${p.sessionId}` };
+  }
+
+  async function applyMovement(tx, device, op, p) {
+    const s = await sessionOf(tx, device, p.sessionId);
+    const id = await folios.registerIdentity(tx, { companyId: device.companyId, kind: 'CASH_MOVEMENT', id: p.movementId, opId: op.opId, deviceId: device.id, terminalId: device.terminalId, payload: p });
+    if (id.verdict === 'DUPLICATE') return { state: 'DUPLICATE', centralRef: `movement:${p.movementId}` };
+    if (id.verdict !== 'NEW') conflict(id.verdict);
+    if (s.status !== 'OPEN') reconcile('SESSION_CLOSED', 'El movimiento llegó después del cierre de su caja.', 'GRAVE');
+    const out = p.movementKind === 'OUT' || p.movementKind === 'CORRECTION_OUT';
+    const reason = `${p.movementKind.startsWith('CORRECTION') ? 'Corrección: ' : ''}${p.reason}`.slice(0, 500);
+    await tx.posCashMovement.create({ data: { id: p.movementId, companyId: device.companyId, sessionId: s.id, kind: out ? 'OUT' : 'IN', amount: p.amount, reason,
+      createdById: p.operatorId, createdAt: asDate(p.localAt), sourceOpId: op.opId } });
+    return { state: 'APPLIED', centralRef: `movement:${p.movementId}` };
+  }
+
+  async function consumeStock(tx, device, p, order, lines, reviewed) {
+    const companyId = device.companyId;
+    const items = [...(p.consumption ?? [])].sort((a, b) => a.itemId.localeCompare(b.itemId));
+    for (const c of items) {
+      const snap = p.lines.find((l) => l.snapshot.itemId === c.itemId).snapshot;
+      const product = await tx.catalogProduct.findFirst({ where: { id: snap.productId, companyId } });
+      if (!product) reconcile('ITEM_UNKNOWN', `El artículo ${snap.sku} ya no existe en el catálogo.`);
+      if (!product.trackStock) continue;
+      const variantId = snap.variantId ?? null, qty = Number(c.qty);
+      await commands.lock(tx, `catalog:item:${companyId}:${snap.productId}:${variantId ?? 'base'}`);
+      const [quota] = await tx.$queryRaw`SELECT id::text AS id, assigned, consumed, expires_at FROM pos_terminal_stock_quota WHERE terminal_id = ${device.terminalId}::uuid
+        AND product_id = ${snap.productId}::uuid AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) AND status = 'ACTIVE' FOR UPDATE`;
+      if (!quota) {
+        const closed = await tx.posTerminalStockQuota.findFirst({ where: { companyId, terminalId: device.terminalId, productId: snap.productId, variantId, status: 'CLOSED' } });
+        reconcile(closed ? 'QUOTA_CLOSED' : 'QUOTA_MISSING', closed ? `El cupo de ${snap.sku} se cerró (baja): requiere ajuste de inventario.` : `La terminal no tenía cupo de ${snap.sku}.`);
+      }
+      if (!reviewed && quota.expires_at && p.localAt > new Date(quota.expires_at).getTime()) reconcile('QUOTA_EXPIRED', `El cupo de ${snap.sku} había vencido al vender.`);
+      const left = quota.assigned - quota.consumed;
+      if (qty > left && !reviewed) reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku} con ${left} de cupo pendiente.`);
+      const take = Math.min(qty, left); // reviewed excess comes from the outlet's free stock (the ledger refuses if there is none)
+      const requestId = uuidFrom(`offline-sale:${order.id}:${c.itemId}`);
+      if (take > 0) {
+        await tx.posTerminalStockQuotaEvent.create({ data: { companyId, quotaId: quota.id, requestId, kind: 'CONSUMED', delta: take, actorId: null } });
+        await tx.posTerminalStockQuota.update({ where: { id: quota.id }, data: { consumed: { increment: take }, version: { increment: 1 }, updatedAt: new Date(now()) } });
+      }
+      // Consumption first, then the ledger outflow: committed and balance drop together, free stock is unchanged.
+      for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
+        try {
+          await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: -Number(line.quantity),
+            operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta sin conexión ${p.folio.text}` });
+        } catch (err) {
+          if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
+          throw err;
+        }
+      }
+    }
+  }
+
+  async function applySale(tx, device, op, p, attachments, reviewed) {
+    const companyId = device.companyId;
+    const session = await sessionOf(tx, device, p.sessionId);
+    const series = await tx.posReceiptSeries.findFirst({ where: { id: p.seriesId, companyId } });
+    if (!series || series.terminalId !== device.terminalId || series.issuer !== 'DEVICE' || series.code !== p.folio.series) reconcile('LEASE_INVALID', 'La serie del folio no pertenece a esta terminal.', 'GRAVE');
+    const lease = await tx.posFolioLease.findFirst({ where: { id: p.leaseId, seriesId: series.id, companyId } });
+    const n = BigInt(p.folio.number);
+    if (!lease || lease.deviceId !== device.id || n < lease.rangeFrom || n > lease.rangeTo) reconcile('LEASE_INVALID', 'El folio está fuera de los rangos otorgados al dispositivo.', 'GRAVE');
+    if (!reviewed && lease.status === 'REVOKED' && lease.revokedAt && p.localAt > lease.revokedAt.getTime()) reconcile('LEASE_REVOKED', 'El rango de folios estaba revocado al vender.');
+    const body = without(p, ['integrity']);
+    const id = await folios.registerIdentity(tx, { companyId, kind: 'SALE', id: p.saleId, opId: op.opId, deviceId: device.id, terminalId: device.terminalId, folioText: p.folio.text, payload: body });
+    if (id.verdict === 'DUPLICATE') return { state: 'DUPLICATE', centralRef: `order:${p.saleId}` };
+    if (id.verdict !== 'NEW') conflict(id.verdict);
+    if (session.status !== 'OPEN') reconcile('SESSION_CLOSED', 'La venta llegó después del cierre de su caja.', 'GRAVE');
+    const cash = await tx.posPaymentMethod.findFirst({ where: { companyId, kind: 'CASH', enabled: true }, orderBy: { createdAt: 'asc' } });
+    if (!cash) reconcile('NO_CASH_METHOD', 'La empresa no tiene un método de pago en efectivo activo.');
+    const receipt = attachments.receipt, at = asDate(p.localAt), currency = receipt.currency ?? p.lines[0].snapshot.currency;
+    await commands.lock(tx, `pos-order-number:${companyId}`);
+    const last = await tx.posOrder.findFirst({ where: { companyId }, orderBy: { orderNumber: 'desc' }, select: { orderNumber: true } });
+    const discount = p.lines.reduce((t, l) => t.plus(l.discountAmount ?? '0'), decimal(0));
+    const order = await tx.posOrder.create({ data: { id: p.saleId, companyId, outletId: p.outletId, sessionId: session.id, terminalId: device.terminalId, orderNumber: (last?.orderNumber ?? 0) + 1,
+      status: 'PAID', fulfillmentType: 'TAKEAWAY', salesChannel: 'IN_STORE', currency, experience: 'RETAIL', subtotalAmount: p.totals.netBase, discountAmount: amount(discount),
+      taxAmount: p.totals.taxAmount, totalAmount: p.totals.totalAmount, paidAmount: p.totals.totalAmount, openedAt: at, paidAt: at, createdById: p.operatorId, stockStatus: 'APPLIED',
+      taxSnapshot: { source: 'OFFLINE_DEVICE', lines: p.lines.map((l) => ({ itemId: l.snapshot.itemId, rate: l.snapshot.tax.rate, included: l.snapshot.tax.included })) },
+      source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()) } });
+    const lines = [];
+    for (const l of p.lines) {
+      const s = l.snapshot;
+      lines.push(await tx.posOrderLine.create({ data: { orderId: order.id, productId: s.productId, variantId: s.variantId ?? null, productName: s.name, variantLabel: s.variantLabel ?? null, sku: s.sku,
+        quantity: l.quantity, unitPrice: s.unitPrice, baseUnitPrice: s.unitPrice, discountAmount: l.discountAmount ?? '0', taxRate: s.tax.rate, taxIncluded: s.tax.included, priceVersion: s.priceVersion,
+        taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED' } }));
+    }
+    for (const pay of p.payments) {
+      await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: cash.id, amount: pay.applied, tenderedAmount: pay.tendered, changeAmount: pay.change,
+        status: 'CAPTURED', paidAt: at, createdById: UUID.test(pay.processedBy ?? '') ? pay.processedBy : p.operatorId, sessionId: session.id } });
+    }
+    await consumeStock(tx, device, p, order, lines, reviewed);
+    // Same counter lock as online receipts; the folio is the one the device printed (never renumbered).
+    await commands.lock(tx, `receipt:${companyId}`);
+    const lastReceipt = await tx.posReceipt.findFirst({ where: { companyId }, orderBy: { receiptNumber: 'desc' }, select: { receiptNumber: true } });
+    const receiptNumber = (lastReceipt?.receiptNumber ?? 0) + 1;
+    const created = await tx.posReceipt.create({ data: { companyId, orderId: order.id, receiptNumber, kind: 'SALE', printedCount: 0, seriesId: series.id, folioNumber: n, folioText: p.folio.text,
+      payload: { source: 'OFFLINE_DEVICE', deviceId: device.id, envelopeHash: p.integrity.payloadHash, deviceReceipt: receipt, document: serverDocument(p, receipt, { order, receiptNumber, cashName: cash.name }) } } });
+    return { state: 'APPLIED', centralRef: `order:${order.id}`, receiptId: created.id };
+  }
+
+  async function applyClose(tx, device, op, p) {
+    const s = await sessionOf(tx, device, p.sessionId);
+    if (s.status === 'CLOSED') {
+      const same = s.closedAt?.getTime() === p.closedAt && decimal(s.countedCashAmount ?? -1).eq(decimal(p.counted));
+      if (same) return { state: 'DUPLICATE', centralRef: `session:${s.id}` };
+      reconcile('CLOSE_CONFLICT', 'La caja ya figura cerrada con otros datos.', 'GRAVE');
+    }
+    const sm = p.summary;
+    const orders = await tx.posOrder.findMany({ where: { companyId: device.companyId, sessionId: s.id, source: 'OFFLINE_DEVICE', status: 'PAID' }, select: { id: true } });
+    const payments = await tx.posPayment.findMany({ where: { companyId: device.companyId, sessionId: s.id, status: 'CAPTURED', paymentMethod: { kind: 'CASH' } }, select: { amount: true } });
+    const moves = await tx.posCashMovement.findMany({ where: { companyId: device.companyId, sessionId: s.id }, select: { kind: true, amount: true } });
+    const cashSales = sum(payments, 'amount'), cin = sum(moves.filter((m) => m.kind === 'IN'), 'amount'), cout = sum(moves.filter((m) => m.kind === 'OUT'), 'amount');
+    const wantIn = decimal(sm.cashIn).plus(sm.correctionsIn), wantOut = decimal(sm.cashOut).plus(sm.correctionsOut);
+    if (orders.length < sm.salesCount || cashSales.lt(decimal(sm.cashSales)) || cin.lt(wantIn) || cout.lt(wantOut)) {
+      waitFor('SALES_PENDING', `El cierre espera ${sm.salesCount - orders.length} venta(s) o movimientos aún no consolidados.`);
+    }
+    if (orders.length !== sm.salesCount || !cashSales.eq(decimal(sm.cashSales)) || !cin.eq(wantIn) || !cout.eq(wantOut) || !decimal(s.openingCashAmount).eq(decimal(sm.opening))) {
+      reconcile('CLOSE_MISMATCH', 'El cierre del dispositivo no coincide con lo consolidado en la instancia.', 'GRAVE');
+    }
+    const done = await tx.posSession.updateMany({ where: { id: s.id, status: 'OPEN' }, data: { status: 'CLOSED', closedById: p.closedBy, closedAt: asDate(p.closedAt),
+      expectedCashAmount: sm.expected, countedCashAmount: p.counted, differenceAmount: p.difference, notes: p.reason ? String(p.reason).slice(0, 500) : null } });
+    if (done.count !== 1) reconcile('CLOSE_CONFLICT', 'La caja cambió durante el cierre.', 'GRAVE');
+    return { state: 'APPLIED', centralRef: `session:${s.id}` };
+  }
+
+  // ---------- inbox ----------
+  async function writeRow(tx, device, op, meta, result, extra) {
+    const data = { state: result.state, reasonCode: result.code ?? null, reason: result.reason ?? null, severity: result.severity ?? null, centralRef: result.centralRef ?? null,
+      updatedAt: new Date(now()), ...(result.state === 'APPLIED' || result.state === 'DUPLICATE' ? { appliedAt: new Date(now()) } : {}) };
+    let row = await tx.posCommerceInbox.findUnique({ where: { companyId_opId_payloadHash: { companyId: device.companyId, opId: op.opId, payloadHash: meta.hash } } });
+    row = row
+      ? await tx.posCommerceInbox.update({ where: { id: row.id }, data: { ...data, attempts: { increment: 1 }, ...(extra.recoveryId ? { recoveryId: extra.recoveryId, channel: extra.channel } : {}) } })
+      : await tx.posCommerceInbox.create({ data: { ...data, companyId: device.companyId, deviceId: device.id, terminalId: device.terminalId, opId: op.opId, opType: meta.type,
+        entityId: meta.entityId, seq: op.seq, payloadHash: meta.hash, payload: op.payload, attachments: op.attachments ?? null, dependsOn: (op.payload.dependsOn ?? []).filter((d) => UUID.test(d)),
+        channel: extra.channel, recoveryId: extra.recoveryId ?? null, localAt: asDate(localAtOf(meta.type, op.payload)) } });
+    if (extra.resolution) {
+      await tx.posCommerceResolution.create({ data: { companyId: device.companyId, inboxId: row.id, action: extra.resolution.action, fromState: extra.resolution.fromState, toState: row.state, note: extra.resolution.note, actorId: extra.resolution.actorId } });
+    }
+    const ack = await makeAck(device, row);
+    return tx.posCommerceInbox.update({ where: { id: row.id }, data: { ack } });
+  }
+
+  /** One operation, one transaction. Returns the inbox row (with its signed ack). */
+  async function ingestOne(device, op, { channel = 'SYNC', recoveryId = null, reviewed = false, resolution = null } = {}) {
+    const type = OP_TYPES[op?.opType];
+    const malformed = !UUID.test(op?.opId ?? '') || !type || !op.payload || typeof op.payload !== 'object' || Array.isArray(op.payload) || !Number.isInteger(op.seq) || op.seq < 1;
+    let hash = null;
+    try { if (!malformed) hash = sha(canonicalJson(op.payload)); } catch { hash = null; }
+    const entityId = type ? entityOf(type, op.payload) : null;
+    if (malformed || !hash || !UUID.test(entityId ?? '')) {
+      const a = { opId: String(op?.opId ?? ''), entityId: '', payloadHash: '', state: 'REJECTED_INTEGRITY', reasonCode: 'MALFORMED', reason: 'Operación mal formada.' };
+      return { ...a, ack: await makeAck(device, a) };
+    }
+    const meta = { type, hash, entityId }, extra = { channel, recoveryId, resolution };
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          await commands.lock(tx, `commerce-op:${device.companyId}:${op.opId}`);
+          const rows = await tx.posCommerceInbox.findMany({ where: { companyId: device.companyId, opId: op.opId } });
+          const same = rows.find((r) => r.payloadHash === hash);
+          if (same && FINAL_STATES.includes(same.state) && !resolution) {
+            return tx.posCommerceInbox.update({ where: { id: same.id }, data: { attempts: { increment: 1 }, updatedAt: new Date(now()) } });
+          }
+          if (!same && rows.length) reconcile('IDENTITY_CONFLICT', 'El identificador de operación ya llegó con otro contenido.', 'GRAVE');
+          // Two different operations under one journal position of one device: a restored backup or a copied disk (clone).
+          if (!same && await tx.posCommerceInbox.findFirst({ where: { companyId: device.companyId, deviceId: device.id, seq: op.seq, opId: { not: op.opId } }, select: { id: true } })) {
+            reconcile('CLONE_SUSPECTED', 'Otra operación del mismo dispositivo ocupa esta posición del diario: posible copia o restauración.', 'GRAVE');
+          }
+          checkIntegrity(type, op.payload, op.attachments);
+          checkScope(device, type, op.payload);
+          checkPolicy(device, type, op.payload, { channel, reviewed, nowMs: now() });
+          const apply = { SALE: () => applySale(tx, device, op, op.payload, op.attachments, reviewed), CASH_SESSION_OPEN: () => applyOpen(tx, device, op, op.payload),
+            CASH_MOVEMENT: () => applyMovement(tx, device, op, op.payload), CASH_SESSION_CLOSE: () => applyClose(tx, device, op, op.payload) }[type];
+          return writeRow(tx, device, op, meta, await apply(), extra);
+        }, { timeout: 30_000, maxWait: 15_000 });
+      } catch (err) {
+        if (err instanceof Outcome && err.code === 'DEVICE_REVOKED') {
+          // Not persisted: a refusal of ordinary sync must never block the later recovery of the same operation.
+          const a = { opId: op.opId, entityId, payloadHash: hash, state: err.state, reasonCode: err.code, reason: err.message, severity: err.severity };
+          return { ...a, ack: await makeAck(device, a) };
+        }
+        if (err instanceof Outcome) {
+          // Effects rolled back; the verdict and the evidence are kept (and acked) in their own transaction.
+          return prisma.$transaction(async (tx) => {
+            await commands.lock(tx, `commerce-op:${device.companyId}:${op.opId}`);
+            return writeRow(tx, device, op, meta, { state: err.state, code: err.code, reason: err.message, severity: err.severity }, extra);
+          });
+        }
+        // Concurrent online sale took the same order number, or a serialization retry: the whole op is retried.
+        if (attempt < 3 && (err?.code === 'P2002' || err?.code === 'P2034')) continue;
+        throw err;
+      }
+    }
+  }
+
+  /** Re-evaluates operations waiting for a dependency (out-of-order arrival) until nothing moves. */
+  async function drain(device) {
+    for (let round = 0; round < 50; round++) {
+      const waiting = await prisma.posCommerceInbox.findMany({ where: { companyId: device.companyId, deviceId: device.id, state: 'WAITING_DEPENDENCY' }, orderBy: { seq: 'asc' }, take: 500 });
+      let moved = false;
+      for (const w of waiting) {
+        const row = await ingestOne(device, { opId: w.opId, opType: Object.keys(OP_TYPES).find((k) => OP_TYPES[k] === w.opType), seq: w.seq, payload: w.payload, attachments: w.attachments }, { channel: w.channel, recoveryId: w.recoveryId });
+        if (row.state !== 'WAITING_DEPENDENCY') moved = true;
+      }
+      if (!moved) return;
+    }
+  }
+
+  /** A batch from one device (sync or recovery). Applied in device order (seq); answered with one signed ack per op. */
+  async function ingest(device, ops, options = {}) {
+    if (!Array.isArray(ops) || ops.length > MAX_BATCH) throw new CommerceError('VALIDATION_ERROR', `Lote inválido (máximo ${MAX_BATCH} operaciones).`, 400);
+    const sorted = [...ops].sort((a, b) => (a?.seq ?? 0) - (b?.seq ?? 0));
+    const out = new Map();
+    for (const op of sorted) out.set(op?.opId, await ingestOne(device, op, options));
+    if ([...out.values()].some((r) => r.state === 'APPLIED')) await drain(device);
+    const acks = [];
+    for (const op of ops) {
+      const r = out.get(op?.opId);
+      const fresh = r?.id ? await prisma.posCommerceInbox.findUnique({ where: { id: r.id } }) : r;
+      acks.push(fresh.ack);
+    }
+    return acks;
+  }
+
+  return { ingest, ingestOne, drain, makeAck };
+}
+
+/** Server receipt document (schemaVersion 1) for an imported sale, so ERP views and reprints use the shared layout. */
+export function serverDocument(p, r, { order, receiptNumber, cashName }) {
+  const h = r.header ?? {};
+  return {
+    schemaVersion: 1, kind: 'SALE', copy: false, source: 'OFFLINE_DEVICE',
+    header: { companyId: p.companyId, companyName: h.businessName ?? null, outletId: p.outletId, outletName: h.outletName ?? null, terminalId: p.terminalId, terminalName: h.terminalName ?? null,
+      receiptNumber, orderId: order.id, orderNumber: order.orderNumber, currency: r.currency ?? null, issuedAt: new Date(p.localAt).toISOString(), folioText: p.folio.text, folioNumber: String(p.folio.number) },
+    lines: p.lines.map((l) => ({ orderLineId: null, productId: l.snapshot.productId, variantId: l.snapshot.variantId ?? null, name: l.snapshot.name, variantLabel: l.snapshot.variantLabel ?? null, sku: l.snapshot.sku,
+      quantity: decimal(l.quantity).toFixed(3), unitPrice: amount(l.snapshot.unitPrice), discountAmount: amount(l.discountAmount ?? 0), subtotalAmount: amount(l.netBase), taxAmount: amount(l.taxAmount), totalAmount: amount(l.totalAmount) })),
+    payments: p.payments.map((x) => ({ paymentId: null, paymentMethodId: null, name: cashName ?? 'Efectivo', kind: 'CASH', amount: amount(x.applied), tenderedAmount: amount(x.tendered), changeAmount: amount(x.change), reference: null })),
+    refundId: null,
+    totals: { subtotalAmount: amount(p.totals.netBase), taxAmount: amount(p.totals.taxAmount), totalAmount: amount(p.totals.totalAmount), capturedAmount: amount(p.totals.totalAmount), refundedAmount: '0.00',
+      netPaidAmount: amount(p.totals.totalAmount), tenderedAmount: amount(sum(p.payments, 'tendered')), changeAmount: amount(sum(p.payments, 'change')) },
+    notice: r.notice ?? 'Comprobante comercial. No es un CFDI.', historicalCurrencyUnknown: !/^[A-Z]{3}$/.test(r.currency ?? ''),
+    profile: { businessName: h.businessName ?? null, address: h.address ?? null, phone: h.phone ?? null, taxId: h.taxId ?? null, thanks: r.presentation?.thanks ?? null, promo: r.presentation?.promo ?? null,
+      returnPolicy: r.presentation?.returnPolicy ?? null, showSku: Boolean(r.presentation?.showSku), paperWidth: 58 },
+  };
+}

@@ -4,6 +4,10 @@ import { createOfflineCatalogProjectionService } from '../services/offline-catal
 import { createPosFolioService } from './pos/pos-folio-service.js'
 import { createPosQuotaService } from './pos/pos-quota-service.js'
 import { createPosReceiptProfileService } from './pos/pos-receipt-profile-service.js'
+import { createHash } from 'node:crypto'
+import { verifyB64 } from '@runly/local-identity/node'
+import { createPosCommerceImportService } from './pos/pos-commerce-import-service.js'
+import { createPosCommerceRecoveryService } from './pos/pos-commerce-recovery-service.js'
 
 // F01-C device provisioning. Every route needs a signed-in user and a resolved company; the service checks
 // identity.devices.* (or, for renewal, that the caller is a user of the device's grant).
@@ -38,7 +42,7 @@ export function createOfflineDevicesRouter({ prisma, getUserContext, resolveTena
     const result = await devices.renew({ ...ctx, deviceId: c.req.param('id'), body: await body(c) })
     return c.json({ data: result }, result.status === 'REVOKED' ? 410 : 200)
   }))
-  app.post('/offline-devices/:id/revoke', run(async (c, ctx) => c.json({ data: await devices.revoke({ ...ctx, deviceId: c.req.param('id'), reason: (await body(c)).reason }) })))
+  app.post('/offline-devices/:id/revoke', run(async (c, ctx) => c.json({ data: await devices.revoke({ ...ctx, deviceId: c.req.param('id'), ...(({ reason, kind }) => ({ reason, kind }))(await body(c)) }) })))
   return app
 }
 
@@ -91,6 +95,47 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await deviceFor(c)
       if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
       return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId }), serverTime: Date.now() })
+    } catch (err) { return fail(c, err) }
+  })
+  // ---- F02-E: commercial synchronization and revoked-device recovery (device proof over the exact body) ----
+  const COMMERCE_CAPS = ['pos.sale.create', 'pos.session.open']
+  const MAX_SYNC_BYTES = 16 * 1024 * 1024
+  const clock = now ?? (() => Date.now())
+  const importer = createPosCommerceImportService({ prisma, sign: devices.sign, instanceId: devices.instanceId, now: clock })
+  const recovery = createPosCommerceRecoveryService({ prisma, devices, importer, now: clock })
+  // Same proof as every sync route; a REVOKED device may still prove possession, but only the recovery route accepts it.
+  async function proven(c, raw, { allowRevoked = false } = {}) {
+    const deviceId = c.req.header('x-runly-device'), ts = Number(c.req.header('x-runly-timestamp'))
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId ?? '')) throw new OfflineDeviceError('Dispositivo desconocido.', 401, 'BAD_PROOF')
+    if (!Number.isFinite(ts) || Math.abs(clock() - ts) > 5 * 60_000) throw new OfflineDeviceError('Hora del dispositivo fuera de rango.', 401, 'CLOCK_SKEW')
+    const device = await prisma.offlineDevice.findUnique({ where: { id: deviceId } })
+    const signed = `runly.sync/v1|${await devices.instanceId()}|${deviceId}|${ts}|${createHash('sha256').update(raw).digest('hex')}`
+    if (!device || !(await verifyB64(device.publicKey, signed, String(c.req.header('x-runly-proof') ?? '')))) throw new OfflineDeviceError('Prueba del dispositivo inválida.', 401, 'BAD_PROOF')
+    if (device.status !== 'ACTIVE' && !allowRevoked) throw new OfflineDeviceError('El dispositivo fue revocado.', 410, 'REVOKED')
+    if (!device.capabilities.some((x) => COMMERCE_CAPS.includes(x))) throw new OfflineDeviceError('Sin capacidad comercial.', 403, 'NO_CAPABILITY')
+    if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
+    return device
+  }
+  const rawBody = async (c) => {
+    if (Number(c.req.header('content-length') ?? 0) > MAX_SYNC_BYTES) throw new OfflineDeviceError('Lote demasiado grande.', 413, 'TOO_LARGE')
+    const raw = Buffer.from(await c.req.arrayBuffer())
+    if (raw.length > MAX_SYNC_BYTES) throw new OfflineDeviceError('Lote demasiado grande.', 413, 'TOO_LARGE')
+    return raw
+  }
+  const parse = (raw) => { try { return JSON.parse(raw.toString('utf8') || '{}') } catch { throw new OfflineDeviceError('JSON inválido.', 400, 'INVALID') } }
+  app.post('/offline-devices/sync/commerce', async (c) => {
+    try {
+      const raw = await rawBody(c)
+      const device = await proven(c, raw)
+      const acks = await importer.ingest(device, parse(raw).ops)
+      return c.json({ acks, serverTime: clock() })
+    } catch (err) { return fail(c, err) }
+  })
+  app.post('/offline-devices/sync/commerce-recovery', async (c) => {
+    try {
+      const raw = await rawBody(c)
+      const device = await proven(c, raw, { allowRevoked: true })
+      return c.json({ ...(await recovery.receive({ companyId: device.companyId, pkg: parse(raw), expectDeviceId: device.id })), serverTime: clock() })
     } catch (err) { return fail(c, err) }
   })
   // F02-D: receipt profile + outlet/terminal names for offline receipts (signed read, no user session).

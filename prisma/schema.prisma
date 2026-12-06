@@ -3472,6 +3472,9 @@ model PosTerminal {
 
 model PosSession {
   currency String?
+  source     String    @default("ONLINE")
+  deviceId   String?   @db.Uuid @map("device_id")
+  importedAt DateTime? @map("imported_at")
   id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
   companyId          String           @db.Uuid @map("company_id")
   outletId           String           @db.Uuid @map("outlet_id")
@@ -3541,6 +3544,9 @@ model PosPaymentMethod {
 
 model PosOrder {
   version Int @default(1)
+  source     String    @default("ONLINE")
+  deviceId   String?   @db.Uuid @map("device_id")
+  importedAt DateTime? @map("imported_at")
   currency String?
   experience String?
   taxSnapshot Json? @map("tax_snapshot")
@@ -3687,6 +3693,7 @@ model PosCashMovement {
   reason      String
   createdById String   @db.Uuid @map("created_by_id")
   createdAt   DateTime @default(now()) @map("created_at")
+  sourceOpId  String?  @db.Uuid @map("source_op_id")
 
   session PosSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
@@ -4217,6 +4224,7 @@ model OfflineDevice {
   revokedAt          DateTime? @map("revoked_at")
   revokedBy          String?   @db.Uuid @map("revoked_by")
   revokeReason       String?   @map("revoke_reason")
+  revocationKind     String?   @map("revocation_kind")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
@@ -8056,4 +8064,77 @@ model WebsiteOrderLine {
   order WebsiteOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   @@index([orderId], map: "website_order_line_order_idx")
   @@map("website_order_line")
+}
+
+// F02-E: commercial synchronization inbox of offline terminals (one row per delivered operation copy).
+model PosCommerceInbox {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId   String    @db.Uuid @map("company_id")
+  deviceId    String    @db.Uuid @map("device_id")
+  terminalId  String?   @db.Uuid @map("terminal_id")
+  opId        String    @db.Uuid @map("op_id")
+  opType      String    @map("op_type")
+  entityId    String    @db.Uuid @map("entity_id")
+  seq         Int
+  payloadHash String    @map("payload_hash")
+  payload     Json
+  attachments Json?
+  dependsOn   String[]  @default([]) @db.Uuid @map("depends_on")
+  state       String
+  reasonCode  String?   @map("reason_code")
+  reason      String?
+  severity    String?
+  centralRef  String?   @map("central_ref")
+  channel     String    @default("SYNC")
+  recoveryId  String?   @db.Uuid @map("recovery_id")
+  localAt     DateTime? @map("local_at")
+  attempts    Int       @default(1)
+  ack         Json?
+  receivedAt  DateTime  @default(now()) @map("received_at")
+  appliedAt   DateTime? @map("applied_at")
+  updatedAt   DateTime  @default(now()) @map("updated_at")
+
+  resolutions PosCommerceResolution[]
+
+  @@unique([companyId, opId, payloadHash], map: "pos_commerce_inbox_op_content_key")
+  @@index([companyId, state])
+  @@index([deviceId, seq])
+  @@map("pos_commerce_inbox")
+}
+
+model PosCommerceResolution {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId String   @db.Uuid @map("company_id")
+  inboxId   String   @db.Uuid @map("inbox_id")
+  action    String
+  fromState String   @map("from_state")
+  toState   String   @map("to_state")
+  note      String
+  actorId   String   @db.Uuid @map("actor_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  inbox PosCommerceInbox @relation(fields: [inboxId], references: [id], onDelete: Restrict)
+
+  @@index([inboxId])
+  @@map("pos_commerce_resolution")
+}
+
+model PosCommerceRecovery {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId         String    @db.Uuid @map("company_id")
+  deviceId          String    @db.Uuid @map("device_id")
+  status            String    @default("AUTHORIZED")
+  reason            String
+  recoveryPublicKey String    @map("recovery_public_key")
+  recoverySecret    String    @map("recovery_secret")
+  authorizedBy      String    @db.Uuid @map("authorized_by")
+  expiresAt         DateTime  @map("expires_at")
+  packageHash       String?   @map("package_hash")
+  receivedOps       Int?      @map("received_ops")
+  summary           Json?
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @default(now()) @map("updated_at")
+
+  @@index([companyId, deviceId])
+  @@map("pos_commerce_recovery")
 }

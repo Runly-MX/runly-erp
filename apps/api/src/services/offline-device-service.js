@@ -14,6 +14,7 @@ const INSTANCE_CONFIG = 'instance_id'
 const PROOF_WINDOW_MS = 5 * 60_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const B64_KEY = /^[A-Za-z0-9_-]{43}$/
+export const REVOCATION_KINDS = Object.freeze(['ADMINISTRATIVE', 'LOST', 'COMPROMISED'])
 
 // App capability -> ERP permission a user must hold for it to enter their grant. Unlisted = never granted.
 // null = company membership is enough (synthetic prototype data only).
@@ -243,21 +244,54 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const perms = await resolveCompanyPermissions({ prisma, profileId: actorId, companyId })
     const isListed = (device.users ?? []).some((u) => u.userId === actorId)
     if (!isListed && !hasCompanyPermission(perms, 'identity.devices.provision')) throw new OfflineDeviceError('No puedes renovar este dispositivo.', 403, 'PERMISSION_DENIED')
-    const users = await grantUsers(companyId, device.users ?? [], device.capabilities)
+    // F02-E: devices provisioned before a capability existed keep their set; an administrator may extend it explicitly
+    // (never automatically, never beyond what the app declares). Users are then recomputed against the new set.
+    let capabilities = device.capabilities
+    if (Array.isArray(body?.capabilityUpgrade)) {
+      if (!hasCompanyPermission(perms, 'identity.devices.provision')) throw new OfflineDeviceError('Ampliar capacidades requiere administrar dispositivos.', 403, 'PERMISSION_DENIED')
+      const allowed = offlineCapabilities(findApp(device.appId))
+      const extra = body.capabilityUpgrade.filter((c) => typeof c === 'string')
+      if (extra.some((c) => !allowed.includes(c))) throw new OfflineDeviceError('Capacidad no declarada por la aplicación.', 400, 'UNKNOWN_CAPABILITY')
+      capabilities = [...new Set([...device.capabilities, ...extra])]
+    }
+    const users = await grantUsers(companyId, device.users ?? [], capabilities)
     // Serial and renewal commit together; a concurrent renewal gets the next serial, never the same one.
-    const updated = await prisma.offlineDevice.update({ where: { id: device.id }, data: { grantSerial: { increment: 1 }, users, lastRenewedAt: new Date(now()) } })
+    const updated = await prisma.offlineDevice.update({ where: { id: device.id }, data: { grantSerial: { increment: 1 }, users, capabilities, lastRenewedAt: new Date(now()) } })
     // A serial behind the issued one means the device state was restored from a backup (or copied).
     const staleSerial = Number(body?.serial) < device.grantSerial
     if (staleSerial) console.warn('[offline-devices] renewal from an older grant serial', device.id)
     return { status: 'ACTIVE', device: publicDevice(updated), grant: await issue(updated, users, updated.grantSerial), trust: await trust(), serverTime: now(), staleSerial }
   }
 
-  async function revoke({ companyId, actorId, deviceId, reason }) {
+  /**
+   * F02-E: the kind decides how the device's pending operations are treated when recovered. ADMINISTRATIVE (retired,
+   * replaced): operations before the revocation and inside granted folio ranges import normally. LOST and COMPROMISED:
+   * everything goes to reinforced review; nothing signed by that key is accepted automatically. A kind can only be
+   * escalated later (administrative -> lost -> compromised), never relaxed.
+   */
+  async function revoke({ companyId, actorId, deviceId, reason, kind = 'ADMINISTRATIVE' }) {
     await assertManage(companyId, actorId, 'identity.devices.revoke')
+    if (!REVOCATION_KINDS.includes(kind)) throw new OfflineDeviceError('Tipo de revocación inválido.', 400, 'INVALID')
     const device = await prisma.offlineDevice.findFirst({ where: { id: deviceId, companyId } })
     if (!device) throw new OfflineDeviceError('Dispositivo no encontrado.', 404, 'NOT_FOUND')
-    if (device.status === 'REVOKED') return publicDevice(device)
-    return publicDevice(await prisma.offlineDevice.update({ where: { id: device.id }, data: { status: 'REVOKED', revokedAt: new Date(now()), revokedBy: actorId, revokeReason: String(reason ?? '').slice(0, 200) || null } }))
+    if (device.status === 'REVOKED') {
+      if (REVOCATION_KINDS.indexOf(kind) <= REVOCATION_KINDS.indexOf(device.revocationKind ?? 'ADMINISTRATIVE')) return publicDevice(device)
+      return publicDevice(await prisma.offlineDevice.update({ where: { id: device.id }, data: { revocationKind: kind } }))
+    }
+    return publicDevice(await prisma.offlineDevice.update({ where: { id: device.id }, data: { status: 'REVOKED', revocationKind: kind, revokedAt: new Date(now()), revokedBy: actorId, revokeReason: String(reason ?? '').slice(0, 200) || null } }))
+  }
+
+  /** Instance signature over a message (commerce acks). Ed25519 with the current signing key. */
+  async function sign(message) {
+    const ring = await signingRing()
+    if (!ring.current.privateKey) throw new OfflineDeviceError('La instancia no tiene clave de firma activa.', 503, 'NO_SIGNING_KEY')
+    return { kid: ring.current.kid, sig: Buffer.from(await signerFor(ring.current.privateKey)(new TextEncoder().encode(message))).toString('base64url') }
+  }
+  /** Instance-signed token (recovery authorizations), same format as grants. */
+  async function signToken(claims) {
+    const ring = await signingRing()
+    const inst = await instanceId()
+    return encodeSigned({ ...claims, iss: { instanceId: inst, kid: ring.current.kid }, instanceId: inst }, signerFor(ring.current.privateKey))
   }
 
   async function list({ companyId, actorId }) {
@@ -266,13 +300,14 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     return rows.map(publicDevice)
   }
 
-  return { instanceId, trust, rotateKey, provision, renew, revoke, list }
+  return { instanceId, trust, rotateKey, provision, renew, revoke, list, sign, signToken }
 }
 
 function publicDevice(d) {
   return {
     id: d.id, companyId: d.companyId, appId: d.appId, label: d.label, status: d.status, grantSerial: d.grantSerial,
     capabilities: d.capabilities, users: (d.users ?? []).map((u) => ({ userId: u.userId, name: u.name ?? null, capabilities: u.capabilities })),
-    policy: d.policy, createdAt: d.createdAt, lastRenewedAt: d.lastRenewedAt, revokedAt: d.revokedAt,
+    policy: d.policy, createdAt: d.createdAt, lastRenewedAt: d.lastRenewedAt, revokedAt: d.revokedAt, revocationKind: d.revocationKind ?? null,
+    branchId: d.branchId ?? null, terminalId: d.terminalId ?? null,
   }
 }

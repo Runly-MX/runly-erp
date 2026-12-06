@@ -130,5 +130,5 @@ export function createCatalogCommerceStock({ prisma }) {
       } });
   }
 
-  return { item, outlet, lockItems, quantities, checkOrder, sale, reverse, balances, write };
+  return { item, outlet, lockItems, quantities, checkOrder, sale, reverse, balances, write, move };
 }
