@@ -11,10 +11,16 @@ import { motion } from "motion/react";
 import { ArrowLeft, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Play, Save, X } from "lucide-react";
 import { Button, EmptyState, ErrorState, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
+import { useActiveCompany } from "../../company/ActiveCompanyProvider";
+import { buildDataset } from "../../lib/universal/data/dataset";
+import { contextKey } from "../../lib/universal/data/context";
 import { runly } from "../../lib/runly";
 import { ATTACH_LIMITS, columnStats, columnValues, detectSerialColumn, formatBytes, kindOf, withHeader } from "../../lib/universal/query/attachments";
 import { fadeRise } from "../../lib/motion";
 import { HomeSerialCompare } from "./HomeSerialCompare";
+import { HomeDataExplorer } from "./HomeDataExplorer";
+import { HomeFileCompare } from "./HomeFileCompare";
+import { HomeSourceLookup } from "./HomeSourceLookup";
 import { HomeRecognizedText } from "./HomeRecognizedText";
 import { HomeDocumentText } from "./HomeDocumentText";
 import { HomeTempRecognition } from "./HomeTempRecognition";
@@ -27,8 +33,10 @@ const DOC_KIND = { digital: "PDF con texto digital", scanned: "PDF escaneado", m
 const STATUS = { pending: "Sin procesar", processing: "Procesando...", done: "Listo", error: "Error", cancelled: "Cancelado" };
 
 const NO_HEADER = "none";
+const TABS = [["data", "Explorar datos"], ["inventory", "Comparar con Inventario"], ["file", "Comparar con otro archivo"], ["lookup", "Buscar en Runly"]];
 
-function SheetDetail({ data }) {
+function SheetDetail({ data, others }) {
+  const [tab, setTab] = useState("data");
   const [sheetIdx, setSheetIdx] = useState(() => Math.max(0, data.sheets.findIndex((s) => s.rows.length)));
   const raw = data.sheets[sheetIdx] ?? data.sheets[0];
   const [headerRow, setHeaderRow] = useState(raw.headerRow);
@@ -39,6 +47,10 @@ function SheetDetail({ data }) {
   const stats = useMemo(() => (col >= 0 ? columnStats(sheet.rows, col) : null), [sheet, col]);
   const values = useMemo(() => (col >= 0 ? columnValues(sheet.rows, col) : []), [sheet, col]);
   const lossy = col >= 0 ? raw.lossy?.[col] ?? 0 : 0;
+  // The dataset of the sheet on screen: its column corrections live here for as long as the sheet and header stay.
+  const base = useMemo(() => buildDataset({ name: raw.name, headers: sheet.headers, rows: sheet.rows, truncated: raw.truncated, lossy: raw.lossy }), [raw, sheet]);
+  const [dataset, setDataset] = useState(base);
+  useEffect(() => setDataset(base), [base]);
   if (!sheet.headers.length) return <EmptyState title="La hoja está vacía" description="Elige otra hoja o revisa el archivo." />;
   const headerOptions = [
     { value: NO_HEADER, label: "Sin encabezados" },
@@ -97,7 +109,15 @@ function SheetDetail({ data }) {
           {fmt(stats.rows)} filas con datos · {fmt(stats.unique)} valores distintos · {fmt(stats.repeated)} repetidos en el archivo · {fmt(stats.empty)} vacíos
         </p>
       )}
-      {col >= 0 ? <HomeSerialCompare values={values} sourceLabel={`la columna «${sheet.headers[col]}»`} /> : <p className="text-sm">Elige la columna que contiene los números de serie para compararla con Inventario.</p>}
+      <div role="tablist" aria-label="Qué hacer con la hoja" className="flex flex-wrap gap-2 border-t border-[hsl(var(--border))] pt-4">
+        {TABS.map(([k, label]) => <Button key={k} type="button" role="tab" aria-selected={tab === k} variant={tab === k ? "default" : "outline"} size="sm" onClick={() => setTab(k)}>{label}</Button>)}
+      </div>
+      <div role="tabpanel">
+        {tab === "data" && <HomeDataExplorer ds={dataset} onDataset={setDataset} />}
+        {tab === "inventory" && (col >= 0 ? <HomeSerialCompare values={values} sourceLabel={`la columna «${sheet.headers[col]}»`} /> : <p className="text-sm">Elige la columna que contiene los números de serie para compararla con Inventario.</p>)}
+        {tab === "file" && <HomeFileCompare ds={dataset} others={others} />}
+        {tab === "lookup" && <HomeSourceLookup ds={dataset} defaultCol={Math.max(col, 0)} />}
+      </div>
     </div>
   );
 }
@@ -181,9 +201,20 @@ function NeedsRecognition({ entry, data, url }) {
 }
 
 export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
-  const { session } = useAuth();
+  const { session, userProfile } = useAuth();
+  const { activeCompanyId } = useActiveCompany();
   const token = session?.access_token;
   const [states, setStates] = useState({});
+  const ctxKey = contextKey({ companyId: activeCompanyId, userId: session?.user?.id, permissions: userProfile?.permissions });
+  const ctxRef = useRef(ctxKey);
+  // A different company, person or set of permissions drops every reading and dataset of this work: what was read before
+  // may include what the new context must not see.
+  useEffect(() => {
+    if (ctxRef.current === ctxKey) return;
+    ctxRef.current = ctxKey;
+    controllers.current.forEach((c) => c.abort());
+    setStates({});
+  }, [ctxKey]);
   const [selected, setSelected] = useState(work.files[0]?.id ?? null);
   const controllers = useRef(new Map());
   const set = (id, patch) => setStates((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
@@ -288,7 +319,7 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
         ) : st.status === "error" ? (
           <ErrorState title="No se pudo leer el archivo" description={st.error} showReport={false} onRetry={() => processOne(current)} />
         ) : st.data.kind === "sheet" ? (
-          <SheetDetail key={current.id} data={st.data} />
+          <SheetDetail key={current.id} data={st.data} others={work.files.filter((f) => f.id !== current.id).map((f) => ({ id: f.id, name: f.file.name, data: states[f.id]?.status === "done" ? states[f.id].data : null }))} />
         ) : st.data.kind === "image" || st.data.scanned ? (
           <NeedsRecognition key={current.id} entry={current} data={st.data} url={urls.get(current.id)} />
         ) : (
