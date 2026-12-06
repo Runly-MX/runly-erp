@@ -5,6 +5,7 @@ pub mod backup;
 pub mod cart;
 pub mod catalog;
 pub mod crypto;
+pub mod docs;
 pub mod folio;
 pub mod journal;
 pub mod migrations;
@@ -59,6 +60,8 @@ impl Store {
         let mut store = Store { conn, keys: Keys::derive(master)?, path: path.to_path_buf(), attempts_this_run: vec![] };
         store.check_quick(existed)?;
         migrations::migrate(&mut store, migrations)?;
+        // F02-D: a print job caught mid-send by a crash is UNKNOWN (never retried automatically).
+        if store.schema_version()? >= 6 { store.print_recover()?; }
         Ok(store)
     }
 

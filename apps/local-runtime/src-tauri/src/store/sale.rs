@@ -41,9 +41,12 @@ impl Store {
         let mut body = receipt.clone();
         if let Some(o) = body.as_object_mut() { o.remove("integrity"); }
         let intact = sha_hex(&body) == hash && receipt["integrity"]["payloadHash"] == json!(hash);
+        // Latest print job of this sale (F02-D), if any: the UI shows it; it never changes the sale.
+        let print = conn.query_row("SELECT job_id,state,origin,copy FROM print_job WHERE company_id=?1 AND doc_id=?2 ORDER BY created_at DESC, rowid DESC LIMIT 1", [company, sale_id],
+            |r| Ok(json!({ "jobId": r.get::<_, String>(0)?, "state": r.get::<_, String>(1)?, "origin": r.get::<_, String>(2)?, "copy": r.get::<_, i64>(3)? == 1 }))).optional().map_err(db_err)?;
         Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": "CONFIRMED_LOCAL", "sync": sync_state(&state), "receipt": receipt, "receiptIntact": intact,
             "total": receipt["totals"]["totalAmount"], "tendered": receipt["payments"][0]["tendered"], "change": receipt["payments"][0]["change"],
-            "effects": { "print": "NOT_CONFIGURED", "drawer": "NOT_CONFIGURED" } }))
+            "effects": { "print": print.unwrap_or(json!("NONE")), "drawer": "NOT_CONFIGURED" } }))
     }
 
     /// Persists the attempt BEFORE money changes hands. One live attempt per cart: a second begin adopts the first.
@@ -150,8 +153,12 @@ impl Store {
             "netBase": l["netBase"], "taxAmount": l["taxAmount"], "totalAmount": l["totalAmount"] })).collect();
         let pay = json!({ "method": "CASH", "applied": fmt_minor(total), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "processedBy": "RUNLY_LOCAL_CASH" });
         let totals = json!({ "netBase": prepared["totals"]["netBase"], "taxAmount": prepared["totals"]["taxAmount"], "totalAmount": prepared["totals"]["totalAmount"] });
-        let mut receipt = json!({ "contract": "runly.receipt-snapshot/v1", "schemaVersion": 1, "saleId": sale_id, "folio": { "series": folio.code, "number": folio.number, "text": folio.text },
-            "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "issuedAt": now, "currency": prepared["currency"],
+        // F02-D snapshot v2: the receipt profile and local wall-clock time in force NOW are copied in, so a later
+        // profile change or reprint never alters what this sale's document says.
+        let (header, presentation, profile_version) = self.doc_header(&tx, who.company)?;
+        let mut receipt = json!({ "contract": "runly.receipt-snapshot/v2", "schemaVersion": 2, "saleId": sale_id, "folio": { "series": folio.code, "number": folio.number, "text": folio.text },
+            "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "issuedAt": now, "localTime": crate::localtime::local_text(now),
+            "currency": prepared["currency"], "header": header, "presentation": presentation, "profileVersion": profile_version,
             "lines": lines, "totals": totals, "payments": [pay], "authorizations": prepared["authorizations"], "notice": "Comprobante de venta. No es un CFDI." });
         let receipt_hash = sha_hex(&receipt);
         receipt["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": receipt_hash });
@@ -187,6 +194,8 @@ impl Store {
         fault("journal")?;
         let got = self.journal_append(&tx, actor, &Op { op_id: &op_id, op_type: "commerce.sale.commit", contract_version: 2, payload: env }, now)?;
         if got != seq { return Err("SEQ_MISMATCH".into()); }
+        // F02-D: the auto-print INTENT commits with the sale (recoverable after a crash); printing happens afterwards.
+        if let Some(printer) = self.auto_printer(&tx, who)? { self.job_insert(&tx, who, "SALE", Some(&sale_id), "AUTO", Some(&printer), None, now)?; }
         fault("precommit")?;
         tx.commit().map_err(db_err)?;
         fault("postcommit")?;
@@ -237,22 +246,44 @@ impl Store {
         Ok(json!({ "ok": true, "attempts": out }))
     }
 
-    /// Local sales history. Filters: folio, saleId, from/to (ms), operatorId, sessionId, sync state.
+    /// Local sales history, newest first, keyset-paginated (`after`: {at, saleId} from the previous `next`).
+    /// Filters: folio (contains), saleId, from/to (ms), operatorId, sessionId, sync state, print state, min/max total.
+    /// Totals are sealed, so the amount filter runs after decryption over a bounded scan (`scanned` is reported).
     pub fn sales_list(&self, who: &Who, f: &Value) -> Result<Value, String> {
-        let mut st = self.conn.prepare("SELECT s.sale_id,s.folio_text,s.operator_id,s.session_id,s.created_at,s.receipt,s.receipt_mac,o.state FROM sale s JOIN outbox o ON o.op_id=s.op_id \
+        const SCAN_CAP: usize = 5000;
+        let limit = f["limit"].as_i64().unwrap_or(100).clamp(1, 500) as usize;
+        let (min, max) = (f["minTotal"].as_str().map(cents).transpose()?, f["maxTotal"].as_str().map(cents).transpose()?);
+        let (mut after_at, mut after_id) = (f["after"]["at"].as_i64(), f["after"]["saleId"].as_str().map(String::from));
+        let mut st = self.conn.prepare_cached("SELECT s.sale_id,s.folio_text,s.operator_id,s.session_id,s.created_at,s.receipt,s.receipt_mac,o.state, \
+            (SELECT p.state FROM print_job p WHERE p.company_id=s.company_id AND p.doc_id=s.sale_id ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1) \
+            FROM sale s JOIN outbox o ON o.op_id=s.op_id \
             WHERE s.company_id=?1 AND s.terminal_id=?2 AND (?3 IS NULL OR s.folio_text LIKE '%'||?3||'%') AND (?4 IS NULL OR s.sale_id=?4) AND (?5 IS NULL OR s.created_at>=?5) AND (?6 IS NULL OR s.created_at<?6) \
-            AND (?7 IS NULL OR s.operator_id=?7) AND (?8 IS NULL OR s.session_id=?8) ORDER BY s.created_at DESC, s.folio_number DESC LIMIT ?9").map_err(db_err)?;
-        let rows = st.query_map(params![who.company, who.terminal, f["folio"].as_str(), f["saleId"].as_str(), f["from"].as_i64(), f["to"].as_i64(), f["operatorId"].as_str(), f["sessionId"].as_str(), f["limit"].as_i64().unwrap_or(100).clamp(1, 500)],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, Vec<u8>>(5)?, r.get::<_, String>(6)?, r.get::<_, String>(7)?))).map_err(db_err)?;
-        let mut out = vec![];
-        for r in rows {
-            let (id, folio, op, sess, at, b, m, ob) = r.map_err(db_err)?;
-            let sync = sync_state(&ob);
-            if f["sync"].as_str().is_some_and(|w| w != sync) { continue; }
-            let rc = self.open_json(&aad("receipt", who.company, &id), &b, &m)?;
-            out.push(json!({ "saleId": id, "folio": folio, "operatorId": op, "sessionId": sess, "at": at, "total": rc["totals"]["totalAmount"], "lines": rc["lines"].as_array().map_or(0, |l| l.len()), "state": "CONFIRMED_LOCAL", "sync": sync }));
+            AND (?7 IS NULL OR s.operator_id=?7) AND (?8 IS NULL OR s.session_id=?8) AND (?9 IS NULL OR s.created_at<?9 OR (s.created_at=?9 AND s.sale_id<?10)) \
+            ORDER BY s.created_at DESC, s.sale_id DESC LIMIT ?11").map_err(db_err)?;
+        let (mut out, mut scanned, mut exhausted) = (vec![], 0usize, false);
+        while out.len() < limit && scanned < SCAN_CAP {
+            let batch = (limit - out.len()).max(50).min(SCAN_CAP - scanned);
+            let rows: Vec<(String, String, String, String, i64, Vec<u8>, String, String, Option<String>)> = st.query_map(params![who.company, who.terminal, f["folio"].as_str(), f["saleId"].as_str(), f["from"].as_i64(), f["to"].as_i64(), f["operatorId"].as_str(), f["sessionId"].as_str(), after_at, after_id, batch as i64],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+            if rows.len() < batch { exhausted = true; }
+            for (id, folio, op, sess, at, b, m, ob, print) in rows {
+                scanned += 1;
+                (after_at, after_id) = (Some(at), Some(id.clone()));
+                let sync = sync_state(&ob);
+                if f["sync"].as_str().is_some_and(|w| w != sync) { continue; }
+                let print = print.unwrap_or_else(|| "NONE".into());
+                if f["print"].as_str().is_some_and(|w| w != print) { continue; }
+                let rc = self.open_json(&aad("receipt", who.company, &id), &b, &m)?;
+                let total = rc["totals"]["totalAmount"].as_str().map(cents).transpose()?.unwrap_or(0);
+                if min.is_some_and(|x| total < x) || max.is_some_and(|x| total > x) { continue; }
+                out.push(json!({ "saleId": id, "folio": folio, "operatorId": op, "operatorName": rc["cashier"]["name"], "sessionId": sess, "at": at, "localTime": rc["localTime"], "total": rc["totals"]["totalAmount"],
+                    "lines": rc["lines"].as_array().map_or(0, |l| l.len()), "state": "CONFIRMED_LOCAL", "sync": sync, "print": print }));
+                if out.len() == limit { break; }
+            }
+            if exhausted { break; }
         }
-        Ok(json!({ "ok": true, "sales": out }))
+        let next = if exhausted && out.len() < limit { Value::Null } else { json!({ "at": after_at, "saleId": after_id }) };
+        Ok(json!({ "ok": true, "sales": out, "next": next, "scanned": scanned, "scanCapped": scanned >= SCAN_CAP && !exhausted }))
     }
 
     pub fn sale_get(&self, who: &Who, sale_id: Option<&str>, folio: Option<&str>) -> Result<Value, String> {

@@ -29,6 +29,8 @@ export const CAPABILITY_PERMISSION = Object.freeze({
   'pos.session.open': 'pos.caja.operate',
   'pos.session.close': 'pos.caja.close',
   'pos.cash.movement': 'pos.cash.manage',
+  'pos.receipt.read': 'pos.orders.read',
+  'pos.printer.manage': 'pos.settings.manage',
   'inventory.items.read': 'inventory.items.read',
   'inventory.count.create': 'inventory.items.update',
   'ledger.accounts.read': 'ledger.accounts.read',

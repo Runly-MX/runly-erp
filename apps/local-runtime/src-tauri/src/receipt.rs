@@ -77,7 +77,7 @@ pub fn wrap(v: &str, w: usize) -> Vec<String> {
     out
 }
 fn right(x: &str, w: usize) -> String { format!("{}{x}", " ".repeat(w.saturating_sub(len(x)))) }
-fn center(x: &str, w: usize) -> String { format!("{}{x}", " ".repeat(w.saturating_sub(len(x)) / 2)) }
+pub fn center(x: &str, w: usize) -> String { format!("{}{x}", " ".repeat(w.saturating_sub(len(x)) / 2)) }
 fn pair(label: &str, value: &str, w: usize) -> Vec<String> {
     let v = clean(value);
     if len(label) + 1 + len(&v) <= w { return vec![format!("{label}{}{v}", " ".repeat(w - len(label) - len(&v)))]; }

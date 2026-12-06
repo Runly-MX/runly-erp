@@ -1,7 +1,10 @@
 pub mod commands;
 pub mod identity;
+pub mod localtime;
 pub mod money;
 pub mod pos;
+pub mod pos_docs;
+pub mod print;
 pub mod receipt;
 pub mod runtime;
 pub mod store;
@@ -31,6 +34,8 @@ pub fn run() {
             commands::local_sim_create,
             commands::pos_cart,
             commands::pos_till,
+            commands::pos_doc,
+            commands::pos_print,
             commands::local_history,
             commands::local_pending,
             commands::sync_run,

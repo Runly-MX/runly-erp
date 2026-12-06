@@ -228,6 +228,71 @@ pub fn pos_till(window: WebviewWindow, rt: Rt, action: String, args: Option<Valu
     lock(&rt)?.pos_till(&action, &args.unwrap_or(Value::Null), now())
 }
 
+/// F02-D: documents, printer configuration and print queue (no printing). Closed action set, decided in Rust.
+#[tauri::command]
+pub fn pos_doc(window: WebviewWindow, rt: Rt, action: String, args: Option<Value>) -> Result<Value, String> {
+    guard(&window)?;
+    lock(&rt)?.pos_doc(&action, &args.unwrap_or(Value::Null), now())
+}
+
+/// F02-D: the actions that talk to Windows printing. The runtime lock is NEVER held while the spooler works:
+/// claim (lock) -> print (blocking thread, no lock) -> record the outcome (lock).
+#[tauri::command]
+pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: Option<Value>) -> Result<Value, String> {
+    guard(&window)?;
+    let a = args.unwrap_or(Value::Null);
+    let blocking = |f: Box<dyn FnOnce() -> Result<Value, String> + Send>| async move { tauri::async_runtime::spawn_blocking(f).await.map_err(|_| "PRINT_THREAD".to_string())? };
+    match action.as_str() {
+        "printers" => {
+            // Listing printers needs the same authorization as configuring one.
+            if let Err(d) = lock(&rt)?.pos_doc("printer", &Value::Null, now()).and_then(|v| if v["ok"] == json!(false) { Err(v.to_string()) } else { Ok(v) }) { return Ok(serde_json::from_str(&d).unwrap_or(json!({ "ok": false, "reason": d }))); }
+            blocking(Box::new(crate::print::printers)).await
+        }
+        "print" => {
+            let job = a["jobId"].as_str().filter(|j| crate::runtime::is_uuid(j)).ok_or("INVALID_ARG:jobId")?.to_string();
+            let task = match lock(&rt)?.doc_claim(&job, now())? { Ok(t) => t, Err(denied) => return Ok(denied) };
+            let output = crate::print::lab_output_dir().map(|d| d.join(format!("{job}.pdf")));
+            let t2 = task.clone();
+            let outcome = tauri::async_runtime::spawn_blocking(move || crate::print::print(&t2, output.as_deref())).await.map_err(|_| "PRINT_THREAD".to_string())?;
+            let spooler = match &outcome { Ok(id) => { let (p, id) = (task.printer.clone(), *id); blocking(Box::new(move || Ok(crate::print::job_status(&p, id)))).await.unwrap_or(Value::Null) } Err(_) => Value::Null };
+            let rec = lock(&rt)?.doc_finish(&job, &outcome, now())?;
+            Ok(json!({ "ok": outcome.is_ok(), "job": rec, "error": outcome.err(), "spooler": spooler }))
+        }
+        "export" => {
+            let kind = a["kind"].as_str().filter(|k| ["SALE", "CASH_CLOSE"].contains(k)).ok_or("INVALID_ARG:kind")?.to_string();
+            let id = a["id"].as_str().filter(|j| crate::runtime::is_uuid(j)).ok_or("INVALID_ARG:id")?.to_string();
+            let (title, html, mut task) = match lock(&rt)?.doc_export(&kind, Some(&id), now())? { Ok(v) => v, Err(denied) => return Ok(denied) };
+            let dir = export_dir(&window)?;
+            std::fs::create_dir_all(&dir).map_err(|_| "EXPORT_DIR")?;
+            let safe: String = title.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).take(60).collect();
+            let base = dir.join(format!("{safe}-{}", now()));
+            if a["format"] == "PDF" {
+                // Silent PDF through the Windows virtual printer, to a path chosen here (never a dialog).
+                let pdf = blocking(Box::new(crate::print::printers)).await?["printers"].as_array().and_then(|l| l.iter().find(|p| p["virtualPdf"] == json!(true)).and_then(|p| p["name"].as_str().map(String::from)));
+                if let Some(printer) = pdf {
+                    task.printer = printer;
+                    let path = base.with_extension("pdf");
+                    let p2 = path.clone();
+                    let r = tauri::async_runtime::spawn_blocking(move || crate::print::print(&task, Some(&p2))).await.map_err(|_| "PRINT_THREAD".to_string())?;
+                    // The spooler writes the file asynchronously; report the path and whether it already exists.
+                    return Ok(json!({ "ok": r.is_ok(), "format": "PDF", "path": path.to_string_lossy(), "error": r.err(), "written": path.exists() }));
+                }
+            }
+            let path = base.with_extension("html");
+            std::fs::write(&path, html).map_err(|_| "EXPORT_WRITE")?;
+            Ok(json!({ "ok": true, "format": "HTML", "path": path.to_string_lossy(), "pdfUnavailable": a["format"] == "PDF" }))
+        }
+        _ => Err("UNKNOWN_ACTION".into()),
+    }
+}
+
+/// Exports go to Documents\Runly POS\Comprobantes (debug builds: RUNLY_LR_EXPORT_DIR for the lab). Never a path from the UI.
+fn export_dir(window: &WebviewWindow) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    if cfg!(debug_assertions) { if let Ok(d) = std::env::var("RUNLY_LR_EXPORT_DIR") { if !d.is_empty() { return Ok(d.into()); } } }
+    Ok(window.app_handle().path().document_dir().map_err(|_| "EXPORT_DIR")?.join("Runly POS").join("Comprobantes"))
+}
+
 #[tauri::command]
 pub fn local_history(window: WebviewWindow, rt: Rt, limit: Option<i64>) -> Result<Value, String> {
     guard(&window)?;
@@ -352,6 +417,19 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
             }
             Ok(r) => out["quotas"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
             Err(_) => out["quotas"] = json!({ "error": "UNREACHABLE" }),
+        }
+    }
+    // 1b. F02-D receipt profile (header, messages, validated logo) kept for offline documents
+    let path = "/offline-devices/sync/receipt-profile";
+    let ts = now();
+    if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
+        match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+            Ok(r) if r.status().is_success() => {
+                let body: Value = r.json().await.unwrap_or(Value::Null);
+                out["receiptProfile"] = lock(rt).and_then(|mut r| r.store_mut()?.profile_install(company_id, &body["profile"], now())).unwrap_or_else(|e| json!({ "error": e }));
+            }
+            Ok(r) => out["receiptProfile"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
+            Err(_) => out["receiptProfile"] = json!({ "error": "UNREACHABLE" }),
         }
     }
     // 2. folio lease when the device has little or nothing left (or never had one)

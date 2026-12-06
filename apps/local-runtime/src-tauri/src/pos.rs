@@ -118,6 +118,8 @@ impl Runtime {
             "close" => match self.approver(&claims, &user, a, &capability, "cash-close-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
             _ => None,
         };
+        // F02-D: names the cut document may print (only users of this grant; others print shortened ids).
+        let names: serde_json::Map<String, Value> = claims["users"].as_array().into_iter().flatten().filter_map(|u| Some((u["userId"].as_str()?.to_string(), u["name"].clone()))).collect();
         let cashier = claims["users"].as_array().and_then(|u| u.iter().find(|x| x["userId"].as_str() == Some(user.as_str()))).map(|x| x["name"].clone()).unwrap_or(Value::Null);
         let actor = self.actor(&id, &user)?;
         let policy_version = claims["policyVersion"].as_i64().unwrap_or(1);
@@ -137,7 +139,7 @@ impl Runtime {
             "movement" => st.till_movement(&who, &actor, op(a)?, s(a, "kind")?, s(a, "amount")?, a, approver.as_deref(), now),
             "count" => st.till_count(&who, s(a, "counted")?, &a["denominations"], now),
             "resume" => st.till_resume(&who),
-            "close" => st.till_close(&who, &actor, op(a)?, a["reason"].as_str(), approver.as_deref(), now),
+            "close" => st.till_close_labeled(&who, &actor, op(a)?, a["reason"].as_str(), approver.as_deref(), &json!({ "names": names }), now),
             "chargeBegin" => st.charge_begin(&who, &uuid("attemptId")?, s(a, "cartId")?, s(a, "hash")?, now),
             "charge" => st.charge_confirm(&who, &actor, &uuid("attemptId")?, &a["payments"], &json!({ "cashierName": cashier }), policy_version, now),
             "chargeAbandon" => st.charge_abandon(&who, &uuid("attemptId")?, a["reason"].as_str(), now),

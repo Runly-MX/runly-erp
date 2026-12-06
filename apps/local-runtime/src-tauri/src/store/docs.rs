@@ -1,0 +1,306 @@
+//! F02-D: local documents. Receipt profile and brand assets (downloaded, validated), this terminal's printer, the
+//! persistent print queue, reprints and the cash-close document. Printing is an effect AFTER the commercial commit:
+//! nothing here changes a sale, a folio, a payment, stock or cash. The Windows printing itself (crate::print) runs
+//! outside the runtime lock; this module only moves a job QUEUED/FAILED -> SENDING -> SUBMITTED/FAILED.
+use super::cart::Who;
+use super::{db_err, Store};
+use crate::receipt::{center, layout_close, layout_sale, wrap, DocOpts, Line, COLUMNS_58, COLUMNS_80, MAX_COLUMNS, MIN_COLUMNS};
+use ring::digest;
+use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::{json, Value};
+
+pub const LOGO_MAX_BYTES: usize = 64 * 1024;
+pub const LOGO_MAX_PX: u32 = 576;
+const CHUNKS: [&[u8; 4]; 11] = [b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"pHYs", b"sBIT", b"bKGD"];
+
+/// What the printer thread needs; built under the lock, used without it.
+#[derive(Debug, Clone)]
+pub struct PrintTask {
+    pub job_id: String,
+    pub printer: String,
+    pub title: String,
+    pub lines: Vec<Line>,
+    pub logo_png: Option<Vec<u8>>,
+    pub columns: usize,
+    pub paper_mm: i64,
+    pub margin_mm: i64,
+}
+
+fn aad(kind: &str, company: &str, id: &str) -> String { format!("{kind}|{company}|{id}") }
+fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
+
+/// Same rules as the instance (pos-receipt-profile-service.js validateLogoPng), re-checked on the device, plus a full
+/// decode: signature, IHDR first, pixel/colour chunks only, IEND last with nothing after, <= 64 KiB, <= 576 px.
+pub fn validate_png(png: &[u8]) -> Result<(u32, u32, String), String> {
+    if png.len() < 45 || png.len() > LOGO_MAX_BYTES { return Err("LOGO_SIZE".into()); }
+    if png[..8] != [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] { return Err("LOGO_NOT_PNG".into()); }
+    let (mut at, mut first, mut end) = (8usize, true, false);
+    while at + 12 <= png.len() {
+        let size = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
+        let ty: &[u8; 4] = png[at + 4..at + 8].try_into().unwrap();
+        if at + 12 + size > png.len() || !CHUNKS.contains(&ty) || (first && ty != b"IHDR") { return Err("LOGO_CHUNKS".into()); }
+        first = false;
+        at += 12 + size;
+        if ty == b"IEND" { end = true; break; }
+    }
+    if !end || at != png.len() { return Err("LOGO_TRAILING".into()); }
+    let mono = mono_logo(png)?;
+    if mono.0 == 0 || mono.1 == 0 || mono.0 > LOGO_MAX_PX || mono.1 > LOGO_MAX_PX { return Err("LOGO_DIMENSIONS".into()); }
+    Ok((mono.0, mono.1, hex(digest::digest(&digest::SHA256, png).as_ref())))
+}
+
+/// Decodes the PNG and thresholds it to 1 bit (true = black). Returns (width, height, row-major pixels).
+pub fn mono_logo(png: &[u8]) -> Result<(u32, u32, Vec<bool>), String> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(png));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = dec.read_info().map_err(|_| "LOGO_DECODE")?;
+    let (w, h) = (reader.info().width, reader.info().height);
+    if w == 0 || h == 0 || w > LOGO_MAX_PX || h > LOGO_MAX_PX { return Err("LOGO_DIMENSIONS".into()); }
+    let mut buf = vec![0u8; reader.output_buffer_size().ok_or("LOGO_DECODE")?];
+    let info = reader.next_frame(&mut buf).map_err(|_| "LOGO_DECODE")?;
+    let ch = match info.color_type { png::ColorType::Grayscale => 1, png::ColorType::GrayscaleAlpha => 2, png::ColorType::Rgb => 3, png::ColorType::Rgba => 4, png::ColorType::Indexed => return Err("LOGO_DECODE".into()) };
+    let mut px = Vec::with_capacity((w * h) as usize);
+    for y in 0..h as usize {
+        let row = &buf[y * info.line_size..y * info.line_size + w as usize * ch];
+        for x in 0..w as usize {
+            let p = &row[x * ch..x * ch + ch];
+            let (luma, alpha) = match ch { 1 => (p[0] as u32, 255), 2 => (p[0] as u32, p[1] as u32), 3 => ((p[0] as u32 * 299 + p[1] as u32 * 587 + p[2] as u32 * 114) / 1000, 255), _ => ((p[0] as u32 * 299 + p[1] as u32 * 587 + p[2] as u32 * 114) / 1000, p[3] as u32) };
+            px.push(alpha >= 128 && luma < 128);
+        }
+    }
+    Ok((w, h, px))
+}
+
+pub fn columns_for(paper: i64) -> usize { if paper == 58 { COLUMNS_58 } else { COLUMNS_80 } }
+
+impl Store {
+    // ---- receipt profile ---------------------------------------------------------------------------------------
+    /// Installs the profile downloaded from the instance. An older version never replaces a newer one; an invalid
+    /// logo is dropped (text fallback) and reported, never stored.
+    pub fn profile_install(&mut self, company: &str, p: &Value, now: i64) -> Result<Value, String> {
+        let version = p["version"].as_i64().ok_or("BAD_PROFILE")?;
+        let current: Option<i64> = self.conn.query_row("SELECT version FROM receipt_profile WHERE company_id=?1", [company], |r| r.get(0)).optional().map_err(db_err)?;
+        if current.is_some_and(|c| c > version) { return Ok(json!({ "installed": false, "reason": "OLDER_VERSION", "version": current })); }
+        let tx = self.begin()?;
+        let (mut logo, mut rejected) = (None::<String>, Value::Null);
+        if let Some(b64) = p["logoPngBase64"].as_str() {
+            use base64::Engine;
+            match base64::engine::general_purpose::STANDARD.decode(b64).map_err(|_| "LOGO_BASE64".to_string()).and_then(|png| validate_png(&png).map(|v| (png, v))) {
+                Ok((png, (w, h, sha))) => {
+                    tx.execute("INSERT OR IGNORE INTO brand_asset(sha256,png,width,height,created_at) VALUES(?1,?2,?3,?4,?5)", params![sha, png, w, h, now]).map_err(db_err)?;
+                    logo = Some(sha);
+                }
+                Err(e) => rejected = json!(e),
+            }
+        }
+        let mut body = p.clone();
+        if let Some(o) = body.as_object_mut() { for k in ["logoPngBase64", "hasLogo", "updatedAt"] { o.remove(k); } }
+        body["logoSha256"] = json!(logo);
+        tx.execute("INSERT INTO receipt_profile(company_id,version,body,logo_sha256,fetched_at) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(company_id) DO UPDATE SET version=excluded.version,body=excluded.body,logo_sha256=excluded.logo_sha256,fetched_at=excluded.fetched_at",
+            params![company, version, body.to_string(), logo, now]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        Ok(json!({ "installed": true, "version": version, "logo": logo.is_some(), "logoRejected": rejected }))
+    }
+
+    pub fn profile_get(&self, conn: &Connection, company: &str) -> Result<Option<Value>, String> {
+        let row: Option<(String, i64)> = conn.query_row("SELECT body,fetched_at FROM receipt_profile WHERE company_id=?1", [company], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)?;
+        Ok(row.and_then(|(b, at)| serde_json::from_str::<Value>(&b).ok().map(|mut v| { v["fetchedAt"] = json!(at); v })))
+    }
+
+    /// Header and presentation a NEW sale copies into its immutable snapshot (v2). Without a downloaded profile the
+    /// fields stay empty: nothing is invented.
+    pub fn doc_header(&self, conn: &Connection, company: &str) -> Result<(Value, Value, i64), String> {
+        let p = self.profile_get(conn, company)?.unwrap_or(Value::Null);
+        let f = |k: &str| p[k].as_str().filter(|s| !s.is_empty()).map(String::from);
+        let header = json!({ "businessName": f("businessName"), "address": f("address"), "phone": f("phone"), "taxId": f("taxId"), "outletName": f("outletName"), "terminalName": f("terminalName"), "logoSha256": f("logoSha256") });
+        let presentation = json!({ "showLogo": p["showLogo"] != json!(false), "showSku": p["showSku"] == json!(true), "showTaxBreakdown": p["showTaxBreakdown"] == json!(true), "showCashier": p["showCashier"] != json!(false),
+            "thanks": f("thanks"), "promo": f("promo"), "returnPolicy": f("returnPolicy") });
+        Ok((header, presentation, p["version"].as_i64().unwrap_or(0)))
+    }
+
+    // ---- printer of this terminal -------------------------------------------------------------------------------
+    pub fn printer_get(&self, conn: &Connection, who: &Who) -> Result<Value, String> {
+        let row = conn.query_row("SELECT printer,paper,columns,margin_mm,mode,version,updated_at,updated_by FROM printer_config WHERE company_id=?1 AND terminal_id=?2", [who.company, who.terminal],
+            |r| Ok(json!({ "printer": r.get::<_, Option<String>>(0)?, "paper": r.get::<_, i64>(1)?, "columns": r.get::<_, i64>(2)?, "marginMm": r.get::<_, i64>(3)?, "mode": r.get::<_, String>(4)?, "version": r.get::<_, i64>(5)?, "updatedAt": r.get::<_, i64>(6)?, "updatedBy": r.get::<_, String>(7)? }))).optional().map_err(db_err)?;
+        Ok(row.unwrap_or_else(|| json!({ "printer": null, "paper": 80, "columns": COLUMNS_80, "marginMm": 0, "mode": "MANUAL", "version": 0 })))
+    }
+
+    /// Optimistic update (`version` = the one the screen loaded). The printer name is whatever Windows enumerated.
+    pub fn printer_set(&mut self, who: &Who, c: &Value, now: i64) -> Result<Value, String> {
+        let paper = c["paper"].as_i64().filter(|p| [58, 80].contains(p)).ok_or("INVALID_ARG:paper")?;
+        let columns = c["columns"].as_i64().unwrap_or(columns_for(paper) as i64);
+        if !(MIN_COLUMNS as i64..=MAX_COLUMNS as i64).contains(&columns) { return Err("INVALID_ARG:columns".into()); }
+        let margin = c["marginMm"].as_i64().unwrap_or(0);
+        if !(0..=10).contains(&margin) { return Err("INVALID_ARG:marginMm".into()); }
+        let mode = c["mode"].as_str().filter(|m| ["AUTO", "ASK", "MANUAL", "OFF"].contains(m)).ok_or("INVALID_ARG:mode")?;
+        let printer = c["printer"].as_str().map(str::trim).filter(|p| !p.is_empty() && p.len() <= 256 && !p.chars().any(char::is_control));
+        if mode == "AUTO" && printer.is_none() { return Err("PRINTER_REQUIRED".into()); }
+        let tx = self.begin()?;
+        let current = self.printer_get(&tx, who)?["version"].as_i64().unwrap_or(0);
+        if c["version"].as_i64() != Some(current) { return Err("VERSION_CONFLICT".into()); }
+        tx.execute("INSERT INTO printer_config(company_id,terminal_id,printer,paper,columns,margin_mm,mode,version,updated_at,updated_by) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) \
+            ON CONFLICT(company_id,terminal_id) DO UPDATE SET printer=excluded.printer,paper=excluded.paper,columns=excluded.columns,margin_mm=excluded.margin_mm,mode=excluded.mode,version=excluded.version,updated_at=excluded.updated_at,updated_by=excluded.updated_by",
+            params![who.company, who.terminal, printer, paper, columns, margin, mode, current + 1, now, who.user]).map_err(db_err)?;
+        let out = self.printer_get(&tx, who)?;
+        tx.commit().map_err(db_err)?;
+        Ok(out)
+    }
+
+    /// The printer an AUTO job goes to, if this terminal prints automatically.
+    pub fn auto_printer(&self, conn: &Connection, who: &Who) -> Result<Option<String>, String> {
+        let c = self.printer_get(conn, who)?;
+        Ok(if c["mode"] == "AUTO" { c["printer"].as_str().map(String::from) } else { None })
+    }
+
+    // ---- print queue --------------------------------------------------------------------------------------------
+    /// A new job. It is a copy when it is a reprint, or when any earlier job of the same document may already have
+    /// produced paper (SENDING/SUBMITTED/UNKNOWN/PRINTED_CONFIRMED): two "originals" are never printed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn job_insert(&self, conn: &Connection, who: &Who, kind: &str, doc: Option<&str>, origin: &str, printer: Option<&str>, note: Option<&str>, now: i64) -> Result<String, String> {
+        let prior: i64 = match doc {
+            Some(d) => conn.query_row("SELECT COUNT(*) FROM print_job WHERE company_id=?1 AND doc_id=?2 AND state IN ('SENDING','SUBMITTED','UNKNOWN','PRINTED_CONFIRMED')", [who.company, d], |r| r.get(0)).map_err(db_err)?,
+            None => 0,
+        };
+        let copy = origin == "REPRINT" || prior > 0;
+        let id = crate::runtime::uuid_v4()?;
+        conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,printer,note,created_by,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,'QUEUED',?8,?9,?10,?11,?11)",
+            params![id, who.company, who.terminal, kind, doc, origin, copy as i64, printer, note, who.user, now]).map_err(db_err)?;
+        Ok(id)
+    }
+
+    pub fn job_enqueue(&mut self, who: &Who, kind: &str, doc: Option<&str>, origin: &str, note: Option<&str>, now: i64) -> Result<String, String> {
+        let tx = self.begin()?;
+        match kind {
+            "SALE" => { self.sale_row(&tx, who, doc.ok_or("INVALID_ARG:saleId")?)?; }
+            "CASH_CLOSE" => { self.close_body(&tx, who, doc.ok_or("INVALID_ARG:sessionId")?)?; }
+            _ => {}
+        }
+        let printer = self.printer_get(&tx, who)?["printer"].as_str().map(String::from);
+        let id = self.job_insert(&tx, who, kind, doc, origin, printer.as_deref(), note, now)?;
+        tx.commit().map_err(db_err)?;
+        Ok(id)
+    }
+
+    fn job_row(conn: &Connection, who: &Who, job: &str) -> Result<Value, String> {
+        conn.query_row("SELECT job_id,doc_kind,doc_id,origin,copy,state,printer,attempts,spool_job,error,note,created_by,created_at,updated_at,resolved_by FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", [job, who.company, who.terminal],
+            |r| Ok(json!({ "jobId": r.get::<_, String>(0)?, "docKind": r.get::<_, String>(1)?, "docId": r.get::<_, Option<String>>(2)?, "origin": r.get::<_, String>(3)?, "copy": r.get::<_, i64>(4)? == 1,
+                "state": r.get::<_, String>(5)?, "printer": r.get::<_, Option<String>>(6)?, "attempts": r.get::<_, i64>(7)?, "spoolJob": r.get::<_, Option<i64>>(8)?, "error": r.get::<_, Option<String>>(9)?,
+                "note": r.get::<_, Option<String>>(10)?, "createdBy": r.get::<_, String>(11)?, "createdAt": r.get::<_, i64>(12)?, "updatedAt": r.get::<_, i64>(13)?, "resolvedBy": r.get::<_, Option<String>>(14)? })))
+            .optional().map_err(db_err)?.ok_or_else(|| "JOB_NOT_FOUND".into())
+    }
+    pub fn job_get(&self, who: &Who, job: &str) -> Result<Value, String> { Self::job_row(&self.conn, who, job) }
+
+    /// QUEUED/FAILED -> SENDING, committed BEFORE anything reaches Windows: a crash while sending leaves SENDING,
+    /// which the next start turns into UNKNOWN (never retried automatically). UNKNOWN must be resolved by a person.
+    pub fn print_claim(&mut self, who: &Who, job: &str, now: i64) -> Result<PrintTask, String> {
+        let tx = self.begin()?;
+        let j = Self::job_row(&tx, who, job)?;
+        let state = j["state"].as_str().unwrap_or("");
+        if !["QUEUED", "FAILED"].contains(&state) { return Err(format!("JOB_NOT_DISPATCHABLE:{state}")); }
+        let cfg = self.printer_get(&tx, who)?;
+        let printer = cfg["printer"].as_str().or(j["printer"].as_str()).ok_or("NO_PRINTER")?.to_string();
+        let columns = cfg["columns"].as_i64().unwrap_or(COLUMNS_80 as i64) as usize;
+        let (lines, title) = self.doc_lines(&tx, who, j["docKind"].as_str().unwrap_or(""), j["docId"].as_str(), j["copy"] == json!(true), j["note"].as_str(), columns, &printer)?;
+        let logo_png = match lines.first() {
+            Some(Line::Logo { logo }) => tx.query_row("SELECT png FROM brand_asset WHERE sha256=?1", [logo], |r| r.get::<_, Vec<u8>>(0)).optional().map_err(db_err)?,
+            _ => None,
+        };
+        tx.execute("UPDATE print_job SET state='SENDING', printer=?2, attempts=attempts+1, error=NULL, updated_at=?3 WHERE job_id=?1", params![job, printer, now]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        Ok(PrintTask { job_id: job.into(), printer, title, lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: cfg["marginMm"].as_i64().unwrap_or(0) })
+    }
+
+    /// SENDING -> SUBMITTED (the spooler accepted it; NOT paper confirmed) or FAILED with a stable code.
+    pub fn print_finish(&mut self, who: &Who, job: &str, outcome: &Result<i64, String>, now: i64) -> Result<Value, String> {
+        let n = match outcome {
+            Ok(spool) => self.conn.execute("UPDATE print_job SET state='SUBMITTED', spool_job=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, spool, now]),
+            Err(code) => self.conn.execute("UPDATE print_job SET state='FAILED', error=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, code.chars().take(120).collect::<String>(), now]),
+        }.map_err(db_err)?;
+        if n != 1 { return Err("JOB_STATE_CHANGED".into()); }
+        self.job_get(who, job)
+    }
+
+    /// Startup: a job left SENDING may or may not have reached the printer. It becomes UNKNOWN until a person decides.
+    pub fn print_recover(&self) -> Result<i64, String> {
+        Ok(self.conn.execute("UPDATE print_job SET state='UNKNOWN', error='INTERRUPTED_WHILE_SENDING' WHERE state='SENDING'", []).map_err(db_err)? as i64)
+    }
+
+    /// A person's decision. PRINTED: they saw the paper. NOT_PRINTED: it can be retried (as original only if nothing
+    /// else for this document may have printed). CANCEL: the job is abandoned for good.
+    pub fn print_resolve(&mut self, who: &Who, job: &str, outcome: &str, now: i64) -> Result<Value, String> {
+        let j = self.job_get(who, job)?;
+        let state = j["state"].as_str().unwrap_or("").to_string();
+        let (to, allowed): (&str, &[&str]) = match outcome {
+            "PRINTED" => ("PRINTED_CONFIRMED", &["SUBMITTED", "UNKNOWN"]),
+            "NOT_PRINTED" => ("FAILED", &["SUBMITTED", "UNKNOWN"]),
+            "CANCEL" => ("CANCELLED", &["QUEUED", "FAILED", "UNKNOWN"]),
+            _ => return Err("INVALID_ARG:outcome".into()),
+        };
+        if !allowed.contains(&state.as_str()) { return Err(format!("INVALID_TRANSITION:{state}")); }
+        let err = if outcome == "NOT_PRINTED" { Some("OPERATOR_NOT_PRINTED") } else { None };
+        self.conn.execute("UPDATE print_job SET state=?2, resolved_by=?3, error=COALESCE(?4,error), updated_at=?5 WHERE job_id=?1 AND state=?6", params![job, to, who.user, err, now, state]).map_err(db_err)?;
+        self.job_get(who, job)
+    }
+
+    pub fn print_jobs(&self, who: &Who, f: &Value) -> Result<Value, String> {
+        let mut st = self.conn.prepare("SELECT job_id FROM print_job WHERE company_id=?1 AND terminal_id=?2 AND (?3 IS NULL OR state=?3) AND (?4 IS NULL OR doc_id=?4) \
+            AND (?5 = 0 OR state IN ('QUEUED','SENDING','FAILED','UNKNOWN','SUBMITTED')) ORDER BY created_at DESC, job_id DESC LIMIT ?6").map_err(db_err)?;
+        let ids: Vec<String> = st.query_map(params![who.company, who.terminal, f["state"].as_str(), f["docId"].as_str(), f["open"].as_bool().unwrap_or(false) as i64, f["limit"].as_i64().unwrap_or(50).clamp(1, 200)], |r| r.get(0))
+            .map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+        let jobs = ids.iter().map(|id| self.job_get(who, id)).collect::<Result<Vec<_>, _>>()?;
+        Ok(json!({ "ok": true, "jobs": jobs }))
+    }
+
+    // ---- documents ----------------------------------------------------------------------------------------------
+    fn sale_row(&self, conn: &Connection, who: &Who, sale: &str) -> Result<(String, Value), String> {
+        let (folio, b, m): (String, Vec<u8>, String) = conn.query_row("SELECT folio_text,receipt,receipt_mac FROM sale WHERE sale_id=?1 AND company_id=?2 AND terminal_id=?3", [sale, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .optional().map_err(db_err)?.ok_or("SALE_NOT_FOUND")?;
+        Ok((folio, self.open_json(&aad("receipt", who.company, sale), &b, &m)?))
+    }
+
+    /// The immutable close snapshot of a CLOSED session of this terminal, and its sync label.
+    pub fn close_body(&self, conn: &Connection, who: &Who, session: &str) -> Result<(Value, String), String> {
+        let (state, b, m, ob): (String, Vec<u8>, String, Option<String>) = conn.query_row(
+            "SELECT t.state,t.body,t.body_mac,o.state FROM till_session t LEFT JOIN outbox o ON o.op_id=t.close_op_id WHERE t.session_id=?1 AND t.company_id=?2 AND t.terminal_id=?3", [session, who.company, who.terminal],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().map_err(db_err)?.ok_or("SESSION_NOT_FOUND")?;
+        if state != "CLOSED" { return Err("SESSION_NOT_CLOSED".into()); }
+        let body = self.open_json(&aad("till", who.company, session), &b, &m)?;
+        let label = match ob.as_deref() { Some("ACKNOWLEDGED") => "Sincronizado", Some("CONFLICT") => "Requiere atencion", Some("RECONCILIATION_REQUIRED") => "En conciliacion", _ => "Pendiente de sincronizar" };
+        Ok((body["close"].clone(), label.into()))
+    }
+
+    /// Lines of a document at `columns`. Sales and closes come from their immutable snapshots; a copy is marked.
+    #[allow(clippy::too_many_arguments)]
+    pub fn doc_lines(&self, conn: &Connection, who: &Who, kind: &str, doc: Option<&str>, copy: bool, note: Option<&str>, columns: usize, printer: &str) -> Result<(Vec<Line>, String), String> {
+        let opts = |local: Option<String>, sync: Option<String>| DocOpts { copy, copy_note: note.map(String::from), local_time: local, sync_label: sync };
+        match kind {
+            "SALE" => {
+                let (folio, r) = self.sale_row(conn, who, doc.ok_or("INVALID_ARG:saleId")?)?;
+                // v1 snapshots have no local time: the stored instant is converted when printing (not invented).
+                let local = r["issuedAt"].as_i64().map(crate::localtime::local_text);
+                Ok((layout_sale(&r, &opts(local, None), columns), folio))
+            }
+            "CASH_CLOSE" => {
+                let sid = doc.ok_or("INVALID_ARG:sessionId")?;
+                let (c, label) = self.close_body(conn, who, sid)?;
+                let mut c = c;
+                if c["closedLocal"].is_null() { if let Some(at) = c["closedAt"].as_i64() { c["closedLocal"] = json!(crate::localtime::local_text(at)); } }
+                Ok((layout_close(&c, &opts(None, Some(label)), columns), format!("Corte {}", &sid[..8.min(sid.len())])))
+            }
+            "TEST" => Ok((test_page(columns, printer), "Prueba de impresion".into())),
+            _ => Err("INVALID_ARG:kind".into()),
+        }
+    }
+}
+
+/// Test page: a ruler of exactly `columns` characters shows whether the configured width fits the paper.
+pub fn test_page(columns: usize, printer: &str) -> Vec<Line> {
+    let w = columns.clamp(MIN_COLUMNS, MAX_COLUMNS);
+    let ruler: String = (1..=w).map(|i| char::from(b'0' + (i % 10) as u8)).collect();
+    let mut out = vec![Line::Text { t: center("PRUEBA DE IMPRESION", w), b: 1 }, Line::Text { t: "-".repeat(w), b: 0 }];
+    out.extend(wrap(&format!("Impresora: {printer}"), w).into_iter().map(|t| Line::Text { t, b: 0 }));
+    out.push(Line::Text { t: format!("Columnas: {w}"), b: 0 });
+    out.push(Line::Text { t: ruler, b: 0 });
+    out.extend(wrap("Si la regla cabe en una sola linea, el ancho es correcto. Este papel no es un comprobante.", w).into_iter().map(|t| Line::Text { t, b: 0 }));
+    out
+}

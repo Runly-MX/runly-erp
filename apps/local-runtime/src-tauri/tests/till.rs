@@ -386,7 +386,7 @@ fn a_v4_database_with_carts_upgrades_in_place() {
         s.conn.execute("INSERT INTO cart_reserve(cart_id,item_id,qty) VALUES(?1,'A',2)", [id(2)]).unwrap();
     }
     let s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 5);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().version);
     assert_eq!(s.conn.query_row("SELECT qty FROM cart_reserve WHERE cart_id=?1", [id(2)], |r| r.get::<_, i64>(0)).unwrap(), 2, "reservations kept their cart");
     assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
 }

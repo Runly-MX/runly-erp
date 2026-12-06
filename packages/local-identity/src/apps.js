@@ -30,7 +30,9 @@ export const RUNLY_APPS = Object.freeze({
   pos: defineRunlyApp({
     appId: 'runly.pos', runtimeVersion: 1, schemaVersion: 1, runtimes: ['tauri-windows', 'tauri-android'],
     capabilities: { 'pos.catalog.read': MODES.OFFLINE_AUTHORIZED, 'pos.sale.create': MODES.OFFLINE_AUTHORIZED, 'pos.discount.apply': MODES.OFFLINE_AUTHORIZED,
-      'pos.session.open': MODES.OFFLINE_AUTHORIZED, 'pos.session.close': MODES.OFFLINE_AUTHORIZED, 'pos.cash.movement': MODES.OFFLINE_AUTHORIZED, 'device.recover': MODES.OFFLINE_AUTHORIZED },
+      'pos.session.open': MODES.OFFLINE_AUTHORIZED, 'pos.session.close': MODES.OFFLINE_AUTHORIZED, 'pos.cash.movement': MODES.OFFLINE_AUTHORIZED,
+      // F02-D: read/print/reprint/export local documents; configure this terminal's printer.
+      'pos.receipt.read': MODES.OFFLINE_AUTHORIZED, 'pos.printer.manage': MODES.OFFLINE_AUTHORIZED, 'device.recover': MODES.OFFLINE_AUTHORIZED },
   }),
   inventory: defineRunlyApp({
     appId: 'runly.inventory', runtimeVersion: 1, schemaVersion: 1, runtimes: ['tauri-android', 'tauri-windows'],

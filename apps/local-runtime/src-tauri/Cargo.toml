@@ -19,7 +19,8 @@ serde_json = "1"
 ring = "0.17"
 base64 = "0.22"
 rusqlite = { version = "0.32", features = ["bundled"] }
+png = "0.18"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps", "Win32_System_Time"] }

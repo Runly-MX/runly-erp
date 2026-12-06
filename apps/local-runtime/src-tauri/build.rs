@@ -12,6 +12,8 @@ fn main() {
         "local_history",
         "pos_cart",
         "pos_till",
+        "pos_doc",
+        "pos_print",
         "local_pending",
         "sync_run",
         "sync_status",

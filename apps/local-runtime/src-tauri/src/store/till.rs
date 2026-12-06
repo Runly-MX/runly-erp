@@ -211,6 +211,13 @@ impl Store {
 
     /// Final close: immutable snapshot, incident for any surplus/shortage, journal row. Same op id = same close.
     pub fn till_close(&mut self, who: &Who, actor: &Actor, op_id: &str, reason: Option<&str>, approver: Option<&str>, now: i64) -> Result<Value, String> {
+        self.till_close_labeled(who, actor, op_id, reason, approver, &Value::Null, now)
+    }
+
+    /// F02-D: close snapshot v2 adds the receipt header, local wall-clock times and the operator names known to the
+    /// grant (`labels.names`: userId -> name). Ids without a name print shortened, never invented.
+    #[allow(clippy::too_many_arguments)]
+    pub fn till_close_labeled(&mut self, who: &Who, actor: &Actor, op_id: &str, reason: Option<&str>, approver: Option<&str>, labels: &Value, now: i64) -> Result<Value, String> {
         let tx = self.begin()?;
         if let Some((id, b, m)) = tx.query_row("SELECT session_id,body,body_mac FROM till_session WHERE close_op_id=?1", [op_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, String>(2)?))).optional().map_err(db_err)? {
             let body = self.open_json(&aad("till", who.company, &id), &b, &m)?;
@@ -226,9 +233,17 @@ impl Store {
         let reason = reason.map(str::trim).filter(|r| !r.is_empty() && r.len() <= 200);
         if diff != 0 && reason.is_none() { return Err("REASON_REQUIRED".into()); }
         if diff.abs() > crate::money::cents(CLOSE_DIFF_LIMIT)? && approver.is_none() { return Err("SUPERVISOR_REQUIRED".into()); }
-        let mut close = json!({ "contract": "runly.cash-close/v1", "sessionId": sid, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "currency": body["currency"],
+        let (header, _, profile_version) = self.doc_header(&tx, who.company)?;
+        let opened_by: Option<String> = tx.query_row("SELECT opened_by FROM till_session WHERE session_id=?1", [&sid], |r| r.get(0)).optional().map_err(db_err)?;
+        let mut names = serde_json::Map::new();
+        for id in [opened_by.as_deref(), body["count"]["countedBy"].as_str(), Some(who.user), approver].into_iter().flatten() {
+            if let Some(n) = labels["names"][id].as_str().filter(|n| !n.is_empty()) { names.insert(id.to_string(), json!(n)); }
+        }
+        let mut close = json!({ "contract": "runly.cash-close/v2", "sessionId": sid, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "currency": body["currency"],
             "summary": s.json(), "counted": fmt_minor(counted), "difference": fmt_minor(diff), "denominations": body["count"]["denominations"], "countedBy": body["count"]["countedBy"],
-            "closedBy": who.user, "approvedBy": approver, "reason": reason, "openedAt": body["openedAt"], "closedAt": now });
+            "closedBy": who.user, "approvedBy": approver, "reason": reason, "openedAt": body["openedAt"], "closedAt": now,
+            "openedBy": opened_by, "openedLocal": body["openedAt"].as_i64().map(crate::localtime::local_text), "closedLocal": crate::localtime::local_text(now),
+            "names": names, "header": header, "profileVersion": profile_version });
         close["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": sha_hex(&close) });
         body["close"] = close.clone();
         let (b, m) = self.seal_json(&aad("till", who.company, &sid), &body)?;
