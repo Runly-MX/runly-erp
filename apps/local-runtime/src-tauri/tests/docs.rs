@@ -212,3 +212,25 @@ fn history_pages_by_keyset_without_gaps_or_duplicates_and_filters_amounts_and_pr
     assert_eq!(failed["sales"].as_array().unwrap().len(), 1);
     assert_eq!(failed["sales"][0]["saleId"], json!(first));
 }
+
+#[test]
+fn another_company_or_terminal_sees_no_document_job_or_sale() {
+    let d = dir("isolation");
+    let mut s = setup(&d);
+    let w = who("u1");
+    s.printer_set(&w, &json!({ "printer": "Lab Printer", "paper": 80, "mode": "MANUAL", "version": 0 }), 4).unwrap();
+    let sale = sell(&mut s, 1, 1, 20).unwrap()["saleId"].as_str().unwrap().to_string();
+    let job = s.job_enqueue(&w, "SALE", Some(&sale), "MANUAL", None, 21).unwrap();
+    for (company, terminal) in [("co2", "t1"), ("co", "t2")] {
+        let other = Who { company, outlet: "o1", terminal, user: "u1", can_discount: false, is_supervisor: true };
+        assert_eq!(s.sale_get(&other, Some(&sale), None).unwrap_err(), "SALE_NOT_FOUND");
+        assert!(s.sales_list(&other, &json!({})).unwrap()["sales"].as_array().unwrap().is_empty());
+        assert_eq!(s.job_get(&other, &job).unwrap_err(), "JOB_NOT_FOUND");
+        assert!(s.print_claim(&other, &job, 22).is_err());
+        assert!(s.print_resolve(&other, &job, "CANCEL", 22).is_err());
+        assert!(s.print_jobs(&other, &json!({})).unwrap()["jobs"].as_array().unwrap().is_empty());
+        assert!(s.job_enqueue(&other, "SALE", Some(&sale), "REPRINT", None, 23).is_err());
+        assert!(s.doc_lines(&s.conn, &other, "SALE", Some(&sale), false, None, 48, "P").is_err());
+    }
+    assert_eq!(s.job_get(&w, &job).unwrap()["state"], json!("QUEUED"), "untouched by the other tenant");
+}

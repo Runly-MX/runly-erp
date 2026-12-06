@@ -139,6 +139,7 @@
       el('div', { textContent: `Total ${r.total} · Recibido ${r.tendered} · Cambio ${r.change}` }),
       el('div', { className: 'sub', textContent: `Estado: ${SYNC[r.sync] ?? r.sync}${r.folioLow ? ` · quedan ${r.folioRemaining} folios` : ''}` })), el('div', { className: 'row' }, next))
     P.say(`Cobrado. Folio ${r.folio}`, 'ok'); next.focus()
+    window.runlyDocs?.afterSale(r, box) // printing is an effect after the commit: never awaited before the next sale
     window.runly.refresh()
   }
 
@@ -179,6 +180,7 @@
         const r = await t('close', { opId: opId('close'), reason, approver }, 'Caja cerrada'); if (!r) return
         done('close'); box.textContent = ''
         const c = r.close
+        if (window.runlyDocs) { window.runlyDocs.showClose(r.sessionId); window.runly.refresh(); return }
         list([el('li', {}, `Corte: fondo ${c.summary.opening} · ventas ${c.summary.cashSales} (${c.summary.salesCount}) · entradas ${c.summary.cashIn} · retiros ${c.summary.cashOut} · esperado ${c.summary.expected} · contado ${c.counted} · diferencia ${c.difference}`)])
         window.runly.refresh()
       }), btn('Volver a contar', async () => { if (await t('resume')) { box.textContent = ''; window.runly.refresh() } }, true)))

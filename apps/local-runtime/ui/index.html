@@ -43,6 +43,9 @@
     #chargebox .change { font-size: 22px; font-variant-numeric: tabular-nums; }
     #chargebox input.cash { font-size: 24px; width: 200px; text-align: right; }
     #tillout li { cursor: default; } .done { background: #ecfdf5; border: 1px solid #a7f3d0; color: var(--ok); border-radius: 6px; padding: 8px 10px; }
+    /* Receipts and printing (F02-D) */
+    pre.receipt { font: 13px/1.3 Consolas, "Courier New", monospace; background: #fff; color: #000; border: 1px solid var(--line); white-space: pre; overflow-x: auto; max-height: 420px; max-width: 100%; }
+    select { font: inherit; min-height: 40px; padding: 6px 10px; border-radius: 6px; border: 1px solid #d1d5db; background: inherit; color: inherit; }
     .alert { background: #fef2f2; border: 1px solid #fecaca; color: var(--bad); border-radius: 6px; padding: 8px 10px; }
     @media (prefers-color-scheme: dark) { .done { background: #064e3b; color: #a7f3d0; } .alert { background: #450a0a; color: #fecaca; } #chargebox { border-color: #e5e7eb; } }
   </style>
@@ -64,7 +67,7 @@
     <div class="panel" id="tillbar" aria-label="Caja">
       <div class="row"><strong>Caja</strong><span id="tillstate" class="pill">-</span>
         <button type="button" id="tillOpen">Abrir caja</button><button type="button" id="tillMove" class="secondary">Movimiento (F6)</button><button type="button" id="tillClose" class="secondary">Arqueo y corte (F7)</button>
-        <button type="button" id="tillSales" class="secondary">Ventas (F10)</button><button type="button" id="tillIncidents" class="secondary">Incidencias</button><button type="button" id="switchOp" class="secondary">Cambiar operador (F3)</button></div>
+        <button type="button" id="tillSales" class="secondary">Ventas (F10)</button><button type="button" id="tillIncidents" class="secondary">Incidencias</button><button type="button" id="tillJobs" class="secondary">Impresiones (F11)</button><button type="button" id="tillCloses" class="secondary">Cortes</button><button type="button" id="tillPrinter" class="secondary">Impresora</button><button type="button" id="switchOp" class="secondary">Cambiar operador (F3)</button></div>
       <div id="tillalert" class="alert" hidden></div>
       <div id="tillform"></div>
       <ul id="tillout"></ul>
@@ -135,5 +138,6 @@
   <script src="app.js"></script>
   <script src="pos.js"></script>
   <script src="till.js"></script>
+  <script src="docs.js"></script>
 </body>
 </html>
