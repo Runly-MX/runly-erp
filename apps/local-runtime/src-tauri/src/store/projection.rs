@@ -66,7 +66,7 @@ impl Store {
         {
             let mut del = tx.prepare_cached("DELETE FROM catalog_item WHERE company_id=?1 AND product_id=?2").map_err(db_err)?;
             let mut seen = tx.prepare_cached("INSERT INTO catalog_product_seen(company_id,product_id,gen) VALUES(?1,?2,?3) ON CONFLICT(company_id,product_id) DO UPDATE SET gen=excluded.gen").map_err(db_err)?;
-            let mut ins = tx.prepare_cached("INSERT INTO catalog_item(company_id,id,sku,barcode,name,name_norm,price_minor,active,rev,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,1,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18) ON CONFLICT(company_id,id) DO UPDATE SET sku=excluded.sku,barcode=excluded.barcode,name=excluded.name,name_norm=excluded.name_norm,price_minor=excluded.price_minor,active=excluded.active,product_id=excluded.product_id,variant_id=excluded.variant_id,variant_label=excluded.variant_label,category_id=excluded.category_id,category_name=excluded.category_name,price=excluded.price,currency=excluded.currency,tax_rate=excluded.tax_rate,tax_included=excluded.tax_included,price_version=excluded.price_version").map_err(db_err)?;
+            let mut ins = tx.prepare_cached("INSERT INTO catalog_item(company_id,id,sku,barcode,name,name_norm,price_minor,active,rev,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version,track_stock) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,1,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19) ON CONFLICT(company_id,id) DO UPDATE SET sku=excluded.sku,barcode=excluded.barcode,name=excluded.name,name_norm=excluded.name_norm,price_minor=excluded.price_minor,active=excluded.active,product_id=excluded.product_id,variant_id=excluded.variant_id,variant_label=excluded.variant_label,category_id=excluded.category_id,category_name=excluded.category_name,price=excluded.price,currency=excluded.currency,tax_rate=excluded.tax_rate,tax_included=excluded.tax_included,price_version=excluded.price_version,track_stock=excluded.track_stock").map_err(db_err)?;
             for it in items {
                 let pid = it["productId"].as_str().ok_or("BAD_ITEM")?;
                 del.execute(params![company, pid]).map_err(db_err)?;
@@ -78,7 +78,7 @@ impl Store {
                     let full_name = label.map(|l| format!("{name} {l}")).unwrap_or_else(|| name.to_string());
                     ins.execute(params![company, id, r["sku"].as_str().unwrap_or(""), r["barcode"].as_str(), name, super::catalog::normalize(&full_name), r["priceMinor"].as_i64().ok_or("BAD_ITEM")?,
                         i64::from(r["active"].as_bool().unwrap_or(false)), pid, r["variantId"].as_str(), label, r["categoryId"].as_str(), r["categoryName"].as_str(),
-                        r["price"].as_str(), r["currency"].as_str(), r["tax"]["rate"].as_str(), r["tax"]["included"].as_bool().map(i64::from), r["priceVersion"].as_i64()]).map_err(db_err)?;
+                        r["price"].as_str(), r["currency"].as_str(), r["tax"]["rate"].as_str(), r["tax"]["included"].as_bool().map(i64::from), r["priceVersion"].as_i64(), r["trackStock"].as_bool().map(i64::from)]).map_err(db_err)?;
                     rows += 1;
                 }
             }
@@ -94,7 +94,7 @@ impl Store {
         {
             let mut del = tx.prepare_cached("DELETE FROM catalog_stage_item WHERE company_id=?1 AND product_id=?2").map_err(db_err)?;
             let mut seen = tx.prepare_cached("INSERT OR IGNORE INTO catalog_stage_seen(company_id,product_id) VALUES(?1,?2)").map_err(db_err)?;
-            let mut ins = tx.prepare_cached("INSERT OR REPLACE INTO catalog_stage_item(company_id,id,sku,barcode,name,name_norm,price_minor,active,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)").map_err(db_err)?;
+            let mut ins = tx.prepare_cached("INSERT OR REPLACE INTO catalog_stage_item(company_id,id,sku,barcode,name,name_norm,price_minor,active,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version,track_stock) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)").map_err(db_err)?;
             for it in items {
                 let pid = it["productId"].as_str().ok_or("BAD_ITEM")?;
                 del.execute(params![company, pid]).map_err(db_err)?;
@@ -106,7 +106,7 @@ impl Store {
                     let full_name = label.map(|l| format!("{name} {l}")).unwrap_or_else(|| name.to_string());
                     ins.execute(params![company, id, r["sku"].as_str().unwrap_or(""), r["barcode"].as_str(), name, super::catalog::normalize(&full_name), r["priceMinor"].as_i64().ok_or("BAD_ITEM")?,
                         i64::from(r["active"].as_bool().unwrap_or(false)), pid, r["variantId"].as_str(), label, r["categoryId"].as_str(), r["categoryName"].as_str(),
-                        r["price"].as_str(), r["currency"].as_str(), r["tax"]["rate"].as_str(), r["tax"]["included"].as_bool().map(i64::from), r["priceVersion"].as_i64()]).map_err(db_err)?;
+                        r["price"].as_str(), r["currency"].as_str(), r["tax"]["rate"].as_str(), r["tax"]["included"].as_bool().map(i64::from), r["priceVersion"].as_i64(), r["trackStock"].as_bool().map(i64::from)]).map_err(db_err)?;
                     rows += 1;
                 }
             }
@@ -124,8 +124,8 @@ impl Store {
         let gen: i64 = self.conn.query_row("SELECT gen FROM projection_state WHERE company_id=?1 AND resource='catalog'", [company], |r| r.get(0)).map_err(db_err)?;
         let tx = self.conn.transaction().map_err(db_err)?;
         tx.execute("DELETE FROM catalog_item WHERE company_id=?1 AND product_id IN (SELECT product_id FROM catalog_stage_seen WHERE company_id=?1)", [company]).map_err(db_err)?;
-        tx.execute("INSERT INTO catalog_item(company_id,id,sku,barcode,name,name_norm,price_minor,active,rev,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version) \
-            SELECT company_id,id,sku,barcode,name,name_norm,price_minor,active,1,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version FROM catalog_stage_item WHERE company_id=?1", [company]).map_err(db_err)?;
+        tx.execute("INSERT INTO catalog_item(company_id,id,sku,barcode,name,name_norm,price_minor,active,rev,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version,track_stock) \
+            SELECT company_id,id,sku,barcode,name,name_norm,price_minor,active,1,product_id,variant_id,variant_label,category_id,category_name,price,currency,tax_rate,tax_included,price_version,track_stock FROM catalog_stage_item WHERE company_id=?1", [company]).map_err(db_err)?;
         tx.execute("INSERT INTO catalog_product_seen(company_id,product_id,gen) SELECT company_id,product_id,?2 FROM catalog_stage_seen WHERE company_id=?1 ON CONFLICT(company_id,product_id) DO UPDATE SET gen=excluded.gen", params![company, gen]).map_err(db_err)?;
         if mode == "FULL" {
             tx.execute("DELETE FROM catalog_item WHERE company_id=?1 AND product_id NOT IN (SELECT product_id FROM catalog_stage_seen WHERE company_id=?1)", [company]).map_err(db_err)?;

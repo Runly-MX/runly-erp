@@ -23,6 +23,18 @@
     ul { list-style: none; padding: 0; margin: 8px 0 0; } li { padding: 8px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; cursor: pointer; }
     li:hover { background: #f9fafb; } small { color: var(--muted); }
     pre { background: #f3f4f6; padding: 8px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 220px; overflow: auto; }
+    /* POS workspace (F02-B) */
+    @media (prefers-color-scheme: dark) { :root { --ink: #e5e7eb; --muted: #9ca3af; --line: #374151; } body { background: #111827; } header, section, #pos .panel { background: #1f2937 !important; } .pill { background: #374151; } input { background: #111827; color: var(--ink); border-color: #4b5563; } li:hover { background: #374151; } button.secondary { background: #1f2937; color: var(--ink); } pre { background: #111827; } }
+    #pos { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.1fr); gap: 12px; padding: 12px; max-width: 1200px; margin: 0 auto; }
+    @media (max-width: 760px) { #pos { grid-template-columns: 1fr; } }
+    #pos .panel { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    #pos ul { margin: 0; } #pos li { cursor: default; align-items: center; }
+    #pos li.pick { cursor: pointer; } #pos li.pick:focus, #pos li.pick.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
+    #pos .tot { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; } #pos .sub { color: var(--muted); font-size: 13px; }
+    #pos .qty { width: 64px; text-align: center; min-height: 36px; } #pos .line-name { flex: 1; min-width: 0; } #pos small.bad { color: var(--bad); } #pos small.ok { color: var(--ok); } #pos small.warn { color: var(--warn); }
+    #pos .review { background: #fffbeb; border: 1px solid #fde68a; color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+    #pos .nopay { font-size: 12px; color: var(--muted); }
+    #pos kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
   </style>
 </head>
 <body>
@@ -38,7 +50,25 @@
     <span class="pill" id="p-grant">Autorizacion: -</span>
     <span class="pill" id="p-storage">Almacenamiento: -</span>
   </header>
-  <main>
+  <div id="pos" hidden>
+    <div class="panel" aria-label="Productos">
+      <div class="row"><input id="scan" placeholder="Escanea o escribe SKU, codigo o nombre" aria-label="Escanear o buscar" autocomplete="off" style="flex:1" /><span id="catpill" class="pill">Catalogo: -</span></div>
+      <small class="sub">Atajos: <kbd>F2</kbd> buscar &nbsp; <kbd>F4</kbd> suspender &nbsp; <kbd>F8</kbd> preparar cobro &nbsp; <kbd>Esc</kbd> limpiar</small>
+      <ul id="found" role="listbox" aria-label="Resultados"></ul>
+      <div id="posmsg" class="sub" role="status" aria-live="polite"></div>
+    </div>
+    <div class="panel" aria-label="Carrito">
+      <div class="row"><strong id="cartTitle">Carrito</strong><span id="cartState" class="pill"></span><button type="button" id="newCart" class="secondary">Nueva venta</button></div>
+      <div id="review" class="review" hidden></div>
+      <ul id="lines"></ul>
+      <div class="sub" id="sums"></div>
+      <div class="tot" id="total">0.00</div>
+      <div class="row"><button type="button" id="prepare">Preparar cobro (F8)</button><button type="button" id="suspend" class="secondary">Suspender (F4)</button><button type="button" id="cancelCart" class="secondary">Cancelar venta</button><button type="button" id="accept" class="secondary" hidden>Revisar y aceptar cambios</button></div>
+      <div class="nopay">El cobro, los comprobantes y los folios no estan disponibles en esta entrega: una venta preparada no es una venta pagada.</div>
+      <strong>Ventas suspendidas</strong><ul id="held"></ul>
+    </div>
+  </div>
+  <main id="devmain">
     <div class="banner">Entorno de desarrollo: todas las operaciones son simulaciones con datos sinteticos. No hay ventas, pagos, folios ni existencias reales.</div>
     <section>
       <h2>Operador</h2>
@@ -84,5 +114,6 @@
     <section><h2>Resultado</h2><pre id="out"></pre></section>
   </main>
   <script src="app.js"></script>
+  <script src="pos.js"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod identity;
 pub mod money;
+pub mod pos;
 pub mod runtime;
 pub mod store;
 pub mod vault;
@@ -27,6 +28,7 @@ pub fn run() {
             commands::identity_renew,
             commands::local_catalog_search,
             commands::local_sim_create,
+            commands::pos_cart,
             commands::local_history,
             commands::local_pending,
             commands::sync_run,

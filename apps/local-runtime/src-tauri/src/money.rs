@@ -33,3 +33,21 @@ pub fn line_totals(l: &Line) -> Result<Totals, String> {
     if base + tax > MAX_MINOR { return Err("AMOUNT_OVERFLOW".into()); }
     Ok(Totals { net_base: fmt(base), tax_amount: fmt(tax), total_amount: fmt(base + tax) })
 }
+
+/// Gross of a line before discount and tax (unit * qty, 2 decimals half up), as the string `percent_discount` takes.
+pub fn line_gross(quantity: &str, unit_price: &str) -> Result<String, String> {
+    let qty = parse_scaled(quantity, 3, "INVALID_QUANTITY")?;
+    let unit = parse_scaled(unit_price, 2, "INVALID_AMOUNT")?;
+    Ok(fmt(div_round(unit * qty, 1000)))
+}
+/// Percentage discount on a 2-decimal gross, half up (percent has up to 4 decimals, at most 100).
+pub fn percent_discount(gross: &str, percent: &str) -> Result<String, String> {
+    let g = parse_scaled(gross, 2, "INVALID_AMOUNT")?;
+    let p = parse_scaled(percent, 4, "INVALID_DISCOUNT")?;
+    if p > 1_000_000 { return Err("INVALID_DISCOUNT".into()); }
+    Ok(fmt(div_round(g * p, 1_000_000)))
+}
+/// Percent as a scaled integer (x10^4), for policy limits.
+pub fn percent_scaled(percent: &str) -> Result<i128, String> { parse_scaled(percent, 4, "INVALID_DISCOUNT") }
+/// Cents of a 2-decimal string.
+pub fn cents(s: &str) -> Result<i128, String> { parse_scaled(s, 2, "INVALID_AMOUNT") }

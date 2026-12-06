@@ -27,6 +27,8 @@ async function refresh() {
     const s = await invoke('identity_status')
     isPos = s.appId === 'runly.pos'
     $('prep').hidden = !isPos
+    $('devmain').hidden = isPos
+    if ($('pos')) $('pos').hidden = !isPos
     $('register').hidden = isPos
     $('qty').hidden = isPos
     pill('p-device', `Dispositivo: ${s.deviceId ? s.deviceId.slice(-6) : 'sin aprovisionar'}`, s.provisioned ? 'ok' : 'warn')
@@ -47,6 +49,7 @@ async function refresh() {
       else pill('p-sync', stat ? `Sincronizacion: ${when(stat.lastAckAt)}${stat.reconcile ? ' (requiere conciliacion)' : ''}` : 'Sincronizacion: -', stat?.reconcile ? 'bad' : '')
       renderHistory(await invoke('local_history', { limit: 15 }).catch(() => null))
     }
+    for (const f of window.runlyRefreshed) f(s)
   } catch (err) {
     $('out').textContent = `Error: ${err}`
   }
@@ -75,6 +78,7 @@ async function search() {
 }
 
 window.runly = { invoke, call, refresh, newOpId }
+window.runlyRefreshed = []
 $('login').onclick = () => call('identity_login', { userId: $('user').value.trim(), pin: $('pin').value })
 $('logout').onclick = () => call('identity_logout')
 $('search').onclick = search

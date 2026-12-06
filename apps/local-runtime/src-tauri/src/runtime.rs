@@ -323,6 +323,15 @@ impl Runtime {
     }
 
     pub fn login(&mut self, user_id: &str, pin: &str, now: i64) -> Result<Value, String> {
+        let r = self.verify_pin(user_id, pin, now)?;
+        if r["ok"] == json!(true) {
+            self.session = Some(Session { user_id: user_id.into() });
+        }
+        Ok(r)
+    }
+
+    /// PIN check with the same lockout as login, without changing the session (used for supervisor approvals).
+    pub fn verify_pin(&mut self, user_id: &str, pin: &str, now: i64) -> Result<Value, String> {
         let mut id = self.observe(now)?;
         let cred = id.credentials.get(user_id).cloned().ok_or("NOT_ENROLLED")?;
         let current = id.attempts.get(user_id).cloned().unwrap_or_default();
@@ -336,7 +345,6 @@ impl Runtime {
         if ok {
             id.attempts.insert(user_id.into(), Attempts::default());
             self.save_identity(&id)?;
-            self.session = Some(Session { user_id: user_id.into() });
         }
         self.audit(now, if ok { "login" } else { "login-failed" }, Some(user_id))?;
         Ok(if ok { json!({ "ok": true }) } else { json!({ "ok": false, "reason": if pending.locked_until > now { "LOCKED" } else { "BAD_PIN" }, "retryAt": pending.locked_until }) })
@@ -363,7 +371,7 @@ impl Runtime {
             company_id: id.company_id.clone().ok_or("NOT_PROVISIONED")?, app_id: APP_ID.into(), grant_serial: id.highest_serial, clock_high_water: id.high_water,
         })
     }
-    fn gate(&self, capability: &str, intent: &str, now: i64) -> Result<Result<(Identity, String), Value>, String> {
+    pub(crate) fn gate(&self, capability: &str, intent: &str, now: i64) -> Result<Result<(Identity, String), Value>, String> {
         let (allow, reason) = self.authorize(capability, intent, now)?;
         if !allow {
             return Ok(Err(json!({ "ok": false, "reason": reason })));

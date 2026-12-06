@@ -24,6 +24,7 @@ export const CAPABILITY_PERMISSION = Object.freeze({
   'device.recover': 'identity.devices.provision',
   'pos.catalog.read': 'pos.terminal.use',
   'pos.sale.create': 'pos.orders.create',
+  'pos.discount.apply': 'pos.discounts.apply',
   'inventory.items.read': 'inventory.items.read',
   'inventory.count.create': 'inventory.items.update',
   'ledger.accounts.read': 'ledger.accounts.read',

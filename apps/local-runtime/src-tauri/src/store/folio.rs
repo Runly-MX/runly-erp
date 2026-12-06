@@ -120,3 +120,24 @@ impl Store {
         }
     }
 }
+
+impl Store {
+    /// Folios left across active leases of the company's series, for the renewal decision and the admin view.
+    pub fn folio_status(&self, company: &str) -> Result<Value, String> {
+        let mut st = self.conn.prepare("SELECT s.series_id,s.code,s.status,s.generation FROM folio_series s WHERE s.company_id=?1 ORDER BY s.installed_at").map_err(db_err)?;
+        let rows = st.query_map([company], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?))).map_err(db_err)?;
+        let mut out = vec![];
+        for r in rows {
+            let (sid, code, status, gen) = r.map_err(db_err)?;
+            let last: i64 = self.conn.query_row("SELECT COALESCE(MAX(number),0) FROM folio_issued WHERE series_id=?1", [&sid], |r| r.get(0)).map_err(db_err)?;
+            let epoch = self.restore_epoch()?;
+            let mut q = self.conn.prepare("SELECT lease_id,range_from,range_to,epoch,status FROM folio_lease WHERE company_id=?1 AND series_id=?2 ORDER BY range_from").map_err(db_err)?;
+            let leases: Vec<Value> = q.query_map(params![company, sid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, String>(4)?))).map_err(db_err)?
+                .collect::<Result<Vec<_>, _>>().map_err(db_err)?.into_iter()
+                .map(|(id, f, t, e, s)| json!({ "leaseId": id, "from": f, "to": t, "epoch": e, "status": s, "usable": s == "ACTIVE" && e >= epoch, "remaining": if s == "ACTIVE" && e >= epoch { (t - last.max(f - 1)).max(0) } else { 0 } })).collect();
+            let remaining: i64 = leases.iter().map(|l| l["remaining"].as_i64().unwrap_or(0)).sum();
+            out.push(json!({ "seriesId": sid, "code": code, "status": status, "generation": gen, "lastIssued": last, "remaining": remaining, "leases": leases }));
+        }
+        Ok(json!({ "series": out, "restoreEpoch": self.restore_epoch()? }))
+    }
+}

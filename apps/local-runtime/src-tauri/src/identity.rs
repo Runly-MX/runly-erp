@@ -118,7 +118,7 @@ pub fn accept_endorsement(token: &str, trust: &Trust) -> Result<Trust, &'static 
 fn find_user<'a>(c: &'a Value, user: &str) -> Option<&'a Value> {
     c.get("users")?.as_array()?.iter().find(|u| text(u, "userId") == Some(user))
 }
-fn has_cap(c: &Value, user: &str, cap: &str) -> bool {
+pub fn has_cap(c: &Value, user: &str, cap: &str) -> bool {
     let listed = |v: Option<&Value>| v.and_then(Value::as_array).map_or(false, |a| a.iter().any(|x| x.as_str() == Some(cap)));
     listed(c.get("capabilities")) && listed(find_user(c, user).and_then(|u| u.get("capabilities")))
 }

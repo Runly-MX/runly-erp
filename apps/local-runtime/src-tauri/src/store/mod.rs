@@ -2,6 +2,7 @@
 //! Sensitive columns (operation payloads) are AES-256-GCM sealed with keys derived from a master secret that
 //! lives in the vault; the SQLite file itself is NOT page-encrypted (see docs, section "Cifrado").
 pub mod backup;
+pub mod cart;
 pub mod catalog;
 pub mod crypto;
 pub mod folio;

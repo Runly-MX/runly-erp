@@ -214,6 +214,13 @@ pub fn local_sim_create(window: WebviewWindow, rt: Rt, op_id: String, code: Stri
     lock(&rt)?.sim_create(&op_id, &code.chars().take(64).collect::<String>(), qty, now())
 }
 
+/// POS workspace: closed action set, authorization decided in Rust on every call.
+#[tauri::command]
+pub fn pos_cart(window: WebviewWindow, rt: Rt, action: String, args: Option<Value>) -> Result<Value, String> {
+    guard(&window)?;
+    lock(&rt)?.pos_cart(&action, &args.unwrap_or(Value::Null), now())
+}
+
 #[tauri::command]
 pub fn local_history(window: WebviewWindow, rt: Rt, limit: Option<i64>) -> Result<Value, String> {
     guard(&window)?;
@@ -309,9 +316,49 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
         if !more || pages >= 500 { break; }
     }
     if summary.get("pull").is_none() { summary["pull"] = json!({ "pages": pages, "applied": applied, "verdict": verdict }); }
+    if real && summary["pull"]["error"].is_null() { summary["commercial"] = commercial_sync(&rt, &http, &base, &device_id, &company_id, &instance_id).await; }
     let r = lock(&rt)?;
     let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;
     Ok(json!({ "ok": true, "summary": summary, "status": status }))
+}
+
+/// F02-B: terminal stock quota and folio lease, both signed with the device key (no user session).
+/// A lost reply to the lease request is retried with the SAME request id, so the instance returns the same range.
+async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, company_id: &str, instance_id: &str) -> Value {
+    let mut out = json!({});
+    let ctx = match lock(rt).and_then(|r| r.pos_terminal()) { Ok(Some(t)) => t, _ => return out };
+    // 1. quotas
+    let path = "/offline-devices/sync/stock-quotas";
+    let ts = now();
+    if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
+        match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+            Ok(r) if r.status().is_success() => {
+                let body: Value = r.json().await.unwrap_or(Value::Null);
+                let list = body["quotas"].as_array().cloned().unwrap_or_default();
+                out["quotas"] = lock(rt).and_then(|mut r| r.store_mut()?.quota_install(company_id, &ctx, &list, now())).unwrap_or_else(|e| json!({ "error": e }));
+            }
+            Ok(r) => out["quotas"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
+            Err(_) => out["quotas"] = json!({ "error": "UNREACHABLE" }),
+        }
+    }
+    // 2. folio lease when the device has little or nothing left (or never had one)
+    let (need, req, epoch) = match lock(rt).and_then(|mut r| r.folio_lease_need(company_id)) { Ok(v) => v, Err(_) => return out };
+    if need {
+        let body = serde_json::to_vec(&json!({ "requestId": req, "restoreEpoch": epoch, "size": 500 })).unwrap_or_default();
+        let ts = now();
+        if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, &body)) {
+            let url = format!("{base}/offline-devices/sync/folio-lease");
+            match http.post(url).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).header("content-type", "application/json").body(body).send().await {
+                Ok(r) if r.status().is_success() => {
+                    let b: Value = r.json().await.unwrap_or(Value::Null);
+                    out["folio"] = lock(rt).and_then(|mut r| r.folio_lease_install(company_id, &b, now())).unwrap_or_else(|e| json!({ "error": e }));
+                }
+                Ok(r) => { let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)); out["folio"] = json!({ "error": code.unwrap_or_else(|| "HTTP".into()) }); }
+                Err(_) => out["folio"] = json!({ "error": "UNREACHABLE" }),
+            }
+        }
+    }
+    out
 }
 
 #[tauri::command]

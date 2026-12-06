@@ -62,7 +62,7 @@ export function createOfflineCatalogProjectionService({ prisma, instanceId, now 
         id: d.id, productId: d.productId, variantId: d.variantId, sku: d.sku ?? '', barcode: d.barcode ?? null, name: d.name,
         variantLabel: d.variantLabel, categoryId: d.categoryId ?? null, categoryName: d.categoryName ?? null,
         priceMinor: minor(d.price), priceScale: 2, price: d.price, currency: d.currency, priceVersion: d.priceVersion,
-        tax: d.tax, active: d.available || d.unavailableReason === 'OUT_OF_STOCK_AT_OUTLET', requiresPreparation: d.requiresPreparation,
+        tax: d.tax, active: d.available || d.unavailableReason === 'OUT_OF_STOCK_AT_OUTLET', requiresPreparation: d.requiresPreparation, trackStock: d.trackStock === true,
         imageUrl: null,
       })),
     }))
