@@ -8,6 +8,7 @@ export function createOfflineDevicesDomain({ request, withAuthHeaders }) {
   })
   return {
     list: (token) => send('GET', '/offline-devices', undefined, token),
-    revoke: (id, reason, token) => send('POST', `/offline-devices/${encodeURIComponent(id)}/revoke`, { reason }, token),
+    // kind (F02-E): ADMINISTRATIVE | LOST | COMPROMISED; only escalates. Decides what its pending sales may still import.
+    revoke: (id, reason, token, kind) => send('POST', `/offline-devices/${encodeURIComponent(id)}/revoke`, { reason, ...(kind ? { kind } : {}) }, token),
   }
 }

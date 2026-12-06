@@ -42,7 +42,7 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
           <div className="shrink-0 border-b border-[hsl(var(--border))] px-6 pb-1 pt-5 pr-12">
             <DialogHeader icon={ReceiptText}>
               <DialogTitle>{order ? (restaurant ? `${order.table?.name ?? 'Cuenta'} · cuenta #${order.orderNumber}` : `Venta #${order.orderNumber}`) : 'Orden'}</DialogTitle>
-              <DialogDescription>{order ? [when(order.openedAt), outlets.find((o) => o.id === order.outletId)?.name, restaurant && order.waiterName ? `Mesero: ${order.waiterName}` : null].filter(Boolean).join(' · ') : 'Cargando...'}</DialogDescription>
+              <DialogDescription>{order ? [when(order.openedAt), order.source === 'OFFLINE_DEVICE' ? `Venta sin conexion, importada ${when(order.importedAt)}` : null, outlets.find((o) => o.id === order.outletId)?.name, restaurant && order.waiterName ? `Mesero: ${order.waiterName}` : null].filter(Boolean).join(' · ') : 'Cargando...'}</DialogDescription>
             </DialogHeader>
           </div>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">

@@ -16,5 +16,14 @@ export function createPosCommercialDomain({ request, withAuthHeaders }) {
     getReceiptProfile: (token) => send('GET', '/pos/commercial/receipt-profile', undefined, token),
     updateReceiptProfile: (data, token) => send('PUT', '/pos/commercial/receipt-profile', data, token),
     previewReceiptProfile: (data, token) => send('POST', '/pos/commercial/receipt-profile/preview', data, token),
+    // F02-E offline terminal synchronization: reconciliation center and supervised recovery of revoked devices.
+    syncTerminals: (token) => send('GET', '/pos/commercial/sync/terminals', undefined, token),
+    syncInbox: (params, token) => send('GET', `/pos/commercial/sync/inbox${q(params)}`, undefined, token),
+    syncInboxDetail: (id, token) => send('GET', `/pos/commercial/sync/inbox/${encodeURIComponent(id)}`, undefined, token),
+    resolveSyncOp: (id, data, token) => send('POST', `/pos/commercial/sync/inbox/${encodeURIComponent(id)}/resolve`, data, token),
+    listRecoveries: (params, token) => send('GET', `/pos/commercial/sync/recoveries${q(params)}`, undefined, token),
+    authorizeRecovery: (data, token) => send('POST', '/pos/commercial/sync/recoveries', data, token),
+    cancelRecovery: (id, token) => send('POST', `/pos/commercial/sync/recoveries/${encodeURIComponent(id)}/cancel`, {}, token),
+    uploadRecoveryPackage: (id, pkg, token) => send('POST', `/pos/commercial/sync/recoveries/${encodeURIComponent(id)}/package`, pkg, token),
   }
 }
