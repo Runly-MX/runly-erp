@@ -4,6 +4,7 @@
 pub mod backup;
 pub mod catalog;
 pub mod crypto;
+pub mod folio;
 pub mod journal;
 pub mod migrations;
 pub mod projection;

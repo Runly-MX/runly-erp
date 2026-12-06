@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod identity;
+pub mod money;
 pub mod runtime;
 pub mod store;
 pub mod vault;

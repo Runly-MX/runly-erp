@@ -1,0 +1,5189 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.16",
+    "totalAmount": "1.15",
+    "netBase": "0.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.07",
+    "totalAmount": "0.99",
+    "netBase": "0.92"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.19",
+    "totalAmount": "1.18",
+    "netBase": "0.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.04",
+    "totalAmount": "0.99",
+    "netBase": "0.95"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.16",
+    "totalAmount": "1.17",
+    "netBase": "1.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.07",
+    "totalAmount": "1.01",
+    "netBase": "0.94"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.19",
+    "totalAmount": "1.20",
+    "netBase": "1.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.04",
+    "totalAmount": "1.01",
+    "netBase": "0.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.60",
+    "totalAmount": "11.60",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.74",
+    "totalAmount": "10.00",
+    "netBase": "9.26"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.90",
+    "totalAmount": "11.90",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.44",
+    "totalAmount": "10.00",
+    "netBase": "9.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.60",
+    "totalAmount": "11.60",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.74",
+    "totalAmount": "10.00",
+    "netBase": "9.26"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.90",
+    "totalAmount": "11.90",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.44",
+    "totalAmount": "10.00",
+    "netBase": "9.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.20",
+    "totalAmount": "23.19",
+    "netBase": "19.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.48",
+    "totalAmount": "19.99",
+    "netBase": "18.51"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.80",
+    "totalAmount": "23.79",
+    "netBase": "19.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.88",
+    "totalAmount": "19.99",
+    "netBase": "19.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5.33",
+    "totalAmount": "38.66",
+    "netBase": "33.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.47",
+    "totalAmount": "33.33",
+    "netBase": "30.86"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "6.33",
+    "totalAmount": "39.66",
+    "netBase": "33.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.47",
+    "totalAmount": "33.33",
+    "netBase": "31.86"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "16.08",
+    "totalAmount": "116.58",
+    "netBase": "100.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7.44",
+    "totalAmount": "100.50",
+    "netBase": "93.06"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19.10",
+    "totalAmount": "119.60",
+    "netBase": "100.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.42",
+    "totalAmount": "100.50",
+    "netBase": "96.08"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "197.53",
+    "totalAmount": "1432.09",
+    "netBase": "1234.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "91.45",
+    "totalAmount": "1234.56",
+    "netBase": "1143.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "234.57",
+    "totalAmount": "1469.13",
+    "netBase": "1234.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "54.29",
+    "totalAmount": "1234.56",
+    "netBase": "1180.27"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "16000000.00",
+    "totalAmount": "115999999.99",
+    "netBase": "99999999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7407407.41",
+    "totalAmount": "99999999.99",
+    "netBase": "92592592.58"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19000100.00",
+    "totalAmount": "119000099.99",
+    "netBase": "99999999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4397705.54",
+    "totalAmount": "99999999.99",
+    "netBase": "95602294.45"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.02",
+    "netBase": "0.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.02",
+    "netBase": "0.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.02",
+    "netBase": "0.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.02",
+    "netBase": "0.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.32",
+    "totalAmount": "2.30",
+    "netBase": "1.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.15",
+    "totalAmount": "1.98",
+    "netBase": "1.83"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.38",
+    "totalAmount": "2.36",
+    "netBase": "1.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.09",
+    "totalAmount": "1.98",
+    "netBase": "1.89"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.32",
+    "totalAmount": "2.34",
+    "netBase": "2.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.15",
+    "totalAmount": "2.02",
+    "netBase": "1.87"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.38",
+    "totalAmount": "2.40",
+    "netBase": "2.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.09",
+    "totalAmount": "2.02",
+    "netBase": "1.93"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.20",
+    "totalAmount": "23.20",
+    "netBase": "20.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.48",
+    "totalAmount": "20.00",
+    "netBase": "18.52"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.80",
+    "totalAmount": "23.80",
+    "netBase": "20.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.88",
+    "totalAmount": "20.00",
+    "netBase": "19.12"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.20",
+    "totalAmount": "23.20",
+    "netBase": "20.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.48",
+    "totalAmount": "20.00",
+    "netBase": "18.52"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.80",
+    "totalAmount": "23.80",
+    "netBase": "20.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.88",
+    "totalAmount": "20.00",
+    "netBase": "19.12"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "6.40",
+    "totalAmount": "46.38",
+    "netBase": "39.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.96",
+    "totalAmount": "39.98",
+    "netBase": "37.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7.60",
+    "totalAmount": "47.58",
+    "netBase": "39.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.76",
+    "totalAmount": "39.98",
+    "netBase": "38.22"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "10.67",
+    "totalAmount": "77.33",
+    "netBase": "66.66"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.94",
+    "totalAmount": "66.66",
+    "netBase": "61.72"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "12.67",
+    "totalAmount": "79.33",
+    "netBase": "66.66"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.93",
+    "totalAmount": "66.66",
+    "netBase": "63.73"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "32.16",
+    "totalAmount": "233.16",
+    "netBase": "201.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "14.89",
+    "totalAmount": "201.00",
+    "netBase": "186.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "38.19",
+    "totalAmount": "239.19",
+    "netBase": "201.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "8.84",
+    "totalAmount": "201.00",
+    "netBase": "192.16"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "395.06",
+    "totalAmount": "2864.18",
+    "netBase": "2469.12"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "182.90",
+    "totalAmount": "2469.12",
+    "netBase": "2286.22"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "469.14",
+    "totalAmount": "2938.26",
+    "netBase": "2469.12"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "108.58",
+    "totalAmount": "2469.12",
+    "netBase": "2360.54"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "32000000.00",
+    "totalAmount": "231999999.98",
+    "netBase": "199999999.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "14814814.81",
+    "totalAmount": "199999999.98",
+    "netBase": "185185185.17"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "38000200.00",
+    "totalAmount": "238000199.98",
+    "netBase": "199999999.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "8795411.09",
+    "totalAmount": "199999999.98",
+    "netBase": "191204588.89"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.03",
+    "netBase": "0.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.03",
+    "netBase": "0.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.01",
+    "totalAmount": "0.04",
+    "netBase": "0.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.03",
+    "netBase": "0.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.48",
+    "totalAmount": "3.45",
+    "netBase": "2.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.22",
+    "totalAmount": "2.97",
+    "netBase": "2.75"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.56",
+    "totalAmount": "3.53",
+    "netBase": "2.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.13",
+    "totalAmount": "2.97",
+    "netBase": "2.84"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.48",
+    "totalAmount": "3.51",
+    "netBase": "3.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.22",
+    "totalAmount": "3.03",
+    "netBase": "2.81"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.58",
+    "totalAmount": "3.61",
+    "netBase": "3.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.13",
+    "totalAmount": "3.03",
+    "netBase": "2.90"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.80",
+    "totalAmount": "34.80",
+    "netBase": "30.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.22",
+    "totalAmount": "30.00",
+    "netBase": "27.78"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5.70",
+    "totalAmount": "35.70",
+    "netBase": "30.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.32",
+    "totalAmount": "30.00",
+    "netBase": "28.68"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.80",
+    "totalAmount": "34.80",
+    "netBase": "30.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.22",
+    "totalAmount": "30.00",
+    "netBase": "27.78"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5.70",
+    "totalAmount": "35.70",
+    "netBase": "30.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.32",
+    "totalAmount": "30.00",
+    "netBase": "28.68"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "9.60",
+    "totalAmount": "69.57",
+    "netBase": "59.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.44",
+    "totalAmount": "59.97",
+    "netBase": "55.53"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "11.39",
+    "totalAmount": "71.36",
+    "netBase": "59.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.64",
+    "totalAmount": "59.97",
+    "netBase": "57.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "16.00",
+    "totalAmount": "115.99",
+    "netBase": "99.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7.41",
+    "totalAmount": "99.99",
+    "netBase": "92.58"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19.00",
+    "totalAmount": "118.99",
+    "netBase": "99.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.40",
+    "totalAmount": "99.99",
+    "netBase": "95.59"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "48.24",
+    "totalAmount": "349.74",
+    "netBase": "301.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "22.33",
+    "totalAmount": "301.50",
+    "netBase": "279.17"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "57.29",
+    "totalAmount": "358.79",
+    "netBase": "301.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "13.26",
+    "totalAmount": "301.50",
+    "netBase": "288.24"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "592.59",
+    "totalAmount": "4296.27",
+    "netBase": "3703.68"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "274.35",
+    "totalAmount": "3703.68",
+    "netBase": "3429.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "703.70",
+    "totalAmount": "4407.38",
+    "netBase": "3703.68"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "162.88",
+    "totalAmount": "3703.68",
+    "netBase": "3540.80"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "48000000.00",
+    "totalAmount": "347999999.97",
+    "netBase": "299999999.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "22222222.22",
+    "totalAmount": "299999999.97",
+    "netBase": "277777777.75"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "57000299.99",
+    "totalAmount": "357000299.96",
+    "netBase": "299999999.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "3",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "13193116.63",
+    "totalAmount": "299999999.97",
+    "netBase": "286806883.34"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.08",
+    "totalAmount": "0.58",
+    "netBase": "0.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.04",
+    "totalAmount": "0.50",
+    "netBase": "0.46"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.10",
+    "totalAmount": "0.60",
+    "netBase": "0.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.02",
+    "totalAmount": "0.50",
+    "netBase": "0.48"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.08",
+    "totalAmount": "0.59",
+    "netBase": "0.51"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.04",
+    "totalAmount": "0.51",
+    "netBase": "0.47"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.10",
+    "totalAmount": "0.61",
+    "netBase": "0.51"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.02",
+    "totalAmount": "0.51",
+    "netBase": "0.49"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.80",
+    "totalAmount": "5.80",
+    "netBase": "5.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.37",
+    "totalAmount": "5.00",
+    "netBase": "4.63"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.95",
+    "totalAmount": "5.95",
+    "netBase": "5.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.22",
+    "totalAmount": "5.00",
+    "netBase": "4.78"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.80",
+    "totalAmount": "5.80",
+    "netBase": "5.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.37",
+    "totalAmount": "5.00",
+    "netBase": "4.63"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.95",
+    "totalAmount": "5.95",
+    "netBase": "5.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.22",
+    "totalAmount": "5.00",
+    "netBase": "4.78"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.60",
+    "totalAmount": "11.60",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.74",
+    "totalAmount": "10.00",
+    "netBase": "9.26"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.90",
+    "totalAmount": "11.90",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.44",
+    "totalAmount": "10.00",
+    "netBase": "9.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.67",
+    "totalAmount": "19.34",
+    "netBase": "16.67"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.23",
+    "totalAmount": "16.67",
+    "netBase": "15.44"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.17",
+    "totalAmount": "19.84",
+    "netBase": "16.67"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.73",
+    "totalAmount": "16.67",
+    "netBase": "15.94"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "8.04",
+    "totalAmount": "58.29",
+    "netBase": "50.25"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.72",
+    "totalAmount": "50.25",
+    "netBase": "46.53"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "9.55",
+    "totalAmount": "59.80",
+    "netBase": "50.25"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.21",
+    "totalAmount": "50.25",
+    "netBase": "48.04"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "98.76",
+    "totalAmount": "716.04",
+    "netBase": "617.28"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "45.72",
+    "totalAmount": "617.28",
+    "netBase": "571.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "117.28",
+    "totalAmount": "734.56",
+    "netBase": "617.28"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "27.15",
+    "totalAmount": "617.28",
+    "netBase": "590.13"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "8000000.00",
+    "totalAmount": "58000000.00",
+    "netBase": "50000000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3703703.70",
+    "totalAmount": "50000000.00",
+    "netBase": "46296296.30"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "9500050.00",
+    "totalAmount": "59500050.00",
+    "netBase": "50000000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.5",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2198852.77",
+    "totalAmount": "50000000.00",
+    "netBase": "47801147.23"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.00",
+    "netBase": "0.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.00",
+    "netBase": "0.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.00",
+    "netBase": "0.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.00",
+    "netBase": "0.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.05",
+    "totalAmount": "0.38",
+    "netBase": "0.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.02",
+    "totalAmount": "0.33",
+    "netBase": "0.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.06",
+    "totalAmount": "0.39",
+    "netBase": "0.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.01",
+    "totalAmount": "0.33",
+    "netBase": "0.32"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.05",
+    "totalAmount": "0.39",
+    "netBase": "0.34"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.03",
+    "totalAmount": "0.34",
+    "netBase": "0.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.06",
+    "totalAmount": "0.40",
+    "netBase": "0.34"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.01",
+    "totalAmount": "0.34",
+    "netBase": "0.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.53",
+    "totalAmount": "3.86",
+    "netBase": "3.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.25",
+    "totalAmount": "3.33",
+    "netBase": "3.08"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.63",
+    "totalAmount": "3.96",
+    "netBase": "3.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.15",
+    "totalAmount": "3.33",
+    "netBase": "3.18"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.53",
+    "totalAmount": "3.86",
+    "netBase": "3.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.25",
+    "totalAmount": "3.33",
+    "netBase": "3.08"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.63",
+    "totalAmount": "3.96",
+    "netBase": "3.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.15",
+    "totalAmount": "3.33",
+    "netBase": "3.18"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.07",
+    "totalAmount": "7.73",
+    "netBase": "6.66"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.49",
+    "totalAmount": "6.66",
+    "netBase": "6.17"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.27",
+    "totalAmount": "7.93",
+    "netBase": "6.66"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.29",
+    "totalAmount": "6.66",
+    "netBase": "6.37"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.78",
+    "totalAmount": "12.88",
+    "netBase": "11.10"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.82",
+    "totalAmount": "11.10",
+    "netBase": "10.28"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.11",
+    "totalAmount": "13.21",
+    "netBase": "11.10"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.49",
+    "totalAmount": "11.10",
+    "netBase": "10.61"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5.36",
+    "totalAmount": "38.83",
+    "netBase": "33.47"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.48",
+    "totalAmount": "33.47",
+    "netBase": "30.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "6.36",
+    "totalAmount": "39.83",
+    "netBase": "33.47"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.47",
+    "totalAmount": "33.47",
+    "netBase": "32.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "65.78",
+    "totalAmount": "476.89",
+    "netBase": "411.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "30.45",
+    "totalAmount": "411.11",
+    "netBase": "380.66"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "78.11",
+    "totalAmount": "489.22",
+    "netBase": "411.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "18.08",
+    "totalAmount": "411.11",
+    "netBase": "393.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5328000.00",
+    "totalAmount": "38628000.00",
+    "netBase": "33300000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2466666.67",
+    "totalAmount": "33300000.00",
+    "netBase": "30833333.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "6327033.30",
+    "totalAmount": "39627033.30",
+    "netBase": "33300000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "0.333",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1464435.95",
+    "totalAmount": "33300000.00",
+    "netBase": "31835564.05"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.16",
+    "totalAmount": "1.15",
+    "netBase": "0.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.07",
+    "totalAmount": "0.99",
+    "netBase": "0.92"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.19",
+    "totalAmount": "1.18",
+    "netBase": "0.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.04",
+    "totalAmount": "0.99",
+    "netBase": "0.95"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.16",
+    "totalAmount": "1.18",
+    "netBase": "1.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.08",
+    "totalAmount": "1.02",
+    "netBase": "0.94"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.19",
+    "totalAmount": "1.21",
+    "netBase": "1.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.04",
+    "totalAmount": "1.02",
+    "netBase": "0.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.61",
+    "totalAmount": "11.66",
+    "netBase": "10.05"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.74",
+    "totalAmount": "10.05",
+    "netBase": "9.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.91",
+    "totalAmount": "11.96",
+    "netBase": "10.05"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.44",
+    "totalAmount": "10.05",
+    "netBase": "9.61"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.61",
+    "totalAmount": "11.66",
+    "netBase": "10.05"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.74",
+    "totalAmount": "10.05",
+    "netBase": "9.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.91",
+    "totalAmount": "11.96",
+    "netBase": "10.05"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.44",
+    "totalAmount": "10.05",
+    "netBase": "9.61"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.21",
+    "totalAmount": "23.30",
+    "netBase": "20.09"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.49",
+    "totalAmount": "20.09",
+    "netBase": "18.60"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3.82",
+    "totalAmount": "23.91",
+    "netBase": "20.09"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.88",
+    "totalAmount": "20.09",
+    "netBase": "19.21"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5.36",
+    "totalAmount": "38.86",
+    "netBase": "33.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.48",
+    "totalAmount": "33.50",
+    "netBase": "31.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "6.37",
+    "totalAmount": "39.87",
+    "netBase": "33.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.47",
+    "totalAmount": "33.50",
+    "netBase": "32.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "16.16",
+    "totalAmount": "117.16",
+    "netBase": "101.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7.48",
+    "totalAmount": "101.00",
+    "netBase": "93.52"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19.19",
+    "totalAmount": "120.19",
+    "netBase": "101.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.44",
+    "totalAmount": "101.00",
+    "netBase": "96.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "198.52",
+    "totalAmount": "1439.25",
+    "netBase": "1240.73"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "91.91",
+    "totalAmount": "1240.73",
+    "netBase": "1148.82"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "235.74",
+    "totalAmount": "1476.47",
+    "netBase": "1240.73"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "54.56",
+    "totalAmount": "1240.73",
+    "netBase": "1186.17"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "16080000.00",
+    "totalAmount": "116579999.99",
+    "netBase": "100499999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7444444.44",
+    "totalAmount": "100499999.99",
+    "netBase": "93055555.55"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19095100.50",
+    "totalAmount": "119595100.49",
+    "netBase": "100499999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1.005",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4419694.07",
+    "totalAmount": "100499999.99",
+    "netBase": "96080305.92"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.02",
+    "totalAmount": "0.14",
+    "netBase": "0.12"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.01",
+    "totalAmount": "0.12",
+    "netBase": "0.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.02",
+    "totalAmount": "0.14",
+    "netBase": "0.12"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.01",
+    "totalAmount": "0.12",
+    "netBase": "0.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.96",
+    "totalAmount": "14.18",
+    "netBase": "12.22"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.91",
+    "totalAmount": "12.22",
+    "netBase": "11.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.32",
+    "totalAmount": "14.54",
+    "netBase": "12.22"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.54",
+    "totalAmount": "12.22",
+    "netBase": "11.68"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.00",
+    "totalAmount": "14.47",
+    "netBase": "12.47"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.92",
+    "totalAmount": "12.47",
+    "netBase": "11.55"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2.37",
+    "totalAmount": "14.84",
+    "netBase": "12.47"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.55",
+    "totalAmount": "12.47",
+    "netBase": "11.92"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19.75",
+    "totalAmount": "143.20",
+    "netBase": "123.45"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "9.14",
+    "totalAmount": "123.45",
+    "netBase": "114.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "23.46",
+    "totalAmount": "146.91",
+    "netBase": "123.45"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5.43",
+    "totalAmount": "123.45",
+    "netBase": "118.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19.75",
+    "totalAmount": "143.20",
+    "netBase": "123.45"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "9.14",
+    "totalAmount": "123.45",
+    "netBase": "114.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "23.46",
+    "totalAmount": "146.91",
+    "netBase": "123.45"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5.43",
+    "totalAmount": "123.45",
+    "netBase": "118.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "39.48",
+    "totalAmount": "286.26",
+    "netBase": "246.78"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "18.28",
+    "totalAmount": "246.78",
+    "netBase": "228.50"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "46.89",
+    "totalAmount": "293.67",
+    "netBase": "246.78"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "10.85",
+    "totalAmount": "246.78",
+    "netBase": "235.93"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "65.83",
+    "totalAmount": "477.29",
+    "netBase": "411.46"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "30.48",
+    "totalAmount": "411.46",
+    "netBase": "380.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "78.18",
+    "totalAmount": "489.64",
+    "netBase": "411.46"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "18.09",
+    "totalAmount": "411.46",
+    "netBase": "393.37"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "198.51",
+    "totalAmount": "1439.18",
+    "netBase": "1240.67"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "91.90",
+    "totalAmount": "1240.67",
+    "netBase": "1148.77"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "235.73",
+    "totalAmount": "1476.40",
+    "netBase": "1240.67"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "54.56",
+    "totalAmount": "1240.67",
+    "netBase": "1186.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2438.50",
+    "totalAmount": "17679.14",
+    "netBase": "15240.64"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1128.94",
+    "totalAmount": "15240.64",
+    "netBase": "14111.70"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2895.74",
+    "totalAmount": "18136.38",
+    "netBase": "15240.64"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "670.24",
+    "totalAmount": "15240.64",
+    "netBase": "14570.40"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "197519999.98",
+    "totalAmount": "1432019999.86",
+    "netBase": "1234499999.88"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "91444444.44",
+    "totalAmount": "1234499999.88",
+    "netBase": "1143055555.44"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "234556234.48",
+    "totalAmount": "1469056234.36",
+    "netBase": "1234499999.88"
+   }
+  },
+  {
+   "in": {
+    "quantity": "12.345",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "54289674.95",
+    "totalAmount": "1234499999.88",
+    "netBase": "1180210324.93"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.16",
+    "totalAmount": "1.16",
+    "netBase": "1.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.07",
+    "totalAmount": "1.00",
+    "netBase": "0.93"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.19",
+    "totalAmount": "1.19",
+    "netBase": "1.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.04",
+    "totalAmount": "1.00",
+    "netBase": "0.96"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "15.84",
+    "totalAmount": "114.84",
+    "netBase": "99.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7.33",
+    "totalAmount": "99.00",
+    "netBase": "91.67"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "18.81",
+    "totalAmount": "117.81",
+    "netBase": "99.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.35",
+    "totalAmount": "99.00",
+    "netBase": "94.65"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "16.16",
+    "totalAmount": "117.16",
+    "netBase": "101.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7.48",
+    "totalAmount": "101.00",
+    "netBase": "93.52"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19.19",
+    "totalAmount": "120.19",
+    "netBase": "101.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4.44",
+    "totalAmount": "101.00",
+    "netBase": "96.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "160.00",
+    "totalAmount": "1160.00",
+    "netBase": "1000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "74.07",
+    "totalAmount": "1000.00",
+    "netBase": "925.93"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "190.00",
+    "totalAmount": "1190.00",
+    "netBase": "1000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "43.98",
+    "totalAmount": "1000.00",
+    "netBase": "956.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "160.00",
+    "totalAmount": "1160.00",
+    "netBase": "1000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "74.07",
+    "totalAmount": "1000.00",
+    "netBase": "925.93"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "190.00",
+    "totalAmount": "1190.00",
+    "netBase": "1000.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "43.98",
+    "totalAmount": "1000.00",
+    "netBase": "956.02"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "319.84",
+    "totalAmount": "2318.84",
+    "netBase": "1999.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "148.07",
+    "totalAmount": "1999.00",
+    "netBase": "1850.93"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "379.81",
+    "totalAmount": "2378.81",
+    "netBase": "1999.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "87.91",
+    "totalAmount": "1999.00",
+    "netBase": "1911.09"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "533.28",
+    "totalAmount": "3866.28",
+    "netBase": "3333.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "246.89",
+    "totalAmount": "3333.00",
+    "netBase": "3086.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "633.27",
+    "totalAmount": "3966.27",
+    "netBase": "3333.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "146.58",
+    "totalAmount": "3333.00",
+    "netBase": "3186.42"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1608.00",
+    "totalAmount": "11658.00",
+    "netBase": "10050.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "744.44",
+    "totalAmount": "10050.00",
+    "netBase": "9305.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1909.51",
+    "totalAmount": "11959.51",
+    "netBase": "10050.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "441.97",
+    "totalAmount": "10050.00",
+    "netBase": "9608.03"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19752.96",
+    "totalAmount": "143208.96",
+    "netBase": "123456.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "9144.89",
+    "totalAmount": "123456.00",
+    "netBase": "114311.11"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "23456.76",
+    "totalAmount": "146912.76",
+    "netBase": "123456.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5429.23",
+    "totalAmount": "123456.00",
+    "netBase": "118026.77"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1599999999.84",
+    "totalAmount": "11599999998.84",
+    "netBase": "9999999999.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "740740740.67",
+    "totalAmount": "9999999999.00",
+    "netBase": "9259259258.33"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1900009999.81",
+    "totalAmount": "11900009998.81",
+    "netBase": "9999999999.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "100",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "439770554.45",
+    "totalAmount": "9999999999.00",
+    "netBase": "9560229444.55"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.01",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.60",
+    "totalAmount": "11.60",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.01",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.74",
+    "totalAmount": "10.00",
+    "netBase": "9.26"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.01",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1.90",
+    "totalAmount": "11.90",
+    "netBase": "10.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.01",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "0.44",
+    "totalAmount": "10.00",
+    "netBase": "9.56"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "158.40",
+    "totalAmount": "1148.40",
+    "netBase": "990.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "73.33",
+    "totalAmount": "990.00",
+    "netBase": "916.67"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "188.10",
+    "totalAmount": "1178.10",
+    "netBase": "990.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "0.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "43.54",
+    "totalAmount": "990.00",
+    "netBase": "946.46"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1.005",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "161.60",
+    "totalAmount": "1171.60",
+    "netBase": "1010.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1.005",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "74.81",
+    "totalAmount": "1010.00",
+    "netBase": "935.19"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1.005",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "191.90",
+    "totalAmount": "1201.90",
+    "netBase": "1010.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1.005",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "44.42",
+    "totalAmount": "1010.00",
+    "netBase": "965.58"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "9.995",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1600.00",
+    "totalAmount": "11599.99",
+    "netBase": "9999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "9.995",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "740.74",
+    "totalAmount": "9999.99",
+    "netBase": "9259.25"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "9.995",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1900.01",
+    "totalAmount": "11900.00",
+    "netBase": "9999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "9.995",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "439.77",
+    "totalAmount": "9999.99",
+    "netBase": "9560.22"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1600.00",
+    "totalAmount": "11599.99",
+    "netBase": "9999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "10",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "740.74",
+    "totalAmount": "9999.99",
+    "netBase": "9259.25"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "10",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1900.01",
+    "totalAmount": "11900.00",
+    "netBase": "9999.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "10",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "439.77",
+    "totalAmount": "9999.99",
+    "netBase": "9560.22"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "19.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3198.40",
+    "totalAmount": "23188.38",
+    "netBase": "19989.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "19.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1480.74",
+    "totalAmount": "19989.98",
+    "netBase": "18509.24"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "19.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "3798.12",
+    "totalAmount": "23788.10",
+    "netBase": "19989.98"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "19.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "879.10",
+    "totalAmount": "19989.98",
+    "netBase": "19110.88"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "33.33",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "5332.80",
+    "totalAmount": "38662.77",
+    "netBase": "33329.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "33.33",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "2468.89",
+    "totalAmount": "33329.97",
+    "netBase": "30861.08"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "33.33",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "6332.73",
+    "totalAmount": "39662.70",
+    "netBase": "33329.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "33.33",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "1465.75",
+    "totalAmount": "33329.97",
+    "netBase": "31864.22"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "100.50",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "16079.98",
+    "totalAmount": "116579.88",
+    "netBase": "100499.90"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "100.50",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7444.44",
+    "totalAmount": "100499.90",
+    "netBase": "93055.46"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "100.50",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19095.08",
+    "totalAmount": "119594.98",
+    "netBase": "100499.90"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "100.50",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4419.69",
+    "totalAmount": "100499.90",
+    "netBase": "96080.21"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1234.56",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "197529.40",
+    "totalAmount": "1432088.17",
+    "netBase": "1234558.77"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1234.56",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "91448.80",
+    "totalAmount": "1234558.77",
+    "netBase": "1143109.97"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1234.56",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "234567.40",
+    "totalAmount": "1469126.17",
+    "netBase": "1234558.77"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "1234.56",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "54292.26",
+    "totalAmount": "1234558.77",
+    "netBase": "1180266.51"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "99999999.99",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "15999983998.40",
+    "totalAmount": "115999883988.40",
+    "netBase": "99999899990.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "99999999.99",
+    "taxRate": "8",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "7407399999.26",
+    "totalAmount": "99999899990.00",
+    "netBase": "92592499990.74"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "99999999.99",
+    "taxRate": "19.0001",
+    "taxIncluded": false,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "19000080998.00",
+    "totalAmount": "118999980988.00",
+    "netBase": "99999899990.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "999.999",
+    "unitPrice": "99999999.99",
+    "taxRate": "4.6",
+    "taxIncluded": true,
+    "discountAmount": "0"
+   },
+   "out": {
+    "taxAmount": "4397701146.79",
+    "totalAmount": "99999899990.00",
+    "netBase": "95602198843.21"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10.00",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "0.01"
+   },
+   "out": {
+    "taxAmount": "1.60",
+    "totalAmount": "11.59",
+    "netBase": "9.99"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10.00",
+    "taxRate": "16",
+    "taxIncluded": true,
+    "discountAmount": "0.01"
+   },
+   "out": {
+    "taxAmount": "1.38",
+    "totalAmount": "9.99",
+    "netBase": "8.61"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10.00",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "5"
+   },
+   "out": {
+    "taxAmount": "0.80",
+    "totalAmount": "5.80",
+    "netBase": "5.00"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10.00",
+    "taxRate": "16",
+    "taxIncluded": true,
+    "discountAmount": "5"
+   },
+   "out": {
+    "taxAmount": "0.69",
+    "totalAmount": "5.00",
+    "netBase": "4.31"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10.00",
+    "taxRate": "16",
+    "taxIncluded": false,
+    "discountAmount": "9.99"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "unitPrice": "10.00",
+    "taxRate": "16",
+    "taxIncluded": true,
+    "discountAmount": "9.99"
+   },
+   "out": {
+    "taxAmount": "0.00",
+    "totalAmount": "0.01",
+    "netBase": "0.01"
+   }
+  },
+  {
+   "in": {
+    "discountAmount": "10.01",
+    "quantity": "1",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false
+   },
+   "error": "DISCOUNT_EXCEEDS_LINE"
+  },
+  {
+   "in": {
+    "discountAmount": "0",
+    "quantity": "0",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false
+   },
+   "error": "INVALID_QUANTITY"
+  },
+  {
+   "in": {
+    "discountAmount": "0",
+    "quantity": "-1",
+    "unitPrice": "10",
+    "taxRate": "16",
+    "taxIncluded": false
+   },
+   "error": "INVALID_QUANTITY"
+  },
+  {
+   "in": {
+    "discountAmount": "0",
+    "quantity": "1",
+    "unitPrice": "1e3",
+    "taxRate": "16",
+    "taxIncluded": false
+   },
+   "error": "INVALID_AMOUNT"
+  },
+  {
+   "in": {
+    "discountAmount": "0",
+    "quantity": "1",
+    "unitPrice": "10",
+    "taxRate": "abc",
+    "taxIncluded": false
+   },
+   "error": "INVALID_TAX_RATE"
+  },
+  {
+   "in": {
+    "discountAmount": "0",
+    "quantity": "999999999999",
+    "unitPrice": "999999999999",
+    "taxRate": "16",
+    "taxIncluded": false
+   },
+   "error": "AMOUNT_OVERFLOW"
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+//! Exact commercial arithmetic (F02-A). Same integer algorithm as packages/local-identity/src/money.js, proven by
+//! the shared vectors. No floats anywhere: amounts are cents in i128 and every input is a decimal string.
+const MAX_MINOR: i128 = 100_000_000_000_000; // 10^14, far below i64
+
+fn parse_scaled(text: &str, scale: usize, code: &str) -> Result<i128, String> {
+    let err = || code.to_string();
+    let (whole, frac) = match text.split_once('.') { Some((w, f)) => (w, f), None => (text, "") };
+    let ok = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty() || whole.len() > 12 || !ok(whole) || !ok(frac) || frac.len() > 6 || (text.contains('.') && frac.is_empty()) { return Err(err()); }
+    let mut f = frac.to_string();
+    while f.len() < scale + 1 { f.push('0'); }
+    let base: i128 = format!("{whole}{}", &f[..scale]).parse().map_err(|_| err())?;
+    let v = if f.as_bytes()[scale] >= b'5' { base + 1 } else { base };
+    if v > MAX_MINOR { return Err("AMOUNT_OVERFLOW".into()); }
+    Ok(v)
+}
+fn div_round(n: i128, d: i128) -> i128 { (2 * n + d) / (2 * d) }
+fn fmt(v: i128) -> String { let s = format!("{v:03}"); format!("{}.{}", &s[..s.len() - 2], &s[s.len() - 2..]) }
+
+pub struct Line<'a> { pub quantity: &'a str, pub unit_price: &'a str, pub tax_rate: &'a str, pub tax_included: bool, pub discount: &'a str }
+pub struct Totals { pub net_base: String, pub tax_amount: String, pub total_amount: String }
+
+pub fn line_totals(l: &Line) -> Result<Totals, String> {
+    let qty = parse_scaled(l.quantity, 3, "INVALID_QUANTITY")?;
+    let unit = parse_scaled(l.unit_price, 2, "INVALID_AMOUNT")?;
+    let rate = parse_scaled(l.tax_rate, 4, "INVALID_TAX_RATE")?;
+    let discount = parse_scaled(l.discount, 2, "INVALID_DISCOUNT")?;
+    if qty == 0 { return Err("INVALID_QUANTITY".into()); }
+    let gross = div_round(unit * qty, 1000) - discount;
+    if gross < 0 { return Err("DISCOUNT_EXCEEDS_LINE".into()); }
+    let base = if l.tax_included { div_round(gross * 1_000_000, 1_000_000 + rate) } else { gross };
+    let tax = if l.tax_included { gross - base } else { div_round(base * rate, 1_000_000) };
+    if base + tax > MAX_MINOR { return Err("AMOUNT_OVERFLOW".into()); }
+    Ok(Totals { net_base: fmt(base), tax_amount: fmt(tax), total_amount: fmt(base + tax) })
+}
