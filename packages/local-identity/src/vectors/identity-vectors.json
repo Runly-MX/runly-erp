@@ -1,0 +1,44 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "value": {
+    "b": 1,
+    "a": [
+     2,
+     {
+      "d": "x",
+      "c": null
+     }
+    ]
+   },
+   "canonical": "{\"a\":[2,{\"c\":null,\"d\":\"x\"}],\"b\":1}",
+   "sha256": "9fe55546c39bd0823ed23b98aba2318428d7d3bd840e1f8557bfe85ff14c2b5a"
+  },
+  {
+   "value": {
+    "name": "Ñandú ☕",
+    "t": true,
+    "n": -7,
+    "z": 0
+   },
+   "canonical": "{\"n\":-7,\"name\":\"Ñandú ☕\",\"t\":true,\"z\":0}",
+   "sha256": "46cf5fdf88ddafda376f526268733f1d8a5ab23752375e5fba273eb7308bc2f1"
+  },
+  {
+   "value": {
+    "q": "a\"b\\c\nd"
+   },
+   "canonical": "{\"q\":\"a\\\"b\\\\c\\nd\"}",
+   "sha256": "721dcaba5e897d89f8f883729d7f60c2e3fe5dccd00b7794c71f3c3994e8eced"
+  },
+  {
+   "value": {
+    "e": [],
+    "o": {}
+   },
+   "canonical": "{\"e\":[],\"o\":{}}",
+   "sha256": "9917b0f57ac48c5b881889a773ac2a05c0be923df5e635b1cd7ed21ee0a996b0"
+  }
+ ]
+}

@@ -198,3 +198,63 @@ fn invalidation_and_first_download_fail_closed() {
     assert_eq!(s.catalog_by_code("co", "p1-S0").unwrap_err(), "PROJECTION_INCOMPLETE");
     assert!(s.projection_cursor("co").unwrap().is_none(), "recovery restarts from a full pass");
 }
+
+#[test]
+fn canonical_json_hashes_equal_the_shared_vectors() {
+    let v: Value = serde_json::from_str(include_str!("../../../../packages/local-identity/src/vectors/identity-vectors.json")).unwrap();
+    for c in v["cases"].as_array().unwrap() {
+        let canon = serde_json::to_string(&c["value"]).unwrap(); // serde_json maps are sorted: same bytes as the JS canonicalJson
+        assert_eq!(canon, c["canonical"].as_str().unwrap());
+        let h: String = ring::digest::digest(&ring::digest::SHA256, canon.as_bytes()).as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(h, c["sha256"].as_str().unwrap());
+    }
+}
+
+#[test]
+fn financial_payloads_are_not_recoverable_from_the_database_wal_or_backups() {
+    let d = dir("sealed"); let mut s = open(&d); series(&mut s); lease(&mut s, "l1", 1, 50, 0).unwrap();
+    let secret = "SENTINEL-CLIENTE-JUAN-PEREZ-TOTAL-98765.43";
+    s.folio_issue(&actor(), "s1", &uuid(1), "commerce.lab.folio", "LAB", None, json!({ "customer": secret, "totalAmount": "98765.43" }), 10).unwrap();
+    let bk = s.backup_create(&d.join("bk"), "d1", "co", 99).unwrap(); let _ = bk;
+    // Live database + WAL (before checkpoint) + backup: none contains the clear payload; the folio number is intentionally not a secret.
+    let scan = |p: &PathBuf| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).contains("SENTINEL-CLIENTE") || String::from_utf8_lossy(&b).contains("98765.43")).unwrap_or(false);
+    let files = [d.join("store.db"), d.join("store.db-wal"), d.join("bk").join("runly-backup-99.db")];
+    for f in &files { assert!(!scan(f), "clear payload found in {}", f.display()); }
+    // And it IS recoverable through the sealed path with the right keys.
+    let h = s.history("co", 5).unwrap();
+    assert_eq!(h[0]["payload"]["customer"], json!(secret));
+}
+
+/// F02-A measurements (run in release): `cargo test --release --test folio -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn bench_f02a() {
+    use std::time::Instant;
+    let pct = |v: &mut Vec<u128>, p: f64| { v.sort(); v[((v.len() as f64 - 1.0) * p) as usize] as f64 / 1000.0 };
+    for n in [3_000usize, 10_000, 100_000] {
+        let d = dir(&format!("bench{n}")); let mut s = open(&d); series(&mut s); lease(&mut s, "l1", 1, 100_000, 0).unwrap();
+        let ids: Vec<String> = (0..n).map(|i| format!("p{i}")).collect(); let idr: Vec<&str> = ids.iter().map(|x| x.as_str()).collect();
+        let vids: Vec<&str> = vec![];
+        let t = Instant::now();
+        let (g, f) = s.projection_begin("co", 1).unwrap();
+        for chunk in ids.chunks(500) { let items: Vec<Value> = chunk.iter().map(|id| prow(id, 1, 1000)).collect(); s.apply_projection_page("co", &items, "c", g, 2).unwrap(); }
+        s.projection_finish("co", &man(&idr, &vids), f, g, &json!({}), 3).unwrap();
+        let first = t.elapsed().as_millis();
+        // update: 2% of products changed, staged then activated atomically
+        let t = Instant::now();
+        let (g, f) = s.projection_begin("co", 4).unwrap();
+        let changed: Vec<Value> = ids.iter().step_by(50).map(|id| prow(id, 1, 1234)).collect();
+        for chunk in changed.chunks(500) { s.apply_projection_page("co", chunk, "c2", g, 5).unwrap(); }
+        let stage_ms = t.elapsed().as_millis();
+        let t = Instant::now();
+        assert_eq!(s.projection_finish("co", &man(&idr, &vids), f, g, &json!({}), 6).unwrap()["activated"], true);
+        let activate_ms = t.elapsed().as_millis();
+        let (mut sku, mut part) = (vec![], vec![]);
+        for i in 0..300 { let t = Instant::now(); s.catalog_by_code("co", &format!("p{}-S0", (i * 37) % n)).unwrap(); sku.push(t.elapsed().as_micros()); }
+        for _ in 0..30 { let t = Instant::now(); s.catalog_search("co", "prod p77", 20, None).unwrap(); part.push(t.elapsed().as_micros()); }
+        let mut fol = vec![];
+        for i in 0..2000u32 { let t = Instant::now(); issue(&mut s, 10_000 + i).unwrap(); fol.push(t.elapsed().as_micros()); }
+        let db = std::fs::metadata(d.join("store.db")).unwrap().len() as f64 / 1_048_576.0;
+        println!("BENCH n={n} firstDownload={first}ms stage2%={stage_ms}ms activate={activate_ms}ms sku_p50={:.2}ms sku_p95={:.2}ms partial_p50={:.2}ms folio+journal_p50={:.2}ms p95={:.2}ms db={db:.1}MiB", pct(&mut sku, 0.5), pct(&mut sku, 0.95), pct(&mut part, 0.5), pct(&mut fol, 0.5), pct(&mut fol, 0.95));
+    }
+}

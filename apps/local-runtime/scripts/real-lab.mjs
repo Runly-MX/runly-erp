@@ -178,14 +178,14 @@ try {
   await B.db.catalogProduct.deleteMany({ where: { id: toDelete } })
   const i2 = await sync()
   const blockedAfterDelete = await search('SKU-000010')
-  step('N12. a hard-deleted product is detected by the manifest: INCOMPLETE, reads refused, restart queued', i2.v.summary.pull.verdict?.state === 'INCOMPLETE' && /PROJECTION_INCOMPLETE/.test(blockedAfterDelete.e ?? ''), JSON.stringify(i2.v.summary.pull.verdict))
+  step('N12. a hard-deleted product is detected by the manifest: the update is rejected as a whole and the previous complete catalog keeps serving', i2.v.summary.pull.verdict?.activated === false && i2.v.summary.pull.verdict?.rejected === 'MANIFEST_MISMATCH' && !blockedAfterDelete.e, JSON.stringify(i2.v.summary.pull.verdict))
   const i3 = await sync()
   const gone = await search(delSku)
   step('N13. the full pass drops the deleted product and the catalog is usable again', i3.v.summary.pull.verdict?.state === 'COMPLETE' && !gone.v.items.length && (await search('SKU-000011')).v.items.length === 1, JSON.stringify(i3.v.summary.pull.verdict))
   const aVar = B.vrows.at(-1)
   await B.db.catalogProductVariant.delete({ where: { id: aVar.id } })
   const i4 = await sync(), i5 = await sync()
-  step('N14. a hard-deleted variant (no version change at all) is caught through the variant digest and removed', i4.v.summary.pull.verdict?.state === 'INCOMPLETE' && i5.v.summary.pull.verdict?.state === 'COMPLETE' && !(await search(aVar.barcode)).v.items.length, `${i4.v.summary.pull.verdict?.state}->${i5.v.summary.pull.verdict?.state}`)
+  step('N14. a hard-deleted variant (no version change at all) is caught through the variant digest and removed', i4.v.summary.pull.verdict?.activated === false && i5.v.summary.pull.verdict?.activated === true && !(await search(aVar.barcode)).v.items.length, `${i4.v.summary.pull.verdict?.rejected}->${i5.v.summary.pull.verdict?.mode}`)
 
   // ---- Simulated time (NOT 30 real days) ----
   const probe = async (label) => { const a = (await inv('identity_status')).v; const s = await search('SKU-000005'); return { label, auth: a.authorization ?? a.mode ?? null, read: s.ok && s.v.ok !== false && s.v.items?.length === 1, reason: s.v?.reason ?? s.e ?? null } }
