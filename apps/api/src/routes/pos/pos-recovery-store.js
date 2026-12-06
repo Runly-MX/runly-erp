@@ -86,7 +86,7 @@ export function createPosRecoveryStore({ commands, prisma }) {
     const waiter = value.waiterId ? await tx.userProfile.findUnique({ where: { id: value.waiterId }, select: { displayName: true } }) : null;
     const dispatches=await tx.posKitchenDispatch.findMany({where:{companyId,orderId:id},orderBy:{sequence:'asc'}});
     return commerceDto({ ...value, lines, guests, payments, refunds, table, dispatches, waiterName: waiter?.displayName ?? null,
-      receipts:receipts.map(({id,receiptNumber,kind,createdAt})=>({id,receiptNumber,kind,createdAt})),
+      receipts:receipts.map(({id,receiptNumber,folioText,kind,createdAt})=>({id,receiptNumber,folioText:folioText??null,kind,createdAt})),
       historicalCurrencyUnknown: !value.currency,
       refundedAmount: amount(value.refundedAmount), netPaidAmount: amount(net), remainingAmount: amount(remaining),
       refundStatus: decimal(value.refundedAmount).eq(0) ? 'NONE' : (decimal(value.refundedAmount).eq(value.paidAmount) ? 'FULL' : 'PARTIAL'),

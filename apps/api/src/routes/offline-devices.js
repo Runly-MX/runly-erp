@@ -3,6 +3,7 @@ import { createOfflineDeviceService, OfflineDeviceError } from '../services/offl
 import { createOfflineCatalogProjectionService } from '../services/offline-catalog-projection-service.js'
 import { createPosFolioService } from './pos/pos-folio-service.js'
 import { createPosQuotaService } from './pos/pos-quota-service.js'
+import { createPosReceiptProfileService } from './pos/pos-receipt-profile-service.js'
 
 // F01-C device provisioning. Every route needs a signed-in user and a resolved company; the service checks
 // identity.devices.* (or, for renewal, that the caller is a user of the device's grant).
@@ -90,6 +91,13 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await deviceFor(c)
       if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
       return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId }), serverTime: Date.now() })
+    } catch (err) { return fail(c, err) }
+  })
+  // F02-D: receipt profile + outlet/terminal names for offline receipts (signed read, no user session).
+  app.get('/offline-devices/sync/receipt-profile', async (c) => {
+    try {
+      const device = await deviceFor(c)
+      return c.json(await createPosReceiptProfileService({ prisma }).forDevice({ companyId: device.companyId, outletId: device.branchId, terminalId: device.terminalId }))
     } catch (err) { return fail(c, err) }
   })
   return app

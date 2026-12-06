@@ -36,7 +36,7 @@ function RetailOrdersView() {
   const requested=params.get('order')
   const [openId, setOpenId] = useState(()=>/^[0-9a-f-]{36}$/i.test(requested??'')?requested:null)
   useEffect(() => { const t = setTimeout(() => { setSearch(text.trim()); setPage(1) }, 300); return () => clearTimeout(t) }, [text])
-  const validSearch = /^#?\d{1,9}$/.test(search) ? search : ''
+  const validSearch = /^#?\d{1,9}$|^[A-Za-z0-9][A-Za-z0-9-]{2,39}$/.test(search) ? search : ''
 
   const context = useQuery({
     queryKey: ['pos-retail-context', activeCompanyId, null, null, token],
@@ -79,7 +79,7 @@ function RetailOrdersView() {
       <PageHeader title={retailOnly ? 'Órdenes de tienda' : 'Órdenes'} description={retailOnly ? 'Ventas de mostrador: consulta, comprobantes, cancelaciones y devoluciones.' : 'Ventas de mostrador y cuentas de restaurante: consulta, comprobantes, cancelaciones y devoluciones.'} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} placeholder="Folio de venta o comprobante" aria-label="Buscar por folio de venta o de comprobante" inputMode="numeric" className="min-w-48 flex-1" />
+        <SearchInput value={text} onChange={(e) => setText(e.target.value)} onClear={() => setText('')} placeholder="Folio, venta o comprobante" aria-label="Buscar por folio, número de venta o comprobante anterior" className="min-w-48 flex-1" />
         <div className="hidden items-center gap-2 md:flex">
           <FilterBar filters={filterDefs} value={filters} onChange={setFilters} />
         </div>
@@ -106,7 +106,7 @@ function RetailOrdersView() {
                 <li key={o.id}>
                   <button type="button" onClick={() => setOpenId(o.id)} className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-[hsl(var(--muted))]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--ring))]">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-[hsl(var(--foreground))]">{o.experience === 'RESTAURANT' ? `${o.orderLabel ?? 'Cuenta'} · cuenta #${o.orderNumber}` : `Venta #${o.orderNumber}`}{o.receiptNumber ? ` · comprobante #${o.receiptNumber}` : ''}</span>
+                      <span className="block font-semibold text-[hsl(var(--foreground))]">{o.experience === 'RESTAURANT' ? `${o.orderLabel ?? 'Cuenta'} · cuenta #${o.orderNumber}` : `Venta #${o.orderNumber}`}{o.folioText ? ` · folio ${o.folioText}` : o.receiptNumber ? ` · comprobante #${o.receiptNumber}` : ''}</span>
                       <span className="block text-xs text-[hsl(var(--muted-foreground))]">{when(o.openedAt)} · {o.lineCount === 1 ? '1 artículo' : `${o.lineCount} artículos`}{o.waiterName && o.experience === 'RESTAURANT' ? ` · ${o.waiterName}` : ''}{outlets.length > 1 ? ` · ${outlets.find((x) => x.id === o.outletId)?.name ?? ''}` : ''}</span>
                     </span>
                     <StatusPill size="sm" tone={meta.tone}>{meta.label}</StatusPill>

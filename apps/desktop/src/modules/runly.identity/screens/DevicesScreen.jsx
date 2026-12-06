@@ -7,6 +7,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { runly } from "../../../lib/runly";
 import TerminalAuthorityPanel from "./TerminalAuthorityPanel.jsx";
+import ReceiptProfilePanel from "./ReceiptProfilePanel.jsx";
 
 const APP_LABELS = { "runly.pos": "Punto de venta", "runly.inventory": "Inventarios", "runly.attendance": "Asistencia", "runly.ledger": "Contabilidad", "runly.prototype": "Prototipo" };
 const when = (v) => (v ? new Date(v).toLocaleString("es-MX") : "-");
@@ -51,6 +52,7 @@ export default function DevicesScreen() {
       <DataTable columns={columns} data={query.data?.data ?? []} isLoading={query.isLoading} isError={query.isError} onRetry={query.refetch} emptyTitle="Sin dispositivos" emptyDescription="Los equipos se aprovisionan desde la propia aplicacion local con una cuenta administradora." getRowId={(d) => d.id} />
       <ConfirmDialog open={Boolean(target)} onOpenChange={(o) => !o && setTarget(null)} title="Revocar dispositivo" description={`El equipo "${target?.label ?? ""}" dejara de poder crear operaciones y de descargar datos. Lo que ya registro se conserva y debera conciliarse.`} confirmLabel="Revocar" loading={revoke.isPending} onConfirm={() => revoke.mutate(target)} />
       <TerminalAuthorityPanel can={can} />
+      <ReceiptProfilePanel can={can} />
     </div>
   );
 }

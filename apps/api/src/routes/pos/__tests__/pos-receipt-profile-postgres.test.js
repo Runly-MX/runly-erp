@@ -1,0 +1,88 @@
+// F02-D: receipt profile against real PostgreSQL carrying the REAL migration (scripts/test-pos-commercial-postgres.mjs).
+// Versioning, PNG validation, audit, device view, and "a document keeps the profile it was issued with". Synthetic data.
+import { before, after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { crc32, deflateSync } from 'node:zlib';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { createPosReceiptProfileService, validateLogoPng } from '../pos-receipt-profile-service.js';
+import { createPosReceiptDocuments } from '../pos-receipt-documents.js';
+
+const url = process.env.RUNLY_COMMERCE_TEST_DATABASE_URL;
+if (url && (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname) || new URL(url).pathname !== '/commerce_test')) throw new Error('Usa commerce_test local desechable.');
+
+const chunk = (type, data) => { const t = Buffer.from(type, 'latin1'), len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, crc]); };
+function png(w, h, extra = []) {
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 1; ihdr[9] = 0;
+  const raw = Buffer.alloc((Math.ceil(w / 8) + 1) * h);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), ...extra, chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+describe('PNG logo validation (no database)', () => {
+  it('accepts a plain 1-bit PNG and refuses text chunks, oversize, trailing data and non-PNG', () => {
+    assert.match(validateLogoPng(png(64, 32)).sha256, /^[0-9a-f]{64}$/);
+    const bad = (b, re) => assert.throws(() => validateLogoPng(b), re);
+    bad(png(64, 32, [chunk('tEXt', Buffer.from('Comment\0<script>'))]), /metadatos/);
+    bad(png(600, 10), /576/);
+    bad(Buffer.concat([png(8, 8), Buffer.from('MZ')]), /adicionales/);
+    bad(Buffer.from('GIF89a'.padEnd(64, 'x')), /PNG/);
+    bad(Buffer.alloc(70 * 1024), /64 KB/);
+  });
+});
+
+describe('F02-D receipt profile on PostgreSQL', { skip: !url }, () => {
+  let db; let seq = 0;
+  const uuid = async () => (await db.$queryRaw`SELECT uuidv7()::text AS id`)[0].id;
+  before(() => { db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }); });
+  after(async () => { await db?.$disconnect(); });
+
+  async function tenant() {
+    const company = await db.company.create({ data: { id: await uuid(), name: 'Empresa F02D', slug: `f02d-${Date.now()}-${++seq}` } });
+    const actor = await db.userProfile.create({ data: { id: await uuid(), authUserId: await uuid(), displayName: 'Admin', email: `f02d-${Date.now()}-${seq}@example.test` } });
+    const outlet = await db.posOutlet.create({ data: { companyId: company.id, name: 'Centro', mode: 'RETAIL' } });
+    const terminal = await db.posTerminal.create({ data: { companyId: company.id, outletId: outlet.id, name: 'Caja 1' } });
+    return { company, actor, outlet, terminal };
+  }
+
+  it('defaults to the company name, versions every save, refuses a stale version and audits the change', async () => {
+    const f = await tenant(), svc = createPosReceiptProfileService({ prisma: db });
+    const d = await svc.get({ companyId: f.company.id });
+    assert.equal(d.version, 0); assert.equal(d.businessName, 'Empresa F02D'); assert.equal(d.paperWidth, 58);
+    const v1 = await svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 0, businessName: 'Cafe\u202e Ñandú', thanks: 'Gracias', paperWidth: 80, showSku: true } });
+    assert.equal(v1.version, 1); assert.equal(v1.businessName, 'Cafe Ñandú', 'bidi override stripped'); assert.equal(v1.paperWidth, 80);
+    await assert.rejects(svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 0, thanks: 'x' } }), (e) => e.code === 'VERSION_CONFLICT');
+    await assert.rejects(svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 1, paperWidth: 100 } }), (e) => e.code === 'VALIDATION_ERROR');
+    const v2 = await svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 1, logoPngBase64: png(96, 48).toString('base64') } });
+    assert.equal(v2.version, 2); assert.ok(v2.hasLogo); assert.match(v2.logoSha256, /^[0-9a-f]{64}$/);
+    await assert.rejects(svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 2, logoPngBase64: png(8, 8, [chunk('iTXt', Buffer.from('x'))]).toString('base64') } }), (e) => e.code === 'VALIDATION_ERROR');
+    const audits = await db.auditLog.count({ where: { entityType: 'PosReceiptProfile', action: 'pos.receipt.profile.update' } });
+    assert.ok(audits >= 2);
+    const dev = await svc.forDevice({ companyId: f.company.id, outletId: f.outlet.id, terminalId: f.terminal.id });
+    assert.equal(dev.profile.outletName, 'Centro'); assert.equal(dev.profile.terminalName, 'Caja 1'); assert.equal(dev.profile.version, 2); assert.ok(dev.profile.logoPngBase64);
+    const pv = svc.preview({ input: { businessName: 'Vista <b>', thanks: 'Hola' } });
+    assert.ok(pv[58].includes('Vista &lt;b&gt;') && pv[80].includes('width:48ch'));
+  });
+
+  it('a document keeps the profile it was issued with; the folio column is primary when rendering', async () => {
+    const f = await tenant(), svc = createPosReceiptProfileService({ prisma: db }), docs = createPosReceiptDocuments();
+    await svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 0, businessName: 'Version Uno', thanks: 'Gracias uno' } });
+    const order = { id: await uuid(), companyId: f.company.id, outletId: f.outlet.id, terminalId: f.terminal.id, orderNumber: 7, status: 'PAID', currency: 'MXN',
+      subtotalAmount: '43.10', taxAmount: '6.90', totalAmount: '50.00', paidAmount: '50.00', refundedAmount: '0.00',
+      lines: [{ id: await uuid(), productId: await uuid(), productName: 'Pan', quantity: '1', unitPrice: '50.00', discountAmount: '0', totalAmount: '50.00', taxAmount: '6.90' }],
+      payments: [{ id: await uuid(), paymentMethodId: await uuid(), status: 'CAPTURED', amount: '50.00', tenderedAmount: '50.00', changeAmount: '0.00' }] };
+    const first = await docs.snapshot(db, order, 'SALE', 1);
+    await svc.update({ companyId: f.company.id, actorId: f.actor.id, input: { version: 1, businessName: 'Version Dos', thanks: 'Gracias dos' } });
+    const second = await docs.snapshot(db, order, 'SALE', 2);
+    assert.equal(first.document.profile.version, 1); assert.equal(second.document.profile.version, 2);
+    const receipt = { companyId: f.company.id, kind: 'SALE', receiptNumber: 1, folioText: 'CTR-C01-00000009', folioNumber: 9n, payload: first, createdAt: new Date() };
+    const doc = docs.document(receipt);
+    assert.equal(doc.header.folioText, 'CTR-C01-00000009'); assert.equal(doc.header.folioNumber, '9');
+    const html = docs.render(doc, 'BROWSER', true).html;
+    assert.ok(html.includes('Version Uno') && html.includes('Gracias uno') && !html.includes('Version Dos'), 'reprint uses the issued profile');
+    assert.match(html, /Folio +CTR-C01-00000009/); assert.match(html, /Ref\. anterior +#1/); assert.match(html, /Orden +#7/); assert.ok(html.includes('*** COPIA ***'));
+    const text = Buffer.from(docs.render(doc, 'BLUETOOTH', false).dataBase64, 'base64').toString('ascii');
+    assert.ok(text.split('\n').every((l) => l.length <= 32) && !text.includes('COPIA') && /[ -~\n]*/.test(text));
+    const legacy = docs.document({ ...receipt, folioText: null, folioNumber: null, payload: { ...first, document: { ...first.document, profile: undefined } } });
+    assert.match(docs.render(legacy, 'BROWSER', false).html, /Folio +#1/);
+  });
+});

@@ -1,4 +1,6 @@
+import {layoutReceipt,modelFromServerDocument,receiptHtml,receiptText} from '@runly/local-identity';
 import {amount,decimal,fail,json,sum} from './pos-contracts.js';
+import {profileFields} from './pos-receipt-profile-service.js';
 
 export function createPosReceiptDocuments() {
   function project(receipt, metadata={}) {
@@ -39,38 +41,39 @@ export function createPosReceiptDocuments() {
   async function snapshot(tx,order,kind,receiptNumber,extra={}) {
     const refundSession=extra.refund?.sessionId?await tx.posSession.findFirst({where:{id:extra.refund.sessionId,companyId:order.companyId,outletId:order.outletId}}):null;
     const terminalId=refundSession?.terminalId??order.terminalId;
-    const [company,outlet,terminal,methods,time]=await Promise.all([
+    const [company,outlet,terminal,methods,time,profile]=await Promise.all([
       tx.company.findUnique({where:{id:order.companyId},select:{name:true}}),
       tx.posOutlet.findFirst({where:{id:order.outletId,companyId:order.companyId},select:{name:true}}),
       terminalId?tx.posTerminal.findFirst({where:{id:terminalId,companyId:order.companyId},select:{name:true}}):null,
       tx.posPaymentMethod.findMany({where:{companyId:order.companyId,id:{in:order.payments.map((p)=>p.paymentMethodId)}},select:{id:true,name:true,kind:true}}),
       tx.$queryRaw`SELECT CURRENT_TIMESTAMP AS issued_at`,
+      tx.posReceiptProfile.findUnique({where:{companyId:order.companyId}}),
     ]);
     const payload=json({order,...extra,paymentMethods:methods});
     const document=project({companyId:order.companyId,kind,receiptNumber,payload,createdAt:time[0].issued_at},
       {companyName:company?.name,outletName:outlet?.name,terminalId,terminalName:terminal?.name});
     if(!document)fail('RECONCILIATION_REQUIRED','No se pudo generar el comprobante.');
+    // F02-D: the document keeps the receipt profile it was issued with; later profile edits only reach new documents.
+    if(profile)document.profile=profileFields(profile);
     return {...payload,document};
   }
 
   function document(receipt) {
     // Legacy snapshots are projected in memory, never rewritten or repriced.
-    if(receipt.payload?.document?.schemaVersion===1)return receipt.payload.document;
-    try{return project(receipt);}catch{return null;}
+    let doc;
+    if(receipt.payload?.document?.schemaVersion===1)doc=receipt.payload.document;
+    else{try{doc=project(receipt);}catch{doc=null;}}
+    // F02-D: the series folio lives on the receipt row (assigned in the same transaction); it is the primary identifier.
+    if(doc&&receipt.folioText)doc={...doc,header:{...doc.header,folioText:receipt.folioText,folioNumber:receipt.folioNumber==null?null:String(receipt.folioNumber)}};
+    return doc;
   }
   function render(doc,transport,copy) {
     if(!doc || doc.historicalCurrencyUnknown)fail('RECONCILIATION_REQUIRED','El comprobante histórico requiere conciliación antes de imprimir.');
-    const value={...doc,copy},h=doc.header;
-    const lines=[h.companyName??'Comprobante histórico',h.outletName??'',h.terminalName??'',
-      `${doc.kind==='REFUND'?'DEVOLUCIÓN':'VENTA'} #${h.receiptNumber}${copy?' — COPIA':''}`,`Orden #${h.orderNumber}`,h.issuedAt??'',
-      ...doc.lines.flatMap((l)=>[`${l.quantity} x ${l.name}${l.variantLabel?` / ${l.variantLabel}`:''}`,`${l.unitPrice} -> ${l.totalAmount}`]),
-      `Subtotal ${doc.totals.subtotalAmount}`,`Impuestos ${doc.totals.taxAmount}`,`TOTAL ${doc.totals.totalAmount} ${h.currency}`,
-      ...(doc.kind==='SALE'?[`Capturado ${doc.totals.capturedAmount}`,`Devuelto ${doc.totals.refundedAmount}`,`Aplicado neto ${doc.totals.netPaidAmount}`]:[]),
-      ...doc.payments.flatMap((p)=>[`${p.name??p.kind}: ${p.amount}`,p.tenderedAmount===null?'':`Recibido ${p.tenderedAmount}`,p.changeAmount===null?'':`Cambio ${p.changeAmount}`]),doc.notice];
-    const clean=(s)=>String(s).replace(/[\x00-\x1f\x7f]/g,' ');
-    const escape=(s)=>clean(s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    if(transport==='BROWSER')return{document:value,contentType:'text/html',html:`<!doctype html><html lang="es"><meta charset="utf-8"><title>Comprobante #${h.receiptNumber}</title><body><main>${lines.filter(Boolean).map((l)=>`<p>${escape(l)}</p>`).join('')}</main></body></html>`};
-    const text=lines.filter(Boolean).map((s)=>clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'?').match(/.{1,32}/g)?.join('\n')??'').join('\n')+'\n\n\n';
+    // F02-D: one shared layout (packages/local-identity receipt-layout.js) for web, server transports and the native POS.
+    const value={...doc,copy},h=doc.header,profile=doc.profile??null,columns=profile?.paperWidth===80?48:32;
+    const lines=layoutReceipt(modelFromServerDocument(doc,{copy,profile}),columns);
+    if(transport==='BROWSER')return{document:value,contentType:'text/html',html:receiptHtml(lines,{title:`Comprobante ${h.folioText??`#${h.receiptNumber}`}`,columns})};
+    const text=`${receiptText(lines,{ascii:true})}\n\n\n`;
     const bytes=Buffer.from(text,'ascii');
     if(bytes.length>2*1024*1024)fail('VALIDATION_ERROR','El comprobante excede el límite del transporte.',400);
     return{document:value,contentType:'text/plain',encoding:'base64',charset:'US-ASCII',dataBase64:bytes.toString('base64')};

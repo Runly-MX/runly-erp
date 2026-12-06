@@ -74,7 +74,7 @@ describe('Retail phase 3: real API, SDK, receipts and print attempts',{skip:!url
     const f=await fixture(),paid=(await pay(f,await order(f))).data;
     const attempt=options(),body={transport:'BROWSER'};
     const [a,b]=await Promise.all([f.client.commerce.createPrintJob(paid.receiptId,body,'token',attempt),client(f,router(f,peer)).commerce.createPrintJob(paid.receiptId,body,'token',attempt)]);
-    assert.deepEqual(a,b);assert.equal(a.data.status,'QUEUED');assert.equal(a.data.copy,false);assert.ok(a.data.payload.html.includes('&lt;script&gt;'));assert.ok(!a.data.payload.html.includes('<script>'));assert.ok(a.data.payload.html.includes('Aplicado neto 100.00'));
+    assert.deepEqual(a,b);assert.equal(a.data.status,'QUEUED');assert.equal(a.data.copy,false);assert.ok(a.data.payload.html.includes('&lt;script&gt;'));assert.ok(!a.data.payload.html.includes('<script>'));assert.match(a.data.payload.html,/Aplicado neto +100\.00/);
     const resultOptions=options();const failed=await f.client.commerce.finishPrintJob(a.data.jobId,{status:'FAILED',errorCode:'PRINTER_ABSENT'},'token',resultOptions);
     assert.deepEqual(await f.client.commerce.finishPrintJob(a.data.jobId,{status:'FAILED',errorCode:'PRINTER_ABSENT'},'token',resultOptions),failed);
     const alias=await f.app.request(`/pos/v2/receipts/${paid.receiptId}/print-jobs/${a.data.jobId}/result`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':resultOptions.idempotencyKey},body:JSON.stringify({status:'FAILED',errorCode:'PRINTER_ABSENT'})});

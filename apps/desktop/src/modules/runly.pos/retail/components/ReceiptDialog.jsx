@@ -8,6 +8,11 @@ import { useReceiptPrinting } from '../hooks/useReceiptPrinting.js'
 import { classifyPosError } from '../lib/retailErrors.js'
 import { PRINT_STATUS_META, formatMoney, formatQuantity } from '../lib/retailRules.js'
 
+// F02-D: the series folio is the primary identifier; the legacy number is a labelled secondary reference.
+export function receiptLabel(folioText, receiptNumber) {
+  return folioText ? `Folio ${folioText}` : `Comprobante #${receiptNumber}`
+}
+
 function when(value) {
   try { return new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) } catch { return '' }
 }
@@ -40,8 +45,8 @@ export default function ReceiptDialog({ receiptId, token, onClose }) {
       <DialogContent size="lg" scrollable className="p-0 md:p-0">
         <div className="shrink-0 border-b border-[hsl(var(--border))] px-6 pb-1 pt-5 pr-12">
           <DialogHeader icon={Receipt}>
-            <DialogTitle>{doc ? `${doc.kind === 'REFUND' ? 'Devolución' : 'Venta'} · comprobante #${doc.header.receiptNumber}` : 'Comprobante'}</DialogTitle>
-            <DialogDescription>{doc ? `Orden #${doc.header.orderNumber} · ${when(doc.header.issuedAt)}` : 'Cargando...'}</DialogDescription>
+            <DialogTitle>{doc ? `${doc.kind === 'REFUND' ? 'Devolución' : 'Venta'} · ${receiptLabel(doc.header.folioText, doc.header.receiptNumber)}` : 'Comprobante'}</DialogTitle>
+            <DialogDescription>{doc ? [doc.header.folioText ? `Ref. anterior #${doc.header.receiptNumber}` : null, `Orden #${doc.header.orderNumber}`, when(doc.header.issuedAt)].filter(Boolean).join(' · ') : 'Cargando...'}</DialogDescription>
           </DialogHeader>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
@@ -59,7 +64,8 @@ export default function ReceiptDialog({ receiptId, token, onClose }) {
                 <header className="space-y-0.5 border-b border-dashed border-[hsl(var(--border))] pb-2 text-center">
                   {doc.header.companyName && <p className="font-bold">{doc.header.companyName}</p>}
                   <p>{[doc.header.outletName, doc.header.terminalName].filter(Boolean).join(' · ')}</p>
-                  <p className="font-bold">{doc.kind === 'REFUND' ? 'DEVOLUCIÓN' : 'VENTA'} #{doc.header.receiptNumber}{doc.copy ? ' · COPIA' : ''}</p>
+                  <p className="font-bold">{doc.kind === 'REFUND' ? 'DEVOLUCIÓN' : 'VENTA'} {doc.header.folioText ?? `#${doc.header.receiptNumber}`}{doc.copy ? ' · COPIA' : ''}</p>
+                  {doc.header.folioText && <p className="text-xs text-[hsl(var(--muted-foreground))]">Ref. anterior #{doc.header.receiptNumber}</p>}
                 </header>
                 <ul className="space-y-1 border-b border-dashed border-[hsl(var(--border))] py-2">
                   {doc.lines.map((l) => (

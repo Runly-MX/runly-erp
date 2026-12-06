@@ -3391,6 +3391,33 @@ model PosSettings {
   @@map("pos_settings")
 }
 
+/// F02-D: company receipt profile (versioned; sale documents copy the version they were issued with).
+model PosReceiptProfile {
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId        String   @db.Uuid @map("company_id")
+  version          Int      @default(1)
+  businessName     String?  @map("business_name")
+  address          String?
+  phone            String?
+  taxId            String?  @map("tax_id")
+  thanks           String?
+  promo            String?
+  returnPolicy     String?  @map("return_policy")
+  showLogo         Boolean  @default(true) @map("show_logo")
+  showSku          Boolean  @default(false) @map("show_sku")
+  showTaxBreakdown Boolean  @default(false) @map("show_tax_breakdown")
+  showCashier      Boolean  @default(true) @map("show_cashier")
+  paperWidth       Int      @default(58) @map("paper_width")
+  logoPng          Bytes?   @map("logo_png")
+  logoSha256       String?  @map("logo_sha256")
+  updatedById      String?  @db.Uuid @map("updated_by_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([companyId])
+  @@map("pos_receipt_profile")
+}
+
 model PosOutlet {
   id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   companyId           String   @db.Uuid @map("company_id")

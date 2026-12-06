@@ -96,7 +96,7 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
                       {order.receipts.map((r) => (
                         <li key={r.id}>
                           <Button variant="outline" onClick={() => setSub({ kind: 'receipt', id: r.id })}>
-                            <Receipt className="h-4 w-4" aria-hidden="true" />{r.kind === 'REFUND' ? 'Devolución' : r.kind === 'REPRINT' ? 'Copia' : 'Venta'} #{r.receiptNumber}
+                            <Receipt className="h-4 w-4" aria-hidden="true" />{r.kind === 'REFUND' ? 'Devolución' : r.kind === 'REPRINT' ? 'Copia' : 'Venta'} {r.folioText ?? `#${r.receiptNumber}`}{r.folioText && <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">Ref. anterior #{r.receiptNumber}</span>}
                           </Button>
                         </li>
                       ))}

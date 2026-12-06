@@ -12,5 +12,9 @@ export function createPosCommercialDomain({ request, withAuthHeaders }) {
     assignQuota: (data, token) => send('POST', '/pos/commercial/quotas', data, token),
     returnQuota: (id, data, token) => send('POST', `/pos/commercial/quotas/${encodeURIComponent(id)}/return`, data, token),
     closeQuotaWithWriteOff: (id, data, token) => send('POST', `/pos/commercial/quotas/${encodeURIComponent(id)}/close-write-off`, data, token),
+    // F02-D receipt profile: edits are versioned (send the loaded `version`) and only reach documents issued afterwards.
+    getReceiptProfile: (token) => send('GET', '/pos/commercial/receipt-profile', undefined, token),
+    updateReceiptProfile: (data, token) => send('PUT', '/pos/commercial/receipt-profile', data, token),
+    previewReceiptProfile: (data, token) => send('POST', '/pos/commercial/receipt-profile/preview', data, token),
   }
 }

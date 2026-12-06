@@ -85,15 +85,17 @@ export function createPosRecoveryService({ prisma }) {
       const end=filters.to?new Date(new Date(filters.to).getTime()+(filters.to.length===10?86400000:0)):null;
       if(start&&end&&start>=end)fail('VALIDATION_ERROR','El intervalo de fechas es inválido.',400);
       if(start||end)where.openedAt={...(start?{gte:start}:{}),...(end?{lt:end}:{})};
-      if(filters.search){const number=Number(filters.search.replace('#',''));where.OR=[{orderNumber:number},{receipts:{some:{companyId,receiptNumber:number}}}];}
+      if(filters.search){const text=filters.search.trim(),number=Number(text.replace('#',''));
+        // F02-D: a series folio (e.g. CTR-C01-00000007) is searched as text; a plain number keeps the order/legacy receipt match.
+        where.OR=Number.isSafeInteger(number)?[{orderNumber:number},{receipts:{some:{companyId,receiptNumber:number}}}]:[{receipts:{some:{companyId,folioText:{contains:text,mode:'insensitive'}}}}];}
       const [rows, total] = await Promise.all([tx.posOrder.findMany({ where, orderBy: [{ openedAt: 'desc' },{ id: 'desc' }],
-        include:{table:{select:{id:true,name:true}},receipts:{where:{companyId,kind:'SALE'},select:{id:true,receiptNumber:true},orderBy:{receiptNumber:'desc'},take:1},_count:{select:{lines:{where:{voided:false}}}}},
+        include:{table:{select:{id:true,name:true}},receipts:{where:{companyId,kind:'SALE'},select:{id:true,receiptNumber:true,folioText:true},orderBy:{receiptNumber:'desc'},take:1},_count:{select:{lines:{where:{voided:false}}}}},
         skip: (filters.page - 1) * filters.pageSize, take: filters.pageSize }), tx.posOrder.count({ where })]);
       const waiters=await tx.userProfile.findMany({where:{id:{in:rows.map(r=>r.waiterId).filter(Boolean)}},select:{id:true,displayName:true}});
       const data=rows.map(({receipts,_count,table,...value})=>({...value,historicalCurrencyUnknown:!value.currency,
         tableName:table?.name??null,waiterName:waiters.find(w=>w.id===value.waiterId)?.displayName??null,
         orderLabel:table?.name??`${{TAKEAWAY:'Para llevar',PICKUP:'Recoger',DELIVERY:'Entrega',DINE_IN:'Cuenta'}[value.fulfillmentType]??'Orden'} #${value.orderNumber}`,
-        receiptId:receipts[0]?.id??null,receiptNumber:receipts[0]?.receiptNumber??null,lineCount:_count.lines,
+        receiptId:receipts[0]?.id??null,receiptNumber:receipts[0]?.receiptNumber??null,folioText:receipts[0]?.folioText??null,lineCount:_count.lines,
         netPaidAmount:store.amount(store.decimal(value.paidAmount).minus(value.refundedAmount)),
         remainingAmount:store.amount(['PAID','CANCELLED','REFUNDED'].includes(value.status)?0:store.decimal(value.totalAmount).minus(value.paidAmount).plus(value.refundedAmount)),
         refundStatus:store.decimal(value.refundedAmount).eq(0)?'NONE':store.decimal(value.refundedAmount).eq(value.paidAmount)?'FULL':'PARTIAL'}));

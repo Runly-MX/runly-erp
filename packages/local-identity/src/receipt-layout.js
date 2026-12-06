@@ -64,7 +64,7 @@ export function ratePercent(v) {
  *   header: { businessName, address, phone, taxId, outletName, terminalName, cashierName, logo },
  *   lines: [{ quantity, name, variantLabel, sku, unitPrice, discountAmount, taxRate, taxAmount, totalAmount }],
  *   totals: { netBase, taxAmount, totalAmount, currency, extra: [[label, amount]] }, payments: [{ label, amount, tendered, change }],
- *   rows: [[label, value]] (CASH_CLOSE), messages: [text], notice, documentId,
+ *   refs: [[label, value]] (server only, e.g. order number), rows: [[label, value]] (CASH_CLOSE), messages: [text], notice, documentId,
  *   options: { showLogo, showSku, showTaxBreakdown, showCashier } }
  * returns [{ t, b }] (t <= columns code points, b = bold) and at most one { logo } entry first.
  */
@@ -84,6 +84,7 @@ export function layoutReceipt(model, columns) {
   if (model.copy && model.copyNote) push(wrap(model.copyNote, w).map((x) => center(x, w)))
   push(pair('Folio', model.folio?.text ?? '', w), 1)
   if (model.folio?.legacyRef) push(pair('Ref. anterior', model.folio.legacyRef, w))
+  for (const [label, value] of model.refs ?? []) push(pair(label, value, w))
   if (model.localTime) push(pair('Fecha', model.localTime, w))
   if (h.terminalName) push(pair('Caja', h.terminalName, w))
   if (o.showCashier !== false && h.cashierName) push(pair('Cajero', h.cashierName, w))
@@ -141,6 +142,7 @@ export function modelFromServerDocument(doc, { copy = false, profile = null } = 
   return {
     kind: doc.kind === 'REFUND' ? 'REFUND' : 'SALE', copy,
     folio: h.folioText ? { text: h.folioText, legacyRef: `#${h.receiptNumber}` } : { text: `#${h.receiptNumber}`, legacyRef: null },
+    refs: h.orderNumber != null ? [['Orden', `#${h.orderNumber}`]] : [],
     localTime: issued && !Number.isNaN(issued.getTime()) ? `${issued.toISOString().slice(0, 16).replace('T', ' ')} UTC` : null,
     header: { businessName: p.businessName ?? h.companyName ?? 'Comprobante historico', address: p.address ?? null, phone: p.phone ?? null, taxId: p.taxId ?? null, outletName: h.outletName ?? null, terminalName: h.terminalName ?? null, cashierName: null, logo: null },
     lines: (doc.lines ?? []).map((l) => ({ quantity: String(l.quantity).replace(/\.000$/, ''), name: l.name, variantLabel: l.variantLabel, sku: l.sku, unitPrice: l.unitPrice, discountAmount: l.discountAmount, taxRate: null, taxAmount: l.taxAmount, totalAmount: l.totalAmount })),

@@ -37,13 +37,15 @@ try {
   if (legacyFolios !== '0') throw new Error('Legacy receipts must not receive folios')
   // 2b. F02-B migration, also verbatim
   psql(readFileSync(join(root, 'prisma/migrations/20270129000000_pos_terminal_allocations/migration.sql'), 'utf8'))
+  // 2c. F02-D receipt profile migration, verbatim
+  psql(readFileSync(join(root, 'prisma/migrations/20270130000000_pos_receipt_profile/migration.sql'), 'utf8'))
   // 3. drift: the migrated database must equal the current Prisma schema (no hidden difference besides SQL-only objects)
   writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(join(root, 'prisma/schema.prisma'))}, datasource: { url: "postgresql://postgres@${port}/commerce_test" } };`)
   const drift = execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-config-datasource', '--to-schema', join(root, 'prisma/schema.prisma'), '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
   const noise = drift.split('\n').filter((l) => l.trim() && !l.startsWith('--') && !/^-- /.test(l))
   console.log('schema drift statements after migration:', noise.length, noise.slice(0, 6))
   const url = `postgresql://postgres@${port}/commerce_test`
-  const files = ['apps/api/src/routes/pos/__tests__/pos-commercial-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-quota-postgres.test.js']
+  const files = ['apps/api/src/routes/pos/__tests__/pos-commercial-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-quota-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-receipt-profile-postgres.test.js']
   const r = spawnSync(process.execPath, ['--test', ...files], { cwd: root, env: { ...process.env, RUNLY_COMMERCE_TEST_DATABASE_URL: url }, stdio: 'inherit' })
   status = r.status ?? 1
 } finally {
