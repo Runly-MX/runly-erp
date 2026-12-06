@@ -39,10 +39,20 @@ brings the crash back: import it through `loadPdfjsTextOnly()`.
 
 ## Related findings (not fixed here)
 
-- A client that aborts `/home/attachments/inspect` does not stop the server work: the request keeps its in-flight slot until the
-  reader finishes (bounded by 3 per person and the 30 s timeout), so a burst of cancelled reads can answer 429 for a few seconds.
-  Propagating the request signal into the worker is a separate change.
+- ~~A client that aborts `/home/attachments/inspect` does not stop the server work.~~ Resolved in U6 (`22bcce880`): the request signal reaches the worker threads and the per-user slot is freed only on the worker's real `exit`; tests in `home-attachments-abort.test.js`.
 - `/sync/pull` answered 500 once in the browser during the same period. With the current code and database it answers 200
   (single and 40 parallel requests, all three modules). The route logs `[GET /sync/pull] <message>` before returning 500; if it
   recurs, that line in the API terminal names the cause. It belongs to the offline work (F01-B/C touched `routes/sync.js` on
   2026-12-04); nothing in this project reaches it.
+
+## Linux validation (U6, 2026-12-06)
+
+Lab in Docker on `node:22-alpine` (the API image's musl base; not a publication image), real `readDocument` worker code, test corpus PDFs, `maxPages: 5`:
+
+| Run | Reads | Failed | RSS samples (MB) |
+| --- | --- | --- | --- |
+| Fixed code, sequential | 300 | 0 | 88, 89, 90, 85, 85, 91 (flat) |
+| Fixed code, 3 in parallel | 300 | 0 | 116, 123, 90, 106, 126, 92 (returns to baseline) |
+| Code before the fix (`prefix` variant) | did not finish within the 170 s limit | n/a | n/a |
+
+No sustained memory growth on Linux with the fix. The Windows crash (`0xC0000005`) is specific to the native addon teardown there; it was not reproduced on musl even without the fix, so the Linux run validates the fix does not regress, not that Linux ever crashed.
