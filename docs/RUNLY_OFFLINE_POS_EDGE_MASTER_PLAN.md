@@ -857,3 +857,17 @@ Detalle y dictámenes en `docs/RUNLY_POS_F02C_PAYMENTS_CASH_SESSIONS.md`. Resume
 ## 29. Anexo F02-D (2026-12-06): comprobantes offline, impresión local, historial documental y recuperación
 
 Detalle y dictámenes en `docs/RUNLY_POS_F02D_RECEIPTS_PRINTING.md`. Resumen: un solo motor de representación (JS de referencia y port Rust fijados por 22 vectores) para 58/80 mm, HTML, texto, GDI y ESC/POS de referencia; perfil de comprobante versionado por empresa con logotipo PNG validado en servidor y dispositivo, aplicado solo a documentos nuevos; snapshot `runly.receipt-snapshot/v2` y cierre `runly.cash-close/v2`; folio de serie como identificador principal (el número anterior como "Ref. anterior" en el servidor). En el dispositivo: impresora por terminal, impresión silenciosa por el spooler de Windows (nunca un diálogo), cola persistente con la intención AUTO dentro de la transacción de la venta y el envío después del commit, UNKNOWN tras una interrupción sin reintento automático, confirmación de papel solo humana, reimpresión como copia sin efectos comerciales, historial keyset con filtros, documento de corte, exportación PDF/HTML. Laboratorio integrado 21/21 con el binario real e impresora virtual "Microsoft Print to PDF" (aborto real tras el envío); rendimiento release sin cambio apreciable de mediana frente a F02-C. Ninguna impresora física certificada (compatibilidad física NO APTO); laboratorio HTTPS release no realizado; `notes-storage-gate` sigue bloqueando la distribución del instalador. Devoluciones siguen bloqueadas (requisitos F02-E2 escritos). Cobro offline NO habilitado en producción. Android sigue NO APTO. Siguiente: F02-E (sincronización comercial, con prioridad en la recuperación de terminales revocadas), solo cuando se autorice.
+
+## 30. Anexo F02-E (2026-12-06): sincronización comercial, conciliación y recuperación de terminales revocadas
+
+Detalle y dictámenes en `docs/RUNLY_POS_F02E_COMMERCIAL_SYNCHRONIZATION.md`. Resumen:
+
+- **Recepción.** La instancia recibe las operaciones comerciales offline en una bandeja duradera con identidad permanente por operación y responde con acuses firmados (Ed25519). Las ventas, pagos, movimientos y cortes se importan una sola vez: se conservan folios, precios históricos y la hora de cobro, el origen queda como `OFFLINE_DEVICE`, el cupo y las existencias no se descuentan dos veces, y la importación comparte con el POS en línea el bloqueo de número de orden. Lo que no puede aplicarse queda en conciliación con motivo revisable.
+- **Revocación y recuperación.** Hay tres tipos de revocación (administrativa, extravío, compromiso). La recuperación supervisada usa un paquete cifrado y firmado, entregado por red o como archivo en el ERP, que se aplica una sola vez.
+- **Centro de conciliación** en Dispositivos, con reintento, aceptación revisada, rechazo y nota.
+- **Verificación.**
+  - Laboratorio integrado de 28 pasos más aislamiento entre empresas: OK.
+  - Banco: 10 000 ventas en ~6 min (23-28 op/s), sin degradar la venta en línea.
+  - Simulación de 30 días: OK.
+  - Regresiones en verde.
+- **Pendiente.** Laboratorio HTTPS release (condición de F02-F), migración en la base de desarrollo, prueba con dos binarios simultáneos y la causa del aumento de latencia offline en release (111-135 ms frente a 82 ms). Las devoluciones (F02-E2) solo están diseñadas. `notes-storage-gate` sigue siendo bloqueo de distribución.
