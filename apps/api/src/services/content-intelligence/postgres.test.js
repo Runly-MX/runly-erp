@@ -44,7 +44,7 @@ before(async () => {
       before jsonb,after jsonb,metadata jsonb,created_at timestamp DEFAULT now());`);
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270115000000_content_intelligence/migration.sql', import.meta.url), 'utf8'));
   await pool.query(await readFile(new URL('../../../../../prisma/migrations/20270116000000_content_intelligence_consolidation/migration.sql', import.meta.url), 'utf8'));
-  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege','20270123000000_content_neural_results','20270124000000_content_neural_upgrade_queue','20270125000000_content_media_compatibility']) {
+  for (const name of ['20270117000000_content_intelligence_heic','20270118000000_content_searchable_pdf','20270119000000_content_derivative_reconcile','20270120000000_content_least_privilege','20270123000000_content_neural_results','20270124000000_content_neural_upgrade_queue','20270125000000_content_media_compatibility','20270127000000_content_temp_jobs']) {
     await pool.query(await readFile(new URL(`../../../../../prisma/migrations/${name}/migration.sql`, import.meta.url), 'utf8'));
   }
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });

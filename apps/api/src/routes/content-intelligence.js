@@ -48,7 +48,7 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
     try { return await fn(c); }
     catch (error) {
       if (error instanceof ZodError) return c.json({ error: 'Solicitud inválida.' }, 400);
-      if (error instanceof ContentError || [403,404,409,413,415,422].includes(error.status)) return c.json({ error: error.message }, error.status);
+      if (error instanceof ContentError || [403,404,409,413,415,422,429].includes(error.status)) return c.json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, error.status);
       // Error details may contain document text or connection strings.
       console.error('[content-intelligence] request failed');
       return c.json({ error: 'El procesamiento no está disponible. Comprueba la migración y el servicio.' }, 503);
@@ -57,7 +57,24 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
   const smallBodies = bodyLimit({ maxSize: 8 * 1024 * 1024, onError: c => c.json({ error: 'Solicitud excesiva.' }, 413) });
   const derivativeBody = bodyLimit({ maxSize: 64 * 1024 * 1024, onError: c => c.json({ error: 'Solicitud excesiva.' }, 413) });
   // Only the worker's authenticated derivative upload may carry a large body.
-  app.use('/content/*', (c, next) => c.req.method === 'PUT' && /^\/content\/worker\/(derivatives\/[^/]+\/file|jobs\/[^/]+\/preview)$/.test(c.req.path) ? derivativeBody(c, next) : smallBodies(c, next));
+  // The Home's temporary recognition takes one file (images and PDF up to 10 MB) as multipart.
+  const tempBody = bodyLimit({ maxSize: 11 * 1024 * 1024, onError: c => c.json({ error: 'Archivo excesivo.' }, 413) });
+  app.use('/content/*', (c, next) => c.req.method === 'POST' && c.req.path === '/content/temp' ? tempBody(c, next) : c.req.method === 'PUT' && /^\/content\/worker\/(derivatives\/[^/]+\/file|jobs\/[^/]+\/preview)$/.test(c.req.path) ? derivativeBody(c, next) : smallBodies(c, next));
+  // Temporary recognition (Home 2.2): a file attached to the Home is read without being saved to Archivos. Owner, company and
+  // work session come from the request, never from the body; another session, person or company never sees the job.
+  const tempCtx = c => { const t = tenantActiveContext(c); return { companyId: t.companyId, profileId: t.profileId }; };
+  const workSession = c => z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).parse(c.req.header('X-Work-Session'));
+  app.post('/content/temp', authMiddleware, read, wrap(async c => {
+    const body = await c.req.parseBody().catch(() => ({}));
+    const file = body?.file;
+    if (!file || typeof file.arrayBuffer !== 'function') throw new ContentError('Adjunta un archivo.');
+    const data = await service.temp.create(tempCtx(c), workSession(c), { buffer: Buffer.from(await file.arrayBuffer()), name: String(file.name ?? 'archivo') });
+    return c.json({ data }, 202);
+  }));
+  app.get('/content/temp/:id', authMiddleware, read, wrap(async c => c.json({ data: await service.temp.status(tempCtx(c), workSession(c), z.uuid().parse(c.req.param('id'))) })));
+  app.post('/content/temp/:id/cancel', authMiddleware, read, wrap(async c => c.json({ data: await service.temp.cancel(tempCtx(c), workSession(c), z.uuid().parse(c.req.param('id'))) })));
+  app.delete('/content/temp/:id', authMiddleware, read, wrap(async c => c.json({ data: await service.temp.discard(tempCtx(c), workSession(c), z.uuid().parse(c.req.param('id'))) })));
+  app.delete('/content/temp', authMiddleware, read, wrap(async c => c.json({ data: await service.temp.discard(tempCtx(c), workSession(c)) })));
   app.get('/content/search', authMiddleware, read, wrap(async c => c.json(await service.search(args(c), c.req.query()))));
   app.get('/content/files/:id', authMiddleware, read, wrap(async c => c.json({ data: await service.result(args(c), { unit: c.req.query('unit') && /^\d{1,3}$/.test(c.req.query('unit')) ? c.req.query('unit') : null }) })));
   app.post('/content/files/:id/process', authMiddleware, processFiles, wrap(async c => {

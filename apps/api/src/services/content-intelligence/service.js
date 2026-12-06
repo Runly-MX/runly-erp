@@ -9,6 +9,7 @@ import { createContentPressure } from './resource-pressure.js';
 import { searchQuery } from './search-query.js';
 import { toInternalSupabaseUrl } from '../../lib/supabase-public-url.js';
 import { contentPageText as indexText } from '@runly/core/browser';
+import { createTempJobs } from './temp-jobs.js';
 
 const uuid = z.uuid();
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -75,6 +76,8 @@ const resultSchema = z.strictObject({
 
 export function createContentIntelligence({ prisma, filesService, supabaseAdmin }) {
   const pressure = createContentPressure();
+  // Home 2.2: temporary jobs (attached to the Home, never in Archivos). The worker reaches them through the same endpoints.
+  const temp = createTempJobs({ prisma, supabaseAdmin, effective, storedStream, indexText });
   // Cursors contain authorized positions only; encrypt ranks and scope them to
   // the caller/query. Restart requires a fresh search.
   const cursorKey=randomBytes(32);
@@ -422,8 +425,11 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     await prisma.$executeRaw`INSERT INTO runly_content.worker(id,capabilities) VALUES (${workerId},${JSON.stringify(capabilities)}::jsonb)
       ON CONFLICT(id) DO UPDATE SET capabilities=EXCLUDED.capabilities,heartbeat_at=now()`;
   }
+  let lastTempSweep = 0;
   let drainDue = true, drainNotBefore = 0; // Storage deletions never run inside the claim transaction (it holds the queue lock)
   async function claim(workerId) {
+    // Expired temporary files (and their originals) are swept at most once a minute, outside the queue transaction.
+    if (Date.now() - lastTempSweep > 60000) { lastTempSweep = Date.now(); temp.sweep().catch(() => {}); }
     // A drain that could not finish (Storage down or not routable yet) is retried every 30 s, not only at the next 5-minute maintenance.
     if (drainDue && Date.now() >= drainNotBefore) { drainDue = false; drainDerivativeObjects(prisma).then(complete => { if (!complete) { drainDue = true; drainNotBefore = Date.now() + 30000; } }).catch(() => { drainDue = true; drainNotBefore = Date.now() + 30000; }); }
     if ((await pressure.observe()).paused) return null;
@@ -450,6 +456,9 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       await discover(db, worker.capabilities);
       const [active] = await db.$queryRaw`SELECT count(*)::int AS n FROM runly_content.job WHERE state='processing'`;
       if (active.n >= global.concurrency) return null;
+      const [{ waiting }] = await db.$queryRaw`SELECT EXISTS(SELECT 1 FROM runly_content.job WHERE state='pending' AND available_at<=now()) AS waiting`;
+      const interactive = await temp.claim(db, { workerId, worker, global, pendingPermanent: waiting });
+      if (interactive) return interactive;
       // Aging guarantees historical progress; company occupancy gives other tenants a turn.
       const jobs = await db.$queryRaw`SELECT j.* FROM runly_content.job j
         JOIN runly_content.policy cp ON cp.scope=j.company_id::text
@@ -499,6 +508,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
         await db.$executeRaw`INSERT INTO runly_content.attempt(job_id,number,company_id,engine)
           VALUES (${job.id}::uuid,${job.attempts+1},${job.company_id}::uuid,${JSON.stringify({ version: ENGINE_VERSION, pipelineVersion:worker.capabilities.pipelineVersion??PIPELINE_VERSION,quality: job.quality, models: worker.capabilities.models })}::jsonb)`;
         const completed = await db.$queryRaw`SELECT unit FROM runly_content.candidate_page WHERE job_id=${job.id}::uuid ORDER BY unit`;
+        temp.markPermanentClaim();
         return { id: job.id, lease, name: file.originalName, mimeType: file.mimeType, sizeBytes: file.sizeBytes,
           policy: snapshot, resumeUnits: completed.map(page => page.unit), engine: ENGINE_VERSION, preview: imageOcr };
       }
@@ -517,6 +527,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     return { job, p };
   }
   async function renew(id, lease, progress) {
+    if (await temp.isTemp(id)) return temp.renew(id, lease, progress);
     return prisma.$transaction(async db => {
       await leased(db, id, lease);
       await db.$executeRaw`UPDATE runly_content.job SET lease_until=now()+interval '90 seconds',progress=GREATEST(progress,${progress}),updated_at=now() WHERE id=${id}::uuid`;
@@ -524,6 +535,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     });
   }
   async function download(id, lease) {
+    if (await temp.isTemp(id)) return temp.download(id, lease);
     const { job, p } = await prisma.$transaction(db => leased(db, id, lease));
     return storedStream(job.bucket, job.object_key, job.size_bytes, p.maxFileBytes);
   }
@@ -572,6 +584,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   }
   async function checkpoint(id, lease, input) {
     const { page, totalUnits } = z.strictObject({ page: pageSchema, totalUnits: z.number().int().min(1).max(200).nullable().default(null) }).parse(input);
+    if (await temp.isTemp(id)) return temp.checkpoint(id, lease, { page, totalUnits });
     return prisma.$transaction(async db => {
       const { p } = await leased(db,id,lease);
       await savePage(db,id,page,p,totalUnits);
@@ -582,6 +595,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   }
   async function complete(id, lease, input) {
     const result = resultSchema.parse(input);
+    if (await temp.isTemp(id)) return temp.complete(id, lease, result);
     if (result.pages.reduce((n, page) => n + indexText(page).length, 0) > 1000000 || new Set(result.pages.map(p => p.unit)).size !== result.pages.length) throw new ContentError('Resultado excesivo o duplicado.');
     return prisma.$transaction(async db => {
       const { job, p } = await leased(db, id, lease);
@@ -853,6 +867,6 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       return { ok: true, state: 'done' };
     });
   }
-  return { policy, effective, savePolicy, request, result, cancel, search, status, backfill, heartbeat, claim, renew, download, checkpoint, complete, purge,
+  return { temp, policy, effective, savePolicy, request, result, cancel, search, status, backfill, heartbeat, claim, renew, download, checkpoint, complete, purge,
     requestSearchable, searchableDownload, previewUpload, previewLink, claimDerivative, derivativeSource, derivativePages, derivativeRenew, derivativeUpload, derivativeComplete };
 }
