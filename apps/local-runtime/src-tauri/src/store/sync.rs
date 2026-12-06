@@ -21,11 +21,13 @@ impl Store {
         Ok(self.conn.execute("UPDATE outbox SET state='RETRYABLE', next_attempt_at=?1, updated_at=?1, last_error=COALESCE(last_error,'INTERRUPTED') WHERE state='IN_FLIGHT'", [now]).map_err(db_err)? as i64)
     }
 
-    /// Oldest due operations first, marked IN_FLIGHT in the same transaction that selects them.
+    /// Oldest due operations first, marked IN_FLIGHT in the same transaction that selects them. Commercial operations
+    /// (`commerce.*`: sales, payments, cash, sessions) stay PENDING for the dedicated F02-E protocol; the generic
+    /// push would misread them.
     pub fn claim_batch(&mut self, now: i64, limit: i64) -> Result<Vec<Value>, String> {
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(db_err)?;
         let rows: Vec<(i64, String, String, String, String, i64, String, String, Vec<u8>, i64)> = {
-            let mut st = tx.prepare("SELECT j.seq,j.op_id,j.op_type,j.company_id,j.app_id,j.contract_version,j.actor_id,j.device_id,j.payload,j.local_at FROM outbox o JOIN journal j USING(op_id) WHERE o.state IN ('PENDING','RETRYABLE') AND o.next_attempt_at<=?1 ORDER BY j.seq LIMIT ?2").map_err(db_err)?;
+            let mut st = tx.prepare("SELECT j.seq,j.op_id,j.op_type,j.company_id,j.app_id,j.contract_version,j.actor_id,j.device_id,j.payload,j.local_at FROM outbox o JOIN journal j USING(op_id) WHERE o.state IN ('PENDING','RETRYABLE') AND o.next_attempt_at<=?1 AND j.op_type NOT LIKE 'commerce.%' ORDER BY j.seq LIMIT ?2").map_err(db_err)?;
             let v = st.query_map(params![now, limit.clamp(1, 100)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
             v
         };

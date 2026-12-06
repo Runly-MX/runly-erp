@@ -51,3 +51,10 @@ pub fn percent_discount(gross: &str, percent: &str) -> Result<String, String> {
 pub fn percent_scaled(percent: &str) -> Result<i128, String> { parse_scaled(percent, 4, "INVALID_DISCOUNT") }
 /// Cents of a 2-decimal string.
 pub fn cents(s: &str) -> Result<i128, String> { parse_scaled(s, 2, "INVALID_AMOUNT") }
+/// Signed 2-decimal text of minor units (differences can be negative).
+pub fn fmt_minor(v: i128) -> String { if v < 0 { format!("-{}", fmt(-v)) } else { fmt(v) } }
+/// Cash typed by a person: digits with at most 2 decimals, never rounded ("10.005" is refused, not read as 10.01).
+pub fn cash_cents(s: &str) -> Result<i128, String> {
+    if s.split_once('.').is_some_and(|(_, f)| f.len() > 2) { return Err("INVALID_AMOUNT".into()); }
+    cents(s)
+}

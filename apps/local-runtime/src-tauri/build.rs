@@ -11,6 +11,7 @@ fn main() {
         "local_sim_create",
         "local_history",
         "pos_cart",
+        "pos_till",
         "local_pending",
         "sync_run",
         "sync_status",

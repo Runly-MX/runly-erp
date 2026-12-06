@@ -29,6 +29,7 @@ pub fn run() {
             commands::local_catalog_search,
             commands::local_sim_create,
             commands::pos_cart,
+            commands::pos_till,
             commands::local_history,
             commands::local_pending,
             commands::sync_run,

@@ -16,6 +16,7 @@ pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, name: "foundation
     Migration { version: 2, name: "projection", sql: include_str!("sql/002_projection.sql") },
     Migration { version: 3, name: "commercial", sql: include_str!("sql/003_commercial.sql") },
     Migration { version: 4, name: "cart", sql: include_str!("sql/004_cart.sql") },
+    Migration { version: 5, name: "till", sql: include_str!("sql/005_till.sql") },
 ];
 
 fn checksum(sql: &str) -> String {
@@ -49,11 +50,20 @@ pub fn migrate(store: &mut Store, migrations: &[Migration]) -> Result<(), String
         let _ = std::fs::remove_file(&snap);
         store.conn.execute("VACUUM INTO ?1", [snap.to_string_lossy().as_ref()]).map_err(db_err)?;
     }
-    for m in pending {
-        let tx = store.conn.transaction().map_err(db_err)?;
-        tx.execute_batch(m.sql).map_err(|e| format!("MIGRATION_FAILED:{}:{}", m.version, db_err(e)))?;
-        tx.execute("INSERT INTO schema_migrations(version,name,checksum,applied_at) VALUES(?1,?2,?3,strftime('%s','now')*1000)", rusqlite::params![m.version, m.name, checksum(m.sql)]).map_err(db_err)?;
-        tx.commit().map_err(db_err)?;
-    }
-    Ok(())
+    // SQLite's table-rebuild procedure (needed to widen a CHECK) requires foreign keys off outside the transaction;
+    // integrity is re-proven with foreign_key_check before each commit, and keys are back on afterwards.
+    store.conn.execute_batch("PRAGMA foreign_keys=OFF").map_err(db_err)?;
+    let run = (|| {
+        for m in pending {
+            let tx = store.conn.transaction().map_err(db_err)?;
+            tx.execute_batch(m.sql).map_err(|e| format!("MIGRATION_FAILED:{}:{}", m.version, db_err(e)))?;
+            let broken: i64 = tx.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get(0)).map_err(db_err)?;
+            if broken > 0 { return Err(format!("MIGRATION_FAILED:{}:FOREIGN_KEY", m.version)); }
+            tx.execute("INSERT INTO schema_migrations(version,name,checksum,applied_at) VALUES(?1,?2,?3,strftime('%s','now')*1000)", rusqlite::params![m.version, m.name, checksum(m.sql)]).map_err(db_err)?;
+            tx.commit().map_err(db_err)?;
+        }
+        Ok(())
+    })();
+    store.conn.execute_batch("PRAGMA foreign_keys=ON").map_err(db_err)?;
+    run
 }

@@ -23,7 +23,7 @@ pub struct Who<'a> {
     pub is_supervisor: bool,
 }
 
-fn aad(company: &str, cart: &str) -> String { format!("cart|{company}|{cart}") }
+pub(crate) fn aad(company: &str, cart: &str) -> String { format!("cart|{company}|{cart}") }
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 /// Hash of a snapshot: serde_json (sorted keys) bytes, the same canonical form the JS contracts hash.
 pub fn sha_hex(v: &Value) -> String { hex(digest::digest(&digest::SHA256, serde_json::to_string(v).unwrap_or_default().as_bytes()).as_ref()) }
@@ -33,7 +33,7 @@ fn clear_prepared(body: &mut Value) {
 }
 
 impl Store {
-    fn cart_row(&self, tx: &Transaction, who: &Who, cart_id: &str) -> Result<(String, i64, String, Value), String> {
+    pub(crate) fn cart_row(&self, tx: &Transaction, who: &Who, cart_id: &str) -> Result<(String, i64, String, Value), String> {
         type Row = (String, i64, String, String, String, Vec<u8>, String);
         let r: Option<Row> = tx
             .query_row("SELECT state,version,operator_id,company_id,terminal_id,body,body_mac FROM cart WHERE cart_id=?1", [cart_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)))
@@ -51,7 +51,7 @@ impl Store {
         Ok((state, version, owner, serde_json::from_slice(&plain).map_err(|_| "CART_CORRUPT")?))
     }
     #[allow(clippy::too_many_arguments)]
-    fn cart_save(&self, tx: &Transaction, who: &Who, cart_id: &str, state: &str, owner: &str, version: i64, body: &Value, now: i64) -> Result<(), String> {
+    pub(crate) fn cart_save(&self, tx: &Transaction, who: &Who, cart_id: &str, state: &str, owner: &str, version: i64, body: &Value, now: i64) -> Result<(), String> {
         let plain = serde_json::to_vec(body).map_err(|e| e.to_string())?;
         let sealed = self.keys.seal(&aad(who.company, cart_id), &plain)?;
         let n = tx
@@ -62,7 +62,7 @@ impl Store {
         }
         Ok(())
     }
-    fn begin(&self) -> Result<Transaction<'_>, String> { Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate).map_err(db_err) }
+    pub(crate) fn begin(&self) -> Result<Transaction<'_>, String> { Transaction::new_unchecked(&self.conn, TransactionBehavior::Immediate).map_err(db_err) }
     fn op_seen(tx: &Transaction, op_id: &str, cart_id: &str) -> Result<bool, String> {
         Ok(tx.query_row("SELECT cart_id FROM cart_op WHERE op_id=?1", [op_id], |r| r.get::<_, String>(0)).optional().map_err(db_err)?.is_some_and(|c| c == cart_id))
     }
@@ -114,13 +114,14 @@ impl Store {
         let mut out = vec![];
         for r in rows {
             let (item, a, c, v, e, res) = r.map_err(db_err)?;
-            out.push(json!({ "itemId": item, "assigned": a, "consumedKnown": c, "reserved": res, "available": a - c - res, "version": v, "expired": e.is_some_and(|x| x <= now), "expiresAt": e }));
+            let sold = Self::sold_unsynced(&self.conn, company, &item)?;
+            out.push(json!({ "itemId": item, "assigned": a, "consumedKnown": c, "soldLocal": sold, "reserved": res, "available": a - c - sold - res, "version": v, "expired": e.is_some_and(|x| x <= now), "expiresAt": e }));
         }
         Ok(json!({ "quotas": out }))
     }
 
     /// Units this item can still give a cart: quota - known consumption - what OTHER carts hold. None = no valid quota.
-    fn quota_free(tx: &Transaction, company: &str, item: &str, except_cart: &str, now: i64) -> Result<Option<i64>, String> {
+    pub(crate) fn quota_free(tx: &Transaction, company: &str, item: &str, except_cart: &str, now: i64) -> Result<Option<i64>, String> {
         let q: Option<(i64, i64, i64)> = tx
             .query_row(
                 "SELECT SUM(assigned),SUM(consumed_known),MIN(COALESCE(expires_at,9223372036854775807)) FROM stock_quota WHERE company_id=?1 AND item_id=?2 HAVING COUNT(*)>0",
@@ -134,7 +135,11 @@ impl Store {
             return Ok(None);
         }
         let held: i64 = tx.query_row("SELECT COALESCE(SUM(qty),0) FROM cart_reserve WHERE item_id=?1 AND cart_id<>?2", params![item, except_cart], |r| r.get(0)).map_err(db_err)?;
-        Ok(Some(a - c - held))
+        Ok(Some(a - c - Self::sold_unsynced(tx, company, item)? - held))
+    }
+    /// Units confirmed sold here that the instance does not count yet (consumed_known excludes them until F02-E).
+    pub(crate) fn sold_unsynced(conn: &rusqlite::Connection, company: &str, item: &str) -> Result<i64, String> {
+        conn.query_row("SELECT COALESCE(SUM(qty),0) FROM stock_consumption WHERE company_id=?1 AND item_id=?2 AND synced=0", params![company, item], |r| r.get(0)).map_err(db_err)
     }
 
     /// Stock decision for `qty` of an item in a cart. Err = the code the UI shows.
@@ -169,7 +174,7 @@ impl Store {
     }
 
     /// Recomputes every line and the totals with the shared exact arithmetic.
-    fn recalc(body: &mut Value) -> Result<(), String> {
+    pub(crate) fn recalc(body: &mut Value) -> Result<(), String> {
         let (mut net, mut tax, mut total) = (0i128, 0i128, 0i128);
         let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
         for l in lines.iter_mut() {
@@ -402,7 +407,7 @@ impl Store {
         Ok(Self::view(&state, version, &owner, cart_id, &body))
     }
 
-    fn review_of(&self, tx: &Transaction, company: &str, body: &Value) -> Result<Value, String> {
+    pub(crate) fn review_of(&self, tx: &Transaction, company: &str, body: &Value) -> Result<Value, String> {
         if self.projection_ready(company).is_err() {
             return Ok(json!([{ "reason": "CATALOG_INVALIDATED" }]));
         }
@@ -530,6 +535,9 @@ impl Store {
         let (state, version, owner, body) = self.cart_row(&tx, who, cart_id)?;
         if state == "CANCELLED" || Self::op_seen(&tx, op_id, cart_id)? {
             return Ok(Self::view(&state, version, &owner, cart_id, &body));
+        }
+        if state == "PAID" {
+            return Err("CART_PAID".into()); // a confirmed sale is reversed by a refund, never by cancelling its cart
         }
         if owner != who.user && !who.is_supervisor {
             return Err("CART_OWNED_BY_OTHER".into());

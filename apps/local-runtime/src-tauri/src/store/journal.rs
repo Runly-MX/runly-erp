@@ -1,7 +1,7 @@
 //! Local Transaction Engine. One SQLite transaction holds: the domain change, the immutable journal row and
 //! the outbox row. Either all three exist or none does; a retry with the same op id never applies twice.
 use super::{db_err, Store};
-use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{params, OptionalExtension, Transaction};
 use serde_json::{json, Value};
 
 pub struct Actor {
@@ -49,14 +49,8 @@ impl Store {
     where
         F: FnOnce(&Transaction) -> Result<Value, String>,
     {
-        let epoch = self.restore_epoch()?;
-        let payload_bytes = serde_json::to_vec(&op.payload).map_err(|e| e.to_string())?;
-        if payload_bytes.len() > 64 * 1024 {
-            return Err("PAYLOAD_TOO_LARGE".into());
-        }
-        let payload_mac = self.keys.mac_b64(&payload_bytes);
-        let sealed = self.keys.seal(&aad(&actor.company_id, op.op_id), &payload_bytes)?;
-        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(db_err)?;
+        let payload_mac = self.keys.mac_b64(&serde_json::to_vec(&op.payload).map_err(|e| e.to_string())?);
+        let tx = self.begin()?;
 
         let existing: Option<(i64, String, String)> = tx
             .query_row("SELECT j.seq, j.payload_mac, o.state FROM journal j JOIN outbox o USING(op_id) WHERE j.op_id=?1", [op.op_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
@@ -67,17 +61,31 @@ impl Store {
             return if mac == payload_mac { Ok(json!({ "ok": true, "replayed": true, "seq": seq, "opId": op.op_id, "state": state })) } else { Err("OP_ID_REUSED".into()) };
         }
         let result = apply(&tx)?;
+        let seq = self.journal_append(&tx, actor, op, now)?;
+        tx.commit().map_err(db_err)?;
+        Ok(json!({ "ok": true, "replayed": false, "seq": seq, "opId": op.op_id, "state": "PENDING", "result": result }))
+    }
+
+    /// Appends the sealed journal row and its outbox row inside the CALLER's transaction (F02-C: a sale writes
+    /// its domain rows and its journal entry in one commit). A reused op id fails the whole transaction.
+    pub fn journal_append(&self, tx: &Transaction, actor: &Actor, op: &Op, now: i64) -> Result<i64, String> {
+        let epoch = self.restore_epoch()?;
+        let payload_bytes = serde_json::to_vec(&op.payload).map_err(|e| e.to_string())?;
+        if payload_bytes.len() > 64 * 1024 {
+            return Err("PAYLOAD_TOO_LARGE".into());
+        }
+        let payload_mac = self.keys.mac_b64(&payload_bytes);
+        let sealed = self.keys.seal(&aad(&actor.company_id, op.op_id), &payload_bytes)?;
         let prev: String = tx.query_row("SELECT mac FROM journal ORDER BY seq DESC LIMIT 1", [], |r| r.get(0)).optional().map_err(db_err)?.unwrap_or_else(|| GENESIS.into());
         let mac = self.keys.mac_b64(format!("{prev}|{}|{}|{}|{}|{}|{payload_mac}|{now}", op.op_id, actor.company_id, actor.app_id, actor.user_id, op.op_type).as_bytes());
         tx.execute(
             "INSERT INTO journal(op_id,device_id,instance_id,company_id,app_id,actor_id,op_type,contract_version,grant_serial,payload,payload_mac,local_at,clock_high_water,restore_epoch,prev_mac,mac) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
             params![op.op_id, actor.device_id, actor.instance_id, actor.company_id, actor.app_id, actor.user_id, op.op_type, op.contract_version, actor.grant_serial, sealed, payload_mac, now, actor.clock_high_water, epoch, prev, mac],
         )
-        .map_err(db_err)?;
+        .map_err(|e| match db_err(e) { c if c.starts_with("CONSTRAINT") => "OP_ID_REUSED".to_string(), c => c })?;
         let seq = tx.last_insert_rowid();
         tx.execute("INSERT INTO outbox(op_id,state,updated_at) VALUES(?1,'PENDING',?2)", params![op.op_id, now]).map_err(db_err)?;
-        tx.commit().map_err(db_err)?;
-        Ok(json!({ "ok": true, "replayed": false, "seq": seq, "opId": op.op_id, "state": "PENDING", "result": result }))
+        Ok(seq)
     }
 
     /// Operator-visible history (newest first). Payloads are opened here, never stored in clear.

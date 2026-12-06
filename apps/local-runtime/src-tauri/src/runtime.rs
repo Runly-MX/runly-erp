@@ -299,6 +299,8 @@ impl Runtime {
         // Downloaded data is rebuildable and goes; the journal, outbox and receipts are never touched.
         if let Some(st) = self.store.as_ref() {
             st.conn.execute_batch("DELETE FROM catalog_item; DELETE FROM sync_cursor; DELETE FROM stock_quota;").map_err(crate::store::db_err)?;
+            // Open cash sessions keep every sale and movement; they can no longer operate and need reconciliation.
+            st.till_mark_reconciliation()?;
         }
         self.session = None;
         self.audit(now, "revoked", None)
@@ -365,7 +367,7 @@ impl Runtime {
     }
 
     // ---- local data commands (F01-D). Authorization is decided here, by Rust, on every call. ---------
-    fn actor(&self, id: &Identity, user: &str) -> Result<Actor, String> {
+    pub(crate) fn actor(&self, id: &Identity, user: &str) -> Result<Actor, String> {
         Ok(Actor {
             user_id: user.into(), device_id: id.device_id.clone().ok_or("NOT_PROVISIONED")?, instance_id: id.trust.as_ref().ok_or("NOT_PROVISIONED")?.instance_id.clone(),
             company_id: id.company_id.clone().ok_or("NOT_PROVISIONED")?, app_id: APP_ID.into(), grant_serial: id.highest_serial, clock_high_water: id.high_water,

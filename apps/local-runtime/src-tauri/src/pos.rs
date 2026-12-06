@@ -43,15 +43,7 @@ impl Runtime {
         let can_discount = has_cap(&claims, &user, &cap("discount.apply"));
         let is_supervisor = has_cap(&claims, &user, "device.recover");
         // Approver for a discount above the operator's limit: a DIFFERENT enrolled supervisor proves their PIN now.
-        let approver = if action == "discount" && a["approver"].is_object() {
-            let (ap, pin) = (s(&a["approver"], "userId")?.to_string(), s(&a["approver"], "pin")?.to_string());
-            if ap == user { return Err("SUPERVISOR_MUST_DIFFER".into()); }
-            if !has_cap(&claims, &ap, "device.recover") || !has_cap(&claims, &ap, &cap("discount.apply")) { return Ok(json!({ "ok": false, "reason": "APPROVER_NOT_AUTHORIZED" })); }
-            let r = self.verify_pin(&ap, &pin, now)?;
-            if r["ok"] != json!(true) { return Ok(json!({ "ok": false, "reason": "APPROVER_PIN", "detail": r["reason"] })); }
-            self.audit(now, "discount-approved", Some(&ap))?;
-            Some(ap)
-        } else { None };
+        let approver = if action == "discount" { match self.approver(&claims, &user, a, &cap("discount.apply"), "discount-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) } } else { None };
         let who = Who { company: &company, outlet: &outlet, terminal: &terminal, user: &user, can_discount, is_supervisor };
         let st = self.store_mut()?;
         let r = match action {
@@ -76,6 +68,84 @@ impl Runtime {
             _ => Err("UNKNOWN_ACTION".into()),
         }?;
         if matches!(action, "prepare" | "cancel" | "suspend") { self.audit(now, &format!("cart-{action}"), Some(&user))?; }
+        Ok(r)
+    }
+
+    /// Supervisor approval for one operation: a DIFFERENT enrolled user holding `device.recover` and `capability`
+    /// proves their PIN now (same lockout as login). Used once; nothing is cached, so it cannot be reused later.
+    fn approver(&mut self, claims: &Value, user: &str, a: &Value, capability: &str, event: &str, now: i64) -> Result<Result<Option<String>, Value>, String> {
+        if !a["approver"].is_object() { return Ok(Ok(None)); }
+        let (ap, pin) = (s(&a["approver"], "userId")?.to_string(), s(&a["approver"], "pin")?.to_string());
+        if ap == user { return Err("SUPERVISOR_MUST_DIFFER".into()); }
+        if !has_cap(claims, &ap, "device.recover") || !has_cap(claims, &ap, capability) { return Ok(Err(json!({ "ok": false, "reason": "APPROVER_NOT_AUTHORIZED" }))); }
+        let r = self.verify_pin(&ap, &pin, now)?;
+        if r["ok"] != json!(true) { return Ok(Err(json!({ "ok": false, "reason": "APPROVER_PIN", "detail": r["reason"] }))); }
+        self.audit(now, event, Some(&ap))?;
+        Ok(Ok(Some(ap)))
+    }
+
+    /// F02-C: cash session, cash movements, charge and local history. Closed action set; Rust decides every call.
+    pub fn pos_till(&mut self, action: &str, a: &Value, now: i64) -> Result<Value, String> {
+        if APP_ID != "runly.pos" { return Err("NOT_POS".into()); }
+        let (capname, intent) = match action {
+            "current" | "movements" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" => ("sale.create", "read"),
+            "open" => ("session.open", "create"),
+            "movement" => ("cash.movement", "create"),
+            "count" | "resume" | "close" => ("session.close", "create"),
+            "chargeBegin" | "charge" | "chargeAbandon" => ("sale.create", "create"),
+            _ => return Err("UNKNOWN_ACTION".into()),
+        };
+        let capability = cap(capname);
+        let (id, user, after_expiry) = match self.gate(&capability, intent, now)? {
+            Ok((id, u)) => (id, u, false),
+            Err(denied) => {
+                // An expired grant stops new sales and movements, never the closing of what is already open: only
+                // these actions, only for a holder of the capability, and only while the grant signature is valid.
+                let closing = matches!(action, "count" | "resume" | "close" | "chargeAbandon");
+                let id = self.identity()?;
+                let user = self.session.as_ref().map(|s| s.user_id.clone()).unwrap_or_default();
+                let held = self.claims(&id).is_some_and(|c| has_cap(&c, &user, &capability));
+                if closing && held && matches!(denied["reason"].as_str(), Some("EXPIRED" | "OPERATOR_EXPIRED")) { (id, user, true) } else { return Ok(denied) }
+            }
+        };
+        let claims = self.claims(&id).ok_or("NOT_PROVISIONED")?;
+        let (company, outlet, terminal) = (id.company_id.clone().ok_or("NOT_PROVISIONED")?, claims["branchId"].as_str().ok_or("NO_TERMINAL")?.to_string(), claims["terminalId"].as_str().ok_or("NO_TERMINAL")?.to_string());
+        let supervisor = has_cap(&claims, &user, "device.recover");
+        // Blind close: the expected cash is hidden from cashiers until they have counted (policy from the grant).
+        let blind = claims.pointer("/posPolicy/cashClose").and_then(Value::as_str) == Some("BLIND");
+        let approver = match action {
+            "movement" => match self.approver(&claims, &user, a, &capability, "cash-movement-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
+            "close" => match self.approver(&claims, &user, a, &capability, "cash-close-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
+            _ => None,
+        };
+        let cashier = claims["users"].as_array().and_then(|u| u.iter().find(|x| x["userId"].as_str() == Some(user.as_str()))).map(|x| x["name"].clone()).unwrap_or(Value::Null);
+        let actor = self.actor(&id, &user)?;
+        let policy_version = claims["policyVersion"].as_i64().unwrap_or(1);
+        let who = Who { company: &company, outlet: &outlet, terminal: &terminal, user: &user, can_discount: false, is_supervisor: supervisor };
+        let uuid = |k: &str| -> Result<String, String> { let v = s(a, k)?; if is_uuid(v) { Ok(v.to_string()) } else { Err(format!("INVALID_ARG:{k}")) } };
+        let st = self.store_mut()?;
+        let r = match action {
+            "current" => st.till_current(&who, !blind || supervisor),
+            "movements" => st.till_movements(&who),
+            "sessions" => st.till_history(&who, a["limit"].as_i64().unwrap_or(30)),
+            "incidents" => st.till_incidents(&who, a["limit"].as_i64().unwrap_or(50)),
+            "attempts" => st.charge_pending(&who),
+            "chargeStatus" => st.charge_status(&who, &uuid("attemptId")?),
+            "sales" => st.sales_list(&who, a),
+            "sale" => st.sale_get(&who, a["saleId"].as_str(), a["folio"].as_str()),
+            "open" => st.till_open(&who, &actor, op(a)?, s(a, "opening")?, &a["denominations"], now),
+            "movement" => st.till_movement(&who, &actor, op(a)?, s(a, "kind")?, s(a, "amount")?, a, approver.as_deref(), now),
+            "count" => st.till_count(&who, s(a, "counted")?, &a["denominations"], now),
+            "resume" => st.till_resume(&who),
+            "close" => st.till_close(&who, &actor, op(a)?, a["reason"].as_str(), approver.as_deref(), now),
+            "chargeBegin" => st.charge_begin(&who, &uuid("attemptId")?, s(a, "cartId")?, s(a, "hash")?, now),
+            "charge" => st.charge_confirm(&who, &actor, &uuid("attemptId")?, &a["payments"], &json!({ "cashierName": cashier }), policy_version, now),
+            "chargeAbandon" => st.charge_abandon(&who, &uuid("attemptId")?, a["reason"].as_str(), now),
+            _ => Err("UNKNOWN_ACTION".into()),
+        }?;
+        if matches!(action, "open" | "movement" | "close" | "charge" | "chargeAbandon") || (action == "count" && after_expiry) {
+            self.audit(now, &format!("till-{action}{}", if after_expiry { "-after-expiry" } else { "" }), Some(&user))?;
+        }
         Ok(r)
     }
 }

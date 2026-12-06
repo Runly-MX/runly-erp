@@ -221,6 +221,13 @@ pub fn pos_cart(window: WebviewWindow, rt: Rt, action: String, args: Option<Valu
     lock(&rt)?.pos_cart(&action, &args.unwrap_or(Value::Null), now())
 }
 
+/// F02-C: cash session, movements, charge and local sales history. Closed action set, decided in Rust.
+#[tauri::command]
+pub fn pos_till(window: WebviewWindow, rt: Rt, action: String, args: Option<Value>) -> Result<Value, String> {
+    guard(&window)?;
+    lock(&rt)?.pos_till(&action, &args.unwrap_or(Value::Null), now())
+}
+
 #[tauri::command]
 pub fn local_history(window: WebviewWindow, rt: Rt, limit: Option<i64>) -> Result<Value, String> {
     guard(&window)?;
@@ -419,5 +426,7 @@ pub fn identity_recover_export(window: WebviewWindow, rt: Rt) -> Result<Value, S
     let user = r.session.as_ref().map(|s| s.user_id.clone());
     r.audit(t, "recover-export", user.as_deref())?;
     let items = match r.store.as_ref() { Some(st) => st.pending_export()?, None => vec![] };
-    Ok(json!({ "ok": true, "reason": reason, "items": items }))
+    // Unpaid carts travel apart from confirmed operations: they are drafts and never become sales by being recovered.
+    let drafts = match r.store.as_ref() { Some(st) => st.draft_export()?, None => vec![] };
+    Ok(json!({ "ok": true, "reason": reason, "items": items, "unpaidDrafts": drafts }))
 }

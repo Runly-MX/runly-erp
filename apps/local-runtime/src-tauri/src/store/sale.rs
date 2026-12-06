@@ -1,0 +1,281 @@
+//! F02-C: turning a prepared cart into a confirmed sale. ONE SQLite transaction writes the folio, permanent identity,
+//! sale, payment, stock consumption, cash movement, receipt snapshot, cart finalization, attempt result, journal row
+//! and outbox row. Before it commits nothing is visible; after it commits all of it is (WAL + synchronous=FULL).
+//!
+//! Idempotency lives in persistent rows, not in the UI: a charge attempt is written (STARTED) before the cashier
+//! takes money; confirming the same attempt again returns the original sale; one cart, attempt, folio and journal op
+//! can each belong to at most one sale (UNIQUE constraints). Same attempt id with different content = conflict.
+use super::cart::{aad as cart_aad, sha_hex, Who};
+use super::journal::{Actor, Op};
+use super::{db_err, Store};
+use crate::money::{cash_cents, cents, fmt_minor};
+use rusqlite::{params, OptionalExtension};
+use serde_json::{json, Value};
+use std::cell::RefCell;
+
+thread_local! { static FAULT: RefCell<Option<String>> = const { RefCell::new(None) }; }
+/// Test hook (debug builds only): fail or abort the process at a named point of the charge transaction.
+pub fn set_fault(point: Option<&str>) { FAULT.with(|f| *f.borrow_mut() = point.map(String::from)); }
+fn fault(point: &str) -> Result<(), String> {
+    if !cfg!(debug_assertions) { return Ok(()); }
+    let f = FAULT.with(|f| f.borrow().clone()).or_else(|| std::env::var("RUNLY_LR_FAULT").ok());
+    match f.as_deref() {
+        Some(x) if x == point => Err(format!("FAULT_INJECTED:{point}")),
+        Some(x) if x.strip_suffix(":abort") == Some(point) => std::process::abort(), // a real crash: no unwinding, no rollback code runs
+        _ => Ok(()),
+    }
+}
+pub const FAULT_POINTS: [&str; 10] = ["start", "validated", "folio", "sale", "payment", "stock", "cash", "journal", "precommit", "postcommit"];
+
+fn aad(kind: &str, company: &str, id: &str) -> String { format!("{kind}|{company}|{id}") }
+fn sync_state(outbox: &str) -> &'static str {
+    match outbox { "ACKNOWLEDGED" => "SYNCED", "CONFLICT" => "ATTENTION", "RECONCILIATION_REQUIRED" => "IN_RECONCILIATION", _ => "PENDING_SYNC" }
+}
+
+impl Store {
+    fn sale_result(&self, conn: &rusqlite::Connection, company: &str, sale_id: &str, replayed: bool) -> Result<Value, String> {
+        let (folio, b, m, hash, state): (String, Vec<u8>, String, String, String) = conn
+            .query_row("SELECT s.folio_text,s.receipt,s.receipt_mac,s.receipt_hash,o.state FROM sale s JOIN outbox o ON o.op_id=s.op_id WHERE s.sale_id=?1 AND s.company_id=?2", [sale_id, company], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .map_err(db_err)?;
+        let receipt = self.open_json(&aad("receipt", company, sale_id), &b, &m)?;
+        let mut body = receipt.clone();
+        if let Some(o) = body.as_object_mut() { o.remove("integrity"); }
+        let intact = sha_hex(&body) == hash && receipt["integrity"]["payloadHash"] == json!(hash);
+        Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": "CONFIRMED_LOCAL", "sync": sync_state(&state), "receipt": receipt, "receiptIntact": intact,
+            "total": receipt["totals"]["totalAmount"], "tendered": receipt["payments"][0]["tendered"], "change": receipt["payments"][0]["change"],
+            "effects": { "print": "NOT_CONFIGURED", "drawer": "NOT_CONFIGURED" } }))
+    }
+
+    /// Persists the attempt BEFORE money changes hands. One live attempt per cart: a second begin adopts the first.
+    pub fn charge_begin(&mut self, who: &Who, attempt_id: &str, cart_id: &str, prepared_hash: &str, now: i64) -> Result<Value, String> {
+        let tx = self.begin()?;
+        if let Some((cart, state, sale)) = tx.query_row("SELECT cart_id,state,sale_id FROM charge_attempt WHERE attempt_id=?1 AND company_id=?2", [attempt_id, who.company], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?))).optional().map_err(db_err)? {
+            if cart != cart_id { return Err("ATTEMPT_CONFLICT".into()); }
+            drop(tx);
+            self.attempts_this_run.push(attempt_id.into());
+            return Ok(json!({ "ok": true, "attemptId": attempt_id, "state": state, "saleId": sale }));
+        }
+        if let Some(sale) = tx.query_row("SELECT sale_id FROM sale WHERE cart_id=?1 AND company_id=?2", [cart_id, who.company], |r| r.get::<_, String>(0)).optional().map_err(db_err)? {
+            return Ok(json!({ "ok": false, "reason": "ALREADY_CHARGED", "saleId": sale }));
+        }
+        if let Some(live) = tx.query_row("SELECT attempt_id FROM charge_attempt WHERE cart_id=?1 AND company_id=?2 AND state='STARTED'", [cart_id, who.company], |r| r.get::<_, String>(0)).optional().map_err(db_err)? {
+            drop(tx);
+            self.attempts_this_run.push(live.clone());
+            return Ok(json!({ "ok": true, "attemptId": live, "state": "STARTED", "adopted": true }));
+        }
+        let (state, _, owner, body) = self.cart_row(&tx, who, cart_id)?;
+        if state != "READY_FOR_PAYMENT" { return Err("NOT_PREPARED".into()); }
+        if owner != who.user { return Err("CART_OWNED_BY_OTHER".into()); }
+        if body["preparedHash"].as_str() != Some(prepared_hash) || sha_hex(&body["prepared"]) != prepared_hash { return Err("PREPARED_CHANGED".into()); }
+        let (_, st, _) = self.live_session(&tx, who)?.ok_or("NO_OPEN_SESSION")?;
+        if st != "OPEN" { return Err("SESSION_CLOSING".into()); }
+        tx.execute("INSERT INTO charge_attempt(attempt_id,company_id,terminal_id,cart_id,prepared_hash,operator_id,state,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,'STARTED',?7,?7)",
+            params![attempt_id, who.company, who.terminal, cart_id, prepared_hash, who.user, now]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        self.attempts_this_run.push(attempt_id.into());
+        Ok(json!({ "ok": true, "attemptId": attempt_id, "state": "STARTED" }))
+    }
+
+    /// The atomic commit. `payments` = [{ "method": "CASH", "tendered": "200.00" }]. Returns the confirmed sale.
+    #[allow(clippy::too_many_arguments)]
+    pub fn charge_confirm(&mut self, who: &Who, actor: &Actor, attempt_id: &str, payments: &Value, labels: &Value, policy_version: i64, now: i64) -> Result<Value, String> {
+        fault("start")?;
+        let list = payments.as_array().ok_or("INVALID_PAYMENT")?;
+        if list.is_empty() { return Err("INVALID_PAYMENT".into()); }
+        if list.len() > 1 { return Err("SPLIT_NOT_ENABLED".into()); }
+        let method = list[0]["method"].as_str().ok_or("INVALID_PAYMENT")?;
+        if method != "CASH" {
+            // Card/transfer offline would mean recording money nobody verified; not enabled (no bank simulation, no PAN).
+            return Err(if ["CARD", "TRANSFER"].contains(&method) { "PAYMENT_METHOD_UNAVAILABLE_OFFLINE".into() } else { "INVALID_PAYMENT".into() });
+        }
+        let tendered = cash_cents(list[0]["tendered"].as_str().ok_or("INVALID_PAYMENT")?)?;
+        let tx = self.begin()?;
+        let att: Option<(String, String, String, Option<String>, Option<String>)> = tx
+            .query_row("SELECT cart_id,prepared_hash,state,request_hash,sale_id FROM charge_attempt WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3", [attempt_id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .optional().map_err(db_err)?;
+        let (cart_id, prepared_hash, astate, areq, asale) = att.ok_or("ATTEMPT_UNKNOWN")?;
+        let request = sha_hex(&json!({ "attemptId": attempt_id, "cartId": cart_id, "preparedHash": prepared_hash, "method": method, "tendered": fmt_minor(tendered) }));
+        match astate.as_str() {
+            "CONFIRMED" => {
+                // Double click, double Enter, lost IPC reply, restart after commit: the original outcome, never a second sale.
+                return if areq.as_deref() == Some(request.as_str()) { self.sale_result(&tx, who.company, asale.as_deref().unwrap_or(""), true) } else { Err("ATTEMPT_CONFLICT".into()) };
+            }
+            "ABANDONED" => return Err("ATTEMPT_ABANDONED".into()),
+            _ => {}
+        }
+        let (state, version, owner, mut body) = self.cart_row(&tx, who, &cart_id)?;
+        if state == "PAID" { return Err("ALREADY_CHARGED".into()); }
+        if state != "READY_FOR_PAYMENT" { return Err("NOT_PREPARED".into()); }
+        if owner != who.user { return Err("CART_OWNED_BY_OTHER".into()); }
+        let prepared = body["prepared"].clone();
+        if body["preparedHash"].as_str() != Some(prepared_hash.as_str()) || sha_hex(&prepared) != prepared_hash { return Err("PREPARED_CHANGED".into()); }
+        if prepared["companyId"] != json!(who.company) || prepared["terminalId"] != json!(who.terminal) { return Err("PREPARED_CHANGED".into()); }
+        // The catalog may have changed since preparing: never charge yesterday's price silently, never apply today's either.
+        if self.review_of(&tx, who.company, &body)?.as_array().is_some_and(|r| !r.is_empty()) { return Err("REVIEW_REQUIRED".into()); }
+        let mut check = json!({ "lines": prepared["lines"].clone() });
+        Self::recalc(&mut check)?;
+        if check["totals"] != prepared["totals"] { return Err("SNAPSHOT_MISMATCH".into()); }
+        let (session, sstate, sbody) = self.live_session(&tx, who)?.ok_or("NO_OPEN_SESSION")?;
+        if sstate != "OPEN" { return Err("SESSION_CLOSING".into()); }
+        if sbody["currency"] != prepared["currency"] { return Err("CURRENCY_MISMATCH".into()); }
+        let total = cents(prepared["totals"]["totalAmount"].as_str().ok_or("CART_CORRUPT")?)?;
+        if tendered < total { return Err("INSUFFICIENT_CASH".into()); }
+        let change = tendered - total;
+        // Stock: the reservation must still be exactly what was prepared, and the quota must still cover it.
+        let held: Vec<(String, i64)> = {
+            let mut q = tx.prepare("SELECT item_id,qty FROM cart_reserve WHERE cart_id=?1 ORDER BY item_id").map_err(db_err)?;
+            let r = q.query_map([&cart_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
+            r.collect::<Result<_, _>>().map_err(db_err)?
+        };
+        let wanted: Vec<(String, i64)> = prepared["reservations"].as_array().into_iter().flatten().map(|r| (r["itemId"].as_str().unwrap_or("").to_string(), r["qty"].as_i64().unwrap_or(0))).collect();
+        if held != wanted { return Err("RESERVATION_LOST".into()); }
+        for (item, qty) in &held {
+            match Self::quota_free(&tx, who.company, item, &cart_id, now)? {
+                None => return Err(format!("NO_VALID_QUOTA:{item}")),
+                Some(free) if free < *qty => return Err(format!("QUOTA_EXCEEDED:{item}")),
+                _ => {}
+            }
+        }
+        fault("validated")?;
+        // Folio: inside this transaction, so a rollback leaves no number consumed.
+        let series: String = tx.query_row("SELECT series_id FROM folio_series WHERE company_id=?1 AND terminal_id=?2 AND status='ACTIVE' ORDER BY generation DESC LIMIT 1", [who.company, who.terminal], |r| r.get(0)).optional().map_err(db_err)?.ok_or("SERIES_UNKNOWN")?;
+        let (sale_id, op_id) = (crate::runtime::uuid_v4()?, crate::runtime::uuid_v4()?);
+        let epoch = self.restore_epoch()?;
+        let folio = Self::folio_take(&tx, who.company, &series, &op_id, "SALE", epoch, now)?;
+        fault("folio")?;
+        let lines: Vec<Value> = prepared["lines"].as_array().into_iter().flatten().map(|l| json!({
+            "lineId": l["lineId"], "quantity": l["qty"].as_i64().unwrap_or(0).to_string(), "discountAmount": l["discount"]["amount"].as_str().unwrap_or("0"),
+            "snapshot": { "itemId": l["itemId"], "productId": l["productId"], "variantId": l["variantId"], "sku": l["sku"], "name": l["name"], "variantLabel": l["variantLabel"], "currency": l["currency"],
+                "unitPrice": l["unitPrice"], "priceVersion": l["priceVersion"], "tax": { "rate": l["taxRate"], "included": l["taxIncluded"] } },
+            "netBase": l["netBase"], "taxAmount": l["taxAmount"], "totalAmount": l["totalAmount"] })).collect();
+        let pay = json!({ "method": "CASH", "applied": fmt_minor(total), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "processedBy": "RUNLY_LOCAL_CASH" });
+        let totals = json!({ "netBase": prepared["totals"]["netBase"], "taxAmount": prepared["totals"]["taxAmount"], "totalAmount": prepared["totals"]["totalAmount"] });
+        let mut receipt = json!({ "contract": "runly.receipt-snapshot/v1", "schemaVersion": 1, "saleId": sale_id, "folio": { "series": folio.code, "number": folio.number, "text": folio.text },
+            "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "issuedAt": now, "currency": prepared["currency"],
+            "lines": lines, "totals": totals, "payments": [pay], "authorizations": prepared["authorizations"], "notice": "Comprobante de venta. No es un CFDI." });
+        let receipt_hash = sha_hex(&receipt);
+        receipt["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": receipt_hash });
+        let seq: i64 = tx.query_row("SELECT COALESCE(MAX(seq),0)+1 FROM journal", [], |r| r.get(0)).map_err(db_err)?;
+        let mut env = json!({ "contractVersion": 2, "kind": "SALE", "opId": op_id, "saleId": sale_id, "deviceId": actor.device_id, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal,
+            "operatorId": who.user, "seriesId": series, "leaseId": folio.lease_id, "seq": seq, "grantSerial": actor.grant_serial, "policyVersion": policy_version, "restoreEpoch": epoch,
+            "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "seriesGeneration": folio.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
+            "dependsOn": [session], "sessionId": session, "cartId": cart_id, "attemptId": attempt_id, "snapshotRef": prepared["snapshotRef"], "lines": lines, "totals": totals, "payments": [pay],
+            "consumption": wanted.iter().map(|(i, q)| json!({ "itemId": i, "qty": q })).collect::<Vec<_>>(), "receiptHash": receipt_hash });
+        let env_hash = sha_hex(&env);
+        env["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": env_hash });
+        tx.execute("INSERT INTO commercial_identity(company_id,kind,id,op_id,payload_hash,folio_text,created_at) VALUES(?1,'SALE',?2,?3,?4,?5,?6)", params![who.company, sale_id, op_id, env_hash, folio.text, now]).map_err(db_err)?;
+        let (rb, rm) = self.seal_json(&aad("receipt", who.company, &sale_id), &receipt)?;
+        tx.execute("INSERT INTO sale(sale_id,company_id,outlet_id,terminal_id,session_id,operator_id,cart_id,attempt_id,op_id,series_id,folio_number,folio_text,created_at,receipt,receipt_hash,receipt_mac) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
+            params![sale_id, who.company, who.outlet, who.terminal, session, who.user, cart_id, attempt_id, op_id, series, folio.number, folio.text, now, rb, receipt_hash, rm]).map_err(db_err)?;
+        fault("sale")?;
+        let pid = crate::runtime::uuid_v4()?;
+        let (pb, pm) = self.seal_json(&aad("payment", who.company, &pid), &pay)?;
+        tx.execute("INSERT INTO sale_payment(payment_id,sale_id,company_id,method,body,body_mac) VALUES(?1,?2,?3,'CASH',?4,?5)", params![pid, sale_id, who.company, pb, pm]).map_err(db_err)?;
+        fault("payment")?;
+        for (item, qty) in &wanted {
+            tx.execute("INSERT INTO stock_consumption(sale_id,company_id,item_id,qty) VALUES(?1,?2,?3,?4)", params![sale_id, who.company, item, qty]).map_err(db_err)?;
+        }
+        tx.execute("DELETE FROM cart_reserve WHERE cart_id=?1", [&cart_id]).map_err(db_err)?; // reservation became consumption
+        fault("stock")?;
+        // Cash: the drawer gains what the sale is worth; the change handed back never counts as income.
+        self.add_movement(&tx, who.company, &session, "SALE", &op_id, &json!({ "amount": fmt_minor(total), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "saleId": sale_id, "folio": folio.text, "by": who.user }), now)?;
+        fault("cash")?;
+        body["saleId"] = json!(sale_id);
+        body["folio"] = json!(folio.text);
+        self.cart_save(&tx, who, &cart_id, "PAID", &owner, version + 1, &body, now)?;
+        tx.execute("UPDATE charge_attempt SET state='CONFIRMED', request_hash=?2, sale_id=?3, updated_at=?4 WHERE attempt_id=?1 AND state='STARTED'", params![attempt_id, request, sale_id, now]).map_err(db_err)?;
+        fault("journal")?;
+        let got = self.journal_append(&tx, actor, &Op { op_id: &op_id, op_type: "commerce.sale.commit", contract_version: 2, payload: env }, now)?;
+        if got != seq { return Err("SEQ_MISMATCH".into()); }
+        fault("precommit")?;
+        tx.commit().map_err(db_err)?;
+        fault("postcommit")?;
+        let mut out = self.sale_result(&self.conn, who.company, &sale_id, false)?;
+        out["folioRemaining"] = json!(folio.remaining);
+        out["folioLow"] = json!(folio.remaining < 100);
+        Ok(out)
+    }
+
+    /// Stops an attempt that did not commit. An attempt interrupted by a crash needs a reason (the cashier may have
+    /// physically received cash): it becomes an auditable incident. Never marks anything as paid.
+    pub fn charge_abandon(&mut self, who: &Who, attempt_id: &str, reason: Option<&str>, now: i64) -> Result<Value, String> {
+        let interrupted = !self.attempts_this_run.iter().any(|a| a == attempt_id);
+        let reason = reason.map(str::trim).filter(|r| !r.is_empty() && r.len() <= 200);
+        if interrupted && reason.is_none() { return Err("REASON_REQUIRED".into()); }
+        let tx = self.begin()?;
+        let st: String = tx.query_row("SELECT state FROM charge_attempt WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3", [attempt_id, who.company, who.terminal], |r| r.get(0)).optional().map_err(db_err)?.ok_or("ATTEMPT_UNKNOWN")?;
+        if st == "CONFIRMED" { return Err("ALREADY_CHARGED".into()); }
+        if st == "ABANDONED" { return Ok(json!({ "ok": true, "attemptId": attempt_id, "state": "ABANDONED", "replayed": true })); }
+        tx.execute("UPDATE charge_attempt SET state='ABANDONED', updated_at=?2 WHERE attempt_id=?1 AND state='STARTED'", params![attempt_id, now]).map_err(db_err)?;
+        if interrupted {
+            let sid = self.live_session(&tx, who)?.map(|s| s.0);
+            self.add_incident(&tx, who.company, sid.as_deref(), "CHARGE_INTERRUPTED_ABANDONED", Some(attempt_id), who.user, &json!({ "reason": reason }), now)?;
+        }
+        tx.commit().map_err(db_err)?;
+        Ok(json!({ "ok": true, "attemptId": attempt_id, "state": "ABANDONED", "incident": interrupted }))
+    }
+
+    /// Outcome of an attempt, for a UI that lost the reply: NOT_REGISTERED / CONFIRMED (with the sale) / ABANDONED.
+    pub fn charge_status(&self, who: &Who, attempt_id: &str) -> Result<Value, String> {
+        let r: Option<(String, Option<String>, String)> = self.conn.query_row("SELECT state,sale_id,cart_id FROM charge_attempt WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3", [attempt_id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db_err)?;
+        match r {
+            None => Ok(json!({ "ok": true, "attemptId": attempt_id, "state": "NOT_REGISTERED" })),
+            Some((s, Some(sale), _)) if s == "CONFIRMED" => self.sale_result(&self.conn, who.company, &sale, true).map(|mut v| { v["attemptState"] = json!("CONFIRMED"); v }),
+            Some((s, _, cart)) => Ok(json!({ "ok": true, "attemptId": attempt_id, "state": s, "cartId": cart, "interrupted": s == "STARTED" && !self.attempts_this_run.iter().any(|a| a == attempt_id) })),
+        }
+    }
+
+    /// STARTED attempts of this terminal: after a restart these are "result unknown" until a person resolves them.
+    pub fn charge_pending(&self, who: &Who) -> Result<Value, String> {
+        let mut st = self.conn.prepare("SELECT attempt_id,cart_id,operator_id,created_at FROM charge_attempt WHERE company_id=?1 AND terminal_id=?2 AND state='STARTED' ORDER BY created_at").map_err(db_err)?;
+        let rows = st.query_map([who.company, who.terminal], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?))).map_err(db_err)?;
+        let mut out = vec![];
+        for r in rows {
+            let (a, c, o, at) = r.map_err(db_err)?;
+            out.push(json!({ "attemptId": a, "cartId": c, "operatorId": o, "at": at, "interrupted": !self.attempts_this_run.iter().any(|x| *x == a) }));
+        }
+        Ok(json!({ "ok": true, "attempts": out }))
+    }
+
+    /// Local sales history. Filters: folio, saleId, from/to (ms), operatorId, sessionId, sync state.
+    pub fn sales_list(&self, who: &Who, f: &Value) -> Result<Value, String> {
+        let mut st = self.conn.prepare("SELECT s.sale_id,s.folio_text,s.operator_id,s.session_id,s.created_at,s.receipt,s.receipt_mac,o.state FROM sale s JOIN outbox o ON o.op_id=s.op_id \
+            WHERE s.company_id=?1 AND s.terminal_id=?2 AND (?3 IS NULL OR s.folio_text LIKE '%'||?3||'%') AND (?4 IS NULL OR s.sale_id=?4) AND (?5 IS NULL OR s.created_at>=?5) AND (?6 IS NULL OR s.created_at<?6) \
+            AND (?7 IS NULL OR s.operator_id=?7) AND (?8 IS NULL OR s.session_id=?8) ORDER BY s.created_at DESC, s.folio_number DESC LIMIT ?9").map_err(db_err)?;
+        let rows = st.query_map(params![who.company, who.terminal, f["folio"].as_str(), f["saleId"].as_str(), f["from"].as_i64(), f["to"].as_i64(), f["operatorId"].as_str(), f["sessionId"].as_str(), f["limit"].as_i64().unwrap_or(100).clamp(1, 500)],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, Vec<u8>>(5)?, r.get::<_, String>(6)?, r.get::<_, String>(7)?))).map_err(db_err)?;
+        let mut out = vec![];
+        for r in rows {
+            let (id, folio, op, sess, at, b, m, ob) = r.map_err(db_err)?;
+            let sync = sync_state(&ob);
+            if f["sync"].as_str().is_some_and(|w| w != sync) { continue; }
+            let rc = self.open_json(&aad("receipt", who.company, &id), &b, &m)?;
+            out.push(json!({ "saleId": id, "folio": folio, "operatorId": op, "sessionId": sess, "at": at, "total": rc["totals"]["totalAmount"], "lines": rc["lines"].as_array().map_or(0, |l| l.len()), "state": "CONFIRMED_LOCAL", "sync": sync }));
+        }
+        Ok(json!({ "ok": true, "sales": out }))
+    }
+
+    pub fn sale_get(&self, who: &Who, sale_id: Option<&str>, folio: Option<&str>) -> Result<Value, String> {
+        let id: String = match (sale_id, folio) {
+            (Some(s), _) => s.to_string(),
+            (None, Some(f)) => self.conn.query_row("SELECT sale_id FROM sale WHERE company_id=?1 AND folio_text=?2", [who.company, f], |r| r.get(0)).optional().map_err(db_err)?.ok_or("SALE_NOT_FOUND")?,
+            _ => return Err("INVALID_ARG:saleId".into()),
+        };
+        let terminal: Option<String> = self.conn.query_row("SELECT terminal_id FROM sale WHERE sale_id=?1 AND company_id=?2", [&id, who.company], |r| r.get(0)).optional().map_err(db_err)?;
+        if terminal.as_deref() != Some(who.terminal) { return Err("SALE_NOT_FOUND".into()); }
+        self.sale_result(&self.conn, who.company, &id, true)
+    }
+
+    /// Carts that were never paid, for the supervised export: clearly drafts, never sales.
+    pub fn draft_export(&self) -> Result<Vec<Value>, String> {
+        let mut st = self.conn.prepare("SELECT cart_id,company_id,terminal_id,operator_id,state,updated_at,body FROM cart WHERE state IN ('DRAFT','SUSPENDED','READY_FOR_PAYMENT') ORDER BY updated_at").map_err(db_err)?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, i64>(5)?, r.get::<_, Vec<u8>>(6)?))).map_err(db_err)?;
+        let mut out = vec![];
+        for r in rows {
+            let (id, co, t, op, state, at, sealed) = r.map_err(db_err)?;
+            let body: Value = serde_json::from_slice(&self.keys.open(&cart_aad(&co, &id), &sealed)?).unwrap_or(Value::Null);
+            out.push(json!({ "kind": "UNPAID_DRAFT", "cartId": id, "companyId": co, "terminalId": t, "operatorId": op, "state": state, "updatedAt": at, "lines": body["lines"], "totals": body["totals"], "paid": false }));
+        }
+        Ok(out)
+    }
+}

@@ -35,29 +35,29 @@ fn migrations_are_versioned_immutable_and_never_rebuild() {
     drop(s);
     // Upgrading keeps the data, adds the projection columns and leaves a pre-upgrade snapshot.
     let mut s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 4);
+    assert_eq!(s.schema_version().unwrap(), 5);
     assert_eq!(row_count(&s, "journal"), 1);
     assert_eq!(row_count(&s, "catalog_item"), 3);
     assert!(d.join("store.pre-v1").exists());
     assert!(s.catalog_by_code("co", "SKU-000001").unwrap().is_some(), "legacy rows stay readable (no projection state)");
     drop(s);
-    assert_eq!(open(&d).schema_version().unwrap(), 4, "reopen is a no-op");
-    // A failing v4 rolls back as a unit, keeps the data, and leaves a pre-upgrade snapshot.
-    const BAD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], Migration { version: 5, name: "bad", sql: "ALTER TABLE catalog_item ADD COLUMN x TEXT; THIS IS NOT SQL;" }];
+    assert_eq!(open(&d).schema_version().unwrap(), 5, "reopen is a no-op");
+    // A failing v6 rolls back as a unit, keeps the data, and leaves a pre-upgrade snapshot.
+    const BAD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], MIGRATIONS[4], Migration { version: 6, name: "bad", sql: "ALTER TABLE catalog_item ADD COLUMN x TEXT; THIS IS NOT SQL;" }];
     let err = Store::open_with(&d.join("store.db"), &MASTER, BAD).err().unwrap();
-    assert!(err.starts_with("MIGRATION_FAILED:5"), "{err}");
+    assert!(err.starts_with("MIGRATION_FAILED:6"), "{err}");
     let s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 4);
+    assert_eq!(s.schema_version().unwrap(), 5);
     assert_eq!(row_count(&s, "journal"), 1);
     assert!(s.conn.prepare("SELECT x FROM catalog_item").is_err(), "partial DDL was rolled back");
-    assert!(d.join("store.pre-v4").exists());
+    assert!(d.join("store.pre-v5").exists());
     drop(s);
-    // A good v4 applies, and an edited applied migration is refused.
-    const GOOD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], Migration { version: 5, name: "good", sql: "CREATE TABLE extra(a INTEGER);" }];
+    // A good v6 applies, and an edited applied migration is refused.
+    const GOOD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], MIGRATIONS[4], Migration { version: 6, name: "good", sql: "CREATE TABLE extra(a INTEGER);" }];
     let s = Store::open_with(&d.join("store.db"), &MASTER, GOOD).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 5);
+    assert_eq!(s.schema_version().unwrap(), 6);
     drop(s);
-    const EDITED: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], Migration { version: 5, name: "good", sql: "CREATE TABLE extra(a INTEGER, b INTEGER);" }];
+    const EDITED: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], MIGRATIONS[4], Migration { version: 6, name: "good", sql: "CREATE TABLE extra(a INTEGER, b INTEGER);" }];
     assert_eq!(Store::open_with(&d.join("store.db"), &MASTER, EDITED).err().unwrap(), "MIGRATION_TAMPERED");
     // A database newer than this binary is refused, not rebuilt.
     assert_eq!(Store::open(&d.join("store.db"), &MASTER).err().unwrap(), "SCHEMA_TOO_NEW");

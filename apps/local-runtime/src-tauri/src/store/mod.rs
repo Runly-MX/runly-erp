@@ -9,8 +9,10 @@ pub mod folio;
 pub mod journal;
 pub mod migrations;
 pub mod projection;
+pub mod sale;
 pub mod sim;
 pub mod sync;
+pub mod till;
 
 use rusqlite::{Connection, ErrorCode};
 use std::path::{Path, PathBuf};
@@ -22,6 +24,8 @@ pub struct Store {
     pub conn: Connection,
     pub keys: Keys,
     pub path: PathBuf,
+    /// Charge attempts begun by THIS process; a STARTED attempt not listed here was interrupted (crash, kill, power).
+    pub attempts_this_run: Vec<String>,
 }
 
 /// Maps SQLite failures to stable codes; a full disk or a locked file never looks like a logic error.
@@ -52,7 +56,7 @@ impl Store {
         // committed local operation survives power loss.
         conn.query_row("PRAGMA journal_mode=WAL", [], |_| Ok(())).map_err(db_err)?;
         conn.execute_batch("PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF;").map_err(db_err)?;
-        let mut store = Store { conn, keys: Keys::derive(master)?, path: path.to_path_buf() };
+        let mut store = Store { conn, keys: Keys::derive(master)?, path: path.to_path_buf(), attempts_this_run: vec![] };
         store.check_quick(existed)?;
         migrations::migrate(&mut store, migrations)?;
         Ok(store)

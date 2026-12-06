@@ -20,6 +20,7 @@ fn is_series_code(s: &str) -> bool {
     (1..=3).contains(&groups.len()) && groups.iter().all(|g| (1..=8).contains(&g.len()) && g.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()))
 }
 pub fn folio_text(code: &str, n: i64) -> String { format!("{code}-{n:08}") }
+pub struct Taken { pub code: String, pub number: i64, pub text: String, pub lease_id: String, pub generation: i64, pub remaining: i64 }
 
 impl Store {
     /// Installs/updates a series descriptor delivered online. A revoked series never becomes active again here.
@@ -74,22 +75,8 @@ impl Store {
         body["folioSeries"] = json!(series_id);
         let op = Op { op_id, op_type, contract_version: 1, payload: body };
         let out = self.commit(actor, &op, now, move |tx| {
-            let series: Option<(String, String)> = tx.query_row("SELECT code,status FROM folio_series WHERE company_id=?1 AND series_id=?2", [&company, &sid], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)?;
-            let (code, status) = series.ok_or("SERIES_UNKNOWN")?;
-            if status != "ACTIVE" { return Err("SERIES_REVOKED".into()); }
-            let last: i64 = tx.query_row("SELECT COALESCE(MAX(number),0) FROM folio_issued WHERE series_id=?1", [&sid], |r| r.get(0)).map_err(db_err)?;
-            let leases: Vec<(String, i64, i64, i64)> = {
-                let mut q = tx.prepare("SELECT lease_id,epoch,range_from,range_to FROM folio_lease WHERE company_id=?1 AND series_id=?2 AND status='ACTIVE' ORDER BY range_from").map_err(db_err)?;
-                let rows = q.query_map([&company, &sid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(db_err)?;
-                rows.collect::<Result<_, _>>().map_err(db_err)?
-            };
-            if leases.is_empty() { return Err("LEASE_REQUIRED".into()); }
-            let live: Vec<_> = leases.iter().filter(|l| l.1 >= epoch).collect();
-            if live.is_empty() { return Err("LEASE_FROM_BEFORE_RESTORE".into()); }
-            // Numbers are strictly increasing per series: the next one is above everything ever issued.
-            let number = live.iter().map(|l| (last + 1).max(l.2)).zip(live.iter()).find(|(n, l)| *n <= l.3).map(|(n, _)| n).ok_or("LEASE_EXHAUSTED")?;
-            tx.execute("INSERT INTO folio_issued(series_id,number,op_id,kind,restore_epoch,issued_at) VALUES(?1,?2,?3,?4,?5,?6)", params![sid, number, op_id, k, epoch, now]).map_err(db_err)?;
-            let text = folio_text(&code, number);
+            let t = Self::folio_take(tx, &company, &sid, op_id, &k, epoch, now)?;
+            let (code, number, text) = (t.code, t.number, t.text);
             if let Some((ik, iid, hash)) = &ident {
                 // Same transaction as the folio: a conflicting identity rolls the folio back, nothing is consumed.
                 let prior: Option<String> = tx.query_row("SELECT payload_hash FROM commercial_identity WHERE company_id=?1 AND kind=?2 AND id=?3", [&company, ik, iid], |r| r.get(0)).optional().map_err(db_err)?;
@@ -107,6 +94,26 @@ impl Store {
             return Ok(json!({ "ok": true, "replayed": true, "opId": op_id, "folio": { "series": code, "number": n, "text": folio_text(&code, n) } }));
         }
         Ok(json!({ "ok": true, "replayed": false, "opId": op_id, "seq": out["seq"], "folio": out["result"] }))
+    }
+
+    /// Takes the next number of `series_id` inside the CALLER's transaction: rolled back with it, never consumed alone.
+    pub fn folio_take(tx: &rusqlite::Transaction, company: &str, sid: &str, op_id: &str, kind: &str, epoch: i64, now: i64) -> Result<Taken, String> {
+        let series: Option<(String, String, i64)> = tx.query_row("SELECT code,status,generation FROM folio_series WHERE company_id=?1 AND series_id=?2", [company, sid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db_err)?;
+        let (code, status, generation) = series.ok_or("SERIES_UNKNOWN")?;
+        if status != "ACTIVE" { return Err("SERIES_REVOKED".into()); }
+        let last: i64 = tx.query_row("SELECT COALESCE(MAX(number),0) FROM folio_issued WHERE series_id=?1", [sid], |r| r.get(0)).map_err(db_err)?;
+        let leases: Vec<(String, i64, i64, i64)> = {
+            let mut q = tx.prepare("SELECT lease_id,epoch,range_from,range_to FROM folio_lease WHERE company_id=?1 AND series_id=?2 AND status='ACTIVE' ORDER BY range_from").map_err(db_err)?;
+            let rows = q.query_map([company, sid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(db_err)?;
+            rows.collect::<Result<_, _>>().map_err(db_err)?
+        };
+        if leases.is_empty() { return Err("LEASE_REQUIRED".into()); }
+        let live: Vec<_> = leases.iter().filter(|l| l.1 >= epoch).collect();
+        if live.is_empty() { return Err("LEASE_FROM_BEFORE_RESTORE".into()); }
+        // Numbers are strictly increasing per series: the next one is above everything ever issued.
+        let (number, lease) = live.iter().map(|l| ((last + 1).max(l.2), *l)).find(|(n, l)| *n <= l.3).ok_or("LEASE_EXHAUSTED")?;
+        tx.execute("INSERT INTO folio_issued(series_id,number,op_id,kind,restore_epoch,issued_at) VALUES(?1,?2,?3,?4,?5,?6)", params![sid, number, op_id, kind, epoch, now]).map_err(db_err)?;
+        Ok(Taken { text: folio_text(&code, number), code, number, lease_id: lease.0.clone(), generation, remaining: live.iter().map(|l| (l.3 - number.max(l.2 - 1)).max(0)).sum() })
     }
 
     /// Permanent identity of a commercial document. Same id + same hash = already known (retry); same id with a
