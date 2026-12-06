@@ -32,7 +32,9 @@ describe('F02-A commercial foundation on PostgreSQL', { skip: !url }, () => {
   }
   const online = (db2, f, terminal) => db2.$transaction((tx) => svc().allocateOnline(tx, { companyId: f.company.id, terminalId: terminal.id }));
 
-  it('migration over legacy data: old receipts keep their numbers and no folio; counters still unique', async () => {
+  it('migration over legacy data: old receipts keep their numbers and no folio; counters still unique', async (t) => {
+    // Only meaningful where scripts/test-pos-commercial-postgres.mjs seeded pre-migration receipts.
+    if (!(await db.$queryRaw`SELECT 1 AS x FROM pos_receipt WHERE company_id = '01900000-0000-7000-8000-0000000000a1'::uuid LIMIT 1`).length) return t.skip('no legacy seed in this database');
     const legacy = await db.$queryRaw`SELECT receipt_number, kind, folio_text FROM pos_receipt WHERE company_id = '01900000-0000-7000-8000-0000000000a1'::uuid ORDER BY receipt_number`;
     assert.deepEqual(legacy.map((r) => [r.receipt_number, r.kind, r.folio_text]), [[1, 'SALE', null], [2, 'REPRINT', null], [3, 'REFUND', null]]);
     await assert.rejects(db.$executeRaw`INSERT INTO pos_receipt(company_id,order_id,receipt_number,kind,payload) VALUES ('01900000-0000-7000-8000-0000000000a1'::uuid,'01900000-0000-7000-8000-0000000000a3'::uuid,2,'SALE','{}')`, /unique|duplicate/i);
