@@ -13,11 +13,16 @@ test("stores a capped result card and tells the model it is already shown", asyn
   const out = await tool.run({ module: "runly.inventory", entity: "item", op: "list", terms: ["camaras"] }, c);
   assert.equal(out.mostrada, true);
   assert.equal(seen.limit, 8);
+  assert.equal(out.total, 12);
+  assert.equal(out.filas.length, 5);
   const [block] = c.resultBlocks;
-  assert.equal(block.rows.length, 8);
+  assert.equal(block.v, 2);
   assert.equal(block.source.columns.length, 4);
-  assert.equal(block.total, 12);
   assert.match(block.title, /Disponible/);
+  assert.deepEqual(JSON.parse(JSON.stringify(block.plan)), { ...seen, limit: 8 });
+  // The stored card is the recipe: no record, count or label of the result is kept (re-run when shown).
+  const stored = JSON.stringify(block);
+  assert.ok(!stored.includes("Cam 0") && !("rows" in block) && !("total" in block) && !("groups" in block));
 });
 
 test("engine errors and clarifications never become cards", async () => {

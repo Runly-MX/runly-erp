@@ -3,7 +3,7 @@
 // of pasting data into text. It runs the same deterministic Home query engine the Home
 // input uses (declared sources only, module permission, area scope and company checked by
 // the engine), so the model can never read more than the person could query. The card is
-// stored in the reply's `metadata.resultBlocks`; the model only gets a short summary.
+// stored in the reply's `metadata.resultBlocks` as its plan (v2, see blockOf); the model only gets a short summary.
 const MAX_BLOCKS = 2;
 const MAX_ROWS = 8;
 const MAX_COLUMNS = 4;
@@ -29,25 +29,26 @@ export const SHOW_QUERY_RESULT_DEF = {
   },
 };
 
+// The stored card (v2) is the recipe, never the records: the plan and how to draw it. The browser runs the plan again
+// through POST /home/query when it shows the card, so a card read later reflects the person's current permissions,
+// area scope and records (Home 3 C1). Rows and counts only travel to the model inside this turn, as its tool result.
 function blockOf(response) {
-  const { source, result, chips = [], plan } = response;
-  const columns = (source.columns ?? []).slice(0, MAX_COLUMNS);
-  const block = {
-    v: 1,
+  const { source, chips = [], plan, result } = response;
+  return {
+    v: 2,
     title: `${source.label}${chips.length ? `: ${chips.map((c) => c.label).join(" · ")}` : ""}`,
-    source: { label: source.label, icon: source.icon, path: source.path, record: source.record ?? null, noun: source.noun, countLabel: source.countLabel, columns },
+    source: { module: source.module ?? plan?.module ?? null, entity: source.entity ?? plan?.entity ?? null, label: source.label, icon: source.icon, path: source.path, record: source.record ?? null, noun: source.noun, countLabel: source.countLabel, columns: (source.columns ?? []).slice(0, MAX_COLUMNS) },
     kind: result.kind,
-    total: result.total ?? null,
-    more: Boolean(result.more),
+    op: plan?.op ?? null,
+    plan: { ...plan, limit: MAX_ROWS, page: undefined },
   };
-  if (result.kind === "list") block.rows = result.rows.slice(0, MAX_ROWS).map((r) => ({ id: r.id, ...Object.fromEntries(columns.map((c) => [c.key, r[c.key] ?? null])) }));
-  else if (result.groups) {
-    block.dimension = result.dimensionLabel ?? null;
-    block.groups = result.groups.slice(0, MAX_ROWS).map((g) => ({ label: g.label, count: g.count }));
-    block.more = result.groups.length > MAX_ROWS || block.more;
-  }
-  block.op = plan?.op ?? null;
-  return block;
+}
+
+// What the model reads in this turn (never stored): the first rows or groups as short text.
+function digestOf(result, columns) {
+  if (result.kind === "list") return { filas: (result.rows ?? []).slice(0, 5).map((r) => columns.map((c) => r[c.key]).filter(Boolean).join(" | ")) };
+  if (result.groups) return { grupos: result.groups.slice(0, 5).map((g) => ({ label: g.label, count: g.count })) };
+  return {};
 }
 
 // getService: () => Promise<HomeQueryService> (the catalog that follows Builder installs).
@@ -66,7 +67,7 @@ export function createShowQueryResultTool({ getService }) {
       }
       const block = blockOf(out);
       ctx.resultBlocks = [...(ctx.resultBlocks ?? []), block];
-      return { mostrada: true, total: block.total, filas: (block.rows ?? []).slice(0, 5).map((r) => Object.values(r).slice(1).filter(Boolean).join(" | ")), grupos: block.groups?.slice(0, 5), note: "La tarjeta ya se muestra al usuario con el boton para abrir la lista; responde en una frase, sin repetir la tabla." };
+      return { mostrada: true, total: out.result.total ?? null, ...digestOf(out.result, block.source.columns), note: "La tarjeta ya se muestra al usuario con el boton para abrir la lista; responde en una frase, sin repetir la tabla." };
     } catch (err) {
       return { error: String(err?.message ?? "No se pudo consultar.").slice(0, 200) };
     }

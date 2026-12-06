@@ -245,7 +245,7 @@ export const chatConversationsProvider = defineProvider({
           WHERE cm.conversation_id = c.id AND cm.left_at IS NULL AND cm.user_id <> ${actorId}::uuid
         ) mem ON true`,
       select: "c.id, c.type, c.title, mem.names AS member_names",
-      scope: Prisma.sql`c.company_id = ${companyId}::uuid AND c.deleted_at IS NULL`,
+      scope: Prisma.sql`c.company_id = ${companyId}::uuid AND c.deleted_at IS NULL AND c.surface <> 'home'`,
       columns: ["c.title", "mem.names"],
       titleColumn: "coalesce(c.title, mem.names)",
       orderBy: "c.last_message_at DESC NULLS LAST",
