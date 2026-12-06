@@ -220,3 +220,29 @@ fn restore_keeps_carts_without_inventing_stock_and_quota_updates_respect_version
     let w2 = who("u1", "t1"); let c2 = new_cart(&mut s, &w2, 2);
     assert!(s.cart_add(&w2, &c2, &id(12), Some("SKU-A"), None, 1, 34).unwrap_err().starts_with("NO_VALID_QUOTA"));
 }
+
+/// Release measurements of the cart engine: `cargo test --release --test cart -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn bench_cart() {
+    use std::time::Instant;
+    let med = |v: &mut Vec<u128>| { v.sort(); v[v.len() / 2] as f64 / 1000.0 };
+    for n in [3_000usize, 10_000, 50_000, 100_000] {
+        let d = dir(&format!("bcart{n}")); let mut s = open(&d);
+        let ids: Vec<String> = (0..n).map(|i| format!("p{i}")).collect();
+        let (g, f) = s.projection_begin("co", 1).unwrap();
+        for ch in ids.chunks(500) { let items: Vec<Value> = ch.iter().map(|i| { let mut r = row(i, "10.00", "16.0000", false, Some(false), 1); r["productId"] = json!(format!("pp-{i}")); r }).collect(); s.apply_projection_page("co", &items, "c", g, 2).unwrap(); }
+        let pids: Vec<String> = ids.iter().map(|i| format!("pp-{i}")).collect(); let pr: Vec<&str> = pids.iter().map(|x| x.as_str()).collect();
+        s.projection_finish("co", &man(&pr), f, g, &json!({}), 3).unwrap();
+        let w = who("u1", "t1"); let c = new_cart(&mut s, &w, 1);
+        let (mut add, mut qty) = (vec![], vec![]);
+        for i in 0..60u32 { let t = Instant::now(); s.cart_add(&w, &c, &id(2000 + i), Some(&format!("SKU-p{}", (i as usize * 97) % n)), None, 1, 20).unwrap(); add.push(t.elapsed().as_micros()); }
+        let v = s.cart_get(&w, &c, 21).unwrap(); let line = v["lines"][0]["lineId"].as_str().unwrap().to_string();
+        for i in 0..40u32 { let t = Instant::now(); s.cart_set_qty(&w, &c, &id(3000 + i), &line, 2 + (i as i64 % 5), 22).unwrap(); qty.push(t.elapsed().as_micros()); }
+        let t = Instant::now(); let v = s.cart_get(&w, &c, 23).unwrap(); let get_ms = t.elapsed().as_micros() as f64 / 1000.0;
+        let total = v["totals"]["totalAmount"].as_str().unwrap().to_string();
+        let t = Instant::now(); s.cart_prepare(&w, &c, &id(4000), &total, 24).unwrap(); let prep = t.elapsed().as_micros() as f64 / 1000.0;
+        let t = Instant::now(); s.cart_suspend(&w, &c, &id(4001), 25).unwrap(); s.cart_resume(&w, &c, &id(4002), 26).unwrap(); let sr = t.elapsed().as_micros() as f64 / 1000.0;
+        println!("CARTBENCH n={n} add_p50={:.2}ms setQty_p50={:.2}ms get(60 lines)={get_ms:.2}ms prepare={prep:.2}ms suspend+resume={sr:.2}ms", med(&mut add), med(&mut qty));
+    }
+}

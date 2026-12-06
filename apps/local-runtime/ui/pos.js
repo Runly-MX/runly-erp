@@ -122,10 +122,13 @@
     }
   }
 
-  $('scan').addEventListener('input', () => { const q = $('scan').value.trim(); if (q.length >= 2) search(q); else { $('found').textContent = ''; seq++ } })
+  // A HID scanner types a whole code in a few ms and ends with Enter: searching per character would compete with the add.
+  // The query runs only after a short pause, and Enter cancels it (exact code first, search only if it was not a code).
+  let pending = null
+  $('scan').addEventListener('input', () => { clearTimeout(pending); const q = $('scan').value.trim(); if (q.length >= 2) pending = setTimeout(() => search(q), 110); else { $('found').textContent = ''; seq++ } })
   $('scan').addEventListener('keydown', async (e) => {
     if (e.key === 'Enter') {
-      e.preventDefault(); const q = $('scan').value.trim(); if (!q) return
+      e.preventDefault(); clearTimeout(pending); const q = $('scan').value.trim(); if (!q) return
       // A scanner types the code then Enter: exact code first; otherwise leave the search results to pick from.
       const r = await addCode(q)
       if (!r) await search(q)

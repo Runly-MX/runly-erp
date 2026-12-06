@@ -29,8 +29,16 @@ describe('F02-B quotas and leases on PostgreSQL', { skip: !url }, () => {
     const outlet = await db.posOutlet.create({ data: { companyId: company.id, name: 'Centro', mode: 'RETAIL' } });
     const t1 = await db.posTerminal.create({ data: { companyId: company.id, outletId: outlet.id, name: 'Caja 1' } });
     const t2 = await db.posTerminal.create({ data: { companyId: company.id, outletId: outlet.id, name: 'Caja 2' } });
+    // Stock enters the way the product does: legacy balance, then the real allocation route (the full schema forbids direct writes).
     const product = await db.catalogProduct.create({ data: { id: await uuid(), companyId: company.id, name: 'Artículo', slug: 'a', price: 100, currency: 'MXN', barcode: '000101', trackStock: true, stock, productType: 'SIMPLE' } });
-    await db.catalogStockBalance.create({ data: { companyId: company.id, productId: product.id, outletId: outlet.id, scope: 'OUTLET', quantity: stock } });
+    // The full schema creates the legacy balance itself; the lean one does not.
+    if (!await db.catalogStockBalance.findFirst({ where: { productId: product.id, outletId: null } })) await db.catalogStockBalance.create({ data: { companyId: company.id, productId: product.id, outletId: null, scope: 'LEGACY_UNALLOCATED', quantity: stock } });
+    const app = new Hono();
+    app.use('*', async (c, next) => { c.set('companyId', company.id); c.set('userId', actor.id); c.set('userContext', { isAdmin: true, permissionSet: new Set() }); return next(); });
+    const pass = () => async (_c, next) => next();
+    app.route('', createCatalogRouter({ prisma: db, requirePermission: pass, requireAnyPermission: pass }));
+    const r = await app.request(`/catalog/products/${product.id}/stock-allocations`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key() }, body: JSON.stringify({ outletId: outlet.id, quantity: stock, reason: 'Asignación fixture' }) });
+    assert.equal(r.status, 200, JSON.stringify(await r.json().catch(() => ({}))));
     return { company, actor, outlet, t1, t2, product };
   }
   const assign = (f, terminal, quantity, requestId, p = db) => quotas(p).assign({ companyId: f.company.id, actorId: f.actor.id, outletId: f.outlet.id, terminalId: terminal.id, productId: f.product.id, quantity, requestId });
