@@ -3,8 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Loader2, Download, Play, Pause, Mic, AlertCircle,
-  FileText, FileType2, FileSpreadsheet, FileImage, FileVideo, FileAudio,
-  FileArchive, FileCode, File, Trash2, Smile,
+  FileText, FileImage, FileVideo, Trash2, Smile,
   Copy, Link2, ExternalLink, FilePenLine,
 } from "lucide-react";
 import {
@@ -23,24 +22,9 @@ import { runly } from "../../../lib/runly";
 import { useAuth } from "../../../auth/AuthProvider";
 import { MessageReactionPicker } from "./MessageReactionPicker";
 import { isSignedUrlUsable } from "../lib/signedUrl";
+import { fileTypeStyle } from "../../../components/FileTypeIcon";
 
 function isVideoMime(m) { return String(m ?? "").startsWith("video/"); }
-function getFileTypeInfo(mimeType = "") {
-  const m = String(mimeType).toLowerCase();
-  if (m === "application/pdf") return { Icon: FileType2, colorClass: "text-red-400" };
-  if (m.includes("spreadsheet") || m.includes("excel") || m === "text/csv")
-    return { Icon: FileSpreadsheet, colorClass: "text-green-400" };
-  if (m.includes("word") || m.includes("document"))
-    return { Icon: FileText, colorClass: "text-blue-400" };
-  if (m.startsWith("image/")) return { Icon: FileImage, colorClass: "text-violet-400" };
-  if (m.startsWith("video/")) return { Icon: FileVideo, colorClass: "text-orange-400" };
-  if (m.startsWith("audio/")) return { Icon: FileAudio, colorClass: "text-emerald-400" };
-  if (m.includes("zip") || m.includes("rar") || m.includes("tar") || m.includes("7z"))
-    return { Icon: FileArchive, colorClass: "text-yellow-400" };
-  if (m.startsWith("text/") || m.includes("json") || m.includes("xml"))
-    return { Icon: FileCode, colorClass: "text-cyan-400" };
-  return { Icon: File, colorClass: "text-[hsl(var(--muted-foreground))]" };
-}
 
 // Embedded URLs provide an immediate preview; refetch always asks the API for
 // a current URL, including after a failed playback or restoring persisted cache.
@@ -650,7 +634,7 @@ export function AudioCard({ att, isOwn }) {
 // ── File card (generic) ───────────────────────────────────────────────────────
 function FileCard({ att, index, allAttachments, onOpen, isOwn, office }) {
   const { data: url } = useAttachmentUrl(att);
-  const { Icon, colorClass } = getFileTypeInfo(att.mimeType);
+  const { Icon, icon: colorClass } = fileTypeStyle(att.mimeType, att.fileName);
 
   function handleDownload(e) {
     e?.stopPropagation?.();

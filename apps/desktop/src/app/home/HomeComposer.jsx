@@ -8,7 +8,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUp, FileSpreadsheet, FileText, Info, Loader2, Paperclip, Search, SearchX, WifiOff, X } from "lucide-react";
+import { ArrowUp, Info, Loader2, Paperclip, Search, SearchX, WifiOff, X } from "lucide-react";
 import { ErrorState, MiraiAvatar, ModuleNavIcon, cn } from "@runly/ui";
 import { useCommandStore } from "../../stores/command";
 import { useCommandEngine } from "../../lib/useCommandEngine";
@@ -17,7 +17,8 @@ import { glassTileStyle, itemAccent } from "../../lib/paletteAccent";
 import { SPRING_SNAP, panelPop } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { ScopeChip } from "../../components/ScopeChip";
-import { ACCEPT, kindOf } from "../../lib/universal/query/attachments";
+import { FileTypeIcon, fileTypeStyle } from "../../components/FileTypeIcon";
+import { ACCEPT, kindOf, pastedFiles } from "../../lib/universal/query/attachments";
 import { recordRefOf } from "../../lib/universal/recordSources";
 
 const PREFIXES = [
@@ -34,15 +35,13 @@ function AttachmentChip({ file, onRemove }) {
   const [broken, setBroken] = useState(false);
   const url = useMemo(() => (kind === "image" ? URL.createObjectURL(file) : null), [file, kind]);
   useEffect(() => () => url && URL.revokeObjectURL(url), [url]);
-  const Icon = kind === "sheet" ? FileSpreadsheet : FileText;
-  const tone = kind === "sheet" ? "bg-emerald-500/15 text-emerald-600" : "bg-sky-500/15 text-sky-600";
   return (
     <span className="fluid-pill flex h-11 max-w-48 shrink-0 items-center gap-2 rounded-xl py-1 pl-1 pr-1.5 text-xs">
       {url && !broken ? (
         <img src={url} alt="" onError={() => setBroken(true)} className="h-9 w-9 shrink-0 rounded-lg object-cover" />
       ) : (
-        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", tone)}>
-          <Icon size={17} aria-hidden />
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", fileTypeStyle(file.type, file.name).tile)}>
+          <FileTypeIcon mimeType={file.type} name={file.name} size={17} />
         </span>
       )}
       <span className="min-w-0 truncate font-medium text-[hsl(var(--foreground))]">{file.name}</span>
@@ -421,10 +420,11 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
             onPaste={(e) => {
-              // A pasted image or file is attached; pasted text stays text.
-              if (!onAttach || !e.clipboardData?.files?.length) return;
+              // Pasted files, screenshots and spreadsheet cells are attached like a drop; plain text stays text.
+              const files = onAttach ? pastedFiles(e.clipboardData) : null;
+              if (!files) return;
               e.preventDefault();
-              onAttach(e.clipboardData.files);
+              onAttach(files);
             }}
             placeholder={mirai ? "Pregunta a MirAI..." : dock ? "Busca o ve a cualquier parte..." : "Busca, escribe o realiza una acción..."}
             className={cn(

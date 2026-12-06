@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "motion/react";
-import { ArrowLeft, FileSpreadsheet, FileText, Image as ImageIcon, Loader2, Play, Save, X } from "lucide-react";
+import { ArrowLeft, Loader2, Play, Save, X } from "lucide-react";
+import { FileTypeIcon, fileTypeStyle } from "../../components/FileTypeIcon";
 import { Button, EmptyState, ErrorState, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useActiveCompany } from "../../company/ActiveCompanyProvider";
@@ -28,7 +29,6 @@ import { HomeTempRecognition } from "./HomeTempRecognition";
 // Rows read per sheet by the server (ATTACHMENT_LIMITS.rows).
 const ATTACH_LIMITS_ROWS = 5000;
 const fmt = (v) => new Intl.NumberFormat("es-MX").format(v ?? 0);
-const ICONS = { sheet: FileSpreadsheet, document: FileText, image: ImageIcon };
 const DOC_KIND = { digital: "PDF con texto digital", scanned: "PDF escaneado", mixed: "PDF mixto (texto digital y escaneo)" };
 const STATUS = { pending: "Sin procesar", processing: "Procesando...", done: "Listo", error: "Error", cancelled: "Cancelado" };
 
@@ -276,13 +276,11 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
 
       <ul className="mt-4 flex flex-wrap gap-2" aria-label="Archivos">
         {work.files.map((f) => {
-          const kind = kindOf(f.file.name);
-          const Icon = ICONS[kind] ?? FileText;
           const s = states[f.id]?.status ?? "pending";
           return (
             <li key={f.id} className={cn("flex items-center gap-2 rounded-full py-1 pl-1 pr-1.5", f.id === selected ? "bg-(--brand-primary)/12" : "fluid-glass")}>
               <button type="button" onClick={() => setSelected(f.id)} aria-current={f.id === selected || undefined} className="flex min-w-0 cursor-pointer items-center gap-2 rounded-full pl-1 text-left">
-                {urls.get(f.id) ? <img src={urls.get(f.id)} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--muted))]"><Icon size={15} aria-hidden /></span>}
+                {urls.get(f.id) ? <img src={urls.get(f.id)} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", fileTypeStyle(f.file.type, f.file.name).tile)}><FileTypeIcon mimeType={f.file.type} name={f.file.name} size={15} /></span>}
                 <span className="min-w-0">
                   <span className="block max-w-48 truncate text-sm font-medium">{f.file.name}</span>
                   <span className={cn("block text-[11px]", s === "error" ? "text-[hsl(var(--destructive))]" : "text-[hsl(var(--muted-foreground))]")}>

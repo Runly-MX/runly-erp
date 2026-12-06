@@ -36,6 +36,105 @@ export function admitFiles(existing, incoming) {
   return { accepted, rejected };
 }
 
+// ---- Clipboard (Home 2.2): a paste attaches what a drop would; plain text is left to the browser. ----
+
+const MIME_EXT = {
+  "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/heic": "heic", "image/heif": "heic",
+  "application/pdf": "pdf", "text/csv": "csv", "text/plain": "txt",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+};
+// Chromium and WebKit name a pasted bitmap "image.png".
+const GENERIC_PASTE = /^image\.(png|jpe?g|webp)$/i;
+const stampOf = (d) => [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(".");
+
+// A pasted screenshot gets a readable name; a file without an extension gets the one of its MIME type.
+function named(file, stamp) {
+  const generic = !file.name || GENERIC_PASTE.test(file.name);
+  if (kindOf(file.name) && !generic) return file;
+  const ext = kindOf(file.name) ? extOf(file.name) : MIME_EXT[file.type];
+  if (!ext) return file; // admitFiles rejects it as "Formato no admitido."
+  const base = generic ? `${file.type.startsWith("image/") ? "Captura" : "Pegado"} ${stamp}` : file.name;
+  return new File([file], `${base}.${ext}`, { type: file.type, lastModified: file.lastModified });
+}
+
+// Excel / Google Sheets text: tab-separated, a cell with tabs, quotes or line breaks comes "quoted".
+export function parseTsv(text) {
+  const s = String(text ?? "").replace(/\r\n?/g, "\n");
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let i = 0;
+  while (i < s.length) {
+    if (s[i] === '"' && cell === "") {
+      let j = i + 1;
+      for (;;) {
+        const k = s.indexOf('"', j);
+        if (k < 0) { cell += s.slice(j); i = s.length; break; }
+        if (s[k + 1] === '"') { cell += `${s.slice(j, k)}"`; j = k + 2; continue; }
+        cell += s.slice(j, k);
+        i = k + 1;
+        break;
+      }
+      continue;
+    }
+    if (s[i] === "\t") { row.push(cell); cell = ""; }
+    else if (s[i] === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += s[i];
+    i += 1;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// Cells of the first <table> of copied HTML. DOMParser builds an inert document: no script runs, nothing loads.
+function htmlTableRows(html) {
+  if (typeof DOMParser === "undefined") return null;
+  const table = new DOMParser().parseFromString(html, "text/html").querySelector("table");
+  return table ? Array.from(table.rows, (r) => Array.from(r.cells, (c) => c.textContent.trim())) : null;
+}
+
+// Rows of copied spreadsheet cells, or null for ordinary text. Tabular = at least 2 rows and either every row
+// with the same 2+ columns (TSV) or an HTML <table> beside it (a single copied column). Indented code is not.
+export function clipboardTable(text, html, parseHtml = htmlTableRows) {
+  const hasTable = /<table[\s>]/i.test(html ?? "");
+  let rows = parseTsv(text).filter((r) => r.some((c) => c.trim()));
+  if (!rows.length && hasTable) rows = (parseHtml(html) ?? []).filter((r) => r.some((c) => c.trim()));
+  if (rows.length < 2) return null;
+  const sameWidth = rows[0].length > 1 && rows.every((r) => r.length === rows[0].length);
+  return sameWidth || hasTable ? rows : null;
+}
+
+const csvCell = (v) => (/[",;\t\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+export const toCsv = (rows) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+
+// clipboardData -> File[] to attach, or null to let the browser paste the text. Looks at files and items
+// (WebKit may list a pasted image only in items) without duplicating what appears in both. Copied cells win
+// over the bitmap Office also puts on the clipboard; text with only images beside it (a copy from Word) stays text.
+export function pastedFiles(dt, { now = new Date(), parseHtml } = {}) {
+  if (!dt) return null;
+  const text = dt.getData?.("text/plain") ?? "";
+  const html = dt.getData?.("text/html") ?? "";
+  const stamp = stampOf(now);
+  const rows = clipboardTable(text, html, parseHtml);
+  if (rows) return [new File([toCsv(rows)], `Datos pegados ${stamp}.csv`, { type: "text/csv" })];
+  const seen = new Set();
+  const files = [];
+  const add = (f) => {
+    if (!f) return;
+    const key = `${f.name}|${f.size}|${f.type}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    files.push(named(f, stamp));
+  };
+  for (const f of Array.from(dt.files ?? [])) add(f);
+  for (const it of Array.from(dt.items ?? [])) if (it.kind === "file") add(it.getAsFile());
+  if (!files.length) return null;
+  // A lone URL beside an image is what "Copiar imagen" writes in some browsers: that one is the image.
+  if (text.trim() && !/^https?:\/\/\S+$/i.test(text.trim()) && files.every((f) => f.type.startsWith("image/"))) return null;
+  return files;
+}
+
 const fold = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const SERIAL_HEADER = /\b(serie|serial|s\/?n|sn|n(o|um|umero)?\.?\s*(de\s*)?serie)\b/;
 const looksLikeId = (v) => /^[a-z0-9][a-z0-9\-_/.]{2,}$/i.test(v) && /\d/.test(v);

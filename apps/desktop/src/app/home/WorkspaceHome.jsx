@@ -15,8 +15,8 @@ import { useMiraiStatus } from "../../modules/runly.chat/hooks/useMirAI";
 import { useMiraiThreads } from "../../modules/runly.chat/hooks/useMiraiThreads";
 import { toast } from "sonner";
 import { filterModulesByQuery } from "../../lib/recentModules";
-import { resolveHomeView } from "../../lib/homeViews";
-import { admitFiles } from "../../lib/universal/query/attachments";
+import { isTypingTarget, resolveHomeView } from "../../lib/homeViews";
+import { admitFiles, pastedFiles } from "../../lib/universal/query/attachments";
 import { viewSlide } from "../../lib/motion";
 import { useShellLayoutStore } from "../../stores/shellLayout";
 import { HomeComposer } from "./HomeComposer";
@@ -223,6 +223,22 @@ export function WorkspaceHome() {
     onDragLeave: (e) => { if (!isFileDrag(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); },
     onDrop: (e) => { if (!isFileDrag(e)) return; e.preventDefault(); dragDepth.current = 0; setDragging(false); attachFiles(e.dataTransfer.files); },
   };
+  // Ctrl+V / Cmd+V with no field focused attaches like a drop (the composer handles its own paste).
+  // Only the paste event is read: no clipboard permission is ever requested.
+  const attachRef = useRef(attachFiles);
+  attachRef.current = attachFiles;
+  useEffect(() => {
+    function onPaste(e) {
+      const el = document.activeElement;
+      if (e.defaultPrevented || isTypingTarget(el) || el?.closest?.("[role=dialog],[role=alertdialog]")) return;
+      const files = pastedFiles(e.clipboardData);
+      if (!files) return;
+      e.preventDefault();
+      attachRef.current(files);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
   const miraiThreads = useMiraiThreads({ enabled: false });
   async function startMirai(text) {
     try {

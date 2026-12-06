@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { EmptyState, Skeleton } from "@runly/ui";
-import {
-  FileText, FileType2, FileSpreadsheet, FileVideo, FileAudio,
-  FileArchive, FileCode, File as FileIconBase, FileImage, Loader2, Link2, Download, Play, FolderOpen,
-} from "lucide-react";
+import { FileImage, Loader2, Link2, Download, Play, FolderOpen } from "lucide-react";
+import { FileTypeIcon, fileTypeStyle } from "../../../components/FileTypeIcon";
 import { isAudioAttachment, isVideoMime, isMediaMime, formatFileSize, formatMessageTime, downloadViaBlob } from "../lib/chatUtils";
 import { useFileRefSignedUrl } from "../hooks/useFileRefSignedUrl";
 import { AudioCard, useAttachmentUrl } from "./MessageAttachments";
@@ -14,21 +12,8 @@ import { EntityFileViewer } from "./EntityFileViewer";
 // from being the only thing standing between a missing prop and a thrown error.
 const EMPTY_SELECTION = new Set();
 
-export function FileTypeIcon({ mimeType }) {
-  const m = String(mimeType ?? "").toLowerCase();
-  if (m === "application/pdf") return <FileType2 className="h-5 w-5 text-red-400" />;
-  if (m.includes("spreadsheet") || m.includes("excel") || m === "text/csv")
-    return <FileSpreadsheet className="h-5 w-5 text-green-400" />;
-  if (m.includes("word") || m.includes("document"))
-    return <FileText className="h-5 w-5 text-blue-400" />;
-  if (m.startsWith("video/")) return <FileVideo className="h-5 w-5 text-orange-400" />;
-  if (m.startsWith("audio/")) return <FileAudio className="h-5 w-5 text-emerald-400" />;
-  if (m.includes("zip") || m.includes("rar") || m.includes("tar") || m.includes("7z"))
-    return <FileArchive className="h-5 w-5 text-yellow-400" />;
-  if (m.startsWith("text/") || m.includes("json") || m.includes("xml"))
-    return <FileCode className="h-5 w-5 text-cyan-400" />;
-  return <FileIconBase className="h-5 w-5 text-[hsl(var(--muted-foreground))]" />;
-}
+// Kept as the chat's import path; the rule and colors are shared with the Home (components/FileTypeIcon).
+export { FileTypeIcon };
 
 function MediaImageThumb({ att }) {
   const { data: lazyUrl, isLoading } = useFileRefSignedUrl(att.id, "card", att.isEntityRef);
@@ -130,8 +115,8 @@ function ArchivoRow({ att, onAttachmentClick }) {
     <>
       <div className="w-full flex items-center gap-1 rounded-lg hover:bg-[hsl(var(--muted))] transition-colors">
         <button type="button" onClick={handleRowClick} className="flex items-center gap-3 flex-1 min-w-0 p-2.5 text-left">
-          <div className="h-9 w-9 rounded-lg bg-[hsl(var(--border))] flex items-center justify-center shrink-0">
-            <FileTypeIcon mimeType={att.mimeType} />
+          <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${fileTypeStyle(att.mimeType, att.fileName).tile}`}>
+            <FileTypeIcon mimeType={att.mimeType} name={att.fileName} />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium truncate">{att.fileName ?? "Archivo"}</p>

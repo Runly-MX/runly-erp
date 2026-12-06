@@ -1,25 +1,11 @@
-import {
-  X, Loader2, AlertCircle, Mic, Play, FileText, FileType2, FileSpreadsheet,
-  FileImage, FileVideo, FileAudio, FileArchive, FileCode, File as FileIcon,
-} from "lucide-react";
+import { X, Loader2, AlertCircle, Mic, Play } from "lucide-react";
+import { cn } from "@runly/ui";
 import { formatFileSize } from "../lib/chatUtils";
+import { FileTypeIcon, fileTypeStyle } from "../../../components/FileTypeIcon";
 
 // Extracted from MessageComposer.jsx (pure move, no behavior change) — see
 // docs/TASKS.md "Chat UI polish — Sub-project 3" for the precedent
 // (ChatMessageBubble.jsx -> MessageAttachments.jsx) this extraction follows.
-
-function fileTypeIcon(mimeType) {
-  const m = String(mimeType ?? "").toLowerCase();
-  if (m.startsWith("image/"))   return <FileImage className="h-5 w-5 text-blue-400" />;
-  if (m.startsWith("video/"))   return <FileVideo className="h-5 w-5 text-orange-400" />;
-  if (m.startsWith("audio/"))   return <FileAudio className="h-5 w-5 text-emerald-400" />;
-  if (m === "application/pdf")  return <FileText className="h-5 w-5 text-red-400" />;
-  if (m.includes("spreadsheet") || m.includes("excel")) return <FileSpreadsheet className="h-5 w-5 text-green-400" />;
-  if (m.includes("word") || m.includes("document"))     return <FileType2 className="h-5 w-5 text-blue-400" />;
-  if (m.includes("zip") || m.includes("archive") || m.includes("compressed")) return <FileArchive className="h-5 w-5 text-yellow-400" />;
-  if (m.startsWith("text/"))    return <FileCode className="h-5 w-5 text-purple-400" />;
-  return <FileIcon className="h-5 w-5 text-[hsl(var(--muted-foreground))]" />;
-}
 
 function RemoveBtn({ onClick }) {
   return (
@@ -137,8 +123,8 @@ export function AttachmentPreviewCard({ entry, onRemove, onOpen, onRetry }) {
   // ── Generic file ─────────────────────────────────────────────────────────
   return (
     <div {...openProps} className="relative flex items-center gap-2.5 bg-[hsl(var(--muted))] rounded-xl px-3 py-2.5 shrink-0 pr-8 cursor-pointer" style={{ maxWidth: 200 }}>
-      <div className="h-8 w-8 rounded-full bg-[hsl(var(--border))] flex items-center justify-center shrink-0">
-        {fileTypeIcon(mime)}
+      <div className={cn("h-8 w-8 rounded-full flex items-center justify-center shrink-0", fileTypeStyle(mime, entry.file.name).tile)}>
+        <FileTypeIcon mimeType={mime} name={entry.file.name} size={17} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium truncate leading-tight">{entry.file.name}</p>
