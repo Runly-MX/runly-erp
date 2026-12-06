@@ -28,16 +28,25 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
   const ctxOf = (c) => ({ actorAuthUserId: c.get('authUserId'), companyId: c.get('companyId'), actorProfileId: c.get('userId') });
 
   // Bounded work per person: a stuck or repeated request cannot pile up database load.
+  // `work(signal)` gets an AbortSignal that fires on client disconnect and on timeout. The slot is freed only when the work
+  // has really settled (an aborted worker thread has exited), never while it still consumes resources.
   async function guarded(c, ms, work) {
     const key = c.get('userId');
     const n = inFlight.get(key) ?? 0;
     if (n >= MAX_IN_FLIGHT_PER_USER) return c.json({ error: 'Espera a que terminen tus consultas en curso.' }, 429);
     inFlight.set(key, n + 1);
+    const release = () => { const left = (inFlight.get(key) ?? 1) - 1; if (left > 0) inFlight.set(key, left); else inFlight.delete(key); };
+    const abort = new AbortController();
+    const clientSignal = c.req.raw?.signal;
+    const onClientGone = () => abort.abort();
+    clientSignal?.addEventListener('abort', onClientGone, { once: true });
+    const job = Promise.resolve().then(() => work(abort.signal));
+    job.then(release, release);
     let timer;
     try {
       return await Promise.race([
-        work(),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new HomeQueryError('La consulta tardó demasiado. Agrega un filtro e inténtalo de nuevo.', 504)), ms); }),
+        job,
+        new Promise((_, reject) => { timer = setTimeout(() => { abort.abort(); reject(new HomeQueryError('La consulta tardó demasiado. Agrega un filtro e inténtalo de nuevo.', 504)); }, ms); }),
       ]);
     } catch (err) {
       if (err instanceof HomeQueryError || err instanceof InventoryServiceError) return c.json({ error: err.message }, err.status);
@@ -45,8 +54,7 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
       return c.json({ error: 'No se pudo completar la consulta.' }, 500);
     } finally {
       clearTimeout(timer);
-      const left = (inFlight.get(key) ?? 1) - 1;
-      if (left > 0) inFlight.set(key, left); else inFlight.delete(key);
+      clientSignal?.removeEventListener('abort', onClientGone);
     }
   }
 
@@ -118,13 +126,13 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
   }
 
   // multipart: file. Read and discarded: nothing is stored, nothing goes to an AI provider.
-  app.post('/home/attachments/inspect', requireActiveCompany, (c) => guarded(c, ATTACHMENT_TIMEOUT_MS, async () => {
+  app.post('/home/attachments/inspect', requireActiveCompany, (c) => guarded(c, ATTACHMENT_TIMEOUT_MS, async (signal) => {
     if (Number(c.req.header('content-length') ?? 0) > ATTACHMENT_LIMITS.fileBytes + 64 * 1024) throw new HomeQueryError('El archivo supera el límite de 10 MB.', 413);
     const body = await c.req.parseBody().catch(() => ({}));
     const file = body?.file;
     if (!file || typeof file.arrayBuffer !== 'function') throw new HomeQueryError('Adjunta un archivo.', 400);
     const name = String(file.name ?? 'archivo').slice(0, 200);
-    const out = await inspectAttachment({ buffer: Buffer.from(await file.arrayBuffer()), name });
+    const out = await inspectAttachment({ buffer: Buffer.from(await file.arrayBuffer()), name, signal });
     if (out.kind === 'image' || out.scanned) out.contentIntelligence = await contentWorkerOnline();
     return c.json({ name, ...out });
   }));

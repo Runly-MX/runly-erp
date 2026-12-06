@@ -38,14 +38,20 @@ export function sniff(buffer, name) {
   return kind;
 }
 
-function runSheetWorker(buffer, kind) {
+function runSheetWorker(buffer, kind, signal) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new HomeQueryError('Solicitud cancelada.', 499));
     const worker = new Worker(new URL('./attachment-sheet-worker.js', import.meta.url), {
       workerData: { buffer, kind, limits: ATTACHMENT_LIMITS },
       resourceLimits: { maxOldGenerationSizeMb: ATTACHMENT_LIMITS.workerMemoryMb, maxYoungGenerationSizeMb: 32 },
     });
-    const done = (fn) => (value) => { clearTimeout(timer); void worker.terminate(); fn(value); };
+    // Settles only when the thread has really exited, so the caller's concurrency slot is freed when the resources are.
+    let outcome = null;
+    const done = (fn) => (value) => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); outcome ??= () => fn(value); void worker.terminate(); };
+    const onAbort = done(() => reject(new HomeQueryError('Solicitud cancelada.', 499)));
     const timer = setTimeout(done(() => reject(new HomeQueryError('El archivo tardó demasiado en leerse.', 422))), ATTACHMENT_LIMITS.workerMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    worker.once('exit', () => (outcome ?? (() => reject(new HomeQueryError('El archivo es demasiado grande o complejo para leerlo aquí.', 422))))());
     worker.once('message', done((out) => (out.error !== undefined ? reject(new HomeQueryError(out.error ?? 'No se pudo leer el archivo. Comprueba que no esté dañado ni protegido con contraseña.', 422)) : resolve(out))));
     worker.once('error', done(() => reject(new HomeQueryError('El archivo es demasiado grande o complejo para leerlo aquí.', 422))));
   });
@@ -72,11 +78,11 @@ const pdfFields = (pdf) => ({
 });
 
 // -> { kind: 'sheet', sheets, moreSheets } | { kind: 'document', text, truncated, identifiers, scanned } | { kind: 'image' }
-export async function inspectAttachment({ buffer, name }) {
+export async function inspectAttachment({ buffer, name, signal }) {
   if (!buffer?.length) throw new HomeQueryError(`«${name}» está vacío.`, 400);
   if (buffer.length > ATTACHMENT_LIMITS.fileBytes) throw new HomeQueryError(`«${name}» supera el límite de 10 MB.`, 413);
   const kind = sniff(buffer, name);
-  if (kind === 'xlsx' || kind === 'csv') return { kind: 'sheet', ...(await runSheetWorker(buffer, kind)) };
+  if (kind === 'xlsx' || kind === 'csv') return { kind: 'sheet', ...(await runSheetWorker(buffer, kind, signal)) };
   if (kind === 'image') return { kind: 'image' };
   let text = '';
   let truncated = false;
@@ -85,7 +91,7 @@ export async function inspectAttachment({ buffer, name }) {
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { text = new TextDecoder('windows-1252').decode(buffer); }
     truncated = text.length > ATTACHMENT_LIMITS.documentChars;
   } else {
-    const out = await readDocument(buffer, kind, { maxPages: ATTACHMENT_LIMITS.pdfPages, maxChars: ATTACHMENT_LIMITS.documentChars, timeoutMs: ATTACHMENT_LIMITS.pdfMs }).catch(() => { throw new HomeQueryError(`No se pudo leer «${name}». Comprueba que no esté dañado ni protegido con contraseña.`, 422); });
+    const out = await readDocument(buffer, kind, { maxPages: ATTACHMENT_LIMITS.pdfPages, maxChars: ATTACHMENT_LIMITS.documentChars, timeoutMs: ATTACHMENT_LIMITS.pdfMs, signal }).catch(() => { if (signal?.aborted) throw new HomeQueryError('Solicitud cancelada.', 499); throw new HomeQueryError(`No se pudo leer «${name}». Comprueba que no esté dañado ni protegido con contraseña.`, 422); });
     if (out.pages) pdf = out;
     if (out.empty) return { kind: 'document', format: kind, text: '', truncated: false, identifiers: [], scanned: kind === 'pdf', ...(pdf && pdfFields(pdf)) };
     ({ text, truncated } = out);

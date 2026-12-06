@@ -25,23 +25,31 @@ export class AttachmentReaderError extends Error {
 // `text` keeps the legacy shape ("Página N: ...") capped at maxChars: that is the context MirAI gets. Callers that
 // show the whole document (the Home) pass bigger limits and use `pages`. Truncation is always reported.
 // Office kinds: { text, truncated, empty } as before.
-export function readDocument(buffer, kind = 'pdf', { maxPages = 20, maxChars = 12000, timeoutMs = 15000 } = {}) {
+// `signal` aborts the read: the worker thread is terminated and the promise settles only after the thread has really stopped.
+export function readDocument(buffer, kind = 'pdf', { maxPages = 20, maxChars = 12000, timeoutMs = 15000, signal } = {}) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new Error('aborted'));
     const worker = new Worker(new URL(kind === 'pdf' ? './attachment-pdf-worker.js' : './attachment-office-worker.js', import.meta.url), {
       workerData: kind === 'pdf' ? { buffer, maxPages, maxChars } : { buffer, kind },
       resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 },
     });
-    const timeout = setTimeout(() => { void worker.terminate(); reject(new Error('PDF processing timeout')); }, timeoutMs);
+    let failure = null;
+    const stop = (error) => { failure ??= error; clearTimeout(timeout); signal?.removeEventListener('abort', onAbort); void worker.terminate(); };
+    const onAbort = () => stop(new Error('aborted'));
+    const timeout = setTimeout(() => stop(new Error('PDF processing timeout')), timeoutMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
     worker.once('message', result => {
-      clearTimeout(timeout); void worker.terminate();
+      if (failure) return;
+      clearTimeout(timeout); signal?.removeEventListener('abort', onAbort); void worker.terminate();
       if (result.error) return reject(new Error('Invalid PDF'));
       if (kind !== 'pdf') return resolve(result);
       const joined = result.pages.map(p => `Página ${p.page}: ${p.text}`).join('\n');
       resolve({ ...result, text: joined.slice(0, maxChars), truncated: result.truncated || joined.length > maxChars,
         empty: result.pages.every(p => p.status === 'empty') });
     });
-    worker.once('error', error => { clearTimeout(timeout); reject(error); });
-    worker.once('exit', () => { clearTimeout(timeout); reject(new Error('PDF worker stopped')); });
+    worker.once('error', error => stop(error));
+    // Settles on the thread's real exit, so a caller that waits for this promise knows the resources are free.
+    worker.once('exit', () => { clearTimeout(timeout); signal?.removeEventListener('abort', onAbort); reject(failure ?? new Error('PDF worker stopped')); });
   });
 }
 
