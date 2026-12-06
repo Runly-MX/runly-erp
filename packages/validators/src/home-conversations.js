@@ -1,0 +1,82 @@
+// Home 3 (Conversational Workspace) contract: what a Home message may carry in chat_messages.metadata.home.
+// Typed data only, never HTML or components: the client renders each kind with its own closed renderer. Results keep
+// the recipe (the runly.query/v1 plan) and a small receipt, never records; the API checks plans strictly (parsePlan).
+import { z } from "zod";
+
+export const HOME_MESSAGE_VERSION = 1;
+export const HOME_MESSAGE_KINDS = [
+  "text", "query", "result", "clarify", "record", "export", "report", "attachment", "dataset", "document", "error", "proposal",
+];
+// Kinds the browser may declare as Runly's reply; result, clarify and proposal are only ever written by the server.
+export const HOME_CLIENT_REPLY_KINDS = ["text", "record", "export", "report", "attachment", "dataset", "document", "error"];
+
+const KEY = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/);
+const SOURCE_KEY = z.string().regex(/^[a-z][a-z0-9_.-]{1,79}\/[a-zA-Z][a-zA-Z0-9_]{0,39}$/);
+const SHORT = z.string().trim().min(1).max(200);
+
+// Outer shape only; the API validates the plan strictly against the source it names.
+export const homePlanSchema = z.object({
+  v: z.literal(1),
+  module: z.string().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
+  entity: KEY,
+  op: z.string().max(20),
+}).passthrough();
+
+const receipt = z.object({
+  kind: z.enum(["number", "groups", "series", "list"]),
+  total: z.number().nullable(),
+  groupCount: z.number().int().nonnegative().optional(),
+  value: z.number().nullable().optional(),
+  at: z.string().datetime(),
+}).strict();
+
+const base = { v: z.literal(HOME_MESSAGE_VERSION), origin: z.enum(["user", "runly", "mirai"]) };
+
+export const homeMessageSchema = z.discriminatedUnion("kind", [
+  z.object({ ...base, kind: z.literal("text") }).strict(),
+  z.object({ ...base, kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false) }).strict(),
+  z.object({ ...base, kind: z.literal("result"), plan: homePlanSchema, sourceKey: SOURCE_KEY, receipt, presentation: z.enum(["number", "table", "bar", "pie", "line"]).optional() }).strict(),
+  z.object({
+    ...base, kind: z.literal("clarify"), plan: homePlanSchema,
+    ambiguities: z.array(z.object({
+      term: SHORT, reason: z.string().max(40),
+      options: z.array(z.object({ filterKey: KEY, id: z.string().max(255), dimension: SHORT, label: SHORT }).strict()).max(20),
+    }).strict()).max(6),
+    unmatched: z.array(z.string().max(60)).max(6),
+  }).strict(),
+  z.object({ ...base, kind: z.literal("record"), entityType: KEY, recordId: z.string().uuid(), sourceKey: SOURCE_KEY.optional(), label: SHORT }).strict(),
+  z.object({ ...base, kind: z.literal("export"), plan: homePlanSchema, format: z.enum(["xlsx", "csv", "pdf"]), target: z.enum(["table", "records"]) }).strict(),
+  z.object({ ...base, kind: z.literal("report"), plan: homePlanSchema, title: SHORT }).strict(),
+  // A reference to a file the person attached; the file itself never leaves the browser or the temporary OCR store.
+  z.object({
+    ...base, kind: z.literal("attachment"), refId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), name: SHORT,
+    fileKind: z.enum(["sheet", "csv", "pdf", "word", "text", "image"]), bytes: z.number().int().nonnegative(),
+    expiresAt: z.string().datetime().nullable(), temp: z.literal(true),
+  }).strict(),
+  // Operations over an attached sheet (filter, group...), never its cells.
+  z.object({ ...base, kind: z.literal("dataset"), attachmentRefId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), ops: z.array(z.record(z.string(), z.unknown())).max(20) }).strict(),
+  // A recognized document: counts only, the recognized text stays in the temporary store.
+  z.object({ ...base, kind: z.literal("document"), attachmentRefId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), pages: z.number().int().nonnegative(), chars: z.number().int().nonnegative() }).strict(),
+  z.object({ ...base, kind: z.literal("error"), code: z.string().regex(/^[a-z0-9_.-]{1,40}$/), message: z.string().max(300) }).strict(),
+  z.object({ ...base, kind: z.literal("proposal"), miraiProposalId: z.string().uuid() }).strict(),
+]);
+
+const CLIENT_KEY = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
+
+// POST /home/conversations/:id/turns. `user.kind` 'query' makes the server run the plan and write the reply itself;
+// otherwise the browser may describe Runly's reply with one of HOME_CLIENT_REPLY_KINDS (origin is set by the server).
+export const homeTurnSchema = z.object({
+  clientKey: CLIENT_KEY,
+  text: z.string().max(4000).default(""),
+  user: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("text") }).strict(),
+    z.object({ kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false) }).strict(),
+  ]),
+  reply: z.object({ kind: z.enum(HOME_CLIENT_REPLY_KINDS), body: z.string().max(4000).default("") }).passthrough().optional(),
+}).strict();
+
+export const homeConversationPatchSchema = z.object({
+  title: z.string().trim().min(1).max(80).optional(),
+  pinned: z.boolean().optional(),
+  archived: z.boolean().optional(),
+}).strict().refine((p) => Object.keys(p).length > 0, { message: "Nada que cambiar." });

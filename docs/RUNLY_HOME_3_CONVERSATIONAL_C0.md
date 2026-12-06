@@ -245,3 +245,35 @@ Nada de esto se indexa en la búsqueda empresarial ni en la de Chat.
 4. Las conversaciones del Home **sí** aparecen en el panel lateral de MirAI y **no** en Chat.
 5. OCR temporal: caduca al recargar (recomendado) o se liga a la conversación durante 45 min.
 6. Conservación: purga física a 30 días del borrado.
+
+## 16. C1 — Conversaciones persistentes (backend y contrato)
+
+Estado: implementado en local, sin aplicar a bases compartidas, sin publicar. Fecha: 2026-12-06.
+
+Decisiones tomadas al aprobar C1 (las de §15, con dos ajustes):
+- Reutilizar `chat_conversations`/`chat_messages`: `type = 'mirai'` + `surface = 'home'` (restricción en base: una conversación del Home siempre es de MirAI).
+- Persistir plan + recibo (conteos), nunca filas ni etiquetas de grupos; el cuerpo es un resumen de texto plano.
+- Rutas `/home/conversations/*` con `requireActiveCompany`, sin `chat.mirai.use`.
+- **Ajuste a §15.4**: hasta C6, las conversaciones del Home **no** aparecen en el panel lateral de MirAI (allí las respuestas de Runly se verían como de MirAI). `mirai-threads-service` lista, abre (`latest`) y renombra/elimina solo `surface = 'chat'`.
+- **Ajuste**: el bot de MirAI no se añade como miembro en C1; C6 lo añadirá al primer turno de MirAI (`insertMiraiReply` ya resuelve el bot por empresa).
+- Purga física a 30 días y OCR que caduca al recargar quedan para C7/C8, como se propuso.
+
+Entregado:
+- Migración `prisma/migrations/20270201100000_home_conversations` (columna `surface` + restricciones + índice del historial, `chat_messages.client_key` con índice único `(client_key, conversation_id)`, tabla `chat_conversation_memory` con RLS y sin acceso de `anon`/`authenticated`).
+- Contrato `packages/validators/src/home-conversations.js`: `homeMessageSchema` (12 tipos, objetos estrictos, sin HTML), `homeTurnSchema`, `homeConversationPatchSchema`.
+- Servicio `apps/api/src/services/home-conversations/service.js` y rutas `apps/api/src/routes/home-conversations-routes.js`:
+  `GET /home/conversations` (fijadas aparte, cursor, `q`, `status`), `GET /home/conversations/:id` (con memoria), `GET /home/conversations/:id/messages` (`before`, `limit`),
+  `POST /home/conversations/:id/turns` (`new` crea la conversación con el primer turno; una consulta la ejecuta el motor determinista en el servidor y la respuesta se guarda en la misma transacción; misma `clientKey` = mismo resultado), `PATCH` (título, fijar, archivar), `DELETE` (oculta, borra la memoria, cancela propuestas pendientes).
+- Exclusión del Home en: bandeja de Chat (y por tanto el contador de no leídos), búsqueda de Chat, búsqueda empresarial (`chatMessagesProvider`) y panel de MirAI.
+- SDK: `runly.home.conversations.{list,get,messages,turn,update,remove}`.
+
+Verificación (2026-12-06):
+- `node --test apps/api/src/services/home-conversations/__tests__/service.test.js`: 6/6.
+- Pruebas existentes de los servicios tocados (lectura de conversaciones, fijar/ocultar, búsqueda de Chat, barra lateral, hilos de MirAI, proveedores de búsqueda): 59/59.
+- `node .e2e/home-conversations-c1.mjs` sobre Supabase desechable con todas las migraciones: 13/13 (primer turno y título, sin filas persistidas, repetición idempotente también como `new`, duplicados concurrentes, paginación de mensajes, memoria, tipos de respuesta rechazados, 404 para otra persona y otra empresa, renombrar/fijar/archivar/buscar/paginar, exclusión de MirAI y búsqueda empresarial, borrado, restricción de base).
+- `eslint` sin errores en los archivos tocados.
+- No verificado: la consulta real de la bandeja de Chat y la de búsqueda de Chat contra la base (solo sus pruebas unitarias de SQL); arranque completo de la API.
+
+Para el entorno de desarrollo: el código consulta `chat_conversations.surface`, así que la base de desarrollo necesita `pnpm db:migrate` antes de reiniciar la API con este código; sin la migración, la bandeja de Chat falla.
+
+Siguiente: C2 (la conversación en el Home), solo cuando se autorice.

@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { homeMessageSchema, homeTurnSchema } from '@runly/validators';
+import { decodeCursor, encodeCursor, messageOf, receiptOf, replyForQuery, summaryOf } from '../service.js';
+
+const plan = { v: 1, module: 'runly.inventory', entity: 'item', op: 'group', groupBy: 'location', filters: { brand: 'b1' } };
+const source = { module: 'runly.inventory', entity: 'item', label: 'Inventario', noun: ['equipo', 'equipos'] };
+
+test('cursor round-trips and rejects tampering', () => {
+  const at = new Date('2026-12-06T10:00:00.000Z');
+  const id = '01938c5e-0000-7000-8000-000000000001';
+  assert.deepEqual(decodeCursor(encodeCursor(at, id)), { at, id });
+  assert.equal(decodeCursor(null), null);
+  assert.throws(() => decodeCursor(Buffer.from('x|y').toString('base64url')), /Cursor/);
+});
+
+test('a result keeps counts only, never rows or group labels', () => {
+  const result = { kind: 'groups', total: 128, groupTotal: 12, dimensionLabel: 'Ubicación', groups: [{ label: 'Bodega', count: 40 }], rows: [{ id: 'x', serial: 'SECRET' }] };
+  const reply = replyForQuery({ status: 'ok', plan, source, result }, new Date('2026-12-06T10:00:00Z'));
+  assert.equal(reply.body, 'Inventario: 128 equipos por ubicación (12 grupos)');
+  assert.deepEqual(reply.home.receipt, { kind: 'groups', total: 128, groupCount: 12, at: '2026-12-06T10:00:00.000Z' });
+  assert.ok(!JSON.stringify(reply.home).includes('SECRET') && !JSON.stringify(reply.home).includes('Bodega'));
+  assert.ok(homeMessageSchema.safeParse(reply.home).success);
+});
+
+test('summaries read naturally for number, list and singular', () => {
+  assert.equal(summaryOf({ source, result: { kind: 'number', total: 1 } }), 'Inventario: 1 equipo');
+  assert.equal(summaryOf({ source, result: { kind: 'list', total: 3 } }), 'Inventario: 3 equipos (lista)');
+  assert.deepEqual(receiptOf({ kind: 'number', total: 5, value: 2.5 }, new Date(0)), { kind: 'number', total: 5, value: 2.5, at: '1970-01-01T00:00:00.000Z' });
+});
+
+test('a clarification is a valid typed message', () => {
+  const reply = replyForQuery({ status: 'needs_input', plan, source, ambiguities: [{ term: 'cisco', reason: 'several', options: [{ filterKey: 'brand', id: 'b1', dimension: 'Marca', label: 'Cisco' }] }], unmatched: ['bodeguita'] });
+  assert.equal(reply.home.kind, 'clarify');
+  assert.ok(homeMessageSchema.safeParse(reply.home).success);
+});
+
+test('the contract refuses HTML-ish or unknown payloads and client-written server kinds', () => {
+  assert.equal(homeMessageSchema.safeParse({ v: 1, origin: 'runly', kind: 'html', html: '<script>' }).success, false);
+  assert.equal(homeMessageSchema.safeParse({ v: 1, origin: 'runly', kind: 'text', html: '<b>' }).success, false);
+  const turn = { clientKey: 'k-12345678', text: 'hola', user: { kind: 'text' } };
+  assert.ok(homeTurnSchema.safeParse(turn).success);
+  assert.equal(homeTurnSchema.safeParse({ ...turn, reply: { kind: 'result', body: '' } }).success, false);
+  assert.equal(homeTurnSchema.safeParse({ ...turn, clientKey: 'bad key!' }).success, false);
+});
+
+test('stored rows render safely: damaged payloads become unsupported, MirAI replies stay text', () => {
+  const row = { id: 'm1', sender_type: 'assistant', body: 'x', created_at: new Date(0) };
+  assert.equal(messageOf({ ...row, metadata: { home: { v: 1, kind: 'nope' } } }).home.kind, 'unsupported');
+  assert.deepEqual(messageOf({ ...row, metadata: {} }).home, { v: 1, origin: 'mirai', kind: 'text' });
+  assert.equal(messageOf({ ...row, sender_type: 'user', metadata: { home: { v: 1, origin: 'user', kind: 'text' } } }).role, 'user');
+});

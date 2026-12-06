@@ -114,6 +114,7 @@ import { createPfmRouter } from "./routes/pfm/index.js";
 import { createUsersRouter } from './routes/users-routes.js'
 import { createSearchRouter } from "./routes/search-routes.js";
 import { createHomeQueryRouter } from "./routes/home-query-routes.js";
+import { createHomeConversationsRouter } from "./routes/home-conversations-routes.js";
 import { createHomeQueryCatalog, createHomeSources, sourceCapabilities } from "./services/home-query/sources/index.js";
 import { createHomeQueryService } from "./services/home-query/index.js";
 import { createMiraiCapabilityRegistry } from "./routes/chat/mirai-capability-registry.js";
@@ -2696,6 +2697,8 @@ mountWithAuth(app, createSearchRouter({ prisma, getUserContext: getOrLoadUserCon
 // Home 2.1: deterministic queries over declared sources, availability decided by the same capability registry MirAI uses (no model, no internet).
 // Builder modules join through manifest.homeQueries (the catalog follows installs without a restart).
 mountWithAuth(app, createHomeQueryRouter({ prisma, requireActiveCompany, supabaseAdmin, service: homeQueryCatalog }));
+// Home 3: the Home's persistent conversations (chat_conversations surface 'home'); a query turn runs the same engine.
+mountWithAuth(app, createHomeConversationsRouter({ prisma, requireActiveCompany, getQueryService: homeQueryCatalog }));
 mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, enrichFilesWithSignedUrls: filesService.enrichFilesWithSignedUrls.bind(filesService) }));
 mountWithAuth(app, createCatalogRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
 mountWithAuth(app, createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster, deviceService: posDeviceService }));

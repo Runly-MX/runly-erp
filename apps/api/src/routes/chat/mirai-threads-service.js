@@ -3,7 +3,8 @@
 // A user's MirAI conversations ("threads", spec 2026-10-01-mirai-sidebar-v2 §2).
 // Each thread is a `mirai` chat conversation owned by the caller with the
 // company's bot as the other member. Creation is serialized per user+company
-// with an advisory lock (the old one-per-user unique index was dropped).
+// with an advisory lock (the old one-per-user unique index was dropped). The Home's
+// conversations (surface 'home', home-conversations service) are not listed here.
 import { ChatServiceError } from "./chat-service-error.js";
 
 export const DEFAULT_THREAD_TITLE = "Nueva conversacion";
@@ -29,7 +30,7 @@ export function createMiraiThreadsService({ prisma, getOrCreateMiraiProfile }) {
     const [row] = await db.$queryRaw`
       SELECT c.id
       FROM chat_conversations c
-      WHERE c.type = 'mirai' AND c.company_id = ${companyId}::uuid AND c.deleted_at IS NULL
+      WHERE c.type = 'mirai' AND c.surface = 'chat' AND c.company_id = ${companyId}::uuid AND c.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM chat_conversation_members m WHERE m.conversation_id = c.id AND m.user_id = ${actorProfileId}::uuid AND m.left_at IS NULL)
       ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
       LIMIT 1
@@ -100,7 +101,7 @@ export function createMiraiThreadsService({ prisma, getOrCreateMiraiProfile }) {
           WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.thread_root_id IS NULL
           ORDER BY m.created_at DESC LIMIT 1) AS preview
       FROM chat_conversations c
-      WHERE c.type = 'mirai' AND c.company_id = ${ctx.companyId}::uuid AND c.deleted_at IS NULL
+      WHERE c.type = 'mirai' AND c.surface = 'chat' AND c.company_id = ${ctx.companyId}::uuid AND c.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM chat_conversation_members m WHERE m.conversation_id = c.id AND m.user_id = ${ctx.actorProfileId}::uuid AND m.left_at IS NULL)
       ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
       LIMIT ${LIST_MAX}
@@ -117,7 +118,7 @@ export function createMiraiThreadsService({ prisma, getOrCreateMiraiProfile }) {
     if (!/^[0-9a-f-]{36}$/i.test(String(id ?? ""))) throw new ChatServiceError("Conversacion no encontrada.", 404);
     const [row] = await prisma.$queryRaw`
       SELECT c.id FROM chat_conversations c
-      WHERE c.id = ${id}::uuid AND c.type = 'mirai' AND c.company_id = ${ctx.companyId}::uuid
+      WHERE c.id = ${id}::uuid AND c.type = 'mirai' AND c.surface = 'chat' AND c.company_id = ${ctx.companyId}::uuid
         AND c.deleted_at IS NULL AND c.created_by_user_id = ${ctx.actorProfileId}::uuid
       LIMIT 1
     `;

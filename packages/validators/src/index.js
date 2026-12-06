@@ -1061,6 +1061,7 @@ export const documentGeneratedEnabledSchema = z
   .strict();
 
 export * from './chat.js';
+export * from './home-conversations.js';
 export * from './calls.js';
 export * from './notes.js';
 export * from './support.js';

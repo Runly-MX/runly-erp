@@ -210,6 +210,7 @@ export function createChatSearchService({ prisma }) {
         LIMIT 1
       ) AS matched_att ON true
       WHERE m.deleted_at IS NULL
+        AND conv.surface <> 'home'
         AND public.runly_chat_user_access(conv.id, ${profileId}::uuid)
         AND (conv.company_id = ${companyId}::uuid OR (${conversationId}::uuid IS NOT NULL AND cm.external_access))
         ${convFilter}

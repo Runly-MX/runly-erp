@@ -24,7 +24,7 @@ export const chatMessagesProvider = defineProvider({
         JOIN chat_conversation_members me ON me.conversation_id = c.id AND me.user_id = ${actorId}::uuid AND me.left_at IS NULL
         LEFT JOIN user_profile u ON u.id = m.sender_user_id`,
       select: "m.id, m.body, m.conversation_id, c.type, c.title AS conv_title, u.display_name AS sender_name",
-      scope: Prisma.sql`c.company_id = ${companyId}::uuid AND c.deleted_at IS NULL AND m.deleted_at IS NULL
+      scope: Prisma.sql`c.company_id = ${companyId}::uuid AND c.deleted_at IS NULL AND m.deleted_at IS NULL AND c.surface <> 'home'
         AND m.body <> '' AND (m.sender_type <> 'system' OR m.metadata ? 'integration')`,
       columns: ["m.body"],
       titleColumn: "m.body",

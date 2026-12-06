@@ -28,5 +28,15 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders }) {
     // values: [{ row, value }] -> per-row results limited to what the caller can see
     compareSerials: (values, token, signal) => post('/home/inventory/serials/compare', { values }, token, signal),
     exportSerials: ({ values, format, only }, token, signal) => file('/home/inventory/serials/export', { values, format, only }, token, signal),
+    // Home 3 persistent conversations (private to the person; never in Chat). params: { cursor, q, status, limit }
+    conversations: {
+      list: (params, token, signal) => request(`/home/conversations?${new URLSearchParams(Object.entries(params ?? {}).filter(([, v]) => v != null && v !== ''))}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
+      get: (id, token, signal) => request(`/home/conversations/${id}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
+      messages: (id, { before, limit } = {}, token, signal) => request(`/home/conversations/${id}/messages?${new URLSearchParams(Object.entries({ before, limit }).filter(([, v]) => v != null))}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
+      // id 'new' starts a conversation with this turn; the same clientKey sent twice returns what was stored.
+      turn: (id, turn, token, signal) => post(`/home/conversations/${id}/turns`, turn, token, signal),
+      update: (id, patch, token) => request(`/home/conversations/${id}`, { method: 'PATCH', headers: withAuthHeaders(token), body: JSON.stringify(patch), onlineOnly: true }),
+      remove: (id, token) => request(`/home/conversations/${id}`, { method: 'DELETE', headers: withAuthHeaders(token), onlineOnly: true }),
+    },
   }
 }
