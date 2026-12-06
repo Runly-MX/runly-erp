@@ -1,0 +1,10 @@
+// Installs the v2 renderer into MiraiAvatar. `localStorage["runly.mirai.classic"] = "1"` keeps the classic drawing on a device
+// (a kill switch while the new art is reviewed).
+import { setMiraiAvatarRenderer } from "@runly/ui";
+import { MiraiCharacter } from "../../components/mirai/MiraiCharacter.jsx";
+
+export function installMiraiRenderer() {
+  let classic = false;
+  try { classic = globalThis.localStorage?.getItem("runly.mirai.classic") === "1"; } catch { classic = false; }
+  setMiraiAvatarRenderer(classic ? null : MiraiCharacter);
+}

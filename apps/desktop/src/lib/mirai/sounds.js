@@ -92,7 +92,7 @@ export function createMiraiSounds({ storage = globalThis.localStorage, createCon
     isAudible: audible,
     setEnabled(v) { prefs = { ...prefs, enabled: Boolean(v) }; if (!prefs.enabled) stopAll(); save(); emit(); },
     setVolume(v) { prefs = { ...prefs, volume: clamp01(v) }; if (master) master.gain.value = prefs.volume; save(); emit(); },
-    setChannel(channel, v) { if (!CHANNELS.includes(channel)) return; prefs = { ...prefs, channels: { ...prefs.channels, [channel]: Boolean(v) } }; if (!v) stopAll(); save(); emit(); },
+    setChannel(channel, v) { if (!CHANNELS.includes(channel)) return; if (v && channel === "game") { try { storage?.removeItem?.(LEGACY_MUTE_KEY); } catch { /* ignore */ } } prefs = { ...prefs, channels: { ...prefs.channels, [channel]: Boolean(v) } }; if (!v) stopAll(); save(); emit(); },
     subscribe(l) { listeners.add(l); return () => listeners.delete(l); },
     stats: () => ({ voices: voices.size, buffers: buffers.size, hasContext: Boolean(ctx) }),
   };

@@ -12,8 +12,13 @@ import "./MiraiAvatar.css";
 // orbit pulses, the spark spins, the orb breathes). `mood`: "happy" | "love" (smile and
 // blush) or "sleepy" (half-closed eyes). `accessory`: "party" | "santa" | "crown" | "tophat" | "cowboy" | "charro" | "grad" | "catrina" | "cupid" | "newyear" hat; `color`: any CSS color overriding the brand tint; `glasses`: "round" | "shades" | "stars" | "mask"; `extra`: "mustache" | "bowtie" | "headphones" | "wings". The Home sets
 // --mirai-gx / --mirai-gy (-1..1) on the svg so the eyes follow the cursor. Transform/opacity only.
-export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, glasses = null, extra = null, color = null, className, style, title = "MirAI", ...props }) {
+// The app can install a richer renderer (the v2 art pack lives in apps/desktop); without one this classic drawing is used.
+let Renderer = null;
+export function setMiraiAvatarRenderer(component) { Renderer = component; }
+
+export function MiraiAvatar({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, glasses = null, extra = null, color = null, className, style, title = "MirAI", classic = false, ...props }) {
   const uid = useId().replace(/:/g, "");
+  if (Renderer && !classic) return <Renderer size={size} animated={animated} state={state} mood={mood} accessory={accessory} glasses={glasses} extra={extra} color={color} className={className} style={style} title={title} {...props} />;
   const orb = `mirai-orb-${uid}`;
   const shine = `mirai-shine-${uid}`;
   const visor = `mirai-visor-${uid}`;

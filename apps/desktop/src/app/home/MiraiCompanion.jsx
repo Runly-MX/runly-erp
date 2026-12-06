@@ -13,6 +13,8 @@ import { useCalendarStore } from "../../modules/runly.calendar/stores/useCalenda
 import { useChatUnreadCount } from "../../modules/runly.chat/hooks/useChatConversations";
 import { heartBurst, isBirthday, momentFor, unreadLine } from "../../lib/miraiMoments";
 import { setPlaying, useMiraiCostume } from "../../lib/miraiCostume";
+import { useMiraiVisualState } from "../../lib/mirai/useMiraiVisualState.js";
+import { miraiSounds } from "../../lib/mirai/soundsBrowser.js";
 
 let greetedThisLoad = false;
 const DOUBLE_MS = 380;
@@ -22,18 +24,6 @@ function todayHoliday(countries) {
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   return holidaysForYear(now.getFullYear(), countries).find((h) => h.startAt.startsWith(day)) ?? null;
-}
-
-// Soft confetti around MirAI for as long as it is the person's birthday (CSS only, transform/opacity).
-const CONFETTI = ["#f43f5e", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
-function Confetti() {
-  return (
-    <span aria-hidden className="mirai-confetti pointer-events-none absolute inset-x-[-40%] -top-6 bottom-0 overflow-visible">
-      {Array.from({ length: 18 }, (_, i) => (
-        <i key={i} style={{ left: `${(i * 37) % 100}%`, background: CONFETTI[i % CONFETTI.length], animationDelay: `${(i * 0.31) % 3}s`, animationDuration: `${2.6 + ((i * 7) % 5) * 0.4}s` }} />
-      ))}
-    </span>
-  );
 }
 
 export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, state = "idle", className }) {
@@ -65,10 +55,23 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   const dragged = useRef(false);
   const hold = useRef(0);
   const costume = useMiraiCostume();
+  // Visual state: the product's activity is the base; a greeting plays once on top of it (never loops).
+  const [visual, flash] = useMiraiVisualState(state);
 
   // Greets once per page load, then rests; a new unread message gets one nudge.
+  // The birthday gets one finite confetti burst (lazy, Canvas 2D), not an endless animation, and a greeting wave.
   useEffect(() => {
+    const first = !greetedThisLoad;
     greetedThisLoad = true;
+    if (!first) return undefined;
+    flash("greeting");
+    if (!moment.birthday) return undefined;
+    const t = setTimeout(() => {
+      const r = rootRef.current?.getBoundingClientRect();
+      if (r) import("../../lib/mirai/confetti.js").then((m) => m.burst({ x: r.left + r.width / 2, y: r.top + r.height / 2 })).catch(() => {});
+    }, 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
   useEffect(() => {
     if (!bubble) return undefined;
@@ -166,6 +169,8 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
     }
     lastTap.current = now;
     setWave((n) => n + 1);
+    flash("greeting");
+    miraiSounds.play("tap");
     if (!bubble) setBubble({ text: moment.note, kind: "greeting" });
   }
 
@@ -174,7 +179,6 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
 
   return (
     <div ref={rootRef} className={cn("relative inline-flex flex-col items-center", className)}>
-      {moment.birthday && <Confetti />}
       {/* In the layout flow (not absolute): the slot grows above MirAI so the bubble can never sit under the header,
           and its width follows the text, not the avatar. */}
       <AnimatePresence initial={false}>
@@ -224,7 +228,7 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
         whileTap={{ scale: 0.94 }}
         className="relative cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
       >
-        <MiraiAvatar size={size} animated state={state} mood={mood} accessory={costume.hat ?? moment.accessory} glasses={costume.glasses} extra={costume.extra} color={costume.color} title="MirAI" />
+        <MiraiAvatar size={size} animated state={visual} mood={mood} accessory={costume.hat ?? moment.accessory} glasses={costume.glasses} extra={costume.extra} color={costume.color} title="MirAI" />
         {unread > 0 && <span aria-hidden className="absolute right-1 top-1 h-3 w-3 rounded-full border-2 border-[hsl(var(--background))] bg-rose-500" />}
         {!awake && <Moon size={14} aria-hidden className="absolute -right-1 top-0 text-[hsl(var(--muted-foreground))] motion-safe:animate-pulse" />}
         {hearts.map((burst) => burst.items.map((h) => (

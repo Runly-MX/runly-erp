@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { installMiraiRenderer } from "../lib/mirai/install.js";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -32,6 +33,7 @@ const WorkScreen = lazy(() => import("./WorkScreen"));
 const PublicNoteScreen = lazy(() => import("../modules/runly.notes/PublicNoteScreen.jsx"));
 const AuthenticatedShell = lazy(() => import("./AuthenticatedShell.jsx"));
 const CompanyScope = lazy(() => import("./AuthenticatedShell.jsx").then((m) => ({ default: m.CompanyScope })));
+installMiraiRenderer();
 const MiraiLab = import.meta.env.DEV ? lazy(() => import("./mirai-lab/MiraiLab.jsx")) : null;
 const MarketplaceScreen = lazy(() => import('./MarketplaceScreen.jsx'));
 import { LegacyPublicRedirect } from "./LegacyPublicRedirect.jsx";

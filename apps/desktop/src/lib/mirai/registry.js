@@ -5,25 +5,28 @@
 //   kind: "variant" | "layer" | "mood" | "hat" | "glasses" | "extra" | "holiday" | "effect" | "animation"
 //   legacy: true  -> drawn by the existing MiraiAvatar props (no file); a pack entry without `legacy` replaces it.
 //   load: () => Promise<string>  -> lazy content (SVG markup or a URL); nothing is fetched until load() is called.
-export const KINDS = Object.freeze(["variant", "layer", "mood", "hat", "glasses", "extra", "holiday", "effect", "animation"]);
+//   value: string  -> content already in memory (the small always-needed body); `peek` returns it synchronously.
+export const KINDS = Object.freeze(["variant", "layer", "mood", "hat", "glasses", "extra", "holiday", "effect", "animation", "game"]);
 
 export function createRegistry() {
   const entries = new Map();
   const loads = new Map();
+  const resolved = new Map();
   const keyOf = (kind, id) => `${kind}:${id}`;
 
   function register(entry) {
     if (!entry || typeof entry.id !== "string" || !entry.id) throw new TypeError("asset entry needs an id");
     if (!KINDS.includes(entry.kind)) throw new TypeError(`unknown asset kind "${entry.kind}"`);
     if (typeof entry.pack !== "string" || !entry.pack) throw new TypeError(`asset ${entry.kind}:${entry.id} needs a pack`);
-    if (!entry.legacy && typeof entry.load !== "function") throw new TypeError(`asset ${entry.kind}:${entry.id} needs load() or legacy:true`);
+    if (!entry.legacy && typeof entry.load !== "function" && typeof entry.value !== "string") throw new TypeError(`asset ${entry.kind}:${entry.id} needs load(), value or legacy:true`);
     const key = keyOf(entry.kind, entry.id);
     const previous = entries.get(key);
     // A real asset may replace a legacy placeholder; two real assets with the same id are a packaging mistake.
     if (previous && !previous.legacy) throw new Error(`asset ${key} is already registered by pack "${previous.pack}"`);
     entries.set(key, Object.freeze({ ...entry }));
     loads.delete(key);
-    return () => { if (entries.get(key)?.pack === entry.pack) { entries.delete(key); loads.delete(key); } };
+    resolved.delete(key);
+    return () => { if (entries.get(key)?.pack === entry.pack) { entries.delete(key); loads.delete(key); resolved.delete(key); } };
   }
 
   const registerPack = ({ id, entries: list }) => list.map((e) => register({ ...e, pack: id }));
@@ -36,11 +39,20 @@ export function createRegistry() {
     const key = keyOf(kind, id);
     const entry = entries.get(key);
     if (!entry || entry.legacy) return Promise.resolve(null);
-    if (!loads.has(key)) loads.set(key, Promise.resolve().then(entry.load).catch((e) => { loads.delete(key); throw e; }));
+    if (typeof entry.value === "string") return Promise.resolve(entry.value);
+    if (!loads.has(key)) loads.set(key, Promise.resolve().then(entry.load).then((v) => { resolved.set(key, v); return v; }).catch((e) => { loads.delete(key); throw e; }));
     return loads.get(key);
   }
 
-  return { register, registerPack, get, list, load, has: (kind, id) => entries.has(keyOf(kind, id)), size: () => entries.size };
+  // Synchronous read of content that is already in memory (null while a lazy asset has not been loaded yet).
+  function peek(kind, id) {
+    const key = keyOf(kind, id);
+    const entry = entries.get(key);
+    if (!entry || entry.legacy) return null;
+    return typeof entry.value === "string" ? entry.value : resolved.get(key) ?? null;
+  }
+
+  return { register, registerPack, get, list, load, peek, has: (kind, id) => entries.has(keyOf(kind, id)), size: () => entries.size };
 }
 
 // Which slots are drawn by new assets and which still by the legacy avatar. Unknown ids fall back to nothing, never throw.

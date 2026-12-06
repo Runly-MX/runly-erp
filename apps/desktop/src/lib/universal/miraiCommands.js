@@ -23,7 +23,7 @@ export const MIRAI_COMMANDS = [
   { id: "wings", title: "Ponerle alas a MirAI", names: ["alas", "wings", "angel"], costume: { extra: "wings" }, icon: "Feather" },
   { id: "reset", title: "Quitarle todo a MirAI", names: ["quitar", "reset", "limpiar", "normal", "nada"], costume: { hat: null, glasses: null, extra: null, color: null }, icon: "Eraser" },
   { id: "random", title: "Look sorpresa para MirAI", names: ["random", "sorpresa", "aleatorio", "azar", "dado"], random: true, icon: "Dices" },
-  { id: "color", title: "Cambiarle el color a MirAI", names: ["color", "colour", "pintar", "tono"], color: true, icon: "Palette" },
+  { id: "color", title: "Vestidor y color de MirAI", names: ["color", "colour", "pintar", "tono", "vestidor", "armario", "wardrobe", "atuendo", "outfit"], color: true, icon: "Palette" },
   { id: "play", title: "Jugar con MirAI: Saltos", names: ["jugar", "play", "game", "juego"], play: true, icon: "Gamepad2" },
 ];
 

@@ -119,3 +119,25 @@
 @media (prefers-reduced-motion: reduce) {
   .mirai-avatar-animated[data-mood="dizzy"] .mirai-eyes { animation: none; }
 }
+
+/* Transient states (greeting, success, error): each plays once and ends; none of them loops. Transform and opacity only. */
+.mirai-avatar-animated[data-state="greeting"] .mirai-body { animation: mirai-greet 1.1s ease-out 1 both; }
+.mirai-avatar-animated[data-state="success"] .mirai-body { animation: mirai-hop 0.9s cubic-bezier(.3,.7,.4,1) 1 both; }
+.mirai-avatar-animated[data-state="success"] .mirai-spark { animation: mirai-pop 0.9s ease-out 1 both; }
+.mirai-avatar-animated[data-state="error"] .mirai-body { animation: mirai-shake 0.6s ease-in-out 1 both; }
+@keyframes mirai-greet {
+  0% { transform: rotate(0); } 20% { transform: rotate(-9deg) translateY(-3%); } 45% { transform: rotate(8deg); } 70% { transform: rotate(-4deg); } 100% { transform: rotate(0); }
+}
+@keyframes mirai-hop {
+  0% { transform: translateY(0) scale(1, 1); } 25% { transform: translateY(2%) scale(1.06, 0.92); } 55% { transform: translateY(-9%) scale(0.97, 1.04); } 85% { transform: translateY(0) scale(1.04, 0.96); } 100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes mirai-pop { 0% { transform: scale(1); } 40% { transform: scale(1.5) rotate(25deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes mirai-shake {
+  0%, 100% { transform: translateX(0); } 15% { transform: translateX(-4%); } 35% { transform: translateX(4%); } 55% { transform: translateX(-3%); } 75% { transform: translateX(2%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mirai-avatar-animated[data-state="greeting"] .mirai-body,
+  .mirai-avatar-animated[data-state="success"] .mirai-body,
+  .mirai-avatar-animated[data-state="success"] .mirai-spark,
+  .mirai-avatar-animated[data-state="error"] .mirai-body { animation: none; }
+}

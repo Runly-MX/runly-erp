@@ -152,22 +152,3 @@
 .fluid-home[data-fluid="lite"] .fluid-glass { background: var(--fluid-glass-bg-strong); }
 .fluid-home[data-fluid="lite"] { --fluid-glass-bg-strong: rgb(255 255 255 / 0.95); }
 .dark .fluid-home[data-fluid="lite"] { --fluid-glass-bg-strong: rgb(26 32 46 / 0.97); }
-
-/* Birthday confetti around MirAI: pieces fall and spin forever, nothing but transform/opacity. */
-.mirai-confetti i {
-  position: absolute;
-  top: 0;
-  width: 6px;
-  height: 10px;
-  border-radius: 1px;
-  opacity: 0;
-  animation: mirai-confetti-fall 3s linear infinite;
-}
-@keyframes mirai-confetti-fall {
-  0% { opacity: 0; transform: translateY(-8px) rotate(0deg); }
-  15% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(110px) rotate(520deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mirai-confetti i { animation: none; opacity: 0.8; top: 8px; }
-}

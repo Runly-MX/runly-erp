@@ -2,7 +2,7 @@
 // the side panel uses (messages, proposal cards with confirmation, attachments,
 // "Detener"), on one of the person's own MirAI conversations. The thread is also made
 // the panel's active one, so "Abrir en el panel" continues it from any module.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, PanelRightOpen } from "lucide-react";
 import { MiraiAvatar } from "@runly/ui";
@@ -10,13 +10,20 @@ import { MiraiSidebarThread } from "../../modules/runly.chat/components/MiraiSid
 import { openMiraiSidebar } from "../../modules/runly.chat/lib/miraiPageContext";
 import { fadeRise } from "../../lib/motion";
 import { useMiraiCostume } from "../../lib/miraiCostume";
+import { useMiraiVisualState } from "../../lib/mirai/useMiraiVisualState.js";
 
 export function HomeMiraiConversation({ conversation, onClose, onSent }) {
   // MirAI's mark reacts: it listens while the person writes and thinks while a reply is awaited.
   const [thinking, setThinking] = useState(false);
   const [writing, setWriting] = useState(false);
   const costume = useMiraiCostume();
-  const state = thinking ? "thinking" : writing ? "listening" : "idle";
+  const [state, flash] = useMiraiVisualState(thinking ? "thinking" : writing ? "listening" : "idle");
+  // An answer arriving ends "thinking": MirAI celebrates once (success), it does not loop.
+  const wasThinking = useRef(false);
+  useEffect(() => {
+    if (wasThinking.current && !thinking) flash("success");
+    wasThinking.current = thinking;
+  }, [thinking, flash]);
   return (
     <motion.section
       initial="hidden"

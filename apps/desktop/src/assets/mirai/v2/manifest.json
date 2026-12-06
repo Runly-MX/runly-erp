@@ -1,0 +1,602 @@
+{
+  "schema": "mirai-assets/1",
+  "version": "2.0.0-candidate",
+  "viewBox": "0 0 120 120",
+  "anchors": "anchors.json",
+  "palette": [
+    {
+      "id": "violet",
+      "hex": "#7c3aed"
+    },
+    {
+      "id": "blue",
+      "hex": "#2563eb"
+    },
+    {
+      "id": "cyan",
+      "hex": "#0891b2"
+    },
+    {
+      "id": "green",
+      "hex": "#059669"
+    },
+    {
+      "id": "amber",
+      "hex": "#d97706"
+    },
+    {
+      "id": "rose",
+      "hex": "#e11d48"
+    },
+    {
+      "id": "pink",
+      "hex": "#db2777"
+    },
+    {
+      "id": "slate",
+      "hex": "#475569"
+    }
+  ],
+  "character": {
+    "base": {
+      "file": "character/base.svg",
+      "layers": [
+        "orbit-back",
+        "orb",
+        "shine",
+        "orbit-front",
+        "visor",
+        "spark"
+      ]
+    },
+    "vectorLayers": [
+      {
+        "id": "orbit-back",
+        "file": "character/vector/orbit-back.svg"
+      },
+      {
+        "id": "orb",
+        "file": "character/vector/orb.svg"
+      },
+      {
+        "id": "shine",
+        "file": "character/vector/shine.svg"
+      },
+      {
+        "id": "orbit-front",
+        "file": "character/vector/orbit-front.svg"
+      },
+      {
+        "id": "visor",
+        "file": "character/vector/visor.svg"
+      },
+      {
+        "id": "spark",
+        "file": "character/vector/spark.svg"
+      }
+    ],
+    "micro": "character/micro.svg",
+    "pieces": [
+      {
+        "id": "hat-party",
+        "legacyId": "party",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-party.svg",
+        "holiday": {
+          "rule": "user-birthday"
+        }
+      },
+      {
+        "id": "hat-santa",
+        "legacyId": "santa",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-santa.svg",
+        "holiday": {
+          "rule": "dec-24..25"
+        },
+        "drawOrder": "topmost"
+      },
+      {
+        "id": "hat-crown",
+        "legacyId": "crown",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-crown.svg"
+      },
+      {
+        "id": "hat-tophat",
+        "legacyId": "tophat",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-tophat.svg"
+      },
+      {
+        "id": "hat-cowboy",
+        "legacyId": "cowboy",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-cowboy.svg"
+      },
+      {
+        "id": "hat-charro",
+        "legacyId": "charro",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-charro.svg",
+        "holiday": {
+          "rule": "sep-16"
+        }
+      },
+      {
+        "id": "hat-grad",
+        "legacyId": "grad",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-grad.svg"
+      },
+      {
+        "id": "hat-catrina",
+        "legacyId": "catrina",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-catrina.svg",
+        "holiday": {
+          "rule": "nov-02"
+        }
+      },
+      {
+        "id": "hat-cupid",
+        "legacyId": "cupid",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-cupid.svg",
+        "holiday": {
+          "rule": "feb-14"
+        }
+      },
+      {
+        "id": "hat-newyear",
+        "legacyId": "newyear",
+        "slot": "hat",
+        "anchor": "hat-base",
+        "file": "wardrobe/hats/hat-newyear.svg",
+        "holiday": {
+          "rule": "dec-31..jan-01"
+        }
+      },
+      {
+        "id": "glasses-round",
+        "legacyId": "round",
+        "slot": "glasses",
+        "anchor": "eye-line",
+        "file": "wardrobe/glasses/glasses-round.svg"
+      },
+      {
+        "id": "glasses-shades",
+        "legacyId": "shades",
+        "slot": "glasses",
+        "anchor": "eye-line",
+        "file": "wardrobe/glasses/glasses-shades.svg"
+      },
+      {
+        "id": "glasses-stars",
+        "legacyId": "stars",
+        "slot": "glasses",
+        "anchor": "eye-line",
+        "file": "wardrobe/glasses/glasses-stars.svg"
+      },
+      {
+        "id": "glasses-mask",
+        "legacyId": "mask",
+        "slot": "glasses",
+        "anchor": "eye-line",
+        "file": "wardrobe/glasses/glasses-mask.svg"
+      },
+      {
+        "id": "extra-mustache",
+        "legacyId": "mustache",
+        "slot": "extra",
+        "anchor": "mouth-top",
+        "file": "wardrobe/extras/extra-mustache.svg"
+      },
+      {
+        "id": "extra-bowtie",
+        "legacyId": "bowtie",
+        "slot": "extra",
+        "anchor": "neck",
+        "file": "wardrobe/extras/extra-bowtie.svg"
+      },
+      {
+        "id": "extra-headphones",
+        "legacyId": "headphones",
+        "slot": "extra",
+        "anchor": "ear-pair",
+        "file": "wardrobe/extras/extra-headphones.svg"
+      },
+      {
+        "id": "extra-wings",
+        "legacyId": "wings",
+        "slot": "extra",
+        "anchor": "back-pair",
+        "file": "wardrobe/extras/extra-wings.svg",
+        "behindBody": true
+      }
+    ],
+    "moods": [
+      {
+        "id": "idle",
+        "file": "character/expressions/mood-idle.svg"
+      },
+      {
+        "id": "happy",
+        "file": "character/expressions/mood-happy.svg"
+      },
+      {
+        "id": "love",
+        "file": "character/expressions/mood-love.svg"
+      },
+      {
+        "id": "sleepy",
+        "file": "character/expressions/mood-sleepy.svg"
+      },
+      {
+        "id": "wow",
+        "file": "character/expressions/mood-wow.svg"
+      },
+      {
+        "id": "dizzy",
+        "file": "character/expressions/mood-dizzy.svg"
+      },
+      {
+        "id": "sad",
+        "file": "character/expressions/mood-sad.svg"
+      },
+      {
+        "id": "defeated",
+        "file": "character/expressions/mood-defeated.svg"
+      }
+    ]
+  },
+  "play": {
+    "canvas": [
+      360,
+      520
+    ],
+    "scale": 2,
+    "assets": [
+      {
+        "id": "player-idle",
+        "file": "game/player-idle.svg",
+        "png": "game/player-idle.png",
+        "size": [
+          136,
+          136
+        ],
+        "tintable": true
+      },
+      {
+        "id": "player-hop-up",
+        "file": "game/player-hop-up.svg",
+        "png": "game/player-hop-up.png",
+        "size": [
+          136,
+          136
+        ],
+        "tintable": true
+      },
+      {
+        "id": "player-hop-peak",
+        "file": "game/player-hop-peak.svg",
+        "png": "game/player-hop-peak.png",
+        "size": [
+          136,
+          136
+        ],
+        "tintable": true
+      },
+      {
+        "id": "player-land-squash",
+        "file": "game/player-land-squash.svg",
+        "png": "game/player-land-squash.png",
+        "size": [
+          136,
+          136
+        ],
+        "tintable": true
+      },
+      {
+        "id": "player-fall",
+        "file": "game/player-fall.svg",
+        "png": "game/player-fall.png",
+        "size": [
+          136,
+          136
+        ],
+        "tintable": true
+      },
+      {
+        "id": "player-defeated",
+        "file": "game/player-defeated.svg",
+        "png": "game/player-defeated.png",
+        "size": [
+          136,
+          136
+        ],
+        "tintable": true
+      },
+      {
+        "id": "platform-normal",
+        "file": "game/platform-normal.svg",
+        "png": "game/platform-normal.png",
+        "size": [
+          168,
+          76
+        ],
+        "tintable": true
+      },
+      {
+        "id": "platform-crumble-0",
+        "file": "game/platform-crumble-0.svg",
+        "png": "game/platform-crumble-0.png",
+        "size": [
+          168,
+          76
+        ],
+        "tintable": false
+      },
+      {
+        "id": "platform-crumble-1",
+        "file": "game/platform-crumble-1.svg",
+        "png": "game/platform-crumble-1.png",
+        "size": [
+          168,
+          76
+        ],
+        "tintable": false
+      },
+      {
+        "id": "platform-crumble-2",
+        "file": "game/platform-crumble-2.svg",
+        "png": "game/platform-crumble-2.png",
+        "size": [
+          168,
+          76
+        ],
+        "tintable": false
+      },
+      {
+        "id": "crumble-debris-1",
+        "file": "game/crumble-debris-1.svg",
+        "png": "game/crumble-debris-1.png",
+        "size": [
+          40,
+          40
+        ],
+        "tintable": false
+      },
+      {
+        "id": "crumble-debris-2",
+        "file": "game/crumble-debris-2.svg",
+        "png": "game/crumble-debris-2.png",
+        "size": [
+          40,
+          40
+        ],
+        "tintable": false
+      },
+      {
+        "id": "crumble-debris-3",
+        "file": "game/crumble-debris-3.svg",
+        "png": "game/crumble-debris-3.png",
+        "size": [
+          40,
+          40
+        ],
+        "tintable": false
+      },
+      {
+        "id": "crumble-debris-4",
+        "file": "game/crumble-debris-4.svg",
+        "png": "game/crumble-debris-4.png",
+        "size": [
+          40,
+          40
+        ],
+        "tintable": false
+      },
+      {
+        "id": "target-glow",
+        "file": "game/target-glow.svg",
+        "png": "game/target-glow.png",
+        "size": [
+          180,
+          88
+        ],
+        "tintable": false
+      },
+      {
+        "id": "lane-a",
+        "file": "game/lane-a.svg",
+        "png": "game/lane-a.png",
+        "size": [
+          180,
+          1040
+        ],
+        "tintable": false
+      },
+      {
+        "id": "lane-b",
+        "file": "game/lane-b.svg",
+        "png": "game/lane-b.png",
+        "size": [
+          180,
+          1040
+        ],
+        "tintable": false
+      },
+      {
+        "id": "parallax-far",
+        "file": "game/parallax-far.svg",
+        "png": "game/parallax-far.png",
+        "size": [
+          720,
+          1040
+        ],
+        "tintable": false
+      },
+      {
+        "id": "parallax-mid",
+        "file": "game/parallax-mid.svg",
+        "png": "game/parallax-mid.png",
+        "size": [
+          720,
+          1040
+        ],
+        "tintable": false
+      },
+      {
+        "id": "land-dust-1",
+        "file": "game/land-dust-1.svg",
+        "png": "game/land-dust-1.png",
+        "size": [
+          168,
+          76
+        ],
+        "tintable": false
+      },
+      {
+        "id": "land-dust-2",
+        "file": "game/land-dust-2.svg",
+        "png": "game/land-dust-2.png",
+        "size": [
+          168,
+          76
+        ],
+        "tintable": false
+      },
+      {
+        "id": "land-dust-3",
+        "file": "game/land-dust-3.svg",
+        "png": "game/land-dust-3.png",
+        "size": [
+          168,
+          76
+        ],
+        "tintable": false
+      },
+      {
+        "id": "combo-spark",
+        "file": "game/combo-spark.svg",
+        "png": "game/combo-spark.png",
+        "size": [
+          96,
+          96
+        ],
+        "tintable": false
+      },
+      {
+        "id": "fall-trail",
+        "file": "game/fall-trail.svg",
+        "png": "game/fall-trail.png",
+        "size": [
+          80,
+          128
+        ],
+        "tintable": false
+      },
+      {
+        "id": "score-popup",
+        "file": "game/score-popup.svg",
+        "png": "game/score-popup.png",
+        "size": [
+          160,
+          64
+        ],
+        "tintable": false
+      },
+      {
+        "id": "start-frame",
+        "file": "game/start-frame.svg",
+        "png": "game/start-frame.png",
+        "size": [
+          640,
+          380
+        ],
+        "tintable": false
+      },
+      {
+        "id": "game-over-frame",
+        "file": "game/game-over-frame.svg",
+        "png": "game/game-over-frame.png",
+        "size": [
+          640,
+          380
+        ],
+        "tintable": false
+      },
+      {
+        "id": "new-best-ribbon",
+        "file": "game/new-best-ribbon.svg",
+        "png": "game/new-best-ribbon.png",
+        "size": [
+          320,
+          80
+        ],
+        "tintable": false
+      }
+    ],
+    "defeat": {
+      "durationMs": 700,
+      "reducedMotionMs": 150,
+      "viewOnly": true
+    }
+  },
+  "audio": [
+    {
+      "id": "greeting",
+      "file": "audio/greeting.wav"
+    },
+    {
+      "id": "tap",
+      "file": "audio/tap.wav"
+    },
+    {
+      "id": "success",
+      "file": "audio/success.wav"
+    },
+    {
+      "id": "celebration",
+      "file": "audio/celebration.wav"
+    },
+    {
+      "id": "jump",
+      "file": "audio/jump.wav"
+    },
+    {
+      "id": "land",
+      "file": "audio/land.wav"
+    },
+    {
+      "id": "combo",
+      "file": "audio/combo.wav"
+    },
+    {
+      "id": "defeat",
+      "file": "audio/defeat.wav"
+    },
+    {
+      "id": "record",
+      "file": "audio/record.wav"
+    },
+    {
+      "id": "error",
+      "file": "audio/error.wav"
+    }
+  ],
+  "audioDefaults": {
+    "enabled": false,
+    "volume": 0.35
+  }
+}

@@ -2,18 +2,28 @@
 // in a data URI and in tests. The brand color stays a CSS variable for inline use; `resolveTokens` bakes it for data URIs.
 const inner = (svg) => /<svg[^>]*>([\s\S]*)<\/svg>/.exec(svg)?.[1] ?? "";
 
+// The CSS animations of the avatar (blink, twinkle, states) hook onto these two ids of the packaged expressions.
+const toClasses = (markup) => markup.replace(/ id="(mirai-eyes|mirai-spark)"/g, ' class="$1"');
+
 // Gradient and group ids repeat across layers and across avatars on one page; prefix every id so none collide.
-function scopeIds(markup, uid) {
+export function scopeIds(markup, uid) {
   const ids = [...markup.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   let out = markup;
   for (const id of new Set(ids)) out = out.split(`id="${id}"`).join(`id="${uid}-${id}"`).split(`url(#${id})`).join(`url(#${uid}-${id})`);
   return out;
 }
 
+// layers: [{ id, order, svg, wrap?: "css-class" }] -> the markup that goes inside <svg>. Layers are ordered by `order`.
+export function composeInner(layers, { uid = "m" } = {}) {
+  return [...layers].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((l) => {
+    const body = scopeIds(toClasses(inner(l.svg)), `${uid}-${l.id}`);
+    return l.wrap ? `<g class="${l.wrap}">${body}</g>` : body;
+  }).join("");
+}
+
 export function composeLayers(layers, { uid = "m", color = null, title = "MirAI" } = {}) {
-  const body = [...layers].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((l) => scopeIds(inner(l.svg), `${uid}-${l.id}`)).join("");
   const style = color ? ` style="--brand-primary:${color}"` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="${title}"${style}>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="${title}"${style}>${composeInner(layers, { uid })}</svg>`;
 }
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
