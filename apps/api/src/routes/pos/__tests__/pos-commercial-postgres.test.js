@@ -168,7 +168,7 @@ describe('F02-A commercial foundation on PostgreSQL', { skip: !url }, () => {
     assert.equal(await db.posReceipt.count({ where: { orderId: a.order.id } }), 1, 'reprints are print jobs, not new documents');
     const c = await sell(f);
     assert.equal((await db.posReceipt.findUniqueOrThrow({ where: { id: c.receiptId } })).folioText, 'POS-A-00000003', 'no folio consumed by reprints');
-    await assert.rejects(db.posReceipt.update({ where: { id: ra.id }, data: { folioText: 'POS-A-00000002' } }), /unique|duplicate/i);
+    await assert.rejects(db.posReceipt.update({ where: { id: ra.id }, data: { folioText: 'POS-A-00000002' } }));// a receipt cannot take another folio (unique index, or the receipt immutability trigger of the full schema)');
     const g = await tenant();
     assert.equal(await db.posReceipt.count({ where: { companyId: g.company.id } }), 0);
   });

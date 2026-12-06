@@ -20,8 +20,8 @@ Fecha: 2026-12-05. SHA inicial de referencia: `73c5bf3ca` (F01-E); HEAD al empez
 | Contratos de existencias | APTO CON CONDICIONES | Cupos por terminal y decisión pura probadas; el motor de stock es F02-B |
 | Sincronización comercial preliminar | APTO CON CONDICIONES | Veredictos puros; no se usa `/sync/push` |
 | Retiro de claves de confianza | NO APTO para producción | Diseño y referencia puros probados; no está en el runtime Rust ni hay autoridad de recuperación provisionada |
-| Commerce PostgreSQL | ver sección 11 | |
-| Build web | ver sección 11 | |
+| Commerce PostgreSQL | APTO | 224 pasan, 0 fallan, 1 omitida (la de datos heredados, que solo corre en su laboratorio); equivale a 217 previas + 8 propias menos la omitida |
+| Build web | APTO | `pnpm build:web` (apps/desktop) compila; solo avisos de tamaño de chunks |
 | Inicio de F02-B (Windows) | APTO CON CONDICIONES | Condiciones en la sección 12 |
 | Android | NO APTO | sin cambios; los contratos son neutrales a plataforma |
 
@@ -100,13 +100,13 @@ Retiro de confianza (`trust-recovery.js`): un recuperador independiente (clave f
 | Suite | Resultado |
 |---|---|
 | PostgreSQL ADR-05 sobre migración real (`scripts/test-pos-commercial-postgres.mjs`) | 8/8, deriva 0 |
-| Rust (`cargo test`) | 28 pasan (folios, identidad, restauración, concurrencia, disco lleno, sellado, dinero, catálogo por etapas y las anteriores) |
+| Rust (`cargo test`) | 30 pasan (folios, identidad, restauración, concurrencia, disco lleno, sellado, dinero, catálogo por etapas y las anteriores) |
 | Laboratorio real POS (binario Windows, PG propio) | 25/25 (N12 a N14 actualizados a la semántica de etapas) |
 | Local Identity | 29/29 |
 | Offline | 139/139 |
 | SDK | 103/103 |
-| Commerce canónica (`scripts/test-commerce-current-schema.mjs`) | COMMERCE_RESULT |
-| Build web | BUILD_RESULT |
+| Commerce canónica (`scripts/test-commerce-current-schema.mjs`) | 225 pruebas: 224 pasan, 0 fallan, 1 omitida |
+| Build web | compila |
 
 Cobertura de la lista de la tarea: 1 y 20 a 23 en PostgreSQL; 2 a 4, 6 a 8, 11 a 15 en Rust; 5 en ambos; 9 y 10 en PostgreSQL y Rust; 16 en PostgreSQL; 17 y 18 en la migración y el POS en línea (reimpresión sin folio nuevo); 19 en PostgreSQL; 24 en JS y Rust; 25 en Rust; 26 en Rust y laboratorio; 27 en el laboratorio y las suites existentes. No hay prueba de “cierre abrupto” con proceso terminado a la fuerza para el folio (existe la de F01-D para el journal, y el folio comparte su transacción).
 
@@ -122,7 +122,7 @@ No se midieron el arranque en frío de la aplicación ni la memoria en release (
 
 ## 12. Riesgos residuales, bloqueos y propuesta de F02-B
 
-Bloqueos y riesgos: (1) retiro de confianza sin cablear (arriba); (2) no hay endpoint de arrendamiento firmado por el dispositivo ni pantalla para crear series (el servicio existe; el endpoint es la primera tarea de F02-B); (3) clonación solo detectable en la sincronización; (4) la migración aún no se aplicó en entornos del usuario, ni las dos de F01-C; (5) DPAPI entre cuentas sigue sin probarse; (6) Android NO APTO; (7) los cupos de existencias requieren un contrato del servidor que no existe; (8) cliente y costos siguen bloqueados; (9) no se ejecutó Playwright del ERP; (10) fallas heredadas `notes-storage-gate` y `api-entrypoint` (Windows) no se reevaluaron en esta fase.
+Bloqueos y riesgos: (1) retiro de confianza sin cablear (arriba); (2) no hay endpoint de arrendamiento firmado por el dispositivo ni pantalla para crear series (el servicio existe; el endpoint es la primera tarea de F02-B); (3) clonación solo detectable en la sincronización; (4) la migración aún no se aplicó en entornos del usuario, ni las dos de F01-C; (5) DPAPI entre cuentas sigue sin probarse; (6) Android NO APTO; (7) los cupos de existencias requieren un contrato del servidor que no existe; (8) cliente y costos siguen bloqueados; (9) no se ejecutó Playwright del ERP; (10) las fallas heredadas `notes-storage-gate` y `api-entrypoint` (Windows) no se reejecutaron en esta fase; Desktop, Calendario y Asistencia tampoco, porque F02-A no toca esos paquetes; (11) la primera ejecución canónica falló una prueba mía (esperaba un mensaje de error distinto al del trigger de inmutabilidad del esquema completo); se corrigió la aserción, no el comportamiento.
 
 Propuesta F02-B (núcleo de venta local, sin pagos): endpoint `POST /offline-devices/sync/folio-lease` con prueba del dispositivo y alta de series desde Identidad; comando Rust `sale_create` que arma el carrito, valida cantidades enteras con el contrato de unidades, calcula con `money.rs`, aplica `decideLine`, sella la envoltura v2 y emite el folio en la misma transacción; tabla local de cupos; UI mínima de carrito con totales y búsqueda del catálogo; pruebas de equivalencia con el POS en línea y de cierre abrupto del proceso; todavía sin cobros, caja ni comprobantes impresos.
 
