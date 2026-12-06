@@ -86,8 +86,8 @@ impl Store {
     }
 
     pub fn projection_status(&self, company: &str) -> Result<Value, String> {
-        self.conn.query_row("SELECT state, gen, projection_version, outlet_id, currency, manifest_count, completed_at FROM projection_state WHERE company_id=?1 AND resource='catalog'", [company],
-            |r| Ok(json!({ "state": r.get::<_, String>(0)?, "gen": r.get::<_, i64>(1)?, "projectionVersion": r.get::<_, Option<i64>>(2)?, "outletId": r.get::<_, Option<String>>(3)?, "currency": r.get::<_, Option<String>>(4)?, "products": r.get::<_, Option<i64>>(5)?, "completedAt": r.get::<_, Option<i64>>(6)? })))
+        self.conn.query_row("SELECT state, gen, projection_version, outlet_id, currency, manifest_count, completed_at, manifest_digest FROM projection_state WHERE company_id=?1 AND resource='catalog'", [company],
+            |r| Ok(json!({ "state": r.get::<_, String>(0)?, "gen": r.get::<_, i64>(1)?, "projectionVersion": r.get::<_, Option<i64>>(2)?, "outletId": r.get::<_, Option<String>>(3)?, "currency": r.get::<_, Option<String>>(4)?, "products": r.get::<_, Option<i64>>(5)?, "completedAt": r.get::<_, Option<i64>>(6)?, "manifestDigest": r.get::<_, Option<String>>(7)? })))
             .optional().map_err(db_err).map(|v| v.unwrap_or(Value::Null))
     }
 }

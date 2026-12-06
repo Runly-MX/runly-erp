@@ -18,6 +18,7 @@ const DATA = join(tmpdir(), `runly-f01e-lab-${process.pid}`)
 const CDP = 9733 + (process.pid % 200)
 const N = Number(process.env.LAB_PRODUCTS ?? 1000)
 const DAY = 86_400_000
+const VAL = Number(process.env.LAB_VALIDITY_DAYS ?? 7) // 7, 15 or 30: the grant validity under test
 const out = { metrics: {} }
 let failed = false
 const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 260)}` : ''}`) }
@@ -101,7 +102,7 @@ try {
   // ---- Native: provision, interrupted first download, verified completion ----
   out.metrics.firstLaunchMs = await launch()
   const terminalId = await B.uuid()
-  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: B.company.id, label: 'Caja 1', validity: '7d', branchId: B.outletA, terminalId, operators: [{ userId: B.users.cashier, pin: PIN.cashier }, { userId: B.users.supervisor, pin: PIN.supervisor }, { userId: B.users.nobody, pin: PIN.nobody }] } })
+  const prov = await inv('identity_provision', { input: { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass', companyId: B.company.id, label: 'Caja 1', validity: `${VAL}d`, branchId: B.outletA, terminalId, operators: [{ userId: B.users.cashier, pin: PIN.cashier }, { userId: B.users.supervisor, pin: PIN.supervisor }, { userId: B.users.nobody, pin: PIN.nobody }] } })
   step('N1. provisioned against the real service; an operator without pos.terminal.use never enters the grant', prov.ok && prov.v.enrolled.includes(B.users.cashier) && prov.v.enrolled.includes(B.users.supervisor) && !prov.v.enrolled.includes(B.users.nobody), JSON.stringify(prov.v ?? prov.e))
   const st0 = (await inv('identity_status')).v
   step('N2. the app is the POS preparation shell (runly.pos), unprovisioned data empty', st0.appId === 'runly.pos' && st0.storage.ok, `${st0.appId}`)
@@ -132,6 +133,19 @@ try {
   const vrow = B.vrows[0]
   const variant = (await search(vrow.barcode)).v.items[0]
   step('N6. local lookups equal the server: price, price version, tax rate and inclusion, currency; barcode and variant barcode resolve', allMatch && bar?.sku === 'SKU-000004' && variant?.variantLabel === 'Chica' && Number(variant.price) === 20, `${bar?.sku} ${variant?.variantLabel}`)
+  // Integrated timings (binary + IPC + DOM), not the Rust bench: each query typed into the reference UI.
+  const uiMs = async (q) => page.evaluate(async (query) => {
+    const ul = document.getElementById('results'); const t0 = performance.now()
+    document.getElementById('q').value = query; document.getElementById('search').click()
+    await new Promise((r) => { const done = () => { if (ul.querySelectorAll('li').length) { mo.disconnect(); r() } }; const mo = new MutationObserver(done); mo.observe(ul, { childList: true }); done() })
+    await new Promise((r) => requestAnimationFrame(() => r()))
+    return performance.now() - t0
+  }, q)
+  const avg = async (qs) => { const v = []; for (const q of qs) v.push(await uiMs(q)); v.sort((x, y) => x - y); return { p50: Number(v[Math.floor(v.length / 2)].toFixed(1)), max: Number(v.at(-1).toFixed(1)) } }
+  const sample = (n) => Array.from({ length: n }, (_, i) => 1 + ((i * 37) % Math.max(N - 1, 1))).map((i) => (i % 10 === 0 ? i + 1 : i))
+  out.metrics.ui = { exactSku: await avg(sample(20).map((i) => `SKU-${pad(i)}`)), barcode: await avg(sample(20).map((i) => `750${String(i).padStart(10, '0')}`)), partialName: await avg(Array.from({ length: 10 }, (_, i) => `ndu ${i}`).map(() => 'ndu')), prefixName: await avg(Array.from({ length: 10 }, (_, i) => `Producto ${i + 1}`)) }
+  out.metrics.slowest = await page.evaluate(async () => { const r = []; for (let i = 0; i < 24; i++) { const q = `SKU-${String(1 + i + Math.floor(i / 9)).padStart(6, '0')}`; const t0 = performance.now(); const v = await window.runly.invoke('local_catalog_search', { query: q, limit: 8 }); r.push([q, Number((performance.now() - t0).toFixed(1)), v.items?.length, v.items?.[0]?.sku]) } return r.sort((x, y) => y[1] - x[1]).slice(0, 4) })
+  out.metrics.ipc = await page.evaluate(async () => { const t = (n, f) => async () => { const t0 = performance.now(); for (let i = 0; i < n; i++) await f(i); return (performance.now() - t0) / n }; return { exactSku: await t(30, (i) => window.runly.invoke('local_catalog_search', { query: `SKU-${String(1 + i + Math.floor(i / 9)).padStart(6, '0')}`, limit: 8 }))(), skuPrefix: await t(15, () => window.runly.invoke('local_catalog_search', { query: 'SKU-0000', limit: 8 }))(), partial: await t(30, () => window.runly.invoke('local_catalog_search', { query: 'ndu', limit: 8 }))(), page: await t(30, () => window.runly.invoke('local_catalog_search', { query: '', limit: 50 }))() } })
   const hid = (await server(`SELECT sku FROM catalog_product WHERE id='${hiddenId}'`))[0].sku, ina = (await server(`SELECT sku FROM catalog_product WHERE id='${inactiveId}'`))[0].sku
   const [hx, ix] = [(await search(hid)).v.items[0], (await search(ina)).v.items[0]]
   step('N7. inactive and outlet-hidden products: text search omits them; an exact code returns the row flagged active=false so the till can refuse it', hx?.active === false && ix?.active === false && !(await search('Producto 2 ')).v.items.some((x) => x.sku === ina), `${hid} ${ina}`)
@@ -176,13 +190,13 @@ try {
   // ---- Simulated time (NOT 30 real days) ----
   const probe = async (label) => { const a = (await inv('identity_status')).v; const s = await search('SKU-000005'); return { label, auth: a.authorization ?? a.mode ?? null, read: s.ok && s.v.ok !== false && s.v.items?.length === 1, reason: s.v?.reason ?? s.e ?? null } }
   const tl = []
-  for (const days of [6, 8, 12]) { await kill(); await launch(days * DAY); const lg = await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); const p = await probe(`+${days}d`); p.login = lg.ok ? (lg.v.ok === false ? lg.v.reason : 'ok') : lg.e; tl.push(p) }
-  step('T1. simulated clock: readable at +6d (valid) and +8d (read grace), refused at +12d (expired)', tl[0].read && tl[1].read && !tl[2].read, JSON.stringify(tl))
-  B.clock.offset = 12 * DAY
+  for (const days of [VAL - 1, VAL + 1, VAL + 5]) { await kill(); await launch(days * DAY); const lg = await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); const p = await probe(`+${days}d`); p.login = lg.ok ? (lg.v.ok === false ? lg.v.reason : 'ok') : lg.e; tl.push(p) }
+  step(`T1. simulated clock (NOT ${VAL} real days): readable at +${VAL - 1}d (valid) and +${VAL + 1}d (read grace), refused at +${VAL + 5}d (expired)`, tl[0].read && tl[1].read && !tl[2].read, JSON.stringify(tl))
+  B.clock.offset = (VAL + 5) * DAY
   const ren = await inv('identity_renew', { apiUrl: B.apiUrl, identifier: 'admin@example.test', password: 'lab-pass' })
   await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
-  const afterRenew = await probe('+12d renewed'), syncAfter = await sync()
-  step('T2. reconnecting at +12d (both clocks moved) renews the grant; reads and sync work again', ren.ok && afterRenew.read && syncAfter.v.summary.pull.verdict?.state !== undefined || syncAfter.v?.summary?.pull?.pages >= 1, `${JSON.stringify(ren.v ?? ren.e).slice(0, 100)} ${JSON.stringify(afterRenew)}`)
+  const afterRenew = await probe('renewed'), syncAfter = await sync()
+  step(`T2. reconnecting at +${VAL + 5}d (both clocks moved) renews the grant; reads and sync work again`, ren.ok && afterRenew.read && syncAfter.v?.summary?.pull?.error === undefined, `${JSON.stringify(ren.v ?? ren.e).slice(0, 100)} ${JSON.stringify(afterRenew)}`)
 
   // ---- Settings change reaches every product; revocation stops downloads ----
   await B.db.posSettings.updateMany({ where: { companyId: B.company.id }, data: { defaultTaxRate: 8 } })

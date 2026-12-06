@@ -93,6 +93,7 @@ fn projection_is_unusable_until_the_manifest_matches_and_hard_deletes_are_droppe
     s.apply_projection_page("co", &[rows_for("p1", 1, 1000), rows_for("p2", 3, 2000), rows_for("p3", 1, 300)], "c2", gen, 5).unwrap();
     let v = s.projection_finish("co", &manifest(&["p1", "p2", "p3"]), full, gen, &json!({ "projectionVersion": 1, "outletId": "o1", "currency": "MXN" }), 6).unwrap();
     assert_eq!(v["state"], "COMPLETE");
+    assert_eq!(s.projection_status("co").unwrap()["manifestDigest"], manifest(&["p1", "p2", "p3"])["digest"], "the reference a future sale cites");
     let hit = s.catalog_by_code("co", "p2-S1").unwrap().unwrap();
     assert_eq!((hit["variantLabel"].as_str(), hit["taxRate"].as_str(), hit["price"].as_str(), hit["priceVersion"].as_i64()), (Some("T1"), Some("0.1600"), Some("10.0000"), Some(3)));
     // Incremental: a price change and a variant removed from p2 replace that product's rows together.
