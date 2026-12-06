@@ -10,7 +10,8 @@ const MAX_TURNS_IN_FLIGHT = 3;
 export function createHomeConversationsRouter({ prisma, requireActiveCompany, getQueryService, service = createHomeConversationsService({ prisma, getQueryService }) }) {
   const app = new Hono();
   const inFlight = new Map();
-  const ctxOf = (c) => ({ actorAuthUserId: c.get('authUserId'), companyId: c.get('companyId'), actorProfileId: c.get('userId') });
+  // X-Work-Session: the tab's work session, only used to reference its temporary recognitions (never a credential).
+  const ctxOf = (c) => ({ actorAuthUserId: c.get('authUserId'), companyId: c.get('companyId'), actorProfileId: c.get('userId'), workSession: c.req.header('X-Work-Session') ?? null });
 
   async function handle(c, work) {
     c.header('Cache-Control', 'private, no-store');

@@ -34,7 +34,8 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders }) {
       get: (id, token, signal) => request(`/home/conversations/${id}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
       messages: (id, { before, limit } = {}, token, signal) => request(`/home/conversations/${id}/messages?${new URLSearchParams(Object.entries({ before, limit }).filter(([, v]) => v != null))}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
       // id 'new' starts a conversation with this turn; the same clientKey sent twice returns what was stored.
-      turn: (id, turn, token, signal) => post(`/home/conversations/${id}/turns`, turn, token, signal),
+      // session: the tab's work session, needed only to reference a temporary recognition (document replies).
+      turn: (id, turn, token, signal, session) => request(`/home/conversations/${id}/turns`, { method: 'POST', headers: withAuthHeaders(token, session ? { 'X-Work-Session': session } : {}), body: JSON.stringify(turn), onlineOnly: true, signal }),
       update: (id, patch, token) => request(`/home/conversations/${id}`, { method: 'PATCH', headers: withAuthHeaders(token), body: JSON.stringify(patch), onlineOnly: true }),
       remove: (id, token) => request(`/home/conversations/${id}`, { method: 'DELETE', headers: withAuthHeaders(token), onlineOnly: true }),
     },

@@ -50,3 +50,18 @@ test('stored rows render safely: damaged payloads become unsupported, MirAI repl
   assert.deepEqual(messageOf({ ...row, metadata: {} }).home, { v: 1, origin: 'mirai', kind: 'text' });
   assert.equal(messageOf({ ...row, sender_type: 'user', metadata: { home: { v: 1, origin: 'user', kind: 'text' } } }).role, 'user');
 });
+
+test('Block B kinds: attachments, query intent, OCR reference; record cards never carry the record name', async () => {
+  const { userMessageOf } = await import('../service.js');
+  const files = [{ refId: 'att-12345678', name: 'inventario.xlsx', fileKind: 'sheet', bytes: 2048 }];
+  const turn = homeTurnSchema.parse({ clientKey: 'k-12345678', user: { kind: 'attachments', files } });
+  assert.ok(homeMessageSchema.safeParse(userMessageOf(turn.user)).success);
+  const q = homeTurnSchema.parse({ clientKey: 'k-12345679', text: 'exporta a excel', user: { kind: 'query', plan, action: 'export', format: 'xlsx' } });
+  assert.deepEqual([userMessageOf(q.user).action, userMessageOf(q.user).format], ['export', 'xlsx']);
+  assert.equal(homeTurnSchema.safeParse({ clientKey: 'k-12345670', user: { kind: 'attachments', files: [{ ...files[0], cells: [['x']] }] } }).success, false, 'no cells');
+  assert.ok(homeMessageSchema.safeParse({ v: 1, origin: 'runly', kind: 'document', attachmentRefId: 'att-12345678', jobId: '01938c5e-0000-7000-8000-000000000001', expiresAt: null }).success);
+  assert.equal(homeMessageSchema.safeParse({ v: 1, origin: 'runly', kind: 'document', attachmentRefId: 'att-12345678', text: 'texto OCR' }).success, false, 'no recognized text');
+  const record = { v: 1, origin: 'runly', kind: 'record', entityType: 'inventory_item', recordId: '01938c5e-0000-7000-8000-000000000002' };
+  assert.ok(homeMessageSchema.safeParse(record).success);
+  assert.equal(homeMessageSchema.safeParse({ ...record, label: 'Cámara secreta' }).success, false);
+});

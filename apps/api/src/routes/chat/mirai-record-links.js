@@ -53,7 +53,8 @@ export function createShowRecordsTool({ resolveEntityRefs }) {
     const added = fresh.length
       ? await resolveEntityRefs({ authUserId: ctx.actorAuthUserId, companyId: ctx.companyId, entityRefs: fresh.slice(0, room) })
       : [];
-    ctx.recordLinks = [...existing, ...added];
+    // Stored as type + id only: the card is resolved again with the reader's permissions each time (chat-assistant-refs.js).
+    ctx.recordLinks = [...existing, ...added.map((r) => ({ entityType: r.entityType, recordId: r.recordId }))];
     if (!added.length) return { note: "Ninguno de esos registros esta disponible para este usuario; no menciones enlaces." };
     return { mostrados: added.map((r) => r.title), omitidos: requested.length - added.length };
   }

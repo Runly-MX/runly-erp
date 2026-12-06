@@ -95,6 +95,16 @@ export function replyForQuery(response, at = new Date()) {
   };
 }
 
+// The person's side of a turn, as stored (origin is always 'user').
+export function userMessageOf(user) {
+  const base = { v: HOME_MESSAGE_VERSION, origin: 'user' };
+  if (user.kind === 'query') {
+    return { ...base, kind: 'query', plan: user.plan, continuation: user.continuation, ...(user.action ? { action: user.action, format: user.format ?? null } : {}) };
+  }
+  if (user.kind === 'attachments') return { ...base, kind: 'attachments', files: user.files };
+  return { ...base, kind: 'text' };
+}
+
 // ---- service ---------------------------------------------------------------------------------------------------
 
 // getQueryService: () => Promise<HomeQueryService> (the catalog that follows Builder installs).
@@ -202,7 +212,18 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
     const { body = '', ...rest } = input.reply;
     const parsed = homeMessageSchema.safeParse({ ...rest, v: HOME_MESSAGE_VERSION, origin: 'runly' });
     if (!parsed.success) throw new HomeConversationError('Respuesta no válida.', 400);
-    return { body: String(body).slice(0, 4000), home: parsed.data };
+    const home = parsed.data;
+    // A temporary recognition is referenced only if it is this person's, in this company and work session, and alive;
+    // its expiry is the server's, not the browser's.
+    if (home.kind === 'document' && home.jobId) {
+      const [job] = await prisma.$queryRaw`
+        SELECT expires_at FROM runly_content.temp_job
+        WHERE id = ${home.jobId}::uuid AND company_id = ${ctx.companyId}::uuid AND owner_id = ${ctx.actorProfileId}::uuid
+          AND session_id = ${String(ctx.workSession ?? '')} AND expires_at > now()`;
+      if (!job) throw new HomeConversationError('El reconocimiento temporal no existe o ya expiró.', 404);
+      home.expiresAt = iso(job.expires_at);
+    }
+    return { body: String(body).slice(0, 4000), home };
   }
 
   async function insertMessage(db, { conversationId, clientKey, senderType, senderId, body, home }) {
@@ -230,10 +251,9 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
 
     const reply = await replyFor(input, ctx, signal);
     if (signal?.aborted) throw new HomeConversationError('Consulta cancelada.', 499);
-    const userHome = input.user.kind === 'query'
-      ? { v: HOME_MESSAGE_VERSION, origin: 'user', kind: 'query', plan: input.user.plan, continuation: input.user.continuation }
-      : { v: HOME_MESSAGE_VERSION, origin: 'user', kind: 'text' };
-    const text = input.text.trim();
+    const userHome = userMessageOf(input.user);
+    const files = input.user.kind === 'attachments' ? input.user.files : [];
+    const text = input.text.trim() || (files.length ? (files.length === 1 ? `Adjunto: ${files[0].name}` : `${files.length} archivos adjuntos`) : '');
 
     try {
       const out = await prisma.$transaction(async (tx) => {

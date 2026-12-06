@@ -8,6 +8,7 @@ import { buildReplyPreview } from "./chat-reply-preview.js";
 import { assertNotMirai } from "./mirai-conversation-guard.js";
 import { createChatConversationsWriteService } from "./chat-conversations-write-service.js";
 import { createChatMessageSendService } from "./chat-message-send-service.js";
+import { refreshAssistantRefs } from "./chat-assistant-refs.js";
 
 export { ChatServiceError };
 
@@ -515,7 +516,7 @@ export function createChatService({ prisma, supabaseAdmin, notificationService =
         : m.sender,
     }));
 
-    const withReplies = await attachReplyPreviews(mapped);
+    const withReplies = await attachReplyPreviews(await refreshAssistantRefs({ prisma, entityReferencesService, authUserId, conversationId, messages: mapped }));
 
     return {
       data: withReplies,

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const HOME_MESSAGE_VERSION = 1;
 export const HOME_MESSAGE_KINDS = [
-  "text", "query", "result", "clarify", "record", "export", "report", "attachment", "dataset", "document", "error", "proposal",
+  "text", "query", "result", "clarify", "record", "export", "report", "attachment", "attachments", "dataset", "document", "error", "proposal",
 ];
 // Kinds the browser may declare as Runly's reply; result, clarify and proposal are only ever written by the server.
 export const HOME_CLIENT_REPLY_KINDS = ["text", "record", "export", "report", "attachment", "dataset", "document", "error"];
@@ -31,10 +31,16 @@ const receipt = z.object({
 }).strict();
 
 const base = { v: z.literal(HOME_MESSAGE_VERSION), origin: z.enum(["user", "runly", "mirai"]) };
+const REF = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
+const FILE_KIND = z.enum(["sheet", "csv", "pdf", "word", "text", "image"]);
+// Files the person attached in one turn: names and sizes only; the bytes stay in the browser tab.
+const attachedFile = z.object({ refId: REF, name: SHORT, fileKind: FILE_KIND, bytes: z.number().int().nonnegative() }).strict();
+// What a query turn asked for besides the answer: a file to download, generated once when the turn is sent.
+const queryIntent = { action: z.enum(["export", "report"]).nullable().optional(), format: z.enum(["xlsx", "csv", "pdf"]).nullable().optional() };
 
 export const homeMessageSchema = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("text") }).strict(),
-  z.object({ ...base, kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false) }).strict(),
+  z.object({ ...base, kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false), ...queryIntent }).strict(),
   z.object({ ...base, kind: z.literal("result"), plan: homePlanSchema, sourceKey: SOURCE_KEY, receipt, presentation: z.enum(["number", "table", "bar", "pie", "line"]).optional() }).strict(),
   z.object({
     ...base, kind: z.literal("clarify"), plan: homePlanSchema,
@@ -44,19 +50,25 @@ export const homeMessageSchema = z.discriminatedUnion("kind", [
     }).strict()).max(6),
     unmatched: z.array(z.string().max(60)).max(6),
   }).strict(),
-  z.object({ ...base, kind: z.literal("record"), entityType: KEY, recordId: z.string().uuid(), sourceKey: SOURCE_KEY.optional(), label: SHORT }).strict(),
+  // A record card: type and id only; its name and details are read live with the person's current permissions.
+  z.object({ ...base, kind: z.literal("record"), entityType: KEY, recordId: z.string().uuid(), sourceKey: SOURCE_KEY.optional() }).strict(),
   z.object({ ...base, kind: z.literal("export"), plan: homePlanSchema, format: z.enum(["xlsx", "csv", "pdf"]), target: z.enum(["table", "records"]) }).strict(),
   z.object({ ...base, kind: z.literal("report"), plan: homePlanSchema, title: SHORT }).strict(),
   // A reference to a file the person attached; the file itself never leaves the browser or the temporary OCR store.
   z.object({
-    ...base, kind: z.literal("attachment"), refId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), name: SHORT,
-    fileKind: z.enum(["sheet", "csv", "pdf", "word", "text", "image"]), bytes: z.number().int().nonnegative(),
+    ...base, kind: z.literal("attachment"), refId: REF, name: SHORT,
+    fileKind: FILE_KIND, bytes: z.number().int().nonnegative(),
     expiresAt: z.string().datetime().nullable(), temp: z.literal(true),
   }).strict(),
+  z.object({ ...base, kind: z.literal("attachments"), files: z.array(attachedFile).min(1).max(5) }).strict(),
   // Operations over an attached sheet (filter, group...), never its cells.
   z.object({ ...base, kind: z.literal("dataset"), attachmentRefId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), ops: z.array(z.record(z.string(), z.unknown())).max(20) }).strict(),
-  // A recognized document: counts only, the recognized text stays in the temporary store.
-  z.object({ ...base, kind: z.literal("document"), attachmentRefId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), pages: z.number().int().nonnegative(), chars: z.number().int().nonnegative() }).strict(),
+  // A temporary text recognition of an attached file: the job reference only. The recognized text stays in the temporary
+  // store (same person, company and work session, until it expires) and is read from there again after a reload.
+  z.object({
+    ...base, kind: z.literal("document"), attachmentRefId: REF, name: SHORT.optional(), jobId: z.string().uuid().optional(),
+    expiresAt: z.string().datetime().nullable().optional(), pages: z.number().int().nonnegative().optional(), chars: z.number().int().nonnegative().optional(),
+  }).strict(),
   z.object({ ...base, kind: z.literal("error"), code: z.string().regex(/^[a-z0-9_.-]{1,40}$/), message: z.string().max(300) }).strict(),
   z.object({ ...base, kind: z.literal("proposal"), miraiProposalId: z.string().uuid() }).strict(),
 ]);
@@ -70,7 +82,8 @@ export const homeTurnSchema = z.object({
   text: z.string().max(4000).default(""),
   user: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text") }).strict(),
-    z.object({ kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false) }).strict(),
+    z.object({ kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false), ...queryIntent }).strict(),
+    z.object({ kind: z.literal("attachments"), files: z.array(attachedFile).min(1).max(5) }).strict(),
   ]),
   reply: z.object({ kind: z.enum(HOME_CLIENT_REPLY_KINDS), body: z.string().max(4000).default("") }).passthrough().optional(),
 }).strict();
