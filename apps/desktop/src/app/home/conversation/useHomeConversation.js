@@ -51,8 +51,8 @@ export function useHomeConversation(id, { onCreated } = {}) {
     getNextPageParam: (last) => (last?.hasMore ? last.items[0]?.id : undefined),
     enabled,
     retry: false,
-    // Another tab or device may have added turns: a return to this tab reads them.
-    refetchOnWindowFocus: true,
+    // Another tab or device may have added turns: a return to this tab reads them (even within the stale time).
+    refetchOnWindowFocus: "always",
   });
 
   const [pending, setPending] = useState([]);
