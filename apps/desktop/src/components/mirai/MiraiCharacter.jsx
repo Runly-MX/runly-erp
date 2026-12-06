@@ -4,11 +4,11 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { cn } from "@runly/ui";
 import { miraiAssets } from "../../lib/mirai/index.js";
-import { characterInner, characterParts } from "../../lib/mirai/character.js";
-
-const MICRO_MAX = 48;
+import { characterInner, characterParts, detailOf } from "../../lib/mirai/character.js";
+import "./miraiTiers.css";
 
 export function MiraiCharacter({ size = 40, animated = false, state = "idle", mood = "idle", accessory = null, glasses = null, extra = null, color = null, className, style, title = "MirAI", ...props }) {
+  const detail = detailOf(size);
   const uid = useId().replace(/:/g, "");
   const [, setLoaded] = useState(0);
   const plan = characterParts(miraiAssets, { hat: accessory, glasses, extra, mood, micro: false });
@@ -35,7 +35,8 @@ export function MiraiCharacter({ size = 40, animated = false, state = "idle", mo
       aria-label={title}
       data-state={state}
       data-mood={mood}
-      className={cn("shrink-0", (animated || state !== "idle") && "mirai-avatar-animated", className)}
+      data-detail={detail}
+      className={cn("shrink-0", `mirai-tier-${detail}`, size <= 24 && "mirai-tier-tiny", (animated || state !== "idle") && "mirai-avatar-animated", className)}
       style={color ? { "--brand-primary": color, ...style } : style}
       {...props}
     >

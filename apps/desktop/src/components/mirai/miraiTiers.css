@@ -1,0 +1,27 @@
+/* Adaptive detail for MirAI (Home 2.2 U6). The same layered art is drawn at every size; below ~80 px these rules thicken the
+   strokes that vanish, scale the worn pieces up a little and drop what only adds noise. Attribute selectors name the stroke
+   widths of the V2 body art: if the artist redraws the body, re-check them in /app/mirai-lab. */
+
+/* compact: 41-80 px */
+.mirai-tier-compact .mirai-piece [stroke]:not([stroke="none"]) { stroke-width: 1.8; }
+.mirai-tier-compact .mirai-hat { transform: scale(1.08); transform-origin: 60px 24px; }
+.mirai-tier-compact .mirai-gaze path[stroke-width] { stroke-width: 3.2; }
+.mirai-tier-compact .mirai-orbit [stroke-width="5.6"] { stroke-width: 6.6; }
+
+/* micro: 16-40 px */
+.mirai-tier-micro .mirai-piece [stroke]:not([stroke="none"]) { stroke-width: 2.6; stroke-linejoin: round; }
+.mirai-tier-micro .mirai-hat { transform: scale(1.18); transform-origin: 60px 26px; }
+.mirai-tier-micro .mirai-extra { transform: scale(1.06); transform-origin: 60px 62px; }
+.mirai-tier-micro .mirai-gaze path[stroke-width] { stroke-width: 4.2; }
+.mirai-tier-micro .mirai-gaze rect { transform: scale(1.12); transform-box: fill-box; transform-origin: center; }
+.mirai-tier-micro .mirai-orbit [stroke-width="5.6"] { stroke-width: 9; }
+.mirai-tier-micro .mirai-orbit [stroke-width="4.1"] { stroke-width: 7; }
+.mirai-tier-micro .mirai-orbit [stroke-width="4.6"] { stroke-width: 7; }
+.mirai-tier-micro .mirai-orbit [stroke-width="1.2"], .mirai-tier-micro .mirai-orbit [stroke-width="1"] { stroke-width: 1.8; }
+/* The glasses sit on the eyes: at micro sizes they only blur the face, so they are dropped (the hat and extras stay). */
+.mirai-tier-micro .mirai-glasses { display: none; }
+/* tiny: 16-24 px keeps only the planet, orbit, visor, face, hat and extra. */
+.mirai-tier-tiny [id$="mirai-blush"], .mirai-tier-tiny .mirai-spark { display: none; }
+
+/* Dark theme: dark pieces (top hat, mortarboard, headphones) get a thin light rim so they never merge with the background. */
+.dark .mirai-hat, .dark .mirai-extra { filter: drop-shadow(0 0 .9px rgba(255, 255, 255, .8)); }

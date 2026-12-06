@@ -10,7 +10,7 @@ import { SOUNDS } from "../../lib/mirai/sounds.js";
 import anchors from "../../assets/mirai/v2/anchors.json";
 import { Classic, Rendered, V2 } from "./MiraiViews.jsx";
 
-const SIZES = [40, 64, 76, 136];
+const SIZES = [16, 24, 32, 40, 56, 64, 76, 136];
 const STATES = ["idle", "listening", "thinking", "greeting", "success", "error"];
 const COMBOS = [
   { hat: "tophat", glasses: "round", extra: "bowtie" }, { hat: "crown", glasses: "shades", extra: "mustache" }, { hat: "santa", glasses: "stars", extra: "headphones" },
