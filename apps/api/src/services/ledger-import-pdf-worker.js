@@ -1,6 +1,8 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { fileURLToPath } from 'node:url'
-import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { loadPdfjsTextOnly } from '../lib/pdfjs-text-only.js'
+
+const { getDocument, OPS } = await loadPdfjsTextOnly()
 
 // Parse untrusted PDFs away from the API event loop. Unlike
 // inventory-chat-pdf-worker.js (which truncates aggressively for chat

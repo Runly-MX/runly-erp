@@ -1,7 +1,9 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import { getDocument, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { loadPdfjsTextOnly } from '../../lib/pdfjs-text-only.js';
 import { documentKind, layoutPage, pageStatus } from './pdf-layout.js';
+
+const { getDocument, Util } = await loadPdfjsTextOnly();
 
 // Parse untrusted PDFs away from the API event loop. workerData: { buffer, maxPages, maxChars }.
 // Replies { pages: [{ page, text, chars, status, columns, tables, rotated }], totalPages, pagesRead, truncated, docKind }
