@@ -64,7 +64,8 @@ fn files_are_sealed_and_swaps_are_detected() {
 }
 
 fn seal_file(d: &PathBuf, name: &str, data: &[u8]) {
-    let purpose = format!("runly.local-runtime/runly.prototype/{name}/v1");
+    // The vault purpose follows the build's app id (runly.pos builds seal under runly.pos).
+    let purpose = format!("runly.local-runtime/{}/{name}/v1", runly_local_runtime_lib::runtime::APP_ID);
     std::fs::write(d.join(name), vault::seal(&purpose, data).unwrap()).unwrap();
 }
 
