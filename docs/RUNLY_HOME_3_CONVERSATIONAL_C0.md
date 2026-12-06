@@ -277,3 +277,65 @@ Verificación (2026-12-06):
 Para el entorno de desarrollo: el código consulta `chat_conversations.surface`, así que la base de desarrollo necesita `pnpm db:migrate` antes de reiniciar la API con este código; sin la migración, la bandeja de Chat falla.
 
 Siguiente: C2 (la conversación en el Home), solo cuando se autorice.
+
+## 17. Bloque A (Conversational Foundation) — cierre
+
+Estado: completo en local, sin publicar, migraciones sin aplicar a bases compartidas. Fecha: 2026-12-06.
+
+### Commits
+
+| SHA | Contenido |
+|---|---|
+| `52313c1ef` | Auditoría C0 (este documento). |
+| `4e8aac326` | C1: conversaciones del Home (`surface = 'home'`), contrato tipado, turnos idempotentes, memoria estructurada, exclusión de Chat/búsquedas/panel de MirAI, SDK. |
+| `f4cec0188` | Seguridad: las tarjetas de MirAI guardan su plan y se re-ejecutan al mostrarse; migración que elimina las filas de las tarjetas antiguas; la búsqueda empresarial de conversaciones (por título) excluye el Home. |
+| `7974f0e34` | Sesión de trabajo por pestaña que sobrevive a la recarga para la misma persona y se descarta en logout o cambio de identidad. |
+
+### Migraciones (hacia adelante, retrocompatibles)
+
+1. `20270201100000_home_conversations`: columnas con valor por defecto (`surface = 'chat'`, `client_key` nulo) y una tabla nueva; ninguna fila existente cambia de significado.
+2. `20270201110000_mirai_result_blocks_redact`: quita `rows`, `groups`, `total`, `more` y `dimension` de las tarjetas antiguas (las marca `redacted`); idempotente; no toca tarjetas v2.
+
+Orden de despliegue: migraciones antes que la API (como siempre). La API con este código **requiere** la migración 1 (las consultas de Chat leen `surface`).
+
+### Contratos
+
+- `@runly/validators`: `homeMessageSchema` (12 tipos), `homeTurnSchema`, `homeConversationPatchSchema`, `HOME_CLIENT_REPLY_KINDS`.
+- Tarjeta de MirAI v2 (`metadata.resultBlocks[]`): `{ v: 2, title, source: { module, entity, label, icon, path, record, noun, countLabel, columns }, kind, op, plan }`. Sin registros ni conteos.
+- SDK: `runly.home.conversations.{list, get, messages, turn, update, remove}`.
+
+### Decisiones de seguridad
+
+- Aislamiento por empresa, propietario, superficie y borrado en cada consulta; identificadores ajenos = 404.
+- Resultados históricos: se guarda la receta y se revalida re-ejecutándola (permiso de módulo, alcance de área, registros actuales). Las tarjetas anteriores a v2 solo conservan su título y un enlace al módulo.
+- Ninguna fila empresarial se persiste en conversaciones del Home ni en tarjetas nuevas de MirAI.
+- Separación de Chat social verificada contra la API real: bandeja (y no leídos), búsqueda de mensajes, búsqueda empresarial de mensajes y de conversaciones, panel de MirAI.
+- Cero llamadas generativas en operaciones deterministas: el servicio no depende de `aiRouter`; la prueba completa termina con `chat_mirai_run` vacío.
+- El clasificador de MirAI no se tocó (sigue en los turnos de MirAI; su revisión es del Bloque D).
+- La sesión de trabajo no es una credencial: el servidor sigue comprobando empresa y persona en cada petición de OCR temporal.
+
+### Verificación (2026-12-06)
+
+- `node .e2e/home3-block-a-api.mjs` (API real arrancada sobre Supabase desechable, motor real, permisos reales): 11/11. Detectó una fuga real (búsqueda empresarial por título de conversación), corregida en `f4cec0188`.
+- `node .e2e/home-conversations-c1.mjs` (servicio sobre SQL real): 13/13.
+- Pruebas unitarias relacionadas (Chat completo, búsqueda, conversaciones del Home, sesión de trabajo, tarjetas): 445/445.
+- `eslint` sin errores en los archivos tocados; la compilación web (`vite build`) se ejecutó dentro del arranque desechable.
+
+### Limitaciones conocidas
+
+- La base de desarrollo necesita `pnpm db:migrate` antes de reiniciar la API con este código.
+- Cada tarjeta v2 de MirAI visible hace una consulta determinista al motor (sin tokens); las tarjetas antiguas ya no muestran datos.
+- `entityRefs` de MirAI (enlaces a registros) siguen guardando id y nombre del registro; su revalidación queda para C8.
+- La memoria estructurada solo guarda el último plan respondido; filtros de dataset y adjuntos llegan con el Bloque B/C7.
+- OCR temporal: la sesión ya sobrevive a la recarga; volver a enlazar un adjunto con su trabajo de OCR (por `refId`) es parte del Bloque B. Los archivos Excel/CSV leídos en el navegador siguen requiriendo volver a adjuntarlos.
+- Purga física de conversaciones eliminadas (30 días) pendiente (C8).
+- Las conversaciones del Home no aparecen en el panel de MirAI hasta las conversaciones híbridas.
+
+### Propuesta para el Bloque B (Conversational Experience)
+
+1. `WorkspaceHome` sustituye las ranuras `work`/`mirai` por `conversationId` en la URL (`?c=<id>`) y un hook `useHomeConversation(id)` (mensajes con `useInfiniteQuery`, turno con `clientKey` aleatoria y mensaje optimista).
+2. El compositor resuelve el texto con la gramática actual; `continueQuery(text, memory.active.plan)` toma el plan de la memoria de la conversación, no del estado local.
+3. Renderizador por `home.kind`: `result` reutiliza `HomeQueryWorkspace` (versión compacta para mensajes anteriores, cargada al entrar en pantalla y sembrada con `response` en el turno nuevo); `clarify` reutiliza `Clarify` y la elección se envía como un turno nuevo; `error` con `ErrorState`; `attachment` como chip con caducidad.
+4. Exportar e informe se disparan solo en el turno nuevo, nunca al volver a pintar mensajes anteriores (hoy `HomeQueryWorkspace` los lanza al montar).
+5. Historial: barra lateral plegable en escritorio y `Sheet` en móvil (Nuevo chat, buscar, fijadas, Hoy / Ayer / 7 días / Anteriores, renombrar, archivar, eliminar con `ConfirmDialog`).
+6. Verificación: Playwright sobre el arranque desechable (escritorio y móvil, claro y oscuro), recarga a mitad de conversación, dos pestañas con la misma conversación.
