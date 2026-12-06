@@ -359,6 +359,8 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
     if real.unwrap_or(false) {
         summary["commerce"] = crate::commerce_cmd::commerce_push(&rt, &http, &base, &device_id, &instance_id).await;
         if summary["commerce"]["revoked"] == json!(true) {
+            // Same contract as a 410 on the generic push: callers read summary.revoked.
+            summary["revoked"] = json!(true);
             let r = lock(&rt)?;
             let status = r.store.as_ref().map(|s| s.sync_status(&company_id, now())).transpose()?;
             return Ok(json!({ "ok": true, "summary": summary, "status": status, "revoked": true }));

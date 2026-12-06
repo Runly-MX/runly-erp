@@ -101,6 +101,8 @@ try {
   for (const [id, name] of [[T1, 'Caja 1'], [T2, 'Caja 2']]) await B.db.posTerminal.create({ data: { id, companyId: B.company.id, outletId: B.outletA, name } })
   const prod = async (k) => B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[k] } })
   const [SK3, SK4, SK5] = (await Promise.all([3, 4, 5].map(prod))).map((p) => p.sku)
+  // F02-E fixture change: a company sells in cash only with an active CASH method; without it imported sales wait in NO_CASH_METHOD.
+  await B.db.posPaymentMethod.create({ data: { companyId: B.company.id, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
   const X = B.ids.simple[10]
   await B.db.catalogProduct.update({ where: { id: X }, data: { trackStock: true, stock: 10 } })
   await B.db.catalogStockBalance.create({ data: { companyId: B.company.id, productId: X, outletId: B.outletA, scope: 'OUTLET', quantity: 10 } })
@@ -312,7 +314,8 @@ try {
   const srvReceipts = await B.db.posReceipt.count({ where: { companyId: B.company.id } }), srvT1Sessions = await B.db.posSession.count({ where: { companyId: B.company.id, terminalId: T1 } })
   // F02-E changed this assertion (was: nothing pushed, all PENDING). Now every local sale has one central receipt and the closed till one session.
   const localSales = await salesN(), stuck = h3.filter((h) => !['ACKNOWLEDGED', 'COMMITTED'].includes(h.state))
-  step('Y1. reconnecting consolidates the till (F02-E): every commerce op acknowledged; one central receipt per local sale and the closed session of terminal 1 on the server', sy.ok && h3.length > 0 && stuck.length === 0 && srvReceipts === localSales && srvT1Sessions === 1, `${h3.length} commerce ops, not acknowledged ${JSON.stringify(stuck.map((h) => h.state))}, receipts=${srvReceipts}/${localSales}, T1 sessions=${srvT1Sessions}`)
+  const why14 = (await B.db.posCommerceInbox.groupBy({ by: ['state', 'reasonCode', 'opType'], where: { companyId: B.company.id, state: { not: 'APPLIED' } }, _count: { _all: true } })).map((g) => `${g.opType}:${g.state}:${g.reasonCode}x${g._count._all}`)
+  step('Y1. reconnecting consolidates the till (F02-E): every commerce op acknowledged; one central receipt per local sale and the closed session of terminal 1 on the server', sy.ok && h3.length > 0 && stuck.length === 0 && srvReceipts === localSales && srvT1Sessions === 1, `server ${why14.join(' ')} | ${h3.length} commerce ops, ${stuck.length} not acknowledged, receipts=${srvReceipts}/${localSales}, T1 sessions=${srvT1Sessions}`)
 
   // ---- 15. Expiry: closing what is open stays possible, selling does not ----
   const open2 = await T('open', { opId: randomUUID(), opening: '200.00' })
