@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { createPosV2Router } from './pos-v2-routes.js';
+import { createPosCommercialRouter } from './pos-commercial-routes.js';
 import { createPosSettingsService } from "./pos-settings-service.js";
 import { createPosSessionService } from "./pos-session-service.js";
 import { createPosKitchenService } from "./pos-kitchen-service.js";
@@ -54,6 +55,7 @@ function handleError(c, err, fallback) {
 export function createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster = null, deviceService = null }) {
   const app = new Hono();
   app.route('', createPosV2Router({ prisma, requirePermission, requireAnyPermission, broadcaster }));
+  app.route('', createPosCommercialRouter({ prisma, requirePermission }));
   const settingsSvc = createPosSettingsService({ prisma });
   const sessionSvc = createPosSessionService({ prisma });
   const waiterShiftSvc = createPosWaiterShiftService({ prisma });

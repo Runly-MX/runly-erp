@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
 import { createOfflineDeviceService, OfflineDeviceError } from '../services/offline-device-service.js'
 import { createOfflineCatalogProjectionService } from '../services/offline-catalog-projection-service.js'
+import { createPosFolioService } from './pos/pos-folio-service.js'
+import { createPosQuotaService } from './pos/pos-quota-service.js'
 
 // F01-C device provisioning. Every route needs a signed-in user and a resolved company; the service checks
 // identity.devices.* (or, for renewal, that the caller is a user of the device's grant).
@@ -58,6 +60,37 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       console.error('[offline-devices/sync]', err?.message ?? err)
       return c.json({ error: 'Error interno' }, 500)
     }
+  })
+  // ---- F02-B: folio leases and terminal stock quotas, authenticated by the device's proof (no user session) ----
+  const fail = (c, err) => {
+    if (err instanceof OfflineDeviceError || (err?.status && err?.code)) return c.json({ error: err.message, code: err.code }, err.status)
+    console.error('[offline-devices/sync]', err?.message ?? err)
+    return c.json({ error: 'Error interno' }, 500)
+  }
+  const deviceFor = async (c, raw) => {
+    const u = new URL(c.req.url)
+    return catalog.authenticate({ deviceId: c.req.header('x-runly-device'), timestamp: c.req.header('x-runly-timestamp'), proof: c.req.header('x-runly-proof'), signed: raw ?? Buffer.from(u.pathname + u.search) })
+  }
+  app.post('/offline-devices/sync/folio-lease', async (c) => {
+    try {
+      const raw = Buffer.from(await c.req.arrayBuffer())
+      const device = await deviceFor(c, raw)
+      const { requestId, restoreEpoch, size } = JSON.parse(raw.toString() || '{}')
+      if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
+      const folios = createPosFolioService({ prisma })
+      const series = await folios.deviceSeries({ companyId: device.companyId, terminalId: device.terminalId })
+      if (!series) throw new OfflineDeviceError('La terminal no tiene una serie de folios para dispositivo.', 409, 'NO_SERIES')
+      const lease = await folios.grantLease({ companyId: device.companyId, seriesId: series.id, deviceId: device.id, size: Number(size) || 500, restoreEpoch: Number(restoreEpoch) || 0, requestId })
+      return c.json({ series: { seriesId: series.id, code: series.code, outletId: series.outletId, terminalId: series.terminalId, generation: series.generation, status: series.status },
+        lease: { leaseId: lease.leaseId, seriesId: series.id, from: lease.from, to: lease.to, epoch: lease.epoch }, replayed: Boolean(lease.replayed) })
+    } catch (err) { return fail(c, err) }
+  })
+  app.get('/offline-devices/sync/stock-quotas', async (c) => {
+    try {
+      const device = await deviceFor(c)
+      if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
+      return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId }), serverTime: Date.now() })
+    } catch (err) { return fail(c, err) }
   })
   return app
 }

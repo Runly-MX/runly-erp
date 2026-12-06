@@ -3437,6 +3437,7 @@ model PosTerminal {
 
   deviceLinks PosDeviceLink[]
   receiptSeries PosReceiptSeries[]
+  stockQuotas PosTerminalStockQuota[]
   @@unique([companyId, code])
   @@index([companyId, outletId])
   @@map("pos_terminal")
@@ -4030,12 +4031,53 @@ model PosFolioLease {
   rangeFrom BigInt    @map("range_from")
   rangeTo   BigInt    @map("range_to")
   status    String    @default("ACTIVE")
+  requestId String?   @db.Uuid @map("request_id")
   grantedAt DateTime  @default(now()) @map("granted_at")
   revokedAt DateTime? @map("revoked_at")
 
   series PosReceiptSeries @relation(fields: [seriesId], references: [id], onDelete: Restrict)
 
   @@map("pos_folio_lease")
+}
+
+// F02-B: stock assigned to ONE terminal for offline selling. The active-quota unique index (with COALESCE on variant) lives in SQL.
+model PosTerminalStockQuota {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId  String    @db.Uuid @map("company_id")
+  outletId   String    @db.Uuid @map("outlet_id")
+  terminalId String    @db.Uuid @map("terminal_id")
+  productId  String    @db.Uuid @map("product_id")
+  variantId  String?   @db.Uuid @map("variant_id")
+  assigned   Int       @default(0)
+  consumed   Int       @default(0)
+  version    Int       @default(1)
+  status     String    @default("ACTIVE")
+  expiresAt  DateTime? @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @default(now()) @map("updated_at")
+  events     PosTerminalStockQuotaEvent[]
+
+  terminal PosTerminal @relation(fields: [terminalId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, outletId, productId])
+  @@map("pos_terminal_stock_quota")
+}
+
+model PosTerminalStockQuotaEvent {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId String   @db.Uuid @map("company_id")
+  quotaId   String   @db.Uuid @map("quota_id")
+  requestId String   @db.Uuid @map("request_id")
+  kind      String
+  delta     Int
+  actorId   String?  @db.Uuid @map("actor_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  quota PosTerminalStockQuota @relation(fields: [quotaId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, requestId])
+  @@index([quotaId])
+  @@map("pos_terminal_stock_quota_event")
 }
 
 model PosCommercialIdentity {

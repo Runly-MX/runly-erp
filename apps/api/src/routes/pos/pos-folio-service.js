@@ -26,7 +26,8 @@ export function createPosFolioService({ prisma }) {
       const terminal = await tx.posTerminal.findFirst({ where: { id: terminalId, companyId, outletId, enabled: true } });
       if (!terminal) fail('NOT_FOUND', 'Terminal no encontrada en la sucursal.', 404);
       await lock(tx, `series:${companyId}:${terminalId}`);
-      const prior = await tx.posReceiptSeries.findFirst({ where: { terminalId, issuer, status: 'ACTIVE' } });
+      // One emitting authority per terminal: a server series and a device series can never both be active.
+      const prior = await tx.posReceiptSeries.findFirst({ where: { terminalId, status: 'ACTIVE' } });
       if (prior) fail('SERIES_EXISTS', 'La terminal ya tiene una serie activa.');
       const generation = (await tx.posReceiptSeries.count({ where: { terminalId, issuer } })) + 1;
       try { return await tx.posReceiptSeries.create({ data: { companyId, outletId, terminalId, code, issuer, generation, maxNumber } }); }
@@ -51,13 +52,18 @@ export function createPosFolioService({ prisma }) {
   }
 
   /** Grants a device a range [from,to] from the series counter; `restoreEpoch` is what the device reported. */
-  async function grantLease({ companyId, seriesId, deviceId, size = 500, restoreEpoch = 0 }) {
+  async function grantLease({ companyId, seriesId, deviceId, size = 500, restoreEpoch = 0, requestId = null }) {
     if (!Number.isInteger(size) || size < 1 || size > 10000) fail('VALIDATION_ERROR', 'Tamaño de rango inválido.', 400);
     return prisma.$transaction(async (tx) => {
       const series = await tx.posReceiptSeries.findFirst({ where: { id: seriesId, companyId } });
       if (!series) fail('NOT_FOUND', 'Serie no encontrada.', 404);
       if (series.status !== 'ACTIVE' || series.issuer !== 'DEVICE') fail('SERIES_NOT_LEASABLE', 'La serie no admite arrendamientos.');
       await lock(tx, `series:${series.companyId}:${series.terminalId}`);
+      // A lost reply is retried with the same requestId: it returns the SAME range instead of burning a new one.
+      if (requestId) {
+        const again = await tx.posFolioLease.findFirst({ where: { seriesId, requestId } });
+        if (again) { const sr = await tx.posReceiptSeries.findUniqueOrThrow({ where: { id: seriesId } }); return { leaseId: again.id, seriesId, series: sr.code, from: big(again.rangeFrom), to: big(again.rangeTo), epoch: again.epoch, outletId: sr.outletId, terminalId: sr.terminalId, replayed: true }; }
+      }
       const fresh = await tx.posReceiptSeries.findUniqueOrThrow({ where: { id: seriesId } });
       const from = big(fresh.nextNumber), to = Math.min(from + size - 1, big(fresh.maxNumber));
       if (from > to) fail('SERIES_EXHAUSTED', 'La serie de folios está agotada.');
@@ -67,7 +73,7 @@ export function createPosFolioService({ prisma }) {
       const ok = canGrantLease(existing, candidate); // pure ADR-05 contract first; the DB exclusion constraint is the backstop
       if (!ok.ok) fail('LEASE_OVERLAP', 'El rango se traslapa con uno existente.');
       await tx.posReceiptSeries.update({ where: { id: seriesId }, data: { nextNumber: to + 1, restoreEpoch: epoch } });
-      const lease = await tx.posFolioLease.create({ data: { companyId, seriesId, deviceId: deviceId ?? null, epoch, rangeFrom: from, rangeTo: to } });
+      const lease = await tx.posFolioLease.create({ data: { companyId, seriesId, deviceId: deviceId ?? null, epoch, rangeFrom: from, rangeTo: to, requestId } });
       return { leaseId: lease.id, seriesId, series: fresh.code, from, to, epoch, outletId: fresh.outletId, terminalId: fresh.terminalId };
     });
   }
@@ -99,5 +105,17 @@ export function createPosFolioService({ prisma }) {
     return { verdict: row?.op_id === opId ? 'IDENTITY_CONFLICT' : 'FOLIO_CONFLICT', hash };
   }
 
-  return { createSeries, allocateOnline, grantLease, revokeSeries, registerIdentity, validateLease };
+  async function listSeries({ companyId, outletId }) {
+    const rows = await prisma.posReceiptSeries.findMany({ where: { companyId, ...(outletId ? { outletId } : {}) }, include: { terminal: { select: { name: true, code: true } }, leases: { orderBy: { rangeFrom: 'asc' } } }, orderBy: { createdAt: 'asc' } });
+    return rows.map((x) => ({ id: x.id, code: x.code, outletId: x.outletId, terminalId: x.terminalId, terminalName: x.terminal.name, generation: x.generation, issuer: x.issuer, status: x.status,
+      nextNumber: big(x.nextNumber), maxNumber: big(x.maxNumber), restoreEpoch: x.restoreEpoch, createdAt: x.createdAt, revokedAt: x.revokedAt,
+      leases: x.leases.map((l) => ({ id: l.id, from: big(l.rangeFrom), to: big(l.rangeTo), epoch: l.epoch, status: l.status, deviceId: l.deviceId, grantedAt: l.grantedAt })) }));
+  }
+
+  /** The device's own series descriptor, for the lease endpoint. */
+  async function deviceSeries({ companyId, terminalId }) {
+    return prisma.posReceiptSeries.findFirst({ where: { companyId, terminalId, issuer: 'DEVICE', status: 'ACTIVE' } });
+  }
+
+  return { listSeries, deviceSeries, createSeries, allocateOnline, grantLease, revokeSeries, registerIdentity, validateLease };
 }

@@ -1,0 +1,117 @@
+// F02-B: central authority for stock assigned to a terminal. The quota is carved out of the OUTLET balance: the
+// outlet can only commit (sell online, adjust, transfer) what is left after active quotas. Consumption known to the
+// instance is recorded when the terminal's sales arrive (F02-E); until then the whole outstanding part stays
+// committed, because a disconnected terminal may already have sold it. Releasing needs an explicit attestation.
+import { fail } from './pos-contracts.js';
+import { createPosCommandService } from './pos-command-service.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NIL = '00000000-0000-0000-0000-000000000000';
+
+/** Units of an item (outlet) held by active quotas and not yet consumed. Used by online stock checks. */
+export async function committedQuota(tx, companyId, outletId, productId, variantId) {
+  const rows = await tx.$queryRaw`SELECT COALESCE(SUM(assigned - consumed), 0)::int AS n FROM pos_terminal_stock_quota
+    WHERE company_id = ${companyId}::uuid AND outlet_id = ${outletId}::uuid AND product_id = ${productId}::uuid
+      AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status = 'ACTIVE'`;
+  return rows[0].n;
+}
+
+export function createPosQuotaService({ prisma }) {
+  const commands = createPosCommandService({ prisma });
+  const need = (id, what) => { if (!UUID.test(id ?? '')) fail('VALIDATION_ERROR', `${what} inválido.`, 400); };
+
+  async function applyEvent(tx, { companyId, quota, requestId, kind, delta, actorId, data }) {
+    const prior = await tx.posTerminalStockQuotaEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } });
+    if (prior) return { replayed: true, quota: await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: prior.quotaId } }) };
+    const next = await tx.posTerminalStockQuota.update({ where: { id: quota.id }, data: { ...data, version: { increment: 1 }, updatedAt: new Date() } });
+    await tx.posTerminalStockQuotaEvent.create({ data: { companyId, quotaId: quota.id, requestId, kind, delta, actorId: actorId ?? null } });
+    return { replayed: false, quota: next };
+  }
+
+  /** Assigns (or tops up) `quantity` units of one item to one terminal. Idempotent by requestId. */
+  async function assign({ companyId, actorId, outletId, terminalId, productId, variantId = null, quantity, requestId, expiresAt = null }) {
+    for (const [v, w] of [[outletId, 'Sucursal'], [terminalId, 'Terminal'], [productId, 'Producto'], [requestId, 'Solicitud']]) need(v, w);
+    if (variantId) need(variantId, 'Variante');
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) fail('VALIDATION_ERROR', 'Cantidad entera positiva requerida.', 400);
+    return prisma.$transaction(async (tx) => {
+      const terminal = await tx.posTerminal.findFirst({ where: { id: terminalId, companyId, outletId, enabled: true } });
+      if (!terminal) fail('NOT_FOUND', 'Terminal no encontrada en la sucursal.', 404);
+      const product = await tx.catalogProduct.findFirst({ where: { id: productId, companyId } });
+      if (!product) fail('NOT_FOUND', 'Producto no encontrado.', 404);
+      if (!product.trackStock) fail('VALIDATION_ERROR', 'El artículo no controla existencias: no requiere cupo.', 400);
+      if (product.productType === 'VARIABLE' && !variantId) fail('VARIANT_REQUIRED', 'Selecciona una variante.');
+      if (variantId && !await tx.catalogProductVariant.findFirst({ where: { id: variantId, productId, companyId } })) fail('NOT_FOUND', 'Variante no encontrada.', 404);
+      // Same lock the stock ledger takes for this item: allocations, online sales and adjustments serialize here.
+      await commands.lock(tx, `catalog:item:${companyId}:${productId}:${variantId ?? 'base'}`);
+      const dup = await tx.posTerminalStockQuotaEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } });
+      if (dup) return { replayed: true, quota: await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: dup.quotaId } }) };
+      const bal = await tx.catalogStockBalance.findFirst({ where: { companyId, productId, variantId, outletId } });
+      const free = (bal?.quantity ?? 0) - await committedQuota(tx, companyId, outletId, productId, variantId);
+      if (free < quantity) fail('INSUFFICIENT_STOCK', 'La sucursal no tiene existencias libres suficientes para este cupo.');
+      let quota = (await tx.$queryRaw`SELECT id::text AS id FROM pos_terminal_stock_quota WHERE terminal_id = ${terminalId}::uuid AND product_id = ${productId}::uuid
+        AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) AND status = 'ACTIVE' FOR UPDATE`)[0];
+      if (!quota) quota = await tx.posTerminalStockQuota.create({ data: { companyId, outletId, terminalId, productId, variantId, assigned: 0, expiresAt } });
+      else quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quota.id } });
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'ASSIGN', delta: quantity, actorId, data: { assigned: { increment: quantity }, ...(expiresAt ? { expiresAt } : {}) } });
+    });
+  }
+
+  /**
+   * Returns unused units to the outlet. Never automatic: the caller attests the terminal reconciled (or the device
+   * is recovered/written off by procedure). Cannot go below what the instance already knows was consumed.
+   */
+  async function giveBack({ companyId, actorId, quotaId, quantity, requestId, attestUnused }) {
+    need(quotaId, 'Cupo'); need(requestId, 'Solicitud');
+    if (attestUnused !== true) fail('ATTESTATION_REQUIRED', 'Confirma que la terminal conciliada no usó esas unidades.');
+    if (!Number.isInteger(quantity) || quantity < 1) fail('VALIDATION_ERROR', 'Cantidad entera positiva requerida.', 400);
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.posTerminalStockQuota.findFirst({ where: { id: quotaId, companyId } });
+      if (!found) fail('NOT_FOUND', 'Cupo no encontrado.', 404);
+      await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`);
+      const quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quotaId } });
+      if (quota.status !== 'ACTIVE') fail('QUOTA_CLOSED', 'El cupo ya está cerrado.');
+      if (quantity > quota.assigned - quota.consumed) fail('VALIDATION_ERROR', 'No se puede devolver más de lo pendiente de consumo.', 400);
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'RETURN', delta: -quantity, actorId, data: { assigned: { decrement: quantity } } });
+    });
+  }
+
+  /** Procedure for a lost/stolen/damaged device: the outstanding part is written off as consumed (an inventory adjustment must follow). */
+  async function closeWithWriteOff({ companyId, actorId, quotaId, requestId }) {
+    need(quotaId, 'Cupo'); need(requestId, 'Solicitud');
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.posTerminalStockQuota.findFirst({ where: { id: quotaId, companyId } });
+      if (!found) fail('NOT_FOUND', 'Cupo no encontrado.', 404);
+      await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`);
+      const quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quotaId } });
+      if (quota.status !== 'ACTIVE') fail('QUOTA_CLOSED', 'El cupo ya está cerrado.');
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'CLOSE', delta: quota.consumed - quota.assigned, actorId, data: { consumed: quota.assigned, status: 'CLOSED' } });
+    });
+  }
+
+  /** Terminal sales reached the instance (F02-E calls this with the sale's own request id). */
+  async function recordConsumption({ companyId, quotaId, quantity, requestId }) {
+    return prisma.$transaction(async (tx) => {
+      const found = await tx.posTerminalStockQuota.findFirst({ where: { id: quotaId, companyId } });
+      if (!found) fail('NOT_FOUND', 'Cupo no encontrado.', 404);
+      await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`);
+      const quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quotaId } });
+      if (quota.consumed + quantity > quota.assigned) fail('QUOTA_EXCEEDED', 'La terminal consumió más de lo asignado: requiere conciliación.');
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'CONSUMED', delta: quantity, data: { consumed: { increment: quantity } } });
+    });
+  }
+
+  async function list({ companyId, outletId, terminalId }) {
+    return prisma.posTerminalStockQuota.findMany({ where: { companyId, ...(outletId ? { outletId } : {}), ...(terminalId ? { terminalId } : {}) }, orderBy: [{ terminalId: 'asc' }, { productId: 'asc' }, { createdAt: 'asc' }] });
+  }
+  async function events({ companyId, quotaId }) {
+    return prisma.posTerminalStockQuotaEvent.findMany({ where: { companyId, quotaId }, orderBy: { createdAt: 'asc' } });
+  }
+  /** What a device downloads: only ITS terminal's active quotas. */
+  async function forDevice({ companyId, terminalId }) {
+    const rows = await prisma.posTerminalStockQuota.findMany({ where: { companyId, terminalId, status: 'ACTIVE' } });
+    return rows.map((q) => ({ assignmentId: q.id, itemId: q.variantId ?? q.productId, productId: q.productId, variantId: q.variantId, terminalId: q.terminalId,
+      assigned: String(q.assigned), consumedKnown: String(q.consumed), version: q.version, expiresAt: q.expiresAt ? q.expiresAt.getTime() : null }));
+  }
+
+  return { assign, giveBack, closeWithWriteOff, recordConsumption, list, events, forDevice };
+}

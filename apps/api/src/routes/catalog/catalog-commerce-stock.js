@@ -1,5 +1,6 @@
 import { fail, json } from '../pos/pos-contracts.js';
 import { createPosCommandService } from '../pos/pos-command-service.js';
+import { committedQuota } from '../pos/pos-quota-service.js';
 
 export function createCatalogCommerceStock({ prisma }) {
   const commands = createPosCommandService({ prisma });
@@ -41,6 +42,8 @@ export function createCatalogCommerceStock({ prisma }) {
     if (existing) return existing;
     const current = await balance(tx, companyId, productId, variantId, outletId, true);
     const next = current.quantity + delta;
+    // Stock assigned to a terminal quota is not the outlet's to commit (F02-B): outflows may not dip into it.
+    if (outletId && delta < 0 && next < await committedQuota(tx, companyId, outletId, productId, variantId)) fail('INSUFFICIENT_STOCK', 'Existencias reservadas para el cupo de una terminal.');
     if (next < 0 && !(outletId == null && sourceType === 'MANUAL_ADJUSTMENT' && delta > 0)) fail('INSUFFICIENT_STOCK', 'No hay existencias suficientes en esta ubicación.');
     if (!Number.isSafeInteger(next) || next > 2147483647) fail('VALIDATION_ERROR', 'Cantidad fuera de rango.', 400);
     const {aggregate} = await item(tx, companyId, productId, variantId, false);
@@ -70,7 +73,7 @@ export function createCatalogCommerceStock({ prisma }) {
     for (const line of totals.values()) {
       await reconcile(tx, value.companyId, line.productId, line.variantId);
       const current = await balance(tx, value.companyId, line.productId, line.variantId, value.outletId);
-      if ((current?.quantity ?? 0) < line.quantity) fail('INSUFFICIENT_STOCK', 'No hay existencias suficientes en esta sucursal.');
+      if ((current?.quantity ?? 0) - (value.outletId ? await committedQuota(tx, value.companyId, value.outletId, line.productId, line.variantId) : 0) < line.quantity) fail('INSUFFICIENT_STOCK', 'No hay existencias suficientes en esta sucursal.');
     }
   }
 

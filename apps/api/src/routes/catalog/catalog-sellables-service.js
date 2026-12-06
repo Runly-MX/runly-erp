@@ -22,7 +22,10 @@ export function createCatalogSellablesService({ prisma, supabaseAdmin }) {
       tx.posProductConfig.findMany({ where: { companyId: current.companyId, productId: { in: ids } } }),
       tx.catalogStockBalance.findMany({ where: { companyId: current.companyId, productId: { in: ids }, OR: [{ outletId: current.outletId }, { outletId: null }] } }),
     ]);
-    return { ...current, policies, configs, balances };
+    // F02-B: units held by terminal quotas are not available to the outlet's online sales.
+    const quotas = typeof tx.posTerminalStockQuota?.findMany === 'function' ? await tx.posTerminalStockQuota.findMany({ where: { companyId: current.companyId, outletId: current.outletId, productId: { in: ids }, status: 'ACTIVE' } }) : [];
+    const held = (b) => quotas.filter((q) => q.productId === b.productId && (q.variantId ?? null) === (b.variantId ?? null)).reduce((n, q) => n + q.assigned - q.consumed, 0);
+    return { ...current, policies, configs, balances: balances.map((b) => (b.outletId === current.outletId ? { ...b, quantity: b.quantity - held(b) } : b)) };
   }
 
   function dto(product, variant, current) {
