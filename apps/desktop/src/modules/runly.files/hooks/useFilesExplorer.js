@@ -41,7 +41,8 @@ export function useFilesExplorer(files = [], { server = false } = {}) {
   });
   const [sort, setSort] = useState({ by: "createdAt", dir: "desc" });
   const [selectedIds, setSelectedIds] = useState([]);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  // The open file is remembered by id: a refetch that reorders or extends the list must not swap the file in the viewer.
+  const [activeId, setActiveId] = useState(null);
 
   const filteredFiles = useMemo(() => {
     if (server) return files;
@@ -86,6 +87,8 @@ export function useFilesExplorer(files = [], { server = false } = {}) {
   }, [files, search, filters, sort, server]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const activeIndex = activeId == null ? -1 : filteredFiles.findIndex((file) => file.id === activeId);
+  const setActiveIndex = (index) => setActiveId(filteredFiles[index]?.id ?? null);
 
   function toggleSelect(fileId) {
     setSelectedIds((prev) =>
@@ -104,8 +107,7 @@ export function useFilesExplorer(files = [], { server = false } = {}) {
   }
 
   function openById(fileId) {
-    const idx = filteredFiles.findIndex((item) => item.id === fileId);
-    setActiveIndex(idx);
+    setActiveId(filteredFiles.some((item) => item.id === fileId) ? fileId : null);
   }
 
   return {

@@ -45,10 +45,13 @@ export function useViewerTouchGestures({
   minZoom = 0.25,
   maxZoom = 4,
   onDoubleTapZoom,
+  // Selecting recognized text: one finger never swipes to another file or closes the viewer, and a long press or tap
+  // does not open the actions sheet or hide the chrome. Pinch, pan when zoomed and double tap keep working.
+  selecting = false,
   deps = [],
 }) {
   const cb = useRef({});
-  cb.current = { canPrev, canNext, onNavigate, onClose, onLongPress, onTap, onDoubleTapZoom };
+  cb.current = { canPrev, canNext, onNavigate, onClose, onLongPress, onTap, onDoubleTapZoom, selecting };
 
   useEffect(() => {
     const el = surfaceRef.current;
@@ -125,6 +128,7 @@ export function useViewerTouchGestures({
       const p = point(e.touches[0]);
       g = { start: p, t0: Date.now(), mode: null, last: p, samples: [{ ...p, t: performance.now() }], pan: live.current?.pan, long: false };
       cancelLong();
+      if (cb.current.selecting) return;
       longTimer = setTimeout(() => {
         if (!g || g.mode) return;
         g.long = true;
@@ -161,6 +165,7 @@ export function useViewerTouchGestures({
         cancelLong();
         if (g.long) { g.mode = "none"; return; }
         if (zoomable && live.current.zoom > 1.01) g.mode = "pan";
+        else if (cb.current.selecting) g.mode = "none";
         else if (Math.abs(dx) > Math.abs(dy) * 1.2) g.mode = "swipe-x";
         else if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.2) g.mode = "swipe-down";
         else g.mode = "none";
@@ -254,6 +259,7 @@ export function useViewerTouchGestures({
         return;
       }
       lastTap = now;
+      if (cb.current.selecting) return;
       if (zoomable) tapTimer = setTimeout(() => cb.current.onTap?.(), DOUBLE_TAP_MS);
       else cb.current.onTap?.();
     }

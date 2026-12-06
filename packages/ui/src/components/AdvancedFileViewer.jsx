@@ -23,6 +23,7 @@ import {
   RotateCw,
   ScanText,
   Share2,
+  TextSelect,
   VolumeX,
   X,
   ZoomIn,
@@ -57,6 +58,7 @@ import { ViewerActionsSheet } from "./ViewerActionsSheet.jsx";
 import { ViewerFilmstrip } from "./ViewerFilmstrip.jsx";
 import { ViewerImageToolbar } from "./ViewerImageToolbar.jsx";
 import { ViewerGenericPreview } from "./ViewerGenericPreview.jsx";
+import { ViewerTextSheet, ViewerTextSidebar, useViewerPanelWide } from "./ViewerTextPanel.jsx";
 import { ImageEditorDialog } from "./ImageEditorDialog.jsx";
 import { ViewerImageEditingContext } from "../lib/viewer-image-editing.js";
 import { ViewerSharingContext } from "../lib/viewer-sharing.js";
@@ -108,6 +110,8 @@ export function AdvancedFileViewer({
   renderImageOverlay = null,
   renderPdfOverlay = null,
   requestedPdfPage = null,
+  // Recognized text for image/pdf: { active, onChange(bool) | onToggle(), selectionCount, copySelection(), copyAll() }.
+  // `active` is the "Seleccionar texto" mode; the panel (sidebar or bottom sheet) opens with it and closes it.
   textMode = null,
 }) {
   const editing = useContext(ViewerImageEditingContext);
@@ -140,6 +144,8 @@ export function AdvancedFileViewer({
   const surfaceRef = useRef(null);
   const slideRef = useRef(null);
   const contentRef = useRef(null);
+  // State twin of contentRef: the dialog portal can mount a frame after `open`, so listeners bind on the element itself.
+  const [contentEl, setContentEl] = useState(null);
   const hlsVideoRef = useRef(null);
   const mediaRef = useRef(null);
   const mediaThumbFetching = useRef(new Set());
@@ -305,8 +311,24 @@ export function AdvancedFileViewer({
     onLongPress: () => setActionsOpen(true),
     onTap: () => setChromeHidden((v) => !v),
     onDoubleTapZoom: () => { t.suppressDblClickRef.current = Date.now(); },
+    selecting: Boolean(textMode?.active) && ["image", "pdf"].includes(kind),
     deps: [kind, signedUrl, loading, activeIndex],
   });
+  // While open: no pull-to-refresh / overscroll navigation behind the viewer, and a ctrl+wheel (trackpad pinch) over the
+  // chrome or the text panel never zooms the whole page. The image container handles its own wheel zoom.
+  useEffect(() => {
+    if (!open) return undefined;
+    const root = document.documentElement;
+    const previous = root.style.overscrollBehavior;
+    root.style.overscrollBehavior = "none";
+    return () => { root.style.overscrollBehavior = previous; };
+  }, [open]);
+  useEffect(() => {
+    if (!contentEl) return undefined;
+    const onWheel = (event) => { if (event.ctrlKey) event.preventDefault(); };
+    contentEl.addEventListener("wheel", onWheel, { passive: false });
+    return () => contentEl.removeEventListener("wheel", onWheel);
+  }, [contentEl]);
   useEffect(() => {
     if (!open) { setChromeHidden(false); setActionsOpen(false); }
   }, [open]);
@@ -348,11 +370,21 @@ export function AdvancedFileViewer({
   const mediaReady = Boolean(signedUrl) && !loading;
   const sidePanelOpen = sidePanelPref ?? kind === "video";
   const hasTextMode = Boolean(textMode) && ["image", "pdf"].includes(kind);
-  // One control for recognized text: the overlay and its panel (status, "Reconocer texto", search) open and close together.
-  const toggleText = () => { setSidePanelOpen(!textMode.active); textMode.onToggle(); };
+  const selecting = hasTextMode && Boolean(textMode.active);
+  const setSelecting = (on) => {
+    if (!textMode || on === Boolean(textMode.active)) return;
+    if (textMode.onChange) textMode.onChange(on); else textMode.onToggle?.();
+  };
+  // The text panel opens in "Seleccionar texto" mode; closing it returns to exploring the image.
+  const textPanelOpen = hasTextMode && sidePanelOpen;
+  const toggleText = () => { setSidePanelOpen(!textPanelOpen); setSelecting(!textPanelOpen); };
+  const panelWide = useViewerPanelWide(open && sidePanelOpen);
   const actions = [
-    hasTextMode && { key: "text", group: "file", label: textMode.active ? "Ocultar texto" : "Texto del archivo", icon: ScanText, onSelect: toggleText },
-    kind === "image" && { key: "copy", shortcut: "copy", group: "file", label: "Copiar imagen", icon: Copy, onSelect: copyImage, disabled: !signedUrl },
+    hasTextMode && { key: "text", group: "file", label: textPanelOpen ? "Ocultar texto" : "Texto del archivo", icon: ScanText, onSelect: toggleText },
+    // With recognized words selected, Ctrl/Cmd+C copies that text, never the image (one clipboard write, one toast).
+    selecting && { key: "copytext", shortcut: "copy", group: "text", label: "Copiar texto seleccionado", icon: TextSelect, onSelect: textMode.copySelection, disabled: !textMode.selectionCount || !textMode.copySelection },
+    hasTextMode && textPanelOpen && textMode.copyAll && { key: "copyall", group: "text", label: "Copiar todo el texto", icon: ScanText, onSelect: textMode.copyAll },
+    kind === "image" && { key: "copy", shortcut: selecting ? undefined : "copy", group: "file", label: "Copiar imagen", icon: Copy, onSelect: copyImage, disabled: !signedUrl },
     { key: "download", shortcut: "download", group: "file", label: isHlsSource ? "Descargar MP4" : "Descargar", icon: Download, onSelect: downloadCurrent, disabled: !signedUrl || hlsDownloading },
     canShareFiles && !isHlsSource && { key: "share", group: "file", label: "Compartir", icon: Share2, onSelect: shareFile, disabled: !signedUrl },
     !isHlsSource && { key: "link", shortcut: "link", group: "file", label: canChooseLink ? "Compartir enlace" : "Copiar enlace", icon: Link2, onSelect: copyLink, disabled: !signedUrl },
@@ -403,6 +435,12 @@ export function AdvancedFileViewer({
   }, [wantsOriginal, signedUrl, originalShown, setNaturalSize]);
   const imageSrc = contentUrl && originalShown !== signedUrl ? contentUrl : signedUrl;
   const sidePanel = contentPanelKinds.includes(kind) && renderSidePanel ? renderSidePanel(file, { getMedia }) : null;
+  // The overlay only re-renders when its inputs change, not on every pan/zoom frame of the viewer.
+  const { naturalSize } = t;
+  // Image/PDF side content (recognized text): sidebar or bottom sheet. Video keeps its own split layout below.
+  const panelShown = kind !== "video" && Boolean(sidePanel) && sidePanelOpen;
+  const closePanel = hasTextMode ? toggleText : () => setSidePanelOpen(false);
+  const imageOverlay = useMemo(() => renderImageOverlay?.(file, { naturalSize }) ?? null, [renderImageOverlay, file, naturalSize]);
   const hasInlinePreview = ["image", "pdf", "video", "audio", "xml"].includes(kind) || (kind === "archive" && isZipFile(file));
   const focusPanel = (e) => {
     e.preventDefault();
@@ -421,14 +459,19 @@ export function AdvancedFileViewer({
             (not its first button) so the shortcuts work right away and
             Space/Enter never "click" a toolbar button the user didn't pick. */}
         <DialogPrimitive.Content
-          ref={contentRef}
+          ref={(node) => { contentRef.current = node; setContentEl(node); }}
           tabIndex={-1}
           aria-describedby={undefined}
           style={{ zIndex }}
           onOpenAutoFocus={focusPanel}
-          onPointerDownOutside={(e) => {
-            // Prevent accidental close during pinch/pan gestures
-            if (t.gestureRef.current.mode !== null) e.preventDefault();
+          // The viewer covers the whole screen, so anything "outside" it is another layer on top (a toast, a menu
+          // portal, the end of a drag): it never closes the viewer. It closes with its X, Escape or swipe down.
+          onInteractOutside={(e) => e.preventDefault()}
+          // Escape closes the text panel before the viewer (a host first clears an active text selection).
+          onEscapeKeyDown={(e) => {
+            if (!panelShown) return;
+            e.preventDefault();
+            closePanel();
           }}
           className={[
             "fixed inset-0 flex flex-col overflow-hidden outline-none",
@@ -476,8 +519,8 @@ export function AdvancedFileViewer({
                   "#EXTM3U..." mislabeled as a video. Download stays: it
                   remuxes HLS to a real .mp4 client-side. */}
               {hasTextMode && (
-                <button type="button" onClick={toggleText} aria-label="Texto del archivo" aria-pressed={textMode.active}
-                  title={textMode.active ? "Ocultar texto" : "Ver y seleccionar el texto del archivo"} className={`${barBtn} ${textMode.active ? "bg-white/20" : ""}`}>
+                <button type="button" onClick={toggleText} aria-label="Texto del archivo" aria-pressed={textPanelOpen}
+                  title={textPanelOpen ? "Ocultar texto" : "Ver y seleccionar el texto del archivo"} className={`${barBtn} ${textPanelOpen ? "bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]" : ""}`}>
                   <ScanText className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -508,7 +551,7 @@ export function AdvancedFileViewer({
                 </button>
               )}
               {kind === "image" && !coarse && (
-                <button type="button" onClick={copyImage} disabled={!signedUrl} aria-label="Copiar imagen" title={withShortcut("Copiar imagen", "copy")} className={barBtn}>
+                <button type="button" onClick={copyImage} disabled={!signedUrl} aria-label="Copiar imagen" title={selecting ? "Copiar imagen" : withShortcut("Copiar imagen", "copy")} className={barBtn}>
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -542,11 +585,12 @@ export function AdvancedFileViewer({
           {/* Right-click (desktop) anywhere over the file surface opens the
               Runly context menu instead of the browser's native one. Item
               list adapts to the current file kind. */}
+          <div className={`flex flex-1 min-h-0 min-w-0 ${panelWide ? "flex-row" : "flex-col"}`}>
           <ContextMenu>
             <ContextMenuTrigger asChild disabled={coarse}>
               <div
                 ref={surfaceRef}
-                className={`relative flex-1 min-h-0 overflow-hidden ${coarse ? "select-none [-webkit-touch-callout:none]" : ""}`}
+                className={`relative flex-1 min-h-0 min-w-0 overflow-hidden ${coarse ? "select-none [-webkit-touch-callout:none]" : ""}`}
               >
                 {/* Everything that moves with a swipe (prev/next, swipe-down close). */}
                 <div ref={slideRef} className="absolute inset-0 will-change-transform">
@@ -584,10 +628,10 @@ export function AdvancedFileViewer({
                           alt={file?.originalName ?? "Archivo"}
                           draggable={false}
                           onLoad={(e) => t.setNaturalSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-                          className="will-change-transform block [-webkit-touch-callout:none]"
+                          className="block [-webkit-touch-callout:none]"
                           style={{ width: "100%", height: "100%", maxWidth: "none" }}
                         />
-                        {renderImageOverlay?.(file, { naturalSize: t.naturalSize })}
+                        {imageOverlay}
                         </div>
                       </div>
                     </div>
@@ -688,7 +732,7 @@ export function AdvancedFileViewer({
                     open={filmstripOpen}
                     onOpenChange={setFilmstripOpen}
                     raised={kind === "pdf"}
-                    hidden={t.gestureActive || hideChrome}
+                    hidden={t.gestureActive || hideChrome || (panelShown && !panelWide)}
                   />
                 )}
               </div>
@@ -714,17 +758,12 @@ export function AdvancedFileViewer({
             </ContextMenuContent>
           </ContextMenu>
 
-          {/* Recognized text floats over the file as a glass card (bottom sheet on phones, right card on desktop) instead of
-              shrinking the viewer. */}
-          {ready && kind !== "video" && sidePanel && sidePanelOpen && (
-            <div data-above-viewer="" className={`glass-floating absolute z-20 left-2 right-2 bottom-16 max-h-[50dvh] md:left-auto md:right-4 md:top-16 md:bottom-auto md:w-[380px] md:max-h-[calc(100%-9rem)] flex flex-col overflow-hidden rounded-xl transition-opacity duration-200 ${chromeCls}`}>
-              <button type="button" onClick={hasTextMode ? toggleText : () => setSidePanelOpen(false)} aria-label="Cerrar texto" title="Cerrar"
-                className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.08)] hover:text-[hsl(var(--foreground))]">
-                <X className="h-4 w-4" />
-              </button>
-              <div className="min-h-0 overflow-auto overscroll-contain">{sidePanel}</div>
-            </div>
-          )}
+          {/* Recognized text: right sidebar when there is room, bottom sheet otherwise. Both are in flow, so the image
+              refits beside/above them (its zoom is kept), and neither hides with the chrome. */}
+          {ready && panelShown && (panelWide
+            ? <ViewerTextSidebar mode={hasTextMode ? { selecting, onChange: setSelecting } : null} onClose={closePanel}>{sidePanel}</ViewerTextSidebar>
+            : <ViewerTextSheet mode={hasTextMode ? { selecting, onChange: setSelecting } : null} onClose={closePanel}>{sidePanel}</ViewerTextSheet>)}
+          </div>
 
           {/* ── BOTTOM TOOLBAR ───────────────────────────── */}
           {/* Reserved at the same height once a file is loaded, so the modal's

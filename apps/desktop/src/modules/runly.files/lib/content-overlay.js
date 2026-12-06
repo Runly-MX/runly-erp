@@ -62,7 +62,7 @@ export function pageContainsQuery(page, query) {
   return Boolean(term) && String(page.text ?? '').split(/\r?\n/).some(line => compact(line).includes(term));
 }
 
-const sameLine = (previous, word) => previous.line != null && word.line != null ? previous.line === word.line
+export const sameLine = (previous, word) => previous.line != null && word.line != null ? previous.line === word.line
   : word.y <= previous.y + previous.height * 0.6 && word.y + word.height >= previous.y;
 // Words are stored in reading order; a line break is inferred geometrically, never invented.
 export function lineRange(words, index) {
