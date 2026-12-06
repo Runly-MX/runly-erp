@@ -4,7 +4,7 @@
 //   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build   (in apps/local-runtime/src-tauri; add --release for the perf pass)
 //   node apps/local-runtime/scripts/pos-lab.mjs        LAB_PRODUCTS=10000  LAB_RELEASE=1
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, rmSync, readFileSync } from 'node:fs'
+import { existsSync, rmSync, readFileSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -268,6 +268,27 @@ try {
   step('F4. nothing sale-like exists: no journal operation, no outbox work, no folio issued, no server receipt/order/identity', hist.items.length === 0 && (await cartCmd('folio')).v.series[0].lastIssued === 0 && srvSales === 0 && srvOrders === 0 && srvIdent === 0, `journal=${hist.items.length} receipts=${srvSales} orders=${srvOrders}`)
   const sec = await inv('storage_verify')
   step('F5. storage integrity verifies with carts present', sec.ok && sec.v.ok === true, JSON.stringify(sec.v).slice(0, 80))
+
+  // ---- 10b. Performance (UI keyboard path vs IPC vs Rust). Numbers depend on the build: set LAB_RELEASE=1 for release. ----
+  {
+    const pc = (await cartCmd('create')).v.cartId
+    const skus = (await Promise.all(B.ids.simple.slice(20, 60).map((id) => skuOf(id)))).map((p) => p.sku)
+    const uiMs = [], ipcMs = [], searchMs = []
+    await page.evaluate((c) => window.runlyPos.render({ cartId: c, state: 'DRAFT', lines: [], totals: { totalAmount: '0.00', lineCount: 0 }, review: [] }), pc)
+    for (const sku of skus.slice(0, 25)) {
+      const t = Date.now(); await page.focus('#scan'); await page.keyboard.type(sku, { delay: 0 }); await page.keyboard.press('Enter')
+      await page.waitForFunction((n) => (window.runlyPos.current?.lines?.length ?? 0) >= n, uiMs.length + 1, { timeout: 8000 }); uiMs.push(Date.now() - t)
+    }
+    for (const sku of skus.slice(25, 40)) ipcMs.push(await page.evaluate(async ([c, k]) => { const t = performance.now(); await window.runlyPos.cart('add', { cartId: c, code: k, qty: 1 }); return performance.now() - t }, [pc, sku]))
+    for (const q of ['Producto 5', 'SKU-0000', 'ñandú', 'Producto 99']) searchMs.push(await page.evaluate(async (x) => { const t = performance.now(); await window.__TAURI_INTERNALS__.invoke('local_catalog_search', { query: x, limit: 12 }); return performance.now() - t }, q))
+    const med = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.floor(v.length / 2)] }
+    const tPrep = await page.evaluate(async (c) => { const g = await window.runlyPos.cart('get', { cartId: c }); const t = performance.now(); await window.runlyPos.cart('prepare', { cartId: c, expectedTotal: g.totals.totalAmount }); return performance.now() - t }, pc)
+    const tList = await page.evaluate(async () => { const t = performance.now(); await window.runlyPos.cart('list', {}); return performance.now() - t })
+    const mem = (() => { try { return Number(execFileSync('powershell', ['-NoProfile', '-Command', '(Get-Process runly_local_runtime | Measure-Object WorkingSet64 -Sum).Sum / 1MB'], { encoding: 'utf8' }).trim()).toFixed(0) } catch { return null } })()
+    Object.assign(out.metrics, { build: REL ? 'release' : 'debug', products: N, scanToCartUiMsMedian: med(uiMs), scanToCartUiMsMax: Math.max(...uiMs), ipcAddMsMedian: Number(med(ipcMs).toFixed(1)), searchIpcMsMedian: Number(med(searchMs).toFixed(1)), prepare40LinesMs: Number(tPrep.toFixed(1)), listMs: Number(tList.toFixed(1)), memoryMb: mem, storeDbMiB: Number((statSync(join(DATA, 'store.db')).size / 1048576).toFixed(1)) })
+    step('PERF. 25 consecutive HID-style scans reach the cart quickly (median under 150 ms in this build; see metrics)', med(uiMs) < 150, `median ${med(uiMs)} ms, max ${Math.max(...uiMs)} ms`)
+    await cartCmd('cancel', { cartId: pc })
+  }
 
   // ---- 11. Data at rest ----
   await kill()

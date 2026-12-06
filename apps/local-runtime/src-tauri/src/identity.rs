@@ -22,7 +22,16 @@ pub struct Trust {
     #[serde(rename = "instanceId")]
     pub instance_id: String,
     pub keys: Vec<TrustKey>,
+    /// Independent recovery authority pinned at provisioning (public key only; the private key is held offline).
+    /// Legacy devices have none: a compromised signing key then requires re-provisioning.
+    #[serde(rename = "recoveryKey", default, skip_serializing_if = "Option::is_none")]
+    pub recovery_key: Option<String>,
+    #[serde(rename = "trustVersion", default = "one")]
+    pub trust_version: i64,
+    #[serde(rename = "minGrantSerial", default)]
+    pub min_grant_serial: i64,
 }
+fn one() -> i64 { 1 }
 
 pub fn b64d(s: &str) -> Result<Vec<u8>, &'static str> {
     B64.decode(s.trim_end_matches('=')).map_err(|_| "MALFORMED")
@@ -216,4 +225,48 @@ pub fn pin_matches(pin: &str, salt: &[u8], iterations: u32, pepper: &[u8], expec
     let mut dk = [0u8; 32];
     ring::pbkdf2::derive(ring::pbkdf2::PBKDF2_HMAC_SHA256, NonZeroU32::new(iterations.max(1)).unwrap(), salt, pin.as_bytes(), &mut dk);
     ring::hmac::verify(&ring::hmac::Key::new(ring::hmac::HMAC_SHA256, pepper), &dk, expected).is_ok()
+}
+
+// ---- Trust updates (F02-B): rotation and retirement of signing keys, mirrored from packages/local-identity/src/trust-recovery.js ----
+pub fn trust_update_message(u: &Value) -> String {
+    let list = |k: &str| -> Vec<String> { u[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() };
+    let mut retire = list("retireKids");
+    retire.sort();
+    let mut add: Vec<String> = u["addKeys"].as_array().map(|a| a.iter().map(|k| format!("{}:{}", k["kid"].as_str().unwrap_or(""), k["publicKey"].as_str().unwrap_or(""))).collect()).unwrap_or_default();
+    add.sort();
+    ["runly.trust-update/v1", u["instanceId"].as_str().unwrap_or(""), &u["trustVersion"].as_i64().unwrap_or(0).to_string(), u["action"].as_str().unwrap_or(""), &retire.join(","), &add.join(","), &u["minGrantSerial"].as_i64().unwrap_or(0).to_string()].join("|")
+}
+fn verify_with(public_key: &str, msg: &str, sig: &str) -> bool {
+    match (b64d(public_key), b64d(sig)) { (Ok(k), Ok(sig)) => UnparsedPublicKey::new(&ED25519, k).verify(msg.as_bytes(), &sig).is_ok(), _ => false }
+}
+/// Next pinned trust, or why not. Retirement is authorised ONLY by the recovery authority: a compromised signing
+/// key must not vouch for its own removal. Versions are strictly sequential (no rollback, no gaps).
+pub fn apply_trust_update(state: &Trust, u: &Value) -> Result<Trust, &'static str> {
+    let recovery = state.recovery_key.as_deref().ok_or("NO_RECOVERY_AUTHORITY")?;
+    let action = u["action"].as_str().unwrap_or("");
+    if action != "ROTATE" && action != "RETIRE" { return Err("BAD_ACTION"); }
+    if u["instanceId"].as_str() != Some(state.instance_id.as_str()) { return Err("OTHER_INSTANCE"); }
+    let version = u["trustVersion"].as_i64().ok_or("BAD_ACTION")?;
+    if version <= state.trust_version { return Err("ROLLBACK"); }
+    if version != state.trust_version + 1 { return Err("VERSION_GAP"); }
+    let (msg, sig) = (trust_update_message(u), u["signature"].as_str().unwrap_or(""));
+    let retire: Vec<&str> = u["retireKids"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    if action == "ROTATE" {
+        let by_key = u["signedBy"].as_str().and_then(|kid| state.keys.iter().find(|k| k.kid == kid)).is_some_and(|k| verify_with(&k.public_key, &msg, sig));
+        if !by_key && !verify_with(recovery, &msg, sig) { return Err("BAD_SIGNATURE"); }
+        if !retire.is_empty() { return Err("ROTATE_CANNOT_RETIRE"); }
+    } else if !verify_with(recovery, &msg, sig) {
+        return Err("RECOVERY_SIGNATURE_REQUIRED");
+    }
+    let add: Vec<TrustKey> = u["addKeys"].as_array().map(|a| a.iter().filter_map(|k| Some(TrustKey { kid: k["kid"].as_str()?.into(), public_key: k["publicKey"].as_str()?.into() })).collect()).unwrap_or_default();
+    let mut keys: Vec<TrustKey> = state.keys.iter().filter(|k| !retire.contains(&k.kid.as_str())).cloned().collect();
+    let kept = keys.len();
+    keys.extend(add.iter().cloned());
+    let mut kids: Vec<&str> = keys.iter().map(|k| k.kid.as_str()).collect();
+    kids.sort();
+    kids.dedup();
+    if kids.len() != keys.len() { return Err("DUPLICATE_KID"); }
+    if keys.is_empty() { return Err("WOULD_LEAVE_NO_KEY"); }
+    if action == "RETIRE" && add.is_empty() && kept == state.keys.len() { return Err("NOTHING_RETIRED"); }
+    Ok(Trust { instance_id: state.instance_id.clone(), keys, recovery_key: state.recovery_key.clone(), trust_version: version, min_grant_serial: state.min_grant_serial.max(u["minGrantSerial"].as_i64().unwrap_or(0)) })
 }

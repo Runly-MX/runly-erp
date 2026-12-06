@@ -1,0 +1,370 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "name": "rotate by trusted key",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 1,
+    "keys": [
+     {
+      "kid": "k1",
+      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 0
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "signature": "9roagctOofmkBvAq4U2EAWXnp9Tp0L26QCRwVlHxcvgxj-LyDCFypolQKYJYdAY-t9OI_4wLuRtXWSn6BTY_DA"
+   },
+   "expect": {
+    "ok": true,
+    "state": {
+     "instanceId": "inst",
+     "trustVersion": 2,
+     "keys": [
+      {
+       "kid": "k1",
+       "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+      },
+      {
+       "kid": "k2",
+       "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      }
+     ],
+     "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+     "minGrantSerial": 0
+    }
+   }
+  },
+  {
+   "name": "retire needs recovery (root cannot)",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "keys": [
+     {
+      "kid": "k1",
+      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+     },
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 0
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "action": "RETIRE",
+    "addKeys": [],
+    "retireKids": [
+     "k1"
+    ],
+    "minGrantSerial": 50,
+    "signedBy": "k1",
+    "signature": "7hQ0tJaBLnOIDI2xwczovaaOQbSEypVZNLVPogrUBk9Ejyf7DQ86Vx__hpKMEgD3Is5RJR5LXTwEZceaC-uCCQ"
+   },
+   "expect": {
+    "ok": false,
+    "code": "RECOVERY_SIGNATURE_REQUIRED"
+   }
+  },
+  {
+   "name": "retire by recovery",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "keys": [
+     {
+      "kid": "k1",
+      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+     },
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 0
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "action": "RETIRE",
+    "addKeys": [],
+    "retireKids": [
+     "k1"
+    ],
+    "minGrantSerial": 50,
+    "signedBy": "k1",
+    "signature": "WJHtLKeE8sYwSWFB8gkcH9fkRBvqIhzUG-X-yRj_SW4tVj9AG89_QIC76dOfffvV_4Wer-17fgO9EiZvib9uCA"
+   },
+   "expect": {
+    "ok": true,
+    "state": {
+     "instanceId": "inst",
+     "trustVersion": 3,
+     "keys": [
+      {
+       "kid": "k2",
+       "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      }
+     ],
+     "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+     "minGrantSerial": 50
+    }
+   }
+  },
+  {
+   "name": "rollback refused",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "keys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 50
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "signature": "FtxDE9XZcbu8RdyrWrYMvl-Fg94qy51Ju_Xvb9pS4DRCKa0aoV-s3pfok8bnHwZFf8kT4d0bAqieoHvm2KnbBg"
+   },
+   "expect": {
+    "ok": false,
+    "code": "ROLLBACK"
+   }
+  },
+  {
+   "name": "version gap refused",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "keys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 50
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 9,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k3",
+      "publicKey": "s0rS_F4Y7WcX3hdbO9zJEBRP69Br8cl6LltfcZIu-JE"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "signature": "3MAsgSt_P0cQURqUi5jP2MHG5vMJWBCrkiSsR7GjvgcaL4hzavsz4WxxJS8lz3ou8UQ-MkIOUkwC-gf5fzDGCA"
+   },
+   "expect": {
+    "ok": false,
+    "code": "VERSION_GAP"
+   }
+  },
+  {
+   "name": "other instance refused",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "keys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 50
+   },
+   "update": {
+    "instanceId": "other",
+    "trustVersion": 4,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "signature": "RQckd-wNoeO8uW5O7HH9iqVNuxfMQ9LLELtTycuJo-x_ooUVZTX5X4pafPcf-a7moLRkFrVWN_57vkkre7adBA"
+   },
+   "expect": {
+    "ok": false,
+    "code": "OTHER_INSTANCE"
+   }
+  },
+  {
+   "name": "unknown signer refused",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "keys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 50
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 4,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "zz",
+    "signature": "oEx4pyaoA4ZHV5k8_e42AaLvxA8AEvSJFjfXhzUzwID0Jmy7BKd_SnGd9b5cOE2bp4vFDr_5eaIHD0-w2xgxBw"
+   },
+   "expect": {
+    "ok": false,
+    "code": "BAD_SIGNATURE"
+   }
+  },
+  {
+   "name": "would leave no key",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "keys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 50
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 4,
+    "action": "RETIRE",
+    "addKeys": [],
+    "retireKids": [
+     "k2"
+    ],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "signature": "1ZGNe139FYQyw_xovWhWN19WYAw7LZoMWcWwAMMBOiertcJM2a5JLs3dmdq-J9k2Uyf8ounwI6S4qB7twJ6bDw"
+   },
+   "expect": {
+    "ok": false,
+    "code": "WOULD_LEAVE_NO_KEY"
+   }
+  },
+  {
+   "name": "rotate cannot retire",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "keys": [
+     {
+      "kid": "k1",
+      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+     },
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "minGrantSerial": 0
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "action": "ROTATE",
+    "addKeys": [],
+    "retireKids": [
+     "k1"
+    ],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "signature": "PSeRmSp7DQ0saolhE3U1d_9TPHedBTq3hleKqRKI8w_vwUl_1FsSL4Pv6Z_tOW2NJYYZXpbIZQFrysWThsStAA"
+   },
+   "expect": {
+    "ok": false,
+    "code": "ROTATE_CANNOT_RETIRE"
+   }
+  },
+  {
+   "name": "legacy device without recovery authority",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 1,
+    "keys": [
+     {
+      "kid": "k1",
+      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+     }
+    ],
+    "minGrantSerial": 0
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k2",
+      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "signature": "9roagctOofmkBvAq4U2EAWXnp9Tp0L26QCRwVlHxcvgxj-LyDCFypolQKYJYdAY-t9OI_4wLuRtXWSn6BTY_DA"
+   },
+   "expect": {
+    "ok": false,
+    "code": "NO_RECOVERY_AUTHORITY"
+   }
+  }
+ ]
+}

@@ -67,7 +67,7 @@ impl Api {
 }
 fn trust_of(v: &Value) -> Option<Trust> {
     let keys = v.get("keys")?.as_array()?.iter().filter_map(|k| Some(TrustKey { kid: k.get("kid")?.as_str()?.into(), public_key: k.get("publicKey")?.as_str()?.into() })).collect();
-    Some(Trust { instance_id: v.get("instanceId")?.as_str()?.into(), keys })
+    Some(Trust { instance_id: v.get("instanceId")?.as_str()?.into(), keys, recovery_key: v.get("recoveryKey").and_then(|k| k.as_str()).map(String::from), trust_version: 1, min_grant_serial: 0 })
 }
 fn endorsements_of(v: &Value) -> Vec<String> {
     v.get("endorsements").and_then(Value::as_array).map(|a| a.iter().filter_map(|e| e.as_str().map(String::from)).collect()).unwrap_or_default()
