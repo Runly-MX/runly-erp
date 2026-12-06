@@ -833,3 +833,7 @@ Las secciones 1 a 22 se conservan. Detalle en
   línea, con motivo.
 - Siguiente entrega propuesta (F01-D): host nativo con UI empaquetada, bóveda TPM/Keystore, persistencia
   estructurada local, UI de dispositivos y catálogo POS de sólo lectura.
+
+## 24. Anexo F01-D (2026-12-05): runtime nativo, almacenamiento y base transaccional
+
+Detalle y dictámenes en `docs/RUNLY_OFFLINE_F01D_NATIVE_RUNTIME.md`. Resumen: la clave de firma offline ya no se almacena por defecto en `instance_config` (falla cerrado sin `RUNLY_OFFLINE_SIGNING_KEY`); `apps/local-runtime` incluye store SQLite WAL con cargas selladas, journal inmutable, outbox, sincronización incremental, migraciones versionadas, respaldos y shell; laboratorio nativo 19/19 con 3 000 y 50 000 ítems. Pendiente: Android (bloqueado, ruta documentada), prueba DPAPI entre cuentas (requiere elevación), ADR-05 de folios, cifrado de página no adoptado. F01-E no se ha iniciado.

@@ -1156,3 +1156,11 @@ Mitigación persistente P-1 en Supabase administrado: Storage tiene
 su servicio queda en un perfil inactivo sin red. No se actualiza ni se certifica
 el decoder antiguo. Las listas cargan imágenes originales, con mayor transferencia.
 Una infraestructura Supabase externa no es modificada por el Installer.
+
+## Clave de firma offline (dispositivos locales)
+
+La API firma las concesiones de dispositivo (Runly Local Runtime) con una clave Ed25519. En produccion
+`RUNLY_OFFLINE_SIGNING_KEY` (PKCS8 en base64) debe provenir del almacen de secretos del host y no se
+escribe en el repositorio, en logs ni en la base. Sin ella la API no emite concesiones nuevas y el resto
+del ERP no se ve afectado. `RUNLY_OFFLINE_SIGNING_KEY_RETIRING` solo se usa durante una rotacion.
+`RUNLY_OFFLINE_ALLOW_DB_KEY=true` es exclusivo de laboratorio. Detalle: `docs/RUNLY_OFFLINE_F01D_NATIVE_RUNTIME.md`.
