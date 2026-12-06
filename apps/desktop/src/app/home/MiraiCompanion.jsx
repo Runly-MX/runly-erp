@@ -44,7 +44,7 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   const birthday = isBirthday(birthDate);
   const moment = useMemo(() => momentFor({ name: firstName, holiday: todayHoliday(countries ?? []), birthday }), [firstName, countries, birthday]);
 
-  const [bubble, setBubble] = useState(() => (greetedThisLoad ? null : { text: moment.line, kind: "greeting" }));
+  const [bubble, setBubble] = useState(() => (greetedThisLoad ? null : { text: moment.note, kind: "greeting" }));
   const [hearts, setHearts] = useState([]);
   const [wave, setWave] = useState(0);
   const [love, setLove] = useState(false);
@@ -166,7 +166,7 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
     }
     lastTap.current = now;
     setWave((n) => n + 1);
-    if (!bubble) setBubble({ text: moment.line, kind: "greeting" });
+    if (!bubble) setBubble({ text: moment.note, kind: "greeting" });
   }
 
   const awake = state !== "idle" || !moment.sleepy;
@@ -175,20 +175,27 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   return (
     <div ref={rootRef} className={cn("relative inline-flex flex-col items-center", className)}>
       {moment.birthday && <Confetti />}
-      <AnimatePresence>
+      {/* In the layout flow (not absolute): the slot grows above MirAI so the bubble can never sit under the header,
+          and its width follows the text, not the avatar. */}
+      <AnimatePresence initial={false}>
         {bubble && (
-          <motion.button
+          <motion.div
             key={bubble.kind + bubble.text}
-            type="button"
-            onClick={() => (bubble.kind === "unread" ? navigate("/app/m/runly.chat") : setBubble(null))}
-            initial={{ opacity: 0, y: 6, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 420, damping: 30 }}
-            className="fluid-glass absolute bottom-full z-10 mb-2 max-w-[17rem] cursor-pointer rounded-2xl px-3.5 py-2 text-sm font-medium text-[hsl(var(--foreground))] outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
+            initial={reduced ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 420, damping: 38 }}
+            className="-mx-4 flex flex-col items-center overflow-hidden px-4"
           >
-            {bubble.text}
-          </motion.button>
+            <button
+              type="button"
+              onClick={() => (bubble.kind === "unread" ? navigate("/app/m/runly.chat") : setBubble(null))}
+              className="fluid-glass mt-1 w-max max-w-[min(20rem,calc(100vw-2.5rem))] cursor-pointer text-balance rounded-2xl px-4 py-2.5 text-center text-sm font-medium leading-snug text-[hsl(var(--foreground))] outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
+            >
+              {bubble.text}
+            </button>
+            <span aria-hidden className="mb-1 mt-px h-2 w-3.5 bg-[var(--fluid-glass-bg-strong)] [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+          </motion.div>
         )}
       </AnimatePresence>
 

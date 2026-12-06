@@ -13,6 +13,7 @@ import { readRecentModuleKeys, removeRecentModule } from "../../lib/recentModule
 import { buildHomeShortcuts, getGreeting } from "../../lib/homeViews";
 import { QUICK_ACTIONS } from "../../lib/quickActionRegistry";
 import { glassTileStyle } from "../../lib/paletteAccent";
+import { useChatUnreadCount } from "../../modules/runly.chat/hooks/useChatConversations";
 import { LAYOUT_GLIDE, fadeRise, staggerChildren } from "../../lib/motion";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { HomeComposer } from "./HomeComposer";
@@ -37,15 +38,25 @@ const TILE =
   "cursor-pointer outline-none transition-[transform,background-color,box-shadow] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50 motion-reduce:transform-none";
 
 // Rows of pill chips (the same chip the classic Home uses) with a remove "x" that stays visible on touch.
-function AppRow({ title, icon: Icon, modules, launcher, onRemove, removeLabel, action, oneLine = false }) {
+function AppRow({ title, icon: Icon, modules, launcher, onRemove, removeLabel, action, oneLine = false, carousel = false }) {
   if (modules.length === 0 && !action) return null;
   return (
     <motion.div variants={fadeRise} className="w-full">
       <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">
         <Icon size={13} aria-hidden /> {title}
       </p>
-      {/* oneLine: the row is one chip tall and what wraps past it is clipped (desktop Continuar). */}
-      <div className={cn("flex flex-wrap justify-center gap-2", oneLine && "max-h-10 overflow-hidden")}>
+      {/* carousel (phones): one swipeable row with snap and faded edges, the page never scrolls sideways.
+          oneLine (desktop Continuar): one chip tall, the rest is clipped; the padding keeps borders and shadows whole. */}
+      <div
+        role="group"
+        aria-label={title}
+        className={cn(
+          carousel
+            ? "fluid-row-fade -mx-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 py-1.5 scroll-px-5 [&>*]:shrink-0 [&>*]:snap-start"
+            : "-mx-1 flex flex-wrap justify-center gap-2 px-1 py-1",
+          !carousel && oneLine && "max-h-12 overflow-hidden",
+        )}
+      >
         {modules.map((m) => (
           <HomeRecentChip key={m.key} module={m} onClick={() => launcher.launch(m)} onRemove={onRemove} removeLabel={removeLabel} isOfflineBlocked={launcher.isOfflineBlocked(m)} />
         ))}
@@ -117,6 +128,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
   const recent = useMemo(() => readRecentModuleKeys().map((k) => byKey.get(k)).filter(Boolean).slice(0, ROW_LIMIT), [byKey, recentVersion]);
   // Every favorite is listed (so each one can be removed from here), not only those absent from Continuar.
   const favoriteModules = useMemo(() => favorites.map((k) => byKey.get(k)).filter(Boolean), [favorites, byKey]);
+  const unreadChat = useChatUnreadCount();
   const shortcuts = useMemo(() => buildHomeShortcuts(modules.map((m) => m.key), QUICK_ACTIONS), [modules]);
 
   // A MirAI conversation takes the Inicio: the greeting and shortcuts cede their place.
@@ -172,7 +184,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       variants={staggerChildren(0.02)}
       className={cn(
         "relative mx-auto flex w-full max-w-3xl flex-col items-center px-5 pb-10 text-center transition-[padding] duration-200 ease-out md:px-6",
-        searchMode ? "pt-6 md:pt-8" : "pt-[12vh] md:pt-[13vh]",
+        searchMode ? "pt-6 md:pt-8" : "pt-[clamp(1.25rem,9dvh,7rem)] md:pt-[clamp(2rem,13dvh,9rem)]",
         // Searching on desktop: the box sinks to the bottom of the screen and results open above it, like a chat.
         searchMode && !isMobile && "min-h-[calc(var(--shell-viewport-height,100dvh)-5rem)]",
       )}
@@ -197,7 +209,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
         </motion.p>
         <motion.h1
           variants={fadeRise}
-          className="mt-2 text-balance text-[1.875rem] font-semibold leading-[1.12] tracking-[-0.03em] text-[hsl(var(--foreground))] min-[400px]:text-[2.125rem] md:text-[3.25rem]"
+          className="mt-2 text-balance text-[clamp(1.75rem,5.4vw+0.5rem,3.25rem)] font-semibold leading-[1.1] tracking-[-0.03em] text-[hsl(var(--foreground))]"
         >
           ¿Qué quieres hacer hoy?
         </motion.h1>
@@ -230,12 +242,15 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
             >
               <span
                 className={cn(
-                  "flex shrink-0 items-center justify-center transition-transform duration-150 group-hover/tile:scale-105 motion-reduce:transform-none",
+                  "relative flex shrink-0 items-center justify-center transition-transform duration-150 group-hover/tile:scale-105 motion-reduce:transform-none",
                   isMobile ? "h-14 w-14 rounded-[1.15rem] shadow-[0_8px_20px_-12px_rgb(0_0_0/0.35)] max-[339px]:h-12 max-[339px]:w-12" : "h-8 w-8 rounded-full",
                 )}
                 style={glassTileStyle(s.color ?? "var(--brand-primary)")}
               >
                 <ModuleNavIcon name={s.icon} size={isMobile ? 22 : 16} />
+                {s.id === "messages" && unreadChat > 0 && (
+                  <span aria-label={`${unreadChat} sin leer`} className="absolute -right-1 -top-1 flex min-w-[1.1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-[1.1rem] text-white">{unreadChat > 99 ? "99+" : unreadChat}</span>
+                )}
               </span>
               <span className={isMobile ? "line-clamp-2 w-full" : "truncate"}>{s.label}</span>
             </button>
@@ -246,7 +261,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {!searchMode && <HomePulse modules={modules} />}
 
       <div className={cn("mt-10 flex w-full flex-col gap-6 md:mt-14", searchMode && "hidden")}>
-        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" oneLine={!isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
+        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" oneLine={!isMobile} carousel={isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
         <AppRow
           title="Favoritos"
           icon={Star}
@@ -254,6 +269,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
           launcher={launcher}
           removeLabel="de favoritos"
           onRemove={toggleFavorite}
+          carousel={isMobile}
           action={<AddFavorite candidates={modules.filter((m) => !favorites.includes(m.key))} onAdd={toggleFavorite} />}
         />
       </div>

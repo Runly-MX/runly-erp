@@ -123,12 +123,13 @@ function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing,
     return () => setMiraiInScreen(false);
   }, [miraiInDock, setMiraiInScreen]);
   useEffect(() => () => setFloatingSuspended(false), [setFloatingSuspended]);
-  // The conversation's own composer sits at the bottom: floating launchers step aside meanwhile.
+  // The Inicio already offers Chat (Mis mensajes, with its unread count) and MirAI (the dock), so the floating chat
+  // bubble steps aside there; a conversation's own composer at the bottom asks the same.
   useEffect(() => {
-    if (!conversing) return undefined;
+    if (!conversing && view !== "inicio") return undefined;
     setFloatingSuspended(true);
     return () => setFloatingSuspended(false);
-  }, [conversing, setFloatingSuspended]);
+  }, [conversing, view, setFloatingSuspended]);
 
   return (
     <div ref={ref} className="safe-bottom pointer-events-none sticky bottom-0 z-30 flex flex-col items-center gap-2.5 px-3 pt-2">

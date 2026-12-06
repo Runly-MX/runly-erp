@@ -49,3 +49,9 @@ test("seasonal hats follow the holiday name or the shared calendar day", () => {
   assert.equal(seasonalHat("Otro feriado", new Date(2026, 5, 3)), "party");
   assert.equal(seasonalHat(null, new Date(2026, 5, 3)), null);
 });
+
+test("the bubble note never repeats the greeting the page already shows", () => {
+  assert.equal(momentFor({ now: at(21), name: "Raúl" }).note, "¿Algo antes de descansar?");
+  assert.equal(momentFor({ now: at(9), name: "Ana", holiday: { title: "Navidad" } }).note, "Hoy es Navidad.");
+  assert.match(momentFor({ now: at(9), name: "Ana", birthday: true }).note, /Feliz cumpleaños, Ana/);
+});

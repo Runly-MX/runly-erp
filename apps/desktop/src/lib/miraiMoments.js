@@ -41,12 +41,14 @@ export function momentFor({ now = new Date(), name = "", holiday = null, birthda
   const title = holiday?.title ?? null;
   const sleepy = part === "night" && (now.getHours() >= 23 || now.getHours() < 5);
   if (birthday) {
-    return { part, greeting: `¡Feliz cumpleaños${who}!`, line: `¡Feliz cumpleaños${who}! Hoy el día es tuyo.`, accessory: "party", sleepy: false, mood: "happy", birthday: true };
+    return { part, greeting: `¡Feliz cumpleaños${who}!`, line: `¡Feliz cumpleaños${who}! Hoy el día es tuyo.`, note: `¡Feliz cumpleaños${who}! Hoy el día es tuyo.`, // the page already says hello: the bubble only adds what is new
+    accessory: "party", sleepy: false, mood: "happy", birthday: true };
   }
   return {
     part,
     greeting: `${GREETING[part]}${who}`,
     line: title ? `${GREETING[part]}${who}. Hoy es ${title}.` : `${GREETING[part]}${who}. ${TAIL[part]}`,
+    note: title ? `Hoy es ${title}.` : TAIL[part],
     accessory: seasonalHat(title, now),
     sleepy,
     mood: title || seasonalHat(null, now) ? "happy" : "idle",
