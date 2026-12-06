@@ -55,4 +55,4 @@ Lab in Docker on `node:22-alpine` (the API image's musl base; not a publication 
 | Fixed code, 3 in parallel | 300 | 0 | 116, 123, 90, 106, 126, 92 (returns to baseline) |
 | Code before the fix (`prefix` variant) | did not finish within the 170 s limit | n/a | n/a |
 
-No sustained memory growth on Linux with the fix. The Windows crash (`0xC0000005`) is specific to the native addon teardown there; it was not reproduced on musl even without the fix, so the Linux run validates the fix does not regress, not that Linux ever crashed.
+No sustained memory growth on Linux with the fix. The pre-fix variant did not finish its run on Linux (cause not investigated: crash or slowness), so this run shows the fix is stable on musl, not why the old code failed there.
