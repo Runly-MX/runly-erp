@@ -33,9 +33,11 @@ const clip = (text, max) => {
 // pieces: { instructions: string[], current: string, memory?: string, digest?: string,
 //   recent?: [{ role: 'user'|'assistant', content }] oldest -> newest, retrieved?: [{ role, content }],
 //   documents?: [{ label, text }], tools?: [toolDef] ordered by importance }
-export function buildContext({ profile = "reduced", instructions = [], current = "", memory = null, digest = null, recent = [], retrieved = [], documents = [], tools = [] } = {}) {
+// reserve: tokens kept free for the later rounds of a tool loop (tool results and tools a module activates mid-turn).
+// Without it the history fills the window in round 1 and the next round goes over the operation budget.
+export function buildContext({ profile = "reduced", instructions = [], current = "", memory = null, digest = null, recent = [], retrieved = [], documents = [], tools = [], reserve = 0 } = {}) {
   const p = CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced;
-  const limit = p.input;
+  const full = p.input;
   const sections = { instructions: 0, current: 0, tools: 0, memory: 0, recent: 0, digest: 0, retrieved: 0, documents: 0 };
   const dropped = { tools: 0, memory: 0, recent: 0, digest: 0, retrieved: 0, documents: 0 };
 
@@ -44,8 +46,9 @@ export function buildContext({ profile = "reduced", instructions = [], current =
   sections.instructions = system.reduce((n, m) => n + estimateMessageTokens(m), 0);
   sections.current = estimateMessageTokens(currentMessage);
   let used = sections.instructions + sections.current;
-  const report = () => ({ profile, limit, operation: p.operation, output: p.output, estimated: true, used, sections, dropped });
-  if (used > limit) return { overflow: true, messages: [], tools: [], report: { ...report(), overflow: true } };
+  const report = () => ({ profile, limit: full, reserve, operation: p.operation, output: p.output, estimated: true, used, sections, dropped });
+  if (used > full) return { overflow: true, messages: [], tools: [], report: { ...report(), overflow: true } };
+  const limit = Math.max(used, full - Math.max(0, reserve));
 
   const keptTools = [];
   for (const t of tools) {

@@ -61,3 +61,13 @@ test("profile from env, reduced by default", () => {
   assert.equal(resolveContextProfile({ MIRAI_CONTEXT_PROFILE: "Extended" }), "extended");
   assert.equal(resolveContextProfile({ MIRAI_CONTEXT_PROFILE: "huge" }), "reduced");
 });
+
+test("reserve keeps room in round 1 for the later rounds of the tool loop", () => {
+  const recent = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: "x".repeat(600) }));
+  const full = buildContext({ profile: "reduced", instructions: ["s"], current: "hola", recent });
+  const kept = buildContext({ profile: "reduced", instructions: ["s"], current: "hola", recent, reserve: 1600 });
+  assert.ok(full.report.used > 3500);
+  assert.ok(kept.report.used <= 4000 - 1600, `used ${kept.report.used}`);
+  assert.equal(kept.report.limit, 4000);
+  assert.equal(kept.report.reserve, 1600);
+});

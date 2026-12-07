@@ -104,6 +104,8 @@ export function createModuleToolset({ prisma, registry, proposalService }) {
     async use_module(args, ctx) {
       const out = await activate(ctx, String(args?.moduleKey ?? ""));
       if (out.error) return { error: out.error };
+      // The Home cannot write: its actions (with their schemas) would only spend the next rounds' budget.
+      if (ctx.surface === "home") return { modulo: out.module.label, consultas: out.module.tools.map((t) => t.name) };
       return {
         modulo: out.module.label,
         consultas: out.module.tools.map((t) => t.name),
