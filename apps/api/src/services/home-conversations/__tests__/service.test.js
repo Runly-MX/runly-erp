@@ -77,3 +77,16 @@ test('an explicit MirAI turn is refused before anything is stored: no provider 5
   await assert.rejects(make({ isConfigured: () => true }, { isAdmin: false, permissionSet: new Set(['inventory.read']) }).turn('new', { ...turn, clientKey: 'turn-m0000002' }, ctx), (e) => e.status === 403);
   assert.equal(writes.length, 0);
 });
+
+test('Block E search turn: recipe only on both sides, no hits or snippets accepted', async () => {
+  const { userMessageOf, searchRecipeOf, searchReplyBody } = await import('../service.js');
+  const turn = homeTurnSchema.parse({ clientKey: 'k-s0000001', text: 'busca ABC123', user: { kind: 'search', q: 'ABC123', scope: 'content', fileKind: 'image' } });
+  const stored = userMessageOf(turn.user);
+  assert.deepEqual(stored, { v: 1, origin: 'user', kind: 'search', q: 'ABC123', scope: 'content', fileKind: 'image' });
+  assert.ok(homeMessageSchema.safeParse({ v: 1, origin: 'runly', ...searchRecipeOf(turn.user) }).success);
+  assert.equal(searchReplyBody(turn.user), 'Búsqueda de «ABC123» en el contenido de archivos');
+  assert.equal(homeMessageSchema.safeParse({ v: 1, origin: 'runly', kind: 'search', q: 'x', scope: 'all', fileKind: null, hits: [{ snippet: 'secreto' }] }).success, false, 'no hits stored');
+  assert.equal(homeTurnSchema.safeParse({ clientKey: 'k-s0000002', user: { kind: 'search', q: '', scope: 'all' } }).success, false);
+  assert.equal(homeTurnSchema.safeParse({ clientKey: 'k-s0000003', user: { kind: 'search', q: 'x', scope: 'everywhere' } }).success, false);
+  assert.equal(homeTurnSchema.parse({ clientKey: 'k-s0000004', user: { kind: 'search', q: 'cisco' } }).user.scope, 'all');
+});

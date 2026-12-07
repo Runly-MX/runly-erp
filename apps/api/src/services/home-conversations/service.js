@@ -114,8 +114,15 @@ export function userMessageOf(user) {
   }
   if (user.kind === 'attachments') return { ...base, kind: 'attachments', files: user.files };
   if (user.kind === 'mirai') return { ...base, kind: 'mirai' };
+  if (user.kind === 'search') return { ...base, ...searchRecipeOf(user) };
   return { ...base, kind: 'text' };
 }
+
+// Block E search turn: recipe only (query, scope, file kind). Hits and snippets are fetched when shown, so a reader who
+// loses access never sees them again and nothing of a file's content is stored in the conversation.
+export const searchRecipeOf = (user) => ({ kind: 'search', q: user.q, scope: user.scope, fileKind: user.fileKind ?? null });
+const SCOPE_LABEL = { all: '', modules: ' en módulos', inventory: ' en inventario', files: ' en archivos', content: ' en el contenido de archivos' };
+export const searchReplyBody = (user) => `Búsqueda de «${user.q}»${SCOPE_LABEL[user.scope] ?? ''}`.slice(0, 300);
 
 // What a model may read of a message already seen through accessView: restricted answers are left out entirely.
 export function modelTextOf(m) {
@@ -340,6 +347,8 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
   // The reply for a turn, computed before anything is written (a query may take seconds; no transaction is held).
   async function replyFor(id, input, ctx, signal) {
     if (input.user.kind === 'mirai') return miraiReply(id === 'new' ? null : id, input, ctx, signal);
+    // Deterministic: no provider, no query run here (the client fetches the hits with the reader's permissions).
+    if (input.user.kind === 'search') return { body: searchReplyBody(input.user), home: { v: HOME_MESSAGE_VERSION, origin: 'runly', ...searchRecipeOf(input.user) } };
     if (input.user.kind === 'query') {
       try {
         const service = await getQueryService();

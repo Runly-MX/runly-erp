@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Briefcase, History, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Input, Sheet, SheetContent, SheetDescription, SheetTitle, useIsMobile } from "@runly/ui";
+import { Button, Input, Sheet, SheetContent, SheetDescription, SheetTitle, cn, useIsMobile } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useRuntimeModules } from "../useRuntimeModules";
 import { useActiveCompany } from "../../company/ActiveCompanyProvider";
@@ -128,7 +128,7 @@ function AppsView({ modules, loading, launcher }) {
 // and melts into a soft edge (.fluid-edge), with two floating capsules on top
 // (composer, view switcher). Only the capsules take touches. Being sticky and last
 // in the flow, it also leaves the end-of-scroll room the content needs.
-function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan, onAttach, attachments, onRemoveAttachment, onRecord }) {
+function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing, onQuery, queryPlan, onAttach, attachments, onRemoveAttachment, onRecord, onSearch, lastSearch }) {
   const ref = useRef(null);
   const { setBottomReserve, setFloatingSuspended, setMiraiInScreen } = useShellLayoutStore.getState();
   const { data: mirai } = useMiraiStatus();
@@ -165,7 +165,7 @@ function MobileDock({ view, onChangeView, onSearchMode, onMiraiSend, conversing,
       <div aria-hidden className="fluid-edge" />
       {/* During a MirAI conversation the thread has its own composer; the dock keeps only the views. */}
       {view === "inicio" && !conversing && (
-        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} attachments={attachments} onRemoveAttachment={onRemoveAttachment} onRecord={onRecord} queryPlan={queryPlan} className="pointer-events-auto relative w-full max-w-[34rem]" />
+        <HomeComposer variant="dock" onActiveChange={onSearchMode} onOpenChange={setFloatingSuspended} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} attachments={attachments} onRemoveAttachment={onRemoveAttachment} onRecord={onRecord} queryPlan={queryPlan} onSearch={onSearch} lastSearch={lastSearch} className="pointer-events-auto relative w-full max-w-[34rem]" />
       )}
       <HomeViewTabs view={view} onChange={onChangeView} bar className="pointer-events-auto mb-1.5" />
     </div>
@@ -205,6 +205,7 @@ export function WorkspaceHome() {
   const continueFrom = ownedContinue?.companyId === activeCompanyId ? ownedContinue : null;
   const basePlan = continueFrom?.plan ?? conversation.activePlan;
   const conversing = Boolean(convId) || conversation.items.length > 0 || Boolean(ask);
+  const fullHeight = conversing && view === "inicio";
   const [historyPinned, setHistoryPinned] = useState(readHistoryPref);
   const [historySheet, setHistorySheet] = useState(false);
   const { session } = useAuth();
@@ -263,6 +264,16 @@ export function WorkspaceHome() {
     const words = typeof text === "string" ? text.replace(/^\s*@mirai[\s,:]*/i, "").trim() : "";
     conversation.send({ text: words || "Analiza el resultado activo", user: { kind: "mirai" } });
   }
+  // Block E: a deterministic search turn (records + the existing file index). Only the recipe is stored.
+  function runSearch(recipe, text) {
+    enterConversation();
+    setAsk(null);
+    conversation.send({ text: text || `Buscar «${recipe.q}»`, user: { kind: "search", q: recipe.q, scope: recipe.scope, fileKind: recipe.fileKind ?? null } });
+  }
+  const lastSearch = useMemo(() => {
+    const m = conversation.items.findLast((i) => i.role !== "user" && i.home?.kind === "search");
+    return m ? { q: m.home.q, scope: m.home.scope ?? "all", fileKind: m.home.fileKind ?? null } : null;
+  }, [conversation.items]);
   // A record chosen in the input opens as a card in the conversation. Only its type and id are stored, never its name.
   function openRecord(rec) {
     enterConversation();
@@ -310,7 +321,7 @@ export function WorkspaceHome() {
     </Suspense>
   );
   const askSource = ask?.q ? sourceOfPlan(ask.q.plan, sources) : null;
-  const composer = { onActiveChange: setSearchMode, onMiraiSend: askMirai, onQuery: runQuery, onAttach: attachFiles, onRecord: openRecord, queryPlan: basePlan };
+  const composer = { onActiveChange: setSearchMode, onMiraiSend: askMirai, onQuery: runQuery, onAttach: attachFiles, onRecord: openRecord, queryPlan: basePlan, onSearch: runSearch, lastSearch };
   const conversationView = conversing ? (
     <Suspense fallback={<div className="fluid-glass mx-auto mt-6 h-64 w-full max-w-5xl rounded-[1.75rem]" aria-busy="true" />}>
       <HomeConversationView
@@ -387,7 +398,8 @@ export function WorkspaceHome() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={rootRef} className="fluid-home relative flex min-h-full flex-col" data-home-view={view} data-fluid={FLUID_TIER} {...dropProps}>
+      {/* In a conversation the Home is a full-height column and only its message list scrolls (header and composer stay). */}
+      <div ref={rootRef} className={cn("fluid-home relative flex flex-col", fullHeight ? "h-full" : "min-h-full")} data-home-view={view} data-fluid={FLUID_TIER} {...dropProps}>
         {dragging && (
           <div aria-hidden className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-[2rem] border-2 border-dashed border-(--brand-primary)/60 bg-(--brand-primary)/8 backdrop-blur-sm">
             <p className="fluid-glass rounded-full px-5 py-3 text-sm font-medium">Suelta para adjuntar (Excel, CSV, PDF, Word, texto o imagen)</p>
@@ -395,7 +407,7 @@ export function WorkspaceHome() {
         )}
         {!isMobile && (
           // A floating control: it stays at the top while the content scrolls under its glass.
-          <div className="pointer-events-none sticky top-0 z-30 flex justify-center px-4 pt-4">
+          <div className="pointer-events-none sticky top-0 z-30 flex shrink-0 justify-center px-4 pt-4">
             <HomeViewTabs view={view} onChange={changeView} className="pointer-events-auto" />
             {view === "inicio" && !mirai && !conversing && !historyPinned && (
               <div className="pointer-events-auto absolute left-6 top-4"><HistoryButton onClick={toggleHistory} /></div>
@@ -407,9 +419,9 @@ export function WorkspaceHome() {
             )}
           </div>
         )}
-        <div className="relative flex flex-1">
+        <div className={cn("relative flex flex-1", fullHeight && "min-h-0")}>
           {!isMobile && historyPinned && view === "inicio" && !mirai && (
-            <aside className="sticky top-20 z-20 ml-4 h-[calc(var(--shell-viewport-height,100dvh)-7rem)] w-72 shrink-0">
+            <aside className={cn("z-20 ml-4 w-72 shrink-0", fullHeight ? "my-4 self-stretch" : "sticky top-20 h-[calc(var(--shell-viewport-height,100dvh)-7rem)]")}>
               <div className="fluid-glass flex h-full flex-col gap-2 rounded-[1.5rem] p-3">
                 <div className="flex items-center justify-between px-1">
                   <p className="text-sm font-semibold">Historial</p>
@@ -419,10 +431,10 @@ export function WorkspaceHome() {
               </div>
             </aside>
           )}
-          <div className="relative min-w-0 flex-1">
+          <div className={cn("relative min-w-0 flex-1", fullHeight && "flex min-h-0 flex-col")}>
           {/* No initial={false} on AnimatePresence: it would also switch off the Inicio entrance inside. */}
           <AnimatePresence mode="wait" custom={direction}>
-            <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className="w-full">
+            <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className={cn("w-full", fullHeight && "flex min-h-0 flex-1 flex-col")}>
               {view === "inicio" && (
                 <HomeInicioView
                   modules={availableModules}
@@ -442,6 +454,7 @@ export function WorkspaceHome() {
                   miraiAvailable={miraiAvailable}
                   onAttach={attachFiles}
                   onRecord={openRecord}
+                  onSearch={runSearch}
                 />
               )}
               {view === "space" && <SpaceView modulesByKey={modulesByKey} />}
@@ -459,7 +472,7 @@ export function WorkspaceHome() {
             </SheetContent>
           </Sheet>
         )}
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={askMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} onRecord={openRecord} queryPlan={basePlan} />}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={askMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} onRecord={openRecord} queryPlan={basePlan} onSearch={runSearch} lastSearch={lastSearch} />}
       </div>
     </MotionConfig>
   );

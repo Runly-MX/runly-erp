@@ -1,0 +1,222 @@
+// Block E search answer (deterministic, no model): records from GET /search and files from GET /content/search, the
+// index Content Intelligence already keeps. Only the recipe is stored; hits are read when shown, with the reader's
+// permissions at that moment. Changing the scope is a new turn of the conversation.
+import { Suspense, lazy, useCallback, useState } from "react";
+import { Link } from "react-router-dom";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { ExternalLink, Info, Loader2, Lock, Search, SearchX, X } from "lucide-react";
+import { Button, cn } from "@runly/ui";
+import { useAuth } from "../../../auth/AuthProvider";
+import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
+import { runly } from "../../../lib/runly";
+import { FileTypeIcon, fileTypeStyle } from "../../../components/FileTypeIcon";
+import { highlightParts } from "../../../lib/universal/query/search";
+import { matchKind } from "../../../lib/universal/contextResults";
+import { useRuntimeModules } from "../../useRuntimeModules";
+import { isFreshReply } from "./useHomeConversation";
+import { OriginBadge } from "./HomeMessages";
+
+const FilesContentViewer = lazy(() => import("../../../modules/runly.files/components/FilesContentViewer").then((m) => ({ default: m.FilesContentViewer })));
+
+const SCOPES = [
+  { value: "all", label: "Todo" },
+  { value: "modules", label: "Módulos" },
+  { value: "inventory", label: "Inventario" },
+  { value: "files", label: "Archivos" },
+  { value: "content", label: "Contenido" },
+];
+const SCOPE_TEXT = { all: "", modules: " en módulos", inventory: " en inventario", files: " en archivos", content: " en el contenido de archivos" };
+const KIND_LABEL = { image: "imágenes", pdf: "PDF", doc: "documentos de texto", sheet: "hojas de cálculo", csv: "CSV", text: "texto" };
+const FILE_PAGE = 10;
+const fileTarget = (id) => `/app/m/runly.files/files/${id}`;
+const day = (iso) => (iso ? new Date(iso).toLocaleDateString("es-MX", { dateStyle: "medium" }) : "");
+
+const wantsRecords = (scope) => scope === "all" || scope === "modules" || scope === "inventory";
+const wantsFiles = (scope) => scope === "all" || scope === "files" || scope === "content";
+
+function Snippet({ text, terms }) {
+  return (
+    <p className="mt-1 line-clamp-3 break-words text-xs text-[hsl(var(--muted-foreground))]">
+      {highlightParts(text, terms).map((p, i) => (p.hit ? <mark key={i} className="rounded-sm bg-amber-300/40 px-0.5 text-[hsl(var(--foreground))]">{p.text}</mark> : <span key={i}>{p.text}</span>))}
+    </p>
+  );
+}
+
+function Badge({ children, title }) {
+  return <span title={title} className="shrink-0 rounded-full bg-[hsl(var(--foreground)/0.06)] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">{children}</span>;
+}
+
+function FileHit({ file, onOpen, moduleName }) {
+  const m = file.contentMatch;
+  const kind = matchKind(m);
+  const origin = !file.moduleKey || file.moduleKey === "runly.files" ? "Archivos" : `Adjunto en ${moduleName(file.moduleKey)}`;
+  return (
+    <li className="flex min-w-0 gap-3 rounded-[1rem] p-2.5 hover:bg-[hsl(var(--foreground)/0.04)]">
+      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", fileTypeStyle(file.mimeType, file.originalName).tile)}>
+        <FileTypeIcon mimeType={file.mimeType} name={file.originalName} size={16} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="min-w-0 max-w-full truncate text-sm font-medium">{file.originalName ?? "Documento"}</span>
+          {m ? <Badge title={kind.label}>{m.source === "ocr" ? "OCR" : "Contenido"}</Badge> : <Badge title="Coincide en el nombre o los datos del archivo">Nombre</Badge>}
+          {m?.approximate && <Badge title="La coincidencia no es exacta">Aproximada</Badge>}
+        </div>
+        <p className="mt-0.5 truncate text-xs text-[hsl(var(--muted-foreground))]">
+          {[origin, m?.reference || (m?.page != null ? `página ${m.page}` : null), day(file.updatedAt ?? file.createdAt)].filter(Boolean).join(" · ")}
+        </p>
+        {m?.snippet && <Snippet text={m.snippet} terms={m.terms ?? []} />}
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpen(file)}>Abrir</Button>
+          <Button asChild variant="ghost" size="sm" className="gap-1.5"><Link to={fileTarget(file.id)}><ExternalLink size={13} aria-hidden /> Ver en Archivos</Link></Button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function RecordGroup({ group }) {
+  return (
+    <div>
+      <p className="px-2.5 pb-1 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">{group.label}{group.total > group.items.length ? ` · ${group.total}` : ""}</p>
+      <ul>
+        {group.items.map((item) => (
+          <li key={`${group.source}:${item.id}`}>
+            <Link to={item.target} className="flex min-w-0 items-center gap-2 rounded-[1rem] px-2.5 py-2 hover:bg-[hsl(var(--foreground)/0.04)]">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{item.title}</span>
+                {item.subtitle && <span className="block truncate text-xs text-[hsl(var(--muted-foreground))]">{item.subtitle}</span>}
+              </span>
+              <Badge title="Coincide en el nombre o los datos del registro">Nombre o datos</Badge>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {group.seeAllTarget && group.total > group.items.length && <Link to={group.seeAllTarget} className="px-2.5 text-xs font-medium text-(--brand-primary) hover:underline">Ver todos</Link>}
+    </div>
+  );
+}
+
+function Notice({ icon: Icon = Info, children, tone }) {
+  return (
+    <p className={cn("flex items-start gap-2 rounded-[1rem] px-3 py-2 text-xs", tone === "warn" ? "bg-amber-500/10 text-amber-800 dark:text-amber-200" : "bg-[hsl(var(--foreground)/0.04)] text-[hsl(var(--muted-foreground))]")}>
+      <Icon size={13} className="mt-0.5 shrink-0" aria-hidden /> <span className="min-w-0">{children}</span>
+    </p>
+  );
+}
+
+function SearchResults({ recipe }) {
+  const { session } = useAuth();
+  const token = session?.access_token;
+  const { activeCompanyId } = useActiveCompany();
+  const { availableModules } = useRuntimeModules();
+  const moduleName = useCallback((key) => availableModules.find((m) => m.key === key)?.name ?? key, [availableModules]);
+  const [viewing, setViewing] = useState(null);
+  const { q, scope, fileKind } = recipe;
+  const base = ["home-search", activeCompanyId, q, scope, fileKind];
+
+  const records = useQuery({
+    queryKey: [...base, "records"],
+    enabled: Boolean(token) && wantsRecords(scope) && !fileKind,
+    queryFn: ({ signal }) => runly.search.global(q, { limit: 8, module: scope === "inventory" ? "runly.inventory" : undefined, signal }, token),
+    staleTime: 60_000,
+  });
+  const files = useInfiniteQuery({
+    queryKey: [...base, "files"],
+    enabled: Boolean(token) && wantsFiles(scope),
+    initialPageParam: null,
+    queryFn: ({ pageParam, signal }) => runly.contentIntelligence.search({ q, searchIn: scope === "content" ? "content" : "all", kind: fileKind ?? undefined, limit: FILE_PAGE, cursor: pageParam ?? undefined }, token, signal),
+    getNextPageParam: (last) => last?.nextCursor ?? undefined,
+    staleTime: 60_000,
+  });
+
+  // The federated search lists files by name too; the content search already covers them (with their match).
+  const groups = (records.data?.groups ?? []).filter((g) => g.source !== "files" || !wantsFiles(scope));
+  const firstPage = files.data?.pages?.[0];
+  const hits = (files.data?.pages ?? []).flatMap((p) => p?.data ?? []);
+  const disabled = firstPage?.state === "disabled";
+  const filesDenied = [401, 403].includes(files.error?.status);
+  const loading = records.isLoading || files.isLoading;
+  const empty = !loading && !groups.length && !hits.length && !records.isError && !files.isError;
+
+  return (
+    <div className="w-full space-y-3">
+      {loading && <p className="flex items-center gap-2 px-1 text-xs text-[hsl(var(--muted-foreground))]"><Loader2 size={13} className="animate-spin" aria-hidden /> Buscando...</p>}
+      {records.data?.fallback && <Notice>Sin resultados en inventario; estos son de otros módulos.</Notice>}
+      {groups.map((g) => <RecordGroup key={`${g.source}:${g.moduleKey}`} group={g} />)}
+      {hits.length > 0 && (
+        <div>
+          <p className="px-2.5 pb-1 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">Archivos</p>
+          <ul>{hits.map((f) => <FileHit key={f.id} file={f} onOpen={setViewing} moduleName={moduleName} />)}</ul>
+          {files.hasNextPage && (
+            <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={files.isFetchingNextPage} onClick={() => files.fetchNextPage()}>
+              {files.isFetchingNextPage && <Loader2 size={13} className="animate-spin" aria-hidden />} Ver más archivos
+            </Button>
+          )}
+        </div>
+      )}
+      {empty && !disabled && <Notice icon={SearchX}>Sin resultados para «{q}»{SCOPE_TEXT[scope]}{fileKind ? ` (solo ${KIND_LABEL[fileKind]})` : ""}.</Notice>}
+      {disabled && wantsFiles(scope) && <Notice>La búsqueda dentro del texto de los archivos está desactivada en esta empresa; solo se buscó por nombre{wantsRecords(scope) ? " y en los módulos" : ""}. Un administrador la activa en Configuración, Archivos y OCR, «Buscar en el texto reconocido».</Notice>}
+      {firstPage?.pendingProcessing && <Notice tone="warn">Hay archivos que todavía se están procesando; su contenido aún no aparece en la búsqueda.</Notice>}
+      {filesDenied && <Notice icon={Lock}>No tienes permiso para buscar en archivos. Esto no significa que no existan.</Notice>}
+      {files.isError && !filesDenied && <Notice tone="warn">No se pudo buscar en archivos (índice no disponible). <button type="button" className="font-medium underline" onClick={() => files.refetch()}>Reintentar</button></Notice>}
+      {records.isError && <Notice tone="warn">No se pudo buscar en los módulos. <button type="button" className="font-medium underline" onClick={() => records.refetch()}>Reintentar</button></Notice>}
+      {viewing && (
+        <Suspense fallback={null}>
+          <FilesContentViewer
+            key={`${session?.user?.id}|${activeCompanyId}`}
+            initialQuery={viewing.contentMatch ? q : ""}
+            open
+            onOpenChange={(o) => { if (!o) setViewing(null); }}
+            files={[viewing]}
+            activeIndex={0}
+            onIndexChange={() => {}}
+            onResolveSignedUrl={async (f) => (await runly.files.getSignedUrl(f.id, token).catch(() => null))?.data?.signedUrl ?? null}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+export function SearchMessage({ message, onSend }) {
+  const home = message.home;
+  const recipe = { q: home.q, scope: home.scope ?? "all", fileKind: home.fileKind ?? null };
+  const [open, setOpen] = useState(() => isFreshReply(message.clientKey));
+  const send = (next) => onSend({ text: `Buscar «${next.q}»${SCOPE_TEXT[next.scope]}${next.fileKind ? `, solo ${KIND_LABEL[next.fileKind]}` : ""}`, user: { kind: "search", ...next } });
+  return (
+    <div className="fluid-glass w-full rounded-[1.5rem] p-3 md:p-4">
+      <div className="flex flex-wrap items-center gap-2 px-1 text-xs text-[hsl(var(--muted-foreground))]">
+        <OriginBadge origin="runly" /> <Search size={12} aria-hidden /> <span className="min-w-0 truncate">{message.body}</span>
+        {recipe.fileKind && (
+          <button type="button" onClick={() => send({ ...recipe, fileKind: null })} className="flex cursor-pointer items-center gap-1 rounded-full bg-(--brand-primary)/10 px-2 py-0.5 font-medium text-[hsl(var(--foreground))]" aria-label={`Quitar el filtro ${KIND_LABEL[recipe.fileKind]}`}>
+            Solo {KIND_LABEL[recipe.fileKind]} <X size={11} aria-hidden />
+          </button>
+        )}
+      </div>
+      {/* Compact scope chips: one row that scrolls sideways on narrow screens instead of squeezing the labels. */}
+      <div role="radiogroup" aria-label="Buscar en" className="mt-2 flex gap-1 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "none" }}>
+        {SCOPES.map((o) => {
+          const active = o.value === recipe.scope;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => !active && send({ ...recipe, scope: o.value, fileKind: wantsFiles(o.value) ? recipe.fileKind : null })}
+              className={cn("h-8 shrink-0 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50",
+                active ? "bg-(--brand-primary)/12 text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.05)] hover:text-[hsl(var(--foreground))]")}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3">
+        {open ? <SearchResults recipe={recipe} /> : (
+          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Ver resultados actuales</Button>
+        )}
+      </div>
+    </div>
+  );
+}

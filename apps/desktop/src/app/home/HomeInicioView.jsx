@@ -109,7 +109,7 @@ export function HomePrefsMenu({ appCount, onShowApps, onClassic }) {
 }
 
 // conversation (Home 3): the open conversation view, built by WorkspaceHome; it takes the Inicio like a MirAI chat does.
-export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, conversation, onHistory, onQuery, miraiAvailable, onAttach, onRecord }) {
+export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, conversation, onHistory, onQuery, miraiAvailable, onAttach, onRecord, onSearch }) {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
   const { favorites, toggleFavorite } = useAppViewPrefs();
@@ -188,7 +188,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       {!isMobile && (
         // layout="position": when searching starts the composer glides down to the bottom instead of jumping.
         <motion.div variants={fadeRise} layout="position" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
-          <HomeComposer variant="hero" opensUp={searchMode} onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} onRecord={onRecord} />
+          <HomeComposer variant="hero" opensUp={searchMode} onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} onRecord={onRecord} onSearch={onSearch} />
         </motion.div>
       )}
 

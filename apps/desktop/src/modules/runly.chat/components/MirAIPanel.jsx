@@ -109,7 +109,9 @@ export function MirAIPanel({ open, onOpenChange, conversationId, focusMessage })
   }, [open]);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Scroll only the list: scrollIntoView would also move the page behind the sheet.
+    const list = listEndRef.current?.parentElement;
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
   }, [messages.length, send.isPending]);
 
   function submit() {

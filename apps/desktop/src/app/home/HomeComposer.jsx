@@ -20,6 +20,7 @@ import { ScopeChip } from "../../components/ScopeChip";
 import { FileTypeIcon, fileTypeStyle } from "../../components/FileTypeIcon";
 import { ACCEPT, kindOf, pastedFiles } from "../../lib/universal/query/attachments";
 import { recordRefOf } from "../../lib/universal/recordSources";
+import { parseSearch, parseSearchRefinement, refineSearch } from "../../lib/universal/query/search";
 
 const PREFIXES = [
   { prefix: "/", label: "Comandos" },
@@ -109,7 +110,27 @@ const MIRAI_PREFIX = /^@mirai\s+/i;
 // onQuery(query, text) (Home 2.1): a deterministic query row was chosen; queryPlan is the plan on screen
 // (continuations like "solo Cisco" change it). Without onQuery the composer offers no query rows.
 // onAttach(files) (Home 2.1 Q3): attach button, pasted files. It does not depend on MirAI.
-export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach, attachments = [], onRemoveAttachment, opensUp = false, onRecord }) {
+// Block E: onSearch(recipe, text) runs a deterministic search turn (records + the existing file index, no model).
+// Explicit phrasing ("busca ...", "documentos que mencionen ...") puts the row first, so Enter searches; any other text
+// gets it last. lastSearch: the recipe on screen, for "solo las imágenes".
+const SEARCH_SCOPE_TEXT = { all: "en registros y archivos", modules: "en módulos", inventory: "en inventario", files: "en archivos", content: "en el contenido de archivos" };
+function searchRow(recipe, refine) {
+  return {
+    key: `home-search:${recipe.scope}:${recipe.fileKind ?? ""}:${recipe.q}`, kind: "intent", title: `Buscar «${recipe.q.length > 60 ? `${recipe.q.slice(0, 57)}...` : recipe.q}»`,
+    subtitle: refine ? `Afinar la búsqueda anterior ${SEARCH_SCOPE_TEXT[recipe.scope]}` : `${SEARCH_SCOPE_TEXT[recipe.scope][0].toUpperCase()}${SEARCH_SCOPE_TEXT[recipe.scope].slice(1)}, sin IA`,
+    keywords: [], icon: "Search", action: { type: "home-search", recipe }, target: null, blocked: false,
+  };
+}
+function withSearchRow(sections, text, lastSearch) {
+  if (!text || /^[/@#>?]/.test(text)) return sections;
+  const change = lastSearch ? parseSearchRefinement(text) : null;
+  const explicit = change ? refineSearch(lastSearch, change) : parseSearch(text);
+  if (explicit) return [{ id: "home-search", title: "Buscar", items: [searchRow(explicit, Boolean(change))] }, ...sections];
+  if (text.length < 2) return sections;
+  return [...sections, { id: "home-search", title: "Buscar", items: [searchRow({ q: text.slice(0, 200), scope: "all", fileKind: null }, false)] }];
+}
+
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach, attachments = [], onRemoveAttachment, opensUp = false, onRecord, onSearch, lastSearch = null }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
@@ -126,7 +147,8 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const up = dock || opensUp;
 
   // An empty query shows the prefix hints and the palette recents, not the whole catalog.
-  const sections = !trimmedQuery && !modeMeta && !scopeModule ? engine.sections.filter((s) => s.id === "recent") : engine.sections;
+  const baseSections = !trimmedQuery && !modeMeta && !scopeModule ? engine.sections.filter((s) => s.id === "recent") : engine.sections;
+  const sections = useMemo(() => withSearchRow(baseSections, onSearch && !modeMeta && !scopeModule ? trimmedQuery : "", lastSearch), [baseSections, onSearch, modeMeta, scopeModule, trimmedQuery, lastSearch]);
   const flat = sections.flatMap((s) => s.items);
   const canMirai = engine.miraiAvailable && Boolean(onMiraiSend);
   const mirai = miraiMode && canMirai;
@@ -194,6 +216,14 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   }, [selectedIndex]);
 
   function runItem(item) {
+    if (item.action?.type === "home-search") {
+      onSearch(item.action.recipe, query.trim());
+      setQuery("");
+      clearScope();
+      setOpen(false);
+      inputRef.current?.blur();
+      return;
+    }
     // Choosing MirAI in the results switches the composer to MirAI mode instead of opening the side panel.
     if (item.action?.type === "mirai" && canMirai) {
       // A guided starter ("Crear una solicitud de compra") opens the conversation right away.

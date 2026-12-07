@@ -15,6 +15,7 @@ import { saveBlob } from "../../../modules/runly.inventory/lib/save-blob";
 import { HomeTempRecognition } from "../HomeTempRecognition";
 import { filesFor, restoreFiles } from "./tabFiles";
 import { isFreshReply } from "./useHomeConversation";
+import { SearchMessage } from "./HomeSearchMessage";
 
 const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
 const HomeAttachmentWorkspace = lazy(() => import("../HomeAttachmentWorkspace"));
@@ -65,7 +66,7 @@ export function UserMessage({ message, pending, onRetry, onCancel }) {
       {message.home?.kind === "mirai" && !pending && <span className="flex items-center gap-1 text-[11px] text-[hsl(var(--muted-foreground))]"><Sparkles size={11} aria-hidden /> Para MirAI</span>}
       {pending?.status === "sending" && (
         <p className="flex items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))]" role="status">
-          <Loader2 size={12} className="animate-spin" aria-hidden /> {message.home?.kind === "query" ? "Consultando..." : message.home?.kind === "mirai" ? "MirAI está pensando..." : "Enviando..."}
+          <Loader2 size={12} className="animate-spin" aria-hidden /> {message.home?.kind === "query" ? "Consultando..." : message.home?.kind === "search" ? "Buscando..." : message.home?.kind === "mirai" ? "MirAI está pensando..." : "Enviando..."}
           <button type="button" onClick={onCancel} className="cursor-pointer underline-offset-2 hover:underline">Cancelar</button>
         </p>
       )}
@@ -318,6 +319,7 @@ export function AssistantMessage({ message, sources, onSend, onContinueFrom, onM
   if (home.kind === "clarify") return <ClarifyMessage message={message} sources={sources} onSend={onSend} onMirai={onMirai} />;
   if (home.kind === "record") return <RecordMessage message={message} />;
   if (home.kind === "document") return <DocumentMessage message={message} />;
+  if (home.kind === "search") return <SearchMessage message={message} onSend={onSend} />;
   if (home.kind === "error") {
     return (
       <div className="flex w-full max-w-2xl items-start gap-2 rounded-[1.25rem] border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.06)] px-4 py-3 text-sm" role="alert">

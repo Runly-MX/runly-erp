@@ -6,7 +6,7 @@ import { z } from "zod";
 export const HOME_MESSAGE_VERSION = 1;
 export const HOME_MESSAGE_KINDS = [
   "text", "query", "result", "clarify", "record", "export", "report", "attachment", "attachments", "dataset", "document", "error", "proposal",
-  "mirai", "answer",
+  "mirai", "answer", "search",
 ];
 // Kinds the browser may declare as Runly's reply; result, clarify, proposal and answer are only ever written by the server.
 export const HOME_CLIENT_REPLY_KINDS = ["text", "record", "export", "report", "attachment", "dataset", "document", "error"];
@@ -42,6 +42,15 @@ const FILE_KIND = z.enum(["sheet", "csv", "pdf", "word", "text", "image"]);
 const attachedFile = z.object({ refId: REF, name: SHORT, fileKind: FILE_KIND, bytes: z.number().int().nonnegative() }).strict();
 // What a query turn asked for besides the answer: a file to download, generated once when the turn is sent.
 const queryIntent = { action: z.enum(["export", "report"]).nullable().optional(), format: z.enum(["xlsx", "csv", "pdf"]).nullable().optional() };
+// Block E: a deterministic search over records and the existing file index. Only the recipe is stored, never hits or
+// snippets: results are fetched when shown, with the reader's permissions at that moment.
+export const HOME_SEARCH_SCOPES = ["all", "modules", "inventory", "files", "content"];
+export const HOME_SEARCH_FILE_KINDS = ["image", "pdf", "doc", "sheet", "csv", "text"];
+const searchRecipe = {
+  q: z.string().trim().min(1).max(200),
+  scope: z.enum(HOME_SEARCH_SCOPES).default("all"),
+  fileKind: z.enum(HOME_SEARCH_FILE_KINDS).nullable().default(null),
+};
 
 export const homeMessageSchema = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("text") }).strict(),
@@ -78,6 +87,7 @@ export const homeMessageSchema = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("proposal"), miraiProposalId: z.string().uuid() }).strict(),
   // Block C: the person asked MirAI explicitly (@MirAI or "Preguntar a MirAI") inside the Home conversation.
   z.object({ ...base, kind: z.literal("mirai") }).strict(),
+  z.object({ ...base, kind: z.literal("search"), ...searchRecipe }).strict(),
   // MirAI's generative answer: plain text (the message body), plus recipes it showed (result plans, record ids), never
   // rows. `uses`: the modules it read and the reader's access key then, to hide it from a reader who lost access.
   z.object({
@@ -102,6 +112,7 @@ export const homeTurnSchema = z.object({
   user: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text") }).strict(),
     z.object({ kind: z.literal("mirai") }).strict(),
+    z.object({ kind: z.literal("search"), ...searchRecipe }).strict(),
     z.object({ kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false), ...queryIntent }).strict(),
     z.object({ kind: z.literal("attachments"), files: z.array(attachedFile).min(1).max(5) }).strict(),
   ]),

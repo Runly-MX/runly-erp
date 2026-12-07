@@ -201,7 +201,8 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
   }
   async function search(args, query) {
     const companyId = args.activeContext.companyId;
-    if (!(await effective(companyId)).searchEnabled) return { data: [], nextCursor: null };
+    // state: 'disabled' lets callers say "Content Intelligence is off" instead of "no matches" (additive field).
+    if (!(await effective(companyId)).searchEnabled) return { data: [], nextCursor: null, state: 'disabled' };
     const q = String(query.q ?? '').trim().slice(0, 200);
     const { normalized,terms,exact:tsquery,expanded } = searchQuery(q);
     if (!normalized) return { data: [], nextCursor: null };
@@ -265,9 +266,13 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       data.push({ ...file, contentMatch: match ? { source: match.source, page: match.unit, reference: match.reference, snippet: match.text.slice(at, at + 240), terms,
         approximate:!match.exact } : null });
     }
+    // Files of the company still waiting for recognition (first page only, capped): "may not be indexed yet" is then a
+    // fact, not a guess. Only whether any exist: no count and no file names.
+    const [pending] = cursor ? [null] : await prisma.$queryRaw`SELECT count(*)::int AS n FROM (SELECT 1 FROM runly_content.job
+      WHERE company_id=${companyId}::uuid AND state IN ('pending','processing') LIMIT 1) q`;
     // Never expose that a page of invisible candidates exists. Mixed-visibility
     // broad searches can be incomplete until visibility is pushed into ranking.
-    return { data, nextCursor: data.length === pageSize ? encodeCursor(candidates.at(-1),cursorScope) : null };
+    return { data, nextCursor: data.length === pageSize ? encodeCursor(candidates.at(-1),cursorScope) : null, state: 'ok', ...(pending ? { pendingProcessing: pending.n > 0 } : {}) };
   }
   // Capped, cached count: never a full scan per dashboard refresh. `capped` means "at least this many".
   const eligibleCache = new Map();
