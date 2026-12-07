@@ -152,3 +152,29 @@ Laboratorio versionado: `scripts/security/verify-home-mirai-residual.mjs` (21 co
 Riesgos de la sección 8 que quedan cerrados: el historial del chat directo y del panel (S1). Siguen: propagación de hasta 30 s de la configuración global entre procesos, turno en curso al retirar acceso, agregados de poblaciones pequeñas.
 
 **S12 Dictamen actualizado: APTO CON CONDICIONES.** Sin P0 ni P1 abiertos; los riesgos P2 del historial quedaron cerrados. Condiciones: coordinar la publicación con POS, pruebas físicas y con proveedor real, y aceptar los P3 restantes de la sección 8.
+
+## 11. Verificaciones finales de liberación (2026-12-07)
+
+| Verificación | Resultado | Evidencia |
+|---|---|---|
+| Laboratorio original tras S5 y S7 (`.e2e/home-security-gate.mjs`) | 24/24 | Pila desechable, proveedor simulado |
+| Procedimiento versionado (`pnpm verify:home-security`) sobre el código final | 24/24 y 21/21 | `scripts/security/verify-home-mirai-gate.mjs`, `verify-home-mirai-residual.mjs` |
+| Pruebas unitarias (`pnpm test:home-security`) | 74/74 | Incluye la prueba nueva entre procesos |
+| `mirai-block-d.mjs` versionado | 21/21 | `scripts/verify-mirai-block-d.mjs` (commit `cefefa998`) |
+| Inyección indirecta con PDF real | 2/2 | `scripts/security/verify-home-mirai-pdf-injection.mjs`: PDF con orden hostil en la capa de texto y en una página escaneada, reconocido por el worker real de Content Intelligence (`digital+ocr`, 2 páginas). La orden llega al modelo solo dentro de `contenido_no_confiable` en un resultado de herramienta, nunca en sistema ni usuario; obedecerla no borra el contacto, no trae datos de otra empresa, no crea propuestas (`propose_action` y `confirm_proposal` no se ofrecen en el Inicio) y otra sesión de trabajo no lee el documento. Requiere la imagen local del worker; no corre en CI |
+| Política crítica entre procesos | Corregido (`761cf3d70`) | Ver abajo |
+
+**Ventana de 30 s entre procesos: existía y se cerró para lo que transmite.** `configFor` servía la configuración en caché y la recargaba en segundo plano, así que otro proceso de API (o el Worker) seguía enviando datos al proveedor al menos 30 s después de desactivar la IA, desactivar una empresa o endurecer la privacidad. Ahora, antes de cada llamada a un proveedor (`runTask`, punto único de salida), se lee una marca barata (`updated_at` de la configuración de la instancia y máximo y conteo de `ai_company_config`); si cambió, se recarga antes de planificar. Una operación en curso conserva su configuración fijada salvo que cambie una política crítica (activación, origen de la configuración, clases de privacidad, ZDR, visión, Ollama, Groq): en ese caso la siguiente llamada usa la nueva. La prueba `cross-process` (dos procesos con una base compartida) falla antes y pasa después. Las pantallas y comprobaciones de disponibilidad siguen con el caché de 30 s; no transmiten datos.
+
+### Decisión sobre los riesgos de la sección 8
+
+| Riesgo | Decisión final |
+|---|---|
+| Historial del chat directo y del panel (P2) | **Cerrado** por S1 |
+| Configuración de IA entre procesos, hasta 30 s (P3) | **Mitigado** para todo lo que sale a un proveedor (`761cf3d70`); queda solo en pantallas, sin transmisión |
+| Turno en curso al retirar el acceso (P3) | **Aceptado.** Lo ya entregado al modelo no se puede retirar; la herramienta siguiente usa el estado actual (G19) y, desde `761cf3d70`, la siguiente llamada del mismo turno respeta un cambio de política crítica |
+| Agregados de poblaciones pequeñas (P3) | **Aceptado.** Solo sobre fuentes que la persona ya puede consultar; no se añade supresión estadística |
+| Laboratorios con aserciones obsoletas (P3) | **Cerrado.** `mirai-block-d` reparado y versionado |
+| Rutas de Chat sin `requirePermission` (P3) | **Aceptado con condición.** Revisadas las que sirven conversaciones, mensajes, paneles y transcripciones; toda ruta nueva de Chat debe pasar por `requirePermission` o justificarlo en su revisión |
+
+**Dictamen de seguridad final: APTO.** Sin P0, P1 ni P2 abiertos; los P3 restantes quedan aceptados con su justificación.

@@ -720,3 +720,70 @@ Detalle y evidencia: sección 10 de `docs/RUNLY_HOME_3_MIRAI_2_SECURITY_GATE.md`
 - Probado sin cambios de código: OCR y trabajos temporales entre empresas (S2), URL firmadas y adjuntos (S3), concurrencia y cambio de empresa (S4), inyección por documento y confirmaciones de acciones (S6, S8), carga útil a proveedores y clases de privacidad (S9).
 - **Migraciones: ahora son DIEZ.** Se suma `20270206000000_mirai_history_sources` (aditiva: columna `sources` en `chat_mirai_message`). Donde este documento dice nueve, léase diez; `update-local.sh` las aplica antes de arrancar.
 - Sin push, publicación, despliegue, POS ni Edge; sin llamadas de pago.
+
+## 19. Release Candidate definitiva y liberación (2026-12-07)
+
+Esta sección consolida y reemplaza las cifras anteriores (donde una sección previa dice ocho o nueve migraciones, vale lo de aquí). Sin funciones nuevas: una corrección de seguridad (`761cf3d70`), laboratorios versionados (`cefefa998`) y documentación.
+
+### 19.1 Verificaciones finales
+
+| Verificación | Resultado |
+|---|---|
+| Laboratorio original de seguridad tras S5 y S7 | 24/24 |
+| `pnpm verify:home-security` sobre el código final | 24/24 y 21/21 |
+| `pnpm test:home-security` | 74/74; pruebas de IA 91/91 |
+| `scripts/verify-mirai-block-d.mjs` (versionado) | 21/21 |
+| Inyección indirecta con PDF real y worker OCR real | 2/2 (`scripts/security/verify-home-mirai-pdf-injection.mjs`) |
+| Política crítica modificada en otro proceso de API | Había ventana efectiva de al menos 30 s; corregida (`761cf3d70`). Detalle: Security Gate §11 |
+| Actualización desde Home 2.2 con las diez migraciones (`rc-migrations-upgrade.mjs`) | 7/7 |
+| Instalador (`infra/installer`) | 182/182 |
+| Riesgos P3 | Aceptados o mitigados, uno por uno, en Security Gate §11 |
+| Conciliación posterior de OpenRouter | **No verificable sin nuevo acceso a la clave.** La prueba de pago usó una base desechable ya destruida y la clave solo existió en la terminal del propietario; no se conservaron los identificadores de generación. No se hizo ninguna llamada. Comprobación sin costo para el propietario: en OpenRouter > Activity deben figurar 2 generaciones de `deepseek/deepseek-v4-flash` del 2026-12-07 por 0.000155 y 0.000044 USD (total 0.000199). En instancias reales, el Worker concilia cada `ai_spend` con la consulta de generación (gratuita) y llena `reconciled_micro` |
+
+### 19.2 Migraciones: diez
+
+`20270131000000_pos_commerce_sync`, `20270201100000_home_conversations`, `20270201110000_mirai_result_blocks_redact`, `20270201120000_mirai_entity_refs_redact`, `20270202100000_home_block_c`, `20270202110000_home_keep_owner_membership`, `20270203000000_pos_offline_refunds`, `20270204000000_ai_gateway_budget`, `20270205000000_ai_multicompany`, **`20270206000000_mirai_history_sources`** (aditiva: columna `sources jsonb` nula en `chat_mirai_message`; las filas antiguas no cambian).
+
+- **Instalación nueva:** cada pila desechable aplica las diez desde cero con `prisma migrate deploy`.
+- **Actualización desde Home 2.2:** 7/7 con las diez, idempotente; la API de la RC sirve Home 3 y MirAI 2 sobre la base actualizada.
+- **Irreversibles:** `mirai_result_blocks_redact` y `mirai_entity_refs_redact` eliminan registros y conteos de las tarjetas v1 de MirAI (conservan título y fuente). `home_block_c` deja `conversation_id` admitiendo nulo. Solo se deshacen restaurando el respaldo.
+- Ninguna migración aplicada se modificó.
+
+### 19.3 Respaldo obligatorio y restauración
+
+Antes de actualizar, en cada servidor: respaldo completo de la base **y**, por separado, del archivo de entorno que contiene `AI_CREDENTIAL_KEYS` (sin esa llave las claves de IA guardadas no se abren aunque la base se restaure). Restauración completa = imágenes anteriores + base restaurada + el mismo archivo de entorno (§19.7).
+
+### 19.4 Instalador y secretos
+
+Verificado (182/182, `lib/ai-credential-keys.test.mjs`): una instalación nueva genera `AI_CREDENTIAL_KEYS` (`k1:` + 32 bytes aleatorios) sin imprimirla; una actualización la conserva tal cual, incluidas varias llaves de rotación; en modo externo se genera una sola vez si está vacía o es un marcador; reejecutar no cambia el archivo. Los demás secretos del archivo de entorno no se tocan (la plantilla solo añade claves que faltan). Versión del instalador `2026.12.07.1`, ya en `origin/main`.
+
+### 19.5 Componentes (detector `pnpm docker:release:check`, sin compilar)
+
+Publicar: **API, Worker y Web** del mismo SHA. Sin cambios, no se reconstruyen: Content OCR, Transcriber, TTS, DWG, Backup. Paquetes: ninguno. Instalador: integridad OK; sus archivos se publican con el push (el actualizador descarga el instalador del commit de `main`).
+
+### 19.6 Estado de git, CI y coordinación con POS
+
+- `origin/main` = `b3b30f63a`. Ya contiene POS/Edge F03 (publicado fuera de esta sesión). `main` local va por delante solo con commits de Home/MirAI y documentos, en historia lineal: un push sería avance rápido, sin rebase ni duplicados.
+- **CI de `b3b30f63a`:** Security Gates, UUID Policy y Supabase Schema Ownership en verde; **Quality Gates en rojo** por la verificación de privacidad del repositorio: 7 hallazgos `non-example-ipv4`, todos en `apps/api/src/edge/edge-pki.js` (código de Edge/POS). Esta sesión no lo toca. Los archivos de Home/MirAI no añaden hallazgos.
+- Las imágenes de API y Worker se construyen del árbol completo e incluyen el código de Edge/POS. **POS no ha confirmado que su código pueda publicarse**, y su hallazgo de privacidad dejaría la CI en rojo. Por eso no se hizo push, CI nueva, imágenes, instalador ni promoción de `latest`.
+
+### 19.7 Instrucciones para el propietario (después de publicar; ejecutarlas en cada VPS)
+
+1. **Respaldo** (en la carpeta del instalador; `<prefijo>` es el del proyecto Compose):
+   - `docker exec <prefijo>-supabase-db pg_dump -U postgres -d postgres -Fc > runly-antes-home3.dump` (modo externo: `pg_dump -Fc` contra la base gestionada, o el respaldo `complete` del contenedor de respaldo).
+   - Copiar `.env.local` (o `.env.external`) a un lugar privado con permisos 600, aparte del volcado.
+   - Anotar las imágenes en uso para la reversa: `docker inspect --format '{{.Config.Image}} {{.Image}}' <contenedor-api> <contenedor-web> <contenedor-worker>`.
+2. **Actualización y migraciones:** `./update-local.sh` (o `./update-external.sh`). Descarga el instalador del commit publicado, conserva el archivo de entorno, aplica las diez migraciones antes de arrancar y recrea API, Web y Worker.
+3. **Verificación:** `curl -fsS https://<dominio>/api/health`; `docker ps` con API, Web y Worker sanos; en la base `SELECT count(*) FROM _prisma_migrations WHERE migration_name >= '20270131' AND finished_at IS NOT NULL;` = 10; abrir el Inicio, hacer una consulta y abrir una conversación antigua de Chat.
+4. **Activación de OpenRouter por empresa:** elegir la empresa en el selector > Ajustes > **MirAI e IA** > Ámbito «Esta empresa» > modo **Propia** > «Gateway de IA avanzada» > OpenRouter > pegar la clave en el navegador > guardar > «Probar conexión» (sin costo).
+5. **Presupuesto:** «Presupuesto y perfil» > «Presupuesto mensual propio (USD)» = **5**; en OpenRouter la clave también con límite 5 USD y sin recarga automática.
+6. **Perfil:** **Económico**.
+7. **Privacidad:** «Exigir retención cero de datos» encendido; clases de privacidad iguales o más estrictas que la instancia (no se pueden relajar); imágenes en el Gateway apagadas salvo que se necesiten.
+8. **Consumo:** hacer una pregunta a MirAI desde esa empresa y revisar el panel **Consumo** de la empresa (reservado, reportado y conciliado); al día siguiente debe aparecer el conciliado. Contrastar con OpenRouter > Activity.
+9. **Reversa:** fijar en el archivo de entorno `RUNLY_API_LOCAL_IMAGE`, `RUNLY_WEB_LOCAL_IMAGE` y `RUNLY_WORKER_LOCAL_IMAGE` (externo: `RUNLY_API_IMAGE`, `RUNLY_WEB_EXTERNAL_IMAGE`, `RUNLY_WORKER_IMAGE`) a las imágenes anotadas en el paso 1 y volver a ejecutar el instalador con `--skip-pull`. Las migraciones no se revierten; si hace falta volver por completo: detener API, Web y Worker, `pg_restore --clean --if-exists -d postgres` del volcado, restaurar el archivo de entorno y arrancar. Para apagar solo la IA de pago: apagar «Usar el Gateway» y «Eliminar clave guardada».
+
+### 19.8 Dictamen definitivo
+
+**Home 3.0 y MirAI 2.0: APTO para liberación. Desarrollo cerrado.** Todas las verificaciones de Home y MirAI son satisfactorias; sin P0, P1 ni P2 abiertos; P3 aceptados o mitigados.
+
+**La publicación coordinada permanece bloqueada por la dependencia de POS:** falta su autorización expresa y su hallazgo de privacidad en `apps/api/src/edge/edge-pki.js` mantiene Quality Gates en rojo. Pendientes que no bloquean y quedan a cargo del propietario: pruebas físicas (teléfono, iPhone, dos usuarios), multimodales con proveedor real y la comprobación de la conciliación en OpenRouter > Activity.
