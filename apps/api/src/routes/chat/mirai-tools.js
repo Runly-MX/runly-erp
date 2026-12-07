@@ -343,7 +343,7 @@ export function buildToolRunners({
     if (resolved.error) return resolved;
     const conversationId = String(args?.conversationId || ctx.conversationId);
     try {
-      const rows = await callTranscriptService.listTranscripts({ conversationId, profileId: resolved.userId });
+      const rows = await callTranscriptService.listTranscripts({ conversationId, profileId: resolved.userId, companyId: resolved.companyId });
       return {
         transcripts: rows.map((t) => ({
           transcriptId: t.id,
@@ -365,7 +365,7 @@ export function buildToolRunners({
     const resolved = await resolveScopedErpContext(ctx);
     if (resolved.error) return resolved;
     try {
-      const row = await callTranscriptService.getTranscript({ transcriptId, profileId: resolved.userId });
+      const row = await callTranscriptService.getTranscript({ transcriptId, profileId: resolved.userId, companyId: resolved.companyId });
       if (row.status !== "READY") {
         return { transcriptId: row.id, status: row.status, note: "Esta transcripcion todavia no esta lista." };
       }
@@ -479,7 +479,7 @@ export function buildChannelToolRunners({ prisma, callTranscriptService }) {
   async function list_call_transcripts(_args, ctx) {
     if (!callTranscriptService) return { error: "Las transcripciones no estan disponibles aqui." };
     try {
-      const rows = await callTranscriptService.listTranscripts({ conversationId: ctx.conversationId, profileId: ctx.actorProfileId });
+      const rows = await callTranscriptService.listTranscripts({ conversationId: ctx.conversationId, profileId: ctx.actorProfileId, companyId: ctx.companyId ?? null });
       return {
         transcripts: rows.map((t) => ({
           transcriptId: t.id,
@@ -499,7 +499,7 @@ export function buildChannelToolRunners({ prisma, callTranscriptService }) {
     const transcriptId = String(args?.transcriptId ?? "").trim();
     if (!transcriptId) return { error: "Falta transcriptId." };
     try {
-      const row = await callTranscriptService.getTranscript({ transcriptId, profileId: ctx.actorProfileId });
+      const row = await callTranscriptService.getTranscript({ transcriptId, profileId: ctx.actorProfileId, companyId: ctx.companyId ?? null });
       if (row.status !== "READY") {
         return { transcriptId: row.id, status: row.status, note: "Esta transcripcion todavia no esta lista." };
       }

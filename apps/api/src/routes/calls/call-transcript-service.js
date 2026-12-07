@@ -686,15 +686,16 @@ export function createCallTranscriptService({
     return { id: updated.id, status: updated.status };
   }
 
-  async function listTranscripts({ conversationId, profileId }) {
+  // companyId (optional): the caller's active company; a transcript of another company is not served through it.
+  async function listTranscripts({ conversationId, profileId, companyId = null }) {
     await assertMember(conversationId, profileId);
     return prisma.callTranscript.findMany({
-      where: { conversationId },
+      where: { conversationId, ...(companyId ? { companyId } : {}) },
       orderBy: { createdAt: "desc" },
     });
   }
 
-  async function getTranscript({ transcriptId, profileId }) {
+  async function getTranscript({ transcriptId, profileId, companyId = null }) {
     const row = await prisma.callTranscript.findUnique({
       where: { id: transcriptId },
       include: {
@@ -710,7 +711,7 @@ export function createCallTranscriptService({
         },
       },
     });
-    if (!row) throw new CallTranscriptError("Transcripción no encontrada.", 404);
+    if (!row || (companyId && row.companyId !== companyId)) throw new CallTranscriptError("Transcripción no encontrada.", 404);
     await assertMember(row.conversationId, profileId);
     // Flatten the resolved name onto speakerLabel — TranscriptViewerDialog.jsx
     // already renders segment.speakerLabel as a plain string (anticipated

@@ -511,17 +511,17 @@ export function createCallsRouter({
       } catch (error) { return handleError(c, error, "Error regenerando la transcripción."); }
     },
   );
-  internal.get("/conversations/:conversationId/transcripts", async (c) => {
+  internal.get("/conversations/:conversationId/transcripts", requirePermission("chat.conversations.read"), async (c) => {
     try {
       const conversationId = conversationIdSchema.parse(c.req.param("conversationId"));
-      const data = await transcriptService.listTranscripts({ conversationId, profileId: await profileId(c) });
+      const data = await transcriptService.listTranscripts({ conversationId, profileId: await profileId(c), companyId: c.get("companyId") ?? null });
       return c.json({ data });
     } catch (error) { return handleError(c, error, "Error obteniendo transcripciones."); }
   });
-  internal.get("/transcripts/:transcriptId", async (c) => {
+  internal.get("/transcripts/:transcriptId", requirePermission("chat.conversations.read"), async (c) => {
     try {
       const transcriptId = transcriptIdSchema.parse(c.req.param("transcriptId"));
-      const data = await transcriptService.getTranscript({ transcriptId, profileId: await profileId(c) });
+      const data = await transcriptService.getTranscript({ transcriptId, profileId: await profileId(c), companyId: c.get("companyId") ?? null });
       return c.json({ data });
     } catch (error) { return handleError(c, error, "Error obteniendo la transcripción."); }
   });
