@@ -32,6 +32,9 @@ export default function CommerceOpDialog({ id, onClose, can }) {
 
   const op = detail.data?.data;
   const p = op?.payload ?? {};
+  // Refund envelopes carry ids only; names live in the sealed refund receipt attached to the operation.
+  const doc = op?.attachments?.receipt ?? {};
+  const nameOf = (l) => l.name ?? l.snapshot?.name ?? doc.lines?.find((x) => x.lineId === l.lineId)?.snapshot?.name ?? l.productId;
   const canResolve = can("pos.admin.update");
   const allowed = !op ? [] : [
     ...(op.state === "RECONCILE" || op.state === "WAITING_DEPENDENCY" ? ["RETRY"] : []),
@@ -61,8 +64,8 @@ export default function CommerceOpDialog({ id, onClose, can }) {
                 {op.device?.status && op.device.status !== "ACTIVE" ? <Row label="Dispositivo">Revocado ({KIND_LABELS[op.device.revocationKind ?? "ADMINISTRATIVE"]}) el {when(op.device.revokedAt)}</Row> : null}
                 {op.opType === "REFUND" || op.opType === "REFUND_RELEASE" ? <Row label="Venta original">{p.saleFolio ?? p.saleId}</Row> : null}
                 {p.reason?.code ? <Row label="Motivo de devolucion">{[p.reason.label, p.reason.text].filter(Boolean).join(": ")}</Row> : null}
-                {p.approvedBy ? <Row label="Autorizo">Supervisor {p.approvedBy.slice(-6)} (distinto del cajero)</Row> : null}
-                {p.lines?.length ? <Row label="Partidas">{p.lines.map((l) => `${l.quantity} x ${l.name ?? l.snapshot?.name ?? l.productId}${l.disposition ? ` (${DISPOSITION_LABELS[l.disposition] ?? l.disposition}, ${money(l.amount)})` : ""}`).join(", ")}</Row> : null}
+                {p.approvedBy ? <Row label="Autorizo">{doc.approver?.name ?? `Supervisor ${p.approvedBy.slice(-6)}`} (distinto del cajero)</Row> : null}
+                {p.lines?.length ? <Row label="Partidas">{p.lines.map((l) => `${l.quantity} x ${nameOf(l)}${l.disposition ? ` (${DISPOSITION_LABELS[l.disposition] ?? l.disposition}, ${money(l.amount)})` : ""}`).join(", ")}</Row> : null}
                 {op.opType === "REFUND_RELEASE" ? <Row label="Devoluciones">{p.refundIds?.length ?? 0} devolucion(es) declaradas por la caja antes de liberar</Row> : null}
                 {op.dependsOn?.length ? <Row label="Depende de">{op.dependsOn.length} operacion(es) previas del diario</Row> : null}
                 <Row label="Huella">{op.payloadHash?.slice(0, 16)}...</Row>
