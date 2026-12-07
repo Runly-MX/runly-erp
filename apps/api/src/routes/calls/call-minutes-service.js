@@ -147,7 +147,7 @@ export function createCallMinutesService({ prisma, filesService = null, document
     if (!transcript) throw new CallMinutesError("La transcripción no existe.", 404);
     if (transcript.status !== "READY") throw new CallMinutesError("La transcripción todavía no está lista.", 409);
     if (!transcript.segments.length) throw new CallMinutesError("La transcripción no tiene contenido.", 422);
-    const aiReady = isAiAvailable("transcript_analysis", env);
+    const aiReady = isAiAvailable("transcript_analysis", env, companyId);
     if (mode === "ai" && !aiReady) throw new CallMinutesError("MirAI no está configurado en esta instancia: usa el modo sin IA.", 422);
 
     const [call] = await prisma.$queryRaw`SELECT c.started_at, conv.title FROM call c JOIN chat_conversations conv ON conv.id = c.conversation_id WHERE c.id = ${transcript.callId}::uuid LIMIT 1`;

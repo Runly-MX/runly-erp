@@ -12,14 +12,17 @@
 // Without a runtime (tests, scripts) the behaviour is exactly the one before Block D.
 import { chatComplete, AiClientError } from "./ai-client.js";
 import { planRoute } from "./ai-route-plan.js";
-import { currentAiRuntime } from "./ai-runtime.js";
+import { currentAiRuntime, currentCompanyId } from "./ai-runtime.js";
 import { estimateRequestTokens } from "./ai-usage.js";
-import { BudgetError, createOperation, EXHAUSTED_TEXT } from "./budget.js";
+import { BudgetError, createOperation } from "./budget.js";
+import { usdToMicro } from "./gateway/money.js";
 import { callCostMicro, maxCallCostMicro } from "./gateway/model-catalog.js";
 import { effectiveProviderOf, reportedCostMicro } from "./gateway/gateway-variants.js";
 
 const FALLBACK_FAILURES = new Set(["rate", "server", "timeout", "network", "credits", "budget", "model"]);
 const UNAVAILABLE_TEXT = "No hay un proveedor de IA disponible para esta tarea en este momento.";
+const COMPANY_DISABLED_TEXT = "La IA generativa está desactivada para esta empresa.";
+const NO_COMPANY_TEXT = "No hay una empresa activa para esta operación.";
 const PRIVACY_TEXT = "La política de privacidad de esta instancia no permite enviar estos datos a ningún proveedor de IA disponible.";
 
 // Legacy circuits (no runtime): per router instance, Ollama only, 3 failures -> 60 s.
@@ -48,7 +51,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     if (r) return r.plan(task, opts);
     return planRoute({ task, env, legacy: true, circuitOpen: local.open, ...opts });
   }
-  const noteResult = (provider, ok) => (rt() ? rt().noteResult(provider, ok) : local.note(provider, ok));
+  const noteResult = (provider, ok, cfg = null) => (rt() ? rt().noteResult(provider, ok, cfg) : local.note(provider, ok));
 
   async function runTask({
     task, model, messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort,
@@ -56,15 +59,22 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     operation = null, feature = null, companyId = null,
   }) {
     const estimatedInput = estimateRequestTokens(messages, tools);
-    const { targets, reason } = plan(task, { explicitModel: model, contextTokens: estimatedInput });
+    // D-MT: the company comes from the operation, the caller, or the request's validated membership; an operation
+    // keeps the configuration chosen at its first call (pin) for every later round.
+    const r0 = rt();
+    const opCompany = operation?.companyId ?? companyId ?? (r0 ? currentCompanyId() : null);
+    const cfg = r0 ? (operation?.pin ?? r0.configFor(opCompany)) : null;
+    const { targets, reason } = plan(task, { explicitModel: model, contextTokens: estimatedInput, ...(cfg ? { config: cfg } : {}) });
     if (!targets.length) {
-      throw new AiClientError(reason === "privacy" ? PRIVACY_TEXT : UNAVAILABLE_TEXT, { status: 503, failure: reason === "privacy" ? "privacy" : "unavailable" });
+      const text = reason === "privacy" ? PRIVACY_TEXT : reason === "company-disabled" ? COMPANY_DISABLED_TEXT : reason === "no-company" ? NO_COMPANY_TEXT : UNAVAILABLE_TEXT;
+      throw new AiClientError(text, { status: 503, failure: reason === "privacy" ? "privacy" : reason === "company-disabled" || reason === "no-company" ? reason : "unavailable" });
     }
-    const cap = rt()?.settings?.().advanced?.maxOutputTokens ?? null;
+    const cap = cfg?.settings?.advanced?.maxOutputTokens ?? null;
     const outputCap = cap ? Math.min(maxTokens ?? 1000, cap) : maxTokens;
     const shared = { messages, tools, toolChoice, temperature, maxTokens: outputCap, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal, onDelta };
     const ownOperation = !operation;
-    const op = operation ?? createOperation({ feature: feature ?? task, companyId, rounds: 1 });
+    const op = operation ?? createOperation({ feature: feature ?? task, companyId: opCompany, rounds: 1 });
+    if (cfg) { op.pin ??= cfg; op.companyId ??= opCompany; }
     let lastErr = null;
     let fallbackFrom = null;
     try {
@@ -73,31 +83,31 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
         const last = i === targets.length - 1;
         try {
           const result = target.paid
-            ? await runPaid(target, { task, shared: { ...shared, maxAttempts: last ? maxAttempts : 1 }, op, estimatedInput, maxTokens: outputCap ?? 1000 })
+            ? await runPaid(target, { task, shared: { ...shared, maxAttempts: last ? maxAttempts : 1 }, op, estimatedInput, maxTokens: outputCap ?? 1000, cfg })
             : await runFree(target, shared);
           if (target.provider === "ollama" && validateResponse && !validateResponse(result.message)) {
             throw Object.assign(new AiClientError("Ollama devolvio una respuesta invalida.", { status: 502, failure: "invalid" }), result.streamed ? { partial: result.message?.content ?? "" } : {});
           }
-          noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, true);
+          noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, true, cfg);
           return { ...result, ...(fallbackFrom ? { fallbackFrom } : {}), route: { ...(result.route ?? {}), ...(fallbackFrom ? { fallbackFrom } : {}) } };
         } catch (err) {
           // A cancelled turn is not a provider failure: no circuit, no fallback.
           if (signal?.aborted) throw withRoute(err, fallbackFrom);
           // Text already reached the reader: another target would repeat it. Block E1.
-          if (err?.partial !== undefined) { noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, false); throw withRoute(err, fallbackFrom); }
+          if (err?.partial !== undefined) { noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, false, cfg); throw withRoute(err, fallbackFrom); }
           lastErr = err;
           const failure = err instanceof BudgetError ? "budget" : err?.failure;
           if (target.provider === "ollama") {
             console.warn(`[ai-router] intento local fallido para "${task}": ${err?.message ?? err}`);
-            noteResult("ollama", false);
+            noteResult("ollama", false, cfg);
           } else if (!(err instanceof BudgetError)) {
-            noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, false);
+            noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, false, cfg);
             if (!FALLBACK_FAILURES.has(failure)) throw withRoute(err, fallbackFrom);
           }
           fallbackFrom = target.paid ? `gateway:${target.gateway}` : target.provider;
         }
       }
-      if (lastErr instanceof BudgetError) throw new AiClientError(lastErr.reason === "exhausted" ? EXHAUSTED_TEXT : lastErr.message, { status: 402, failure: "budget" });
+      if (lastErr instanceof BudgetError) throw new AiClientError(lastErr.message, { status: 402, failure: "budget" });
       throw withRoute(lastErr, fallbackFrom);
     } finally {
       if (ownOperation && op.spendId) await rt()?.budget.settle(op.spendId).catch(() => {});
@@ -110,7 +120,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
   }
 
   // Paid call: reserve (once per operation), check the call against the reservation, call, record its cost.
-  async function runPaid(target, { task, shared, op, estimatedInput, maxTokens }) {
+  async function runPaid(target, { task, shared, op, estimatedInput, maxTokens, cfg }) {
     const r = rt();
     if (!r) throw new AiClientError(UNAVAILABLE_TEXT, { status: 503, failure: "unavailable" });
     const callMax = maxCallCostMicro(target.entry, target.gateway, { inputTokens: estimatedInput, maxOutputTokens: maxTokens }, r.snapshot());
@@ -118,11 +128,17 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     if (!op.spendId) {
       const opMax = op.inputTokens ? maxCallCostMicro(target.entry, target.gateway, { inputTokens: op.inputTokens, maxOutputTokens: maxTokens * op.rounds }, r.snapshot()) : null;
       const amount = opMax != null && opMax > callMax ? opMax : callMax * BigInt(op.rounds);
-      op.spendId = await r.budget.reserve({ amountMicro: amount, companyId: op.companyId, feature: op.feature, task, provider: "gateway", gateway: target.gateway, model: target.model });
+      const own = cfg.source === "custom";
+      op.spendId = await r.budget.reserve({
+        amountMicro: amount, companyId: op.companyId, feature: op.feature, task, provider: "gateway", gateway: target.gateway, model: target.model,
+        scope: own ? "company" : "instance", configSource: cfg.source, credentialId: r.credentials.refOf(target.gateway, r.credCompany(cfg)),
+        limit: own ? { limitMicro: cfg.settings.budget.monthlyUsd ? usdToMicro(cfg.settings.budget.monthlyUsd) : null, timeZone: cfg.settings.budget.timeZone } : null,
+        quotaMicro: !own && cfg.quotaUsd ? usdToMicro(cfg.quotaUsd) : null,
+      });
       op.reservedMicro = amount;
     }
     if (op.reservedMicro - op.spentMicro < callMax) throw new BudgetError("Esta operación ya usó el presupuesto que reservó.", "exhausted");
-    const apiKey = await r.credentials.keyFor(target.gateway);
+    const apiKey = await r.credentials.keyFor(target.gateway, r.credCompany(cfg));
     if (!apiKey) throw new AiClientError(UNAVAILABLE_TEXT, { status: 503, failure: "auth" });
     try {
       const result = await chatComplete({ ...target, ...shared, apiKey, dialect: "gateway", provider: "gateway" });

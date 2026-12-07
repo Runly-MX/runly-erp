@@ -198,6 +198,12 @@ export const PERMISSION_CATALOG = {
     groupKey: "core",
     order: 79,
   },
+  "core.ai.company.manage": {
+    displayNameEs: "Administrar la IA de la empresa",
+    descriptionEs: "Permite elegir cómo usa MirAI la inteligencia artificial en la empresa activa: modo, claves propias, presupuesto, modelos y consumo. No da acceso a las claves de la instancia ni a otras empresas.",
+    groupKey: "core",
+    order: 85,
+  },
   "core.instance.read": {
     displayNameEs: "Ver configuracion de instancia",
     descriptionEs: "Permite consultar la configuracion de la instancia.",

@@ -8,7 +8,7 @@
 // Nothing here writes: tasks are created only through a confirmed proposal or the meeting's review dialog.
 import { chunkSegments, formatMs } from "./transcript-map-reduce.js";
 import { CONTEXT_PROFILES, resolveContextProfile } from "../../services/ai/context-builder.js";
-import { currentAiRuntime } from "../../services/ai/ai-runtime.js";
+import { contextProfileFor } from "../../services/ai/ai-runtime.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIST_MAX = 10;
@@ -17,7 +17,7 @@ const clip = (s, n) => String(s ?? "").slice(0, n);
 // The tool result must fit the turn's tool-result limit (a bigger one is replaced by "too large"): the sample is
 // sized from the active context profile, keeping room for the JSON around it.
 function resultChars(env) {
-  const profile = currentAiRuntime()?.settings?.().advanced?.contextProfile ?? resolveContextProfile(env);
+  const profile = contextProfileFor() ?? resolveContextProfile(env);
   return (CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced).toolResultChars - 700;
 }
 

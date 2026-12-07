@@ -104,8 +104,8 @@ export function createCallTranscriptAnalysisService({
 }) {
   const aiRouter = createAiRouter({ env, fetchImpl });
 
-  async function callGroq(transcriptText, referenceDateIso, moduleAdditions, glossary = []) {
-    if (!isAiAvailable("transcript_analysis", env)) {
+  async function callGroq(transcriptText, referenceDateIso, moduleAdditions, glossary = [], companyId = null) {
+    if (!isAiAvailable("transcript_analysis", env, companyId)) {
       throw new CallTranscriptAnalysisError("Analisis con IA no configurado.", 503);
     }
     const messages = [
@@ -115,7 +115,7 @@ export function createCallTranscriptAnalysisService({
     let result;
     try {
       result = await aiRouter.runTask({
-        task: "transcript_analysis", messages, jsonMode: true, reasoningEffort: "low", useMaxCompletionTokens: true, maxTokens: 2000,
+        task: "transcript_analysis", companyId, messages, jsonMode: true, reasoningEffort: "low", useMaxCompletionTokens: true, maxTokens: 2000,
         validateResponse: (msg) => Boolean(extractJsonObject(msg?.content)),
       });
     } catch (err) {
@@ -202,7 +202,7 @@ export function createCallTranscriptAnalysisService({
     const glossary = vocabularyService
       ? await vocabularyService.promptTerms(transcript.companyId).catch(() => [])
       : [];
-    const { obj, model } = await callGroq(transcriptText, referenceDateIso, moduleAdditions, glossary.slice(0, 40));
+    const { obj, model } = await callGroq(transcriptText, referenceDateIso, moduleAdditions, glossary.slice(0, 40), transcript.companyId);
     // Quotes are checked against what was really said, never against the condensed notes of a long meeting.
     const draft = normalizeDraft(obj, spokenText);
     const moduleProposals = await extractModuleProposals({

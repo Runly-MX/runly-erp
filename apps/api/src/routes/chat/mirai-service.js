@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import { toLocalIso } from "@runly/core";
 import { createAiRouter } from "../../services/ai/ai-router.js";
 import { AiClientError } from "../../services/ai/ai-client.js";
-import { aiUnavailableText, currentAiRuntime, isAiAvailable } from "../../services/ai/ai-runtime.js";
+import { aiUnavailableText, contextProfileFor, currentAiRuntime, isAiAvailable } from "../../services/ai/ai-runtime.js";
 import { createOperation } from "../../services/ai/budget.js";
 import { CONTEXT_PROFILES, resolveContextProfile } from "../../services/ai/context-builder.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
@@ -415,7 +415,7 @@ export function createMiraiService({
   // sized like the Home turn and settled once when the request ends.
   function requestMeter(feature, companyId) {
     const meter = createAiMeter();
-    const profile = currentAiRuntime()?.settings?.().advanced?.contextProfile ?? resolveContextProfile(env);
+    const profile = contextProfileFor(companyId) ?? resolveContextProfile(env);
     meter.operation = createOperation({ feature, companyId: companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 2, inputTokens: (CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced).operation });
     return meter;
   }

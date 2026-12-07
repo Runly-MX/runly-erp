@@ -4,12 +4,13 @@
 // their source and fingerprint, never the key; errors never echo it.
 import { Hono } from "hono";
 import { aiSettingsSchema } from "../services/ai/ai-settings.js";
-import { CATALOG_VERSION, MODEL_CATALOG, OTHER_CHARGES, availabilityOf } from "../services/ai/gateway/model-catalog.js";
-import { fetchGatewayCatalog, gatewayKeyStatus, gatewayLabel } from "../services/ai/gateway/gateway-variants.js";
+import { MODEL_CATALOG } from "../services/ai/gateway/model-catalog.js";
+import { catalogView } from "../services/ai/ai-catalog-view.js";
+import { fetchGatewayCatalog, gatewayLabel, providerKeyStatus } from "../services/ai/gateway/gateway-variants.js";
 import { microToUsd } from "../services/ai/gateway/money.js";
 import { createAiUsageReport } from "../services/ai/ai-usage-report.js";
 
-const VARIANTS = ["openrouter", "vercel"];
+const VARIANTS = ["openrouter", "vercel", "groq"];
 const usd = (v) => (v == null ? null : microToUsd(v));
 
 export function createAiAdminRouter({ prisma, authMiddleware, requirePermission, requireInstanceAdmin, runtime }) {
@@ -32,14 +33,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
       settings, stored: Boolean(stored), damaged: Boolean(damaged),
       status: runtime.status(),
       credentials: await runtime.credentials.describe(),
-      catalog: {
-        version: CATALOG_VERSION, otherCharges: OTHER_CHARGES,
-        models: MODEL_CATALOG.map((e) => ({
-          key: e.key, family: e.family, tier: e.tier, contextMax: e.contextMax, outputMax: e.outputMax,
-          vision: e.vision, tools: e.tools, structured: e.structured, reasoning: e.reasoning, priceAt: e.priceAt,
-          gateways: Object.fromEntries(VARIANTS.map((g) => [g, { id: e.ids[g], inputUsdPerM: e.price[g].inputUsdPerM, outputUsdPerM: e.price[g].outputUsdPerM, availability: availabilityOf(e, g, snapshot?.variant === g ? snapshot : null) }])),
-        })),
-      },
+      catalog: catalogView(snapshot),
       budget: b ? { period: b.period, limitUsd: usd(b.limitMicro), committedUsd: usd(b.committed), reservedUsd: usd(b.reserved), uncertainUsd: usd(b.uncertain), pendingUsd: usd(b.pending), reconciledUsd: usd(b.reconciled), availableUsd: usd(b.availableMicro) } : null,
       variantLabel: variant ? gatewayLabel(variant) : null,
     };
@@ -90,7 +84,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
     if (!VARIANTS.includes(variant)) return c.json({ error: "Gateway desconocido." }, 404);
     const key = await runtime.credentials.keyFor(variant);
     if (!key) return c.json({ data: { ok: false, reason: "missing" } });
-    return c.json({ data: await gatewayKeyStatus(variant, key, { env: runtime.env, fetchImpl: runtime.fetchImpl }) });
+    return c.json({ data: await providerKeyStatus(variant, key, { env: runtime.env, fetchImpl: runtime.fetchImpl }) });
   });
 
   // Reads the public catalog of the selected gateway (no key). Only marks curated models; never adds one.
@@ -106,6 +100,37 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
     } catch {
       return c.json({ error: `No se pudo leer el catálogo de ${gatewayLabel(variant)}. Se conserva el anterior.` }, 502);
     }
+  });
+
+  // D-MT: companies as the instance administrator sees them (mode, quota, whether they bring their own keys, spend).
+  // Never their keys or fingerprints, and never their settings: only what the instance needs to govern them.
+  app.get("/ai/admin/companies", ...read, async (c) => {
+    const companies = await prisma.$queryRawUnsafe(`
+      SELECT c.id, c.name, k.mode, k.quota_usd,
+        COALESCE((SELECT array_agg(variant ORDER BY variant) FROM ai_credential WHERE company_id = c.id AND enabled), '{}') AS own_keys
+      FROM company c LEFT JOIN ai_company_config k ON k.company_id = c.id WHERE c.enabled ORDER BY c.name LIMIT 500`);
+    return c.json({ data: companies.map((co) => {
+      const cfg = runtime.configFor(co.id);
+      return { id: co.id, name: co.name, mode: cfg.mode, source: cfg.source, reason: cfg.reason, quotaUsd: co.quota_usd ?? null, ownKeys: co.own_keys ?? [] };
+    }) });
+  });
+
+  // Instance policy over one company: allow/deny generative AI and set the quota it may use of the shared budget.
+  // It cannot read or write the company's own settings or keys.
+  app.put("/ai/admin/companies/:companyId", ...write, async (c) => {
+    const companyId = c.req.param("companyId");
+    const body = await c.req.json().catch(() => null);
+    const mode = body?.mode;
+    const quotaUsd = body?.quotaUsd == null || body.quotaUsd === "" ? null : String(body.quotaUsd);
+    if (!["inherit", "custom", "disabled"].includes(mode)) return c.json({ error: "Modo no válido." }, 400);
+    if (quotaUsd != null && !/^\d{1,5}(\.\d{1,2})?$/.test(quotaUsd)) return c.json({ error: "Cuota no válida." }, 400);
+    const [company] = await prisma.$queryRawUnsafe(`SELECT id FROM company WHERE id = $1::uuid AND enabled`, companyId).catch(() => []);
+    if (!company) return c.json({ error: "Empresa no encontrada." }, 404);
+    const row = runtime.companyRow(companyId);
+    if (mode === "custom" && !row?.settings) return c.json({ error: "La empresa debe configurar su propia IA antes de usar el modo personalizado." }, 400);
+    await runtime.saveCompanyConfig(companyId, { mode, settings: row?.settings ?? null, quotaUsd }, c.get("userId") ?? null);
+    await audit(c, "ai.company.policy", { companyId, mode, quotaUsd });
+    return c.json({ data: { id: companyId, mode, quotaUsd } });
   });
 
   app.get("/ai/admin/usage", ...read, async (c) => {

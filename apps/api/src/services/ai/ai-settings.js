@@ -26,6 +26,13 @@ export const aiSettingsSchema = z.object({
     // Block E2: images (MirAI looking at an attached photo) reach the Gateway only with this switch on.
     vision: z.boolean().default(false),
   }).default({ enabled: false, variant: null, zdr: true, vision: false }),
+  // D-MT: what companies may do. Only read from the instance settings; a company's own copy ignores it.
+  companies: z.object({
+    defaultMode: z.enum(["inherit", "disabled"]).default("inherit"),
+    allowCustom: z.boolean().default(true),
+    allowedGateways: z.array(z.enum(["openrouter", "vercel"])).default(["openrouter", "vercel"]),
+    allowOllama: z.boolean().default(true),
+  }).default({ defaultMode: "inherit", allowCustom: true, allowedGateways: ["openrouter", "vercel"], allowOllama: true }),
   profile: z.enum(PROFILES).default("economy"),
   budget: z.object({
     monthlyUsd: z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Presupuesto no válido").nullable().default(null),

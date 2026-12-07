@@ -70,6 +70,19 @@ export async function gatewayKeyStatus(variant, key, { env = {}, fetchImpl = glo
   }
 }
 
+// Connection test for any credential variant. Only reads the key / model list endpoint: no inference, no cost.
+export async function providerKeyStatus(variant, key, { env = {}, fetchImpl = globalThis.fetch } = {}) {
+  if (variant !== "groq") return gatewayKeyStatus(variant, key, { env, fetchImpl });
+  try {
+    const base = (env.GROQ_BASE_URL || "https://api.groq.com").replace(/\/$/, "");
+    const { status } = await getJson(`${base}/openai/v1/models`, key, fetchImpl);
+    if (status === 401 || status === 403) return { ok: false, reason: "auth" };
+    return status < 400 ? { ok: true } : { ok: false, reason: status === 429 ? "rate" : "unavailable" };
+  } catch {
+    return { ok: false, reason: "unreachable" };
+  }
+}
+
 // Cost of a past generation (micro-USD) for reconciliation; null while the gateway has not ingested it.
 export async function lookupGenerationCost(variant, key, id, { env = {}, fetchImpl = globalThis.fetch } = {}) {
   const ep = gatewayEndpoint(variant, env);

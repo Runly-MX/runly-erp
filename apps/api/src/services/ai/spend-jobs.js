@@ -8,7 +8,8 @@ export async function runAiSpendJobs(runtime, { limit = 50 } = {}) {
   const abandoned = await runtime.budget.sweep({ minutes: 15 });
   let reconciled = 0;
   for (const row of await runtime.budget.toReconcile(limit)) {
-    const key = await runtime.credentials.keyFor(row.gateway);
+    // The operation's own scope: a company's rows are priced with that company's key (the current one, if it was replaced).
+    const key = await runtime.credentials.keyFor(row.gateway, row.credential_scope === "company" ? row.company_id : null);
     if (!key) continue;
     const costs = [];
     for (const id of row.generation_ids) {

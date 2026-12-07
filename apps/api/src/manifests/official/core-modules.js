@@ -92,6 +92,7 @@ export const runlyCoreMap = createModuleManifest({
     { key: "core.modules.builder", name: "Use Module Builder" },
     { key: "core.modules.manage", name: "Manage Module Data (backups, archived fields, connection index)" },
     { key: "core.records.purge", name: "Permanently Delete Deactivated Records" },
+    { key: "core.ai.company.manage", name: "Manage Company AI (mode, own keys, budget, usage)" },
     { key: "core.instance.read", name: "Read Core Instance" },
     { key: "core.instance.create", name: "Create Core Instance Config" },
     { key: "core.instance.update", name: "Update Core Instance Config" },

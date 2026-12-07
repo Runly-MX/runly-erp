@@ -91,7 +91,9 @@ function fakeRuntime({ s = settings({ groq: { enabled: false }, ollama: { enable
     rows,
     plan: (task, opts) => plan({ task, env: runEnv, settings: s, gatewayKey: () => true, circuitOpen: (p) => circuits.has(p), ...opts }),
     noteResult: () => {}, settings: () => s, snapshot: () => null, budget,
-    credentials: { keyFor: async () => "sk-test-key-0000000000" },
+    configFor: (companyId) => ({ mode: "inherit", source: "inherit", reason: null, settings: s, quotaUsd: null, companyId }),
+    credCompany: () => null,
+    credentials: { keyFor: async () => "sk-test-key-0000000000", refOf: () => null },
   };
 }
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status });

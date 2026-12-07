@@ -28,14 +28,16 @@ export function privacyAllows(policy, targetPrivacy) {
   return true;
 }
 
-// input: { task, env, settings, legacy, gatewayKey(variant) -> bool, circuitOpen(provider) -> bool, snapshot,
+// input: { task, env, settings, legacy, groqKey, gatewayKey(variant) -> bool, circuitOpen(provider) -> bool, snapshot,
 //          explicitModel, contextTokens }
 // legacy: no runtime configured (tests, scripts): Groq is always a candidate, exactly as before Block D.
-export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy = false, gatewayKey = () => false, circuitOpen = () => false, snapshot = null, explicitModel = null, contextTokens = 0 }) {
+export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy = false, gatewayKey = () => false, circuitOpen = () => false, snapshot = null, explicitModel = null, contextTokens = 0, groqKey }) {
   const profile = TASK_PROFILES[task];
   if (!profile) throw new Error(`Tarea de IA desconocida: ${task}`);
   if (!settings.enabled) return { targets: [], reason: "disabled" };
   const providers = resolveProviders(env);
+  // groqKey: the Groq key of the scope in use (a company's own, or the instance's stored one). undefined = the env key.
+  if (groqKey !== undefined) providers.groq.apiKey = groqKey;
   const policy = privacyFor(settings, profile.dataClass);
   const groqOn = settings.groq.enabled && (legacy || Boolean(providers.groq.apiKey));
 

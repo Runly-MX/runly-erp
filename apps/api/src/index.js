@@ -116,7 +116,8 @@ import { createSearchRouter } from "./routes/search-routes.js";
 import { createHomeQueryRouter } from "./routes/home-query-routes.js";
 import { createHomeConversationsRouter } from "./routes/home-conversations-routes.js";
 import { createAiAdminRouter } from "./routes/ai-admin-routes.js";
-import { createAiRuntime, setAiRuntime } from "./services/ai/ai-runtime.js";
+import { createAiCompanyRouter } from "./routes/ai-company-routes.js";
+import { createAiRuntime, runWithCompanyScope, setAiRuntime } from "./services/ai/ai-runtime.js";
 import { createHomeQueryCatalog, createHomeSources, sourceCapabilities } from "./services/home-query/sources/index.js";
 import { createHomeQueryService } from "./services/home-query/index.js";
 import { createMiraiCapabilityRegistry } from "./routes/chat/mirai-capability-registry.js";
@@ -954,6 +955,8 @@ for (const path of ["/blueprints", "/runtime/modules"]) app.use(path, ...private
 
 // Operational routes precede module delegation and cannot be claimed by a module.
 app.use('*', createPublicCompanyFence({ prisma }));
+// MirAI D-MT: AI calls made while serving a request use the company the tenant middleware validated for it (read lazily).
+app.use('*', (c, next) => runWithCompanyScope(() => c.get('companyId') ?? null, next));
 app.route('/', createCompanyDeletionRouter({
   service: createCompanyDeletionService({ prisma, supabaseAdmin, notifier: createCompanyDeletionNotifier({ prisma, companyBrandService }) }), authMiddleware,
   supabaseAnon: createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, {
@@ -1921,6 +1924,7 @@ app.get(
 );
 
 app.route("/", createAiAdminRouter({ prisma, authMiddleware, requirePermission, requireInstanceAdmin: createRequireInstanceAdmin({ prisma }), runtime: aiRuntime }));
+app.route("/", createAiCompanyRouter({ prisma, authMiddleware, requirePermission, runtime: aiRuntime }));
 
 app.put(
   "/instance/config",

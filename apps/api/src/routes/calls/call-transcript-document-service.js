@@ -133,10 +133,10 @@ export function createCallTranscriptDocumentService({ prisma, env = process.env,
 
   async function startDocument({ transcriptId, kind, profileId }) {
     if (!KINDS.includes(kind)) throw new CallTranscriptDocumentError("Tipo de documento no válido.", 422);
-    if (!isAiAvailable("transcript_analysis", env)) {
+    const transcript = await loadTranscript(transcriptId);
+    if (!isAiAvailable("transcript_analysis", env, transcript.companyId)) {
       throw new CallTranscriptDocumentError("Análisis con IA no configurado.", 503);
     }
-    const transcript = await loadTranscript(transcriptId);
     const existing = await prisma.callTranscriptDocument.findUnique({ where: { transcriptId_kind: { transcriptId, kind } } });
     if (existing && toPublic(existing).status === "PROCESSING") return toPublic(existing);
 
@@ -168,8 +168,8 @@ export function createCallTranscriptDocumentService({ prisma, env = process.env,
   // and need the result in their next block). A ready one is reused.
   async function generateNow({ transcriptId, kind, profileId }) {
     if (!KINDS.includes(kind)) throw new CallTranscriptDocumentError("Tipo de documento no válido.", 422);
-    if (!isAiAvailable("transcript_analysis", env)) throw new CallTranscriptDocumentError("Análisis con IA no configurado.", 503);
     const transcript = await loadTranscript(transcriptId);
+    if (!isAiAvailable("transcript_analysis", env, transcript.companyId)) throw new CallTranscriptDocumentError("Análisis con IA no configurado.", 503);
     const existing = await prisma.callTranscriptDocument.findUnique({ where: { transcriptId_kind: { transcriptId, kind } } });
     if (existing?.status === "READY" && existing.content) return toPublic(existing);
     const data = { status: "PROCESSING", content: null, failureReason: null, model: null, progressDone: 0, progressTotal: 0, generatedByUserId: profileId, updatedAt: new Date() };
