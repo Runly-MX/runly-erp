@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { aiSettingsSchema, readSettings, SETTINGS_KEY } from "../ai-settings.js";
+import { aiSettingsSchema, readSettings, SETTINGS_KEY, DATA_CLASSES } from "../ai-settings.js";
 import { resolveCompanyConfig } from "../ai-effective.js";
 import { createAiRuntime, runWithCompanyScope, aiUnavailableText, setAiRuntime } from "../ai-runtime.js";
 import { createAiRouter } from "../ai-router.js";
@@ -89,4 +89,34 @@ test("router: a disabled company never reaches a provider, even with the instanc
   const out = await router.runTask({ task: "help_assistant", messages: msg, companyId: A });
   assert.equal(out.provider, "groq");
   assert.equal(sent[0].auth, "Bearer gsk-company-a-0123456789abcdefgh", "the company's own Groq key, not the instance's");
+});
+
+test("cross-process: a switch-off or a stricter privacy policy saved by another API process applies to the very next provider call", async () => {
+  // One shared database, two API processes: P1 writes, P2 has its settings cached and must not wait 30 s.
+  const db = { inst: instance({ groq: { enabled: true } }), rows: [], ver: 1 };
+  const prisma = {
+    $queryRawUnsafe: async (sql) => {
+      if (sql.includes("AS s")) return [{ s: `v${db.ver}`, c: `${db.rows.length}` }];
+      if (sql.includes("instance_config")) return [{ key: SETTINGS_KEY, value: JSON.stringify(db.inst) }];
+      if (sql.includes("ai_company_config")) return db.rows;
+      return [];
+    },
+    $executeRawUnsafe: async () => {},
+  };
+  const p2 = createAiRuntime({ prisma, env: { GROQ_API_KEY: "gsk-instance-0123456789abcdefgh" } });
+  await p2.reload();
+  const sent = [];
+  const fetchImpl = async () => { sent.push(1); return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), { status: 200 }); };
+  const router = createAiRouter({ runtime: p2, fetchImpl });
+  const msg = [{ role: "user", content: "hola" }];
+  const op = { companyId: A };
+  await router.runTask({ task: "help_assistant", messages: msg, operation: op });
+  assert.equal(sent.length, 1, "control: the call goes out");
+  // P1 makes every data class local-only (no local provider here): the pinned operation must not keep the old policy.
+  db.inst = instance({ groq: { enabled: true }, privacy: { classes: Object.fromEntries(DATA_CLASSES.map((c) => [c, "local"])) } }); db.ver += 1;
+  await assert.rejects(router.runTask({ task: "help_assistant", messages: msg, operation: op }), (e) => e.failure === "privacy");
+  // P1 switches company A off.
+  db.inst = instance({ groq: { enabled: true } }); db.rows = [{ company_id: A, mode: "disabled", settings: null }]; db.ver += 1;
+  await assert.rejects(router.runTask({ task: "help_assistant", messages: msg, companyId: A }), (e) => e.failure === "company-disabled");
+  assert.equal(sent.length, 1, "nothing else reached the provider");
 });

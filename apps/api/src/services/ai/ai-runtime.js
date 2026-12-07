@@ -1,7 +1,8 @@
 // The instance AI runtime (MirAI 2.0 Block D): settings, catalog snapshot, gateway credentials and budget, shared by
 // every router in the API process. Set once at boot (setAiRuntime); without it (tests, scripts) routers keep the
-// behaviour from before Block D. Settings are cached and refreshed every 30 s, so a change made in another API
-// process applies within that time; opening Runly never calls a gateway.
+// behaviour from before Block D. Settings are cached and refreshed every 30 s for screens and availability checks;
+// every provider call first runs ensureFresh(), so a change made in another API process applies to the next call.
+// Opening Runly never calls a gateway.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createAiBudget } from "./budget.js";
 import { resolveCompanyConfig } from "./ai-effective.js";
@@ -46,7 +47,19 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
     if (configs) companyRows = new Map(configs.map((r) => [r.company_id, r]));
     await credentials.warm().catch(() => {});
     loadedAt = Date.now();
+    stamp = await readStamp();
     return settings;
+  }
+  // Cross-process freshness for critical policies: one cheap read before each provider call; a change made by another
+  // API process (switch-off, company mode, privacy) reloads before anything is sent instead of up to 30 s later.
+  let stamp = null;
+  const readStamp = () => prisma.$queryRawUnsafe(`
+    SELECT (SELECT updated_at FROM instance_config WHERE key = $1)::text AS s,
+           (SELECT max(updated_at)::text || ':' || count(*) FROM ai_company_config) AS c`, SETTINGS_KEY)
+    .then((r) => `${r[0]?.s}|${r[0]?.c}`).catch(() => null);
+  async function ensureFresh() {
+    const now = await readStamp();
+    if (now !== null && now !== stamp) await reload().catch(() => null);
   }
   function refreshSoon() {
     if (Date.now() - loadedAt < REFRESH_MS || loading) return;
@@ -124,7 +137,7 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
   }
 
   return {
-    env, fetchImpl, reload, saveSettings, saveSnapshot, saveCompanyConfig, configFor, credCompany, plan, available, status, noteResult, circuitOpen,
+    env, fetchImpl, reload, ensureFresh, saveSettings, saveSnapshot, saveCompanyConfig, configFor, credCompany, plan, available, status, noteResult, circuitOpen,
     companyRow: (id) => companyRows.get(id) ?? null,
     settings: () => settings, snapshot: () => snapshot, credentials, budget,
   };

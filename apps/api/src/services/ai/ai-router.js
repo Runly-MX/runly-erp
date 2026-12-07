@@ -23,6 +23,9 @@ const FALLBACK_FAILURES = new Set(["rate", "server", "timeout", "network", "cred
 const UNAVAILABLE_TEXT = "No hay un proveedor de IA disponible para esta tarea en este momento.";
 const COMPANY_DISABLED_TEXT = "La IA generativa está desactivada para esta empresa.";
 const NO_COMPANY_TEXT = "No hay una empresa activa para esta operación.";
+// The policies that decide whether and where data may leave the instance.
+export const criticalOf = (cfg) => JSON.stringify([cfg?.source, cfg?.settings?.enabled, cfg?.settings?.privacy, cfg?.settings?.gateway?.zdr,
+  cfg?.settings?.gateway?.vision, cfg?.settings?.ollama?.enabled, cfg?.settings?.groq?.enabled]);
 const PRIVACY_TEXT = "La política de privacidad de esta instancia no permite enviar estos datos a ningún proveedor de IA disponible.";
 
 // Legacy circuits (no runtime): per router instance, Ollama only, 3 failures -> 60 s.
@@ -63,7 +66,10 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     // keeps the configuration chosen at its first call (pin) for every later round.
     const r0 = rt();
     const opCompany = operation?.companyId ?? companyId ?? (r0 ? currentCompanyId() : null);
-    const cfg = r0 ? (operation?.pin ?? r0.configFor(opCompany)) : null;
+    if (r0?.ensureFresh) await r0.ensureFresh();
+    const fresh = r0 ? r0.configFor(opCompany) : null;
+    // A running operation keeps its pinned configuration unless a critical policy changed since (switch-off, privacy).
+    const cfg = r0 ? (operation?.pin && criticalOf(operation.pin) === criticalOf(fresh) ? operation.pin : fresh) : null;
     const { targets, reason } = plan(task, { explicitModel: model, contextTokens: estimatedInput, ...(cfg ? { config: cfg } : {}) });
     if (!targets.length) {
       const text = reason === "privacy" ? PRIVACY_TEXT : reason === "company-disabled" ? COMPANY_DISABLED_TEXT : reason === "no-company" ? NO_COMPANY_TEXT : UNAVAILABLE_TEXT;
