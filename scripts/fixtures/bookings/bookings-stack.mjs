@@ -106,7 +106,8 @@ export async function bootBookingsStack({ keep = false, env: extraEnv = {}, web:
     const page = await context.newPage()
     await page.goto(`${stack.urls.web}/app/login`)
     await page.locator('#identifier').fill(who.email); await page.locator('#password').fill(who.password)
-    await page.getByRole('button', { name: 'Acceder al sistema', exact: true }).click()
+    // The login redesign (f9b6ec7e2) renamed the submit button; the old label made every UI script fail at login.
+    await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
     await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 60000 })
     return page
   }

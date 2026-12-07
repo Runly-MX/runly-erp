@@ -885,3 +885,24 @@ Detalle y dictámenes en `docs/RUNLY_POS_F02E2_RETURNS_REFUNDS.md`. Resumen:
   - ERP en stack desechable completo con roles reales y navegador: 15/15.
   - PostgreSQL: 27/27. Volumen 100/1000 y mes simulado con devoluciones: OK. Regresiones en verde.
 - **Pendiente.** Laboratorio HTTPS release, migración en la base de desarrollo y en staging, e impresora física. No está habilitado en producción. `notes-storage-gate` sigue siendo bloqueo de distribución. F02-F no se inició.
+
+## 32. Anexo F02-F (2026-12-07): candidata Windows, integración y preparación para producción
+
+Detalle, hashes y dictámenes en `docs/RUNLY_POS_F02F_WINDOWS_RELEASE_CANDIDATE.md`. Resumen:
+
+- **Aplicación Runly POS.**
+  - Producto (`mx.runly.pos`) y laboratorio (`mx.runly.pos.lab`) separados en compilación, identificador y UI.
+  - Asistente de vinculación en la propia caja, diagnóstico saneado, instalador NSIS por usuario cuya desinstalación nunca borra datos.
+  - Candidata `0.9.0-rc.1` sin firmar.
+- **HTTPS release.** Binario release de laboratorio con una CA de laboratorio: certificados inválidos rechazados y el flujo completo por HTTPS. El binario de producto rechaza la CA de laboratorio e ignora la carpeta de datos de laboratorio.
+- **Instalación.** Instalación, actualización interrumpida y completa con caja abierta y pendientes, desinstalación y reinstalación: los datos se conservan siempre.
+- **Instancia.**
+  - Migraciones verificadas en stacks desechables (instalación limpia, actualización con datos, interrupción y recuperación).
+  - Guardia de compatibilidad: 503 `SCHEMA_INCOMPATIBLE` y aviso en el ERP.
+  - Las pruebas `notes-storage-gate` y `api-entrypoint` estaban desactualizadas, no eran defectos: se cerró ese bloqueo.
+- **Aislamiento.** Los laboratorios release usan carpetas propias por corrida; la carpeta `f02c-lab` ajena no se tocó.
+- **Dictámenes.**
+  - Candidata de laboratorio: APTO.
+  - Staging y piloto controlado: APTO CON CONDICIONES.
+  - Producción y distribución pública: NO APTO (firma Authenticode, retirada de claves comprometidas, clave de recuperación separada, SQLite parcheado, DPAPI entre cuentas, días naturales de piloto).
+- **No hecho.** Sin push, despliegue ni publicación. Las migraciones no se aplicaron a la base compartida ni a staging. Venta offline no habilitada en producción. F03 no se inició.

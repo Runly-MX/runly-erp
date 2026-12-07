@@ -26,17 +26,7 @@ const watch = (page, who) => {
   page.on('response', (r) => { if (r.url().startsWith(s.urls.api) && r.status() >= 500) errors.push(`${who}: ${r.status()} ${r.url()}`) })
   return page
 }
-// The shared fixture's loginPage still looks for an older button label; same flow, current label.
-async function loginPage(who, companyId, options = {}) {
-  const context = await s.newContext(options)
-  await context.addInitScript(([id, isDark]) => { try { localStorage.setItem('runly-active-company', id); localStorage.setItem('runly-theme', JSON.stringify({ state: { isDark }, version: 0 })) } catch { /* ignore */ } }, [companyId, Boolean(options.dark)])
-  const page = await context.newPage()
-  await page.goto(`${s.urls.web}/app/login`)
-  await page.locator('#identifier').fill(who.email); await page.locator('#password').fill(who.password)
-  await page.locator('button[type="submit"]').first().click()
-  await page.waitForURL((u) => !u.pathname.includes('/login'), { timeout: 60000 })
-  return page
-}
+const loginPage = (who, companyId, options) => s.loginPage(who, companyId, options) // fixture label fixed in F02-F
 const visible = (locator, timeout = 20000) => locator.first().waitFor({ timeout }).then(() => true, () => false)
 const overflow = (page) => page.evaluate(() => document.scrollingElement.scrollWidth - window.innerWidth)
 
