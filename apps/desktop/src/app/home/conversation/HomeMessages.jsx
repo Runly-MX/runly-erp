@@ -16,6 +16,7 @@ import { HomeTempRecognition } from "../HomeTempRecognition";
 import { filesFor, restoreFiles } from "./tabFiles";
 import { isFreshReply } from "./useHomeConversation";
 import { SearchMessage } from "./HomeSearchMessage";
+import { MiraiRichBody } from "../../../modules/runly.chat/components/MiraiRichBody";
 
 const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
 const HomeAttachmentWorkspace = lazy(() => import("../HomeAttachmentWorkspace"));
@@ -373,7 +374,7 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
         {home.route === "live" && <span className="inline-flex items-center gap-1"><Globe size={11} aria-hidden /> Con información de internet</span>}
         {home.restricted && <span className="inline-flex items-center gap-1"><Lock size={11} aria-hidden /> Restringida</span>}
       </div>
-      <Bubble><p className={cn("whitespace-pre-wrap break-words", home.restricted && "text-[hsl(var(--muted-foreground))]")}>{message.body}</p></Bubble>
+      <Bubble>{home.restricted ? <p className="whitespace-pre-wrap break-words text-[hsl(var(--muted-foreground))]">{message.body}</p> : <div className="min-w-0 break-words"><MiraiRichBody text={message.body} /></div>}</Bubble>
       {(home.vision ?? []).map((card, i) => <VisionCard key={`${message.id}:v${i}`} card={card} />)}
       {(home.results ?? []).map((r, i) => <AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} />)}
       {(home.records ?? []).length > 0 && (
