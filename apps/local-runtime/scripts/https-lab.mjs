@@ -182,7 +182,17 @@ try {
   await inv('sync_run', { baseUrl: GOOD, real: true })
   const after = (await inv('identity_status')).v
   step('H13. revocation reaches the terminal over HTTPS (revoked state, data kept)', rv.status === 200 && after.revoked === true && after.storage?.ok === true, `${rv.status} ${after.revoked}`)
+  // Storage at rest (store, WAL, backups, exported packages, everything in the data dir): secrets must never appear.
+  const backup = await inv('storage_backup')
   await kill()
+  const files = []; const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) e.isDirectory() ? walk(join(d, e.name)) : files.push(join(d, e.name)) }; walk(join(ROOT, 't1'))
+  const enc = (t) => [Buffer.from(t, 'utf8'), Buffer.from(t, 'utf16le')]
+  const secrets = { pinCashier: PIN.cashier, pinSupervisor: PIN.supervisor, adminPassword: 'lab-pass', sessionToken: 'lab-token' }
+  const metadata = { operatorName: 'Cajero', productName: 'Ñandú', folioSeries: 'LAB-H01' }
+  const scan = (m) => Object.fromEntries(Object.entries(m).map(([k, t]) => [k, files.filter((p) => { const b = readFileSync(p); return enc(t).some((x) => b.includes(x)) }).map((p) => p.slice(ROOT.length + 4))]))
+  const sec = scan(secrets), inf = scan(metadata)
+  step('H13b. no PIN, password or session token in any file of the data dir (store, WAL, backups, packages)', backup.ok && files.length > 0 && Object.values(sec).every((x) => x.length === 0), JSON.stringify(sec))
+  console.log(`INFO H13b. ${files.length} files scanned; plaintext presence (catalog/identity metadata, by design or to review): ${JSON.stringify(inf)}`)
 
   // ---- Product build: the lab variables must change nothing ----
   if (productDataExisted) step('H14. product build negative control skipped: %LOCALAPPDATA%\\mx.runly.pos already exists and is not this run\'s', false, 'PARTIAL')
