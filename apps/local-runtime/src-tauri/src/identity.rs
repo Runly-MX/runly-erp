@@ -15,6 +15,9 @@ pub struct TrustKey {
     pub kid: String,
     #[serde(rename = "publicKey")]
     pub public_key: String,
+    /// Key that vouched for this one (endorsement or rotation). Retiring it retires this key too, unless kept.
+    #[serde(rename = "endorsedBy", default, skip_serializing_if = "Option::is_none")]
+    pub endorsed_by: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -30,6 +33,9 @@ pub struct Trust {
     pub trust_version: i64,
     #[serde(rename = "minGrantSerial", default)]
     pub min_grant_serial: i64,
+    /// Retired keys: never authorise anything new; kept only to verify historical records.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retired: Vec<TrustKey>,
 }
 fn one() -> i64 { 1 }
 
@@ -101,6 +107,9 @@ pub fn verify_grant(token: &str, trust: &Trust, e: &Expect) -> Result<Value, &'s
     if serial < e.highest_serial {
         return Err("ROLLBACK");
     }
+    if serial < trust.min_grant_serial {
+        return Err("BELOW_TRUST_FLOOR"); // raised by the recovery authority with a retirement
+    }
     match (num(&c, "iat"), num(&c, "exp")) {
         (Some(iat), Some(exp)) if exp > iat => Ok(c),
         _ => Err("MALFORMED"),
@@ -114,9 +123,13 @@ pub fn accept_endorsement(token: &str, trust: &Trust) -> Result<Trust, &'static 
     let pk = c.pointer("/key/publicKey").and_then(Value::as_str);
     match (text(&c, "v"), text(&c, "instanceId"), kid, pk) {
         (Some(ENDORSEMENT_VERSION), Some(inst), Some(kid), Some(pk)) if inst == trust.instance_id => {
+            if trust.retired.iter().any(|k| k.kid == kid) {
+                return Err("RETIRED_KEY");
+            }
             let mut next = trust.clone();
             if !next.keys.iter().any(|k| k.kid == kid) {
-                next.keys.push(TrustKey { kid: kid.into(), public_key: pk.into() });
+                let by = c.pointer("/iss/kid").and_then(Value::as_str).map(String::from);
+                next.keys.push(TrustKey { kid: kid.into(), public_key: pk.into(), endorsed_by: by });
             }
             Ok(next)
         }
@@ -234,7 +247,9 @@ pub fn trust_update_message(u: &Value) -> String {
     retire.sort();
     let mut add: Vec<String> = u["addKeys"].as_array().map(|a| a.iter().map(|k| format!("{}:{}", k["kid"].as_str().unwrap_or(""), k["publicKey"].as_str().unwrap_or(""))).collect()).unwrap_or_default();
     add.sort();
-    ["runly.trust-update/v1", u["instanceId"].as_str().unwrap_or(""), &u["trustVersion"].as_i64().unwrap_or(0).to_string(), u["action"].as_str().unwrap_or(""), &retire.join(","), &add.join(","), &u["minGrantSerial"].as_i64().unwrap_or(0).to_string()].join("|")
+    let mut keep = list("keepKids");
+    keep.sort();
+    ["runly.trust-update/v2", u["instanceId"].as_str().unwrap_or(""), &u["trustVersion"].as_i64().unwrap_or(0).to_string(), u["action"].as_str().unwrap_or(""), &retire.join(","), &add.join(","), &u["minGrantSerial"].as_i64().unwrap_or(0).to_string(), &keep.join(",")].join("|")
 }
 pub(crate) fn verify_with(public_key: &str, msg: &str, sig: &str) -> bool {
     match (b64d(public_key), b64d(sig)) { (Ok(k), Ok(sig)) => UnparsedPublicKey::new(&ED25519, k).verify(msg.as_bytes(), &sig).is_ok(), _ => false }
@@ -250,16 +265,20 @@ pub fn apply_trust_update(state: &Trust, u: &Value) -> Result<Trust, &'static st
     if version <= state.trust_version { return Err("ROLLBACK"); }
     if version != state.trust_version + 1 { return Err("VERSION_GAP"); }
     let (msg, sig) = (trust_update_message(u), u["signature"].as_str().unwrap_or(""));
-    let retire: Vec<&str> = u["retireKids"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+    let strs = |k: &str| -> Vec<String> { u[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() };
+    let (retire_kids, keep_kids) = (strs("retireKids"), strs("keepKids"));
     if action == "ROTATE" {
         let by_key = u["signedBy"].as_str().and_then(|kid| state.keys.iter().find(|k| k.kid == kid)).is_some_and(|k| verify_with(&k.public_key, &msg, sig));
         if !by_key && !verify_with(recovery, &msg, sig) { return Err("BAD_SIGNATURE"); }
-        if !retire.is_empty() { return Err("ROTATE_CANNOT_RETIRE"); }
+        if !retire_kids.is_empty() || !keep_kids.is_empty() { return Err("ROTATE_CANNOT_RETIRE"); }
     } else if !verify_with(recovery, &msg, sig) {
         return Err("RECOVERY_SIGNATURE_REQUIRED");
     }
-    let add: Vec<TrustKey> = u["addKeys"].as_array().map(|a| a.iter().filter_map(|k| Some(TrustKey { kid: k["kid"].as_str()?.into(), public_key: k["publicKey"].as_str()?.into() })).collect()).unwrap_or_default();
-    let mut keys: Vec<TrustKey> = state.keys.iter().filter(|k| !retire.contains(&k.kid.as_str())).cloned().collect();
+    let signer = u["signedBy"].as_str().filter(|kid| action == "ROTATE" && state.keys.iter().any(|k| k.kid == *kid)).map(String::from);
+    let add: Vec<TrustKey> = u["addKeys"].as_array().map(|a| a.iter().filter_map(|k| Some(TrustKey { kid: k["kid"].as_str()?.into(), public_key: k["publicKey"].as_str()?.into(), endorsed_by: signer.clone() })).collect()).unwrap_or_default();
+    if add.iter().any(|k| state.retired.iter().any(|r| r.kid == k.kid)) { return Err("RETIRED_KEY"); }
+    let retire = cascade(&state.keys, &retire_kids, &keep_kids);
+    let mut keys: Vec<TrustKey> = state.keys.iter().filter(|k| !retire.contains(&k.kid)).cloned().collect();
     let kept = keys.len();
     keys.extend(add.iter().cloned());
     let mut kids: Vec<&str> = keys.iter().map(|k| k.kid.as_str()).collect();
@@ -268,5 +287,16 @@ pub fn apply_trust_update(state: &Trust, u: &Value) -> Result<Trust, &'static st
     if kids.len() != keys.len() { return Err("DUPLICATE_KID"); }
     if keys.is_empty() { return Err("WOULD_LEAVE_NO_KEY"); }
     if action == "RETIRE" && add.is_empty() && kept == state.keys.len() { return Err("NOTHING_RETIRED"); }
-    Ok(Trust { instance_id: state.instance_id.clone(), keys, recovery_key: state.recovery_key.clone(), trust_version: version, min_grant_serial: state.min_grant_serial.max(u["minGrantSerial"].as_i64().unwrap_or(0)) })
+    let mut retired = state.retired.clone();
+    retired.extend(state.keys.iter().filter(|k| retire.contains(&k.kid)).cloned());
+    Ok(Trust { instance_id: state.instance_id.clone(), keys, recovery_key: state.recovery_key.clone(), trust_version: version, min_grant_serial: state.min_grant_serial.max(u["minGrantSerial"].as_i64().unwrap_or(0)), retired })
+}
+/// Retired kids plus every key they endorsed, transitively, except the ones the recovery authority keeps.
+pub fn cascade(keys: &[TrustKey], retire: &[String], keep: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = retire.to_vec();
+    loop {
+        let more: Vec<String> = keys.iter().filter(|k| !out.contains(&k.kid) && !keep.contains(&k.kid) && k.endorsed_by.as_ref().is_some_and(|b| out.contains(b))).map(|k| k.kid.clone()).collect();
+        if more.is_empty() { return out; }
+        out.extend(more);
+    }
 }

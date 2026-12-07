@@ -106,3 +106,93 @@ fn storage_fails_closed_when_the_master_key_cannot_be_opened() {
     assert!(rt.store.is_none() && rt.storage_error.is_some());
     let _ = std::fs::remove_dir_all(d);
 }
+
+// ---- F03-A P0: trust updates integrated in the runtime (not only the pure function) ----------------------------
+mod trust_wiring {
+    use super::dir;
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};
+    use ring::signature::{Ed25519KeyPair, KeyPair};
+    use runly_local_runtime_lib::identity::{trust_update_message, Trust, TrustKey, ENDORSEMENT_VERSION, GRANT_VERSION};
+    use runly_local_runtime_lib::runtime::{Runtime, APP_ID};
+    use serde_json::{json, Value};
+
+    fn key(seed: u8) -> Ed25519KeyPair { Ed25519KeyPair::from_seed_unchecked(&[seed; 32]).unwrap() }
+    fn pk(k: &Ed25519KeyPair) -> String { B64.encode(k.public_key().as_ref()) }
+    fn token(k: &Ed25519KeyPair, claims: Value) -> String {
+        let p = B64.encode(claims.to_string());
+        format!("{p}.{}", B64.encode(k.sign(p.as_bytes()).as_ref()))
+    }
+    fn grant(k: &Ed25519KeyPair, kid: &str, device_key: &str, serial: i64) -> String {
+        token(k, json!({ "v": GRANT_VERSION, "instanceId": "inst", "iss": { "instanceId": "inst", "kid": kid }, "deviceId": "dev1", "deviceKey": device_key,
+            "companyId": "co1", "appId": APP_ID, "serial": serial, "iat": 1000 + serial, "exp": 9_000_000_000_000i64, "users": [{ "userId": "u1", "capabilities": [] }] }))
+    }
+    fn endorse(signer: &Ed25519KeyPair, signer_kid: &str, kid: &str, k: &Ed25519KeyPair) -> String {
+        token(signer, json!({ "v": ENDORSEMENT_VERSION, "iss": { "instanceId": "inst", "kid": signer_kid }, "instanceId": "inst", "key": { "kid": kid, "publicKey": pk(k) }, "iat": 1 }))
+    }
+    fn update(signer: &Ed25519KeyPair, mut u: Value) -> Value {
+        u["instanceId"] = json!("inst");
+        u["signature"] = json!(B64.encode(signer.sign(trust_update_message(&u).as_bytes()).as_ref()));
+        u
+    }
+
+    #[test]
+    fn retirement_reaches_grants_endorsements_and_keeps_pending_work() {
+        let d = dir("trust-wiring");
+        let rt = Runtime::new(d.clone()).unwrap();
+        let dk = rt.device_public_key().unwrap();
+        let (k1, k2, attacker, k4, recovery) = (key(1), key(2), key(3), key(4), key(9));
+        let pinned = Trust { instance_id: "inst".into(), keys: vec![TrustKey { kid: "k1".into(), public_key: pk(&k1), endorsed_by: None }], recovery_key: Some(pk(&recovery)), trust_version: 1, min_grant_serial: 0, retired: vec![] };
+
+        // 1. Ordinary rotation: k1 endorses k2; a grant signed by k2 installs.
+        rt.install_grant(&grant(&k1, "k1", &dk, 1), "dev1", "co1", Some(pinned), &[], &[], 1).unwrap();
+        rt.install_grant(&grant(&k2, "k2", &dk, 2), "dev1", "co1", None, &[], &[endorse(&k1, "k1", "k2", &k2)], 2).unwrap();
+        // 2. A compromised k2 slips in an attacker key (the device cannot know yet).
+        rt.install_grant(&grant(&attacker, "k3", &dk, 3), "dev1", "co1", None, &[], &[endorse(&k2, "k2", "k3", &attacker)], 3).unwrap();
+        // Pending work recorded before the retirement.
+        let pending_before = rt.pending().unwrap().len();
+
+        // 3. A forged retirement signed by an operational key is refused: the trust stays as it was.
+        let forged = update(&k1, json!({ "trustVersion": 2, "action": "RETIRE", "retireKids": ["k2"], "addKeys": [], "minGrantSerial": 0 }));
+        rt.install_grant(&grant(&k2, "k2", &dk, 4), "dev1", "co1", None, &[forged], &[], 4).unwrap();
+        assert_eq!(rt.identity().unwrap().trust.unwrap().trust_version, 1, "an operational key cannot retire");
+
+        // 4. Recovery retires k1 (ordinary) and k2 (compromised); k3 falls with k2; k4 is the new key.
+        let retire = update(&recovery, json!({ "trustVersion": 2, "action": "RETIRE", "retireKids": ["k1", "k2"], "keepKids": [], "addKeys": [{ "kid": "k4", "publicKey": pk(&k4) }], "minGrantSerial": 0 }));
+        // A grant from the attacker key in the same response is refused after the update applies.
+        assert_eq!(rt.install_grant(&grant(&attacker, "k3", &dk, 5), "dev1", "co1", None, &[retire.clone()], &[], 5).unwrap_err(), "UNKNOWN_KEY");
+        rt.install_grant(&grant(&k4, "k4", &dk, 5), "dev1", "co1", None, &[retire.clone()], &[], 5).unwrap();
+        let t = rt.identity().unwrap().trust.unwrap();
+        assert_eq!((t.trust_version, t.keys.iter().map(|k| k.kid.as_str()).collect::<Vec<_>>()), (2, vec!["k4"]));
+        assert_eq!(t.retired.iter().map(|k| k.kid.as_str()).collect::<Vec<_>>(), vec!["k1", "k2", "k3"], "retired keys kept for history only");
+
+        // 5. The retired key can no longer endorse or come back; a replayed (older) update changes nothing.
+        rt.install_grant(&grant(&k4, "k4", &dk, 6), "dev1", "co1", None, &[retire], &[endorse(&k2, "k2", "k5", &key(5)), endorse(&k4, "k4", "k2", &k2)], 6).unwrap();
+        let t = rt.identity().unwrap().trust.unwrap();
+        assert_eq!(t.keys.iter().map(|k| k.kid.as_str()).collect::<Vec<_>>(), vec!["k4"]);
+
+        // 6. Pending operations are untouched by trust changes.
+        assert_eq!(rt.pending().unwrap().len(), pending_before);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_device_that_missed_updates_catches_up_in_order_and_stops_at_a_gap() {
+        let d = dir("trust-catchup");
+        let rt = Runtime::new(d.clone()).unwrap();
+        let dk = rt.device_public_key().unwrap();
+        let (k1, k2, k3, recovery) = (key(11), key(12), key(13), key(19));
+        let pinned = Trust { instance_id: "inst".into(), keys: vec![TrustKey { kid: "k1".into(), public_key: pk(&k1), endorsed_by: None }], recovery_key: Some(pk(&recovery)), trust_version: 1, min_grant_serial: 0, retired: vec![] };
+        rt.install_grant(&grant(&k1, "k1", &dk, 1), "dev1", "co1", Some(pinned), &[], &[], 1).unwrap();
+        // Offline for two updates: rotation to k2 (by k1), then retirement of k1 keeping k2. Delivered out of order.
+        let u2 = update(&k1, json!({ "trustVersion": 2, "action": "ROTATE", "signedBy": "k1", "addKeys": [{ "kid": "k2", "publicKey": pk(&k2) }], "retireKids": [], "minGrantSerial": 0 }));
+        let u3 = update(&recovery, json!({ "trustVersion": 3, "action": "RETIRE", "retireKids": ["k1"], "keepKids": ["k2"], "addKeys": [], "minGrantSerial": 0 }));
+        rt.install_grant(&grant(&k2, "k2", &dk, 2), "dev1", "co1", None, &[u3, u2], &[], 2).unwrap();
+        let t = rt.identity().unwrap().trust.unwrap();
+        assert_eq!((t.trust_version, t.keys.len(), t.retired.len()), (3, 1, 1));
+        // A gap (v5 without v4) is not applied: the grant signed by the key it would add is refused.
+        let u5 = update(&recovery, json!({ "trustVersion": 5, "action": "ROTATE", "addKeys": [{ "kid": "k3", "publicKey": pk(&k3) }], "retireKids": [], "minGrantSerial": 0 }));
+        assert_eq!(rt.install_grant(&grant(&k3, "k3", &dk, 3), "dev1", "co1", None, &[u5], &[], 3).unwrap_err(), "UNKNOWN_KEY");
+        assert_eq!(rt.identity().unwrap().trust.unwrap().trust_version, 3);
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

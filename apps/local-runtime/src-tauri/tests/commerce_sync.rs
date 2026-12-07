@@ -5,7 +5,7 @@ use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use runly_local_runtime_lib::identity::{b64e, Trust, TrustKey};
 use runly_local_runtime_lib::store::cart::{sha_hex, Who};
-use runly_local_runtime_lib::store::commerce_sync::{ack_message, ACK_VERSION, RECONCILE_POLL_MS};
+use runly_local_runtime_lib::store::commerce_sync::{verify_ack, verify_ack_historical, ack_message, ACK_VERSION, RECONCILE_POLL_MS};
 use runly_local_runtime_lib::store::journal::Actor;
 use runly_local_runtime_lib::store::{Store, MIGRATIONS};
 use serde_json::{json, Value};
@@ -45,7 +45,7 @@ struct Instance { key: Ed25519KeyPair, trust: Trust }
 fn instance() -> Instance {
     let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
     let key = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
-    let trust = Trust { instance_id: "inst".into(), keys: vec![TrustKey { kid: "k1".into(), public_key: b64e(key.public_key().as_ref()) }], recovery_key: None, trust_version: 1, min_grant_serial: 0 };
+    let trust = Trust { instance_id: "inst".into(), keys: vec![TrustKey { kid: "k1".into(), public_key: b64e(key.public_key().as_ref()), endorsed_by: None }], recovery_key: None, trust_version: 1, min_grant_serial: 0, retired: vec![] };
     Instance { key, trust }
 }
 fn ack(i: &Instance, op: &Value, state: &str, code: Option<&str>) -> Value {
@@ -176,4 +176,26 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
     assert_eq!(s.job_get(&who("u1"), "j-old").unwrap()["note"], "nota antigua");
     assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM sale", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
     assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+}
+
+// F03-A: once a key is retired, an ack it signs no longer counts (it could drop pending work), but the acks recorded
+// while it was trusted still verify for audit and history.
+#[test]
+fn a_retired_key_cannot_acknowledge_new_work_but_history_still_verifies() {
+    let d = dir("acks-retired");
+    let mut s = setup(&d);
+    let i = instance();
+    let sale = sell(&mut s, 1, 10);
+    let batch = s.claim_commerce(100, 100).unwrap();
+    let op = batch.iter().find(|o| o["opType"] == "commerce.sale.commit").unwrap();
+    let a = ack(&i, op, "ACCEPTED", None);
+    let (opid, hash) = (op["opId"].as_str().unwrap(), op["hash"].as_str().unwrap());
+    assert!(verify_ack(&i.trust, "dev", opid, hash, &a));
+    let mut retired = i.trust.clone();
+    retired.retired = std::mem::take(&mut retired.keys);
+    retired.keys = vec![TrustKey { kid: "k2".into(), public_key: b64e(&[0u8; 32]), endorsed_by: None }];
+    assert!(!verify_ack(&retired, "dev", opid, hash, &a), "a retired key cannot acknowledge new work");
+    assert!(verify_ack_historical(&retired, "dev", opid, hash, &a), "the recorded ack still verifies for history");
+    let _ = sale;
+    let _ = std::fs::remove_dir_all(d);
 }

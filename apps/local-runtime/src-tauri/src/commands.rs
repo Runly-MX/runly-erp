@@ -1,7 +1,7 @@
 //! Scoped native commands. Each one checks that it was invoked by the packaged UI of the main window (the
 //! capability already denies remote origins; this is the second wall). Nothing here runs SQL, spawns
 //! processes, touches arbitrary paths or returns key material.
-use crate::identity::{Trust, TrustKey};
+use crate::identity::Trust;
 use crate::runtime::{Runtime, APP_ID};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -65,9 +65,14 @@ impl Api {
         Ok((status, res.json().await.unwrap_or(Value::Null)))
     }
 }
+/// First pin: the instance's current trust state (keys, recovery authority, trust version, retired keys), received
+/// over verified TLS from an administrator's session. Afterwards only signed updates and endorsements change it.
 fn trust_of(v: &Value) -> Option<Trust> {
-    let keys = v.get("keys")?.as_array()?.iter().filter_map(|k| Some(TrustKey { kid: k.get("kid")?.as_str()?.into(), public_key: k.get("publicKey")?.as_str()?.into() })).collect();
-    Some(Trust { instance_id: v.get("instanceId")?.as_str()?.into(), keys, recovery_key: v.get("recoveryKey").and_then(|k| k.as_str()).map(String::from), trust_version: 1, min_grant_serial: 0 })
+    let t: Trust = serde_json::from_value(v.clone()).ok()?;
+    (!t.keys.is_empty()).then_some(t)
+}
+fn trust_updates_of(v: &Value) -> Vec<Value> {
+    v.get("trustUpdates").and_then(Value::as_array).cloned().unwrap_or_default()
 }
 fn endorsements_of(v: &Value) -> Vec<String> {
     v.get("endorsements").and_then(Value::as_array).map(|a| a.iter().filter_map(|e| e.as_str().map(String::from)).collect()).unwrap_or_default()
@@ -140,7 +145,7 @@ pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: Provis
     let token = data["grant"].as_str().ok_or("BAD_RESPONSE")?;
     let t = now();
     let r = lock(&rt)?;
-    let claims = r.install_grant(token, device_id, &input.company_id, Some(server_trust), &endorsements_of(&trust_body["data"]), t)?;
+    let claims = r.install_grant(token, device_id, &input.company_id, Some(server_trust), &trust_updates_of(&trust_body["data"]), &endorsements_of(&trust_body["data"]), t)?;
     r.clear_provision_request();
     r.audit(t, "provisioned", None)?;
     let mut enrolled = vec![];
@@ -197,7 +202,7 @@ pub async fn identity_renew(window: WebviewWindow, rt: Rt<'_>, api_url: String, 
     }
     let data = &body["data"];
     let server_time = data["serverTime"].as_i64().unwrap_or(t);
-    let claims = r.install_grant(data["grant"].as_str().ok_or("BAD_RESPONSE")?, &device_id, &company_id, None, &endorsements_of(&data["trust"]), server_time)?;
+    let claims = r.install_grant(data["grant"].as_str().ok_or("BAD_RESPONSE")?, &device_id, &company_id, None, &trust_updates_of(&data["trust"]), &endorsements_of(&data["trust"]), server_time)?;
     r.audit(t, "renewed", None)?;
     Ok(json!({ "ok": true, "status": "ACTIVE", "serial": claims["serial"], "exp": claims["exp"], "kid": claims.pointer("/iss/kid"), "staleSerial": data["staleSerial"] }))
 }

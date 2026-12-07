@@ -259,14 +259,34 @@ impl Runtime {
         identity::verify_grant(token, trust, &Expect { device_id, device_key: &key, company_id: id.company_id.as_deref(), app_id: APP_ID, highest_serial: id.highest_serial }).ok()
     }
 
-    /// Verifies and installs a grant (provisioning or renewal). Endorsements extend the pinned trust first.
-    pub fn install_grant(&self, token: &str, device_id: &str, company_id: &str, trust: Option<Trust>, endorsements: &[String], server_time: i64) -> Result<Value, String> {
+    /// Verifies and installs a grant (provisioning or renewal). Signed trust updates (rotation, retirement by the
+    /// recovery authority) apply first, in order; then endorsements extend the trust. The grant must verify against
+    /// the result: a grant signed by a retired key is refused.
+    #[allow(clippy::too_many_arguments)]
+    pub fn install_grant(&self, token: &str, device_id: &str, company_id: &str, trust: Option<Trust>, updates: &[Value], endorsements: &[String], server_time: i64) -> Result<Value, String> {
         let mut id = self.identity()?;
         let mut pinned = match (id.trust.clone(), trust) {
             (Some(t), _) => t, // never replaced by what a server says later: only extended by endorsements
             (None, Some(t)) => t,
             (None, None) => return Err("NO_TRUST".into()),
         };
+        let mut ordered: Vec<&Value> = updates.iter().collect();
+        ordered.sort_by_key(|u| u["trustVersion"].as_i64().unwrap_or(0));
+        for u in ordered {
+            if u["trustVersion"].as_i64().unwrap_or(0) <= pinned.trust_version {
+                continue; // already applied, or pinned at a later version
+            }
+            match identity::apply_trust_update(&pinned, u) {
+                Ok(next) => {
+                    let _ = self.audit(server_time, &format!("trust-update-v{}", next.trust_version), None);
+                    pinned = next;
+                }
+                Err(code) => {
+                    let _ = self.audit(server_time, &format!("trust-update-refused-{code}"), None);
+                    break; // later versions depend on this one
+                }
+            }
+        }
         for e in endorsements {
             if let Ok(next) = identity::accept_endorsement(e, &pinned) {
                 pinned = next;

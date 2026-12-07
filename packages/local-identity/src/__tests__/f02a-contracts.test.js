@@ -98,7 +98,9 @@ test('trust recovery: rotation extends; retirement needs the independent recover
   assert.equal(bad.code, 'RECOVERY_SIGNATURE_REQUIRED')
   const noRetireViaRotate = await applyTrustUpdate(r1.state, await upd({ trustVersion: 3, retireKids: ['k1'], addKeys: [] }, root), verifyB64)
   assert.equal(noRetireViaRotate.code, 'ROTATE_CANNOT_RETIRE')
-  const ok = await applyTrustUpdate(r1.state, await upd({ trustVersion: 3, action: 'RETIRE', retireKids: ['k1'], addKeys: [], minGrantSerial: 50 }, recovery), verifyB64)
+  // F03-A (v2): k2 was endorsed by k1, so it falls with k1 unless the recovery authority keeps it explicitly.
+  assert.equal((await applyTrustUpdate(r1.state, await upd({ trustVersion: 3, action: 'RETIRE', retireKids: ['k1'], addKeys: [], minGrantSerial: 50 }, recovery), verifyB64)).code, 'WOULD_LEAVE_NO_KEY')
+  const ok = await applyTrustUpdate(r1.state, await upd({ trustVersion: 3, action: 'RETIRE', retireKids: ['k1'], keepKids: ['k2'], addKeys: [], minGrantSerial: 50 }, recovery), verifyB64)
   assert.equal(ok.ok, true); assert.deepEqual(ok.state.keys.map((k) => k.kid), ['k2'])
   assert.equal(grantAcceptable(ok.state, { kid: 'k1', serial: 99 }), false, 'a grant signed by the retired key is refused')
   assert.equal(grantAcceptable(ok.state, { kid: 'k2', serial: 49 }), false, 'below the recovery floor')

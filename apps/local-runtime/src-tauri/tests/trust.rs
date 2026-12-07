@@ -16,5 +16,5 @@ fn trust_updates_match_the_js_reference_vectors() {
         }
         n += 1;
     }
-    assert_eq!(n, 10);
+    assert_eq!(n, 16);
 }

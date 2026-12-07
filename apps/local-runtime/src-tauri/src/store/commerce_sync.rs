@@ -40,6 +40,13 @@ pub fn verify_ack(trust: &Trust, device: &str, op_id: &str, hash: &str, a: &Valu
     verify_with(&key.public_key, &ack_message(&trust.instance_id, device, a), a["sig"].as_str().unwrap_or(""))
 }
 
+/// F03-A: re-verifies an ack already recorded (audit, recovery of history) with current OR retired keys. Never used to
+/// accept a new ack: a retired key must not be able to mark pending work as consolidated (that would drop it).
+pub fn verify_ack_historical(trust: &Trust, device: &str, op_id: &str, hash: &str, a: &Value) -> bool {
+    let all = Trust { keys: trust.keys.iter().chain(trust.retired.iter()).cloned().collect(), ..trust.clone() };
+    verify_ack(&all, device, op_id, hash, a)
+}
+
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 pub fn package_message(p: &Value) -> String {
     let ct = p["ciphertext"].as_str().unwrap_or("");

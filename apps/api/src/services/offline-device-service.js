@@ -4,12 +4,15 @@
 import { createHash } from 'node:crypto'
 import {
   GRANT_VERSION, ENDORSEMENT_VERSION, encodeSigned, provisionMessage, renewMessage, findApp, offlineCapabilities,
-  normalizePolicy, normalizeRefundPolicy, VALIDITY_PRESETS,
+  normalizePolicy, normalizeRefundPolicy, VALIDITY_PRESETS, trustUpdateMessage, b64urlDecode,
 } from '@runly/local-identity'
 import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyB64 } from '@runly/local-identity/node'
 import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
 
 const KEYS_CONFIG = 'offline_signing_keys'
+// F03-A: signed trust updates (rotation/retirement by the recovery authority). Public, signed documents: a database
+// writer cannot forge one, because the instance and every device verify them with the recovery PUBLIC key.
+export const TRUST_UPDATES_CONFIG = 'offline_trust_updates'
 const INSTANCE_CONFIG = 'instance_id'
 const PROOF_WINDOW_MS = 5 * 60_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -123,15 +126,63 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
   async function signingRing() {
     const ring = await keyring()
     if (!ring.current.privateKey) throw notConfigured()
+    // Fail closed: a key the recovery authority retired never signs again, even if it is still configured.
+    if (retiredKids(await trustUpdates(), ring.endorsements).has(ring.current.kid)) {
+      throw new OfflineDeviceError('La clave de firma fue retirada por la autoridad de recuperación. Configure la nueva clave.', 503, 'KEY_RETIRED')
+    }
     return ring
+  }
+
+  // ---- Trust updates (F03-A) ---------------------------------------------------------------------------------
+  // RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY: public half of the recovery authority (the private half never reaches this
+  // server, see docs/RUNLY_EDGE_F03A_LOCAL_AUTHORITY_FOUNDATION.md). Only recovery-signed updates are published here;
+  // ordinary rotation keeps using endorsements. The longest valid sequential prefix counts; anything else is ignored.
+  const recoveryKey = () => (B64_KEY.test(env.RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY ?? '') ? env.RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY : null)
+  async function trustUpdates() {
+    const rk = recoveryKey()
+    if (!rk) return []
+    const inst = await instanceId()
+    const all = JSON.parse((await config(TRUST_UPDATES_CONFIG)) ?? '[]').sort((a, b) => a.trustVersion - b.trustVersion)
+    const out = []
+    for (const u of all) {
+      if (u.instanceId !== inst || u.trustVersion !== out.length + 2 || !['ROTATE', 'RETIRE'].includes(u.action)) break
+      if (!(await verifyB64(rk, trustUpdateMessage(u), u.signature ?? ''))) { console.warn(`[offline-devices] trust update v${u.trustVersion} ignored: bad recovery signature`); break }
+      out.push(u)
+    }
+    return out
+  }
+  const claimsOf = (token) => { try { return JSON.parse(new TextDecoder().decode(b64urlDecode(token.split('.')[0]))) } catch { return null } }
+  /** Retired kids: every RETIRE plus, transitively, the keys a retired key endorsed (unless kept by that update). */
+  function retiredKids(updates, endorsements) {
+    const endorsedBy = new Map()
+    for (const e of endorsements) { const c = claimsOf(e); if (c?.key?.kid && c?.iss?.kid) endorsedBy.set(c.key.kid, c.iss.kid) }
+    const out = new Set()
+    for (const u of updates.filter((x) => x.action === 'RETIRE')) {
+      const keep = new Set(u.keepKids ?? [])
+      for (const kid of u.retireKids ?? []) out.add(kid)
+      for (let grew = true; grew;) {
+        grew = false
+        for (const [kid, by] of endorsedBy) if (out.has(by) && !out.has(kid) && !keep.has(kid)) { out.add(kid); grew = true }
+      }
+    }
+    return out
   }
 
   async function trust() {
     const ring = await keyring()
+    const updates = await trustUpdates()
+    const retired = retiredKids(updates, ring.endorsements)
+    const all = [{ kid: ring.current.kid, publicKey: ring.current.publicKey }, ...ring.previous.map(({ kid, publicKey }) => ({ kid, publicKey })), ...updates.flatMap((u) => u.addKeys ?? [])]
+    const unique = all.filter((k, i) => all.findIndex((x) => x.kid === k.kid) === i)
+    const alive = (e) => { const c = claimsOf(e); return !!c && !retired.has(c.iss?.kid) && !retired.has(c.key?.kid) }
     return {
       instanceId: await instanceId(),
-      keys: [{ kid: ring.current.kid, publicKey: ring.current.publicKey }, ...ring.previous.map(({ kid, publicKey }) => ({ kid, publicKey }))],
-      endorsements: ring.endorsements,
+      keys: unique.filter((k) => !retired.has(k.kid)),
+      retired: unique.filter((k) => retired.has(k.kid)),
+      endorsements: ring.endorsements.filter(alive),
+      ...(recoveryKey() ? { recoveryKey: recoveryKey() } : {}),
+      trustVersion: updates.length ? updates.at(-1).trustVersion : 1,
+      trustUpdates: updates,
     }
   }
 

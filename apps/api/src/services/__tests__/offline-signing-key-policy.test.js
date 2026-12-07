@@ -55,3 +55,50 @@ test('adopting the env key endorses it with the legacy key, erases the legacy pr
   assert.equal(accepted.ok, true)
   assert.ok(accepted.trust.keys.some((k) => k.kid === t.keys[0].kid))
 })
+
+// ---- F03-A P0: retirement of a compromised key, integrated in the instance --------------------------------------
+import { signTrustUpdate, applyTrustUpdate, initialTrust } from '@runly/local-identity'
+import { signerFor, verifyB64 } from '@runly/local-identity/node'
+import { createHash } from 'node:crypto'
+const kid = (pk) => createHash('sha256').update(pk).digest('base64url').slice(0, 16)
+
+test('retirement by the recovery authority: published to devices, the retired key never signs again, forged or replayed updates are ignored', async () => {
+  const prisma = fakePrisma()
+  const k1 = generateKeyPair(), k2 = generateKeyPair(), recovery = generateKeyPair(), attacker = generateKeyPair()
+  const env1 = { RUNLY_OFFLINE_SIGNING_KEY: k1.pkcs8, RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY: recovery.publicKey }
+  const s1 = svc(prisma, env1)
+  const t0 = await s1.trust()
+  assert.equal(t0.recoveryKey, recovery.publicKey, 'devices pin the recovery PUBLIC key at provisioning')
+  assert.equal(t0.trustVersion, 1)
+  assert.ok(!JSON.stringify(t0).includes(recovery.pkcs8))
+  // A device pinned now (same contract as the Rust runtime).
+  let device = initialTrust({ instanceId: t0.instanceId, keys: t0.keys, recoveryKey: t0.recoveryKey })
+
+  // An update signed by an operational key (or anyone but the recovery authority) is ignored by the instance.
+  const forged = await signTrustUpdate({ instanceId: t0.instanceId, trustVersion: 2, action: 'RETIRE', retireKids: [kid(k2.publicKey)], keepKids: [], addKeys: [{ kid: kid(attacker.publicKey), publicKey: attacker.publicKey }], minGrantSerial: 0 }, signerFor(k1.privateKey))
+  prisma.rows.set('offline_trust_updates', JSON.stringify([forged]))
+  assert.equal((await s1.trust()).trustVersion, 1)
+  assert.ok(!(await s1.trust()).keys.some((k) => k.publicKey === attacker.publicKey))
+
+  // The recovery authority retires k1 and adds k2.
+  const retire = await signTrustUpdate({ instanceId: t0.instanceId, trustVersion: 2, action: 'RETIRE', retireKids: [kid(k1.publicKey)], keepKids: [], addKeys: [{ kid: kid(k2.publicKey), publicKey: k2.publicKey }], minGrantSerial: 0 }, signerFor(recovery.privateKey))
+  prisma.rows.set('offline_trust_updates', JSON.stringify([retire]))
+  const t1 = await s1.trust()
+  assert.equal(t1.trustVersion, 2)
+  assert.deepEqual(t1.keys.map((k) => k.kid), [kid(k2.publicKey)])
+  assert.deepEqual(t1.retired.map((k) => k.kid), [kid(k1.publicKey)])
+  assert.equal(t1.trustUpdates.length, 1)
+  // Still configured with k1: the instance refuses to sign (grants, acks, recovery tokens).
+  await assert.rejects(s1.sign('x'), { code: 'KEY_RETIRED' })
+  // The device applies what the instance publishes.
+  const r = await applyTrustUpdate(device, t1.trustUpdates[0], verifyB64)
+  assert.equal(r.ok, true)
+  device = r.state
+  assert.deepEqual(device.keys.map((k) => k.kid), [kid(k2.publicKey)])
+  // With the new key configured, signing works again.
+  const s2 = svc(prisma, { ...env1, RUNLY_OFFLINE_SIGNING_KEY: k2.pkcs8 })
+  assert.ok((await s2.sign('x')).sig)
+  // Replaying the same update as v3 (rollback/replay) breaks the sequence and is not published.
+  prisma.rows.set('offline_trust_updates', JSON.stringify([retire, { ...retire, trustVersion: 3 }]))
+  assert.equal((await s2.trust()).trustVersion, 2)
+})

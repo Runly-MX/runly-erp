@@ -9,10 +9,10 @@
     "keys": [
      {
       "kid": "k1",
-      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
     "minGrantSerial": 0
    },
    "update": {
@@ -22,13 +22,13 @@
     "addKeys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ"
      }
     ],
     "retireKids": [],
     "minGrantSerial": 0,
     "signedBy": "k1",
-    "signature": "9roagctOofmkBvAq4U2EAWXnp9Tp0L26QCRwVlHxcvgxj-LyDCFypolQKYJYdAY-t9OI_4wLuRtXWSn6BTY_DA"
+    "signature": "F-JiOuz0YwS05-rucVcygDJ81LTB6GVnQFgyCGudRvOJUYNC09hmK1hJyENbv9mVUM95iqnwg3Ipo6q8EUDgCw"
    },
    "expect": {
     "ok": true,
@@ -38,14 +38,15 @@
      "keys": [
       {
        "kid": "k1",
-       "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+       "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
       },
       {
        "kid": "k2",
-       "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+       "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+       "endorsedBy": "k1"
       }
      ],
-     "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+     "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
      "minGrantSerial": 0
     }
    }
@@ -58,14 +59,15 @@
     "keys": [
      {
       "kid": "k1",
-      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
      },
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
     "minGrantSerial": 0
    },
    "update": {
@@ -78,7 +80,7 @@
     ],
     "minGrantSerial": 50,
     "signedBy": "k1",
-    "signature": "7hQ0tJaBLnOIDI2xwczovaaOQbSEypVZNLVPogrUBk9Ejyf7DQ86Vx__hpKMEgD3Is5RJR5LXTwEZceaC-uCCQ"
+    "signature": "xWTcDUWlRAf9TjeMxh9aIGjRK52duxEcgOaHJ1tx5CxKQiDk6L1lfIdIqfyHDKiyBHq4X02P0tBmA9mpdQkGAg"
    },
    "expect": {
     "ok": false,
@@ -86,21 +88,22 @@
    }
   },
   {
-   "name": "retire by recovery",
+   "name": "ordinary retirement without keepKids takes the endorsed key too",
    "state": {
     "instanceId": "inst",
     "trustVersion": 2,
     "keys": [
      {
       "kid": "k1",
-      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
      },
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
     "minGrantSerial": 0
    },
    "update": {
@@ -113,7 +116,46 @@
     ],
     "minGrantSerial": 50,
     "signedBy": "k1",
-    "signature": "WJHtLKeE8sYwSWFB8gkcH9fkRBvqIhzUG-X-yRj_SW4tVj9AG89_QIC76dOfffvV_4Wer-17fgO9EiZvib9uCA"
+    "signature": "6aB-PS0V5tSVfba53CtFgJ_a9QIf-L9vigik5ZL1mdmwoiK6D43pyKKCG52MOVFpeHOAwx64g7gvZQMhcFJvDg"
+   },
+   "expect": {
+    "ok": false,
+    "code": "WOULD_LEAVE_NO_KEY"
+   }
+  },
+  {
+   "name": "retire by recovery keeping the endorsed successor",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "keys": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     },
+     {
+      "kid": "k2",
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
+     }
+    ],
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 0
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "action": "RETIRE",
+    "addKeys": [],
+    "retireKids": [
+     "k1"
+    ],
+    "minGrantSerial": 50,
+    "signedBy": "k1",
+    "keepKids": [
+     "k2"
+    ],
+    "signature": "auw30rtGXYua_s3E8zB1vIjtqPsr6l-hGpJ2txAcRMQijY59ZLYWPb_jx3Q62Zl6SoyfVKVzkeC-PAPDj7AZDg"
    },
    "expect": {
     "ok": true,
@@ -123,11 +165,18 @@
      "keys": [
       {
        "kid": "k2",
-       "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+       "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+       "endorsedBy": "k1"
       }
      ],
-     "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
-     "minGrantSerial": 50
+     "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+     "minGrantSerial": 50,
+     "retired": [
+      {
+       "kid": "k1",
+       "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+      }
+     ]
     }
    }
   },
@@ -139,11 +188,18 @@
     "keys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
-    "minGrantSerial": 50
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     }
+    ]
    },
    "update": {
     "instanceId": "inst",
@@ -152,13 +208,13 @@
     "addKeys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ"
      }
     ],
     "retireKids": [],
     "minGrantSerial": 0,
     "signedBy": "k1",
-    "signature": "FtxDE9XZcbu8RdyrWrYMvl-Fg94qy51Ju_Xvb9pS4DRCKa0aoV-s3pfok8bnHwZFf8kT4d0bAqieoHvm2KnbBg"
+    "signature": "CdlCQ2Bhs8SCntiZrlWMAwBCL5WroeLuIpeReIyWMVV61MPcjwlJ5UeTkEscYLq8-2Q3mMG0XgTt0Fs6b-pTCg"
    },
    "expect": {
     "ok": false,
@@ -173,11 +229,18 @@
     "keys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
-    "minGrantSerial": 50
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     }
+    ]
    },
    "update": {
     "instanceId": "inst",
@@ -186,13 +249,13 @@
     "addKeys": [
      {
       "kid": "k3",
-      "publicKey": "s0rS_F4Y7WcX3hdbO9zJEBRP69Br8cl6LltfcZIu-JE"
+      "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc"
      }
     ],
     "retireKids": [],
     "minGrantSerial": 0,
     "signedBy": "k1",
-    "signature": "3MAsgSt_P0cQURqUi5jP2MHG5vMJWBCrkiSsR7GjvgcaL4hzavsz4WxxJS8lz3ou8UQ-MkIOUkwC-gf5fzDGCA"
+    "signature": "KFx0rkni7W3--kiO6Zo4jd9Kug-QWQqhRd6jPXEu3Yz-sEtqlkiTSvgC2vjKQJwGYfL-xjNKSwMIj4PLMxoEAg"
    },
    "expect": {
     "ok": false,
@@ -207,11 +270,18 @@
     "keys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
-    "minGrantSerial": 50
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     }
+    ]
    },
    "update": {
     "instanceId": "other",
@@ -220,13 +290,13 @@
     "addKeys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ"
      }
     ],
     "retireKids": [],
     "minGrantSerial": 0,
     "signedBy": "k1",
-    "signature": "RQckd-wNoeO8uW5O7HH9iqVNuxfMQ9LLELtTycuJo-x_ooUVZTX5X4pafPcf-a7moLRkFrVWN_57vkkre7adBA"
+    "signature": "Z_Fl_iYHSOVSwb5JL7z8IF-XklZss39bVp4KFKUagenJWcLJNyMxfSVb88iA0FFCI0IsR7UaZ0MXRHZEgEGaDQ"
    },
    "expect": {
     "ok": false,
@@ -241,11 +311,18 @@
     "keys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
-    "minGrantSerial": 50
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     }
+    ]
    },
    "update": {
     "instanceId": "inst",
@@ -254,13 +331,13 @@
     "addKeys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ"
      }
     ],
     "retireKids": [],
     "minGrantSerial": 0,
     "signedBy": "zz",
-    "signature": "oEx4pyaoA4ZHV5k8_e42AaLvxA8AEvSJFjfXhzUzwID0Jmy7BKd_SnGd9b5cOE2bp4vFDr_5eaIHD0-w2xgxBw"
+    "signature": "nI20QdLcnTgHyy-VEDPQ4ElqZtNFpGmVm4SBabLiQ75FpNn-XitJ66SnQwuznATVDAFyaCofGAhwP4uboW2EDQ"
    },
    "expect": {
     "ok": false,
@@ -275,11 +352,18 @@
     "keys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
-    "minGrantSerial": 50
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     }
+    ]
    },
    "update": {
     "instanceId": "inst",
@@ -291,7 +375,7 @@
     ],
     "minGrantSerial": 0,
     "signedBy": "k1",
-    "signature": "1ZGNe139FYQyw_xovWhWN19WYAw7LZoMWcWwAMMBOiertcJM2a5JLs3dmdq-J9k2Uyf8ounwI6S4qB7twJ6bDw"
+    "signature": "fyqyBNxSOmisfv8FztF7gX34waAQfsIgHoKKAD9aR_NWRqCcz2fqIiKHOEU_txjHQZaGBwBdJNeVqsKZMeN8AA"
    },
    "expect": {
     "ok": false,
@@ -306,14 +390,15 @@
     "keys": [
      {
       "kid": "k1",
-      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
      },
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
      }
     ],
-    "recoveryKey": "6O39-VPkx9Kptkmp9550VvBgD2pM8Cg8MKm9VY1FTnk",
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
     "minGrantSerial": 0
    },
    "update": {
@@ -326,11 +411,291 @@
     ],
     "minGrantSerial": 0,
     "signedBy": "k1",
-    "signature": "PSeRmSp7DQ0saolhE3U1d_9TPHedBTq3hleKqRKI8w_vwUl_1FsSL4Pv6Z_tOW2NJYYZXpbIZQFrysWThsStAA"
+    "signature": "cuBOdJa64cRC6YBCL10TlEPC5cqcflNZ18etQPyWbAVEKG2j38Q97JPdwm6WjHcME4FDgDtIOW2snAbFinULDQ"
    },
    "expect": {
     "ok": false,
     "code": "ROTATE_CANNOT_RETIRE"
+   }
+  },
+  {
+   "name": "rotate cannot keep",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 2,
+    "keys": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     },
+     {
+      "kid": "k2",
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
+     }
+    ],
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 0
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k2",
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k1",
+    "keepKids": [
+     "k2"
+    ],
+    "signature": "0DS0SV1sNJvtcC55Oms1XCAQbBjCYXtz0HzPJgfBPYBhSx_1KAjM-jgKXrhrjcsEFsaK7EFJs4nOYHjG-j1mBQ"
+   },
+   "expect": {
+    "ok": false,
+    "code": "ROTATE_CANNOT_RETIRE"
+   }
+  },
+  {
+   "name": "rotate by k2 adds k3 endorsed by k2",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 3,
+    "keys": [
+     {
+      "kid": "k2",
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
+     }
+    ],
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     }
+    ]
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 4,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k3",
+      "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k2",
+    "signature": "wi4YK17iSg9bZmU1ErLdYzEIAASzWJFzaySLYykFE33V_JqNjbGbUdVRNKQUoE_FAte97iPy9uegB5xLsGTBCw"
+   },
+   "expect": {
+    "ok": true,
+    "state": {
+     "instanceId": "inst",
+     "trustVersion": 4,
+     "keys": [
+      {
+       "kid": "k2",
+       "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+       "endorsedBy": "k1"
+      },
+      {
+       "kid": "k3",
+       "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc",
+       "endorsedBy": "k2"
+      }
+     ],
+     "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+     "minGrantSerial": 50,
+     "retired": [
+      {
+       "kid": "k1",
+       "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "retire cascades to keys the retired key endorsed",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 4,
+    "keys": [
+     {
+      "kid": "k2",
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
+     },
+     {
+      "kid": "k3",
+      "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc",
+      "endorsedBy": "k2"
+     }
+    ],
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     }
+    ]
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 5,
+    "action": "RETIRE",
+    "addKeys": [
+     {
+      "kid": "k4",
+      "publicKey": "-vmw5Uas5OP5F3tkdUhE8Ew2lfNToK0f8HDr0KA63vI"
+     }
+    ],
+    "retireKids": [
+     "k2"
+    ],
+    "minGrantSerial": 0,
+    "signature": "6OOsJWZMzqy_qBmHBJvTs3s_D5GqXNKWoX4ZXC9XRDN0kK5T3lfNTiqQ1h5Qy1x4qafRQgCLt2evIdDWrdTdBQ"
+   },
+   "expect": {
+    "ok": true,
+    "state": {
+     "instanceId": "inst",
+     "trustVersion": 5,
+     "keys": [
+      {
+       "kid": "k4",
+       "publicKey": "-vmw5Uas5OP5F3tkdUhE8Ew2lfNToK0f8HDr0KA63vI"
+      }
+     ],
+     "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+     "minGrantSerial": 50,
+     "retired": [
+      {
+       "kid": "k1",
+       "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+      },
+      {
+       "kid": "k2",
+       "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+       "endorsedBy": "k1"
+      },
+      {
+       "kid": "k3",
+       "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc",
+       "endorsedBy": "k2"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a retired key cannot come back",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 5,
+    "keys": [
+     {
+      "kid": "k4",
+      "publicKey": "-vmw5Uas5OP5F3tkdUhE8Ew2lfNToK0f8HDr0KA63vI"
+     }
+    ],
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     },
+     {
+      "kid": "k2",
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
+     },
+     {
+      "kid": "k3",
+      "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc",
+      "endorsedBy": "k2"
+     }
+    ]
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 6,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k3",
+      "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k4",
+    "signature": "QVgudKs2A8epLEKKBHFhDWEsNyBVAWM2yH5XTO2OKsF29OxR5Xceo5y7_r6SbeT5l_RgoGUBXJIyrnjSVj70AQ"
+   },
+   "expect": {
+    "ok": false,
+    "code": "RETIRED_KEY"
+   }
+  },
+  {
+   "name": "retired key cannot sign a rotation",
+   "state": {
+    "instanceId": "inst",
+    "trustVersion": 5,
+    "keys": [
+     {
+      "kid": "k4",
+      "publicKey": "-vmw5Uas5OP5F3tkdUhE8Ew2lfNToK0f8HDr0KA63vI"
+     }
+    ],
+    "recoveryKey": "g9SZ_t0gmxKx4O8Kq_7eU1PEuPUVTuQSyY6ilheXKPc",
+    "minGrantSerial": 50,
+    "retired": [
+     {
+      "kid": "k1",
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
+     },
+     {
+      "kid": "k2",
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ",
+      "endorsedBy": "k1"
+     },
+     {
+      "kid": "k3",
+      "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc",
+      "endorsedBy": "k2"
+     }
+    ]
+   },
+   "update": {
+    "instanceId": "inst",
+    "trustVersion": 6,
+    "action": "ROTATE",
+    "addKeys": [
+     {
+      "kid": "k9",
+      "publicKey": "S1SodMTa0IyjPythyM55DC9x7GjPPP0AU03jEJ0Wtdc"
+     }
+    ],
+    "retireKids": [],
+    "minGrantSerial": 0,
+    "signedBy": "k2",
+    "signature": "amaKeq0tqwJM3emmDEDpsndl26ha6b3MC4Gz8VfPlngSTERfrdBU45ZjQvpKSqD5pWBlM4Sv8WYgy7aUDgH_BQ"
+   },
+   "expect": {
+    "ok": false,
+    "code": "BAD_SIGNATURE"
    }
   },
   {
@@ -341,7 +706,7 @@
     "keys": [
      {
       "kid": "k1",
-      "publicKey": "gM19IAMGfu73uygvMskESF14x1zQH7q0LQaXuju4mAo"
+      "publicKey": "_yDPClkCA0o2_ABhY6-Jn-kDqlvXcEi-P090Lpp8G-Y"
      }
     ],
     "minGrantSerial": 0
@@ -353,13 +718,13 @@
     "addKeys": [
      {
       "kid": "k2",
-      "publicKey": "FwNUh0n7iwR4LMAXpcw-Cp-gsack9wSICdaNgkOBwG0"
+      "publicKey": "v9GPa1UKxY6Emrqq9h-VcRcpser40FVfrjv8JDM8XOQ"
      }
     ],
     "retireKids": [],
     "minGrantSerial": 0,
     "signedBy": "k1",
-    "signature": "9roagctOofmkBvAq4U2EAWXnp9Tp0L26QCRwVlHxcvgxj-LyDCFypolQKYJYdAY-t9OI_4wLuRtXWSn6BTY_DA"
+    "signature": "F-JiOuz0YwS05-rucVcygDJ81LTB6GVnQFgyCGudRvOJUYNC09hmK1hJyENbv9mVUM95iqnwg3Ipo6q8EUDgCw"
    },
    "expect": {
     "ok": false,
