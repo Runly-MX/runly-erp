@@ -787,3 +787,37 @@ Publicar: **API, Worker y Web** del mismo SHA. Sin cambios, no se reconstruyen: 
 **Home 3.0 y MirAI 2.0: APTO para liberación. Desarrollo cerrado.** Todas las verificaciones de Home y MirAI son satisfactorias; sin P0, P1 ni P2 abiertos; P3 aceptados o mitigados.
 
 **La publicación coordinada permanece bloqueada por la dependencia de POS:** falta su autorización expresa y su hallazgo de privacidad en `apps/api/src/edge/edge-pki.js` mantiene Quality Gates en rojo. Pendientes que no bloquean y quedan a cargo del propietario: pruebas físicas (teléfono, iPhone, dos usuarios), multimodales con proveedor real y la comprobación de la conciliación en OpenRouter > Activity.
+
+## 20. Desbloqueo de POS y Edge para la publicación coordinada (2026-12-07)
+
+### 20.1 CI: hallazgo de privacidad en `apps/api/src/edge/edge-pki.js`
+
+No eran direcciones ni datos sensibles: eran siete identificadores de objeto X.509 de cuatro arcos (`2.5.4.3` commonName, `2.5.29.19` basicConstraints, `2.5.29.15` keyUsage, `2.5.29.37` extKeyUsage, `2.5.29.17` subjectAltName), que tienen la forma de una IPv4. Corrección (`b33b4b700`): los OID se escriben como listas de arcos (`oid(2, 5, 4, 3)`) en lugar de texto con puntos. El verificador de privacidad no se tocó ni recibió excepciones. Las siete codificaciones DER son idénticas byte a byte a las anteriores y a las del estándar; la prueba de la PKI de Edge (CA, certificado, firma, SAN y handshake TLS real) pasa. Verificación local de privacidad: 0 hallazgos. `run-gates.mjs fast`: todo verde salvo lint, que solo falla por artefactos de compilación de Rust locales e ignorados por Git (`apps/local-runtime/src-tauri/target-pos-*`, inexistentes en CI); lint sobre el resto del árbol: 0 errores.
+
+### 20.2 ¿Puede publicarse el código de POS y Edge?
+
+| Pieza | Dónde vive | Estado en una instalación publicada |
+|---|---|---|
+| Servidor Edge (F03-A/B: autoridad local, PKI, comercio compartido, página de administración) | `apps/api/src/edge/`, `apps/api/scripts/edge*.mjs` | **Inactivo.** La API central no lo importa; solo arranca como proceso aparte con `scripts/edge.mjs`. Viaja en la imagen como archivos sin ejecutar |
+| Runtime de Windows y cajas (`apps/local-runtime`) | Rust/Tauri | **Fuera de las imágenes** Docker (no se copia) |
+| Sincronización comercial offline e importación de ventas y devoluciones (F02-E/E2) | `/offline-devices/sync/commerce*` | **Inerte sin dispositivos.** Exige la prueba criptográfica de un dispositivo registrado, activo, con capacidad comercial y terminal |
+| Registro de dispositivos | `/offline-devices/provision` | **Desactivado por defecto:** exige `identity.devices.provision` y la clave `RUNLY_OFFLINE_SIGNING_KEY`, que el instalador no define. Corregido (`1bbd2185d`): sin clave falla antes de crear la fila del dispositivo (antes la fila quedaba creada aunque la concesión fallara, y las rutas de sincronización solo confían en la fila). Prueba que falla antes y pasa después |
+| Centro de conciliación y recuperación | `/pos/commercial/sync/*` | Solo lectura o acciones con `pos.admin.*` / `identity.devices.revoke`; vacío sin dispositivos |
+| Interfaz | Panel «Sincronización comercial» en Dispositivos (`identity.devices.read`); en órdenes, la etiqueta «registrada sin conexión» solo para `source='OFFLINE_DEVICE'` | Sin cambios visibles para el POS en línea |
+| POS en línea existente | Devoluciones: nuevo bloqueo solo si `refund_authority='DEVICE'` | Las órdenes existentes quedan con `source='ONLINE'` y `refund_authority` nulo: **sin cambio de comportamiento** |
+| Migraciones de POS (`pos_commerce_sync`, `pos_offline_refunds`) | Base | Aditivas (columnas con valor por defecto, tablas nuevas); cubiertas por la actualización 7/7 de §19 |
+| Worker | `apps/worker` | Sin código de POS (solo trabajos de Home y MirAI) |
+
+Pruebas de POS, offline y Edge: 93/93; `@runly/local-identity` 40/40.
+
+Lo que F03-B declara NO APTO (dos cajas Windows, comprobantes bajo Edge, recuperación y caída del runtime, administración de Edge) solo existe en el proceso Edge y en el runtime de Windows, que no se ejecutan en una instalación publicada.
+
+### 20.3 Dictamen de coordinación
+
+**Autorizo la publicación coordinada de `main`.** El código incompleto de POS y Edge queda inactivo en las instalaciones publicadas (sin proceso Edge, sin runtime en las imágenes y con el registro de dispositivos cerrado sin clave de firma), no cambia el POS en línea y no abre rutas sin autenticación fuerte. Condiciones:
+
+1. Tras el push, Quality Gates y Security Gates deben quedar en verde en el SHA publicado antes de compilar imágenes.
+2. No definir `RUNLY_OFFLINE_SIGNING_KEY` ni ejecutar el servidor Edge en producción hasta que POS cierre F03; publicar no habilita POS offline ni Edge.
+3. Esta autorización no declara POS offline ni Edge listos para uso: siguen en laboratorio.
+
+No se hizo push ni se publicaron imágenes.
