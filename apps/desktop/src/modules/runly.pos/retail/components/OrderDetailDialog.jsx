@@ -1,8 +1,8 @@
 // apps/desktop/src/modules/runly.pos/retail/components/OrderDetailDialog.jsx
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorState, Skeleton, StatusPill, TextareaField } from '@runly/ui'
-import { Ban, Receipt, ReceiptText, Undo2 } from 'lucide-react'
+import { Button, CheckboxField, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Skeleton, StatusPill, TextareaField } from '@runly/ui'
+import { Ban, KeyRound, Receipt, ReceiptText, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { runly } from '../../../../lib/runly.js'
 import CommandFailureAlert from '../../../runly.catalog/components/CommandFailureAlert.jsx'
@@ -31,7 +31,9 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
   const netPaid = Number(order?.netPaidAmount ?? 0)
   const restaurant = order?.experience === 'RESTAURANT'
   const canCancel = ['DRAFT', 'OPEN', 'SENT', 'PARTIALLY_SERVED', 'SERVED'].includes(order?.status) && can('pos.orders.cancel')
-  const canRefund = capabilities.refund && netPaid > 0 && !['CANCELLED', 'REFUNDED'].includes(order.status) && !order.historicalCurrencyUnknown
+  // F02-E2: an offline sale is refunded only by the terminal that made it until that terminal releases it.
+  const deviceAuthority = order?.refundAuthority === 'DEVICE'
+  const canRefund = capabilities.refund && netPaid > 0 && !['CANCELLED', 'REFUNDED'].includes(order.status) && !order.historicalCurrencyUnknown && !deviceAuthority
   const methodName = (id) => methods.find((m) => m.id === id)?.name ?? 'Pago'
   const changed = () => { query.refetch(); onChanged() }
 
@@ -54,7 +56,13 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
                   <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
                   {order.refundStatus !== 'NONE' && <StatusPill tone="warning">{order.refundStatus === 'FULL' ? 'Devuelta completa' : 'Devolución parcial'}</StatusPill>}
                   {order.historicalCurrencyUnknown && <StatusPill tone="warning">Moneda histórica desconocida: sólo consulta</StatusPill>}
+                  {deviceAuthority && <StatusPill tone="neutral">Devoluciones sólo en su caja</StatusPill>}
                 </div>
+                {deviceAuthority && netPaid > 0 && (
+                  <p className="rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm text-[hsl(var(--muted-foreground))]">
+                    Esta venta se hizo sin conexión. Sólo la caja que la cobró puede devolverla hasta que la libere; así nunca se devuelve dos veces. Si la caja se perdió o fue retirada, un administrador puede transferir la autoridad.
+                  </p>
+                )}
                 <section aria-label="Artículos">
                   <h3 className="mb-2 text-sm font-semibold text-[hsl(var(--foreground))]">Artículos</h3>
                   <ul className="divide-y divide-[hsl(var(--border))] rounded-xl border border-[hsl(var(--border))]">
@@ -89,6 +97,19 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
                     </ul>
                   </section>
                 )}
+                {(order.refunds ?? []).length > 0 && (
+                  <section aria-label="Devoluciones">
+                    <h3 className="mb-2 text-sm font-semibold text-[hsl(var(--foreground))]">Devoluciones</h3>
+                    <ul className="space-y-1 rounded-xl border border-[hsl(var(--border))] p-3 text-sm">
+                      {order.refunds.map((r) => (
+                        <li key={r.id} className="flex flex-wrap justify-between gap-2">
+                          <span className="text-[hsl(var(--foreground))]">{r.folioText ?? 'Devolución'} · {when(r.createdAt)} · {r.source === 'OFFLINE_DEVICE' ? 'en caja sin conexión' : 'en línea'}{r.reason ? ` · ${r.reason}` : ''}</span>
+                          <span className="tabular-nums text-[hsl(var(--foreground))]">{money(r.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
                 {(order.receipts ?? []).length > 0 && (
                   <section aria-label="Comprobantes">
                     <h3 className="mb-2 text-sm font-semibold text-[hsl(var(--foreground))]">Comprobantes</h3>
@@ -109,6 +130,7 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
           <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[hsl(var(--border))] px-6 py-4 sm:flex-row sm:justify-end">
             <Button variant="outline" size="lg" onClick={onClose}>Cerrar</Button>
             {canCancel && <Button variant="outline" size="lg" className="text-red-800 dark:text-red-300" onClick={() => setSub({ kind: 'cancel' })}><Ban className="h-4 w-4" aria-hidden="true" />Cancelar venta</Button>}
+            {deviceAuthority && can('identity.devices.revoke') && <Button variant="outline" size="lg" onClick={() => setSub({ kind: 'authority' })}><KeyRound className="h-4 w-4" aria-hidden="true" />Transferir autoridad</Button>}
             {canRefund && <Button size="lg" onClick={() => setSub({ kind: 'refund' })}><Undo2 className="h-4 w-4" aria-hidden="true" />Devolver</Button>}
           </div>
         </DialogContent>
@@ -117,6 +139,9 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
       {sub?.kind === 'receipt' && <ReceiptDialog receiptId={sub.id} token={token} onClose={() => setSub(null)} />}
       {sub?.kind === 'cancel' && order && (
         <CancelDialog order={order} token={token} onClose={() => setSub(null)} onDone={() => { setSub(null); toast.success('Venta cancelada'); changed() }} onRefundInstead={() => setSub({ kind: 'refund' })} />
+      )}
+      {sub?.kind === 'authority' && order && (
+        <AuthorityDialog order={order} token={token} onClose={() => setSub(null)} onDone={() => { setSub(null); toast.success('Autoridad transferida a la instancia'); changed() }} />
       )}
       {sub?.kind === 'refund' && order && (
         <RefundDialog order={order} token={token} companyId={companyId} userId={userProfile?.id} methods={methods} onClose={() => { setSub(null); changed() }} onReceipt={(id) => setSub({ kind: 'receipt', id })} />
@@ -160,5 +185,38 @@ function CancelDialog({ order, token, onClose, onDone, onRefundInstead }) {
       <CommandFailureAlert failure={command.failure} onRetry={command.retry} retrying={command.isPending} />
       <TextareaField label="Motivo" required value={reason} onChange={(e) => setReason(e.target.value)} error={error} rows={3} maxLength={500} />
     </FormDialog>
+  )
+}
+
+/** F02-E2: audited transfer of refund authority from a revoked terminal (the API enforces every condition). */
+function AuthorityDialog({ order, token, onClose, onDone }) {
+  const [note, setNote] = useState('')
+  const [accept, setAccept] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    setBusy(true); setError('')
+    try { await runly.posCommercial.transferRefundAuthority(order.id, { note, acceptUnrecovered: accept }, token); onDone() }
+    catch (e) { setError(e?.message ?? 'No se pudo transferir la autoridad') }
+    finally { setBusy(false) }
+  }
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent size="md">
+        <DialogHeader icon={KeyRound}>
+          <DialogTitle>Transferir autoridad de devolución</DialogTitle>
+          <DialogDescription>Venta #{order.orderNumber}. Sólo procede si la caja fue revocada y no tiene operaciones pendientes. Normalmente se requiere importar antes su recuperación.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <TextareaField label="Motivo" required rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <CheckboxField label="La caja se perdió o su clave está comprometida: acepto que devoluciones hechas en ella lleguen después como conflicto" checked={accept} onChange={(e) => setAccept(Boolean(e?.target ? e.target.checked : e))} />
+          {error && <p className="text-sm text-red-800 dark:text-red-300" role="alert">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button type="button" disabled={note.trim().length < 10 || busy} onClick={submit}>Transferir</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

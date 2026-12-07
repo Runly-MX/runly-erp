@@ -199,5 +199,5 @@
     else if (e.ctrlKey && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); if (shown) exportDoc(shown.kind, shown.id, 'PDF') }
     else if (e.key === 'F11') { e.preventDefault(); jobs() }
   })
-  window.runlyDocs = { afterSale, showClose, showSale }
+  window.runlyDocs = { afterSale, showClose, showSale, preview, printDoc, dispatch }
 })()

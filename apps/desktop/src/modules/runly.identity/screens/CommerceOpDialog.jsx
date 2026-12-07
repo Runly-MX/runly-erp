@@ -5,7 +5,7 @@ import { FileSearch } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../../auth/AuthProvider";
 import { runly } from "../../../lib/runly";
-import { KIND_LABELS, OP_LABELS, STATE_LABELS, StateBadge, money, when } from "./commerceSyncShared.jsx";
+import { DISPOSITION_LABELS, KIND_LABELS, OP_LABELS, STATE_LABELS, StateBadge, money, when } from "./commerceSyncShared.jsx";
 
 const ACTIONS = {
   RETRY: ["Reintentar", "Vuelve a evaluar la operacion con las reglas actuales (por ejemplo, despues de llegar su apertura o su cupo)."],
@@ -59,7 +59,11 @@ export default function CommerceOpDialog({ id, onClose, can }) {
                 <Row label="Recibida">{when(op.receivedAt)}{op.channel === "RECOVERY" ? " (paquete de recuperacion)" : ""}</Row>
                 {op.appliedAt ? <Row label="Consolidada">{when(op.appliedAt)}</Row> : null}
                 {op.device?.status && op.device.status !== "ACTIVE" ? <Row label="Dispositivo">Revocado ({KIND_LABELS[op.device.revocationKind ?? "ADMINISTRATIVE"]}) el {when(op.device.revokedAt)}</Row> : null}
-                {p.lines?.length ? <Row label="Partidas">{p.lines.map((l) => `${l.quantity} x ${l.name ?? l.productId}`).join(", ")}</Row> : null}
+                {op.opType === "REFUND" || op.opType === "REFUND_RELEASE" ? <Row label="Venta original">{p.saleFolio ?? p.saleId}</Row> : null}
+                {p.reason?.code ? <Row label="Motivo de devolucion">{[p.reason.label, p.reason.text].filter(Boolean).join(": ")}</Row> : null}
+                {p.approvedBy ? <Row label="Autorizo">Supervisor {p.approvedBy.slice(-6)} (distinto del cajero)</Row> : null}
+                {p.lines?.length ? <Row label="Partidas">{p.lines.map((l) => `${l.quantity} x ${l.name ?? l.snapshot?.name ?? l.productId}${l.disposition ? ` (${DISPOSITION_LABELS[l.disposition] ?? l.disposition}, ${money(l.amount)})` : ""}`).join(", ")}</Row> : null}
+                {op.opType === "REFUND_RELEASE" ? <Row label="Devoluciones">{p.refundIds?.length ?? 0} devolucion(es) declaradas por la caja antes de liberar</Row> : null}
                 {op.dependsOn?.length ? <Row label="Depende de">{op.dependsOn.length} operacion(es) previas del diario</Row> : null}
                 <Row label="Huella">{op.payloadHash?.slice(0, 16)}...</Row>
                 {op.siblings?.length ? <Row label="Otras copias">{op.siblings.map((s) => `${s.state} (${when(s.receivedAt)})`).join("; ")}</Row> : null}

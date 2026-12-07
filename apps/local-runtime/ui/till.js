@@ -85,6 +85,7 @@
         btn('Registrar cobro', async () => { const r = await P.run('get', { cartId: a.cartId }); if (r) { P.render(r); openCharge(r, a.attemptId) } }),
         btn('No se cobro', async () => { const why = await ask('Motivo (obligatorio)'); if (why && await t('chargeAbandon', { attemptId: a.attemptId, reason: why }, 'Registrado como incidencia')) window.runly.refresh() }, true)))
     }
+    await window.runlyRefund?.pending() // F02-E2: interrupted refunds and unrecorded cash handovers
   }
 
   // ---- charge ---------------------------------------------------------------------------------------------------
@@ -165,7 +166,7 @@
   }
   async function showMovements() {
     const r = await t('movements'); if (!r) return
-    list(r.movements.map((m) => el('li', {}, el('span', { textContent: `${new Date(m.at).toLocaleTimeString('es-MX')} · ${{ OPENING: 'Fondo', SALE: `Venta ${m.folio ?? ''}`, IN: 'Entrada', OUT: 'Retiro', CORRECTION_IN: 'Correccion +', CORRECTION_OUT: 'Correccion -' }[m.kind] ?? m.kind}${m.reason && m.kind !== 'OPENING' ? ` · ${m.reason}` : ''}${m.approvedBy ? ' · autorizado' : ''}` }), el('strong', { textContent: `${['OUT', 'CORRECTION_OUT'].includes(m.kind) ? '-' : ''}${m.amount}` }))))
+    list(r.movements.map((m) => el('li', {}, el('span', { textContent: `${new Date(m.at).toLocaleTimeString('es-MX')} · ${{ OPENING: 'Fondo', SALE: `Venta ${m.folio ?? ''}`, IN: 'Entrada', OUT: 'Retiro', CORRECTION_IN: 'Correccion +', CORRECTION_OUT: 'Correccion -', REFUND_OUT: `Devolucion ${m.folio ?? ''} de ${m.saleFolio ?? ''}` }[m.kind] ?? m.kind}${m.reason && m.kind !== 'OPENING' ? ` · ${m.reason}` : ''}${m.approvedBy ? ' · autorizado' : ''}` }), el('strong', { textContent: `${['OUT', 'CORRECTION_OUT', 'REFUND_OUT'].includes(m.kind) ? '-' : ''}${m.amount}` }))))
   }
   $('tillClose').onclick = async () => {
     const counted = await ask('Efectivo contado'); if (counted == null) return
@@ -181,7 +182,7 @@
         done('close'); box.textContent = ''
         const c = r.close
         if (window.runlyDocs) { window.runlyDocs.showClose(r.sessionId); window.runly.refresh(); return }
-        list([el('li', {}, `Corte: fondo ${c.summary.opening} · ventas ${c.summary.cashSales} (${c.summary.salesCount}) · entradas ${c.summary.cashIn} · retiros ${c.summary.cashOut} · esperado ${c.summary.expected} · contado ${c.counted} · diferencia ${c.difference}`)])
+        list([el('li', {}, `Corte: fondo ${c.summary.opening} · ventas ${c.summary.cashSales} (${c.summary.salesCount}) · entradas ${c.summary.cashIn} · retiros ${c.summary.cashOut} · devoluciones ${c.summary.refundsOut ?? '0.00'} (${c.summary.refundsCount ?? 0}) · esperado ${c.summary.expected} · contado ${c.counted} · diferencia ${c.difference}`)])
         window.runly.refresh()
       }), btn('Volver a contar', async () => { if (await t('resume')) { box.textContent = ''; window.runly.refresh() } }, true)))
     window.runly.refresh()
@@ -197,7 +198,7 @@
     list([el('li', {}, el('strong', { textContent: `Folio ${rc.folio.text} · ${new Date(rc.issuedAt).toLocaleString('es-MX')}${r.receiptIntact ? '' : ' · INTEGRIDAD NO VERIFICADA'}` })),
       ...rc.lines.map((l) => el('li', {}, el('span', { textContent: `${l.quantity} x ${l.snapshot.name} (${l.snapshot.sku}) @ ${l.snapshot.unitPrice}${l.discountAmount !== '0' ? ` desc. ${l.discountAmount}` : ''}` }), el('strong', { textContent: l.totalAmount }))),
       el('li', {}, `Subtotal ${rc.totals.netBase} · Impuestos ${rc.totals.taxAmount} · Total ${rc.totals.totalAmount} · Efectivo ${rc.payments[0].tendered} · Cambio ${rc.payments[0].change}`),
-      el('li', { className: 'sub', textContent: rc.notice })])
+      el('li', { className: 'sub', textContent: rc.notice }), el('li', {}, el('span', { textContent: `Devoluciones: ${{ NONE: 'ninguna', PARTIAL: 'parcial', FULL: 'total' }[r.refundState] ?? '-'}` }), btn('Devolver (F12)', () => window.runlyRefund?.start(saleId), true))])
   }
   $('tillIncidents').onclick = async () => {
     const r = await t('incidents'); if (!r) return
@@ -207,7 +208,7 @@
   $('charge').onclick = () => openCharge(P.current)
 
   addEventListener('keydown', (e) => {
-    if (charging) return // the charge panel handles Enter/Esc itself; nothing else fires while it is open
+    if (charging || window.runlyRefund?.busy) return // the charge/refund panels handle Enter/Esc themselves; nothing else fires while open
     const keys = { F9: () => (P.current?.state === 'READY_FOR_PAYMENT' ? openCharge(P.current) : !$('prepare').disabled && $('prepare').click()), F6: () => $('tillMove').click(), F7: () => $('tillClose').click(), F10: () => $('tillSales').click(), F3: () => $('switchOp').click() }
     if (keys[e.key]) { e.preventDefault(); keys[e.key]() }
   })

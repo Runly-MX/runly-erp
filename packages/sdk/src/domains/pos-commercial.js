@@ -25,5 +25,7 @@ export function createPosCommercialDomain({ request, withAuthHeaders }) {
     authorizeRecovery: (data, token) => send('POST', '/pos/commercial/sync/recoveries', data, token),
     cancelRecovery: (id, token) => send('POST', `/pos/commercial/sync/recoveries/${encodeURIComponent(id)}/cancel`, {}, token),
     uploadRecoveryPackage: (id, pkg, token) => send('POST', `/pos/commercial/sync/recoveries/${encodeURIComponent(id)}/package`, pkg, token),
+    // F02-E2: move refund authority of an offline sale from its revoked terminal to the instance (audited, never automatic).
+    transferRefundAuthority: (orderId, data, token) => send('POST', `/pos/commercial/sync/orders/${encodeURIComponent(orderId)}/refund-authority`, data, token),
   }
 }
