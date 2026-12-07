@@ -906,3 +906,29 @@ Detalle, hashes y dictámenes en `docs/RUNLY_POS_F02F_WINDOWS_RELEASE_CANDIDATE.
   - Staging y piloto controlado: APTO CON CONDICIONES.
   - Producción y distribución pública: NO APTO (firma Authenticode, retirada de claves comprometidas, clave de recuperación separada, SQLite parcheado, DPAPI entre cuentas, días naturales de piloto).
 - **No hecho.** Sin push, despliegue ni publicación. Las migraciones no se aplicaron a la base compartida ni a staging. Venta offline no habilitada en producción. F03 no se inició.
+
+## 33. Anexo F03-A (2026-12-07): base de Edge, autoridad local y LAN segura
+
+Detalle, evidencia y dictámenes en `docs/RUNLY_EDGE_F03A_LOCAL_AUTHORITY_FOUNDATION.md`. Resumen:
+
+- **Bloqueos compartidos cerrados.**
+  - SQLite 3.54+ (RUSTSEC-2026-0459).
+  - Retirada de claves comprometidas con autoridad de recuperación separada, cascada y versiones monótonas (`runly.trust-update/v2`).
+  - Migraciones LF reproducibles y guardia ante migraciones fallidas a medias.
+  - F8 intermitente.
+  - Desinstalación tras cierre forzado.
+- **ADR-F03A-01.**
+  - Edge = perfil reducido del backend existente (Node/Hono + Prisma + PostgreSQL, sin servicios Supabase).
+  - Sirve a las cajas el mismo protocolo que la central. Sin tercer motor comercial.
+- **Edge en este momento.**
+  - Identidad firmada (modo permanente), clave raíz en custodia separada y CA local fijada por huella en la caja.
+  - Aprovisionamiento acotado a empresa y sucursal, catálogo compartido, cambio de precio auditado, revocación y administración mínima.
+  - Folios, cupos, consolidación de ventas y devoluciones responden 409 `EDGE_AUTHORITY_NOT_IMPLEMENTED`.
+- **Evidencia.**
+  - `verify-edge-service` 13/13.
+  - `edge-lab` (20 escenarios): dos procesos Runly POS independientes, en un solo equipo por loopback; no es una LAN física.
+- **Dictámenes.**
+  - Arquitectura, SQLite, retirada de confianza, migraciones, aprovisionamiento, catálogo y aislamiento: APTO.
+  - LAN (falta red física), custodia (sin DPAPI/TPM en el Edge), contratos F03-B/C/D y rendimiento (sin mini-PC): APTO CON CONDICIONES.
+  - Edge en producción: NO APTO.
+- **Siguiente.** F03-B (autoridad comercial compartida). No se inició.

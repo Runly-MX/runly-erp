@@ -13,7 +13,7 @@ Una caja nueva contra una instancia vieja recibe `SCHEMA_INCOMPATIBLE` (503) y c
 ## 2. Actualizar la instancia
 
 1. **Respaldo** completo de la base de datos antes de empezar. Es el plan de vuelta atrás: las migraciones no tienen bajada automática.
-2. Aplicar las migraciones **desde la imagen publicada** (Linux), nunca desde una copia del repositorio en Windows: con `core.autocrlf` algunas migraciones quedan con fin de línea CRLF y las funciones SQL guardarían retornos de carro distintos a los de una instalación limpia.
+2. Aplicar las migraciones **desde la imagen publicada** (Linux). Desde F03-A, `.gitattributes` obliga a LF en `*.sql`, también en Windows. Antes de aplicar desde una copia del repositorio, `node scripts/check-migrations.mjs` debe responder `RESULT: PASS`: falla si un archivo difiere de los bytes confirmados. `--report` lista además las migraciones no transaccionales.
 3. `prisma migrate deploy` aplica todo lo pendiente. Desde `commerce-pilot-candidate` son 87 migraciones; las del POS offline son:
    - `20270126000000_offline_device_identity`
    - `20270128000000_pos_commercial_foundation`
@@ -31,7 +31,7 @@ Mientras falte alguna migración, las rutas del POS y de dispositivos responden 
 Comportamiento verificado: la cadena se detiene en la migración fallida, las anteriores quedan aplicadas y un nuevo `migrate deploy` se niega a continuar (P3009). **Prisma no revierte las sentencias que la migración fallida ya ejecutó.**
 
 1. No reintentar a ciegas.
-2. Leer el error y la migración fallida (`_prisma_migrations`, fila sin `finished_at`).
+2. Leer el error y la migración fallida (`_prisma_migrations`, fila sin `finished_at`). Mientras esa fila exista sin resolver, las rutas del POS responden 503 `SCHEMA_INCOMPATIBLE` con la lista `failed`, aunque los objetos de la migración ya existan a medias.
 3. Revertir a mano lo que esa migración alcanzó a crear, o restaurar el respaldo del paso 2.1.
 4. `prisma migrate resolve --rolled-back <migración>`.
 5. Corregir la causa y repetir `prisma migrate deploy`.
@@ -42,7 +42,7 @@ Los datos existentes del POS (órdenes, pagos, sesiones) se conservan en una act
 ## 4. Actualizar una caja
 
 1. Sincronizar la caja si hay red (no es obligatorio: las pendientes se conservan).
-2. **Cerrar Runly POS con la ventana.** Si se cerró por la fuerza (fallo, Administrador de tareas), el desinstalador silencioso puede abortar sin aviso en su comprobación de "aplicación en uso"; repetirlo funciona.
+2. **Cerrar Runly POS con la ventana.** Si se cerró por la fuerza (fallo, Administrador de tareas), el desinstalador espera hasta 5 s a que el proceso termine de cerrarse (F03-A). En laboratorio todavía abortó sin aviso en 2 de 18 intentos; repetirlo funciona. Lo mismo vale para un instalador de actualización que se interrumpió: volver a ejecutarlo.
 3. Ejecutar el instalador nuevo con la misma cuenta de Windows.
 4. Abrir Runly POS: misma identidad, la caja sigue abierta, las ventas pendientes siguen pendientes y se consolidan una sola vez al sincronizar.
 
@@ -71,4 +71,16 @@ Solo con autorización del responsable de la empresa:
 
 - La clave operativa va en `RUNLY_OFFLINE_SIGNING_KEY`, en el almacén de secretos del servidor. Nunca en `instance_config` fuera de laboratorio (`RUNLY_OFFLINE_ALLOW_DB_KEY=true` es solo de laboratorio).
 - **Rotación:** poner la nueva clave en `RUNLY_OFFLINE_SIGNING_KEY` y la anterior en `RUNLY_OFFLINE_SIGNING_KEY_RETIRING`. La anterior endosa a la nueva y las cajas la aceptan en su próxima renovación. Retirar `..._RETIRING` cuando todas las cajas hayan renovado.
-- **Clave comprometida:** hoy no hay una lista de claves revocadas. La clave comprometida sigue en la lista de claves anteriores hasta salir de ella, y podría endosar otra clave. Ver el informe F02-F, sección de claves: es una condición antes de producción.
+- **Autoridad de recuperación (F03-A).**
+  - `RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY` contiene solo la clave pública. La privada vive fuera del servidor, en custodia fuera de línea, con al menos dos copias en lugares distintos.
+  - Es la única que puede retirar claves.
+- **Clave comprometida.** Los pasos son:
+  1. Fuera de línea, con la clave de recuperación, firmar una actualización RETIRE con la versión siguiente: `node scripts/offline-trust.mjs sign ...`, que lista los `kid` retirados y, en `keepKids`, las claves sanas endosadas por la comprometida.
+  2. Publicarla en `instance_config.offline_trust_updates`.
+  3. Poner una clave nueva en `RUNLY_OFFLINE_SIGNING_KEY`.
+- **Qué se consigue.**
+  - La instancia se niega a firmar con una clave retirada (`KEY_RETIRED`).
+  - Las cajas aplican la actualización en su siguiente contacto, en orden, antes de aceptar concesiones.
+  - Lo retirado ya no verifica concesiones, endosos ni acuses nuevos. Las ventas ya acusadas siguen verificándose como historial.
+- **Límite.** La revocación no es instantánea: una caja sin comunicación no la conoce hasta conectarse.
+- **Laboratorio.** `offline-trust.mjs` solo se ha usado con claves de laboratorio (`lab-keypair`). Generar y custodiar las claves reales es una tarea del propietario.
