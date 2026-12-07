@@ -558,5 +558,19 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     return { deleted: true, permanent: true };
   }
 
-  return { list, get, messages, turn, update, remove, restore };
+  // Block E4: a stored MirAI answer of the caller's own conversation, for its report. Only what was stored (the text
+  // and its result plans); the figures are computed again by the caller with today's permissions.
+  async function answerOf(id, messageId, ctx) {
+    actor(ctx);
+    await owned(id, ctx);
+    if (!UUID.test(String(messageId ?? ''))) throw new HomeConversationError('Mensaje no encontrado.', 404);
+    const [row] = await prisma.$queryRaw`
+      SELECT m.id, m.client_key, m.sender_type, m.body, m.metadata, m.created_at FROM chat_messages m
+      WHERE m.id = ${messageId}::uuid AND m.conversation_id = ${id}::uuid AND m.deleted_at IS NULL LIMIT 1`;
+    const message = row ? messageOf(row) : null;
+    if (!message || message.home.kind !== 'answer' || message.home.origin !== 'mirai') throw new HomeConversationError('Mensaje no encontrado.', 404);
+    return { body: message.body, results: message.home.results ?? [], createdAt: message.createdAt };
+  }
+
+  return { list, get, messages, turn, update, remove, restore, answerOf };
 }

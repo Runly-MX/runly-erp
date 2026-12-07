@@ -46,74 +46,92 @@ export async function tableToXlsx({ headers, rows, numeric }, sheetName = 'Resul
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
-// meta: { title, subtitle, chips: [label], sourceLabel, generatedAt: Date, timeZone }
-export async function buildReportPdf({ branding, response, meta }) {
-  const PDFDocument = await resolvePdfDocumentCtor();
-  const watermark = await resolveRunlyWatermarkBuffer().catch(() => null);
+// One query result as a typed report block. meta: { chips: [label], sourceLabel }.
+function drawResult(p, response, { chips, sourceLabel, stamp, heading = null }) {
+  const { doc, left, width, branding } = p;
   const table = tableOf(response);
   const r = response.result;
+  if (heading) p.line(heading, { size: 12, bold: true, gap: 4 });
+  p.line(`Origen de los datos: ${sourceLabel}. Generado el ${stamp}.`, { color: '#64748B' });
+  p.line(`Filtros: ${chips.length ? chips.join(' · ') : `ninguno (${response.source.note ?? 'registros autorizados para ti'})`}`, { color: '#334155', gap: 10 });
+  p.line(response.source.countLabel ?? 'Total', { size: 10, bold: true, gap: 2 });
+  p.line(new Intl.NumberFormat('es-MX').format(r.total), { size: 22, bold: true, gap: r.measure ? 2 : 12 });
+  if (r.measure) p.line(`${r.measure.label}: ${new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 }).format(r.value ?? 0)}`, { size: 11, bold: true, gap: 12 });
+
+  if (r.kind === 'list' && r.total > r.rows.length) p.line(`La tabla muestra ${r.rows.length} de ${r.total} ${response.source.noun?.[1] ?? 'registros'}. Exporta a Excel para obtener todos.`, { color: '#64748B' });
+
+  // Bars for distributions: drawn as rectangles, so there is no chart image to trust.
+  if (r.kind !== 'number' && r.kind !== 'list' && r.groups.length) {
+    p.line(`Distribución por ${r.dimensionLabel.toLowerCase()}`, { size: 10, bold: true });
+    const max = Math.max(...r.groups.map((g) => g.count), 1);
+    const labelW = 150;
+    const barW = width - labelW - 60;
+    for (const g of r.groups.slice(0, 25)) {
+      p.ensure(14);
+      doc.font('Helvetica').fontSize(8).fillColor('#0F172A').text(toSafeText(g.label), left, p.y + 1, { width: labelW - 6, lineBreak: false, ellipsis: true });
+      doc.rect(left + labelW, p.y + 2, Math.max(1, (g.count / max) * barW), 8).fill(branding.primaryColor || '#0F766E');
+      doc.fillColor('#0F172A').text(String(g.count), left + labelW + barW + 6, p.y + 1, { width: 54, lineBreak: false });
+      p.y += 14;
+    }
+    p.y += 8;
+  }
+
+  // Table
+  const cols = table.headers.length;
+  const colW = width / cols;
+  const drawRow = (cells, bold) => {
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(7.5);
+    const h = Math.max(12, ...cells.map((c) => doc.heightOfString(String(c ?? ''), { width: colW - 4 }))) + 3;
+    p.ensure(h);
+    cells.forEach((c, i) => doc.fillColor('#0F172A').text(String(c ?? ''), left + i * colW + 2, p.y, { width: colW - 4, align: table.numeric.has(i) ? 'right' : 'left' }));
+    p.y += h;
+  };
+  drawRow(table.headers, true);
+  doc.moveTo(left, p.y).lineTo(left + width, p.y).strokeColor('#CBD5E1').stroke();
+  p.y += 3;
+  for (const row of table.rows.slice(0, LIST_REPORT_ROWS)) drawRow(row, false);
+  if (r.kind !== 'list') {
+    doc.moveTo(left, p.y).lineTo(left + width, p.y).strokeColor('#CBD5E1').stroke();
+    p.y += 3;
+    drawRow(table.footer ?? ['Total', r.total, ...(cols >= 3 ? ['100%'] : []), ...(cols === 4 ? [r.value] : [])], true);
+  }
+  p.y += 12;
+}
+
+// Typed blocks only (Block E4): { kind: 'narrative', text } is plain text written by MirAI, labeled as such;
+// { kind: 'result', response, chips, sourceLabel, heading? } is a figure Runly computed itself;
+// { kind: 'note', text } is a fixed Runly line. Unknown kinds are skipped: nothing is rendered as markup.
+// meta: { title, subtitle, generatedAt: Date, timeZone }
+export async function renderReportPdf({ branding, meta, blocks }) {
+  const PDFDocument = await resolvePdfDocumentCtor();
+  const watermark = await resolveRunlyWatermarkBuffer().catch(() => null);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 44, size: 'A4', bufferPages: true });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
-    const left = 44;
-    const width = doc.page.width - 88;
     const stamp = meta.generatedAt.toLocaleString('es-MX', { timeZone: meta.timeZone, dateStyle: 'long', timeStyle: 'short' });
     const header = () => drawPdfHeader(doc, { branding, title: meta.title, subtitle: meta.subtitle, folio: stamp });
-    let y = header();
-    const ensure = (h) => { if (y + h > doc.page.height - 74) { doc.addPage(); y = header(); } };
-    const line = (text, { size = 9, bold = false, color = '#0F172A', gap = 4 } = {}) => {
+    const p = { doc, branding, left: 44, width: doc.page.width - 88, y: 0 };
+    p.y = header();
+    p.ensure = (h) => { if (p.y + h > doc.page.height - 74) { doc.addPage(); p.y = header(); } };
+    p.line = (text, { size = 9, bold = false, color = '#0F172A', gap = 4 } = {}) => {
       doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size).fillColor(color);
-      const h = doc.heightOfString(text, { width });
-      ensure(h);
-      doc.text(text, left, y, { width });
-      y += h + gap;
+      const h = doc.heightOfString(text, { width: p.width });
+      p.ensure(h);
+      doc.text(text, p.left, p.y, { width: p.width });
+      p.y += h + gap;
     };
 
-    line(`Origen de los datos: ${meta.sourceLabel}. Generado el ${stamp}.`, { color: '#64748B' });
-    line(`Filtros: ${meta.chips.length ? meta.chips.join(' · ') : `ninguno (${response.source.note ?? 'registros autorizados para ti'})`}`, { color: '#334155', gap: 10 });
-    line(response.source.countLabel ?? 'Total', { size: 10, bold: true, gap: 2 });
-    line(new Intl.NumberFormat('es-MX').format(r.total), { size: 22, bold: true, gap: r.measure ? 2 : 12 });
-    if (r.measure) line(`${r.measure.label}: ${new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 }).format(r.value ?? 0)}`, { size: 11, bold: true, gap: 12 });
-
-    if (r.kind === 'list' && r.total > r.rows.length) line(`La tabla muestra ${r.rows.length} de ${r.total} ${response.source.noun?.[1] ?? 'registros'}. Exporta a Excel para obtener todos.`, { color: '#64748B' });
-
-    // Bars for distributions: drawn as rectangles, so there is no chart image to trust.
-    if (r.kind !== 'number' && r.kind !== 'list' && r.groups.length) {
-      line(`Distribución por ${r.dimensionLabel.toLowerCase()}`, { size: 10, bold: true });
-      const max = Math.max(...r.groups.map((g) => g.count), 1);
-      const labelW = 150;
-      const barW = width - labelW - 60;
-      for (const g of r.groups.slice(0, 25)) {
-        ensure(14);
-        doc.font('Helvetica').fontSize(8).fillColor('#0F172A').text(toSafeText(g.label), left, y + 1, { width: labelW - 6, lineBreak: false, ellipsis: true });
-        doc.rect(left + labelW, y + 2, Math.max(1, (g.count / max) * barW), 8).fill(branding.primaryColor || '#0F766E');
-        doc.fillColor('#0F172A').text(String(g.count), left + labelW + barW + 6, y + 1, { width: 54, lineBreak: false });
-        y += 14;
-      }
-      y += 8;
-    }
-
-    // Table
-    const cols = table.headers.length;
-    const colW = width / cols;
-    const drawRow = (cells, bold) => {
-      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(7.5);
-      const h = Math.max(12, ...cells.map((c) => doc.heightOfString(String(c ?? ''), { width: colW - 4 }))) + 3;
-      ensure(h);
-      cells.forEach((c, i) => doc.fillColor('#0F172A').text(String(c ?? ''), left + i * colW + 2, y, { width: colW - 4, align: table.numeric.has(i) ? 'right' : 'left' }));
-      y += h;
-    };
-    drawRow(table.headers, true);
-    doc.moveTo(left, y).lineTo(left + width, y).strokeColor('#CBD5E1').stroke();
-    y += 3;
-    for (const row of table.rows.slice(0, LIST_REPORT_ROWS)) drawRow(row, false);
-    if (r.kind !== 'list') {
-      doc.moveTo(left, y).lineTo(left + width, y).strokeColor('#CBD5E1').stroke();
-      y += 3;
-      drawRow(table.footer ?? ['Total', r.total, ...(cols >= 3 ? ['100%'] : []), ...(cols === 4 ? [r.value] : [])], true);
+    for (const block of blocks) {
+      if (block.kind === 'result') drawResult(p, block.response, { ...block, stamp });
+      else if (block.kind === 'narrative') {
+        p.line('Lo que respondió MirAI', { size: 12, bold: true, gap: 2 });
+        p.line('Texto generado por IA. Las cifras verificadas son las de las secciones calculadas por Runly.', { color: '#64748B', gap: 6 });
+        for (const para of toSafeText(block.text).split(/\n{2,}/)) p.line(para, { size: 10, gap: 6 });
+        p.y += 8;
+      } else if (block.kind === 'note') p.line(toSafeText(block.text), { color: '#64748B', gap: 8 });
     }
 
     const range = doc.bufferedPageRange();
@@ -123,4 +141,9 @@ export async function buildReportPdf({ branding, response, meta }) {
     }
     doc.end();
   });
+}
+
+// meta: { title, subtitle, chips: [label], sourceLabel, generatedAt: Date, timeZone }
+export function buildReportPdf({ branding, response, meta }) {
+  return renderReportPdf({ branding, meta, blocks: [{ kind: 'result', response, chips: meta.chips, sourceLabel: meta.sourceLabel }] });
 }

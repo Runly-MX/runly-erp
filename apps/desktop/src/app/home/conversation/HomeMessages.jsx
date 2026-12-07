@@ -340,7 +340,29 @@ function VisionCard({ card }) {
 }
 
 // MirAI's generative answer in a Home conversation: its text, the cards it showed and the records it linked.
-function AnswerMessage({ message, sources, onContinueFrom, onMirai }) {
+// Block E4: the report keeps MirAI's text apart from the figures, which the server computes again (no AI call).
+function ReportButton({ conversationId, messageId }) {
+  const { session } = useAuth();
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      const { blob, headers } = await runly.home.conversations.report(conversationId, messageId, session?.access_token);
+      saveBlob(blob, /filename="([^"]+)"/.exec(headers.get("Content-Disposition") ?? "")?.[1] ?? "informe-mirai.pdf");
+    } catch (err) {
+      toast.error(err?.message ?? "No se pudo generar el informe.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={busy} onClick={download}>
+      {busy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ArrowDownToLine size={14} aria-hidden />} Descargar informe
+    </Button>
+  );
+}
+
+function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversationId }) {
   const home = message.home;
   const fresh = isFreshReply(message.clientKey);
   const [record, setRecord] = useState(null);
@@ -364,15 +386,16 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai }) {
         </div>
       )}
       {record && <div className="w-full"><Suspense fallback={<Fallback />}><HomeRecordWorkspace work={record} /></Suspense></div>}
+      {conversationId && (home.results ?? []).length > 0 && !home.restricted && <ReportButton conversationId={conversationId} messageId={message.id} />}
     </div>
   );
 }
 
 // One assistant message, by kind. intent: the export/report the person asked for in the matching turn.
-export function AssistantMessage({ message, sources, onSend, onContinueFrom, onMirai, intent }) {
+export function AssistantMessage({ message, sources, onSend, onContinueFrom, onMirai, intent, conversationId }) {
   const home = message.home ?? { kind: "unsupported" };
   if (home.kind === "result") return <ResultMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intent} />;
-  if (home.kind === "answer") return <AnswerMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} />;
+  if (home.kind === "answer") return <AnswerMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} conversationId={conversationId} />;
   if (home.kind === "clarify") return <ClarifyMessage message={message} sources={sources} onSend={onSend} onMirai={onMirai} />;
   if (home.kind === "record") return <RecordMessage message={message} />;
   if (home.kind === "document") return <DocumentMessage message={message} />;

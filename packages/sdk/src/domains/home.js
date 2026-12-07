@@ -102,6 +102,8 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders, fetchI
       // permanent: delete for good now (also a conversation already in "Eliminadas"); otherwise it is kept 30 days.
       remove: (id, token, { permanent = false } = {}) => request(`/home/conversations/${id}${permanent ? '?permanent=1' : ''}`, { method: 'DELETE', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
       restore: (id, token) => request(`/home/conversations/${id}/restore`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
+      // Block E4: PDF of a MirAI answer (its text + the figures computed again with current permissions).
+      report: (id, messageId, token) => file(`/home/conversations/${id}/messages/${messageId}/report`, {}, token),
     },
   }
 }

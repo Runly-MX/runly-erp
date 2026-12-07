@@ -95,7 +95,7 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
                   )}
                 </>
               ) : (
-                <AssistantMessage message={m} sources={sources} onSend={conv.send} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intents.get(m.clientKey)} />
+                <AssistantMessage message={m} sources={sources} onSend={conv.send} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intents.get(m.clientKey)} conversationId={conv.conversation?.id} />
               )}
             </Fragment>
           ))}
