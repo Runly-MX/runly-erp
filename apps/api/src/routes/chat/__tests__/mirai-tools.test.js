@@ -273,12 +273,18 @@ test("channel list_call_transcripts/get_call_transcript use ctx.actorProfileId d
   let seenList;
   const callTranscriptService = {
     listTranscripts: async (args) => { seenList = args; return []; },
-    getTranscript: async ({ profileId }) => { assert.equal(profileId, "prof9"); return { id: "t1", status: "READY", segments: [] }; },
+    getTranscript: async ({ profileId }) => { assert.equal(profileId, "prof9"); return { id: "t1", conversationId: transcriptConversation, status: "READY", segments: [] }; },
   };
+  let transcriptConversation = "chan1";
   const runners = buildChannelToolRunners({ prisma: {}, callTranscriptService });
   await runners.list_call_transcripts({}, channelCtx);
   assert.equal(seenList.conversationId, "chan1");
   assert.equal(seenList.profileId, "prof9");
   const out = await runners.get_call_transcript({ transcriptId: "t1" }, channelCtx);
   assert.equal(out.text, "");
+  // A transcript of another conversation is never published in this channel.
+  transcriptConversation = "other";
+  const foreign = await runners.get_call_transcript({ transcriptId: "t1" }, channelCtx);
+  assert.ok(foreign.error);
+  assert.equal(foreign.text, undefined);
 });
