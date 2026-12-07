@@ -25,6 +25,9 @@ function fresh() {
   return `ws-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
+// The signed-in person the work session belongs to (null after logout).
+export const workSessionOwner = () => owner;
+
 export function workSessionId() {
   if (!id) id = fresh();
   return id;

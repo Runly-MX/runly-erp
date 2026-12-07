@@ -70,14 +70,11 @@ export function useHomeConversation(id, { onCreated } = {}) {
       const have = new Set(first.items.map((m) => m.id));
       return { ...data, pages: [{ ...first, items: [...first.items, ...added.filter((m) => !have.has(m.id))] }, ...rest] };
     });
-    queryClient.setQueryData(convKey(activeCompanyId, convId), (prev) => {
-      const memory = prev?.memory ?? { state: {}, version: 0, updatedAt: null };
-      const result = out.reply?.home?.kind === "result" ? out.reply.home : null;
-      return {
-        ...out.conversation,
-        memory: result ? { ...memory, state: { ...memory.state, v: 1, active: { plan: result.plan, sourceKey: result.sourceKey } }, version: memory.version + 1 } : memory,
-      };
-    });
+    // The memory is the server's (Block C: several contexts, stale-safe); a turn that changed nothing keeps the cached one.
+    queryClient.setQueryData(convKey(activeCompanyId, convId), (prev) => ({
+      ...out.conversation,
+      memory: out.memory ?? prev?.memory ?? { state: {}, version: 0, updatedAt: null },
+    }));
     if (out.response && out.reply?.home?.plan) queryClient.setQueryData(queryKey(activeCompanyId, out.reply.home.plan), out.response);
     if (out.reply?.clientKey && !out.replayed) {
       freshReplies.add(out.reply.clientKey);
@@ -116,11 +113,13 @@ export function useHomeConversation(id, { onCreated } = {}) {
 
   // turn: { text, user, reply? } -> the stored turn, or null if it failed (it stays on screen with "Reintentar").
   const send = useCallback((turn) => {
-    const full = { ...turn, text: turn.text ?? "", clientKey: newClientKey() };
+    // The memory version this turn was composed on: the server never lets an older one replace a newer active context.
+    const version = idRef.current ? queryClient.getQueryData(convKey(activeCompanyId, idRef.current))?.memory?.version : undefined;
+    const full = { ...turn, text: turn.text ?? "", clientKey: newClientKey(), ...(typeof version === "number" ? { baseVersion: version } : {}) };
     const entry = { clientKey: full.clientKey, turn: full, message: optimisticUser(full), status: "sending", error: null, controller: null };
     setPending((list) => [...list, entry]);
     return run(entry);
-  }, [run]);
+  }, [run, queryClient, activeCompanyId]);
 
   const retry = useCallback((clientKey) => {
     const entry = pending.find((p) => p.clientKey === clientKey);
@@ -147,6 +146,7 @@ export function useHomeConversation(id, { onCreated } = {}) {
   return {
     conversation: id ? conversation.data ?? null : null,
     activePlan: id ? conversation.data?.memory?.state?.active?.plan ?? null : null,
+    memory: id ? conversation.data?.memory?.state ?? null : null,
     items,
     pending,
     loading: Boolean(id) && (conversation.isLoading || messages.isLoading),

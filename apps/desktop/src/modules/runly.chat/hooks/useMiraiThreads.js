@@ -61,9 +61,13 @@ export function useMiraiThreads({ enabled = true } = {}) {
     onSuccess: (_data, id) => { if (id === activeId) setActiveId(null); refresh(); },
   });
 
-  const list = threads.data ?? [];
+  // Home 3 Block C: Home conversations where MirAI answered are listed too, but they open in the Home (never in this
+  // panel, which would show Runly's deterministic answers as MirAI's), so they stay out of the active-thread logic.
+  const all = threads.data ?? [];
+  const list = all.filter((t) => t.surface !== "home");
+  const homeList = all.filter((t) => t.surface === "home");
   // A remembered id that no longer exists (deleted elsewhere) falls back to the latest.
   const resolvedActiveId = list.some((t) => t.id === activeId) ? activeId : (list[0]?.id ?? null);
 
-  return { threads, list, activeId: resolvedActiveId, setActiveId, create, rename, remove, refresh };
+  return { threads, list, homeList, activeId: resolvedActiveId, setActiveId, create, rename, remove, refresh };
 }

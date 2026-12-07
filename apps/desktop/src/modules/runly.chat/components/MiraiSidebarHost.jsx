@@ -22,6 +22,8 @@ import { useChatPreferences, chatPreferencesStyle } from "../hooks/useChatPrefer
 import { isMiraiTabHidden, miraiShortcut, setMiraiTabHidden, useMiraiTabHidden } from "../lib/miraiTabPreference";
 import "../chat-theme.css";
 import { useShellLayoutStore } from "../../../stores/shellLayout";
+import { useAuth } from "../../../auth/AuthProvider";
+import { runly } from "../../../lib/runly";
 
 const LS_KEY = "mirai.sidebar.open";
 
@@ -226,7 +228,8 @@ const MIRAI_RESUME_WINDOW_MS = 30 * 60 * 1000;
 function MiraiPanel({ open, coarse, onClose }) {
   const navigate = useNavigate();
   const threadsApi = useMiraiThreads();
-  const { list, activeId, setActiveId, create, rename, remove, refresh, threads } = threadsApi;
+  const { session } = useAuth();
+  const { list, homeList, activeId, setActiveId, create, rename, remove, refresh, threads } = threadsApi;
   // First use: no threads yet -> ensure creates the first one.
   const ensure = useEnsureMiraiConversation({ enabled: threads.isSuccess && list.length === 0 });
   const conversationId = activeId ?? ensure.data?.conversationId ?? null;
@@ -288,14 +291,25 @@ function MiraiPanel({ open, coarse, onClose }) {
         onBack={() => setView("list")}
         onClose={onClose}
         headerClassName={coarse ? "pr-12" : undefined}
-        conversations={list.map((t) => ({ id: t.id, title: t.title, meta: threadMeta(t) }))}
+        conversations={[
+          ...list.map((t) => ({ id: t.id, title: t.title, meta: threadMeta(t) })),
+          ...homeList.map((t) => ({ id: t.id, title: t.title, meta: `En Inicio · ${threadMeta(t)}`, home: true })),
+        ]}
         conversationsLoading={threads.isLoading}
         conversationsError={threads.error?.message}
         activeId={conversationId}
-        onSelect={(item) => { setActiveId(item.id); setView("chat"); }}
+        onSelect={(item) => {
+          // A Home conversation mixes Runly and MirAI answers: it opens in the Home, with each answer's origin.
+          if (item.home) { onClose(); navigate(`/app?c=${item.id}`); return; }
+          setActiveId(item.id); setView("chat");
+        }}
         onNew={startNew}
         onDelete={async (item) => {
-          try { await remove.mutateAsync(item.id); }
+          try {
+            // A Home conversation is deleted through the Home (memory and temporary recognitions go with it).
+            if (item.home) { await runly.home.conversations.remove(item.id, session?.access_token); refresh(); return; }
+            await remove.mutateAsync(item.id);
+          }
           catch (err) { toast.error(err?.message ?? "No se pudo eliminar la conversación."); }
         }}
         chatTitle={active?.title ?? "MirAI"}

@@ -1,5 +1,5 @@
-// The person's Home conversations (history): pinned first, then by last activity, 20 per page; search by title
-// and archived view. Only titles and previews are read here, never the messages of every conversation.
+// The person's Home conversations (history): pinned first, then by last activity, 20 per page; search by title,
+// archived view and "Eliminadas" (kept 30 days: restore or delete permanently). Only titles and previews are read here, never the messages of every conversation.
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
@@ -32,9 +32,14 @@ export function useHomeConversations({ q = "", status = "active", enabled = true
     mutationFn: ({ id, patch }) => runly.home.conversations.update(id, patch, token),
     onSuccess: after,
   });
+  const restore = useMutation({
+    mutationFn: (id) => runly.home.conversations.restore(id, token),
+    onSuccess: after,
+  });
   const remove = useMutation({
-    mutationFn: (id) => runly.home.conversations.remove(id, token),
-    onSuccess: (_out, id) => {
+    mutationFn: (arg) => (typeof arg === "string" ? runly.home.conversations.remove(arg, token) : runly.home.conversations.remove(arg.id, token, { permanent: arg.permanent })),
+    onSuccess: (_out, arg) => {
+      const id = typeof arg === "string" ? arg : arg.id;
       queryClient.removeQueries({ queryKey: convKey(activeCompanyId, id) });
       queryClient.removeQueries({ queryKey: messagesKey(activeCompanyId, id) });
       queryClient.invalidateQueries({ queryKey: listKey(activeCompanyId) });
@@ -52,5 +57,6 @@ export function useHomeConversations({ q = "", status = "active", enabled = true
     loadingMore: list.isFetchingNextPage,
     update,
     remove,
+    restore,
   };
 }

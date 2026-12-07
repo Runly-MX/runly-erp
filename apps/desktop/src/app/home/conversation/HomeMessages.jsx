@@ -1,8 +1,8 @@
 // Renderers of the typed Home messages (Home 3 Block B). Each kind has its own controlled renderer; nothing stored is
 // rendered as HTML. Historical answers never re-run on their own: a result shows what it counted when it was asked
 // (its receipt) and re-reads the figures, with the reader's current permissions, only when the person opens it.
-import { Suspense, lazy, useState } from "react";
-import { AlertCircle, ArrowDownToLine, ChevronDown, CornerDownRight, FileWarning, Loader2, RotateCcw, ScanText, Sparkles, X, Zap } from "lucide-react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { AlertCircle, ArrowDownToLine, ChevronDown, CornerDownRight, FileWarning, Globe, Loader2, Lock, RotateCcw, ScanText, Sparkles, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button, cn } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider";
@@ -13,7 +13,7 @@ import { describePlan, sourceOfPlan } from "../../../lib/universal/query/grammar
 import { ENTITY_TYPE_BY_VALUE } from "../../../modules/runly.chat/lib/entityReferenceTypes";
 import { saveBlob } from "../../../modules/runly.inventory/lib/save-blob";
 import { HomeTempRecognition } from "../HomeTempRecognition";
-import { filesFor } from "./tabFiles";
+import { filesFor, restoreFiles } from "./tabFiles";
 import { isFreshReply } from "./useHomeConversation";
 
 const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
@@ -62,9 +62,10 @@ export function UserMessage({ message, pending, onRetry, onCancel }) {
         <p className="whitespace-pre-wrap break-words">{message.body || (files.length ? "Archivos adjuntos" : "")}</p>
       </div>
       {files.length > 0 && <FileChips files={files} />}
+      {message.home?.kind === "mirai" && !pending && <span className="flex items-center gap-1 text-[11px] text-[hsl(var(--muted-foreground))]"><Sparkles size={11} aria-hidden /> Para MirAI</span>}
       {pending?.status === "sending" && (
         <p className="flex items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))]" role="status">
-          <Loader2 size={12} className="animate-spin" aria-hidden /> {message.home?.kind === "query" ? "Consultando..." : "Enviando..."}
+          <Loader2 size={12} className="animate-spin" aria-hidden /> {message.home?.kind === "query" ? "Consultando..." : message.home?.kind === "mirai" ? "MirAI está pensando..." : "Enviando..."}
           <button type="button" onClick={onCancel} className="cursor-pointer underline-offset-2 hover:underline">Cancelar</button>
         </p>
       )}
@@ -79,13 +80,23 @@ export function UserMessage({ message, pending, onRetry, onCancel }) {
   );
 }
 
-// Files are never stored: while this tab still has them they open here; otherwise the message asks to attach them again.
+// Files never go to the server: while this tab has them they open here. After a reload, Excel and CSV kept for this work
+// session (45 min, this browser only) open again; otherwise the message asks to attach them again.
 export function AttachmentsBlock({ message }) {
   const refs = message.home.files.map((f) => f.refId);
   const [work, setWork] = useState(() => {
     const files = filesFor(refs);
     return files ? { kind: "files", files } : null;
   });
+  const [restoring, setRestoring] = useState(!work);
+  const refKey = refs.join(",");
+  useEffect(() => {
+    if (work) return undefined;
+    let live = true;
+    restoreFiles(refKey.split(",")).then((files) => { if (live && files) setWork({ kind: "files", files }); }).catch(() => {}).finally(() => { if (live) setRestoring(false); });
+    return () => { live = false; };
+  }, [refKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!work && restoring) return <p className="flex items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))]"><Loader2 size={12} className="animate-spin" aria-hidden /> Buscando los archivos en esta pestaña...</p>;
   if (!work) {
     return (
       <div className="flex items-start gap-2 text-sm text-[hsl(var(--muted-foreground))]">
@@ -136,6 +147,26 @@ function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
     </div>
   );
 
+  // Block C: counts of then are shown only to who could see them then; otherwise nothing of them, and current figures
+  // only through a new query with today's permissions (when the source is still available).
+  if (home.restricted && !open) {
+    return (
+      <div className="fluid-glass w-full rounded-[1.5rem] p-4 md:p-5">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]"><OriginBadge origin="runly" /> Consulta · {source?.label ?? "Runly"}</div>
+        <p className="mt-1.5 flex items-center gap-2 text-sm font-medium"><Lock size={14} aria-hidden /> Resultado restringido</p>
+        <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
+          {home.restricted === "unavailable"
+            ? "Ya no tienes acceso a esta fuente, así que esta respuesta no se muestra."
+            : "Tus permisos cambiaron desde que se hizo esta consulta: las cifras de entonces no se muestran. Puedes consultarla de nuevo con tus permisos actuales."}
+        </p>
+        {home.restricted !== "unavailable" && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <Button type="button" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
+          </div>
+        )}
+      </div>
+    );
+  }
   if (!open) {
     return (
       <div className="fluid-glass w-full rounded-[1.5rem] p-4 md:p-5">
@@ -152,7 +183,9 @@ function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
   }
   const note = fresh
     ? <span>Consultado {at}</span>
-    : <span><span className="font-medium text-[hsl(var(--foreground))]">Actualizado ahora.</span> Al consultar ({at}): {message.body}</span>;
+    : home.restricted
+      ? <span><span className="font-medium text-[hsl(var(--foreground))]">Actualizado ahora</span> con tus permisos actuales.</span>
+      : <span><span className="font-medium text-[hsl(var(--foreground))]">Actualizado ahora.</span> Al consultar ({at}): {message.body}</span>;
   return (
     <div className="w-full space-y-2">
       <Suspense fallback={<Fallback />}>
@@ -221,10 +254,67 @@ function DocumentMessage({ message }) {
   );
 }
 
+// A result card MirAI showed: its recipe, re-run with the reader's permissions when opened (never stored rows).
+function AnswerResult({ result, sources, open: startOpen, onContinueFrom, onMirai }) {
+  const [open, setOpen] = useState(startOpen);
+  const [work, setWork] = useState(() => ({ plan: result.plan, text: "" }));
+  const source = sourceOfPlan(result.plan, sources);
+  const continueBtn = <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => onContinueFrom(work.plan, result.title)}><CornerDownRight size={14} aria-hidden /> Continuar desde aquí</Button>;
+  if (open) {
+    return (
+      <div className="w-full space-y-2">
+        <Suspense fallback={<Fallback />}>
+          <HomeQueryWorkspace work={work} onChange={setWork} note={<span>Tarjeta de MirAI · cifras actuales con tus permisos</span>} onMirai={onMirai} />
+        </Suspense>
+        <div className="flex flex-wrap items-center gap-1.5 px-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Contraer</Button>{continueBtn}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="w-full rounded-[1.25rem] border border-[hsl(var(--border))] p-3">
+      <p className="text-xs text-[hsl(var(--muted-foreground))]">{source?.label ?? "Consulta"}</p>
+      <p className="mt-0.5 text-sm font-medium">{result.title}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <Button type="button" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
+        {continueBtn}
+      </div>
+    </div>
+  );
+}
+
+// MirAI's generative answer in a Home conversation: its text, the cards it showed and the records it linked.
+function AnswerMessage({ message, sources, onContinueFrom, onMirai }) {
+  const home = message.home;
+  const fresh = isFreshReply(message.clientKey);
+  const [record, setRecord] = useState(null);
+  return (
+    <div className="flex w-full flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
+        <OriginBadge origin="mirai" />
+        {home.route === "live" && <span className="inline-flex items-center gap-1"><Globe size={11} aria-hidden /> Con información de internet</span>}
+        {home.restricted && <span className="inline-flex items-center gap-1"><Lock size={11} aria-hidden /> Restringida</span>}
+      </div>
+      <Bubble><p className={cn("whitespace-pre-wrap break-words", home.restricted && "text-[hsl(var(--muted-foreground))]")}>{message.body}</p></Bubble>
+      {(home.results ?? []).map((r, i) => <AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} />)}
+      {(home.records ?? []).length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {home.records.map((r) => (
+            <Button key={r.recordId} type="button" variant="outline" size="sm" onClick={() => setRecord(record?.recordId === r.recordId ? null : r)}>
+              Ver ficha de {(ENTITY_TYPE_BY_VALUE[r.entityType]?.label ?? "registro").toLowerCase()}
+            </Button>
+          ))}
+        </div>
+      )}
+      {record && <div className="w-full"><Suspense fallback={<Fallback />}><HomeRecordWorkspace work={record} /></Suspense></div>}
+    </div>
+  );
+}
+
 // One assistant message, by kind. intent: the export/report the person asked for in the matching turn.
 export function AssistantMessage({ message, sources, onSend, onContinueFrom, onMirai, intent }) {
   const home = message.home ?? { kind: "unsupported" };
   if (home.kind === "result") return <ResultMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intent} />;
+  if (home.kind === "answer") return <AnswerMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} />;
   if (home.kind === "clarify") return <ClarifyMessage message={message} sources={sources} onSend={onSend} onMirai={onMirai} />;
   if (home.kind === "record") return <RecordMessage message={message} />;
   if (home.kind === "document") return <DocumentMessage message={message} />;

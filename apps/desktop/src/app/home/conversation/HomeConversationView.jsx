@@ -24,6 +24,22 @@ function DimensionAsk({ ask, source, onPick, onCancel }) {
   );
 }
 
+// A continuation that fits more than one earlier result ("solo Cisco" after a MirAI answer): the person picks which one.
+function ContextAsk({ ask, onPick, onCancel }) {
+  return (
+    <div className="fluid-glass w-full rounded-[1.5rem] p-4 md:p-5">
+      <p className="text-sm font-medium">¿Sobre qué resultado continúo?</p>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Continuar desde">
+        {ask.options.map((o) => (
+          <Button key={o.id ?? o.title} type="button" variant="outline" size="sm" className="max-w-full rounded-full" onClick={() => onPick(o)}><span className="truncate">{o.title}</span></Button>
+        ))}
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancelar</Button>
+      </div>
+      <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">«{ask.text}»</p>
+    </div>
+  );
+}
+
 export default function HomeConversationView({ conv, sources, isMobile, composer, continueFrom, onClearContinue, onContinueFrom, ask, askSource, onAskPick, onAskCancel, onMirai, onNew, onHome, onHistory, onDocumentJob }) {
   const endRef = useRef(null);
   const count = conv.items.length;
@@ -82,7 +98,9 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
               )}
             </Fragment>
           ))}
-          {ask && <DimensionAsk ask={ask} source={askSource} onPick={onAskPick} onCancel={onAskCancel} />}
+          {ask && (ask.kind === "context"
+            ? <ContextAsk ask={ask} onPick={onAskPick} onCancel={onAskCancel} />
+            : <DimensionAsk ask={ask} source={askSource} onPick={onAskPick} onCancel={onAskCancel} />)}
           <div ref={endRef} aria-hidden className="h-px" />
         </div>
 

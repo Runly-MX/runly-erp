@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { attachedFileOf, createGate, groupByDate, mergeMessages, newClientKey, optimisticUser } from "../turns.js";
+import { attachedFileOf, continuationChoices, createGate, groupByDate, mergeMessages, newClientKey, optimisticUser } from "../turns.js";
 
 test("client keys fit the server contract and differ", () => {
   const a = newClientKey();
@@ -50,4 +50,14 @@ test("the gate runs at most N at once and drops aborted waiters", async () => {
   await assert.rejects(aborted);
   assert.deepEqual(await Promise.all(runs), [1, 1, 1]);
   assert.equal(peak, 2);
+});
+
+test("ambiguous continuation: asks only when the latest reply is not the active result and sources differ", () => {
+  const p = (entity) => ({ v: 1, module: "runly.inventory", entity, op: "count" });
+  const memory = { active: { id: "r1", plan: p("item"), sourceKey: "runly.inventory/item" }, contexts: [{ id: "r0", plan: p("loan"), sourceKey: "runly.inventory/loan" }] };
+  const apply = (plan) => ({ ...plan, op: "list" });
+  assert.equal(continuationChoices(memory, [{ id: "r1", role: "assistant" }], apply), null, "latest reply is the active result");
+  const opts = continuationChoices(memory, [{ id: "r1", role: "assistant" }, { id: "a2", role: "assistant" }], apply);
+  assert.deepEqual(opts.map((o) => o.id), ["r1", "r0"]);
+  assert.equal(continuationChoices({ ...memory, contexts: [] }, [{ id: "a2", role: "assistant" }], apply), null, "one context: no question");
 });

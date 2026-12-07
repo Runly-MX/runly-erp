@@ -95,14 +95,20 @@ export function createMiraiThreadsService({ prisma, getOrCreateMiraiProfile }) {
 
   async function list(ctx) {
     requireActor(ctx);
+    // Home 3 Block C: the person's own Home conversations where MirAI answered (the bot joined them) are listed too, flagged
+    // surface 'home' (the panel opens them in the Home). Their preview is the person's last words, never an answer.
     const rows = await prisma.$queryRaw`
-      SELECT c.id, c.title, COALESCE(c.last_message_at, c.created_at) AS last_at,
+      SELECT c.id, c.title, c.surface, COALESCE(c.last_message_at, c.created_at) AS last_at,
         (SELECT LEFT(m.body, 120) FROM chat_messages m
           WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.thread_root_id IS NULL
+            AND (c.surface = 'chat' OR m.sender_type = 'user')
           ORDER BY m.created_at DESC LIMIT 1) AS preview
       FROM chat_conversations c
-      WHERE c.type = 'mirai' AND c.surface = 'chat' AND c.company_id = ${ctx.companyId}::uuid AND c.deleted_at IS NULL
+      WHERE c.type = 'mirai' AND c.company_id = ${ctx.companyId}::uuid AND c.deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM chat_conversation_members m WHERE m.conversation_id = c.id AND m.user_id = ${ctx.actorProfileId}::uuid AND m.left_at IS NULL)
+        AND (c.surface = 'chat' OR (c.surface = 'home' AND c.created_by_user_id = ${ctx.actorProfileId}::uuid
+          AND EXISTS (SELECT 1 FROM chat_conversation_members b JOIN user_profile up ON up.id = b.user_id AND up.is_bot = true
+            WHERE b.conversation_id = c.id AND b.left_at IS NULL)))
       ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC
       LIMIT ${LIST_MAX}
     `;
@@ -111,6 +117,7 @@ export function createMiraiThreadsService({ prisma, getOrCreateMiraiProfile }) {
       title: r.title || DEFAULT_THREAD_TITLE,
       lastMessageAt: r.last_at instanceof Date ? r.last_at.toISOString() : r.last_at,
       preview: r.preview ?? "",
+      ...(r.surface === "home" ? { surface: "home" } : {}),
     }));
   }
 

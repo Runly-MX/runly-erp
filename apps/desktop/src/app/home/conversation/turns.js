@@ -12,7 +12,8 @@ export function optimisticUser(turn, now = new Date()) {
   const { user } = turn;
   const home = user.kind === "query"
     ? { v: 1, origin: "user", kind: "query", plan: user.plan, continuation: Boolean(user.continuation), ...(user.action ? { action: user.action, format: user.format ?? null } : {}) }
-    : user.kind === "attachments" ? { v: 1, origin: "user", kind: "attachments", files: user.files } : { v: 1, origin: "user", kind: "text" };
+    : user.kind === "attachments" ? { v: 1, origin: "user", kind: "attachments", files: user.files }
+      : { v: 1, origin: "user", kind: user.kind === "mirai" ? "mirai" : "text" };
   const files = user.kind === "attachments" ? user.files : [];
   const body = turn.text?.trim() || (files.length === 1 ? `Adjunto: ${files[0].name}` : files.length ? `${files.length} archivos adjuntos` : "");
   return { id: `pending:${turn.clientKey}`, clientKey: turn.clientKey, role: "user", body, home, createdAt: now.toISOString(), pending: true };
@@ -85,3 +86,25 @@ export function createGate(max) {
 
 // Live re-runs of results already in a conversation (and MirAI cards): three at a time for the whole tab.
 export const liveQueries = createGate(3);
+
+// Block C: which result a continuation ("solo Cisco") applies to. The active context of the server memory is the
+// default. It is ambiguous only when the conversation moved on since that result (the last answer is not it: a MirAI
+// reply, a document...) and an earlier context from another source accepts the same continuation too. Then the person
+// chooses; no model decides. memory: state of GET /home/conversations/:id (v2); items: messages on screen;
+// apply: (plan) => query | null (continueQuery with the text). -> null (use the active one) or [{ id, plan, q }].
+export function continuationChoices(memory, items, apply) {
+  const active = memory?.active;
+  if (!active?.plan) return null;
+  const lastReply = [...(items ?? [])].reverse().find((m) => m.role === "assistant" && !m.pending);
+  if (!lastReply || lastReply.id === active.id) return null;
+  const seen = new Set([active.sourceKey]);
+  const options = [];
+  for (const c of [active, ...(memory.contexts ?? [])]) {
+    if (!c?.plan || (options.length && seen.has(c.sourceKey))) continue;
+    seen.add(c.sourceKey);
+    const q = apply(c.plan);
+    if (q) options.push({ id: c.id, plan: c.plan, title: c.title ?? null, sourceKey: c.sourceKey, q });
+    if (options.length === 4) break;
+  }
+  return options.length > 1 ? options : null;
+}

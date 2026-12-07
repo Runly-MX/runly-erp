@@ -38,7 +38,9 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders }) {
       // session: the tab's work session, needed only to reference a temporary recognition (document replies).
       turn: (id, turn, token, signal, session) => request(`/home/conversations/${id}/turns`, { method: 'POST', headers: withAuthHeaders(token, session ? { 'X-Work-Session': session } : {}), body: JSON.stringify(turn), onlineOnly: true, signal }).then((r) => r.data),
       update: (id, patch, token) => request(`/home/conversations/${id}`, { method: 'PATCH', headers: withAuthHeaders(token), body: JSON.stringify(patch), onlineOnly: true }).then((r) => r.data),
-      remove: (id, token) => request(`/home/conversations/${id}`, { method: 'DELETE', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
+      // permanent: delete for good now (also a conversation already in "Eliminadas"); otherwise it is kept 30 days.
+      remove: (id, token, { permanent = false } = {}) => request(`/home/conversations/${id}${permanent ? '?permanent=1' : ''}`, { method: 'DELETE', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
+      restore: (id, token) => request(`/home/conversations/${id}/restore`, { method: 'POST', headers: withAuthHeaders(token), onlineOnly: true }).then((r) => r.data),
     },
   }
 }

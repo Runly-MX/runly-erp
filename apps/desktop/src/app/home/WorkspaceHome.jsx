@@ -14,17 +14,16 @@ import { useActiveCompany } from "../../company/ActiveCompanyProvider";
 import { useModuleLauncher } from "../../hooks/useModuleLauncher";
 import { useAppViewPrefs } from "../../hooks/useAppViewPrefs";
 import { useMiraiStatus } from "../../modules/runly.chat/hooks/useMirAI";
-import { useMiraiThreads } from "../../modules/runly.chat/hooks/useMiraiThreads";
 import { toast } from "sonner";
 import { filterModulesByQuery } from "../../lib/recentModules";
 import { isTypingTarget, resolveHomeView } from "../../lib/homeViews";
 import { admitFiles, pastedFiles } from "../../lib/universal/query/attachments";
 import { viewSlide } from "../../lib/motion";
-import { sourceOfPlan } from "../../lib/universal/query/grammar";
+import { continueQuery, describePlan, sourceOfPlan } from "../../lib/universal/query/grammar";
 import { runly } from "../../lib/runly";
 import { ENTITY_TYPE_BY_VALUE } from "../../modules/runly.chat/lib/entityReferenceTypes";
 import { useHomeConversation } from "./conversation/useHomeConversation";
-import { attachedFileOf } from "./conversation/turns";
+import { attachedFileOf, continuationChoices } from "./conversation/turns";
 import { rememberFiles } from "./conversation/tabFiles";
 import { useShellLayoutStore } from "../../stores/shellLayout";
 import { HomeComposer } from "./HomeComposer";
@@ -183,12 +182,10 @@ export function WorkspaceHome() {
   const modulesByKey = useMemo(() => new Map(availableModules.map((m) => [m.key, m])), [availableModules]);
   const [searchMode, setSearchMode] = useState(false);
   const [direction, setDirection] = useState(1);
-  // MirAI in the Home (H4): { id, text } of the conversation on screen. Sending creates
-  // one of the person's MirAI threads (no model call); the text is sent by the thread itself.
-  const [miraiOwned, setMirai] = useState(null);
+  // Home 3 Block C: MirAI answers inside the same Home conversation (a MirAI turn), never in a separate thread.
   // A conversation belongs to one company: switching company closes it so nothing of the previous one stays on screen.
   const { activeCompanyId } = useActiveCompany();
-  const mirai = miraiOwned?.companyId === activeCompanyId ? miraiOwned : null;
+  const mirai = null;
   // Home 3 conversation: its id lives in ?c= (links, reload, back/forward). Every query, record, file and recognition
   // is a turn of it; a new one is created by its first turn (no empty conversations).
   const convId = params.get("c");
@@ -199,7 +196,8 @@ export function WorkspaceHome() {
     return next;
   }, { replace }), [setParams]);
   const conversation = useHomeConversation(convId, { onCreated: openConversation });
-  // Ephemeral, never stored: a chart asked for without a dimension ({ q, text }), and "Continuar desde aquí" ({ plan, title }).
+  // Ephemeral, never stored: a chart asked for without a dimension ({ q, text }), the result an ambiguous continuation
+  // applies to ({ kind: 'context', text, options }), and "Continuar desde aquí" ({ plan, title }).
   // Both are stamped with their company, like the MirAI conversation.
   const [ownedAsk, setAsk] = useState(null);
   const ask = ownedAsk?.companyId === activeCompanyId ? ownedAsk : null;
@@ -226,7 +224,6 @@ export function WorkspaceHome() {
   useEffect(() => {
     if (miraiCompany.current !== activeCompanyId) {
       miraiCompany.current = activeCompanyId;
-      setMirai(null);
       resetConversationState();
       // A conversation belongs to its company: the other company never opens it (the API would refuse it anyway).
       if (params.get("c")) openConversation(null, { replace: true });
@@ -236,7 +233,6 @@ export function WorkspaceHome() {
   const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
   const stamp = (value) => ({ ...value, companyId: activeCompanyId });
   function enterConversation() {
-    setMirai(null);
     setSearchMode(false);
     if (view !== "inicio") changeView("inicio");
   }
@@ -249,8 +245,23 @@ export function WorkspaceHome() {
   }
   function runQuery(q, text) {
     enterConversation();
+    // A continuation after the conversation moved on (a MirAI answer, a document) may fit more than one earlier result:
+    // the person picks it (deterministic, no model). "Continuar desde aquí" already chose it.
+    if (q.continuation && !continueFrom && convId) {
+      const options = continuationChoices(conversation.memory, conversation.items, (plan) => continueQuery(text, plan, sources ?? []));
+      if (options) {
+        setAsk(stamp({ kind: "context", text, options: options.map((o) => ({ ...o, title: o.title ?? describePlan(o.plan, sourceOfPlan(o.plan, sources)) })) }));
+        return;
+      }
+    }
     if (q.needsDimension) setAsk(stamp({ q, text }));
     else sendQuery(q, text);
+  }
+  // An explicit MirAI turn in this conversation (a new one if there is none). From a result without text: analyze it.
+  function askMirai(text) {
+    enterConversation();
+    const words = typeof text === "string" ? text.replace(/^\s*@mirai[\s,:]*/i, "").trim() : "";
+    conversation.send({ text: words || "Analiza el resultado activo", user: { kind: "mirai" } });
   }
   // A record chosen in the input opens as a card in the conversation. Only its type and id are stored, never its name.
   function openRecord(rec) {
@@ -282,7 +293,6 @@ export function WorkspaceHome() {
   }
   function pickConversation(id) {
     resetConversationState();
-    setMirai(null);
     setHistorySheet(false);
     if (view !== "inicio") changeView("inicio");
     openConversation(id);
@@ -299,8 +309,8 @@ export function WorkspaceHome() {
       <HomeHistory activeId={convId} onOpen={pickConversation} onNew={newConversation} onDeleted={(id) => { if (id === convId) newConversation(); }} />
     </Suspense>
   );
-  const askSource = ask ? sourceOfPlan(ask.q.plan, sources) : null;
-  const composer = { onActiveChange: setSearchMode, onMiraiSend: startMirai, onQuery: runQuery, onAttach: attachFiles, onRecord: openRecord, queryPlan: basePlan };
+  const askSource = ask?.q ? sourceOfPlan(ask.q.plan, sources) : null;
+  const composer = { onActiveChange: setSearchMode, onMiraiSend: askMirai, onQuery: runQuery, onAttach: attachFiles, onRecord: openRecord, queryPlan: basePlan };
   const conversationView = conversing ? (
     <Suspense fallback={<div className="fluid-glass mx-auto mt-6 h-64 w-full max-w-5xl rounded-[1.75rem]" aria-busy="true" />}>
       <HomeConversationView
@@ -313,9 +323,9 @@ export function WorkspaceHome() {
         onContinueFrom={(plan, title) => setContinueFrom(stamp({ plan, title }))}
         ask={ask}
         askSource={askSource}
-        onAskPick={(dim) => sendQuery(ask.q, ask.text, { ...ask.q.plan, op: "group", groupBy: dim, present: ask.q.plan.present ?? "bar" })}
+        onAskPick={(pick) => (ask.kind === "context" ? (pick.q.needsDimension ? setAsk(stamp({ q: pick.q, text: ask.text })) : sendQuery(pick.q, ask.text)) : sendQuery(ask.q, ask.text, { ...ask.q.plan, op: "group", groupBy: pick, present: ask.q.plan.present ?? "bar" }))}
         onAskCancel={() => setAsk(null)}
-        onMirai={miraiAvailable ? startMirai : null}
+        onMirai={miraiAvailable ? askMirai : null}
         onNew={newConversation}
         onHome={() => { resetConversationState(); openConversation(null); }}
         onHistory={toggleHistory}
@@ -349,15 +359,6 @@ export function WorkspaceHome() {
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, []);
-  const miraiThreads = useMiraiThreads({ enabled: false });
-  async function startMirai(text) {
-    try {
-      const thread = await miraiThreads.create.mutateAsync();
-      if (thread?.id) setMirai({ id: thread.id, text, companyId: activeCompanyId });
-    } catch {
-      toast.error("No se pudo abrir la conversación con MirAI.");
-    }
-  }
   const rootRef = useRef(null);
   const scrollByView = useRef({});
   // The first view on screen does not slide in (only later switches do); Inicio plays its own entrance.
@@ -431,10 +432,10 @@ export function WorkspaceHome() {
                   onSearchMode={setSearchMode}
                   onShowApps={() => changeView("apps")}
                   onClassic={() => setHomeLayout("classic")}
-                  onMiraiSend={startMirai}
+                  onMiraiSend={askMirai}
                   mirai={mirai}
-                  onMiraiClose={() => setMirai(null)}
-                  onMiraiSent={() => setMirai((m) => (m ? { ...m, text: null } : m))}
+                  onMiraiClose={() => {}}
+                  onMiraiSent={() => {}}
                   conversation={mirai ? null : conversationView}
                   onHistory={toggleHistory}
                   onQuery={runQuery}
@@ -458,7 +459,7 @@ export function WorkspaceHome() {
             </SheetContent>
           </Sheet>
         )}
-        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={startMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} onRecord={openRecord} queryPlan={basePlan} />}
+        {isMobile && <MobileDock view={view} onChangeView={changeView} onSearchMode={setSearchMode} onMiraiSend={askMirai} conversing={Boolean(mirai)} onQuery={runQuery} onAttach={attachFiles} onRecord={openRecord} queryPlan={basePlan} />}
       </div>
     </MotionConfig>
   );
