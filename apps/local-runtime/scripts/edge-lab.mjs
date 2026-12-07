@@ -139,7 +139,7 @@ try {
   info('S3 wizard checklist (T1)', `${w1.checklist} | ${w1.msg}`)
 
   // ---- 19 (first look). No authority the Edge does not have: folios/quotas refused, the terminal refuses to sell ----
-  step('S19a. first download: catalog complete from the Edge, folios and quotas refused with EDGE_AUTHORITY_NOT_IMPLEMENTED; the wizard keeps the till closed', /articulos/.test(w1.checklist) && /EDGE_AUTHORITY_NOT_IMPLEMENTED/.test(w1.checklist) && /no vendera/.test(w1.msg + (await T1.page.locator('#setupBody').textContent())), w1.checklist)
+  step('S19a. first download (F03-B): catalog complete from the Edge; folios are now Edge authority and, with no series configured on the Edge, answer NO_SERIES (never an invented folio); the wizard keeps the till closed', /articulos/.test(w1.checklist) && /NO_SERIES/.test(w1.checklist) && /no vendera/.test(w1.msg + (await T1.page.locator('#setupBody').textContent())), w1.checklist)
 
   // ---- 4-5. Operator authentication and shared catalog ----
   const l1 = await T1.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
@@ -222,7 +222,7 @@ try {
   const pendBefore = (await T1.inv('commerce_status')).v?.status
   const push = await T1.sync(URL_)
   const pendAfter = (await T1.inv('commerce_status')).v?.status
-  step('S19c. operations the Edge cannot consolidate stay on the terminal (409 EDGE_AUTHORITY_NOT_IMPLEMENTED, nothing lost)', pendBefore?.pending > 0 && pendAfter?.pending === pendBefore.pending && pendAfter?.lastError === 'EDGE_AUTHORITY_NOT_IMPLEMENTED', `before=${JSON.stringify(pendBefore)} after=${JSON.stringify(pendAfter)} push=${JSON.stringify(push.v?.summary?.commerce ?? push.e)}`)
+  step('S19c. (F03-B) the Edge now consolidates what it used to refuse: the pending operation is acknowledged, nothing lost (the old 409 EDGE_AUTHORITY_NOT_IMPLEMENTED no longer applies; the refusal for a HYBRID Edge without delegation is covered by verify-edge-commerce)', pendBefore?.pending > 0 && pendAfter?.pending === 0 && pendAfter?.consolidated > 0 && !pendAfter?.lastError, `before=${JSON.stringify(pendBefore)} after=${JSON.stringify(pendAfter)} push=${JSON.stringify(push.v?.summary?.commerce ?? push.e)}`)
 
   // ---- 14-16. Revocation, unknown device, other scope ----
   const rv = await adminCall('POST', `/offline-devices/${st2.deviceId}/revoke`, { reason: 'Prueba de revocacion', kind: 'ADMINISTRATIVE' })

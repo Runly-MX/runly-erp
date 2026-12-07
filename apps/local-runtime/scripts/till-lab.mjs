@@ -307,7 +307,7 @@ try {
   } else console.log('SKIP P1. release binary not built (see header)')
 
   // ---- 13. Count and close through the UI (shortage of 10.00 needs a reason, no supervisor below 50.00) ----
-  const exp = (await T('current')).v.summary.expected
+  const cur13 = await T('current'); console.log('CUR13', JSON.stringify(cur13).slice(0,300)); const exp = cur13.v.summary.expected
   const counted = fmt(cents(exp) - 1000n)
   await page.keyboard.press('F7'); await answer(counted)
   await page.waitForSelector('#tillform button:has-text("Cerrar caja")', { timeout: 6000 })
