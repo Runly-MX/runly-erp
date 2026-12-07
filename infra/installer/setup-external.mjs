@@ -6,6 +6,7 @@ import { resolveDevKitDir } from './lib/devkit-installer.mjs';
 import { prepareExternalStudioRealtime } from './lib/studio-realtime-external.mjs';
 import { applyStoredImageSelections, acquireInstallerDeployment, verifyRuntimeImages, getUserComposeOverrides, moduleIsolationComposeArgs, externalMigrationNetwork } from './lib/installer-runtime.mjs';
 import { configureOffice, checkOfficeRuntime } from "./lib/office-config.mjs";
+import { ensureAiCredentialKeys } from "./lib/ai-credential-keys.mjs";
 import { configureFirebase } from "./lib/firebase-config.mjs";
 import { resolveInstanceIdentity, renderInstanceIdentityEnv } from "./lib/instance-identity.mjs";
 // setup-external.mjs
@@ -1122,6 +1123,7 @@ async function main() {
   await assertTrustedProxiesEnv(envFile);
   await ensureTrustedProxiesDefault(envFile, { mode: "external" });
   await syncMissingEnvFile(envFile, envExampleFile);
+  if ((await ensureAiCredentialKeys(envFile)) === "generated") console.log("[setup-external] AI_CREDENTIAL_KEYS created. Back it up together with the database.");
   console.log("[2/5] Validating Docker...");
   run("docker", ["compose", "version"]);
 
