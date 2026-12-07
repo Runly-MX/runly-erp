@@ -2,10 +2,10 @@
 // keyboard events, against the REAL offline-device/commercial routers over a disposable PostgreSQL
 // (apps/api/scripts/offline-real-backend.mjs). Synthetic data only; no 4010/5173, no real DB, no TLS relaxation:
 // provisioning and sync run on the debug build over loopback HTTP; the release pass only runs OFFLINE flows on a copy
-// of the provisioned data under its own lab identifier (mx.runly.local-runtime.f02c-lab), removed afterwards.
+// of the provisioned data in its own marked per-run folder (F02-F), removed afterwards.
 //   cd apps/local-runtime/src-tauri
 //   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
-//   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos-lab TAURI_CONFIG='{"identifier":"mx.runly.local-runtime.f02c-lab"}' cargo build --release   (optional, perf)
+//   node apps/local-runtime/scripts/build-pos.mjs lab   (release-lab build; release pass in a marked per-run folder, scripts/lab-release.mjs)
 //   node apps/local-runtime/scripts/till-lab.mjs        LAB_SHOTS=<dir>  LAB_PERF_SALES=30
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, rmSync, readFileSync, statSync, mkdirSync, cpSync } from 'node:fs'
@@ -13,14 +13,17 @@ import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { RELEASE_LAB_EXE, releaseRun } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { validateEnvelopeV2 } from '../../../packages/local-identity/src/commerce-v2.js'
 import { lineTotals as serverLineTotals } from '../../api/src/routes/pos/pos-contracts.js'
 import { createPosSessionService } from '../../api/src/routes/pos/pos-session-service.js'
 
 const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
-const RELEASE_EXE = resolve('apps/local-runtime/src-tauri/target-pos-lab/release/runly_local_runtime.exe')
-const RELEASE_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.local-runtime.f02c-lab')
+// Release pass: the release-lab build in its own marked per-run folder (scripts/lab-release.mjs, F02-F).
+const RELEASE_EXE = RELEASE_LAB_EXE
+const REL = releaseRun('till-lab')
+const RELEASE_DIR = REL.data
 const DATA = join(tmpdir(), `runly-f02c-lab-${process.pid}`)
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02c-shots')
 const CDP = 9733 + (process.pid % 200)
@@ -39,7 +42,6 @@ const PIN = { cashier: '735204', plain: '618273', supervisor: '482913' }
 if (!existsSync(DEBUG_EXE)) throw new Error('Build the debug POS binary first (see header)')
 // LAB_SKIP_RELEASE=1 runs every functional step without the release pass and never touches RELEASE_DIR.
 const WITH_RELEASE = !process.env.LAB_SKIP_RELEASE
-if (WITH_RELEASE && existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
 mkdirSync(SHOTS, { recursive: true })
 const B = await startRealBackend({ products: Number(process.env.LAB_PRODUCTS ?? 1000) })
 
@@ -267,11 +269,11 @@ try {
   // ---- 12. Release measurement (offline only, own lab identifier, copy of the provisioned data) ----
   if (WITH_RELEASE && existsSync(RELEASE_EXE)) {
     await kill()
-    cpSync(DATA, join(RELEASE_DIR, 'local-identity'), { recursive: true })
+    REL.prepare(DATA)
     try {
-      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE })
+      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE, env: REL.env })
       const tl = Date.now(); await inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); out.metrics.releaseLoginMs = Date.now() - tl; await page.evaluate(() => window.runly.refresh()); await sleep(300)
-      const dbKiB = () => Math.round(['store.db', 'store.db-wal'].map((f) => join(RELEASE_DIR, 'local-identity', f)).filter(existsSync).reduce((a, f) => a + statSync(f).size, 0) / 1024)
+      const dbKiB = () => Math.round(['store.db', 'store.db-wal'].map((f) => join(RELEASE_DIR, f)).filter(existsSync).reduce((a, f) => a + statSync(f).size, 0) / 1024)
       const kib0 = dbKiB()
       const ui = [], ipc = [], n = Number(process.env.LAB_PERF_SALES ?? 30)
       for (let i = 0; i < n; i++) { await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); const t = Date.now(); await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }); await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); await until(async () => /Venta confirmada/.test(await box()), 10000, 10); ui.push(Date.now() - t); await page.click('#chargebox button:has-text("Nueva venta")') }
@@ -286,8 +288,8 @@ try {
       step('P1. release build, offline: F8 to confirmed sale through the UI under 300 ms median; confirm IPC under 50 ms median', med(ui) < 300 && med(ipc) < 50, `ui med ${med(ui)} p95 ${p95(ui)} ms | ipc med ${med(ipc).toFixed(1)} ms`)
       await kill()
       // The release copy is now the newest state of this device: bring it back so folios never fork.
-      rmSync(DATA, { recursive: true, force: true }); cpSync(join(RELEASE_DIR, 'local-identity'), DATA, { recursive: true })
-    } finally { await kill().catch(() => {}); rmSync(RELEASE_DIR, { recursive: true, force: true }) }
+      rmSync(DATA, { recursive: true, force: true }); cpSync(RELEASE_DIR, DATA, { recursive: true })
+    } finally { await kill().catch(() => {}); REL.cleanup() }
     await launch(); await login(B.users.cashier, PIN.cashier)
   } else console.log('SKIP P1. release binary not built (see header)')
 
@@ -345,4 +347,4 @@ try {
   console.log(`screenshots: ${SHOTS}`)
   console.log(failed ? 'TILL LAB FAILED' : 'TILL LAB OK')
 } catch (e) { failed = true; console.error('LAB ERROR', e) }
-finally { await kill().catch(() => {}); await B.stop(); rmSync(DATA, { recursive: true, force: true }); if (WITH_RELEASE) rmSync(RELEASE_DIR, { recursive: true, force: true }); process.exitCode = failed ? 1 : 0 }
+finally { await kill().catch(() => {}); await B.stop(); rmSync(DATA, { recursive: true, force: true }); if (WITH_RELEASE) REL.cleanup(); process.exitCode = failed ? 1 : 0 }

@@ -5,7 +5,7 @@
 // build takes from RUNLY_LR_PRINT_OUTPUT_DIR (never a dialog). Synthetic data only; no 4010/5173, no real DB.
 //   cd apps/local-runtime/src-tauri
 //   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
-//   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos-lab TAURI_CONFIG='{"identifier":"mx.runly.local-runtime.f02c-lab"}' cargo build --release   (optional, perf)
+//   node apps/local-runtime/scripts/build-pos.mjs lab   (release-lab build; release pass in a marked per-run folder, scripts/lab-release.mjs)
 //   node apps/local-runtime/scripts/receipt-lab.mjs     LAB_SHOTS=<dir>  LAB_PRODUCTS=1000|10000  LAB_PERF_SALES=30
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, rmSync, readFileSync, readdirSync, statSync, mkdirSync, cpSync } from 'node:fs'
@@ -15,11 +15,14 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { RELEASE_LAB_EXE, releaseRun } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
-const RELEASE_EXE = resolve('apps/local-runtime/src-tauri/target-pos-lab/release/runly_local_runtime.exe')
-const RELEASE_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.local-runtime.f02c-lab')
+// Release pass: the release-lab build in its own marked per-run folder (scripts/lab-release.mjs, F02-F).
+const RELEASE_EXE = RELEASE_LAB_EXE
+const REL = releaseRun('receipt-lab')
+const RELEASE_DIR = REL.data
 const ROOT = join(tmpdir(), `runly-f02d-lab-${process.pid}`)
 const DATA = join(ROOT, 'data'), PRINT_OUT = join(ROOT, 'printed'), EXPORT_OUT = join(ROOT, 'exported')
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02d-shots')
@@ -55,7 +58,6 @@ function effects() {
 if (!existsSync(DEBUG_EXE)) throw new Error('Build the debug POS binary first (see header)')
 // LAB_SKIP_RELEASE=1 runs every functional step without the release pass and never touches RELEASE_DIR.
 const WITH_RELEASE = !process.env.LAB_SKIP_RELEASE
-if (WITH_RELEASE && existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
 mkdirSync(SHOTS, { recursive: true })
 const B = await startRealBackend({ products: PRODUCTS })
 
@@ -288,9 +290,9 @@ try {
 
   // ---- 11. Release measurement, offline, own lab identifier, on a copy of this device ----
   if (WITH_RELEASE && existsSync(RELEASE_EXE)) {
-    cpSync(DATA, join(RELEASE_DIR, 'local-identity'), { recursive: true })
+    REL.prepare(DATA)
     try {
-      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE })
+      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE, env: REL.env })
       const n = Number(process.env.LAB_PERF_SALES ?? 30)
       const run = async () => { const ui = []; for (let i = 0; i < n; i++) { await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); const t = Date.now(); await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }); await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); await until(async () => /Venta confirmada/.test(await box()), 10000, 10); ui.push(Date.now() - t); await page.click('#chargebox button:has-text("Nueva venta")') } return ui }
       await login(B.users.cashier, PIN.cashier); await T('open', { opId: randomUUID(), opening: '500.00' })
@@ -308,10 +310,10 @@ try {
         releaseJobsListMs: await timed('pos_doc', { action: 'jobs', args: { limit: 50 } }), releaseAutoJobStates: [...new Set(relJobs.map((j) => `${j.state}:${j.error}`))],
       })
       step('P4. release, offline, AUTO printing on: F8 to confirmed sale through the UI vs F02-C (74 ms median / 85 ms p95) — must stay under 300 ms median; a refusing printer never blocks a sale', med(ui) < 300 && med(manual) < 300 && relJobs.length === n && relJobs.every((j) => j.state === 'FAILED' && j.error === 'PRINTER_NEEDS_DIALOG'), `AUTO med ${med(ui)} p95 ${p95(ui)} | MANUAL med ${med(manual)} p95 ${p95(manual)} ms | jobs ${relJobs.length} ${out.metrics.releaseAutoJobStates}`)
-    } finally { await kill().catch(() => {}); rmSync(RELEASE_DIR, { recursive: true, force: true }) }
+    } finally { await kill().catch(() => {}); REL.cleanup() }
   } else console.log('SKIP P4. release binary not built (see header)')
   console.log(JSON.stringify(out.metrics))
   console.log(`printed: ${pdfs().length} PDF jobs | screenshots: ${SHOTS}`)
   console.log(failed ? 'RECEIPT LAB FAILED' : 'RECEIPT LAB OK')
 } catch (e) { failed = true; console.error('LAB ERROR', e) }
-finally { await kill().catch(() => {}); await B.stop(); rmSync(ROOT, { recursive: true, force: true }); if (WITH_RELEASE) rmSync(RELEASE_DIR, { recursive: true, force: true }); process.exitCode = failed ? 1 : 0 }
+finally { await kill().catch(() => {}); await B.stop(); rmSync(ROOT, { recursive: true, force: true }); if (WITH_RELEASE) REL.cleanup(); process.exitCode = failed ? 1 : 0 }

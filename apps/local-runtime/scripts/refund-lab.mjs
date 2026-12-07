@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { Hono } from 'hono'
+import { RELEASE_LAB_EXE, releaseRun } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { createPosRouter } from '../../api/src/routes/pos/pos-routes.js'
 import { createCatalogRouter } from '../../api/src/routes/catalog/index.js'
@@ -20,10 +21,11 @@ import { createRunlyClient } from '../../../packages/sdk/src/index.js'
 
 const EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 const ROOT = join(tmpdir(), `runly-f02e2-lab-${process.pid}`)
-// Release pass (offline, latency): its own lab identifier, a copy of terminal 2's data, removed afterwards (see till-lab.mjs).
-//   RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos-f02e2 TAURI_CONFIG='{"identifier":"mx.runly.local-runtime.f02e2-lab"}' cargo build --release
-const RELEASE_EXE = resolve('apps/local-runtime/src-tauri/target-pos-f02e2/release/runly_local_runtime.exe')
-const RELEASE_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.local-runtime.f02e2-lab')
+// Release pass (offline, latency): the release-lab build on a copy of terminal 2 in a marked per-run folder.
+//   node apps/local-runtime/scripts/build-pos.mjs lab   (release-lab build; release pass in a marked per-run folder, scripts/lab-release.mjs)
+const RELEASE_EXE = RELEASE_LAB_EXE
+const REL = releaseRun('refund-lab')
+const RELEASE_DIR = REL.data
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02e2-shots')
 const PIN = { cashier: '735204', supervisor: '482913' }
 const out = { metrics: {} }
@@ -40,9 +42,9 @@ const A = B.company.id
 
 /** One running terminal: its own process, data dir, WebView2 profile and CDP port, so two can run at once. */
 const term = {}
-async function launch(which, { fault = '', exe = EXE } = {}) {
+async function launch(which, { fault = '', exe = EXE, env = {} } = {}) {
   const port = { t1: 9611, t2: 9612 }[which] + (process.pid % 150) * 2
-  const app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: join(ROOT, which), RUNLY_LR_FAULT: fault, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `${which}-wv2`),
+  const app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: join(ROOT, which), RUNLY_LR_FAULT: fault, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `${which}-wv2`), ...env,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${port}/json/version`)).ok, 60000)
   const browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${port}`), 30000, 300)
@@ -257,11 +259,11 @@ try {
   out.metrics.refundConfirmMs = { n: refundMs.length, p50: pct(refundMs, 0.5), p95: pct(refundMs, 0.95), max: pct(refundMs, 1) }
   step('R14. latency measured on the debug build (charge and refund confirmation incl. supervisor PIN)', saleMs.length === 15 && refundMs.length === 15, JSON.stringify(out.metrics))
   await sync('t2') // deliver what the measurement created, so the replay check below compares settled states
-  if (existsSync(RELEASE_EXE) && !existsSync(RELEASE_DIR)) {
+  if (existsSync(RELEASE_EXE)) {
     await kill('t2')
-    cpSync(join(ROOT, 't2'), join(RELEASE_DIR, 'local-identity'), { recursive: true })
+    REL.prepare(join(ROOT, 't2'))
     try {
-      await launch('t2', { exe: RELEASE_EXE })
+      await launch('t2', { exe: RELEASE_EXE, env: REL.env })
       const tl = await ev('t2', async ([u, p]) => { const t = performance.now(); await window.runly.invoke('identity_login', { userId: u, pin: p }); return performance.now() - t }, [B.users.cashier, PIN.cashier])
       await ev('t2', () => window.runly.refresh()); await sleep(300)
       const rs = [], rr = [], rq = []
@@ -274,8 +276,8 @@ try {
       step('P1. release build, offline: charge and refund confirmation (refund includes the supervisor PIN check) under 300 ms p95', rs.length === 30 && rr.length === 30 && pct(rs, 0.95) < 300 && pct(rr, 0.95) < 300, JSON.stringify(out.metrics.release))
       await kill('t2')
       // The release copy is now the newest state of this device: bring it back so folios never fork.
-      rmSync(join(ROOT, 't2'), { recursive: true, force: true }); cpSync(join(RELEASE_DIR, 'local-identity'), join(ROOT, 't2'), { recursive: true })
-    } finally { await kill('t2').catch(() => {}); rmSync(RELEASE_DIR, { recursive: true, force: true }) }
+      rmSync(join(ROOT, 't2'), { recursive: true, force: true }); cpSync(RELEASE_DIR, join(ROOT, 't2'), { recursive: true })
+    } finally { await kill('t2').catch(() => {}); REL.cleanup() }
     await launch('t2'); await login('t2'); await sync('t2')
   } else console.log('SKIP P1. release lab binary not built or its lab data folder already exists')
 
