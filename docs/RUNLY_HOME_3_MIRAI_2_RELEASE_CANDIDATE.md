@@ -1,6 +1,6 @@
 # Runly Home 3.0 y MirAI 2.0 — Release Candidate
 
-Estado: **Release Candidate validada localmente** (2026-12-07). Este documento cierra la validación final.
+Estado: **Release Candidate validada localmente** (2026-12-07), ampliada con la **administración multiempresa de IA (D-MT, §14)** antes de publicar. Este documento cierra la validación final.
 
 Lo que no se hizo:
 - No hubo push, ni publicación de paquetes o imágenes, ni promoción de `latest`, ni despliegue.
@@ -151,7 +151,7 @@ La carga diferida está confirmada: recharts, lectores de documentos, visión e 
 
 ## 7. Migraciones
 
-Desde Home 2.2 hay 8 migraciones: 6 del Inicio y MirAI, y 2 de POS de otra sesión, que viajan en la misma publicación.
+Desde Home 2.2 hay 9 migraciones: 7 del Inicio y MirAI, y 2 de POS de otra sesión, que viajan en la misma publicación.
 
 | Migración | Efecto | Reversible |
 |---|---|---|
@@ -163,6 +163,7 @@ Desde Home 2.2 hay 8 migraciones: 6 del Inicio y MirAI, y 2 de POS de otra sesi�
 | `20270202110000_home_keep_owner_membership` | Reemplaza `runly_prune_membership_access` para no borrar el historial del Inicio al cambiar de rol | Reemplazo de función |
 | `20270203000000_pos_offline_refunds` (POS) | Devoluciones offline | Aditiva |
 | `20270204000000_ai_gateway_budget` | `ai_credential` y `ai_spend` con RLS | Aditiva |
+| `20270205000000_ai_multicompany` (D-MT, §14.8) | Ámbito por empresa en `ai_credential` y `ai_spend`; tabla `ai_company_config` con RLS | Aditiva; sin datos nuevos |
 
 Verificación:
 - **Instalación nueva.** Todos los laboratorios crean la base desde cero con `prisma migrate deploy`.
@@ -192,7 +193,7 @@ Respaldo y reversa realistas:
 | Persistencia | Solo en el archivo de entorno; nunca en la base, la UI ni los logs |
 | Rotación | Poner la nueva primero (`k2:...,k1:...`), volver a guardar cada clave de Gateway (o `reseal()`) y luego quitar la vieja |
 | Respaldo y recuperación | Respaldar aparte de la base: las filas no sirven sin la llave maestra. Si se pierde, hay que volver a capturar la clave del Gateway. |
-| Instalador | Conserva `AI_CREDENTIAL_KEYS` y `OPENROUTER_API_KEY` al volver a ejecutarse (`preserveEnvAssignments`, verificado). No los genera y no están en `.env.local.example`: se agregan a mano. |
+| Instalador | Desde D-MT (§14.8) `setup-local.mjs` crea `AI_CREDENTIAL_KEYS` una sola vez en una instalación nueva y las actualizaciones la conservan sin regenerarla ni imprimirla. En el instalador externo se agrega a mano (hay una entrada documentada en la plantilla). |
 | Sin ella | La UI no guarda claves («no configurado»); `OPENROUTER_API_KEY` o `AI_GATEWAY_API_KEY` por entorno siguen funcionando |
 
 ## 9. Activación de OpenRouter (primera prueba real)
@@ -280,7 +281,7 @@ Vercel AI Gateway queda como alternativa: `AI_GATEWAY_API_KEY`, la misma pantall
 | Worker principal | Sí (purga a 30 días y conciliación de `ai_spend`, que importan servicios de la API) | Imagen nueva del mismo SHA. Mismo archivo de entorno que la API. |
 | Content Worker | No (último cambio `28c4163f0`, anterior a Home 2.2) | Ninguna. Se mantiene la imagen vigente. |
 | Transcriber | No | Ninguna |
-| Instalador | Solo una prueba (POS) | Ninguna. Agregar a mano las variables de IA si se usan. |
+| Instalador | Sí (D-MT): `setup-local.mjs`, `setup-external.mjs` y `.env.local.example` | Ver §14.12. Es una cabecera de instalador, no una imagen: se publica con el flujo vigente del instalador. |
 | Paquetes compartidos | `@runly/sdk` (dominios `home`, `aiAdmin`, `posCommercial`), `@runly/validators`, `local-identity` (POS) | Van dentro de las imágenes. No hay que publicar paquetes: el Hub fija `@runly-mx/sdk@0.1.0-source.516012a2d…` y no usa los dominios nuevos. |
 | Developer Hub | No | Ninguna |
 | Runly Web | No (sin cambios en `docs/developers`) | Ninguna |
@@ -344,5 +345,197 @@ Todos los laboratorios están en `.e2e/`, salvo `verify-home-ocr-real.mjs`, que 
 | `rc-migrations-upgrade.mjs` | 7/7 |
 | `openrouter-first-call.mjs` (simulado) | 8/8 |
 | `rc-perf.mjs` | §6 |
-| `node --test apps/api/src/services/ai/__tests__/*.test.js` | 86/86 |
+| `node --test apps/api/src/services/ai/__tests__/*.test.js` | 90/90 |
+| `mirai-multicompany.mjs` (D-MT, §14.9) | 20/20 |
+| `openrouter-first-call.mjs --as-company` (simulado, D-MT) | 8/8 |
 | `node --test apps/desktop/src/app/home/conversation/__tests__/tabFiles.test.js` | 1/1 |
+
+## 14. Administración multiempresa de IA (D-MT)
+
+Una instancia con varias empresas puede ahora tener configuraciones de IA independientes, administradas desde Runly: sin editar el `.env` ni reiniciar el servidor cuando una empresa cambia sus credenciales. La configuración global de instancia sigue existiendo y Home inteligente sigue funcionando sin IA generativa.
+
+Lo que no se hizo, igual que en el resto de la RC: ningún gasto real ni uso de la clave de OpenRouter, ningún push, paquete, imagen, `latest` ni despliegue, ninguna migración en bases compartidas y ningún cambio en POS. Todo corrió en stacks desechables con simuladores y datos sintéticos.
+
+### 14.1 Qué ya existía y qué se reutilizó
+
+La IA era solo de instancia: un runtime (`ai-runtime.js`) con ajustes en `instance_config['ai.settings']`, claves del Gateway en `ai_credential` (una por variante) y un libro de gasto `ai_spend` con una columna `company_id` informativa. No había configuración, claves, presupuesto ni telemetría por empresa.
+
+Se reutilizó sin rehacerlo: el cifrado AES-256-GCM de `AI_CREDENTIAL_KEYS`, el esquema de ajustes (`aiSettingsSchema`), el planificador de rutas (`ai-route-plan.js`), el router con su reserva por operación (E5), el libro `ai_spend` con su precisión entera en micro-USD, el trabajo de conciliación del worker, el panel «MirAI e IA» y la pantalla de consumo.
+
+### 14.2 Arquitectura implementada
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Modos por empresa | `ai-effective.js` (puro) | `inherit`, `custom`, `disabled`; recorta la configuración propia con las reglas de la instancia |
+| Resolución | `ai-runtime.js` (`configFor`, `plan`) | Una sola función da la configuración efectiva de una empresa; el router la fija (`pin`) en el primer llamado de cada operación |
+| Empresa de la solicitud | `ai-runtime.js` (`runWithCompanyScope`) + `index.js` | La empresa sale de la sesión ya validada (`c.get("companyId")`), nunca de un dato del cliente; los trabajos y servicios fuera de una solicitud pasan `companyId` |
+| Credenciales | `ai-credentials.js` | Ámbito instancia o empresa, variantes `openrouter`, `vercel` y `groq` |
+| Presupuesto | `budget.js` | Dos presupuestos con reserva atómica; una sola fila por operación |
+| Rutas de empresa | `routes/ai-company-routes.js` | `/ai/company/*` (permiso `core.ai.company.manage`) |
+| Rutas de instancia | `routes/ai-admin-routes.js` | Se amplían con `/ai/admin/companies` y la política por empresa |
+| Telemetría | `ai-usage-report.js` | Misma consulta con filtro de empresa; el desglose por empresa solo en la vista de instancia |
+| Pantalla | `AiSettingsScreen.jsx`, `AiCompanyMode.jsx`, `AiInstanceCompanies.jsx` | Un solo «MirAI e IA» con ámbito Instancia / Esta empresa |
+
+### 14.3 Resolución de la configuración
+
+Orden de prioridad para cada operación:
+
+1. **Instancia apagada** (`enabled:false`): ninguna empresa usa IA generativa.
+2. **Empresa `disabled`**: ningún proveedor, por ninguna superficie.
+3. **Empresa `custom`**: sus propios ajustes y sus propias claves, **recortados** por la instancia (sección «Reglas que no se relajan»).
+4. **Empresa `inherit`** o sin fila: la configuración de la instancia, con su clave compartida y, si existe, la cuota de la empresa.
+5. **Variables de entorno heredadas** (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `AI_GATEWAY_API_KEY`, `OLLAMA_*`, `AI_LOCAL_ENABLED`): solo alimentan el ámbito de instancia. Una empresa en `custom` **no** las usa jamás. Una clave guardada en la instancia sigue ganando sobre la variable de entorno de la misma variante.
+
+Reglas de seguridad de la resolución:
+- Sin empresa válida no se inicia ninguna solicitud generativa (`no-company`).
+- No hay fallback automático de una credencial de empresa a la de la instancia, ni entre empresas. Si la clave de la empresa falla, la operación falla. Esa política de fallback explícita **no se implementó** (§14.14).
+- Una empresa sin fila sigue la política `companies.defaultMode` de la instancia. El valor predeterminado es `inherit`, es decir, **el comportamiento anterior** para las empresas existentes.
+- Una operación en curso conserva la configuración de su primer llamado (`op.pin`): reemplazar una clave o cambiar de modo no la mueve de ámbito.
+
+**Reglas que no se relajan** (en `custom`, la instancia siempre gana): la privacidad por tipo de dato solo puede endurecerse; ZDR no se puede apagar si la instancia lo exige; las imágenes en el Gateway solo si la instancia las permite; los modelos permitidos son la intersección; el tope de tokens de salida es el menor; solo los Gateways que la instancia autoriza; Ollama solo si la instancia lo autoriza y siempre es el servidor local de la instancia (no se acepta una URL propia de la empresa).
+
+### 14.4 Credenciales
+
+- Variantes: OpenRouter, Vercel AI Gateway y Groq, en ámbito instancia o empresa. Ollama no lleva clave: se autoriza por política.
+- Cifrado: el mismo AES-256-GCM de `AI_CREDENTIAL_KEYS`. El AAD de las filas de empresa incluye empresa y variante (`runly.ai.credential:v2:company:<id>:<variante>`), así que un registro copiado a otra empresa o variante no se abre. Las filas de instancia conservan el AAD v1 con el que se sellaron: **no hubo que re-sellar nada**.
+- Operaciones: crear, reemplazar, desactivar (la fila queda, deja de usarse), eliminar, probar conexión y consultar estado (huella de 8 caracteres, fecha, identificador). Nunca se devuelve la clave.
+- La prueba de conexión solo consulta el endpoint de clave o lista de modelos del proveedor: no hace inferencia y no tiene costo. La pantalla lo dice.
+- Efecto inmediato: el runtime recarga las claves completas cada 30 s y al guardar. Otro proceso de API toma el cambio dentro de ese intervalo sin reiniciar. Las solicitudes en curso terminan con la clave con que empezaron su llamado; las nuevas usan la nueva.
+- Conciliación: el worker usa la clave **actual del ámbito original** de cada fila. Si esa clave está desactivada o eliminada, no se concilia ni se gasta el intento, y nunca se usa la de otro ámbito.
+
+### 14.5 Presupuestos
+
+Una sola fila de `ai_spend` por operación, con `credential_scope`, `config_source` y `credential_id` (identificador no secreto).
+
+| Caso | Contra qué se reserva | Bloqueo |
+|---|---|---|
+| Credenciales propias (`custom`) | Solo el presupuesto mensual propio de la empresa | `ai_budget:<periodo>:<empresa>` |
+| Credenciales compartidas (`inherit`) | El presupuesto global **y** la cuota de la empresa, si la tiene | `ai_budget:<periodo>` (todas las reservas de instancia lo toman primero, así que ambos límites se respetan con concurrencia) |
+
+- El presupuesto global solo suma filas pagadas con credenciales de instancia: el consumo con claves propias nunca lo toca y no se multiplica por empresa.
+- No hay cobro doble: la misma fila alimenta el límite global y la cuota. La conciliación actualiza esa fila.
+- Sin recarga automática, sin aumento de límites, sin saldo supuesto al cambiar de mes (cada periodo empieza una suma nueva) y los costos desconocidos o inciertos nunca cuentan como cero (se conserva la política del Bloque D).
+- Agotar el presupuesto de una empresa solo detiene a esa empresa, con su propio mensaje. Agotar su cuota detiene a esa empresa sin tocar a las demás.
+
+### 14.6 Telemetría
+
+- **Administrador de instancia:** consumo global, por empresa (con su tipo de credencial), operaciones recientes con empresa, proveedor, modelo, origen de la configuración, identificador de la credencial, tipo de presupuesto, costo y estado de conciliación, reservas, inciertos, errores y latencia.
+- **Administrador de empresa:** solo su empresa. La consulta filtra por la empresa de la sesión; no existe parámetro de empresa. Ve su presupuesto o su cuota, sus reservas, proveedores, modelos y errores.
+- La instancia ve qué empresas traen claves propias y su gasto, pero **no** sus claves, huellas ni ajustes.
+- Ningún informe incluye claves.
+
+### 14.7 Permisos
+
+| Rol | Alcance |
+|---|---|
+| Administrador de instancia (`core.instance.read/update` + propietario de la plataforma, o administrador de una instancia de una sola empresa) | Claves y presupuesto globales, políticas, empresas |
+| Administrador de empresa (`core.ai.company.manage`, **nuevo**) | Solo la empresa activa de su sesión: modo, claves propias, presupuesto, modelos, privacidad y consumo |
+| Usuario de MirAI | Usa MirAI; no ve ni cambia nada de esto |
+| Sin acceso generativo | Empresa en `disabled` o sin proveedor autorizado |
+
+- Administrar una empresa no da acceso a las claves de la instancia ni a otra empresa. Pedir otra empresa en la cabecera sin pertenecer a ella es rechazado por la resolución de sesión.
+- Tener MirAI no permite modificar presupuestos ni consultar secretos.
+- La empresa se revalida en cada solicitud; los trabajos asíncronos reciben la empresa explícita del registro que procesan (transcripciones, actas, documentos de reunión).
+- Aislados por empresa: credenciales, configuración, telemetría, presupuestos y reservas. Documentos, memoria, conversaciones, herramientas y resultados ya estaban aislados por empresa y no se tocaron.
+
+### 14.8 Migración, `AI_CREDENTIAL_KEYS` e instalador
+
+`20270205000000_ai_multicompany` (aditiva, nueva; no se editó ninguna anterior):
+- `ai_credential`: columnas `id`, `company_id` (FK con `ON DELETE CASCADE`) y `enabled`; la llave primaria pasa a `id` con índices únicos parciales (instancia por variante; empresa por empresa y variante); la variante admite `groq`.
+- `ai_company_config` (RLS, sin permisos para `anon` ni `authenticated`): `mode`, `settings`, `quota_usd`.
+- `ai_spend`: `credential_scope`, `config_source`, `credential_id` y un índice por empresa y periodo. Las filas existentes quedan `instance`.
+- No se crea ninguna fila de empresa y no se activa ningún proveedor.
+
+`AI_CREDENTIAL_KEYS`:
+- Formato `k1:<base64 de 32 bytes>[,k2:...]`: la primera sella, todas abren. Sin la variable, la pantalla no guarda claves.
+- **Instalador (`setup-local.mjs`):** en una instalación nueva crea la llave una sola vez. Si el `.env.local` ya la tiene, la conserva tal cual: no la regenera, no la sobrescribe y no la imprime. En una instalación existente sin llave, la crea al volver a ejecutarse el instalador (nunca cambia una existente). `setup-external.mjs` y `.env.local.example` la documentan.
+- **Respaldo:** guardarla aparte de la base. Sin ella las claves guardadas no se abren y hay que volver a capturarlas.
+- **Rotación:** anteponer `k2`, volver a guardar las claves (o `reseal()`, que ahora recorre también las de empresa) y quitar `k1` después.
+
+### 14.9 Pruebas (`.e2e/mirai-multicompany.mjs`, stack desechable)
+
+Tres empresas con configuración propia o desactivada (A: OpenRouter propio, 5 USD; B: Vercel propio, 3 USD; C: desactivada), dos que heredan la clave compartida (D con cuota, E sin ella) y una empresa heredada con datos del esquema publicado. Resultado: **20/20**.
+
+| # | Requisito | Prueba |
+|---|---|---|
+| 1 | Cada empresa usa solo su configuración | I1, I3 |
+| 2 | Credenciales aisladas | I1, K2 y pruebas unitarias |
+| 3 | Consumo en la empresa correcta | I1, H1 |
+| 4 | Agotar A no bloquea B | I4 |
+| 5 | C no hace llamadas generativas | I2 |
+| 6 | Home nativo en las tres | I2 |
+| 7 | Cambiar de empresa cambia la configuración | I3 |
+| 8 | Solicitud tardía sin credenciales ajenas | K1 |
+| 9 | Reemplazar una clave no cambia la contabilidad anterior | K1 |
+| 10 | Administrador de empresa no accede a otra | P1 |
+| 11 | Usuario común no administra | P1 |
+| 12 | Las políticas globales no se vulneran | G1, G2 |
+| 13 | El fallback no mezcla credenciales | K2 |
+| 14 | Conciliación tras reemplazar o desactivar | K4 |
+| 15 | Ninguna clave en respuestas, auditoría ni base | Z |
+| — | Presupuesto compartido: cuota, límite global, reservas simultáneas, agotamiento, cambio de mes, sin cobro doble | H1, H2 |
+| — | Migración: actualización desde el esquema publicado con datos y llave sellada con el AAD anterior; segundo despliegue sin cambios; ninguna empresa activada | U1, U2 |
+| — | Pantallas: claro, oscuro, teléfono, sin desbordes, sin claves en el DOM, sin selector de ámbito para quien solo administra su empresa | UI |
+
+Cobertura que no se repitió: reintentos y cancelaciones en modo compartido usan el mismo código del Bloque D (M4c) y no tienen prueba propia aquí. «Ninguna clave en logs» se revisó por lectura del código (el módulo de credenciales no registra nada y los errores del proveedor no incluyen la clave), no capturando el log completo de la API. Instalación nueva: todos los laboratorios crean la base desde cero con las 9 migraciones.
+
+Pruebas unitarias: `ai-multicompany.test.js` (configuración efectiva, recorte por la instancia, planificación y aislamiento por empresa, empresa deshabilitada o inexistente) y `ai-credentials.test.js` (aislamiento de credenciales entre empresas y de la instancia, AAD, desactivar y reemplazar). Conjunto de IA completo: 90/90. Regresión de chat, llamadas y ayuda: 535/535.
+
+### 14.10 Capturas
+
+En `.e2e/shots/mirai-mt/` (local, fuera de git): `desktop-light|dark-empresa-basico|avanzado|consumo.png`, `phone-light-empresa-basico|avanzado|consumo.png`, `desktop-light-empresa-desactivada.png`, `desktop-light-empresa-hereda.png` y `desktop-light-instancia-empresas.png`. La captura móvil mostró etiquetas solapadas en el selector de modo; se acortaron («Heredar», «Propia», «Desactivada») y se verificó de nuevo.
+
+### 14.11 Guía de activación de OpenRouter desde una empresa concreta
+
+1. **Servidor:** confirmar que `AI_CREDENTIAL_KEYS` existe en el entorno de la API y del worker (§8, §14.8) y que ya se respaldó aparte. Sin ella, la pantalla no guarda claves.
+2. **Cuenta de OpenRouter** (en el navegador del propietario, nunca por chat): crédito mínimo, recarga automática apagada, entrenamiento y registro de prompts desactivados, clave exclusiva de Runly con límite de 5 USD mensuales.
+3. **Instancia** (propietario de la plataforma, «MirAI e IA» > ámbito Instancia): en «Empresas de la instancia», dejar «Permitir configuración propia» y OpenRouter permitidos. No hace falta una clave de instancia.
+4. **Empresa activa:** cambiar a la empresa que hará la prueba. En «MirAI e IA» (ámbito de la empresa) elegir **Configuración propia**.
+5. **Básico:** «Gateway de IA avanzada» > OpenRouter > pegar la clave > «Guardar clave» > «Probar conexión» (no consulta al modelo ni cuesta). Presupuesto mensual propio de **5 USD**, perfil **Económico**, «Exigir retención cero de datos» encendido, imágenes apagadas, Groq y Ollama apagados para que el Gateway sea el único camino en la prueba. Activar «Usar el Gateway» y «Guardar configuración».
+6. **Avanzado:** en «Catálogo de modelos» dejar autorizado solo `deepseek-v4-flash` (la instancia puede verificar el catálogo en vivo), «Usar otro proveedor…» apagado, máximo de tokens de salida 256 y contexto reducido.
+7. **Prueba controlada:** una pregunta corta a MirAI desde esa empresa. En «Consumo» deben verse 1 operación, el modelo, «Propia» como configuración, el identificador de la credencial y el costo (centavos de milésima de USD).
+8. **Antes de cualquier llamada de pago**, volver a verificar la disponibilidad, el identificador, las capacidades, las políticas y el precio de `deepseek-v4-flash` en el catálogo vivo (el laboratorio y «Verificar en OpenRouter» lo hacen y se detienen si no coincide). El precio y el identificador de la §9 son del 2026-12-07; no se reutilizan sin verificar.
+9. **Laboratorio previo recomendado**, sin tocar ninguna base real, con la clave solo en la terminal del propietario:
+
+   ```powershell
+   $s = Read-Host -AsSecureString "Clave OpenRouter"
+   $env:OPENROUTER_API_KEY = [System.Net.NetworkCredential]::new('', $s).Password
+   node .e2e/openrouter-first-call.mjs --paid --i-authorize-a-paid-call --as-company
+   Remove-Item Env:OPENROUTER_API_KEY
+   ```
+
+   Guarda la clave cifrada como credencial de la empresa de prueba, pone esa empresa en configuración propia con 5 USD y verifica los 8 puntos de la §9, además de que el cargo quedó en el presupuesto propio de la empresa.
+10. **Apagar:** «Usar el Gateway» apagado, «Eliminar clave guardada» y, si hace falta, revocar la clave en OpenRouter.
+
+### 14.12 Estrategia de publicación (reevaluada)
+
+Esta extensión sí cambia más piezas que la lista de la §10.2:
+
+| Componente | Cambia | Motivo |
+|---|---|---|
+| API | Sí | Resolución por empresa, rutas `/ai/company/*`, permiso nuevo, migración |
+| Web | Sí | Pantalla «MirAI e IA» con ámbito, modo de empresa y empresas de la instancia |
+| Worker | Sí | Importa el runtime, el presupuesto y la conciliación, ahora por ámbito |
+| SDK (`@runly/sdk`) | Sí, el dominio `aiAdmin` (empresa, empresas, política) | Viaja dentro de las imágenes; el Hub fija su propio SDK y no usa estos dominios |
+| Instalador | Sí | Crea `AI_CREDENTIAL_KEYS` una vez; plantillas actualizadas |
+| Content Worker, Transcriber, Developer Hub, Runly Web | No | Sin cambios |
+
+- **Orden:** respaldo de base y de llaves, construir API, Web y Worker del mismo SHA, `./update-local.sh` (aplica las 9 migraciones antes de arrancar) y smoke.
+- **Smoke añadido:** con un administrador de empresa abrir «MirAI e IA» y comprobar que solo ve su empresa; con una empresa en `disabled`, que MirAI responde que está desactivada; y que una empresa sin fila sigue funcionando como antes.
+- **Sin sorpresas al migrar:** ninguna empresa cambia de comportamiento, ningún proveedor de pago se activa y el gasto de instancia sigue contando igual.
+- **Reversa:** volver a las imágenes anteriores deja la migración aplicada (aditiva). Las filas de empresa quedan sin uso y las de instancia siguen abriéndose porque no se re-sellaron. Para una reversa completa, restaurar el respaldo.
+
+### 14.13 Verificación de regresión
+
+Home 3.0, Context Builder, búsqueda OCR, historial, conversaciones híbridas, streaming, visión, reuniones e informes no se reejecutaron completos: se reutilizan los laboratorios de la RC, porque esta extensión no toca su lógica. Sí se verificó lo afectado: Home nativo y MirAI en las tres empresas del laboratorio, los 535 tests de chat, llamadas, ayuda y IA, y la primera prueba real simulada en modo empresa.
+
+### 14.14 Limitaciones y decisiones
+
+- **Sin fallback explícito empresa → instancia.** Se pidió permitirlo solo con política explícita; no se implementó. Una empresa en configuración propia nunca usa las credenciales compartidas.
+- **Ollama por empresa:** solo activar o desactivar el servidor local de la instancia; no hay URL propia por empresa (evita solicitudes a hosts arbitrarios).
+- **Groq por empresa** no tiene presupuesto: es gratuito para Runly (la facturación es de la cuenta de Groq de la empresa).
+- Un cambio hecho en otro proceso de API se ve en hasta 30 s.
+- Cuota de empresa: solo la fija el administrador de la instancia, en dólares enteros o con dos decimales.
+- El presupuesto propio de una empresa en `custom` usa su propia zona horaria; la cuota usa la de la instancia.
+- No se crean automáticamente filas para las empresas existentes: siguen en `inherit` hasta que alguien decida otra cosa.
+- Pendiente físico: la primera llamada real de OpenRouter desde una empresa (§14.11).
