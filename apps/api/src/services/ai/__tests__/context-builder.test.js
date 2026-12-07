@@ -71,3 +71,11 @@ test("reserve keeps room in round 1 for the later rounds of the tool loop", () =
   assert.equal(kept.report.limit, 4000);
   assert.equal(kept.report.reserve, 1600);
 });
+
+test("a long recent message is clipped instead of hiding every older one", () => {
+  const recent = [{ role: "user", content: "Busqueda de «52NT» (termina en)" }, { role: "assistant", content: "y".repeat(6000) }];
+  const out = buildContext({ profile: "reduced", instructions: ["s".repeat(6000)], current: "¿Donde esta?", recent, reserve: 1600 });
+  assert.equal(out.report.kept.recent, 2);
+  assert.ok(out.messages.some((m) => /52NT/.test(m.content)));
+  assert.ok(out.messages.some((m) => /\[recortado\]/.test(m.content)));
+});

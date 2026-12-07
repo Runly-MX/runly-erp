@@ -8,7 +8,8 @@
 // the end of the list, which the caller orders by importance), structured memory, recent messages (newest first),
 // deterministic digest of older turns, retrieved older messages, document fragments. When the mandatory part does not
 // fit, the result is { overflow: true } and the caller asks for a shorter request instead of cutting silently.
-import { estimateMessageTokens, estimateRequestTokens, estimateTextTokens } from "./ai-usage.js";
+import { CHARS_PER_TOKEN, MESSAGE_OVERHEAD_TOKENS, estimateMessageTokens, estimateRequestTokens, estimateTextTokens } from "./ai-usage.js";
+const MIN_CLIP_TOKENS = 40;
 
 // input: tokens of one request (messages + tools); operation: all rounds of one turn together; output: reserve for
 // the answer (max_tokens). Starting points measured against the models in use: Ollama's default num_ctx is 4096 and
@@ -73,8 +74,15 @@ export function buildContext({ profile = "reduced", instructions = [], current =
   const recentCeiling = hasOlder ? used + Math.floor((limit - used) * 0.75) : limit;
   const recentKept = [];
   for (let i = recent.length - 1; i >= 0; i -= 1) {
-    const m = { role: recent[i].role === "assistant" ? "assistant" : "user", content: clip(recent[i].content, p.messageChars) };
-    const cost = estimateMessageTokens(m);
+    let m = { role: recent[i].role === "assistant" ? "assistant" : "user", content: clip(recent[i].content, p.messageChars) };
+    let cost = estimateMessageTokens(m);
+    // One long message must not hide every older one: it is clipped to what is left, and the loop goes on.
+    // Half of what is left, so the turns before it (often the short question it answers) still fit.
+    const room = Math.floor((recentCeiling - used) / 2) - MESSAGE_OVERHEAD_TOKENS - 8;
+    if (used + cost > recentCeiling && room >= MIN_CLIP_TOKENS) {
+      m = { ...m, content: clip(m.content, room * CHARS_PER_TOKEN) };
+      cost = estimateMessageTokens(m);
+    }
     if (used + cost > recentCeiling) { dropped.recent += i + 1; break; }
     recentKept.unshift(m); used += cost; sections.recent += cost;
   }
