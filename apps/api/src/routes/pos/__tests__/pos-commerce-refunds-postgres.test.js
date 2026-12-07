@@ -163,6 +163,10 @@ describe('F02-E2 offline refunds on PostgreSQL', { skip: !url }, () => {
     assert.equal((await db.posOrder.findUnique({ where: { id: gs.payload.saleId } })).refundAuthority, null);
     [a] = await importer.ingest(g.device, [g.term.refund(gs, [{ line: 0, qty: 1 }], { approver: g.boss })]);
     assert.equal(a.state, 'RECONCILE'); assert.equal(a.reasonCode, 'REFUND_AUTHORITY_CONFLICT');
+    // Company isolation: a terminal of company F naming a sale of company G never touches it.
+    [a] = await importer.ingest(f.device, [f.term.refund(gs, [{ line: 0, qty: 1 }], { approver: f.boss })]);
+    assert.notEqual(a.state, 'APPLIED', `${a.state}:${a.reasonCode}`);
+    assert.equal((await db.posOrder.findUnique({ where: { id: gs.payload.saleId } })).refundedAmount.toFixed(2), '0.00');
     assert.equal(await db.posRefund.count({ where: { companyId: { in: [f.company.id, g.company.id] } } }), 1, 'only the genuine refund exists');
   });
 
