@@ -53,7 +53,9 @@ function effects() {
 }
 
 if (!existsSync(DEBUG_EXE)) throw new Error('Build the debug POS binary first (see header)')
-if (existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
+// LAB_SKIP_RELEASE=1 runs every functional step without the release pass and never touches RELEASE_DIR.
+const WITH_RELEASE = !process.env.LAB_SKIP_RELEASE
+if (WITH_RELEASE && existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
 mkdirSync(SHOTS, { recursive: true })
 const B = await startRealBackend({ products: PRODUCTS })
 
@@ -285,7 +287,7 @@ try {
   step('Z2. sealed at rest: no receipt notice, tendered amounts or cut bodies in store.db/WAL (the profile text and job notes are not sealed, see report)', !raw.some((t) => t.includes('No es un CFDI') || t.includes('"tendered"') || t.includes('"counted"')))
 
   // ---- 11. Release measurement, offline, own lab identifier, on a copy of this device ----
-  if (existsSync(RELEASE_EXE)) {
+  if (WITH_RELEASE && existsSync(RELEASE_EXE)) {
     cpSync(DATA, join(RELEASE_DIR, 'local-identity'), { recursive: true })
     try {
       out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE })
@@ -312,4 +314,4 @@ try {
   console.log(`printed: ${pdfs().length} PDF jobs | screenshots: ${SHOTS}`)
   console.log(failed ? 'RECEIPT LAB FAILED' : 'RECEIPT LAB OK')
 } catch (e) { failed = true; console.error('LAB ERROR', e) }
-finally { await kill().catch(() => {}); await B.stop(); rmSync(ROOT, { recursive: true, force: true }); rmSync(RELEASE_DIR, { recursive: true, force: true }); process.exitCode = failed ? 1 : 0 }
+finally { await kill().catch(() => {}); await B.stop(); rmSync(ROOT, { recursive: true, force: true }); if (WITH_RELEASE) rmSync(RELEASE_DIR, { recursive: true, force: true }); process.exitCode = failed ? 1 : 0 }

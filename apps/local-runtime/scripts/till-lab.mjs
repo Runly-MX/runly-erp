@@ -37,7 +37,9 @@ const med = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.floor
 const p95 = (a) => { const v = [...a].sort((x, y) => x - y); return v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] }
 const PIN = { cashier: '735204', plain: '618273', supervisor: '482913' }
 if (!existsSync(DEBUG_EXE)) throw new Error('Build the debug POS binary first (see header)')
-if (existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
+// LAB_SKIP_RELEASE=1 runs every functional step without the release pass and never touches RELEASE_DIR.
+const WITH_RELEASE = !process.env.LAB_SKIP_RELEASE
+if (WITH_RELEASE && existsSync(RELEASE_DIR)) throw new Error(`${RELEASE_DIR} exists: it is not this lab's to overwrite`)
 mkdirSync(SHOTS, { recursive: true })
 const B = await startRealBackend({ products: Number(process.env.LAB_PRODUCTS ?? 1000) })
 
@@ -263,7 +265,7 @@ try {
   step('R1. after a restart the till is still OPEN with the same sales, expected cash and consumption; storage verifies', after.state === 'OPEN' && after.sessionId === before.sessionId && after.salesCount === before.salesCount && after.summary.expected === before.summary.expected && qAfter.soldLocal === 5 && sv.v?.ok === true, `${after.salesCount} sales, expected ${after.summary?.expected}`)
 
   // ---- 12. Release measurement (offline only, own lab identifier, copy of the provisioned data) ----
-  if (existsSync(RELEASE_EXE)) {
+  if (WITH_RELEASE && existsSync(RELEASE_EXE)) {
     await kill()
     cpSync(DATA, join(RELEASE_DIR, 'local-identity'), { recursive: true })
     try {
@@ -343,4 +345,4 @@ try {
   console.log(`screenshots: ${SHOTS}`)
   console.log(failed ? 'TILL LAB FAILED' : 'TILL LAB OK')
 } catch (e) { failed = true; console.error('LAB ERROR', e) }
-finally { await kill().catch(() => {}); await B.stop(); rmSync(DATA, { recursive: true, force: true }); rmSync(RELEASE_DIR, { recursive: true, force: true }); process.exitCode = failed ? 1 : 0 }
+finally { await kill().catch(() => {}); await B.stop(); rmSync(DATA, { recursive: true, force: true }); if (WITH_RELEASE) rmSync(RELEASE_DIR, { recursive: true, force: true }); process.exitCode = failed ? 1 : 0 }

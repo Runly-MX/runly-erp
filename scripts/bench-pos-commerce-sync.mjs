@@ -1,7 +1,8 @@
 // F02-E volume bench and 30-day simulation of offline terminal consolidation: the REAL import service over a disposable
 // PostgreSQL (apps/api/scripts/offline-real-backend.mjs; own container, loopback, tmpfs). Synthetic data only.
 // Terminal operations are built by the same envelope double the PG suite uses (__fixtures__/offline-terminal.js).
-// Measures what it prints; nothing here is an estimate.
+// Measures what it prints; nothing here is an estimate. F02-E2: every 10th sale gets a partial refund (cash,
+// supervisor, RESALABLE/DAMAGED alternating) that must consolidate once with its REFUND_OUT.
 //   node scripts/bench-pos-commerce-sync.mjs            BENCH_TIERS=100,1000,10000
 import { randomUUID, generateKeyPairSync } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -50,10 +51,10 @@ try {
     const free = await db.catalogProduct.create({ data: { id: randomUUID(), companyId: company.id, name: 'Servicio', slug: 'servicio', price: 50, currency: 'MXN', barcode: randomUUID().slice(-12), trackStock: false, stock: 0, productType: 'SIMPLE' } })
     const keys = generateKeyPairSync('ed25519')
     const device = await db.offlineDevice.create({ data: { companyId: company.id, appId: 'runly.pos', label: 'Caja 1', publicKey: raw(keys.publicKey), provisionRequestId: randomUUID(), grantSerial: 1, policy: {}, users: [],
-      capabilities: ['pos.sale.create', 'pos.session.open'], branchId: outlet.id, terminalId: terminal.id, createdBy: actor.id } })
+      capabilities: ['pos.sale.create', 'pos.session.open', 'pos.return.create'], branchId: outlet.id, terminalId: terminal.id, createdBy: actor.id } })
     const folios = createPosFolioService({ prisma: db })
     const s = await folios.createSeries({ companyId: company.id, outletId: outlet.id, terminalId: terminal.id, code: `B${String(n).slice(0, 5)}`, issuer: 'DEVICE' })
-    const lease = await folios.grantLease({ companyId: company.id, seriesId: s.id, deviceId: device.id, size: Math.min(10000, n + 50), requestId: randomUUID() })
+    const lease = await folios.grantLease({ companyId: company.id, seriesId: s.id, deviceId: device.id, size: Math.min(10000, Math.ceil(n * 1.15) + 50), requestId: randomUUID() })
     await createPosQuotaService({ prisma: db }).assign({ companyId: company.id, actorId: actor.id, outletId: outlet.id, terminalId: terminal.id, productId: product.id, quantity: 2 * n + 100, requestId: randomUUID() })
     const term = createTerminal({ device, privateKey: keys.privateKey, companyId: company.id, outletId: outlet.id, terminalId: terminal.id, operatorId: actor.id, series: { seriesId: s.id, code: s.code }, lease })
     // Online POS of the same company through the real routers.
@@ -74,7 +75,7 @@ try {
     }
     const line = (q = '1', extra = {}) => ({ productId: product.id, quantity: q, unitPrice: '100.00', taxRate: '16', sku: 'CAF-1', name: 'Café', ...extra })
     const service = (q = '1', taxRate = '0') => ({ productId: free.id, quantity: q, unitPrice: '50.00', taxRate, tracked: false, sku: 'SRV-1', name: 'Servicio' })
-    return { company, device, term, line, service, product, outlet, onlineSale, retries }
+    return { company, device, term, line, service, product, outlet, onlineSale, retries, boss: randomUUID() }
   }
   /** Mixed day: products, taxes 16/8/0, discounts, a movement every 50 sales, one session per 500 sales. */
   function day(f, sales, start) {
@@ -83,7 +84,8 @@ try {
     for (let i = 0; i < sales; i++) {
       at += 20_000
       const mix = i % 4
-      f.term.sale(mix === 0 ? [f.line('1')] : mix === 1 ? [f.line('2', { discount: '10.00' }), f.service('1', '8')] : mix === 2 ? [f.service('1')] : [f.line('1', { taxRate: '0' }), f.service('2', '16')], { at })
+      const sale = f.term.sale(mix === 0 ? [f.line('1')] : mix === 1 ? [f.line('2', { discount: '10.00' }), f.service('1', '8')] : mix === 2 ? [f.service('1')] : [f.line('1', { taxRate: '0' }), f.service('2', '16')], { at })
+      if (i % 10 === 5) { at += 1000; f.term.refund(sale, [{ line: 0, qty: 1, disposition: i % 20 === 5 ? 'RESALABLE' : 'DAMAGED' }], { approver: f.boss, at }) }
       if (i % 50 === 49) f.term.movement(i % 100 === 99 ? 'OUT' : 'IN', '20.00', 'Movimiento de banco', at + 1)
     }
     f.term.close(null, at + 60_000)
@@ -102,6 +104,14 @@ try {
     }
     const wall = performance.now() - t0, cpu = process.cpuUsage(cpu0)
     return { wallMs: Math.round(wall), opsPerSec: +(ops.length / (wall / 1000)).toFixed(1), batchP50Ms: Math.round(pct(lat, 0.5)), batchP95Ms: Math.round(pct(lat, 0.95)), nodeCpuPct: +((cpu.user + cpu.system) / 1000 / wall * 100).toFixed(1), peakRssMb: Math.round(peakRss / 1048576), peakPgConnections: peakConns, states }
+  }
+
+  /** Every refund op is one imported refund with one REFUND_OUT; replays added none. */
+  async function refundCheck(name, f) {
+    const sent = f.term.ops.filter((o) => o.payload?.kind === 'REFUND').length
+    const [refunds, outs] = await Promise.all([db.posRefund.count({ where: { companyId: f.company.id, source: 'OFFLINE_DEVICE' } }),
+      db.posCashMovement.count({ where: { kind: 'REFUND_OUT', companyId: f.company.id } })])
+    check(`${name}. ${sent} offline refunds consolidate once, each with its REFUND_OUT`, sent > 0 && refunds === sent && outs === sent, `${refunds}/${outs} of ${sent}`)
   }
 
   // ---- Volume tiers ----
@@ -131,6 +141,7 @@ try {
       onlineBaselineP50Ms: Math.round(pct(base, 0.5)), onlineDuringP50Ms: Math.round(pct(during, 0.5)), onlineDuringP95Ms: Math.round(pct(during, 0.95)), onlineSalesDuring: during.length, onlineRetries: f.retries.length, onlineErrors: onlineErrors.length, replayOpsPerSec: replay.opsPerSec }
     check(`V${n}. ${n} sales (${ops.length} operations) consolidate exactly once; a replay of the first 400 adds nothing; online sales of the same product never fail meanwhile`, (r.states.APPLIED ?? 0) === ops.length && orders === n && orders2 === n && onlineErrors.length === 0, JSON.stringify(results[n]))
     check(`V${n}b. one stock movement per tracked sale line`, moves === trackedLines, `${moves} of ${trackedLines}`)
+    await refundCheck(`V${n}c`, f)
   }
 
   // ---- 30-day simulation: one terminal accumulates a month offline, reconnects 41 days after its first sale ----
@@ -151,6 +162,7 @@ try {
   const sales30 = f.term.ops.filter((o) => o.opType === 'commerce.sale.commit').length
   check('M1. 30 simulated days (30 sessions, open/sales/movements/close per day) delivered 41 days after the first sale: everything consolidates', (month.states.APPLIED ?? 0) === f.term.ops.length && sessions === 30, `${sales30} sales, ${f.term.ops.length} ops ${JSON.stringify(month)}`)
   check('M2. historic prices are kept: no imported line takes the new central price (175.00)', lines.filter((l) => l.productId === f.product.id).every((l) => Number(l.unitPrice) === 100), `${lines.length} lines checked`)
+  await refundCheck('M4', f)
   check('M3. an operation older than the generic 30-day idempotency window replays to the same answer (permanent identity)', again[0]?.state === 'APPLIED' && again[0]?.centralRef, JSON.stringify(again[0]).slice(0, 160))
   console.log(JSON.stringify({ tiers: results, month: { sales: sales30, ops: f.term.ops.length, ...month } }, null, 1))
   console.log(failed ? 'BENCH FAILED' : 'BENCH OK')
