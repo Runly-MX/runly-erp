@@ -415,7 +415,9 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const again = await storedTurn(input.clientKey, ctx);
     if (again) {
       if (!isNew && again.conversationId !== id) throw new HomeConversationError('La clave del turno ya se usó en otra conversación.', 409);
-      return { conversation: conversationOf(await owned(again.conversationId, ctx)), user: again.user, reply: again.reply, replayed: true };
+      // A replay hands back the stored answer as the reader may see it NOW (a revoked source is not returned).
+      const reply = again.reply ? (await accessView([again.reply], await accessOf(ctx)))[0] : null;
+      return { conversation: conversationOf(await owned(again.conversationId, ctx)), user: again.user, reply, replayed: true };
     }
 
     const reply = await replyFor(id, input, ctx, signal, onEvent);
