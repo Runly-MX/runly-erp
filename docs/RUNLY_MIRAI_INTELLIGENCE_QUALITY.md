@@ -181,3 +181,88 @@ attachment-auto-ocr, segmented-320/360/390/430, evidence.json) and `.e2e/mirai-i
 - SegmentedControl breakpoints use the viewport (640px), not the container; a narrow desktop panel with long labels
   keeps a single row that wraps inside each option.
 - The published instance's effective Content Intelligence configuration was not checked from here.
+
+## 12. Release Gate (2026-12-07)
+
+Targeted checks only; heavy suites were not repeated beyond the API unit suite.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| RG1 Context budget | PASS | `createOperationBudget` unchanged (12000 per operation, 1.5x input per round). Reserve and clipping covered by `context-builder.test.js` (10 tests). Oversized tool results still become `{ truncated: true }` (`clampToolResultFor`). Budget overrun with hits keeps the cards and says it is a usage limit. Deterministic search (Q1, N1, Z1) makes 0 provider calls. |
+| RG2 Tools and RME3 | PASS | Home never offered `propose_action`/`cancel_proposal` (pre-existing `WRITE_TOOLS` filter). The only removal is the action list with parameter schemas inside the `use_module` result on the Home surface. `list_modules`, `use_module`, every module read tool (official and RME3 via the capability registry), `show_records`, `show_query_result`, `read_home_document` and `look_at_image` stay. `search_runly` includes the custom RME3 search providers (`createCustomProviders`). Chat and panel surfaces keep the action list. |
+| RG3 Security and correlation | PASS, one fix | Fix `110d6555e`: when `search_runly` returns more than one hit it adds `correlacion`, telling the model that only the full identifier or a link of the record itself confirms two hits are the same; a partial hit is only possible. Unchanged: company scope from the scoped resolver, provider permissions, Files rules on content hits, OCR text as `fragmento_no_confiable` + `aviso`, history revalidation (lab P1), temp OCR checks (person, company, work session, expiry), no provider transfer on attach (U3). |
+| RG4 Migration | PASS | See below. |
+| RG5 SegmentedControl | PASS | Fix lives in `packages/ui` (`SegmentedControl.jsx` + `lib/segmented-layout.js`), so all 77 consumers and RME3 modules get it. The old default was already `w-full` with `flex-1` options, so widths do not change; `w-auto`/`w-max` overrides still win through tailwind-merge. Same radiogroup, native buttons (Tab/Enter/Space), CSS variables for light and dark. Lab U4 at 320/360/390/430 px. |
+| RG6 Test status | Clarified | See below. |
+
+Fixes found by the gate (not behavior of this work, but blocking CI on main): the installer devkit snapshot was stale
+after the `rme3-runtime-capabilities.md` change (`454e88300`, regenerated with `scripts/export-rme3-devkit.mjs`), and
+the repository privacy check read the X.509 OIDs quoted in `RUNLY_HOME_3_MIRAI_2_RELEASE_CANDIDATE.md` as IPv4
+(`42566ffb5`, written as arc lists). `node scripts/ci/run-gates.mjs fast` is green locally except ESLint parse errors
+in the git-ignored `apps/local-runtime/src-tauri/target-pos-lab/` build output of the POS lab, which CI does not have.
+
+### RG4 migration `20270207000000_content_page_trigram`
+
+- Name: the repository already uses forward dates to keep migration order (61 migrations dated 2027, the previous one
+  is `20270206000000_mirai_history_sources`). Intentional; it has not been applied to any shared database.
+- `pg_trgm`: created by `20260902000000_chat_message_search`, applied on every instance long ago, with
+  `gin_trgm_ops` indexes on `chat_messages` and `user_profile` (the dev database has it in `public`). Here
+  `CREATE EXTENSION IF NOT EXISTS` is a no-op, so an instance without the extension could not have reached this point.
+  Supabase allows `pg_trgm`.
+- Idempotent: `IF NOT EXISTS` on both statements. No data change, no column change.
+- `runly_content.page` exists on every instance (created by `20270115000000_content_intelligence`), so the index is
+  built even with Content Intelligence off; it is then empty or small and costs nothing. With CI off, the search path
+  is not used and `search_runly` reports "desactivado en esta empresa".
+- Cost: GIN trigram indexes are typically 1-3x the indexed text. The table holds recognized text only (on the dev
+  database: 0 pages). Build takes a SHARE lock: reads continue, content-worker writes to `page` wait until the index
+  is built (seconds for tens of MB of text). Very large installs can run
+  `CREATE INDEX CONCURRENTLY IF NOT EXISTS content_page_normalized_trgm ON runly_content.page USING gin (normalized gin_trgm_ops);`
+  before updating; the migration then does nothing.
+- Not applied to any production or shared database from here.
+
+### RG6 test counts
+
+The earlier "4179 tests, 4149 pass, 0 fail" counted 30 tests that were neither passed nor failed: they are skipped
+by design (`# SKIP`) because they need a disposable PostgreSQL (`DATABASE_URL`) or Linux symlinks (installer
+container). They were not run and are not counted as passed. Gate rerun (`node --test "apps/api/src/**/__tests__/*.test.js"`,
+a narrower glob): 4044 top-level tests, 4038 pass, 0 fail, 6 skipped; 40 skip markers in total including subtests
+(33 PostgreSQL/real-stack suites without an explicit reason, 4 `no DATABASE_URL`, 3 Linux symlinks). Targeted:
+47/47 (context builder, federated search, tools, content search query, home conversations, search providers), 8/8
+(identifier parser, segmented layout, Home search parser).
+
+## 13. Production acceptance protocol (OpenRouter, Economy profile)
+
+No paid call was made during development or this gate. The owner runs this on their instance.
+
+1. Administration > IA: provider OpenRouter, profile Económico, monthly limit 5 USD unchanged. Content Intelligence on
+   for the test company, the worker connected (Administration shows it).
+2. In Home, with a test company and non-sensitive equipment:
+   - «Hay una laptop que termina en <4 caracteres de una serie real>» → search card, no MirAI call (deterministic).
+   - «@mirai ¿Dónde está?» and «@mirai ¿Cuándo la compramos?» → answers with sources and cards.
+   - Attach a label photo → "Texto disponible" without pressing anything.
+   - A suffix that does not exist → "sin coincidencias" with the sources consulted.
+3. Read the runs (no message content is stored in this table; `tool_calls` holds tool names and arguments):
+
+```sql
+SELECT created_at, surface, route, provider, model, iterations, latency_ms, error,
+       input_tokens, output_tokens, estimated_input_tokens, call_count, retries, usage_source,
+       jsonb_path_query_array(tool_calls, '$[*].name') AS tools,
+       jsonb_path_query_array(ai_calls, '$[*] ? (@.task != "mirai_classify")') AS calls,
+       context->'sections' AS context_sections, context->'used' AS context_used
+FROM chat_mirai_run
+WHERE company_id = '<company id>' AND created_at > now() - interval '1 hour'
+ORDER BY created_at DESC LIMIT 20;
+```
+
+   - Effective provider and model: `provider`, `model`, and per call `effectiveProvider`, `gateway`, `generationId`.
+   - Cost: per call `costReportedMicro` (OpenRouter) or `costEstimatedMicro`; monthly total in Administration > IA
+     (`GET /ai/admin/usage`).
+   - Fallback: per call `fallbackFrom` and `failure`.
+   - Budget errors: `error` = `operation-budget` / `context-overflow`.
+   - Sources consulted: shown in the answer card ("Fuentes consultadas"); `search_runly` arguments in `tools`.
+   - OCR state: the answer says "contenido de archivos: consultado / desactivado / sin permiso / no disponible".
+4. Accept when: the deterministic search makes no call, follow-ups stay under 12000 estimated tokens, no
+   `operation-budget`, cost per follow-up is visible, and nothing from another company or a withdrawn permission
+   appears. Do not paste the results with real equipment data into tickets or docs.
+
+Not certified here: a physical iPhone (only Playwright at phone widths) and a real provider's tool choices.
