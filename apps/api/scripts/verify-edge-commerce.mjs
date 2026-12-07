@@ -41,10 +41,10 @@ if (process.argv[1]?.endsWith('verify-edge-commerce.mjs')) {
       return p
     }
     const stockOf = async (p) => (await db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity
-    const line = (p, quantity = '1') => ({ productId: p.id, quantity, unitPrice: '100.00', taxRate: '16', sku: p.name, name: p.name })
+    const line = (p, quantity = '1') => ({ productId: p.id, quantity, unitPrice: '100.00', taxRate: '16', included: true, sku: p.name, name: p.name })
     const Pbulk = await product('Granel', 50), Plast = await product('Ultima', 1), Pref = await product('Devolver', 10), Pdmg = await product('Danado', 10), Pperf = await product('Rendimiento', 5000)
     const terminals = []
-    for (let i = 0; i < 7; i++) { const id = await B.uuid(); await db.posTerminal.create({ data: { id, companyId: A, outletId: B.outletA, name: `Caja ${i + 1}` } }); terminals.push(id) }
+    for (let i = 0; i < 8; i++) { const id = await B.uuid(); await db.posTerminal.create({ data: { id, companyId: A, outletId: B.outletA, name: `Caja ${i + 1}` } }); terminals.push(id) }
     const [T1, T2] = terminals
 
     runEdgeCli(['init', '--data', dataDir, '--custody', custody, '--database', B.databaseUrl, '--company', A, '--outlet', B.outletA, '--name', 'Sucursal Centro'])
@@ -58,12 +58,12 @@ if (process.argv[1]?.endsWith('verify-edge-commerce.mjs')) {
     const users = [{ userId: B.users.cashier }, { userId: B.users.supervisor }]
 
     // Registers: provisioned by the Edge, own folio series (admin), own lease (device), own terminal double.
-    const register = async (terminalId, label) => {
+    const register = async (terminalId, label, operatorId = B.users.cashier) => {
       const d = await provisionDevice({ url, ca: caPem, token, companyId: A, outletId: B.outletA, terminalId, users, label })
       const s = await edgeCall(`${url}/edge/terminals/${terminalId}/series`, { method: 'POST', ca: caPem, body: {}, headers: authz })
       const l = await devicePost({ url, ca: caPem, path: '/offline-devices/sync/folio-lease', device: d, instanceId: inst, body: { requestId: await B.uuid(), size: 200 } })
       const row = await db.offlineDevice.findUnique({ where: { id: d.deviceId } })
-      const term = createTerminal({ device: { id: d.deviceId, grantSerial: row.grantSerial }, privateKey: d.key.privateKey, companyId: A, outletId: B.outletA, terminalId, operatorId: B.users.cashier,
+      const term = createTerminal({ device: { id: d.deviceId, grantSerial: row.grantSerial }, privateKey: d.key.privateKey, companyId: A, outletId: B.outletA, terminalId, operatorId,
         series: { seriesId: l.body?.series?.seriesId, code: l.body?.series?.code }, lease: l.body?.lease })
       return { d, term, terminalId, status: [d.status, s.status, l.status], row }
     }
@@ -234,6 +234,23 @@ if (process.argv[1]?.endsWith('verify-edge-commerce.mjs')) {
     const sold = await db.posOrder.count({ where: { lines: { some: { productId: Pperf.id } } } })
     step('C19. 5 concurrent registers x 10 sales each plus 40 sequential: every sale confirmed once, stock exactly 5000 - sold, no negative balance',
       sold === 90 && (await stockOf(Pperf)) === 5000 - 90, `sold=${sold} stock=${await stockOf(Pperf)} ${JSON.stringify(metrics)}`)
+    // ---- C20: the Edge verifies what a signed envelope claims (a device signature proves origin, not legitimacy) ----
+    const R = extraRegs[1], intruder = await register(terminals[7], 'Intruso', B.users.plain)
+    await push(intruder, [intruder.term.open('10.00')])
+    const ordersBefore = await db.posOrder.count()
+    const priceForged = R.term.sale([{ ...line(Pperf), unitPrice: '1.00' }]) // self-consistent envelope, invented price
+    const ghost = intruder.term.sale([line(Pperf)]) // a user the grant never listed
+    const [fr, gr] = [await push(R, [priceForged]), await push(intruder, [ghost])]
+    const un = (R_, op) => { R_.term.session.sales -= Math.round(Number(op.payload.totals.totalAmount) * 100); R_.term.session.count -= 1 }
+    un(R, priceForged); un(intruder, ghost)
+    const patch = await edgeCall(`${url}/edge/catalog/products/${Pperf.id}`, { method: 'PATCH', ca: caPem, body: { price: '120.00' }, headers: authz })
+    const stale = R.term.sale([line(Pperf)]); un(R, stale)
+    const staleR = await push(R, [stale])
+    const fresh = R.term.sale([{ ...line(Pperf), unitPrice: '120.00' }])
+    const freshR = await push(R, [fresh])
+    step('C20. the Edge verifies the sale itself: an invented price (PRICE_CHANGED), an operator the grant never listed (OPERATOR_NOT_AUTHORIZED) and a price made stale by an administrator change are refused with no effects; the new price is accepted',
+      state(fr, priceForged)?.reasonCode === 'PRICE_CHANGED' && state(gr, ghost)?.reasonCode === 'OPERATOR_NOT_AUTHORIZED' && patch.status === 200 && state(staleR, stale)?.reasonCode === 'PRICE_CHANGED' && state(freshR, fresh)?.state === 'APPLIED' && (await db.posOrder.count()) === ordersBefore + 1,
+      `${state(fr, priceForged)?.reasonCode} ${state(gr, ghost)?.reasonCode} ${patch.status} ${state(staleR, stale)?.reasonCode} ${state(freshR, fresh)?.state}/${state(freshR, fresh)?.reasonCode}`)
     metrics.edgeUsage = processUsage(edge.pid, 2000)
     console.log(`METRICS ${JSON.stringify(metrics)}`)
   } catch (err) {

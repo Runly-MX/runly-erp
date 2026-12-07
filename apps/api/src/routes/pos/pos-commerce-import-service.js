@@ -10,6 +10,7 @@ import { CommerceError, amount, decimal, sum } from './pos-contracts.js';
 import { createPosCommandService } from './pos-command-service.js';
 import { createPosFolioService } from './pos-folio-service.js';
 import { createCatalogCommerceStock } from '../catalog/catalog-commerce-stock.js';
+import { createCatalogSellablesService } from '../catalog/catalog-sellables-service.js';
 import { checkRefundIntegrity, createRefundAppliers } from './pos-commerce-refund-import.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -115,6 +116,29 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   const commands = createPosCommandService({ prisma });
   const folios = createPosFolioService({ prisma });
   const stock = createCatalogCommerceStock({ prisma });
+  const sellables = sharedStock ? createCatalogSellablesService({ prisma, supabaseAdmin: null }) : null;
+  const may = (device, userId, capability) => (device.users ?? []).find((u) => u.userId === userId)?.capabilities?.includes(capability) === true;
+
+  /**
+   * Edge only (F03-B2 P0). A device signature proves WHO sent a sale and that it was not altered, not that the sale is
+   * legitimate: under an Edge nobody confirmed it before, so the Edge itself checks what it can verify: the operator
+   * is a granted user allowed to sell (and to discount), and every line is priced, taxed and available exactly as the
+   * Edge's catalog says NOW. A stale price is refused (PRICE_CHANGED) so the register reviews the cart; the Edge never
+   * re-prices silently and never accepts an invented price.
+   */
+  async function authorizeEdgeSale(device, p) {
+    if (!may(device, p.operatorId, 'pos.sale.create')) reject('REJECTED_AUTH', 'OPERATOR_NOT_AUTHORIZED', 'El operador no tiene permiso de venta en este dispositivo.');
+    if (p.lines.some((l) => decimal(l.discountAmount ?? '0').gt(0)) && !may(device, p.operatorId, 'pos.discount.apply')) reject('REJECTED_AUTH', 'DISCOUNT_NOT_AUTHORIZED', 'El operador no puede aplicar descuentos.');
+    const ids = [...new Set(p.lines.map((l) => l.snapshot.productId))];
+    const projected = await sellables.project(device.companyId, device.branchId, ids);
+    const rows = new Map(projected.products.flatMap((x) => x.rows).map((r) => [r.id, r]));
+    for (const l of p.lines) {
+      const s = l.snapshot, row = rows.get(s.itemId);
+      if (!row || (!row.available && row.unavailableReason !== 'OUT_OF_STOCK_AT_OUTLET')) reconcile('ITEM_UNAVAILABLE', `El artículo ${s.sku} ya no está disponible en esta sucursal.`, 'REVIEW');
+      if (!decimal(row.price).eq(decimal(s.unitPrice)) || row.currency !== s.currency) reconcile('PRICE_CHANGED', `El precio de ${s.sku} cambió en el Edge: revisa el carrito.`, 'REVIEW');
+      if (!decimal(row.tax.rate).eq(decimal(s.tax.rate)) || Boolean(row.tax.included) !== Boolean(s.tax.included)) reconcile('TAX_CHANGED', `El impuesto de ${s.sku} cambió en el Edge: revisa el carrito.`, 'REVIEW');
+    }
+  }
 
   async function makeAck(device, row) {
     const a = { instanceId: await instanceId(), deviceId: device.id, opId: row.opId, entityId: row.entityId, payloadHash: row.payloadHash, state: row.state, centralRef: row.centralRef ?? null };
@@ -223,6 +247,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
 
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
+    if (sharedStock) await authorizeEdgeSale(device, p);
     const session = await sessionOf(tx, device, p.sessionId);
     const { series, lease, n } = await leaseOf(tx, device, p);
     if (!reviewed && lease.status === 'REVOKED' && lease.revokedAt && p.localAt > lease.revokedAt.getTime()) reconcile('LEASE_REVOKED', 'El rango de folios estaba revocado al vender.');

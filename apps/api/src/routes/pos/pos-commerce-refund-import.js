@@ -78,6 +78,12 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
   async function applyRefund(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
     if (p.opId !== op.opId) reject('REJECTED_INTEGRITY', 'ENVELOPE_INVALID', 'La devolución no corresponde a su operación.');
+    if (sharedStock) {
+      // Edge: the operator must be a granted user allowed to refund, and the supervisor another granted user (the grant carries each user's capabilities).
+      const has = (uid, cap) => (device.users ?? []).find((u) => u.userId === uid)?.capabilities?.includes(cap) === true;
+      if (!has(p.operatorId, 'pos.return.create')) reject('REJECTED_AUTH', 'OPERATOR_NOT_AUTHORIZED', 'El operador no puede devolver en este dispositivo.');
+      if (!has(p.approvedBy, 'pos.return.create')) reject('REJECTED_AUTH', 'SUPERVISOR_NOT_AUTHORIZED', 'El supervisor no está autorizado para aprobar devoluciones.');
+    }
     const order = await saleOf(tx, device, p.saleId);
     const session = await sessionOf(tx, device, p.sessionId);
     const { series, lease, n } = await leaseOf(tx, device, p);
