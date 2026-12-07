@@ -932,3 +932,16 @@ Detalle, evidencia y dictámenes en `docs/RUNLY_EDGE_F03A_LOCAL_AUTHORITY_FOUNDA
   - LAN (falta red física), custodia (sin DPAPI/TPM en el Edge), contratos F03-B/C/D y rendimiento (sin mini-PC): APTO CON CONDICIONES.
   - Edge en producción: NO APTO.
 - **Siguiente.** F03-B (autoridad comercial compartida). No se inició.
+
+## 34. Anexo F03-B (2026-12-07): autoridad comercial compartida, entrega PARCIAL
+
+Detalle en `docs/RUNLY_EDGE_F03B_SHARED_COMMERCIAL_AUTHORITY.md`.
+
+- **Hecho (servidor).**
+  - El Edge permanente reutiliza el importador comercial de F02-E/E2 con `sharedStock`: sin cupos, consumo del ledger en la misma transacción, última unidad resuelta por el ledger, devoluciones entre cajas con conteo vivo, folios por caja.
+  - El híbrido sigue bloqueado sin delegación completa.
+  - `verify-edge-commerce` 19/19 contra un Edge real y PostgreSQL desechable, con cajas sintéticas por loopback.
+- **No hecho.**
+  - Runtime Rust en modo Edge (confirmar al acuse, sin cupos locales, devolución desde otra caja, estado, caída del Edge), impresión y administración bajo Edge, reverificación de los laboratorios Windows.
+  - El criterio de dos cajas Windows reales **no se cumple**; F03-C no debe iniciarse hasta cerrarlo (F03-B2).
+
