@@ -2,10 +2,11 @@
 // by attaching them. Home 3 Block C: Excel and CSV originals are also kept in this browser's IndexedDB, bound to the
 // tab's work session and its person, for 45 minutes (25 MB at most), so a reload of the same tab can read them again.
 // Logout or another person removes them (the identity change also fires on load, so the same person keeps theirs),
-// and expired ones are swept on start. Never localStorage, never the server.
+// and expired ones are swept on start and every minute while the tab stays open. Never localStorage, never the server.
+// Every attached file (sheets or not) also expires in this tab's memory after the same 45 minutes.
 // Other files (PDF, images, Word) still have to be attached again after a reload (their recognition has its own
 // temporary store).
-import { workSessionId, workSessionOwner } from "../../../lib/universal/workSession";
+import { workSessionId, workSessionOwner } from "../../../lib/universal/workSession.js";
 
 const files = new Map();
 const DB = "runly-home-files";
@@ -66,14 +67,20 @@ async function persist(entries) {
 }
 
 export function rememberFiles(entries) {
-  for (const e of entries) files.set(e.id, e.file);
+  const expiresAt = Date.now() + KEEP_MS;
+  for (const e of entries) files.set(e.id, { file: e.file, expiresAt });
   persist(entries).catch(() => {});
 }
 
 // -> [{ id, file }] in the same order, or null if any of them is gone.
-export function filesFor(refIds) {
-  const out = refIds.map((id) => (files.has(id) ? { id, file: files.get(id) } : null));
+export function filesFor(refIds, now = Date.now()) {
+  forgetExpired(now);
+  const out = refIds.map((id) => (files.has(id) ? { id, file: files.get(id).file } : null));
   return out.every(Boolean) ? out : null;
+}
+
+function forgetExpired(now = Date.now()) {
+  for (const [id, entry] of files) if (entry.expiresAt <= now) files.delete(id);
 }
 
 // After a reload of the same tab: the kept sheets of this work session that have not expired. Null if any is missing.
@@ -84,7 +91,7 @@ export async function restoreFiles(refIds) {
     const row = rows.find((r) => r.session === session && r.refId === id);
     if (!row) return null;
     const file = new File([row.blob], row.name, { type: row.type, lastModified: row.lastModified });
-    files.set(id, file);
+    files.set(id, { file, expiresAt: row.expiresAt });
     return { id, file };
   });
   return out.every(Boolean) ? out : null;
@@ -102,4 +109,6 @@ export const forgetFiles = async () => {
 if (typeof window !== "undefined") {
   window.addEventListener("runly:identity-change", () => { forgetFiles().catch(() => {}); });
   sweep().catch(() => {});
+  // An open tab past the 45 minutes: memory and IndexedDB forget the originals without waiting for a reload.
+  setInterval(() => { forgetExpired(); sweep().catch(() => {}); }, 60_000);
 }
