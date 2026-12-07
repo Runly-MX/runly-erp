@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import { toLocalIso } from "@runly/core";
 import { createAiRouter } from "../../services/ai/ai-router.js";
 import { AiClientError } from "../../services/ai/ai-client.js";
-import { isAiAvailable } from "../../services/ai/ai-runtime.js";
+import { aiUnavailableText, isAiAvailable } from "../../services/ai/ai-runtime.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
 import { stripMentionTokens } from "../../lib/mention-utils.js";
 import { ChatServiceError } from "./chat-service-error.js";
@@ -906,6 +906,7 @@ export function createMiraiService({
     recordRun: home.recordRun,
     publicLookup,
     isConfigured,
+    unavailableText: () => aiUnavailableText("mirai_chat"),
     isWebEnabled: () => webEnabled,
     getOrCreateMiraiProfile,
     ensureMiraiConversation,

@@ -6,7 +6,9 @@ const DECIMAL = /^(\d+)(?:\.(\d+))?$/;
 // Exact decimal -> integer units at `scale` decimals, rounding any extra digits UP (never under-count a cost).
 function decimalToUnits(value, scale) {
   if (typeof value === "bigint") return value;
-  const s = typeof value === "number" ? (Number.isFinite(value) && value >= 0 ? value.toFixed(15) : null) : String(value ?? "").trim();
+  let s = typeof value === "number" ? (Number.isFinite(value) && value >= 0 ? value.toFixed(15) : null) : String(value ?? "").trim();
+  // Exponent notation ("6e-8", what JSON serializers emit for tiny per-token prices): expand, then parse as usual.
+  if (s && /^\d+(\.\d+)?e[-+]?\d+$/i.test(s)) s = Number(s).toFixed(20);
   const m = s ? DECIMAL.exec(s) : null;
   if (!m) return null;
   const frac = (m[2] ?? "").padEnd(scale, "0");

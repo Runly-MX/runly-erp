@@ -311,7 +311,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
   // MirAI's answer for an explicit MirAI turn. Refusals (permission, provider, rate) throw before anything is stored.
   async function miraiReply(conversationId, input, ctx, signal) {
     const mirai = getMirai();
-    if (!mirai?.isConfigured?.()) throw new HomeConversationError('MirAI no está configurado en este entorno. Tus consultas de Runly siguen funcionando.', 503);
+    if (!mirai?.isConfigured?.()) throw new HomeConversationError(`${mirai?.unavailableText?.() ?? 'MirAI no está configurado en este entorno.'} Tus consultas de Runly siguen funcionando.`, 503);
     if (!(await canUseMirai(ctx))) throw new HomeConversationError('No tienes acceso a MirAI. Tus consultas de Runly siguen funcionando.', 403);
     const access = await accessOf(ctx);
     const pieces = await miraiPieces(conversationId, ctx, input.text, access);

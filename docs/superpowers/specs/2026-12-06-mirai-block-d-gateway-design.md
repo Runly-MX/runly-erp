@@ -36,9 +36,10 @@ no vector store, no streaming conversation (Block E), no spending during develop
 | Streaming | SSE (`stream: true`) | SSE (`stream: true`) |
 
 Consequences: Runly never uses gateway-side model fallback (`models[]`) or provider fallback outside the policy; it
-sends `allow_fallbacks: false`/`only` only when the admin restricts upstream providers, always `require_parameters:
-true` (OpenRouter) when tools are sent, and computes cost itself when the gateway does not report it. A cancelled or
-timed-out non-streaming call is assumed charged.
+sends `allow_fallbacks: false`/`only` only when the admin restricts upstream providers, does not send
+`require_parameters` (implementation decision: OpenRouter would then exclude upstream providers that ignore an
+optional parameter such as `temperature`; every curated model supports tools), and computes cost itself when the
+gateway does not report it. A cancelled or timed-out non-streaming call is assumed charged.
 
 ## Decisions
 

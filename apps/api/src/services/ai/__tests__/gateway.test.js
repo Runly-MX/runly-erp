@@ -98,3 +98,13 @@ test("connection test and catalog refresh read without inference; the catalog ne
   assert.equal(models["openai/gpt-5-nano"].output, "400000");
   assert.equal(seen.at(-1).auth, null);
 });
+
+test("catalog: exponent prices parse; a snapshot of one gateway never judges the other", () => {
+  assert.equal(perTokenToPico("6e-8"), 60_000n);
+  assert.equal(perTokenToPico("1.5E-7"), 150_000n);
+  const e = findModel("gpt-5-mini");
+  const vercelSnap = { variant: "vercel", models: { [e.ids.vercel]: { input: String(e.price.vercel.input), output: String(e.price.vercel.output) } } };
+  assert.equal(availabilityOf(e, "vercel", vercelSnap), "available");
+  assert.equal(availabilityOf(e, "openrouter", vercelSnap), "unverified");
+  assert.ok(pickModel({ gateway: "openrouter", tier: "standard", needs: { tools: true }, snapshot: vercelSnap }));
+});

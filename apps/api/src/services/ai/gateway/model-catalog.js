@@ -49,10 +49,13 @@ export const OTHER_CHARGES = {
 export const findModel = (key) => MODEL_CATALOG.find((e) => e.key === key) ?? null;
 
 // The price the router charges itself with: the curated one, or the refreshed live one when higher.
+// A snapshot only describes the gateway it was read from.
+const snapshotFor = (snapshot, gateway) => (snapshot?.models && (!snapshot.variant || snapshot.variant === gateway) ? snapshot : null);
+
 export function priceFor(entry, gateway, snapshot = null) {
   const base = entry?.price?.[gateway];
   if (!base || !entry.ids?.[gateway]) return null;
-  const live = snapshot?.models?.[entry.ids[gateway]];
+  const live = snapshotFor(snapshot, gateway)?.models[entry.ids[gateway]];
   if (!live) return { input: base.input, output: base.output };
   const max = (a, b) => (b != null && BigInt(b) > a ? BigInt(b) : a);
   return { input: max(base.input, live.input), output: max(base.output, live.output) };
@@ -60,8 +63,9 @@ export function priceFor(entry, gateway, snapshot = null) {
 
 export function availabilityOf(entry, gateway, snapshot = null) {
   if (!entry?.ids?.[gateway] || entry.status !== "active") return "unsupported";
-  if (!snapshot?.models) return "unverified";
-  const live = snapshot.models[entry.ids[gateway]];
+  const snap = snapshotFor(snapshot, gateway);
+  if (!snap) return "unverified";
+  const live = snap.models[entry.ids[gateway]];
   if (!live) return "unavailable";
   const base = entry.price[gateway];
   return BigInt(live.input ?? 0) > base.input || BigInt(live.output ?? 0) > base.output ? "price-changed" : "available";

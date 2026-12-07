@@ -88,6 +88,14 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
   };
 }
 
+// Why a task has no route, in words for the person (null when it has one, or for "no provider configured").
+export function aiUnavailableText(task) {
+  const reason = current?.plan(task).reason;
+  if (reason === "disabled") return "La IA generativa está desactivada en esta instancia.";
+  if (reason === "privacy") return "La política de privacidad de esta instancia no permite enviar estos datos a ningún proveedor de IA disponible.";
+  return null;
+}
+
 // For features that only need to know whether AI is usable (legacy rule without a runtime).
 export function isAiAvailable(task, env = process.env) {
   const rt = current;

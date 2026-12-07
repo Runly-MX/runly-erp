@@ -21,11 +21,11 @@ export function gatewayEndpoint(variant, env = {}) {
   return { ...v, origin, baseUrl: origin, apiPath: v.chat };
 }
 
-// Extra request fields. zdr: require Zero Data Retention upstream. tools: the upstream must honour tool parameters.
-export function gatewayRequestExtras(variant, { zdr = false, tools = false } = {}) {
+// Extra request fields. zdr: require Zero Data Retention upstream. No require_parameters: OpenRouter would then drop
+// providers that ignore one optional parameter (temperature), and every curated model supports tools anyway.
+export function gatewayRequestExtras(variant, { zdr = false } = {}) {
   if (variant === "openrouter") {
-    const provider = { ...(zdr ? { zdr: true, data_collection: "deny" } : {}), ...(tools ? { require_parameters: true } : {}) };
-    return { extraBody: Object.keys(provider).length ? { provider } : {}, extraHeaders: { "X-Title": "Runly" } };
+    return { extraBody: zdr ? { provider: { zdr: true, data_collection: "deny" } } : {}, extraHeaders: { "X-Title": "Runly" } };
   }
   return { extraBody: zdr ? { providerOptions: { gateway: { zeroDataRetention: true } } } : {}, extraHeaders: {} };
 }
