@@ -10,5 +10,18 @@ export function createAiAdminDomain({ request, withAuthHeaders }) {
     test: (variant, token) => data(send('POST', `/ai/admin/test/${variant}`, null, token)),
     refreshCatalog: (token) => data(send('POST', '/ai/admin/catalog/refresh', null, token)),
     usage: ({ from, to } = {}, token) => data(request(`/ai/admin/usage?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`, { headers: withAuthHeaders(token), onlineOnly: true })),
+    // D-MT: companies as the instance sees them, and the policy it sets over one (mode, shared-budget quota).
+    companies: (token) => data(request('/ai/admin/companies', { headers: withAuthHeaders(token), onlineOnly: true })),
+    setCompanyPolicy: (companyId, policy, token) => data(send('PUT', `/ai/admin/companies/${encodeURIComponent(companyId)}`, policy, token)),
+    // D-MT: the active company's own AI (the server takes the company from the session, never from the call).
+    company: {
+      get: (token) => data(request('/ai/company/settings', { headers: withAuthHeaders(token), onlineOnly: true })),
+      save: (mode, settings, token) => data(send('PUT', '/ai/company/settings', { mode, settings }, token)),
+      saveKey: (variant, key, token) => data(send('PUT', `/ai/company/credentials/${variant}`, { key }, token)),
+      removeKey: (variant, token) => data(send('DELETE', `/ai/company/credentials/${variant}`, null, token)),
+      toggleKey: (variant, enabled, token) => data(send('PATCH', `/ai/company/credentials/${variant}`, { enabled }, token)),
+      test: (variant, token) => data(send('POST', `/ai/company/test/${variant}`, null, token)),
+      usage: ({ from, to } = {}, token) => data(request(`/ai/company/usage?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`, { headers: withAuthHeaders(token), onlineOnly: true })),
+    },
   }
 }

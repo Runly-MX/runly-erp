@@ -36,11 +36,32 @@ const providerColumns = [
   { id: "lat", header: "Latencia media", cell: ({ row }) => ms(row.original.latencyAvgMs) },
 ];
 
+const SOURCE = { instance: "Instancia", inherit: "Heredada", custom: "Propia" };
+const STATUS = { reserved: "Reservada", settled: "Cerrada", uncertain: "Incierta", released: "Sin cargo" };
+const companyColumns = [
+  { id: "company", header: "Empresa", cell: ({ row }) => row.original.name ?? "—" },
+  { id: "keys", header: "Credencial", cell: ({ row }) => (row.original.credentialScope === "company" ? "Propia de la empresa" : "Compartida") },
+  { accessorKey: "operations", header: "Operaciones" },
+  { id: "cost", header: "Costo", cell: ({ row }) => usd(row.original.costUsd) },
+  { id: "unc", header: "Incierto", cell: ({ row }) => usd(row.original.uncertainUsd) },
+  { accessorKey: "failures", header: "Fallas" },
+];
+const recentColumns = (withCompany) => [
+  { id: "at", header: "Fecha", cell: ({ row }) => new Date(row.original.at).toLocaleString("es-MX") },
+  ...(withCompany ? [{ id: "co", header: "Empresa", cell: ({ row }) => row.original.companyId?.slice(0, 8) ?? "—" }] : []),
+  { id: "route", header: "Proveedor / modelo", cell: ({ row }) => `${row.original.gateway ?? row.original.provider} · ${row.original.model}` },
+  { id: "src", header: "Configuración", cell: ({ row }) => `${SOURCE[row.original.configSource] ?? row.original.configSource} · ${row.original.credentialScope === "company" ? "presupuesto propio" : "presupuesto compartido"}` },
+  { id: "cred", header: "Credencial", cell: ({ row }) => row.original.credentialId?.slice(0, 8) ?? "entorno" },
+  { id: "cost", header: "Costo", cell: ({ row }) => usd(row.original.costUsd) },
+  { id: "st", header: "Estado", cell: ({ row }) => `${STATUS[row.original.status] ?? row.original.status}${row.original.reconciled ? " · conciliada" : ""}` },
+];
+
 // Usage of the instance: budget of the current period and the chosen range. Empty ranges show no invented figures.
-export function AiUsagePanel({ token }) {
+// load: usage fetcher (instance by default, or the company's own).
+export function AiUsagePanel({ token, load = (r, t) => runly.aiAdmin.usage(r, t), scope = "instance" }) {
   const [preset, setPreset] = useState("month");
   const range = rangeOf(preset);
-  const query = useQuery({ queryKey: ["ai-admin-usage", preset], queryFn: () => runly.aiAdmin.usage(range, token), enabled: Boolean(token) });
+  const query = useQuery({ queryKey: ["ai-admin-usage", scope, preset], queryFn: () => load(range, token), enabled: Boolean(token) });
   if (query.isError) return <ErrorState description={query.error?.message || "No se pudo cargar el consumo."} onRetry={() => query.refetch()} />;
   const d = query.data;
   const b = d?.budget;
@@ -51,7 +72,7 @@ export function AiUsagePanel({ token }) {
         options={[{ value: "month", label: "Este mes" }, { value: "previous", label: "Mes anterior" }, { value: "last7", label: "7 días" }, { value: "last30", label: "30 días" }]} />
       {!d ? <Skeleton className="h-64 w-full rounded-md" /> : (
         <>
-          <SectionCard title={`Presupuesto del periodo ${b.period}`} icon={Wallet} description="Importes de Runly (estimados con precios del catálogo, o reportados y conciliados por el Gateway). El saldo real de tu cuenta del Gateway se consulta con Probar conexión.">
+          <SectionCard title={b.period ? `Presupuesto del periodo ${b.period}` : "Presupuesto"} icon={Wallet} description={scope === "company" ? "Importes de Runly para esta empresa: su presupuesto propio, o la cuota que la instancia le asignó del presupuesto compartido. El saldo real de tu cuenta se consulta con Probar conexión." : "Importes de Runly del presupuesto compartido de la instancia (estimados con precios del catálogo, o reportados y conciliados por el Gateway). Las empresas con clave propia llevan su propio presupuesto. El saldo real de tu cuenta del Gateway se consulta con Probar conexión."}>
             <StatStrip items={[
               { key: "limit", label: "Presupuesto", value: b.limitUsd ? usd(b.limitUsd) : "Sin presupuesto" },
               { key: "used", label: "Comprometido", value: usd(b.committedUsd) },
@@ -90,6 +111,8 @@ export function AiUsagePanel({ token }) {
               </SectionCard>
               <SectionCard title="Por proveedor (MirAI)"><DataTable columns={providerColumns} data={d.byProvider} getRowId={(r) => r.key} emptyTitle="Sin solicitudes" /></SectionCard>
               <SectionCard title="Gateway por modelo"><DataTable columns={groupColumns("Modelo")} data={d.byModel} getRowId={(r) => r.key} emptyTitle="Sin consumo pagado" /></SectionCard>
+              {d.byCompany && <SectionCard title="Por empresa" description="Consumo con la clave compartida de la instancia o con la clave propia de cada empresa."><DataTable columns={companyColumns} data={d.byCompany} getRowId={(r) => `${r.companyId}-${r.credentialScope}`} emptyTitle="Sin consumo" /></SectionCard>}
+              <SectionCard title="Operaciones recientes" description="Cada fila es una operación pagada: empresa, proveedor, modelo, origen de la configuración y credencial (identificador no secreto)."><DataTable columns={recentColumns(Boolean(d.byCompany))} data={d.recent} getRowId={(r) => r.id} pageSize={10} emptyTitle="Sin operaciones" /></SectionCard>
               <SectionCard title="Gateway por funcionalidad"><DataTable columns={groupColumns("Funcionalidad")} data={d.byFeature} getRowId={(r) => r.key} emptyTitle="Sin consumo pagado" /></SectionCard>
             </>
           )}

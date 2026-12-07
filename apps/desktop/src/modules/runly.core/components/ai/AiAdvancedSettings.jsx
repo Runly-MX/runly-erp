@@ -21,11 +21,12 @@ const PRIVACY = [
 const AVAIL = { available: ["success", "Disponible"], unverified: ["neutral", "Sin verificar"], unavailable: ["danger", "No disponible"], "price-changed": ["warning", "Precio cambió"], unsupported: ["neutral", "No ofrecido"] };
 const caps = (m) => [m.tools && "herramientas", m.vision && "visión", m.structured && "JSON", m.reasoning && "razonamiento"].filter(Boolean).join(", ");
 
-export function AiAdvancedSettings({ data, token, onData }) {
-  const { form, set, save, dirty, reset } = useAiSettingsForm(data, token, onData);
+export function AiAdvancedSettings({ data, token, onData, api = runly.aiAdmin, company = false }) {
+  const { form, set, save, dirty, reset } = useAiSettingsForm(data, token, onData, api);
+  const locked = company ? data.locked : null;
   const variant = form.gateway.variant;
   const models = data.catalog.models;
-  const refresh = useMutation({ mutationFn: () => runly.aiAdmin.refreshCatalog(token), onSuccess: (next) => { onData(next); toast.success("Catálogo verificado."); }, onError: (e) => toast.error(e.message) });
+  const refresh = useMutation({ mutationFn: () => api.refreshCatalog(token), onSuccess: (next) => { onData(next); toast.success("Catálogo verificado."); }, onError: (e) => toast.error(e.message) });
   const allowed = form.advanced.allowedModels;
   const toggleModel = (key, on) => {
     const current = allowed ?? models.map((m) => m.key);
@@ -73,20 +74,21 @@ export function AiAdvancedSettings({ data, token, onData }) {
       <SectionCard title="Privacidad por tipo de dato" icon={ShieldCheck} description="Poder consultar un dato en Runly no autoriza enviarlo a un tercero. Cada tipo de dato solo va a los proveedores que esta política permite, también en el respaldo.">
         <div className="grid gap-3 sm:grid-cols-2">
           {CLASSES.map(([key, label]) => (
-            <SelectField key={key} label={label} value={form.privacy.classes?.[key] ?? "external"} onValueChange={(v) => set(`privacy.classes.${key}`, v)} options={PRIVACY} />
+            <SelectField key={key} label={label} value={form.privacy.classes?.[key] ?? "external"} onValueChange={(v) => set(`privacy.classes.${key}`, v)} options={PRIVACY}
+              {...(locked?.privacy?.[key] ? { hint: `La instancia exige como mínimo: ${PRIVACY.find((o) => o.value === locked.privacy[key])?.label}.` } : {})} />
           ))}
         </div>
       </SectionCard>
 
       <SectionCard title="Catálogo de modelos" icon={BookOpen}
         description={`Catálogo verificado el ${data.catalog.version}. ${variant ? data.catalog.otherCharges[variant] : ""} Runly solo usa estos modelos; un modelo nuevo nunca se adopta solo.`}
-        action={<Button type="button" variant="outline" size="sm" onClick={() => refresh.mutate()} disabled={!variant || refresh.isPending}>{refresh.isPending ? "Verificando..." : `Verificar en ${variant ? VARIANT_LABEL[variant] : "el Gateway"}`}</Button>}>
+        action={company ? null : <Button type="button" variant="outline" size="sm" onClick={() => refresh.mutate()} disabled={!variant || refresh.isPending}>{refresh.isPending ? "Verificando..." : `Verificar en ${variant ? VARIANT_LABEL[variant] : "el Gateway"}`}</Button>}>
         <div className="space-y-3">
           {data.status.snapshot && <p className="text-xs text-[hsl(var(--muted-foreground))]">Última verificación: {new Date(data.status.snapshot.fetchedAt).toLocaleString("es-MX")} en {VARIANT_LABEL[data.status.snapshot.variant]}.</p>}
           <DataTable columns={columns} data={models} getRowId={(r) => r.key} pageSize={20} emptyTitle="Sin modelos" />
           <div className="grid gap-2 sm:grid-cols-3">
             {models.map((m) => (
-              <CheckboxField key={m.key} id={`ai-allow-${m.key}`} label={m.key} checked={!allowed || allowed.includes(m.key)} onChange={(v) => toggleModel(m.key, Boolean(v?.target ? v.target.checked : v))} />
+              <CheckboxField key={m.key} id={`ai-allow-${m.key}`} label={m.key} disabled={Boolean(locked?.allowedModels && !locked.allowedModels.includes(m.key))} checked={!allowed || allowed.includes(m.key)} onChange={(v) => toggleModel(m.key, Boolean(v?.target ? v.target.checked : v))} />
             ))}
           </div>
           <p className="text-xs text-[hsl(var(--muted-foreground))]">Modelos autorizados para el router automático y las rutas personalizadas.</p>
