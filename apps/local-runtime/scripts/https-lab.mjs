@@ -11,11 +11,11 @@
 //   node apps/local-runtime/scripts/https-lab.mjs     LAB_SALES=60 LAB_SHOTS=<dir>
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:https'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { labCerts, labTlsProxy } from './lab-tls.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 const LAB_EXE = resolve('apps/local-runtime/src-tauri/target-pos-lab/release/runly_local_runtime.exe')
@@ -34,35 +34,8 @@ const pct = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s.lengt
 
 for (const exe of [LAB_EXE, PRODUCT_EXE]) if (!existsSync(exe)) throw new Error(`Build first: node scripts/build-pos.mjs lab|product (${exe})`)
 
-// ---- Per-run certificates (openssl from Git for Windows) ----
-function certs() {
-  const d = join(ROOT, 'pki'); mkdirSync(d, { recursive: true })
-  const o = (...a) => execFileSync('openssl', a, { cwd: d, stdio: 'pipe' })
-  writeFileSync(join(d, 'good.ext'), 'subjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n')
-  writeFileSync(join(d, 'wrong.ext'), 'subjectAltName=DNS:wrong-host.example\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n')
-  writeFileSync(join(d, 'ca.ext'), 'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n')
-  o('req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', 'ca.key', '-out', 'ca.pem', '-days', '2', '-subj', `/CN=Runly F02-F lab CA ${RUN}`, '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign')
-  for (const [n, cn] of [['good', 'localhost'], ['wrong', 'wrong-host.example']]) {
-    o('req', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', `${n}.key`, '-out', `${n}.csr`, '-subj', `/CN=${cn}`)
-    o('x509', '-req', '-in', `${n}.csr`, '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-out', `${n}.pem`, '-days', '2', '-extfile', `${n}.ext`)
-  }
-  o('req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-keyout', 'self.key', '-out', 'self.pem', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1')
-  const r = (f) => readFileSync(join(d, f))
-  return { ca: join(d, 'ca.pem'), good: { key: r('good.key'), cert: r('good.pem') }, wrong: { key: r('wrong.key'), cert: r('wrong.pem') }, self: { key: r('self.key'), cert: r('self.pem') } }
-}
-
-/** TLS terminator in front of the plain-HTTP lab backend. */
-async function proxy(target, tls) {
-  const s = createServer(tls, async (req, res) => {
-    const chunks = []; for await (const ch of req) chunks.push(ch)
-    try {
-      const r = await fetch(target + req.url, { method: req.method, headers: { ...req.headers, host: new URL(target).host }, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) })
-      res.writeHead(r.status, Object.fromEntries([...r.headers].filter(([k]) => !['content-encoding', 'transfer-encoding', 'content-length'].includes(k)))); res.end(Buffer.from(await r.arrayBuffer()))
-    } catch { req.socket.destroy() }
-  })
-  await new Promise((r) => s.listen(0, '127.0.0.1', r))
-  return { server: s, port: s.address().port }
-}
+const certs = () => labCerts(join(ROOT, 'pki'), RUN)
+const proxy = labTlsProxy
 
 let app, browser, page, cdp
 async function launch(exe, env) {

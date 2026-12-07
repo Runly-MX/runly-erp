@@ -7,7 +7,7 @@
 //            full development UI. For isolated laboratories only; never distributed.
 //
 // Usage: node scripts/build-pos.mjs <product|lab> [--version 0.9.0-rc.1] [--no-bundle]
-// Output: apps/local-runtime/dist/<variant>/ (installer + artifacts.json with SHA-256). Nothing is signed or
+// Output: apps/local-runtime/dist/<variant>-<version>/ (installer + artifacts.json with SHA-256). Nothing is signed or
 // published here; artifacts.json says so.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -71,7 +71,7 @@ if (r.status !== 0) { console.error(`[build-pos] tauri build failed (${r.status}
 const exe = join(targetDir, 'release', 'runly_local_runtime.exe')
 if (!existsSync(exe)) throw new Error(`missing ${exe}`)
 if (!lab) scanProduct(exe)
-const out = join(ROOT, 'dist', variant)
+const out = join(ROOT, 'dist', `${variant}-${version}`)
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const files = [{ kind: 'executable', file: exe }]
