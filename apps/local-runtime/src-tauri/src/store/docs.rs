@@ -175,7 +175,9 @@ impl Store {
         match kind {
             "SALE" => { self.sale_row(&tx, who, doc.ok_or("INVALID_ARG:saleId")?)?; }
             "CASH_CLOSE" => { self.close_body(&tx, who, doc.ok_or("INVALID_ARG:sessionId")?)?; }
-            _ => {}
+            "REFUND" => { tx.query_row("SELECT 1 FROM refund WHERE refund_id=?1 AND company_id=?2 AND terminal_id=?3", [doc.ok_or("INVALID_ARG:refundId")?, who.company, who.terminal], |_| Ok(())).optional().map_err(db_err)?.ok_or("REFUND_NOT_FOUND")?; }
+            "TEST" => {}
+            _ => return Err("INVALID_ARG:kind".into()),
         }
         let printer = self.printer_get(&tx, who)?["printer"].as_str().map(String::from);
         let id = self.job_insert(&tx, who, kind, doc, origin, printer.as_deref(), note, now)?;
@@ -292,6 +294,13 @@ impl Store {
                 let mut c = c;
                 if c["closedLocal"].is_null() { if let Some(at) = c["closedAt"].as_i64() { c["closedLocal"] = json!(crate::localtime::local_text(at)); } }
                 Ok((layout_close(&c, &opts(None, Some(label)), columns), format!("Corte {}", &sid[..8.min(sid.len())])))
+            }
+            "REFUND" => {
+                let id = doc.ok_or("INVALID_ARG:refundId")?;
+                let (folio, b, m): (String, Vec<u8>, String) = conn.query_row("SELECT folio_text,receipt,receipt_mac FROM refund WHERE refund_id=?1 AND company_id=?2 AND terminal_id=?3", [id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                    .optional().map_err(db_err)?.ok_or("REFUND_NOT_FOUND")?;
+                let r = self.open_json(&aad("refund", who.company, id), &b, &m)?;
+                Ok((crate::receipt::layout_refund(&r, &opts(None, None), columns), folio))
             }
             "TEST" => Ok((test_page(columns, printer), "Prueba de impresion".into())),
             _ => Err("INVALID_ARG:kind".into()),

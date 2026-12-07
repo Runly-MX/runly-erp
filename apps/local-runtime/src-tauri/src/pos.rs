@@ -93,6 +93,9 @@ impl Runtime {
             "movement" => ("cash.movement", "create"),
             "count" | "resume" | "close" => ("session.close", "create"),
             "chargeBegin" | "charge" | "chargeAbandon" => ("sale.create", "create"),
+            // F02-E2: refunds need their own capability (never added to an existing grant automatically).
+            "refundQuote" | "refunds" | "refundGet" | "refundStatus" | "refundPending" => ("return.create", "read"),
+            "refundBegin" | "refund" | "refundAbandon" | "refundHandover" | "refundRelease" => ("return.create", "create"),
             _ => return Err("UNKNOWN_ACTION".into()),
         };
         let capability = cap(capname);
@@ -101,7 +104,7 @@ impl Runtime {
             Err(denied) => {
                 // An expired grant stops new sales and movements, never the closing of what is already open: only
                 // these actions, only for a holder of the capability, and only while the grant signature is valid.
-                let closing = matches!(action, "count" | "resume" | "close" | "chargeAbandon");
+                let closing = matches!(action, "count" | "resume" | "close" | "chargeAbandon" | "refundAbandon" | "refundHandover");
                 let id = self.identity()?;
                 let user = self.session.as_ref().map(|s| s.user_id.clone()).unwrap_or_default();
                 let held = self.claims(&id).is_some_and(|c| has_cap(&c, &user, &capability));
@@ -116,6 +119,7 @@ impl Runtime {
         let approver = match action {
             "movement" => match self.approver(&claims, &user, a, &capability, "cash-movement-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
             "close" => match self.approver(&claims, &user, a, &capability, "cash-close-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
+            "refund" | "refundHandover" | "refundRelease" => match self.approver(&claims, &user, a, &capability, "refund-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) },
             _ => None,
         };
         // F02-D: names the cut document may print (only users of this grant; others print shortened ids).
@@ -123,6 +127,8 @@ impl Runtime {
         let cashier = claims["users"].as_array().and_then(|u| u.iter().find(|x| x["userId"].as_str() == Some(user.as_str()))).map(|x| x["name"].clone()).unwrap_or(Value::Null);
         let actor = self.actor(&id, &user)?;
         let policy_version = claims["policyVersion"].as_i64().unwrap_or(1);
+        let refund_policy = claims.pointer("/posPolicy/refunds").cloned().unwrap_or(Value::Null);
+        let approver_name = approver.as_deref().and_then(|ap| claims["users"].as_array().and_then(|u| u.iter().find(|x| x["userId"].as_str() == Some(ap))).map(|x| x["name"].clone())).unwrap_or(Value::Null);
         let who = Who { company: &company, outlet: &outlet, terminal: &terminal, user: &user, can_discount: false, is_supervisor: supervisor };
         let uuid = |k: &str| -> Result<String, String> { let v = s(a, k)?; if is_uuid(v) { Ok(v.to_string()) } else { Err(format!("INVALID_ARG:{k}")) } };
         let st = self.store_mut()?;
@@ -143,9 +149,19 @@ impl Runtime {
             "chargeBegin" => st.charge_begin(&who, &uuid("attemptId")?, s(a, "cartId")?, s(a, "hash")?, now),
             "charge" => st.charge_confirm(&who, &actor, &uuid("attemptId")?, &a["payments"], &json!({ "cashierName": cashier }), policy_version, now),
             "chargeAbandon" => st.charge_abandon(&who, &uuid("attemptId")?, a["reason"].as_str(), now),
+            "refundQuote" => st.refund_quote(&who, a["saleId"].as_str(), a["folio"].as_str(), &refund_policy, now),
+            "refunds" => st.refunds_list(&who, a),
+            "refundGet" => st.refund_get(&who, &uuid("refundId")?),
+            "refundStatus" => st.refund_status(&who, &uuid("attemptId")?),
+            "refundPending" => st.refund_pending(&who),
+            "refundBegin" => st.refund_begin(&who, &uuid("attemptId")?, &uuid("saleId")?, now),
+            "refund" => st.refund_confirm(&who, &actor, &uuid("attemptId")?, a, approver.as_deref(), &refund_policy, &json!({ "cashierName": cashier, "approverName": approver_name }), now),
+            "refundAbandon" => st.refund_abandon(&who, &uuid("attemptId")?, a["reason"].as_str(), now),
+            "refundHandover" => st.refund_handover(&who, &uuid("refundId")?, s(a, "outcome")?, approver.as_deref(), a["note"].as_str(), now),
+            "refundRelease" => st.refund_release(&who, &actor, op(a)?, &uuid("saleId")?, approver.as_deref(), now),
             _ => Err("UNKNOWN_ACTION".into()),
         }?;
-        if matches!(action, "open" | "movement" | "close" | "charge" | "chargeAbandon") || (action == "count" && after_expiry) {
+        if matches!(action, "open" | "movement" | "close" | "charge" | "chargeAbandon" | "refund" | "refundAbandon" | "refundHandover" | "refundRelease") || (action == "count" && after_expiry) {
             self.audit(now, &format!("till-{action}{}", if after_expiry { "-after-expiry" } else { "" }), Some(&user))?;
         }
         Ok(r)

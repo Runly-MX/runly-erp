@@ -12,14 +12,14 @@ use ring::{aead, agreement, digest, hkdf, rand::{SecureRandom, SystemRandom}};
 use rusqlite::params;
 use serde_json::{json, Value};
 
-pub const COMMERCE_TYPES: [&str; 4] = ["commerce.session.open", "commerce.sale.commit", "commerce.cash.movement", "commerce.session.close"];
+pub const COMMERCE_TYPES: [&str; 6] = ["commerce.session.open", "commerce.sale.commit", "commerce.cash.movement", "commerce.session.close", "commerce.refund.commit", "commerce.refund.release"];
 pub const ACK_VERSION: &str = "runly.commerce-ack/v1";
 pub const RECOVERY_TOKEN_VERSION: &str = "runly.commerce-recovery/v1";
 pub const RECOVERY_PACKAGE_VERSION: &str = "runly.commerce-recovery-package/v1";
 /// How often an operation in reconciliation asks the instance whether a person resolved it.
 pub const RECONCILE_POLL_MS: i64 = 600_000;
 const WAIT_MS: i64 = 30_000;
-const TYPES_SQL: &str = "('commerce.session.open','commerce.sale.commit','commerce.cash.movement','commerce.session.close')";
+const TYPES_SQL: &str = "('commerce.session.open','commerce.sale.commit','commerce.cash.movement','commerce.session.close','commerce.refund.commit','commerce.refund.release')";
 
 /// Exponential backoff with jitter (up to +25%) so many terminals reconnecting at once do not retry in lockstep.
 pub fn backoff_jitter(attempts: i64) -> i64 {
@@ -78,6 +78,12 @@ impl Store {
             let sale = payload["saleId"].as_str().ok_or("BAD_SALE")?;
             let (b, m): (Vec<u8>, String) = self.conn.query_row("SELECT receipt, receipt_mac FROM sale WHERE sale_id=?1", [sale], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
             op["attachments"] = json!({ "receipt": self.open_json(&format!("receipt|{company}|{sale}"), &b, &m)? });
+        }
+        if op_type == "commerce.refund.commit" {
+            // F02-E2: the refund receipt the customer got travels with the refund (checked against receiptHash).
+            let id = payload["refundId"].as_str().ok_or("BAD_REFUND")?;
+            let (b, m): (Vec<u8>, String) = self.conn.query_row("SELECT receipt, receipt_mac FROM refund WHERE refund_id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
+            op["attachments"] = json!({ "receipt": self.open_json(&format!("refund|{company}|{id}"), &b, &m)? });
         }
         op["hash"] = json!(sha_hex(&op["payload"]));
         Ok(op)

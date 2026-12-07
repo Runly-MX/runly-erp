@@ -32,12 +32,13 @@ fn check_denominations(d: &Value, total: i128) -> Result<Value, String> {
     Ok(d.clone())
 }
 
-pub struct Summary { pub opening: i128, pub sales: i128, pub sales_count: i64, pub cash_in: i128, pub cash_out: i128, pub corr_in: i128, pub corr_out: i128, pub movements: i64 }
+/// F02-E2: refunds paid from the drawer are their own line (REFUND_OUT), never mixed with manual withdrawals.
+pub struct Summary { pub opening: i128, pub sales: i128, pub sales_count: i64, pub cash_in: i128, pub cash_out: i128, pub corr_in: i128, pub corr_out: i128, pub refunds: i128, pub refunds_count: i64, pub movements: i64 }
 impl Summary {
-    pub fn expected(&self) -> i128 { self.opening + self.sales + self.cash_in - self.cash_out + self.corr_in - self.corr_out }
+    pub fn expected(&self) -> i128 { self.opening + self.sales + self.cash_in - self.cash_out + self.corr_in - self.corr_out - self.refunds }
     pub fn json(&self) -> Value {
         json!({ "opening": fmt_minor(self.opening), "cashSales": fmt_minor(self.sales), "salesCount": self.sales_count, "cashIn": fmt_minor(self.cash_in), "cashOut": fmt_minor(self.cash_out),
-            "correctionsIn": fmt_minor(self.corr_in), "correctionsOut": fmt_minor(self.corr_out), "expected": fmt_minor(self.expected()), "movements": self.movements, "byMethod": { "CASH": fmt_minor(self.sales) } })
+            "correctionsIn": fmt_minor(self.corr_in), "correctionsOut": fmt_minor(self.corr_out), "refundsOut": fmt_minor(self.refunds), "refundsCount": self.refunds_count, "expected": fmt_minor(self.expected()), "movements": self.movements, "byMethod": { "CASH": fmt_minor(self.sales) } })
     }
 }
 
@@ -61,7 +62,7 @@ impl Store {
     }
 
     pub(crate) fn summary(&self, conn: &rusqlite::Connection, company: &str, session: &str) -> Result<Summary, String> {
-        let mut s = Summary { opening: 0, sales: 0, sales_count: 0, cash_in: 0, cash_out: 0, corr_in: 0, corr_out: 0, movements: 0 };
+        let mut s = Summary { opening: 0, sales: 0, sales_count: 0, cash_in: 0, cash_out: 0, corr_in: 0, corr_out: 0, refunds: 0, refunds_count: 0, movements: 0 };
         let mut st = conn.prepare_cached("SELECT movement_id,kind,body,body_mac FROM cash_movement WHERE session_id=?1").map_err(db_err)?;
         let rows = st.query_map([session], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, String>(3)?))).map_err(db_err)?;
         for r in rows {
@@ -72,7 +73,8 @@ impl Store {
                 "OPENING" => s.opening += a,
                 "SALE" => { s.sales += a; s.sales_count += 1 }
                 "IN" => s.cash_in += a,
-                "OUT" | "REFUND_OUT" => s.cash_out += a,
+                "OUT" => s.cash_out += a,
+                "REFUND_OUT" => { s.refunds += a; s.refunds_count += 1 }
                 "CORRECTION_IN" => s.corr_in += a,
                 "CORRECTION_OUT" => s.corr_out += a,
                 _ => return Err("RECORD_CORRUPT".into()),
@@ -185,6 +187,7 @@ impl Store {
         let (sid, _state, mut body) = self.live_session(&tx, who)?.ok_or("NO_OPEN_SESSION")?;
         let pending: i64 = tx.query_row("SELECT COUNT(*) FROM charge_attempt WHERE company_id=?1 AND terminal_id=?2 AND state='STARTED'", [who.company, who.terminal], |r| r.get(0)).map_err(db_err)?;
         if pending > 0 { return Err("UNRESOLVED_CHARGE".into()); }
+        if let Some(b) = Self::refund_blockers(&tx, who.company, who.terminal, &sid)? { return Err(b.into()); }
         let s = self.summary(&tx, who.company, &sid)?;
         let diff = c - s.expected();
         body["count"] = json!({ "counted": fmt_minor(c), "denominations": denoms, "countedBy": who.user, "at": now, "expected": fmt_minor(s.expected()), "difference": fmt_minor(diff) });
@@ -227,6 +230,7 @@ impl Store {
         if state != "CLOSING" || body["count"].is_null() { return Err("COUNT_REQUIRED".into()); }
         let pending: i64 = tx.query_row("SELECT COUNT(*) FROM charge_attempt WHERE company_id=?1 AND terminal_id=?2 AND state='STARTED'", [who.company, who.terminal], |r| r.get(0)).map_err(db_err)?;
         if pending > 0 { return Err("UNRESOLVED_CHARGE".into()); }
+        if let Some(b) = Self::refund_blockers(&tx, who.company, who.terminal, &sid)? { return Err(b.into()); }
         let s = self.summary(&tx, who.company, &sid)?; // recomputed: the count is compared with the ledger as it is NOW
         let counted = crate::money::cents(body["count"]["counted"].as_str().ok_or("RECORD_CORRUPT")?)?;
         let diff = counted - s.expected();
@@ -293,7 +297,7 @@ impl Store {
         for r in rows {
             let (id, kind, at, b, m) = r.map_err(db_err)?;
             let body = self.open_json(&aad("cash", who.company, &id), &b, &m)?;
-            out.push(json!({ "movementId": id, "kind": kind, "at": at, "amount": body["amount"], "by": body["by"], "approvedBy": body["approvedBy"], "reason": body["reason"], "saleId": body["saleId"], "folio": body["folio"] }));
+            out.push(json!({ "movementId": id, "kind": kind, "at": at, "amount": body["amount"], "by": body["by"], "approvedBy": body["approvedBy"], "reason": body["reason"], "saleId": body["saleId"], "folio": body["folio"], "refundId": body["refundId"], "saleFolio": body["saleFolio"] }));
         }
         Ok(json!({ "ok": true, "sessionId": sid, "movements": out }))
     }

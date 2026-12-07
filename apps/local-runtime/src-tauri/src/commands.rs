@@ -268,7 +268,7 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             Ok(json!({ "ok": outcome.is_ok(), "job": rec, "error": outcome.err(), "spooler": spooler }))
         }
         "export" => {
-            let kind = a["kind"].as_str().filter(|k| ["SALE", "CASH_CLOSE"].contains(k)).ok_or("INVALID_ARG:kind")?.to_string();
+            let kind = a["kind"].as_str().filter(|k| ["SALE", "CASH_CLOSE", "REFUND"].contains(k)).ok_or("INVALID_ARG:kind")?.to_string();
             let id = a["id"].as_str().filter(|j| crate::runtime::is_uuid(j)).ok_or("INVALID_ARG:id")?.to_string();
             let (title, html, mut task) = match lock(&rt)?.doc_export(&kind, Some(&id), now())? { Ok(v) => v, Err(denied) => return Ok(denied) };
             let dir = export_dir(&window)?;

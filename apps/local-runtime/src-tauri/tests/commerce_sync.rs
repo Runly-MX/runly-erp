@@ -166,11 +166,13 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
         let mut s = Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..6]).unwrap();
         catalog(&mut s);
         s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
-        let sid = sell(&mut s, 1, 10)["saleId"].as_str().unwrap().to_string();
+        // The committed sale's result reads v8 tables; a v6 schema only needs the row itself.
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sell(&mut s, 1, 10)));
+        let sid: String = s.conn.query_row("SELECT sale_id FROM sale", [], |r| r.get(0)).unwrap();
         s.conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,note,created_by,created_at,updated_at) VALUES('j-old','co','t1','SALE',?1,'REPRINT',1,'QUEUED','nota antigua','u1',11,11)", [sid]).unwrap();
     }
     let s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 7);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().version);
     assert_eq!(s.job_get(&who("u1"), "j-old").unwrap()["note"], "nota antigua");
     assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM sale", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
     assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)).unwrap(), 0);

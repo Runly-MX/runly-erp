@@ -16,7 +16,7 @@ use std::cell::RefCell;
 thread_local! { static FAULT: RefCell<Option<String>> = const { RefCell::new(None) }; }
 /// Test hook (debug builds only): fail or abort the process at a named point of the charge transaction.
 pub fn set_fault(point: Option<&str>) { FAULT.with(|f| *f.borrow_mut() = point.map(String::from)); }
-fn fault(point: &str) -> Result<(), String> {
+pub(crate) fn fault(point: &str) -> Result<(), String> {
     if !cfg!(debug_assertions) { return Ok(()); }
     let f = FAULT.with(|f| f.borrow().clone()).or_else(|| std::env::var("RUNLY_LR_FAULT").ok());
     match f.as_deref() {
@@ -44,7 +44,8 @@ impl Store {
         // Latest print job of this sale (F02-D), if any: the UI shows it; it never changes the sale.
         let print = conn.query_row("SELECT job_id,state,origin,copy FROM print_job WHERE company_id=?1 AND doc_id=?2 ORDER BY created_at DESC, rowid DESC LIMIT 1", [company, sale_id],
             |r| Ok(json!({ "jobId": r.get::<_, String>(0)?, "state": r.get::<_, String>(1)?, "origin": r.get::<_, String>(2)?, "copy": r.get::<_, i64>(3)? == 1 }))).optional().map_err(db_err)?;
-        Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": "CONFIRMED_LOCAL", "sync": sync_state(&state), "receipt": receipt, "receiptIntact": intact,
+        let refund_state = Store::sale_refund_state(conn, sale_id, &receipt)?;
+        Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": "CONFIRMED_LOCAL", "sync": sync_state(&state), "refundState": refund_state, "receipt": receipt, "receiptIntact": intact,
             "total": receipt["totals"]["totalAmount"], "tendered": receipt["payments"][0]["tendered"], "change": receipt["payments"][0]["change"],
             "effects": { "print": print.unwrap_or(json!("NONE")), "drawer": "NOT_CONFIGURED" } }))
     }
@@ -277,7 +278,7 @@ impl Store {
                 let total = rc["totals"]["totalAmount"].as_str().map(cents).transpose()?.unwrap_or(0);
                 if min.is_some_and(|x| total < x) || max.is_some_and(|x| total > x) { continue; }
                 out.push(json!({ "saleId": id, "folio": folio, "operatorId": op, "operatorName": rc["cashier"]["name"], "sessionId": sess, "at": at, "localTime": rc["localTime"], "total": rc["totals"]["totalAmount"],
-                    "lines": rc["lines"].as_array().map_or(0, |l| l.len()), "state": "CONFIRMED_LOCAL", "sync": sync, "print": print }));
+                    "lines": rc["lines"].as_array().map_or(0, |l| l.len()), "state": "CONFIRMED_LOCAL", "sync": sync, "print": print, "refundState": Store::sale_refund_state(&self.conn, &id, &rc)? }));
                 if out.len() == limit { break; }
             }
             if exhausted { break; }
