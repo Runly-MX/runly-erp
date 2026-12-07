@@ -285,13 +285,15 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
         FROM chat_messages m WHERE m.conversation_id = ${conversationId}::uuid AND m.deleted_at IS NULL AND ${before}
         GROUP BY 1, 2`;
       digest = digestOf(agg);
-      const query = String(text ?? '').slice(0, 300);
+      const query = String(text ?? '').replace(/^\s*@mirai[\s,:]*/i, '').slice(0, 300);
       if (query.trim()) {
+        // Any of the words (a question rarely repeats every word of what was said), best-ranked first.
+        const tsq = Prisma.sql`NULLIF(replace(plainto_tsquery('spanish', ${query})::text, '&', '|'), '')::tsquery`;
         const found = await prisma.$queryRaw`
           SELECT m.id, m.client_key, m.sender_type, m.body, m.metadata, m.created_at FROM chat_messages m
           WHERE m.conversation_id = ${conversationId}::uuid AND m.deleted_at IS NULL AND m.thread_root_id IS NULL AND ${before}
-            AND to_tsvector('spanish', m.body) @@ plainto_tsquery('spanish', ${query})
-          ORDER BY ts_rank(to_tsvector('spanish', m.body), plainto_tsquery('spanish', ${query})) DESC, m.created_at DESC
+            AND to_tsvector('spanish', m.body) @@ ${tsq}
+          ORDER BY ts_rank(to_tsvector('spanish', m.body), ${tsq}) DESC, m.created_at DESC
           LIMIT ${RETRIEVED_MAX}`;
         retrieved = (await accessView(found.map(messageOf), access)).map(modelTextOf).filter(Boolean);
       }

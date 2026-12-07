@@ -65,3 +65,15 @@ test('Block B kinds: attachments, query intent, OCR reference; record cards neve
   assert.ok(homeMessageSchema.safeParse(record).success);
   assert.equal(homeMessageSchema.safeParse({ ...record, label: 'Cámara secreta' }).success, false);
 });
+
+test('an explicit MirAI turn is refused before anything is stored: no provider 503, no permission 403', async () => {
+  const { createHomeConversationsService } = await import('../service.js');
+  const writes = [];
+  const prisma = { $queryRaw: async () => [], $executeRaw: async () => { writes.push(1); return 0; }, $transaction: async () => { writes.push(1); } };
+  const ctx = { companyId: '01938c5e-0000-7000-8000-00000000000a', actorProfileId: '01938c5e-0000-7000-8000-00000000000b', actorAuthUserId: 'auth-1' };
+  const turn = { clientKey: 'turn-m0000001', text: '@MirAI hola', user: { kind: 'mirai' } };
+  const make = (mirai, user) => createHomeConversationsService({ prisma, getQueryService: async () => null, getMirai: () => mirai, resolveUserContext: async () => user });
+  await assert.rejects(make({ isConfigured: () => false }, { isAdmin: true }).turn('new', turn, ctx), (e) => e.status === 503);
+  await assert.rejects(make({ isConfigured: () => true }, { isAdmin: false, permissionSet: new Set(['inventory.read']) }).turn('new', { ...turn, clientKey: 'turn-m0000002' }, ctx), (e) => e.status === 403);
+  assert.equal(writes.length, 0);
+});
