@@ -21,7 +21,7 @@ export function MentionsWidget({ module, limit = MAX_ITEMS }) {
       <ul className="space-y-1">
         {items.slice(0, limit).map((item) => (
           <li key={item.id}>
-            <button type="button" onClick={() => navigate(`/app/m/runly.chat?conversation=${item.conversationId}`)} className="flex w-full cursor-pointer items-start gap-2 rounded-md px-1 py-1 text-left hover:bg-[hsl(var(--muted))]">
+            <button type="button" onClick={() => navigate(`/app/m/runly.chat/chat/inbox/${item.conversationId}`)} className="flex w-full cursor-pointer items-start gap-2 rounded-md px-1 py-1 text-left hover:bg-[hsl(var(--muted))]">
               <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.unread ? "bg-(--brand-primary)" : "bg-transparent"}`} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium leading-tight text-[hsl(var(--foreground))]">{item.sender} · {item.conversation}</span>

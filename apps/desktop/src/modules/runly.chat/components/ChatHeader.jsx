@@ -207,7 +207,7 @@ export function ChatHeader({
         </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={headerBtnCls}>
+            <button type="button" className={headerBtnCls} aria-label="Opciones" title="Opciones">
               <MoreVertical className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
@@ -392,7 +392,7 @@ export function ChatHeader({
         {/* More menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={headerBtnCls}>
+            <button type="button" className={headerBtnCls} aria-label="Opciones" title="Opciones">
               <MoreVertical className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
