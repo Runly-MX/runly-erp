@@ -16,6 +16,8 @@ const POS_MESSAGES = {
   VARIANT_REQUIRED: { kind: 'validation', message: 'Elige una variante antes de agregarlo.' },
   STOCK_RECOVERY_NOT_READY: { kind: 'config', message: 'Un artículo de la venta necesita conciliación de existencias antes de cobrarse.' },
   CONTRACT_NOT_AVAILABLE: { kind: 'validation', message: 'Esta función todavía no está disponible.' },
+  // F02-F: the server's database lacks POS migrations (503 from the compatibility guard); nothing was recorded.
+  SCHEMA_INCOMPATIBLE: { kind: 'config', message: 'La instancia necesita actualizarse para usar el punto de venta. Avisa a un administrador; no se registró nada.' },
 }
 
 export function classifyPosError(error) {

@@ -124,6 +124,7 @@ import { createScopedErpContextResolver } from "./routes/chat/mirai-scoped-conte
 import { createFleetRouter } from "./routes/fleet/index.js";
 import { createCatalogRouter } from "./routes/catalog/index.js";
 import { createPosRouter } from "./routes/pos/index.js";
+import { offlinePosCompatFor } from "./lib/pos-offline-compat.js";
 import { createPosDeviceService } from "./routes/pos/pos-device-service.js";
 import { createPosDevicePublicRouter } from "./routes/pos/pos-device-routes.js";
 import { createCalendarRouter } from "./routes/calendar/index.js";
@@ -2711,6 +2712,14 @@ mountWithAuth(app, createHomeQueryRouter({ prisma, requireActiveCompany, supabas
 mountWithAuth(app, createHomeConversationsRouter({ prisma, requireActiveCompany, getQueryService: homeQueryCatalog, getMirai: () => miraiHolder.service, resolveUserContext: getUserContextByAuthId }));
 mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, enrichFilesWithSignedUrls: filesService.enrichFilesWithSignedUrls.bind(filesService) }));
 mountWithAuth(app, createCatalogRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
+// F02-F: POS and offline-device routes answer 503 SCHEMA_INCOMPATIBLE with the missing migrations (instead of 500)
+// while the database lacks the offline POS migrations; other modules are unaffected. The diagnostic endpoint is
+// registered first so it is never blocked by the guard it reports on.
+const posCompat = offlinePosCompatFor(prisma);
+app.get("/pos-compat", authMiddleware, async (c) => c.json({ data: await posCompat.check() }));
+app.use("/pos/*", posCompat.guard);
+app.use("/offline-devices", posCompat.guard);
+app.use("/offline-devices/*", posCompat.guard);
 mountWithAuth(app, createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster, deviceService: posDeviceService }));
 mountWithAuth(app, createCalendarRouter({ prisma, requirePermission, broadcaster, supabaseAdmin }));
 mountWithAuth(app, createProjectsRouter({ prisma, requirePermission, notificationService, enrichFileAssets: filesService.enrichFileAssets.bind(filesService), broadcaster, relationTargets }));

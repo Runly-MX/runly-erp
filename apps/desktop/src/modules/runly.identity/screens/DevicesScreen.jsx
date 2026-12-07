@@ -52,6 +52,9 @@ export default function DevicesScreen() {
   return (
     <div className="space-y-4">
       <PageHeader title="Dispositivos offline" description="Equipos con autorizacion firmada para operar sin conexion. Revocar impide nuevas operaciones; el trabajo pendiente del equipo se conserva y se puede recuperar." />
+      {query.error?.code === "SCHEMA_INCOMPATIBLE" && (
+        <ErrorState title="La instancia necesita actualizarse" description={`${query.error.message} Migraciones pendientes: ${(query.error.details?.missing ?? []).join(", ") || "sin detalle"}.`} />
+      )}
       <DataTable columns={columns} data={query.data?.data ?? []} isLoading={query.isLoading} isError={query.isError} onRetry={query.refetch} emptyTitle="Sin dispositivos" emptyDescription="Los equipos se aprovisionan desde la propia aplicacion local con una cuenta administradora." getRowId={(d) => d.id} />
       <ConfirmDialog open={Boolean(target)} onOpenChange={(o) => !o && setTarget(null)} title="Revocar dispositivo" description={`El equipo "${target?.label ?? ""}" dejara de poder crear operaciones y de descargar datos. Lo que ya registro se conserva y debera conciliarse.`} confirmLabel="Revocar" loading={revoke.isPending} onConfirm={() => revoke.mutate(target)}>
         <SelectField label="Motivo de la revocacion" value={kind} onChange={setKind} options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))} hint={kind === "ADMINISTRATIVE" ? "Sus ventas anteriores a la revocacion se podran recuperar normalmente." : "Todo lo que el equipo entregue despues quedara en conciliacion para revision reforzada."} />
