@@ -346,7 +346,7 @@ Todos los laboratorios están en `.e2e/`, salvo `verify-home-ocr-real.mjs`, que 
 | `openrouter-first-call.mjs` (simulado) | 8/8 |
 | `rc-perf.mjs` | §6 |
 | `node --test apps/api/src/services/ai/__tests__/*.test.js` | 90/90 |
-| `mirai-multicompany.mjs` (D-MT, §14.9) | 20/20 |
+| `mirai-multicompany.mjs` (D-MT, §14.9) | 23/23 (20 + R1 a R3, §15.4) |
 | `openrouter-first-call.mjs --as-company` (simulado, D-MT) | 8/8 |
 | `node --test apps/desktop/src/app/home/conversation/__tests__/tabFiles.test.js` | 1/1 |
 
