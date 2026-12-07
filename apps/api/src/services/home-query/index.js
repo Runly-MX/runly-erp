@@ -10,6 +10,7 @@ import { matchTerms } from './inventory-terms.js';
 import { countOf, filterSchema, groupOf, listOf, loadRows, memoryResult, whereOf } from './sources/executor.js';
 import { createHomeSources, sourceKey, sourceTool } from './sources/index.js';
 import { SourceInputError } from './sources/inventory.js';
+import { SEARCH_PROVIDERS } from '../search-providers.js';
 
 export class HomeQueryError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -72,8 +73,11 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
     const perms = [...permissionSet].sort().join(',');
     const keys = new Map();
     const plain = (_k, v) => (v instanceof Set ? [...v].sort() : v instanceof Map ? [...v.entries()] : v);
+    // Modules MirAI reads through search_runly (contacts, users, employees...) have no query tools, but an answer that
+    // used them must also be hidden once the person loses that access.
+    const searchable = (moduleKey) => SEARCH_PROVIDERS.some((p) => p.moduleKey === moduleKey && (isAdmin || permissionSet.has(p.permission)));
     async function key(moduleKey) {
-      if (!modules.has(moduleKey)) return null;
+      if (!modules.has(moduleKey) && !searchable(moduleKey)) return null;
       if (!keys.has(moduleKey)) {
         const custom = sources.find((s) => s.module === moduleKey && s.custom?.scopeOf);
         let scope = null;

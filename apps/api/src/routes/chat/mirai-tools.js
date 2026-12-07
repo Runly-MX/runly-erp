@@ -313,6 +313,8 @@ export function buildToolRunners({
     const groups = [];
     settled.forEach((r, i) => {
       if (r.status !== "fulfilled" || !Array.isArray(r.value) || !r.value.length) return;
+      // Home keeps which modules an answer read, so it can hide the answer when that access is lost.
+      if (allowed[i].moduleKey && ctx) (ctx.erpModules ??= new Set()).add(allowed[i].moduleKey);
       groups.push({
         tipo: allowed[i].label,
         resultados: r.value.map((it) => ({ nombre: it.title, detalle: it.subtitle ?? null })),

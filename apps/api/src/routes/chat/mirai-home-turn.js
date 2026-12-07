@@ -198,7 +198,7 @@ export function createMiraiHomeTurn({
     const results = (tctx.resultBlocks ?? []).map((b) => ({
       plan: b.plan, sourceKey: `${b.source.module}/${b.source.entity}`, title: String(b.title ?? b.source.label ?? "Resultado").slice(0, 200),
     }));
-    const modules = [...new Set([...(tctx.activeModules?.keys() ?? []), ...results.map((r) => r.plan.module)])];
+    const modules = [...new Set([...(tctx.activeModules?.keys() ?? []), ...(tctx.erpModules ?? []), ...results.map((r) => r.plan.module)])];
     const run = {
       companyId: ctx.companyId ?? null, actorProfileId: ctx.actorProfileId, model,
       toolCalls: toolLog, iterations, latencyMs: Date.now() - started, route, routerMs: c.ms ?? null, surface: "home",
