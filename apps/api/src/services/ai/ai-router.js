@@ -52,7 +52,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
 
   async function runTask({
     task, model, messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort,
-    timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, validateResponse, signal,
+    timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, validateResponse, signal, onDelta = null,
     operation = null, feature = null, companyId = null,
   }) {
     const estimatedInput = estimateRequestTokens(messages, tools);
@@ -62,7 +62,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     }
     const cap = rt()?.settings?.().advanced?.maxOutputTokens ?? null;
     const outputCap = cap ? Math.min(maxTokens ?? 1000, cap) : maxTokens;
-    const shared = { messages, tools, toolChoice, temperature, maxTokens: outputCap, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal };
+    const shared = { messages, tools, toolChoice, temperature, maxTokens: outputCap, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal, onDelta };
     const ownOperation = !operation;
     const op = operation ?? createOperation({ feature: feature ?? task, companyId, rounds: 1 });
     let lastErr = null;
@@ -76,13 +76,15 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
             ? await runPaid(target, { task, shared: { ...shared, maxAttempts: last ? maxAttempts : 1 }, op, estimatedInput, maxTokens: outputCap ?? 1000 })
             : await runFree(target, shared);
           if (target.provider === "ollama" && validateResponse && !validateResponse(result.message)) {
-            throw new AiClientError("Ollama devolvio una respuesta invalida.", { status: 502, failure: "invalid" });
+            throw Object.assign(new AiClientError("Ollama devolvio una respuesta invalida.", { status: 502, failure: "invalid" }), result.streamed ? { partial: result.message?.content ?? "" } : {});
           }
           noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, true);
           return { ...result, ...(fallbackFrom ? { fallbackFrom } : {}), route: { ...(result.route ?? {}), ...(fallbackFrom ? { fallbackFrom } : {}) } };
         } catch (err) {
           // A cancelled turn is not a provider failure: no circuit, no fallback.
           if (signal?.aborted) throw withRoute(err, fallbackFrom);
+          // Text already reached the reader: another target would repeat it. Block E1.
+          if (err?.partial !== undefined) { noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, false); throw withRoute(err, fallbackFrom); }
           lastErr = err;
           const failure = err instanceof BudgetError ? "budget" : err?.failure;
           if (target.provider === "ollama") {

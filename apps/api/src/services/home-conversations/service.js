@@ -316,7 +316,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
   }
 
   // MirAI's answer for an explicit MirAI turn. Refusals (permission, provider, rate) throw before anything is stored.
-  async function miraiReply(conversationId, input, ctx, signal) {
+  async function miraiReply(conversationId, input, ctx, signal, onEvent) {
     const mirai = getMirai();
     if (!mirai?.isConfigured?.()) throw new HomeConversationError(`${mirai?.unavailableText?.() ?? 'MirAI no está configurado en este entorno.'} Tus consultas de Runly siguen funcionando.`, 503);
     if (!(await canUseMirai(ctx))) throw new HomeConversationError('No tienes acceso a MirAI. Tus consultas de Runly siguen funcionando.', 403);
@@ -324,7 +324,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const pieces = await miraiPieces(conversationId, ctx, input.text, access);
     let out;
     try {
-      out = await mirai.homeTurn({ ctx: { ...ctx, conversationId }, text: input.text, pieces, signal });
+      out = await mirai.homeTurn({ ctx: { ...ctx, conversationId }, text: input.text, pieces, signal, onEvent });
     } catch (err) {
       if (typeof err?.status === 'number' && err.status < 500) throw new HomeConversationError(err.message, err.status);
       throw err;
@@ -345,8 +345,8 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
   }
 
   // The reply for a turn, computed before anything is written (a query may take seconds; no transaction is held).
-  async function replyFor(id, input, ctx, signal) {
-    if (input.user.kind === 'mirai') return miraiReply(id === 'new' ? null : id, input, ctx, signal);
+  async function replyFor(id, input, ctx, signal, onEvent) {
+    if (input.user.kind === 'mirai') return miraiReply(id === 'new' ? null : id, input, ctx, signal, onEvent);
     // Deterministic: no provider, no query run here (the client fetches the hits with the reader's permissions).
     if (input.user.kind === 'search') return { body: searchReplyBody(input.user), home: { v: HOME_MESSAGE_VERSION, origin: 'runly', ...searchRecipeOf(input.user) } };
     if (input.user.kind === 'query') {
@@ -407,7 +407,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     return { state, version: version + 1, stale };
   }
 
-  async function runTurn(id, input, ctx, signal) {
+  async function runTurn(id, input, ctx, signal, onEvent) {
     const isNew = id === 'new';
     if (!isNew) await owned(id, ctx);
 
@@ -417,7 +417,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
       return { conversation: conversationOf(await owned(again.conversationId, ctx)), user: again.user, reply: again.reply, replayed: true };
     }
 
-    const reply = await replyFor(id, input, ctx, signal);
+    const reply = await replyFor(id, input, ctx, signal, onEvent);
     const mirai = input.user.kind === 'mirai' ? getMirai() : null;
     if (signal?.aborted || reply?.cancelled) {
       if (reply?.run) await mirai?.recordRun?.(reply.run, { conversationId: isNew ? null : id, triggerMessageId: null, cancelled: true });
@@ -482,7 +482,9 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
   }
 
   // POST /home/conversations/:id/turns — id 'new' creates the conversation with its first turn (no empty conversations).
-  async function turn(id, rawInput, ctx, { signal = null } = {}) {
+  // onEvent (Block E1): progress of a MirAI turn for a streaming client (stages and answer text); the stored reply is
+  // still the one returned at the end. A replayed turn sends no events.
+  async function turn(id, rawInput, ctx, { signal = null, onEvent = null } = {}) {
     actor(ctx);
     const parsed = homeTurnSchema.safeParse(rawInput);
     if (!parsed.success) throw new HomeConversationError(parsed.error.issues[0]?.message ?? 'Turno no válido.', 400);
@@ -490,7 +492,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const key = `${ctx.companyId}:${ctx.actorProfileId}:${input.clientKey}`;
     const running = inflight.get(key);
     if (running) return { ...(await running), replayed: true };
-    const work = runTurn(id, input, ctx, signal).finally(() => inflight.delete(key));
+    const work = runTurn(id, input, ctx, signal, onEvent).finally(() => inflight.delete(key));
     inflight.set(key, work);
     return work;
   }

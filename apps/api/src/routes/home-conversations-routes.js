@@ -3,6 +3,7 @@
 // Only an explicit MirAI turn (user.kind 'mirai') reaches a generative provider; the service checks chat.mirai.use and
 // the provider for that turn alone. Every other turn runs the deterministic engine only.
 import { Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import { createHomeConversationsService, HomeConversationError } from '../services/home-conversations/service.js';
 
 const TURN_TIMEOUT_MS = 10_000;
@@ -49,16 +50,38 @@ export function createHomeConversationsRouter({ prisma, requireActiveCompany, ge
     const onGone = () => abort.abort();
     c.req.raw?.signal?.addEventListener('abort', onGone, { once: true });
     let timer = null;
-    try {
-      const body = await c.req.json().catch(() => ({}));
-      timer = setTimeout(() => abort.abort(), body?.user?.kind === 'mirai' ? MIRAI_TURN_TIMEOUT_MS : TURN_TIMEOUT_MS);
-      const out = await service.turn(c.req.param('id'), body, ctxOf(c), { signal: abort.signal });
-      return c.json({ data: out }, out.replayed ? 200 : 201);
-    } finally {
+    const release = () => {
       clearTimeout(timer);
       c.req.raw?.signal?.removeEventListener('abort', onGone);
       const left = (inFlight.get(key) ?? 1) - 1;
       if (left > 0) inFlight.set(key, left); else inFlight.delete(key);
+    };
+    let streaming = false;
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      timer = setTimeout(() => abort.abort(), body?.user?.kind === 'mirai' ? MIRAI_TURN_TIMEOUT_MS : TURN_TIMEOUT_MS);
+      // Block E1: a MirAI turn asked as text/event-stream gets real progress (stage, delta, reset) and then the same
+      // result as the JSON answer (done) or the same error (error). Closing the stream cancels the turn.
+      if (body?.user?.kind === 'mirai' && /text\/event-stream/.test(c.req.header('Accept') ?? '')) {
+        streaming = true;
+        return streamSSE(c, async (stream) => {
+          stream.onAbort(() => abort.abort());
+          const send = (event, data) => (stream.aborted ? null : stream.writeSSE({ event, data: JSON.stringify(data) }).catch(() => {}));
+          try {
+            const out = await service.turn(c.req.param('id'), body, ctxOf(c), { signal: abort.signal, onEvent: (e) => send(e.type, e) });
+            await send('done', { data: out });
+          } catch (err) {
+            if (!(err instanceof HomeConversationError)) console.error('[home-conversations]', err?.message);
+            await send('error', err instanceof HomeConversationError ? { status: err.status, error: err.message } : { status: 500, error: 'No se pudo completar la operación.' });
+          } finally {
+            release();
+          }
+        });
+      }
+      const out = await service.turn(c.req.param('id'), body, ctxOf(c), { signal: abort.signal });
+      return c.json({ data: out }, out.replayed ? 200 : 201);
+    } finally {
+      if (!streaming) release();
     }
   }));
 

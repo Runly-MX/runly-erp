@@ -2445,7 +2445,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     trash: createTrashDomain({ request, withAuthHeaders, toQueryString }),
     offlineDevices: createOfflineDevicesDomain({ request, withAuthHeaders }),
     posCommercial: createPosCommercialDomain({ request, withAuthHeaders }),
-    home: createHomeDomain({ request, requestBlob, withAuthHeaders }),
+    home: createHomeDomain({ request, requestBlob, withAuthHeaders, fetchImpl, baseUrl, assertCurrentCompany }),
     aiAdmin: createAiAdminDomain({ request, withAuthHeaders }),
     moduleCatalog: createModuleCatalogDomain({ request, withAuthHeaders }),
     projects: {

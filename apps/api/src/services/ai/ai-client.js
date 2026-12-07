@@ -15,6 +15,7 @@
 // callGroq*-style wrapper translates AiClientError into its own error type,
 // exactly as it did with the raw fetch it replaces.
 import { isReasoningModel } from "../groq-model-helpers.js";
+import { createSseParser, createStreamAccumulator } from "./ai-stream.js";
 
 const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_RETRY_DELAY_MS = 1200;
@@ -70,6 +71,10 @@ export async function chatComplete({
   dialect = "openai", // "gateway": no Groq-only fields; reasoning hidden through the standard `reasoning` object
   extraBody = null,
   extraHeaders = null,
+  // Block E1: real streaming. onDelta(text) receives content as the provider produces it; the call still resolves
+  // with the whole message. Once any text went out the call is never retried (the reader already saw it): a later
+  // failure throws with failure "stream" (or "cancelled") and err.partial set.
+  onDelta = null,
 }) {
   const fetchFn = fetchImpl ?? globalThis.fetch;
   const reasoning = dialect === "gateway"
@@ -83,6 +88,7 @@ export async function chatComplete({
     ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
     ...reasoning,
     ...(extraBody ?? {}),
+    ...(onDelta ? { stream: true, stream_options: { include_usage: true } } : {}),
     messages,
   };
   let lastErr;
@@ -120,6 +126,12 @@ export async function chatComplete({
       continue;
     }
     clearTimeout(timer);
+    if (onDelta && res.ok && res.body) {
+      // The stream keeps the same cancellation; the timeout becomes an idle timeout between chunks.
+      const out = await readStream(res, { controller, signal, onCancel, timeoutMs, onDelta, provider, attempt, charged });
+      if (out.retry) { charged = out.charged; lastErr = out.error; continue; }
+      return { message: out.acc.message(), model: out.acc.payload().model ?? model, provider, usage: out.acc.usage, attempts: attempt + 1, charged, payload: out.acc.payload(), streamed: true };
+    }
     signal?.removeEventListener("abort", onCancel);
     if (res.status >= 500) charged += 1;
     if (res.status === 429 || res.status >= 500) {
@@ -149,4 +161,54 @@ export async function chatComplete({
     return { message, model: payload?.model ?? model, provider, usage: payload?.usage ?? null, attempts: attempt + 1, charged, payload };
   }
   throw lastErr ?? new AiClientError(`${provider} no respondio`, { status: 502, charged });
+}
+
+// Reads one streamed response. -> { acc } on success, { retry, error, charged } when nothing reached the reader and
+// another attempt may run; throws when text was already delivered, on cancellation, or on an in-stream error.
+async function readStream(res, { controller, signal, onCancel, timeoutMs, onDelta, provider, attempt, charged }) {
+  const acc = createStreamAccumulator();
+  const decoder = new TextDecoder();
+  const reader = res.body.getReader();
+  let emitted = false;
+  let streamError = null;
+  let timedOut = false;
+  let idle = null;
+  const arm = () => { clearTimeout(idle); idle = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs); };
+  const parser = createSseParser((data) => {
+    if (data === "[DONE]" || streamError) return;
+    let chunk;
+    try { chunk = JSON.parse(data); } catch { return; }
+    if (chunk?.error && !chunk.choices?.length) { streamError = chunk.error; return; }
+    const text = acc.add(chunk);
+    if (text) { emitted = true; onDelta(text); }
+  });
+  const fail = (failure, message) => {
+    const partial = acc.message().content;
+    const err = new AiClientError(message, { status: failure === "cancelled" ? 499 : 502, attempts: attempt + 1, failure: emitted && failure !== "cancelled" ? "stream" : failure, charged: charged + 1 });
+    if (partial) err.partial = partial;
+    return err;
+  };
+  arm();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      arm();
+      parser.feed(decoder.decode(value, { stream: true }));
+      if (streamError) break;
+    }
+    parser.end();
+  } catch {
+    clearTimeout(idle);
+    if (signal?.aborted) throw fail("cancelled", "Solicitud cancelada.");
+    const error = fail(timedOut ? "timeout" : "network", `La respuesta de ${provider} se interrumpió${timedOut ? " (tiempo de espera agotado)" : ""}.`);
+    if (emitted) throw error;
+    return { retry: true, error, charged: charged + 1 };
+  } finally {
+    clearTimeout(idle);
+    signal?.removeEventListener("abort", onCancel);
+  }
+  // A failure reported inside the stream may have been charged.
+  if (streamError) throw fail("invalid", `${provider} devolvio un error durante la respuesta.`);
+  return { acc };
 }

@@ -2,9 +2,9 @@
 // rendered as HTML. Historical answers never re-run on their own: a result shows what it counted when it was asked
 // (its receipt) and re-reads the figures, with the reader's current permissions, only when the person opens it.
 import { Suspense, lazy, useEffect, useState } from "react";
-import { AlertCircle, ArrowDownToLine, ChevronDown, CornerDownRight, FileWarning, Globe, Loader2, Lock, RotateCcw, ScanText, Sparkles, X, Zap } from "lucide-react";
+import { AlertCircle, ArrowDownToLine, ChevronDown, CornerDownRight, FileWarning, Globe, Loader2, Lock, RotateCcw, ScanText, Sparkles, Square, X, Zap } from "lucide-react";
 import { toast } from "sonner";
-import { Button, cn } from "@runly/ui";
+import { Button, MiraiAvatar, cn } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider";
 import { runly } from "../../../lib/runly";
 import { FileTypeIcon, fileTypeStyle } from "../../../components/FileTypeIcon";
@@ -64,7 +64,7 @@ export function UserMessage({ message, pending, onRetry, onCancel }) {
       </div>
       {files.length > 0 && <FileChips files={files} />}
       {message.home?.kind === "mirai" && !pending && <span className="flex items-center gap-1 text-[11px] text-[hsl(var(--muted-foreground))]"><Sparkles size={11} aria-hidden /> Para MirAI</span>}
-      {pending?.status === "sending" && (
+      {pending?.status === "sending" && message.home?.kind !== "mirai" && (
         <p className="flex items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))]" role="status">
           <Loader2 size={12} className="animate-spin" aria-hidden /> {message.home?.kind === "query" ? "Consultando..." : message.home?.kind === "search" ? "Buscando..." : message.home?.kind === "mirai" ? "MirAI está pensando..." : "Enviando..."}
           <button type="button" onClick={onCancel} className="cursor-pointer underline-offset-2 hover:underline">Cancelar</button>
@@ -76,6 +76,35 @@ export function UserMessage({ message, pending, onRetry, onCancel }) {
           <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onRetry}><RotateCcw size={12} aria-hidden /> Reintentar</Button>
           <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onCancel}><X size={12} aria-hidden /> Descartar</Button>
         </p>
+      )}
+    </div>
+  );
+}
+
+// Block E1: a MirAI answer while it is being produced. Real stages only (what the server is doing), the text as it
+// arrives (plain text, painted once per frame by the hook), "Detener". A stopped answer is not stored: it stays here,
+// marked, with "Reintentar" (same turn) and "Descartar".
+const STAGE_TEXT = { understanding: "Entendiendo la pregunta", web: "Buscando en internet", context: "Reuniendo el contexto", thinking: "Pensando la respuesta", writing: "Escribiendo" };
+const TOOL_TEXT = { show_query_result: "Consultando datos", show_records: "Buscando registros", read_home_document: "Leyendo el documento", use_module: "Abriendo un módulo", web_search: "Buscando en internet" };
+export function LiveAnswer({ pending, onStop, onRetry, onDiscard }) {
+  const live = pending.live ?? {};
+  const stopped = pending.status === "stopped";
+  const writing = Boolean(live.text);
+  const label = live.stage === "tool" ? TOOL_TEXT[live.tool] ?? "Revisando datos" : STAGE_TEXT[live.stage] ?? "Enviando";
+  return (
+    <div className="flex w-full flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
+        <MiraiAvatar size={22} animated={!stopped} state={stopped ? "idle" : writing ? "idle" : "thinking"} />
+        {stopped ? <span>Respuesta detenida, no se guardó.</span> : <span role="status" aria-live="polite">{label}...</span>}
+      </div>
+      {writing && <Bubble><p className={cn("whitespace-pre-wrap break-words", stopped && "text-[hsl(var(--muted-foreground))]")}>{live.text}</p></Bubble>}
+      {stopped ? (
+        <div className="flex flex-wrap gap-1.5">
+          <Button type="button" variant="outline" size="sm" className="gap-1" onClick={onRetry}><RotateCcw size={13} aria-hidden /> Reintentar</Button>
+          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={onDiscard}><X size={13} aria-hidden /> Descartar</Button>
+        </div>
+      ) : (
+        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={onStop}><Square size={12} aria-hidden /> Detener</Button>
       )}
     </div>
   );

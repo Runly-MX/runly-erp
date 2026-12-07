@@ -2,7 +2,7 @@
 // (newest first, 30 per page), and the turns in flight. A turn is shown at once (optimistic), sent with a clientKey
 // and, on failure, retried with the same key, so the server never stores it twice. No message is ever written
 // before the server confirms it, and a conversation exists only once its first turn is stored.
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
@@ -83,12 +83,15 @@ export function useHomeConversation(id, { onCreated } = {}) {
     queryClient.invalidateQueries({ queryKey: listKey(activeCompanyId) });
   }, [queryClient, activeCompanyId]);
 
-  const post = useCallback(async (turn, controller) => {
+  const post = useCallback(async (turn, controller, onEvent) => {
     // A second turn sent while the first one is still creating the conversation waits for its id.
     let target = idRef.current;
     if (!target && creating.current) target = await creating.current.catch(() => null);
     const isNew = !target;
-    const request = runly.home.conversations.turn(target ?? "new", turn, token, controller.signal, workSessionId());
+    // Block E1: a MirAI turn streams its progress and answer text; every other turn is a plain request.
+    const request = turn.user.kind === "mirai"
+      ? runly.home.conversations.turnStream(target ?? "new", turn, token, controller.signal, workSessionId(), onEvent)
+      : runly.home.conversations.turn(target ?? "new", turn, token, controller.signal, workSessionId());
     if (isNew) creating.current = request.then((o) => o.conversation.id);
     const out = await request;
     settle(out, turn);
@@ -98,12 +101,28 @@ export function useHomeConversation(id, { onCreated } = {}) {
 
   const run = useCallback(async (entry) => {
     const controller = new AbortController();
-    setPending((list) => list.map((p) => (p.clientKey === entry.clientKey ? { ...p, status: "sending", error: null, controller } : p)));
+    setPending((list) => list.map((p) => (p.clientKey === entry.clientKey ? { ...p, status: "sending", error: null, controller, live: null } : p)));
+    // Streamed progress is gathered here and painted at most once per frame (no re-render per token).
+    const live = { stage: null, tool: null, text: "" };
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      if (controller.signal.aborted) return;
+      setPending((list) => list.map((p) => (p.clientKey === entry.clientKey ? { ...p, live: { ...live } } : p)));
+    };
+    const onEvent = (e) => {
+      if (e.type === "stage") { live.stage = e.stage; live.tool = e.tool ?? null; }
+      else if (e.type === "delta") live.text += e.text ?? "";
+      else if (e.type === "reset") live.text = "";
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
     try {
-      const out = await post(entry.turn, controller);
+      const out = await post(entry.turn, controller, onEvent);
+      cancelAnimationFrame(frame);
       setPending((list) => list.filter((p) => p.clientKey !== entry.clientKey));
       return out;
     } catch (err) {
+      cancelAnimationFrame(frame);
       if (controller.signal.aborted) return null;
       const error = err?.status === 429 ? "Hay otras consultas en curso. Inténtalo en un momento." : err?.message ?? "No se pudo enviar.";
       setPending((list) => list.map((p) => (p.clientKey === entry.clientKey ? { ...p, status: "failed", error } : p)));
@@ -132,6 +151,19 @@ export function useHomeConversation(id, { onCreated } = {}) {
       return list.filter((p) => p.clientKey !== clientKey);
     });
   }, []);
+  // "Detener" on a MirAI answer: the request is cancelled (the server stores nothing); what was shown stays on screen
+  // as stopped, with the turn kept for "Reintentar" (same key) or "Descartar".
+  const stop = useCallback((clientKey) => {
+    setPending((list) => list.map((p) => {
+      if (p.clientKey !== clientKey) return p;
+      p.controller?.abort();
+      return { ...p, status: "stopped", controller: null };
+    }));
+  }, []);
+  // Leaving the Home (logout, another screen) cancels what is still running.
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  useEffect(() => () => pendingRef.current.forEach((p) => p.controller?.abort()), []);
 
   // A company switch or a new chat drops the turns of the previous one.
   const reset = useCallback(() => {
@@ -157,6 +189,7 @@ export function useHomeConversation(id, { onCreated } = {}) {
     send,
     retry,
     cancel,
+    stop,
     reset,
   };
 }

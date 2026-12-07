@@ -7,7 +7,7 @@ import { Button, ErrorState, Skeleton } from "@runly/ui";
 import { useStickToBottom } from "../../../lib/useStickToBottom";
 import { HomeComposer } from "../HomeComposer";
 import { HomeConversationContext } from "./context";
-import { AssistantMessage, AttachmentsBlock, UserMessage } from "./HomeMessages";
+import { AssistantMessage, AttachmentsBlock, LiveAnswer, UserMessage } from "./HomeMessages";
 
 // "Grafica de inventario" without a dimension: the choice is asked here and is not stored until a dimension is picked.
 function DimensionAsk({ ask, source, onPick, onCancel }) {
@@ -90,6 +90,9 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
                 <>
                   <UserMessage message={m} pending={pendingByKey.get(m.clientKey)} onRetry={() => conv.retry(m.clientKey)} onCancel={() => conv.cancel(m.clientKey)} />
                   {m.home?.kind === "attachments" && !m.pending && <AttachmentsBlock message={m} />}
+                  {m.home?.kind === "mirai" && ["sending", "stopped"].includes(pendingByKey.get(m.clientKey)?.status) && (
+                    <LiveAnswer pending={pendingByKey.get(m.clientKey)} onStop={() => conv.stop(m.clientKey)} onRetry={() => conv.retry(m.clientKey)} onDiscard={() => conv.cancel(m.clientKey)} />
+                  )}
                 </>
               ) : (
                 <AssistantMessage message={m} sources={sources} onSend={conv.send} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intents.get(m.clientKey)} />

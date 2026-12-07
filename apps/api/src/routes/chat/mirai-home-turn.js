@@ -14,6 +14,7 @@ import { selectFragments } from "../../services/home-conversations/memory.js";
 import { ChatServiceError } from "./chat-service-error.js";
 import { runMiraiToolLoop } from "./mirai-tool-loop.js";
 import { sanitizeAssistantText, turnErrorText, WEB_PROMPT } from "./mirai-prompts.js";
+import { createThinkFilter } from "../../services/ai/ai-stream.js";
 
 const WRITE_TOOLS = new Set(["propose_action", "cancel_proposal"]);
 const MAX_TOOL_ITERATIONS = 6;
@@ -97,7 +98,12 @@ export function createMiraiHomeTurn({
   }
 
   // -> { text, results, records, modules, route, cancelled, run }. run: chat_mirai_run data without conversation ids.
-  async function homeTurn({ ctx, text, pieces, signal = null }) {
+  // onEvent (Block E1, optional): real progress while the turn runs. { type: 'stage', stage, tool? } when a step
+  // starts (understanding, web, context, thinking, tool, writing), { type: 'delta', text } for answer text as the
+  // model produces it, { type: 'reset' } when a round that streamed text turned out to call tools (that text is not
+  // the answer). No percentages and no reasoning: only what actually happens.
+  async function homeTurn({ ctx, text, pieces, signal = null, onEvent = null }) {
+    const emit = (e) => { try { onEvent?.(e); } catch { /* a closed stream never breaks the turn */ } };
     if (!checkRate(ctx.actorProfileId)) throw new ChatServiceError("Voy un poco saturado, dame un momento e intentalo de nuevo.", 429);
     const started = Date.now();
     const profile = profileNow();
@@ -112,6 +118,7 @@ export function createMiraiHomeTurn({
       conversationId: ctx.conversationId, surface: "home", workSession: ctx.workSession, documents: pieces.documents ?? [], userText,
     };
     // The classifier reads the same filtered history the answer does, never the raw conversation.
+    emit({ type: "stage", stage: "understanding" });
     const c = await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) });
     // Live in the Home only through Tavily (the query alone); the compound model would re-read the conversation.
     let route = c.route === "live" && webProvider !== "tavily" ? "chat" : c.route;
@@ -126,6 +133,7 @@ export function createMiraiHomeTurn({
       else if (!checkLiveRate(ctx.actorProfileId)) { finalText = "Estoy limitando las busquedas en internet; intenta en unos minutos."; runError = "live-rate-limited"; }
       else {
         try {
+          emit({ type: "stage", stage: "web" });
           finalText = (await callWeb({ conversationId: null, query: userText, signal, meter })) || "Busque pero no encontre un dato confiable ahora mismo.";
         } catch (err) {
           finalText = "No pude buscar eso ahora mismo, intentalo de nuevo en un momento.";
@@ -134,6 +142,7 @@ export function createMiraiHomeTurn({
       }
     } else {
       try {
+        emit({ type: "stage", stage: "context" });
         if (moduleTools) await moduleTools.toolset.startTurn(tctx).catch(() => null);
         const modulesLine = moduleTools ? await moduleTools.toolset.modulesLine(tctx).catch(() => null) : null;
         const built = buildContext({
@@ -148,11 +157,20 @@ export function createMiraiHomeTurn({
           runError = "context-overflow";
         } else {
           const out = await runMiraiToolLoop({
-            callModel: (messages, tools) => {
+            callModel: async (messages, tools) => {
               if (!budget.admit(messages, tools)) throw new BudgetExceeded();
-              return callGroqRaw({ task: "mirai_chat", messages, tools, toolChoice: "auto", maxTokens: limits.output, respectRateLimit: true, signal, meter });
+              emit({ type: "stage", stage: "thinking" });
+              let streamed = false;
+              const onDelta = onEvent ? createThinkFilter((t) => {
+                if (!streamed) { streamed = true; emit({ type: "stage", stage: "writing" }); }
+                emit({ type: "delta", text: t });
+              }) : null;
+              const msg = await callGroqRaw({ task: "mirai_chat", messages, tools, toolChoice: "auto", maxTokens: limits.output, respectRateLimit: true, signal, meter, onDelta });
+              if (streamed && msg?.tool_calls?.length) emit({ type: "reset" });
+              return msg;
             },
-            getTools: () => homeTools(tctx), runTool: runHomeTool,
+            getTools: () => homeTools(tctx),
+            runTool: (name, args, tctx2) => { emit({ type: "stage", stage: "tool", tool: name }); return runHomeTool(name, args, tctx2); },
             messages: built.messages, ctx: tctx, toolLog, clampToolResult: clampToolResultFor(profile), signal,
             maxIterations: MAX_TOOL_ITERATIONS,
             tooManyStepsText: "No pude terminar de revisarlo (demasiados pasos). Intenta con algo mas concreto.",
