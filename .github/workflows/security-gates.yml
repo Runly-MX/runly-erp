@@ -35,6 +35,8 @@ jobs:
           DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/runly_ci
       - name: Security suites
         run: pnpm test:security
+      - name: Home and MirAI authorization suites
+        run: pnpm test:home-security
 
   disposable-stack:
     if: github.event_name == 'workflow_dispatch' && inputs.disposable_stack
@@ -58,3 +60,5 @@ jobs:
         run: node scripts/security/verify-module-security.mjs
       - name: PostgREST exposure
         run: node scripts/security/verify-postgrest-exposure.mjs
+      - name: Home and MirAI security gate (tenant isolation, history after revocation, files, proposals, provider payloads)
+        run: pnpm verify:home-security
