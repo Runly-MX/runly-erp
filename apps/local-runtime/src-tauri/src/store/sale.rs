@@ -45,7 +45,10 @@ impl Store {
         let print = conn.query_row("SELECT job_id,state,origin,copy FROM print_job WHERE company_id=?1 AND doc_id=?2 ORDER BY created_at DESC, rowid DESC LIMIT 1", [company, sale_id],
             |r| Ok(json!({ "jobId": r.get::<_, String>(0)?, "state": r.get::<_, String>(1)?, "origin": r.get::<_, String>(2)?, "copy": r.get::<_, i64>(3)? == 1 }))).optional().map_err(db_err)?;
         let refund_state = Store::sale_refund_state(conn, sale_id, &receipt)?;
-        Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": "CONFIRMED_LOCAL", "sync": sync_state(&state), "refundState": refund_state, "receipt": receipt, "receiptIntact": intact,
+        let voided: Option<(String, Option<String>)> = conn.query_row("SELECT code,reason FROM sale_void WHERE sale_id=?1", [sale_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)?;
+        // Under an Edge the sale is an intent until the Edge's verified ack; VOIDED = the Edge refused it, nothing was sold.
+        let sale_state = if voided.is_some() { "VOIDED" } else if super::edge_mode() { if state == "ACKNOWLEDGED" { "CONFIRMED_EDGE" } else { "PENDING_EDGE" } } else { "CONFIRMED_LOCAL" };
+        Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": sale_state, "voided": voided.map(|v| json!({ "code": v.0, "reason": v.1 })), "sync": sync_state(&state), "refundState": refund_state, "receipt": receipt, "receiptIntact": intact,
             "total": receipt["totals"]["totalAmount"], "tendered": receipt["payments"][0]["tendered"], "change": receipt["payments"][0]["change"],
             "effects": { "print": print.unwrap_or(json!("NONE")), "drawer": "NOT_CONFIGURED" } }))
     }
@@ -196,7 +199,8 @@ impl Store {
         let got = self.journal_append(&tx, actor, &Op { op_id: &op_id, op_type: "commerce.sale.commit", contract_version: 2, payload: env }, now)?;
         if got != seq { return Err("SEQ_MISMATCH".into()); }
         // F02-D: the auto-print INTENT commits with the sale (recoverable after a crash); printing happens afterwards.
-        if let Some(printer) = self.auto_printer(&tx, who)? { self.job_insert(&tx, who, "SALE", Some(&sale_id), "AUTO", Some(&printer), None, now)?; }
+        // Under an Edge nothing is printed before the Edge confirms (edge_resolve inserts the job then).
+        if !super::edge_mode() { if let Some(printer) = self.auto_printer(&tx, who)? { self.job_insert(&tx, who, "SALE", Some(&sale_id), "AUTO", Some(&printer), None, now)?; } }
         fault("precommit")?;
         tx.commit().map_err(db_err)?;
         fault("postcommit")?;
@@ -204,6 +208,37 @@ impl Store {
         out["folioRemaining"] = json!(folio.remaining);
         out["folioLow"] = json!(folio.remaining < 100);
         Ok(out)
+    }
+
+    /// F03-B2: what the Edge decided about a sale of this terminal, from the VERIFIED ack already stored (commerce_ack).
+    /// APPLIED/DUPLICATE -> CONFIRMED_EDGE (and the automatic print intent is created now, once). A refusal (RECONCILE or
+    /// REJECTED_*) -> the sale is voided locally (append-only) and the drawer no longer counts it. Anything else (no ack,
+    /// waiting for a dependency, network) -> PENDING_VERIFICATION: nothing changes, the same operation is resent unchanged.
+    pub fn edge_resolve(&mut self, who: &Who, sale_id: &str, now: i64) -> Result<Value, String> {
+        let tx = self.begin()?;
+        let row: Option<(String, String, String)> = tx.query_row("SELECT s.op_id,o.state,s.folio_text FROM sale s JOIN outbox o ON o.op_id=s.op_id WHERE s.sale_id=?1 AND s.company_id=?2 AND s.terminal_id=?3", [sale_id, who.company, who.terminal],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db_err)?;
+        let (op_id, ostate, folio) = row.ok_or("SALE_NOT_FOUND")?;
+        let ack: Option<(String, Option<String>, Option<String>)> = tx.query_row("SELECT state,reason_code,reason FROM commerce_ack WHERE op_id=?1", [&op_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db_err)?;
+        let voided: bool = tx.query_row("SELECT COUNT(*) FROM sale_void WHERE sale_id=?1", [sale_id], |r| r.get::<_, i64>(0)).map_err(db_err)? > 0;
+        let out = if voided { json!({ "state": "VOIDED" }) } else if ostate == "ACKNOWLEDGED" {
+            if let Some(printer) = self.auto_printer(&tx, who)? {
+                let has: i64 = tx.query_row("SELECT COUNT(*) FROM print_job WHERE doc_id=?1 AND origin='AUTO'", [sale_id], |r| r.get(0)).map_err(db_err)?;
+                if has == 0 { self.job_insert(&tx, who, "SALE", Some(sale_id), "AUTO", Some(&printer), None, now)?; }
+            }
+            json!({ "state": "CONFIRMED_EDGE" })
+        } else if let Some((st, code, reason)) = ack.filter(|a| a.0 != "APPLIED" && a.0 != "DUPLICATE" && a.0 != "WAITING_DEPENDENCY") {
+            let code = code.unwrap_or_else(|| st.clone());
+            tx.execute("INSERT INTO sale_void(sale_id,company_id,op_id,code,reason,created_at) VALUES(?1,?2,?3,?4,?5,?6)", params![sale_id, who.company, op_id, code, reason, now]).map_err(db_err)?;
+            // Final for the outbox: nothing is resent (the Edge answered), the incident stays visible in the history.
+            tx.execute("UPDATE outbox SET state='CONFLICT', last_error=?2, updated_at=?3 WHERE op_id=?1 AND state<>'ACKNOWLEDGED'", params![op_id, format!("VOIDED_BY_EDGE:{code}"), now]).map_err(db_err)?;
+            json!({ "state": "VOIDED", "code": code, "reason": reason })
+        } else { json!({ "state": "PENDING_VERIFICATION", "outbox": ostate }) };
+        tx.commit().map_err(db_err)?;
+        let mut v = out;
+        v["ok"] = json!(true); v["saleId"] = json!(sale_id); v["folio"] = json!(folio);
+        if v["state"] == "CONFIRMED_EDGE" { v["sale"] = self.sale_result(&self.conn, who.company, sale_id, true)?; }
+        Ok(v)
     }
 
     /// Stops an attempt that did not commit. An attempt interrupted by a crash needs a reason (the cashier may have

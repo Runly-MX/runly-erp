@@ -16,6 +16,8 @@ commands.allow = [
   "local_history",
   "pos_cart",
   "pos_till",
+  "edge_sale_commit",
+  "edge_read",
   "pos_doc",
   "pos_print",
   "local_pending",

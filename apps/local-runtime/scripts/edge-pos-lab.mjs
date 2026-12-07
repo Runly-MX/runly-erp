@@ -1,0 +1,302 @@
+// F03-B2 integrated Edge POS laboratory (derived from edge-lab, F03-A). Two REAL Runly POS release-lab binaries sell through ONE Edge:
+// real wizard link, folio leases and shared stock from the Edge (no quotas), ack-gated confirmation, last-unit race, restart and Edge-down recovery.
+// Original F03-A header follows.
+// F03-A integrated Edge laboratory. One Runly Edge (apps/api/scripts/edge.mjs, its own process, PERMANENT, local CA)
+// over a disposable PostgreSQL 18 seeded with a synthetic company, and TWO independent Runly POS release-lab
+// processes (own data dirs, own WebView2 profiles, own device keys) provisioned through the real wizard by pinning
+// the Edge CA fingerprint. No lab CA root is given to the terminals: they trust only the pinned fingerprint.
+//
+// What this is: two processes on ONE machine talking over loopback (127.0.0.1). It is not a physical LAN between
+// different computers; that remains a pilot check. "Internet loss" = the central instance answering nothing (its
+// fault switch) plus a per-process connection census showing no remote address other than loopback; the machine's
+// real network is never touched.
+//
+// Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-lab.mjs     LAB_KEEP=1 keeps the run dir
+import { spawn, execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:https'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { RELEASE_LAB_EXE } from './lab-release.mjs'
+import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
+import { edgeCall, adminLogin, provisionDevice, deviceGet } from '../../api/scripts/edge-device-client.mjs'
+import { createEdgeCa, issueServerCert } from '../../api/src/edge/edge-pki.js'
+
+const RUN = `f03b2-edge-pos-${process.pid}-${randomUUID().slice(0, 8)}`
+const ROOT = join(tmpdir(), `runly-${RUN}`)
+const PIN = { cashier: '735204', supervisor: '482913' }
+const EDGE_ADMIN = ['admin@edge.test', 'contrasena-larga-de-lab']
+let failed = false
+const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 320)}` : ''}`) }
+const info = (name, detail) => console.log(`INFO ${name} - ${String(detail).slice(0, 600)}`)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
+const timedMs = async (fn) => { const t = performance.now(); const v = await fn(); return [v, Math.round(performance.now() - t)] }
+
+if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/build-pos.mjs lab (${RELEASE_LAB_EXE})`)
+
+/** One Runly POS release-lab process driven over CDP. */
+function pos(name, cdp) {
+  const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
+  t.launch = async () => {
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
+    await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
+    t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
+    t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
+    await t.page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
+  }
+  t.kill = async () => {
+    await t.browser?.close().catch(() => {})
+    try { execFileSync('taskkill', ['/F', '/T', '/PID', String(t.app.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
+    await until(async () => { try { await fetch(`http://127.0.0.1:${cdp}/json/version`); return false } catch { return true } }, 20000)
+    await sleep(600)
+  }
+  t.ev = (fn, a) => t.page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 160)}` }))
+  t.inv = (c, a) => t.ev(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [c, a])
+  t.sync = (base) => t.inv('sync_run', { baseUrl: base, real: true })
+  return t
+}
+const why = (r) => r?.e ?? JSON.stringify(r?.v ?? r).slice(0, 240)
+
+/** Remote endpoints of a process and its descendants (WebView2), from Get-NetTCPConnection. */
+function census(pid) {
+  const ps = `$ids=@(${pid}); $all=Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId; do { $n=$ids.Count; $ids=@($ids + ($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Sort-Object -Unique) } while ($ids.Count -ne $n);
+Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess -and $_.State -ne 'Listen' } | ForEach-Object { "$($_.OwningProcess)|$($_.RemoteAddress)|$($_.RemotePort)|$($_.State)" }`
+  const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8' }).trim()
+  return out ? out.split(/\r?\n/).map((l) => { const [p, addr, port, state] = l.split('|'); return { pid: Number(p), addr, port: Number(port), state } }) : []
+}
+const loopback = (c) => ['127.0.0.1', '::1', '0.0.0.0', '::'].includes(c.addr)
+
+let B, edge, impostor
+const T1 = pos('t1', 9700 + (process.pid % 150) * 2), T2 = pos('t2', 9701 + (process.pid % 150) * 2)
+const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
+const labAppDirExisted = existsSync(LAB_APP_DIR)
+const metrics = {}
+try {
+  mkdirSync(ROOT, { recursive: true })
+  writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-pos-lab.mjs', run: RUN, pid: process.pid, createdAt: new Date().toISOString() }))
+  B = await startRealBackend({ products: 300 })
+  const A = B.company.id
+  const terminals = { t1: await B.uuid(), t2: await B.uuid() }
+  for (const [k, n] of [['t1', 'Caja 1'], ['t2', 'Caja 2']]) await B.db.posTerminal.create({ data: { id: terminals[k], companyId: A, outletId: B.outletA, name: n } })
+  await B.db.posPaymentMethod.create({ data: { companyId: A, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
+  // Shared-stock products (tracked) at outlet A: a bulk item and a single last unit.
+  const track = async (sku, qty) => { const id = B.ids.simple[sku.n]; await B.db.catalogProduct.update({ where: { id }, data: { trackStock: true, stock: qty } }); await B.db.catalogStockBalance.create({ data: { companyId: A, productId: id, outletId: B.outletA, scope: 'OUTLET', quantity: qty } }); return { id, ...(await B.db.catalogProduct.findUnique({ where: { id }, select: { sku: true, price: true } })) } }
+  const BULK = await track({ n: 10 }, 50), LAST = await track({ n: 11 }, 1), PRICED = await track({ n: 12 }, 20)
+  const stockOf = async (p) => (await B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity
+  const other = await B.db.company.create({ data: { id: await B.uuid(), name: 'Otra empresa', slug: `otra-${Date.now()}` } })
+  // From here on the central instance answers nothing: everything the terminals do goes through the Edge.
+  B.faults.offline = true
+
+  // ---- 1-2. Edge initialisation and persistent identity ----
+  const dataDir = join(ROOT, 'edge-data'), custody = join(ROOT, 'edge-custody', 'root.json')
+  const [init, initMs] = await timedMs(async () => runEdgeCli(['init', '--data', dataDir, '--custody', custody, '--database', B.databaseUrl, '--company', A, '--outlet', B.outletA, '--name', 'Sucursal Centro']))
+  runEdgeCli(['add-admin', '--data', dataDir, '--identifier', EDGE_ADMIN[0], '--profile', B.users.admin], `${EDGE_ADMIN[1]}\n`)
+  edge = await startEdgeProcess({ dataDir, databaseUrl: B.databaseUrl })
+  const port = Number(new URL(edge.url).port)
+  const URL_ = edge.url
+  const ca = JSON.parse(readFileSync(join(dataDir, 'edge.json'), 'utf8')).caCertPem
+  const fpDisplay = init.fingerprint.toUpperCase().match(/.{1,4}/g).join('-')
+  metrics.edgeInitMs = initMs; metrics.edgeStartMs = edge.startMs
+  step('S1. Edge initialised as PERMANENT for one company and outlet, started as its own HTTPS process', init.ok && edge.mode === 'PERMANENT' && URL_.startsWith('https://127.0.0.1:'), `${URL_} ${init.edgeId}`)
+  let token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
+  const adminCall = (method, path, body) => edgeCall(`${URL_}${path}`, { method, ca, body, headers: { authorization: `Bearer ${token}`, 'x-runly-company-id': A } })
+
+  for (const id of Object.values(terminals)) await adminCall('POST', `/edge/terminals/${id}/series`, {})
+
+  // ---- 3. Provisioning of both terminals through the real wizard, pinning the displayed fingerprint ----
+  await T1.launch(); await T2.launch()
+  const probeBad = await T1.inv('edge_probe', { apiUrl: URL_, fingerprint: createEdgeCa({ edgeId: 'otro' }).fingerprint })
+  const probe = await T1.inv('edge_probe', { apiUrl: URL_, fingerprint: fpDisplay })
+  step('S17a. the wizard probe trusts only the pinned fingerprint: another Edge CA fingerprint is refused at TLS (nothing sent)', !probeBad.ok && probeBad.e === 'TLS_CERTIFICATE_REJECTED' && probe.ok && probe.v.name === 'Sucursal Centro' && probe.v.mode === 'PERMANENT', `${why(probeBad)} ${why(probe)}`)
+  const scoped = await T1.inv('identity_provision_options', { input: { apiUrl: URL_, identifier: EDGE_ADMIN[0], password: EDGE_ADMIN[1], companyId: other.id, edgeFingerprint: fpDisplay } })
+  step('S16a. the Edge refuses another company scope from a real terminal (EDGE_SCOPE)', !scoped.ok && /EDGE_SCOPE|HTTP_403/.test(scoped.e), why(scoped))
+
+  async function wizard(t) {
+    const box = t.page.locator('#setupBody')
+    const inputs = box.locator('input')
+    await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
+    await box.getByRole('button', { name: 'Conectar' }).click()
+    const terminalStep = await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)
+    if (!terminalStep) return { ok: false, e: await t.page.locator('#setupMsg').textContent() }
+    const listed = await t.ev(() => ({ outlets: [...document.querySelectorAll('#setupBody select')[0].options].map((o) => o.textContent), terminals: [...document.querySelectorAll('#setupBody select')[1].options].map((o) => o.value) }))
+    await t.ev((id) => { const s = document.querySelectorAll('#setupBody select')[1]; s.value = id; s.dispatchEvent(new Event('change')) }, terminals[t.name])
+    await box.getByRole('button', { name: 'Continuar' }).click()
+    await until(async () => (await box.locator('.setup-users li').count()) > 0, 10000)
+    await t.ev(([pins]) => {
+      for (const li of document.querySelectorAll('#setupBody .setup-users li')) {
+        const pin = pins[li.querySelector('label span').textContent.split(' · ')[0]]; if (!pin) continue
+        li.querySelector('input[type=checkbox]').click()
+        const [a, b] = li.querySelectorAll('input[type=password]'); a.value = pin; b.value = pin
+      }
+    }, [{ Cajero: PIN.cashier, Supervisor: PIN.supervisor }])
+    const t0 = performance.now()
+    await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+    const done = await until(async () => (await box.locator('.setup-check').count()) > 0, 60000)
+    return { ok: !!done, ms: Math.round(performance.now() - t0), listed, checklist: await box.locator('.setup-check').textContent().catch(() => ''), msg: await t.page.locator('#setupMsg').textContent() }
+  }
+  const w1 = await wizard(T1), w2 = await wizard(T2)
+  const st1 = (await T1.inv('identity_status')).v, st2 = (await T2.inv('identity_status')).v
+  metrics.provisionAndFirstDownloadMs = [w1.ms, w2.ms]
+  step('S3. both terminals provisioned by the Edge through the wizard: own device ids, trust = this Edge, link pinned to its CA fingerprint; the wizard listed only the Edge outlet',
+    w1.ok && w2.ok && st1?.deviceId && st2?.deviceId && st1.deviceId !== st2.deviceId && st1.instanceId === init.edgeId && st2.instanceId === init.edgeId &&
+    st1.edge?.caFingerprint === init.fingerprint && st2.edge?.base === URL_ && w1.listed.outlets.length === 1 && w1.listed.terminals.every((x) => Object.values(terminals).includes(x)),
+    `${w1.e ?? ''} ${JSON.stringify(w1.listed)} ${st1?.instanceId} ${JSON.stringify(st1?.edge)}`)
+  info('S3 wizard checklist (T1)', `${w1.checklist} | ${w1.msg}`)
+
+  // ---- 4-5. Operator authentication and shared catalog ----
+  const l1 = await T1.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  const l2 = await T2.inv('identity_login', { userId: B.users.supervisor, pin: PIN.supervisor })
+  const bad = await T2.inv('identity_login', { userId: B.users.cashier, pin: '000000' })
+  step('S4. operators authenticate locally with their PIN on each terminal; a wrong PIN is refused', l1.v?.ok === true && l2.v?.ok === true && bad.v?.ok === false, `${why(l1)} ${why(l2)} ${why(bad)}`)
+  const ss1 = (await T1.inv('sync_status')).v?.status, ss2 = (await T2.inv('sync_status')).v?.status
+  step('S5. both terminals hold the SAME complete catalog served by the Edge', ss1?.projection?.state === 'COMPLETE' && ss2?.projection?.state === 'COMPLETE' && ss1.catalogItems > 0 && ss1.catalogItems === ss2.catalogItems, `${ss1?.catalogItems} ${ss2?.catalogItems} ${ss1?.projection?.state}`)
+
+  // ---- shared helpers for real-binary sales ----
+  const ev = (t, fn, a) => t.ev(fn, a)
+  const cart = (t, a, x) => ev(t, ([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const till = (t, a, x) => ev(t, ([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const prep = async (t, lines) => {
+    const c = (await cart(t, 'create')).v
+    for (const [sku, qty] of lines) { const r = await cart(t, 'add', { cartId: c.cartId, code: sku, qty }); if (!r.ok) return r }
+    const g = (await cart(t, 'get', { cartId: c.cartId })).v
+    return cart(t, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })
+  }
+  /** Local charge (the intent), then the Edge's verdict. Returns both so the lab can see the two phases. */
+  const sell = async (t, lines, tendered = '2000.00') => {
+    const p = await prep(t, lines); if (!p.ok) return { prepared: p }
+    const attemptId = randomUUID()
+    await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    const [charge, chargeMs] = await timedMs(() => till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered }] }))
+    if (!charge.ok) return { prepared: p, charge }
+    const [commit, commitMs] = await timedMs(() => t.inv('edge_sale_commit', { saleId: charge.v.saleId }))
+    return { prepared: p, charge, commit: commit.v, commitRaw: commit, chargeMs, commitMs, attemptId, saleId: charge.v.saleId }
+  }
+  const orders = (p) => B.db.posOrder.count({ where: { companyId: A, lines: { some: { productId: p.id } } } })
+
+  // ---- P1: shared stock mode: no quotas, folio range from the Edge ----
+  await T1.sync(URL_); await T2.sync(URL_)
+  const folio1 = (await cart(T1, 'folio')).v, quotas1 = (await cart(T1, 'quotas')).v
+  step('P1. under an Edge each register has its own folio range from the Edge and NO stock quota (the Edge ledger is the only stock authority)', folio1?.series && Number(folio1.remaining ?? folio1.available ?? 1) > 0 && (quotas1?.quotas ?? []).length === 0, `${JSON.stringify(folio1).slice(0, 200)} ${JSON.stringify(quotas1).slice(0, 80)}`)
+
+  // ---- P2-P3: independent cash sessions, shared availability from the Edge ----
+  const o1 = await till(T1, 'open', { opId: randomUUID(), opening: '500.00' }), o2 = await till(T2, 'open', { opId: randomUUID(), opening: '300.00' })
+  await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  const inv1 = (await T1.inv('edge_read', { kind: 'inventory' })).v?.edge, inv2 = (await T2.inv('edge_read', { kind: 'inventory' })).v?.edge
+  const avail = (i, p) => i?.items?.find((x) => x.productId === p.id)?.sellable
+  step('P2. both registers open their own cash sessions (each with its own float)', o1.ok && o2.ok, `${why(o1)} ${why(o2)}`)
+  step('P3. both registers read the SAME live availability from the Edge (the last unit is visible to both; a figure shown is not a reservation)', avail(inv1, LAST) === 1 && avail(inv2, LAST) === 1 && avail(inv1, BULK) === 50, `${avail(inv1, LAST)} ${avail(inv2, LAST)} ${avail(inv1, BULK)}`)
+
+  // ---- P4: a normal sale is confirmed only by the Edge ----
+  const n1 = await sell(T1, [[BULK.sku, 2]])
+  const dbOrder = await B.db.posOrder.findFirst({ where: { id: n1.saleId }, include: { receipts: true } })
+  step('P4. a sale is first an intent (PENDING_EDGE), then CONFIRMED_EDGE only after the Edge applied it: order, receipt with the register folio and ledger consumption exist on the Edge (stock 50 -> 48)',
+    n1.charge?.v?.state === 'PENDING_EDGE' && n1.commit?.state === 'CONFIRMED_EDGE' && dbOrder?.status === 'PAID' && dbOrder.receipts[0]?.folioText === n1.charge.v.folio && (await stockOf(BULK)) === 48, `${n1.charge?.v?.state} ${n1.commit?.state} ${dbOrder?.status} stock=${await stockOf(BULK)} ${why(n1.commitRaw ?? n1.charge ?? {})}`)
+  const again = await T1.inv('edge_sale_commit', { saleId: n1.saleId })
+  step('P5. asking again (double Enter, lost reply, restart) returns the same confirmed sale and creates nothing new', again.v?.state === 'CONFIRMED_EDGE' && (await orders(BULK)) === 1 && (await stockOf(BULK)) === 48, `${again.v?.state} orders=${await orders(BULK)}`)
+
+  // ---- P6: the last unit: both registers prepare it, only the Edge decides ----
+  const [pa, pb] = [await prep(T1, [[LAST.sku, 1]]), await prep(T2, [[LAST.sku, 1]])]
+  const charge = async (t, p) => { const attemptId = randomUUID(); await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash }); return till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '500.00' }] }) }
+  const [ca1, ca2] = await Promise.all([charge(T1, pa), charge(T2, pb)]) // both local intents exist; neither is a sale yet
+  const [v1, v2] = await Promise.all([T1.inv('edge_sale_commit', { saleId: ca1.v.saleId }), T2.inv('edge_sale_commit', { saleId: ca2.v.saleId })])
+  const verdicts = [v1.v?.state, v2.v?.state].sort(), loserV = v1.v?.state === 'VOIDED' ? v1.v : v2.v, loserSale = v1.v?.state === 'VOIDED' ? ca1.v.saleId : ca2.v.saleId, loserT = v1.v?.state === 'VOIDED' ? T1 : T2
+  step('P6. two REAL registers hold the last unit: exactly one sale is confirmed by the Edge, the other is VOIDED with INSUFFICIENT_STOCK; the Edge has one order, stock 0 and nothing of the loser',
+    verdicts.join() === 'CONFIRMED_EDGE,VOIDED' && loserV?.code === 'INSUFFICIENT_STOCK' && (await orders(LAST)) === 1 && (await stockOf(LAST)) === 0 && !(await B.db.posOrder.findFirst({ where: { id: loserSale } })), `${verdicts} ${loserV?.code} orders=${await orders(LAST)} stock=${await stockOf(LAST)}`)
+  const cur = (await till(loserT, 'current')).v
+  const loserHist = (await till(loserT, 'sale', { saleId: loserSale })).v
+  step('P7. the refused sale does not count in the loser drawer (its sales count and expected exclude it) and its local copy says VOIDED with the Edge reason', loserHist?.state === 'VOIDED' && loserHist.voided?.code === 'INSUFFICIENT_STOCK' && cur?.salesCount === (loserT === T1 ? 1 : 0), `${loserHist?.state} salesCount=${cur?.salesCount}`)
+
+  // ---- P8: price changed on the Edge while a cart is open ----
+  const pc = await prep(T2, [[PRICED.sku, 1]])
+  const chg = await adminCall('PATCH', `/edge/catalog/products/${PRICED.id}`, { price: '77.00' })
+  const staleCharge = await charge(T2, pc)
+  const staleV = await T2.inv('edge_sale_commit', { saleId: staleCharge.v.saleId })
+  step('P8a. a price changed on the Edge after the register prepared the cart (no catalog sync yet): the Edge refuses the old price (PRICE_CHANGED), nothing is sold at it', chg.status === 200 && staleV.v?.state === 'VOIDED' && staleV.v?.code === 'PRICE_CHANGED' && (await orders(PRICED)) === 0, `${chg.status} ${staleV.v?.state} ${staleV.v?.code}`)
+  const pc2 = await prep(T2, [[PRICED.sku, 1]]) // prepared at the old local price again
+  await T2.sync(URL_)
+  const review = await cart(T2, 'get', { cartId: pc2.v?.cartId })
+  step('P8b. after the register syncs the new price the open cart asks for review before charging (never silently re-priced)', JSON.stringify(review.v?.review ?? review.v?.state ?? review).includes('PRICE') || review.v?.state === 'NEEDS_REVIEW' || (review.v?.review ?? []).length > 0, JSON.stringify(review.v?.review ?? review.v?.state).slice(0, 200))
+  await cart(T2, 'cancel', { cartId: pc2.v?.cartId })
+
+  // ---- P9: abrupt close of a register after the local intent, before the Edge answered ----
+  const p9 = await prep(T1, [[BULK.sku, 1]])
+  const att9 = randomUUID(); await till(T1, 'chargeBegin', { attemptId: att9, cartId: p9.v.cartId, hash: p9.v.preparedHash })
+  const c9 = await till(T1, 'charge', { attemptId: att9, payments: [{ method: 'CASH', tendered: '100.00' }] })
+  await T1.kill(); await T1.launch()
+  await T1.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  const r9 = await T1.inv('edge_sale_commit', { saleId: c9.v.saleId })
+  step('P9. the register is killed after it recorded the sale intent and before asking the Edge; after restart the same operation is sent and the Edge confirms it once (stock 48 -> 47)',
+    c9.v?.state === 'PENDING_EDGE' && r9.v?.state === 'CONFIRMED_EDGE' && (await orders(BULK)) === 2 && (await stockOf(BULK)) === 47, `${c9.v?.state} ${r9.v?.state} orders=${await orders(BULK)} stock=${await stockOf(BULK)}`)
+
+  // ---- P10: Edge down: safe block, nothing sold, same operation confirmed when it returns ----
+  const p10 = await prep(T1, [[BULK.sku, 1]])
+  const att10 = randomUUID(); await till(T1, 'chargeBegin', { attemptId: att10, cartId: p10.v.cartId, hash: p10.v.preparedHash })
+  const c10 = await till(T1, 'charge', { attemptId: att10, payments: [{ method: 'CASH', tendered: '100.00' }] })
+  await edge.stop()
+  const down = await T1.inv('edge_sale_commit', { saleId: c10.v.saleId })
+  const noRead = await T1.inv('edge_read', { kind: 'inventory' })
+  step('P10. Edge stopped: the sale stays PENDING_VERIFICATION (never confirmed, never charged twice), availability cannot be read, nothing is taken from local stock',
+    down.v?.state === 'PENDING_VERIFICATION' && noRead.v?.ok === false && (await orders(BULK)) === 2 && (await stockOf(BULK)) === 47, `${down.v?.state} ${JSON.stringify(noRead.v).slice(0, 80)}`)
+  edge = await startEdgeProcess({ dataDir, databaseUrl: B.databaseUrl, port })
+  token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
+  const resent = await until(async () => { const r = await T1.inv('edge_sale_commit', { saleId: c10.v.saleId }); return r.v?.state === 'CONFIRMED_EDGE' ? r : null }, 120000, 3000)
+  step('P11. Edge restarted: the SAME pending operation is delivered and confirmed exactly once (stock 47 -> 46, one more order, same folio)', !!resent && (await orders(BULK)) === 3 && (await stockOf(BULK)) === 46 && resent.v.sale?.folio === c10.v.folio, `${resent?.v?.state} orders=${await orders(BULK)} stock=${await stockOf(BULK)}`)
+
+  // ---- P12: a sale from the real UI (scan, F8, cash, Enter) ----
+  await T2.page.evaluate(() => window.runlyPos.clear())
+  const scan = async (code) => { await T2.page.focus('#scan'); await T2.page.fill('#scan', ''); await T2.page.keyboard.type(code, { delay: 0 }); await T2.page.keyboard.press('Enter'); await sleep(120) }
+  await scan(BULK.sku)
+  const t0 = performance.now()
+  await T2.page.keyboard.press('F8')
+  const panel = await until(async () => (await T2.page.locator('#chargebox input.cash').count()) > 0, 10000, 50)
+  await T2.page.type('#chargebox input.cash', '500', { delay: 40 })
+  await T2.page.focus('#chargebox input.cash'); await T2.page.keyboard.press('Enter')
+  const done = await until(async () => { const b = await T2.page.evaluate(() => document.getElementById('chargebox').textContent); return /Venta confirmada por el Edge/.test(b) ? b : null }, 15000, 50)
+  metrics.uiEnterToEdgeConfirmedMs = Math.round(performance.now() - t0)
+  step('P12. from the real UI (scan, F8, cash, Enter) the screen says "Venta confirmada por el Edge" only after the Edge applied it', !!panel && !!done && (await orders(BULK)) === 4 && (await stockOf(BULK)) === 45, `${(done ?? '').slice(0, 120)} orders=${await orders(BULK)}`)
+
+  // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
+  const closeOf = async (t) => { const z = await till(t, 'count', { counted: '0.00' }); if (!z.ok) console.log('COUNT0', JSON.stringify(z).slice(0, 300)); const c = (await till(t, 'current')).v; const z2 = await till(t, 'count', { counted: c.summary?.expected ?? c.expected }); if (!z2.ok) console.log('COUNT2', JSON.stringify(z2).slice(0, 300), JSON.stringify(c).slice(0, 300)); return till(t, 'close', { opId: randomUUID() }) }
+  const [cl1, cl2] = [await closeOf(T1), await closeOf(T2)]
+  await Promise.all([T1.inv('sync_run', { baseUrl: URL_, real: true }), T2.inv('sync_run', { baseUrl: URL_, real: true })])
+  await sleep(500); await Promise.all([T1.sync(URL_), T2.sync(URL_)])
+  const sessions = await B.db.posSession.findMany({ where: { companyId: A }, select: { terminalId: true, status: true } })
+  const pend = [(await T1.inv('commerce_status')).v?.status, (await T2.inv('commerce_status')).v?.status]
+  step('P13. each register closes its own cash session and the Edge accepts both closes (the refused sale was excluded from the drawer): both sessions CLOSED on the Edge, nothing pending',
+    cl1.ok && cl2.ok && sessions.length === 2 && sessions.every((s) => s.status === 'CLOSED') && pend.every((p) => p.pending === 0 && p.salesPending === 0), `${why(cl1)} ${why(cl2)} ${JSON.stringify(sessions.map((s) => s.status))} ${JSON.stringify(pend)}`)
+
+  // ---- P14: durable events, isolation, revocation, measurements ----
+  const inbox = await B.db.posCommerceInbox.groupBy({ by: ['state'], where: { companyId: A }, _count: true })
+  const applied = inbox.find((i) => i.state === 'APPLIED')?._count ?? 0
+  step('P14. every accepted operation is a durable inbox event on the Edge (state APPLIED); the refused one is recorded as RECONCILE with its reason, not applied', applied >= 7 && inbox.some((i) => i.state === 'RECONCILE'), JSON.stringify(inbox))
+  const sellTimes = []
+  const reopen = await till(T1, 'open', { opId: randomUUID(), opening: '100.00' })
+  for (let i = 0; i < 15 && reopen.ok; i++) { const r = await sell(T1, [[BULK.sku, 1]], '500.00'); if (r.commit?.state === 'CONFIRMED_EDGE') sellTimes.push(Math.round(r.chargeMs + r.commitMs)) }
+  const pctl = (a, p) => { const x = [...a].sort((m, n) => m - n); return x[Math.min(x.length - 1, Math.floor(p * x.length))] }
+  metrics.realRegisterSaleConfirmMs = { n: sellTimes.length, p50: pctl(sellTimes, 0.5), p95: pctl(sellTimes, 0.95), note: 'invoke -> local intent -> Edge ack -> invoke result; no UI render' }
+  step('P15. measured on the real register: local intent + Edge confirmation, sequential (loopback, release lab binary, no UI render)', sellTimes.length === 15 && pctl(sellTimes, 0.95) < 300, JSON.stringify(metrics.realRegisterSaleConfirmMs))
+  const rvk = await adminCall('POST', `/offline-devices/${st2.deviceId}/revoke`, { reason: 'Prueba', kind: 'ADMINISTRATIVE' })
+  const p16 = await prep(T2, [[BULK.sku, 1]]).catch(() => null)
+  const revSale = p16?.ok ? await till(T2, 'chargeBegin', { attemptId: randomUUID(), cartId: p16.v.cartId, hash: p16.v.preparedHash }) : null
+  await T2.sync(URL_)
+  const revoked = (await T2.inv('identity_status')).v?.revoked === true
+  const t1ok = await sell(T1, [[BULK.sku, 1]], '500.00')
+  step('P16. a revoked register stops (revoked on its next contact) while the other keeps selling through the Edge', rvk.status === 200 && revoked && t1ok.commit?.state === 'CONFIRMED_EDGE', `${rvk.status} ${revoked} ${t1ok.commit?.state}`)
+  console.log(`METRICS ${JSON.stringify(metrics)}`)
+} catch (err) {
+  step('lab aborted', false, err?.stack ?? err)
+} finally {
+  await T1.kill().catch(() => {}); await T2.kill().catch(() => {})
+  impostor?.close()
+  await edge?.stop?.().catch(() => {})
+  await B?.stop().catch(() => {})
+  await sleep(800)
+  if (existsSync(join(ROOT, '.runly-lab-owner')) && !process.env.LAB_KEEP) rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 })
+  if (!labAppDirExisted && existsSync(LAB_APP_DIR) && readdirSync(LAB_APP_DIR).length === 0) rmSync(LAB_APP_DIR, { recursive: true })
+  console.log(failed ? 'RESULT: FAIL' : 'RESULT: PASS')
+  process.exit(failed ? 1 : 0)
+}

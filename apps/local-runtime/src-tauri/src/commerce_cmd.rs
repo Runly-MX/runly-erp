@@ -134,3 +134,53 @@ pub fn commerce_status(window: WebviewWindow, rt: Rt<'_>, sale_ids: Option<Vec<S
     let ids = sale_ids.unwrap_or_default();
     Ok(json!({ "ok": true, "revoked": revoked, "status": st.commerce_status()?, "sales": if ids.is_empty() { Value::Null } else { st.commerce_sale_states(&ids[..ids.len().min(200)])? } }))
 }
+
+/// F03-B2: confirms a sale under a Runly Edge. Sends the pending commercial operations to the LINKED Edge (never to
+/// another base), then reads what the Edge decided from its verified, signed ack: CONFIRMED_EDGE, VOIDED (the Edge refused
+/// it; nothing was sold) or PENDING_VERIFICATION (no usable answer: the same operation is resent unchanged, nothing is
+/// charged again). A successful HTTP reply alone confirms nothing.
+#[tauri::command]
+pub async fn edge_sale_commit(window: WebviewWindow, rt: Rt<'_>, sale_id: String) -> Result<Value, String> {
+    guard(&window)?;
+    let (base, device_id, instance_id) = {
+        let r = lock(&rt)?;
+        let link = r.identity()?.edge.ok_or("NOT_EDGE_LINKED")?;
+        let (d, _, i) = r.sync_context()?;
+        (link.base, d, i)
+    };
+    let base = https_or_debug(&base)?;
+    let http = crate::net::client_pinned(15, lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
+    let push = commerce_push(&rt, &http, &base, &device_id, &instance_id).await;
+    let mut out = lock(&rt)?.pos_till("edgeResolve", &json!({ "saleId": sale_id }), now())?;
+    out["push"] = json!({ "error": push["error"], "acknowledged": push["acknowledged"], "waiting": push["waiting"], "reconcile": push["reconcile"] });
+    Ok(out)
+}
+
+/// F03-B2: live reads from the LINKED Edge (device-signed GET, pinned TLS). Closed set: inventory, history, sale. What
+/// comes back is information for the cashier, never authorization: the Edge re-validates everything when it confirms.
+#[tauri::command]
+pub async fn edge_read(window: WebviewWindow, rt: Rt<'_>, kind: String, arg: Option<String>) -> Result<Value, String> {
+    guard(&window)?;
+    let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+    let path = match (kind.as_str(), arg.as_deref()) {
+        ("inventory", _) => "/offline-devices/sync/inventory".to_string(),
+        ("history", Some(scope)) if scope == "terminal" || scope == "outlet" => format!("/offline-devices/sync/history?scope={scope}"),
+        ("sale", Some(id)) if !id.is_empty() && id.len() <= 80 => format!("/offline-devices/sync/sales/{}", enc(id)),
+        _ => return Err("UNKNOWN_READ".into()),
+    };
+    let (base, device_id, instance_id) = {
+        let r = lock(&rt)?;
+        let link = r.identity()?.edge.ok_or("NOT_EDGE_LINKED")?;
+        let (d, _, i) = r.sync_context()?;
+        (link.base, d, i)
+    };
+    let base = https_or_debug(&base)?;
+    let http = crate::net::client_pinned(15, lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
+    let t = now();
+    let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, t, path.as_bytes())?;
+    match http.get(format!("{base}{path}")).header("x-runly-device", &device_id).header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).send().await {
+        Ok(r) if r.status().is_success() => Ok(json!({ "ok": true, "edge": r.json::<Value>().await.unwrap_or(Value::Null) })),
+        Ok(r) => { let s = r.status().as_u16(); let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)); Ok(json!({ "ok": false, "reason": code.unwrap_or_else(|| format!("HTTP_{s}")) })) }
+        Err(e) => Ok(json!({ "ok": false, "reason": crate::net::reason(&e) })),
+    }
+}

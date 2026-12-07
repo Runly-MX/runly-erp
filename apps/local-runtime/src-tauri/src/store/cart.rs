@@ -122,6 +122,9 @@ impl Store {
 
     /// Units this item can still give a cart: quota - known consumption - what OTHER carts hold. None = no valid quota.
     pub(crate) fn quota_free(tx: &Transaction, company: &str, item: &str, except_cart: &str, now: i64) -> Result<Option<i64>, String> {
+        // Under an Edge there are no terminal quotas: this is NOT unlimited stock, it only means the local check defers to the
+        // Edge, which re-validates against its ledger when the sale is confirmed (INSUFFICIENT_STOCK refuses it, nothing applies).
+        if super::edge_mode() { return Ok(Some(i64::MAX / 4)); }
         let q: Option<(i64, i64, i64)> = tx
             .query_row(
                 "SELECT SUM(assigned),SUM(consumed_known),MIN(COALESCE(expires_at,9223372036854775807)) FROM stock_quota WHERE company_id=?1 AND item_id=?2 HAVING COUNT(*)>0",

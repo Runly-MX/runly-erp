@@ -23,6 +23,12 @@ use std::path::{Path, PathBuf};
 pub use crypto::Keys;
 pub use migrations::{Migration, MIGRATIONS};
 
+/// F03-B2: the device is linked to a Runly Edge. Under an Edge the Edge's PostgreSQL ledger is the only stock authority:
+/// a register holds no stock quota, never treats a cached figure as authorization, and a sale is confirmed only by the
+/// Edge's verified ack. Process-wide because one device is linked to exactly one authority.
+pub static EDGE_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn edge_mode() -> bool { EDGE_MODE.load(std::sync::atomic::Ordering::Relaxed) }
+
 pub struct Store {
     pub conn: Connection,
     pub keys: Keys,

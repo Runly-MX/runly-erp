@@ -61,6 +61,8 @@ pub fn run() {
             commands::identity_recover_export,
             commerce_cmd::commerce_recovery,
             commerce_cmd::commerce_status,
+            commerce_cmd::edge_sale_commit,
+            commerce_cmd::edge_read,
         ])
         .run(tauri::generate_context!())
         .expect("runly local runtime failed to start");

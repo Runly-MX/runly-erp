@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edge-sale-commit"
+description = "Enables the edge_sale_commit command without any pre-configured scope."
+commands.allow = ["edge_sale_commit"]
+
+[[permission]]
+identifier = "deny-edge-sale-commit"
+description = "Denies the edge_sale_commit command without any pre-configured scope."
+commands.deny = ["edge_sale_commit"]

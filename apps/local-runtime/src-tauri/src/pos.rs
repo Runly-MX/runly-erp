@@ -88,7 +88,7 @@ impl Runtime {
     pub fn pos_till(&mut self, action: &str, a: &Value, now: i64) -> Result<Value, String> {
         if APP_ID != "runly.pos" { return Err("NOT_POS".into()); }
         let (capname, intent) = match action {
-            "current" | "movements" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" => ("sale.create", "read"),
+            "current" | "movements" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" => ("sale.create", "read"),
             "open" => ("session.open", "create"),
             "movement" => ("cash.movement", "create"),
             "count" | "resume" | "close" => ("session.close", "create"),
@@ -139,6 +139,7 @@ impl Runtime {
             "incidents" => st.till_incidents(&who, a["limit"].as_i64().unwrap_or(50)),
             "attempts" => st.charge_pending(&who),
             "chargeStatus" => st.charge_status(&who, &uuid("attemptId")?),
+            "edgeResolve" => st.edge_resolve(&who, &uuid("saleId")?, now),
             "sales" => st.sales_list(&who, a),
             "sale" => st.sale_get(&who, a["saleId"].as_str(), a["folio"].as_str()),
             "open" => st.till_open(&who, &actor, op(a)?, s(a, "opening")?, &a["denominations"], now),

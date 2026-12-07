@@ -24,6 +24,8 @@ fn main() {
         "identity_recover_export",
         "commerce_recovery",
         "commerce_status",
+        "edge_sale_commit",
+        "edge_read",
     ])))
     .expect("Tauri build configuration failed");
 }

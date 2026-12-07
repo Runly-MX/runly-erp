@@ -111,6 +111,7 @@ impl Runtime {
             Ok(store) => {
                 let _ = store.recover_in_flight(0);
                 self.store = Some(store);
+                if let Ok(id) = self.identity() { crate::store::EDGE_MODE.store(id.edge.is_some(), std::sync::atomic::Ordering::Relaxed); }
                 if let Err(e) = self.import_legacy_queue() {
                     self.storage_error = Some(format!("LEGACY_IMPORT_FAILED:{e}"));
                 }
@@ -455,6 +456,7 @@ impl Runtime {
     pub fn set_edge_link(&self, link: Option<EdgeLink>) -> Result<(), String> {
         let mut id = self.identity()?;
         id.edge = link;
+        crate::store::EDGE_MODE.store(id.edge.is_some(), std::sync::atomic::Ordering::Relaxed);
         self.save_identity(&id)
     }
     /// Pinned fingerprint for `base`: None for an instance-provisioned device; EDGE_LINKED when an Edge-linked

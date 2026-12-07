@@ -63,10 +63,11 @@ impl Store {
 
     pub(crate) fn summary(&self, conn: &rusqlite::Connection, company: &str, session: &str) -> Result<Summary, String> {
         let mut s = Summary { opening: 0, sales: 0, sales_count: 0, cash_in: 0, cash_out: 0, corr_in: 0, corr_out: 0, refunds: 0, refunds_count: 0, movements: 0 };
-        let mut st = conn.prepare_cached("SELECT movement_id,kind,body,body_mac FROM cash_movement WHERE session_id=?1").map_err(db_err)?;
-        let rows = st.query_map([session], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, String>(3)?))).map_err(db_err)?;
+        let mut st = conn.prepare_cached("SELECT m.movement_id,m.kind,m.body,m.body_mac,EXISTS(SELECT 1 FROM sale_void v WHERE v.op_id=m.op_id) FROM cash_movement m WHERE m.session_id=?1").map_err(db_err)?;
+        let rows = st.query_map([session], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)? == 1))).map_err(db_err)?;
         for r in rows {
-            let (id, kind, b, m) = r.map_err(db_err)?;
+            let (id, kind, b, m, voided) = r.map_err(db_err)?;
+            if voided { continue; } // F03-B2: a sale the Edge refused never reaches the drawer
             let a = crate::money::cents(self.open_json(&aad("cash", company, &id), &b, &m)?["amount"].as_str().ok_or("RECORD_CORRUPT")?)?;
             s.movements += 1;
             match kind.as_str() {

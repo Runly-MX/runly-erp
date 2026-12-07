@@ -129,14 +129,38 @@
       else P.say(P.explain(e), 'bad')
     }
     if (charging) { charging.busy = false; button.disabled = false }
+    if (r?.state === 'PENDING_EDGE') r = await edgeConfirm(r)
     if (r) showDone(r)
+  }
+
+  // F03-B2: under an Edge the sale exists only when the Edge's verified ack says so. A good HTTP reply is not enough.
+  const EDGE_WHY = { INSUFFICIENT_STOCK: 'No hay existencias suficientes en la sucursal (otra caja vendio la ultima unidad)', PRICE_CHANGED: 'El precio cambio en el Edge: revisa el carrito', TAX_CHANGED: 'El impuesto cambio en el Edge: revisa el carrito',
+    ITEM_UNAVAILABLE: 'Un articulo ya no esta disponible', OPERATOR_NOT_AUTHORIZED: 'El operador no tiene permiso de venta', DISCOUNT_NOT_AUTHORIZED: 'El operador no puede aplicar descuentos', SESSION_CLOSED: 'La caja ya estaba cerrada en el Edge' }
+  async function edgeConfirm(sale) {
+    const box = $('chargebox'); box.hidden = false; box.textContent = ''
+    box.append(el('div', { className: 'sub', textContent: 'Confirmando con el Edge...' }))
+    let res = null
+    try { res = await invoke('edge_sale_commit', { saleId: sale.saleId }) } catch (e) { res = { state: 'PENDING_VERIFICATION', error: String(e) } }
+    if (res.state === 'CONFIRMED_EDGE') return { ...res.sale, state: 'CONFIRMED_EDGE' }
+    box.textContent = ''
+    if (res.state === 'VOIDED') {
+      box.append(el('div', { className: 'done bad' }, el('strong', { textContent: `El Edge rechazo la venta · Folio ${sale.folio} anulado` }),
+        el('div', { textContent: EDGE_WHY[res.code] ?? res.reason ?? res.code ?? 'Rechazada' }), el('div', { textContent: 'No se vendio nada: devuelve el efectivo recibido y no entregues la mercancia.' })),
+        el('div', { className: 'row' }, btn('Entendido', () => { box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() })))
+      P.say('Venta rechazada por el Edge', 'bad'); window.runly.refresh(); return null
+    }
+    // No usable answer: the sale may or may not exist at the Edge. Never charge again; ask again with the same operation.
+    const retry = btn('Verificar de nuevo', async () => { const r2 = await edgeConfirm(sale); if (r2) showDone(r2) })
+    box.append(el('div', { className: 'done warn' }, el('strong', { textContent: `Resultado pendiente de verificar con el Edge · Folio ${sale.folio}` }),
+      el('div', { textContent: 'No cobres otra vez. La venta se confirma cuando el Edge responda.' })), el('div', { className: 'row' }, retry))
+    P.say('Edge sin respuesta: venta pendiente de verificar', 'warn'); retry.focus(); return null
   }
 
   function showDone(r) {
     charging = null
     const box = $('chargebox'); box.textContent = ''
     const next = btn('Nueva venta (Enter)', () => { box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() })
-    box.append(el('div', { className: 'done' }, el('strong', { textContent: `Venta confirmada en esta terminal · Folio ${r.folio}` }),
+    box.append(el('div', { className: 'done' }, el('strong', { textContent: `${r.state === 'CONFIRMED_EDGE' ? 'Venta confirmada por el Edge' : 'Venta confirmada en esta terminal'} · Folio ${r.folio}` }),
       el('div', { textContent: `Total ${r.total} · Recibido ${r.tendered} · Cambio ${r.change}` }),
       el('div', { className: 'sub', textContent: `Estado: ${SYNC[r.sync] ?? r.sync}${r.folioLow ? ` · quedan ${r.folioRemaining} folios` : ''}` })), el('div', { className: 'row' }, next))
     P.say(`Cobrado. Folio ${r.folio}`, 'ok'); next.focus()

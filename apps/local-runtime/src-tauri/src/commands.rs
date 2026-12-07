@@ -483,10 +483,10 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
 async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, company_id: &str, instance_id: &str) -> Value {
     let mut out = json!({});
     let ctx = match lock(rt).and_then(|r| r.pos_terminal()) { Ok(Some(t)) => t, _ => return out };
-    // 1. quotas
+    // 1. quotas (never under an Edge: its ledger is the only stock authority, a register holds no quota)
     let path = "/offline-devices/sync/stock-quotas";
     let ts = now();
-    if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
+    if !crate::store::edge_mode() { if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
         match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
             Ok(r) if r.status().is_success() => {
                 let body: Value = r.json().await.unwrap_or(Value::Null);
@@ -496,7 +496,7 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
             Ok(r) => out["quotas"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
             Err(e) => out["quotas"] = json!({ "error": crate::net::reason(&e) }),
         }
-    }
+    } }
     // 1b. F02-D receipt profile (header, messages, validated logo) kept for offline documents
     let path = "/offline-devices/sync/receipt-profile";
     let ts = now();
