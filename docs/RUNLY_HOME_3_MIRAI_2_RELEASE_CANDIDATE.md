@@ -658,3 +658,41 @@ El detector (`pnpm docker:release:check`, dry run) indica:
 - No hay respaldo explícito empresa a instancia (decisión de la §14.14).
 - Pruebas físicas, iPhone y dos usuarios reales siguen pendientes (§12).
 - El historial de `main` mezcla POS/Edge F03 con Home/MirAI: se publican juntos o se espera.
+
+## 16. Primera prueba real de OpenRouter: resultado
+
+Ejecutada personalmente por el propietario con `--as-company` y las dos banderas de pago. Resultado del laboratorio: **11/11 (paid)**. No se guardó ninguna clave.
+
+| Dato | Valor |
+|---|---|
+| Modelo / Gateway | `deepseek/deepseek-v4-flash` por OpenRouter |
+| Proveedor efectivo | DeepInfra |
+| Tarifa | 0.09 USD/M entrada, 0.18 USD/M salida |
+| Operaciones reales | 2; 1661 tokens de entrada y 27 de salida cada una |
+| Streaming | real, 6 deltas |
+| Respaldo | Groq no se usó |
+| Aislamiento entre empresas | aprobado |
+
+**Costos, sin mezclar conceptos:**
+
+| Concepto | Valor |
+|---|---|
+| Cota estimada antes de gastar | 0.002898 USD |
+| Reservas (retención del presupuesto, no gasto) | 0.002806 USD en total, una por operación |
+| Costo reportado por OpenRouter, operación 1 | 0.000155 USD |
+| Costo reportado por OpenRouter, operación 2 | 0.000044 USD |
+| Total reportado y liquidado | 0.000199 USD (7 % de la cota; 0.004 % del presupuesto de 5 USD) |
+| Conciliación posterior (consulta de generación) | **no certificada** |
+
+**Conciliación:** la consulta del trabajo posterior devolvió `{"abandoned":0,"reconciled":0}`: todavía no incorporó las generaciones. No hay abandonadas, pero tampoco hay ninguna conciliada, por lo que el costo liquidado se apoya en lo que el Gateway reportó en la respuesta, no en la comprobación posterior. Queda pendiente repetir solo la consulta (sin llamadas de pago) pasado un tiempo y comprobar que `ai_spend.reconciled_micro` se llene; el lookup de generación de OpenRouter puede tardar en publicar el registro.
+
+**Diferencia entre las dos operaciones:** con los mismos tokens (1661 y 27), la segunda costó 0.000044 USD frente a 0.000155 USD de la primera, unas 3.5 veces menos. Al precio de lista, 1661 y 27 tokens valen unos 0.000154 USD, que coincide con la primera. La segunda quedó por debajo del precio de lista sin que el laboratorio registre por qué. No se asume la causa. Una explicación posible es un descuento por prefijo repetido en caché del proveedor, pero no está confirmada: la respuesta de la generación puede traer los tokens en caché y el proveedor, y conviene leerlos en la conciliación. En cualquier caso la diferencia va a favor del cliente (se cobró menos que la estimación) y la cota nunca se acercó a rebasarse.
+
+**Pendiente de aceptación, sin cambio:** pruebas físicas en teléfono real y iPhone, dos usuarios simultáneos y las pruebas multimodales reales (voz, imagen y archivos con el proveedor de pago). La prueba de hoy solo cubre texto y streaming.
+
+### 16.1 Estado de publicación (2026-12-07)
+
+- `main` va 23 commits por delante de `origin/main`, 0 por detrás; avance rápido posible. 12 commits son de POS y Edge F03-A/F03-B; el resto son de Home, MirAI, multiempresa, instalador y documentos.
+- **POS no autorizó F03.** El informe de cierre de F03-B se declara parcial (`RUNLY_EDGE_F03B_SHARED_COMMERCIAL_AUTHORITY.md`: dos cajas vendiendo y devolviendo, comprobantes bajo Edge y recuperación del runtime figuran «NO APTO») y no hay confirmación de la sesión de POS para publicarlo. Como los commits están intercalados y la imagen de API incluye el código Edge, publicar `main` publicaría F03.
+- Por tanto, **la publicación se detiene en este punto**: no hay push, CI, imágenes, instalador publicado ni `latest`. Queda un cambio ajeno sin commit (`apps/local-runtime/scripts/edge-lab.mjs`) que no se toca.
+- Cuando POS confirme por escrito, el resto sigue el §15.8 sin cambios, más la conciliación posterior de arriba.
