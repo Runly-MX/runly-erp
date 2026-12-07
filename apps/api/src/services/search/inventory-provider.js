@@ -30,8 +30,8 @@ export const inventoryProvider = defineProvider({
     if (!ids.length) return { items: [], total: 0 };
     const exact = normalizeSearchText(q);
     const rows = await prisma.$queryRaw(Prisma.sql`
-      SELECT i.id, i.name, i.serial_number, i.asset_tag, i.model, i.part_number, e.first_name, e.last_name
-      FROM inv_item i LEFT JOIN hr_employee e ON e.id = i.assigned_to_id
+      SELECT i.id, i.name, i.serial_number, i.asset_tag, i.model, i.part_number, e.first_name, e.last_name, l.name AS location_name
+      FROM inv_item i LEFT JOIN hr_employee e ON e.id = i.assigned_to_id LEFT JOIN inv_location l ON l.id = i.location_id AND l.company_id = i.company_id
       WHERE i.company_id = ${companyId}::uuid AND i.enabled = true AND i.id = ANY(${ids}::uuid[])
       ORDER BY
         CASE WHEN atlas_unaccent(lower(coalesce(i.serial_number, ''))) = ${exact}
@@ -49,7 +49,7 @@ export const inventoryProvider = defineProvider({
       return {
         id: r.id,
         title: safeTitle("Equipo sin nombre", r.name, r.serial_number, r.asset_tag),
-        subtitle: joinParts([r.serial_number && `Serie ${r.serial_number}`, assignee && `Asignado a ${assignee}`]),
+        subtitle: joinParts([r.serial_number && `Serie ${r.serial_number}`, r.location_name && `En ${r.location_name}`, assignee && `Asignado a ${assignee}`]),
         // Número de activo, shown as a badge on the result row.
         ...(r.asset_tag ? { badge: `# ${r.asset_tag}`, badgeLabel: "Número de activo" } : {}),
         icon: "Boxes",
