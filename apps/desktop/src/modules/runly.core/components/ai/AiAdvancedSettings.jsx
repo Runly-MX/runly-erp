@@ -1,0 +1,102 @@
+import { useMutation } from "@tanstack/react-query";
+import { Button, CheckboxField, DataTable, SectionCard, SelectField, StatusPill, SwitchField, TextField } from "@runly/ui";
+import { BookOpen, ListChecks, Route, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { runly } from "../../../../lib/runly.js";
+import { useAiSettingsForm, VARIANT_LABEL } from "./useAiAdmin.js";
+
+const TASKS = [
+  ["mirai_chat", "MirAI: conversación"], ["mirai_classify", "MirAI: clasificador"], ["help_assistant", "Ayuda de módulos"],
+  ["transcript_analysis", "Análisis de transcripciones"], ["builder_draft", "Crear módulo con IA"], ["ledger_import_text", "Importación contable"],
+];
+const CLASSES = [
+  ["general", "Texto general"], ["business", "Datos de la empresa (inventario, registros)"], ["financial", "Información financiera"],
+  ["documents", "Documentos"], ["images", "Imágenes"], ["transcripts", "Transcripciones de llamadas"],
+];
+const PRIVACY = [
+  { value: "external", label: "Cualquier proveedor autorizado" },
+  { value: "zdr", label: "Solo retención cero o local" },
+  { value: "local", label: "Solo en el servidor (Ollama)" },
+];
+const AVAIL = { available: ["success", "Disponible"], unverified: ["neutral", "Sin verificar"], unavailable: ["danger", "No disponible"], "price-changed": ["warning", "Precio cambió"], unsupported: ["neutral", "No ofrecido"] };
+const caps = (m) => [m.tools && "herramientas", m.vision && "visión", m.structured && "JSON", m.reasoning && "razonamiento"].filter(Boolean).join(", ");
+
+export function AiAdvancedSettings({ data, token, onData }) {
+  const { form, set, save, dirty, reset } = useAiSettingsForm(data, token, onData);
+  const variant = form.gateway.variant;
+  const models = data.catalog.models;
+  const refresh = useMutation({ mutationFn: () => runly.aiAdmin.refreshCatalog(token), onSuccess: (next) => { onData(next); toast.success("Catálogo verificado."); }, onError: (e) => toast.error(e.message) });
+  const allowed = form.advanced.allowedModels;
+  const toggleModel = (key, on) => {
+    const current = allowed ?? models.map((m) => m.key);
+    const next = on ? [...new Set([...current, key])] : current.filter((k) => k !== key);
+    set("advanced.allowedModels", next.length === models.length ? null : next);
+  };
+  const modelOptions = [{ value: "auto", label: "Automático (según perfil)" }, ...models.map((m) => ({ value: m.key, label: `${m.key} (${m.tier === "economy" ? "económico" : m.tier === "standard" ? "estándar" : "avanzado"})` }))];
+  const columns = [
+    { accessorKey: "key", header: "Modelo", cell: ({ row }) => <div><p className="font-medium">{row.original.key}</p><p className="text-xs text-[hsl(var(--muted-foreground))]">{variant ? row.original.gateways[variant].id : ""}</p></div> },
+    { id: "price", header: "Entrada / salida (USD por millón)", cell: ({ row }) => (variant ? `${row.original.gateways[variant].inputUsdPerM} / ${row.original.gateways[variant].outputUsdPerM}` : "—") },
+    { id: "ctx", header: "Contexto", cell: ({ row }) => `${Math.round(row.original.contextMax / 1000)}k` },
+    { id: "caps", header: "Capacidades", cell: ({ row }) => caps(row.original) },
+    { id: "state", header: "Estado", cell: ({ row }) => { const [tone, label] = AVAIL[variant ? row.original.gateways[variant].availability : "unverified"]; return <StatusPill tone={tone} size="sm">{label}</StatusPill>; } },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <SectionCard title="Rutas por funcionalidad" icon={Route} description="Se aplican con el perfil Personalizado. Automático usa el perfil; un modelo elegido aquí debe estar autorizado abajo.">
+        <div className="space-y-3">
+          {TASKS.map(([task, label]) => {
+            const t = form.advanced.tasks?.[task] ?? { provider: "auto", model: null };
+            return (
+              <div key={task} className="grid gap-2 sm:grid-cols-[1fr_180px_220px] sm:items-end">
+                <p className="text-sm font-medium pb-2">{label}</p>
+                <SelectField label="Proveedor" value={t.provider} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, provider: v })} disabled={form.profile !== "custom"}
+                  options={[{ value: "auto", label: "Automático" }, { value: "groq", label: "Groq" }, { value: "ollama", label: "Ollama" }, { value: "gateway", label: "Gateway" }]} />
+                <SelectField label="Modelo del Gateway" value={t.model ?? "auto"} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, model: v === "auto" ? null : v })} disabled={form.profile !== "custom"} options={modelOptions} />
+              </div>
+            );
+          })}
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Límites y respaldo" icon={ListChecks}>
+        <div className="space-y-4">
+          <SwitchField id="ai-fallback" label="Usar otro proveedor autorizado si el primero falla" description="Nunca después de cancelar, nunca con una clave inválida y nunca hacia un proveedor que la política de privacidad no permite." checked={form.advanced.fallback} onChange={(v) => set("advanced.fallback", v)} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField id="ai-maxout" label="Máximo de tokens de salida por consulta" inputMode="numeric" value={form.advanced.maxOutputTokens ?? ""} placeholder="Sin límite adicional" onChange={(e) => set("advanced.maxOutputTokens", e.target.value === "" ? null : Number(e.target.value.replace(/\D/g, "")) || null)} />
+            <SelectField label="Contexto de MirAI" value={form.advanced.contextProfile ?? "default"} onValueChange={(v) => set("advanced.contextProfile", v === "default" ? null : v)}
+              options={[{ value: "default", label: "Según el servidor" }, { value: "reduced", label: "Reducido (unos 4k tokens)" }, { value: "standard", label: "Estándar (unos 8k)" }, { value: "extended", label: "Extendido (unos 16k)" }]} />
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Privacidad por tipo de dato" icon={ShieldCheck} description="Poder consultar un dato en Runly no autoriza enviarlo a un tercero. Cada tipo de dato solo va a los proveedores que esta política permite, también en el respaldo.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {CLASSES.map(([key, label]) => (
+            <SelectField key={key} label={label} value={form.privacy.classes?.[key] ?? "external"} onValueChange={(v) => set(`privacy.classes.${key}`, v)} options={PRIVACY} />
+          ))}
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Catálogo de modelos" icon={BookOpen}
+        description={`Catálogo verificado el ${data.catalog.version}. ${variant ? data.catalog.otherCharges[variant] : ""} Runly solo usa estos modelos; un modelo nuevo nunca se adopta solo.`}
+        action={<Button type="button" variant="outline" size="sm" onClick={() => refresh.mutate()} disabled={!variant || refresh.isPending}>{refresh.isPending ? "Verificando..." : `Verificar en ${variant ? VARIANT_LABEL[variant] : "el Gateway"}`}</Button>}>
+        <div className="space-y-3">
+          {data.status.snapshot && <p className="text-xs text-[hsl(var(--muted-foreground))]">Última verificación: {new Date(data.status.snapshot.fetchedAt).toLocaleString("es-MX")} en {VARIANT_LABEL[data.status.snapshot.variant]}.</p>}
+          <DataTable columns={columns} data={models} getRowId={(r) => r.key} pageSize={20} emptyTitle="Sin modelos" />
+          <div className="grid gap-2 sm:grid-cols-3">
+            {models.map((m) => (
+              <CheckboxField key={m.key} id={`ai-allow-${m.key}`} label={m.key} checked={!allowed || allowed.includes(m.key)} onChange={(v) => toggleModel(m.key, Boolean(v?.target ? v.target.checked : v))} />
+            ))}
+          </div>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">Modelos autorizados para el router automático y las rutas personalizadas.</p>
+        </div>
+      </SectionCard>
+
+      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))] py-3">
+        <Button type="button" variant="outline" onClick={reset} disabled={!dirty || save.isPending}>Descartar cambios</Button>
+        <Button type="submit" onClick={() => save.mutate(form)} disabled={!dirty || save.isPending}>{save.isPending ? "Guardando..." : "Guardar configuración"}</Button>
+      </div>
+    </div>
+  );
+}
