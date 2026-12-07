@@ -367,3 +367,15 @@ fn bench() {
         println!("BENCH n={n} open={open_ms}ms reopen={reopen_ms}ms import={import_ms}ms incr500={incr_ms}ms exact={exact:.2}ms barcode={barcode:.2}ms prefix={prefix:.2}ms contains={contains:.2}ms page={page:.2}ms size={size}KiB");
     }
 }
+
+// F03-A P0: RUSTSEC-2026-0459 / CVE-2026-119375 (WAL with a different page size returns uninitialized page-cache
+// memory) is fixed in SQLite 3.54.0. Asserts the SQLite actually linked into the binary, not the Cargo.toml line.
+#[test]
+fn bundled_sqlite_has_the_wal_page_size_fix() {
+    let v = rusqlite::version_number();
+    assert!(v >= 3_054_000, "linked SQLite {} is older than 3.54.0", rusqlite::version());
+    let d = dir("sqlite-version");
+    let s = open(&d);
+    let linked: String = s.conn.query_row("SELECT sqlite_version()", [], |r| r.get(0)).unwrap();
+    assert_eq!(linked, rusqlite::version());
+}

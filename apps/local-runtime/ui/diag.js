@@ -14,7 +14,7 @@
     const c = com?.status ?? {}
     return {
       kind: 'runly.pos-diagnostics/v1', generatedAt: new Date().toISOString(),
-      app: { product: info.product, version: info.version, identifier: info.identifier, build: info.build, appId: info.appId, localSchema: info.localSchema, protocols: info.protocols, tls: info.tls },
+      app: { product: info.product, version: info.version, identifier: info.identifier, build: info.build, appId: info.appId, localSchema: info.localSchema, sqlite: info.sqlite, protocols: info.protocols, tls: info.tls },
       os: { userAgent: navigator.userAgent, online: navigator.onLine, language: navigator.language, screen: `${screen.width}x${screen.height}@${devicePixelRatio}` },
       identity: { provisioned: !!id.provisioned, revoked: !!id.revoked, device: tail(id.deviceId), company: tail(id.companyId), instance: tail(id.instanceId), clockRollback: !!id.clockRollback,
         grant: id.grant ? { serial: id.grant.serial, issuedAt: iso(id.grant.iat), expiresAt: iso(id.grant.exp), capabilities: id.grant.capabilities?.length ?? 0, operators: users.length, enrolled: users.filter((u) => u.enrolled).length } : null,

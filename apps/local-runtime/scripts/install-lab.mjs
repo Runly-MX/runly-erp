@@ -16,7 +16,8 @@ import { labCerts, labTlsProxy } from './lab-tls.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 const DIST = resolve('apps/local-runtime/dist')
-const RC = { rc1: '0.9.0-rc.1', rc2: '0.9.0-rc.2' }
+// RUNLY_LAB_TO_VERSION: upgrade target (F03-A uses a build with the patched SQLite, from an rc.1 store written by SQLite 3.46).
+const RC = { rc1: '0.9.0-rc.1', rc2: process.env.RUNLY_LAB_TO_VERSION || '0.9.0-rc.2' }
 const installer = (v) => join(DIST, `lab-${v}`, `Runly POS LAB_${v}_x64-setup.exe`)
 const RUN = `f02f-install-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`)

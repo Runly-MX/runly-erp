@@ -545,7 +545,7 @@ pub fn app_info(app: tauri::AppHandle, window: WebviewWindow) -> Result<Value, S
     Ok(json!({
         "product": p.name, "version": p.version.to_string(), "identifier": app.config().identifier, "build": crate::net::BUILD_KIND,
         "appId": crate::runtime::APP_ID, "runtime": env!("CARGO_PKG_VERSION"),
-        "localSchema": crate::store::migrations::MIGRATIONS.last().map(|m| m.version),
+        "localSchema": crate::store::migrations::MIGRATIONS.last().map(|m| m.version), "sqlite": rusqlite::version(),
         "protocols": { "provision": "runly.offline-provision/v1", "renew": "runly.offline-renew/v1", "sale": "runly.sale-envelope/v2", "receipt": "runly.receipt-snapshot/v2",
             "refund": "runly.refund/v1", "refundRelease": "runly.refund-release/v1", "refundReceipt": "runly.refund-snapshot/v1", "ack": "runly.commerce-ack/v1" },
         "tls": if cfg!(debug_assertions) { "debug: http loopback allowed" } else if cfg!(feature = "lab") { "https only; may add one laboratory CA root" } else { "https only; public web PKI roots" },
