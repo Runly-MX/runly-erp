@@ -26,3 +26,8 @@ test("refinement: only the change, file kinds move record scopes to files", () =
   assert.equal(parseSearchRefinement("solo Cisco"), null);
   assert.deepEqual(refineSearch({ q: "x", scope: "modules", fileKind: null }, { fileKind: "pdf" }), { q: "x", scope: "files", fileKind: "pdf" });
 });
+
+test("an informal identifier sentence searches the identifier alone", () => {
+  assert.deepEqual(parseSearch("Hay una laptop que termina en 52NT al final"), { q: "52NT", scope: "all", fileKind: null, match: "suffix" });
+  assert.deepEqual(parseSearch("busca una laptop que termina en 52NT"), { q: "52NT", scope: "all", fileKind: null, match: "suffix" });
+});

@@ -272,11 +272,11 @@ export function WorkspaceHome() {
   function runSearch(recipe, text) {
     enterConversation();
     setAsk(null);
-    conversation.send({ text: text || `Buscar «${recipe.q}»`, user: { kind: "search", q: recipe.q, scope: recipe.scope, fileKind: recipe.fileKind ?? null } });
+    conversation.send({ text: text || `Buscar «${recipe.q}»`, user: { kind: "search", q: recipe.q, scope: recipe.scope, fileKind: recipe.fileKind ?? null, ...(recipe.match ? { match: recipe.match } : {}) } });
   }
   const lastSearch = useMemo(() => {
     const m = conversation.items.findLast((i) => i.role !== "user" && i.home?.kind === "search");
-    return m ? { q: m.home.q, scope: m.home.scope ?? "all", fileKind: m.home.fileKind ?? null } : null;
+    return m ? { q: m.home.q, scope: m.home.scope ?? "all", fileKind: m.home.fileKind ?? null, match: m.home.match ?? null } : null;
   }, [conversation.items]);
   // A record chosen in the input opens as a card in the conversation. Only its type and id are stored, never its name.
   function openRecord(rec) {

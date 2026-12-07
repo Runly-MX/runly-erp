@@ -6,6 +6,7 @@
 // answers seen through the reader's current access (access.js), explicit MirAI turns in the same conversation, and the
 // retention of deleted conversations (restore, permanent deletion, 30-day purge in purge-job.js).
 import { Prisma } from '@prisma/client';
+import { parseIdentifierQuery } from '@runly/core';
 import { homeMessageSchema, homeTurnSchema, homeConversationPatchSchema, HOME_MESSAGE_VERSION } from '@runly/validators';
 import { autoTitleFrom } from '../../routes/chat/mirai-threads-service.js';
 import { applyTurn, contextOf, digestOf, memoryLine, readMemory, revalidateMemory } from './memory.js';
@@ -120,9 +121,10 @@ export function userMessageOf(user) {
 
 // Block E search turn: recipe only (query, scope, file kind). Hits and snippets are fetched when shown, so a reader who
 // loses access never sees them again and nothing of a file's content is stored in the conversation.
-export const searchRecipeOf = (user) => ({ kind: 'search', q: user.q, scope: user.scope, fileKind: user.fileKind ?? null });
+export const searchRecipeOf = (user) => ({ kind: 'search', q: user.q, scope: user.scope, fileKind: user.fileKind ?? null, ...(user.match ? { match: user.match } : {}) });
 const SCOPE_LABEL = { all: '', modules: ' en módulos', inventory: ' en inventario', files: ' en archivos', content: ' en el contenido de archivos' };
-export const searchReplyBody = (user) => `Búsqueda de «${user.q}»${SCOPE_LABEL[user.scope] ?? ''}`.slice(0, 300);
+const MATCH_LABEL = { prefix: ' (empieza por)', suffix: ' (termina en)', contains: ' (contiene)' };
+export const searchReplyBody = (user) => `Búsqueda de «${user.q}»${MATCH_LABEL[user.match] ?? ''}${SCOPE_LABEL[user.scope] ?? ''}`.slice(0, 300);
 
 // What a model may read of a message already seen through accessView: restricted answers are left out entirely.
 export function modelTextOf(m) {
@@ -347,6 +349,13 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
 
   // The reply for a turn, computed before anything is written (a query may take seconds; no transaction is held).
   async function replyFor(id, input, ctx, signal, onEvent) {
+    // An identifier search asked to MirAI ("hay una laptop que termina en 52NT") is answered by the deterministic search
+    // (records + the content index, the reader's permissions when shown): no provider call, no tokens, no budget.
+    const ident = input.user.kind === 'mirai' && !input.user.images?.length ? parseIdentifierQuery(input.text) : null;
+    if (ident) {
+      const recipe = { q: ident.q, scope: 'all', fileKind: null, match: ident.match };
+      return { body: searchReplyBody(recipe), home: { v: HOME_MESSAGE_VERSION, origin: 'runly', ...searchRecipeOf(recipe) } };
+    }
     if (input.user.kind === 'mirai') return miraiReply(id === 'new' ? null : id, input, ctx, signal, onEvent);
     // Deterministic: no provider, no query run here (the client fetches the hits with the reader's permissions).
     if (input.user.kind === 'search') return { body: searchReplyBody(input.user), home: { v: HOME_MESSAGE_VERSION, origin: 'runly', ...searchRecipeOf(input.user) } };

@@ -2,6 +2,8 @@
 // "fotografías donde aparezca ..."). Pure: returns the recipe stored with the turn ({ q, scope, fileKind }) or null
 // when the text is not phrased as a search. No model is involved.
 
+import { parseIdentifierQuery } from "@runly/core/browser";
+
 const VERB = /^(?:busca(?:r|me)?|b[uú]scame|encuentra(?:me)?|encu[eé]ntrame)\s+/i;
 const DOCS = /^(?:los\s+|las\s+)?(documentos|archivos|pdfs?|hojas(?:\s+de\s+c[aá]lculo)?|excel)\s+(?:que\s+(?:mencionen|digan|contengan|hablen\s+de)|donde\s+(?:aparezca|diga|se\s+mencione)|con|sobre)\s+/i;
 const IMAGES = /^(?:las\s+|los\s+)?(?:fotograf[ií]as|fotos|im[aá]genes)\s+(?:donde\s+(?:aparezca|salga|se\s+vea)|que\s+(?:muestren|tengan)|con|de)\s+/i;
@@ -20,6 +22,9 @@ function unquote(text) {
 }
 
 export function parseSearch(text) {
+  // "Hay una laptop que termina en 52NT": the identifier alone is searched (every word of the sentence would never match).
+  const ident = parseIdentifierQuery(text);
+  if (ident) return { q: ident.q, scope: "all", fileKind: null, match: ident.match };
   let rest = String(text ?? "").trim();
   let scope = "all";
   let fileKind = null;

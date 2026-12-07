@@ -114,10 +114,11 @@ const MIRAI_PREFIX = /^@mirai\s+/i;
 // Explicit phrasing ("busca ...", "documentos que mencionen ...") puts the row first, so Enter searches; any other text
 // gets it last. lastSearch: the recipe on screen, for "solo las imágenes".
 const SEARCH_SCOPE_TEXT = { all: "en registros y archivos", modules: "en módulos", inventory: "en inventario", files: "en archivos", content: "en el contenido de archivos" };
+const MATCH_TEXT = { prefix: "Que empiece así, ", suffix: "Que termine así, ", contains: "Que lo contenga, " };
 function searchRow(recipe, refine) {
   return {
     key: `home-search:${recipe.scope}:${recipe.fileKind ?? ""}:${recipe.q}`, kind: "intent", title: `Buscar «${recipe.q.length > 60 ? `${recipe.q.slice(0, 57)}...` : recipe.q}»`,
-    subtitle: refine ? `Afinar la búsqueda anterior ${SEARCH_SCOPE_TEXT[recipe.scope]}` : `${SEARCH_SCOPE_TEXT[recipe.scope][0].toUpperCase()}${SEARCH_SCOPE_TEXT[recipe.scope].slice(1)}, sin IA`,
+    subtitle: refine ? `Afinar la búsqueda anterior ${SEARCH_SCOPE_TEXT[recipe.scope]}` : `${MATCH_TEXT[recipe.match] ?? ""}${MATCH_TEXT[recipe.match] ? SEARCH_SCOPE_TEXT[recipe.scope] : `${SEARCH_SCOPE_TEXT[recipe.scope][0].toUpperCase()}${SEARCH_SCOPE_TEXT[recipe.scope].slice(1)}`}, sin IA`,
     keywords: [], icon: "Search", action: { type: "home-search", recipe }, target: null, blocked: false,
   };
 }

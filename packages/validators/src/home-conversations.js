@@ -46,10 +46,13 @@ const queryIntent = { action: z.enum(["export", "report"]).nullable().optional()
 // snippets: results are fetched when shown, with the reader's permissions at that moment.
 export const HOME_SEARCH_SCOPES = ["all", "modules", "inventory", "files", "content"];
 export const HOME_SEARCH_FILE_KINDS = ["image", "pdf", "doc", "sheet", "csv", "text"];
+export const HOME_SEARCH_MATCHES = ["prefix", "suffix", "contains"];
 const searchRecipe = {
   q: z.string().trim().min(1).max(200),
   scope: z.enum(HOME_SEARCH_SCOPES).default("all"),
   fileKind: z.enum(HOME_SEARCH_FILE_KINDS).nullable().default(null),
+  // Where a partial identifier sits ("termina en 52NT"): ranks and labels hits, never rewrites the identifier.
+  match: z.enum(HOME_SEARCH_MATCHES).nullable().optional(),
 };
 
 // Block E2: what MirAI read in an attached photo, in three groups; serials, models and amounts only as recognized.
