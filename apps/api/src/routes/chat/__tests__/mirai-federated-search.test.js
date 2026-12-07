@@ -20,6 +20,7 @@ test("search_runly ranks the asked suffix first, keeps serials as stored and onl
   assert.deepEqual(out.fuentes_consultadas, ["Inventario"]);
   assert.equal(out.archivos[0].coincidencia, "texto reconocido (OCR), parcial");
   assert.ok(out.archivos[0].fragmento_no_confiable && out.aviso);
+  assert.match(out.correlacion, /posible/);
 });
 
 test("search_runly says the content index is off instead of reporting no matches", async () => {
