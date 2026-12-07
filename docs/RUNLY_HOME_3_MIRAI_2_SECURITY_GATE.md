@@ -130,3 +130,25 @@ Enumeración de empresas, usuarios y recursos por identificador; BOLA/IDOR en Ch
 2. Aceptar o rechazar explícitamente los riesgos P2/P3 de la sección 8.
 3. Mantener pendientes las pruebas físicas y multimodales con proveedor real.
 4. Repetir `home-security-gate.mjs` en cada RC: está en `.e2e/` (ignorado por Git) y debe copiarse a un lugar versionado si se quiere en integración continua.
+
+## 10. Cierre de riesgos residuales S1 a S12 (2026-12-07)
+
+Laboratorio versionado: `scripts/security/verify-home-mirai-residual.mjs` (21 comprobaciones, pila desechable, proveedor simulado, datos sintéticos, sin llamadas de pago) y `scripts/security/verify-home-mirai-gate.mjs` (las 24 anteriores). Comando: `pnpm verify:home-security`. Las pruebas unitarias (`pnpm test:home-security`, 73) corren en cada push desde `security-gates.yml`.
+
+| Apartado | Estado | Evidencia nueva |
+|---|---|---|
+| S1 Historial tras revocar permisos | Corregido (defecto real) | Cada respuesta de MirAI (chat directo y panel) guarda de qué leyó (módulos con llave de acceso, otras conversaciones). Al leerla se revalida; si la fuente ya no es accesible, ni el modelo, ni el clasificador, ni la ruta web, ni el listado, ni la búsqueda la reciben (texto neutro; nada se reescribe, al recuperar el acceso reaparece). Además, la repetición de un turno del Inicio devolvía la respuesta cruda almacenada: corregido. S1a, S1b, S1c, S1e y S1f fallaban antes y pasan. Commits `736ab8b27`, `c0d3fb562`, `4df527b7d`. Migración aditiva `20270206000000_mirai_history_sources` (columna `sources` del panel). |
+| S2 OCR y aislamiento | Ya resuelto, probado | Búsqueda, resultado, vista previa y trabajos temporales con dos empresas, archivo restringido, usuario sin permiso, usuario de dos empresas y trabajo vencido (S2a a S2d, con controles positivos). Sin cambios de código. |
+| S3 Archivos y URL firmadas | Ya resuelto, probado | URL individual y por lote, y adjuntos de chat: empresa ajena, archivo restringido, sin permiso, quien salió de la conversación, quien no es miembro (S3a, S3b). |
+| S4 Caché y concurrencia | Ya resuelto, probado | Cinco turnos simultáneos con la misma `clientKey` en dos empresas, cambio de empresa durante un turno lento, revocación visible en la solicitud siguiente (S4a a S4c). |
+| S5 Propagación | Corregido | Política de empresa de IA aplica al turno siguiente en el mismo proceso (S5a). El caché de 30 s de módulos activos de MirAI hacía que un módulo desactivado siguiera ofreciendo herramientas y confirmando propuestas: eliminado (`22b9a46a0`, S5b falla antes). Entre procesos distintos la configuración global de IA sigue con ventana de hasta 30 s por diseño (es política, no permiso; los permisos se leen en cada solicitud). |
+| S6 Inyección indirecta por archivos | Probado | Documento con orden hostil: llega solo en un resultado de herramienta marcado `contenido_no_confiable`, nunca en roles de sistema o usuario; obedecerlo no borra, no cruza empresas, no crea propuestas; otra sesión de trabajo no lo lee. Limitación: texto reconocido sintético, no un PDF real procesado por el OCR. |
+| S7 Módulos RME3 | Corregido | La búsqueda global (caché de 60 s) y las consultas del Inicio de módulos del Builder seguían respondiendo tras desinstalar o desactivar el módulo: ahora se verifica en cada solicitud (`d0d5e85e8`, pruebas unitarias nuevas). El permiso por modelo y la empresa siempre se aplicaron. |
+| S8 Acciones y confirmaciones | Ya resuelto, probado | Propuesta de otra persona o empresa: 404 en leer, confirmar y cancelar; permiso revalidado al confirmar; tres confirmaciones simultáneas ejecutan una vez; vencida o cancelada no corre (S8). |
+| S9 Privacidad multiproveedor | Probado en la carga real | Carga útil al proveedor sin correos, contraseñas, tokens ni identificadores; `zdr` y `data_collection: deny`; clase `local` no sale a ningún proveedor externo; clase `zdr` solo al gateway con retención cero (S9a, S9b). Ollama y Vercel no se repiten aquí (D-MT). |
+| S10 Pruebas permanentes y CI | Hecho | Laboratorios en `scripts/security/`, `test:home-security` en cada push y `verify:home-security` en el trabajo desechable bajo demanda (`1c4be2181`). |
+| S11 Pruebas obsoletas | Reparado | `mirai-block-d.mjs` (M4 por `max_price`, B2 que dependía de M4, U1 por botones duplicados): 21/21. Vive en `.e2e/` (ignorado por Git). |
+
+Riesgos de la sección 8 que quedan cerrados: el historial del chat directo y del panel (S1). Siguen: propagación de hasta 30 s de la configuración global entre procesos, turno en curso al retirar acceso, agregados de poblaciones pequeñas.
+
+**S12 Dictamen actualizado: APTO CON CONDICIONES.** Sin P0 ni P1 abiertos; los riesgos P2 del historial quedaron cerrados. Condiciones: coordinar la publicación con POS, pruebas físicas y con proveedor real, y aceptar los P3 restantes de la sección 8.

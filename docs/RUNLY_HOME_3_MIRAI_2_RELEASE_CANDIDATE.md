@@ -711,3 +711,12 @@ Documento completo: `docs/RUNLY_HOME_3_MIRAI_2_SECURITY_GATE.md`. Laboratorio `.
 Regresión: multiempresa 23/23, Inicio bloque C 19/19, pruebas unitarias de chat, llamadas e Inicio sin fallas. `mirai-block-d.mjs` falla en M4, B2 y U1 por aserciones de laboratorio obsoletas (cambios previos de `max_price` y de la pantalla multiempresa), no por seguridad.
 
 **Dictamen: APTO CON CONDICIONES.** Condiciones: coordinar la publicación con POS (sin cambio, sigue detenida), decidir los riesgos P2/P3 residuales de la sección 8 del documento (historial del chat directo reenviado al modelo tras perder acceso, 30 s de propagación de la configuración de IA) y mantener pendientes las pruebas físicas y multimodales con proveedor real. No se prueban archivos reales, URLs firmadas, caché ni carga; ver el documento para el alcance exacto. Los cambios son del servidor (API y Worker de la misma construcción); no hay migraciones nuevas.
+
+## 18. Cierre de riesgos residuales de seguridad S1 a S12 (2026-12-07)
+
+Detalle y evidencia: sección 10 de `docs/RUNLY_HOME_3_MIRAI_2_SECURITY_GATE.md`. Laboratorios versionados en `scripts/security/` (`pnpm verify:home-security`: 24 + 21 comprobaciones; `pnpm test:home-security`: 73 pruebas unitarias en cada push).
+
+- Corregido: historial del chat directo y del panel tras perder acceso (S1, también la repetición de un turno del Inicio y la búsqueda), caché de 30 s de módulos activos de MirAI (S5), búsqueda global y consultas del Inicio de módulos del Builder tras desinstalar o desactivar (S7).
+- Probado sin cambios de código: OCR y trabajos temporales entre empresas (S2), URL firmadas y adjuntos (S3), concurrencia y cambio de empresa (S4), inyección por documento y confirmaciones de acciones (S6, S8), carga útil a proveedores y clases de privacidad (S9).
+- **Migraciones: ahora son DIEZ.** Se suma `20270206000000_mirai_history_sources` (aditiva: columna `sources` en `chat_mirai_message`). Donde este documento dice nueve, léase diez; `update-local.sh` las aplica antes de arrancar.
+- Sin push, publicación, despliegue, POS ni Edge; sin llamadas de pago.
