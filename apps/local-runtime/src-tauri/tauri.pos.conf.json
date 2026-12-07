@@ -4,7 +4,7 @@
   "identifier": "mx.runly.pos",
   "build": { "frontendDist": "../ui-dist" },
   "app": {
-    "windows": [{ "label": "main", "title": "Runly POS", "width": 1280, "height": 800, "minWidth": 1024, "minHeight": 700, "center": true }]
+    "windows": [{ "label": "main", "title": "Runly POS", "width": 1280, "height": 800, "minWidth": 640, "minHeight": 480, "center": true, "maximized": true }]
   },
   "bundle": {
     "active": true,
