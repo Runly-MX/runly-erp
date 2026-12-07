@@ -47,6 +47,20 @@ pub struct Identity {
     /// PIN attempts live with the grant: deleting them means deleting the device identity (admin re-provision).
     #[serde(default)]
     pub attempts: BTreeMap<String, Attempts>,
+    /// F03-A: set when the device was provisioned by a Runly Edge. Every later call goes only to that base and
+    /// only trusts the Edge CA pinned (by SHA-256 fingerprint) at provisioning.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge: Option<EdgeLink>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EdgeLink {
+    pub base: String,
+    #[serde(rename = "caFingerprint")]
+    pub ca_fingerprint: String,
+    #[serde(rename = "edgeId")]
+    pub edge_id: String,
+    pub name: Option<String>,
 }
 
 pub struct Session {
@@ -438,6 +452,20 @@ impl Runtime {
     }
 
     /// Identity facts the sync client needs; available even after revocation so pending work can be delivered.
+    pub fn set_edge_link(&self, link: Option<EdgeLink>) -> Result<(), String> {
+        let mut id = self.identity()?;
+        id.edge = link;
+        self.save_identity(&id)
+    }
+    /// Pinned fingerprint for `base`: None for an instance-provisioned device; EDGE_LINKED when an Edge-linked
+    /// device is pointed anywhere but its Edge (no silent fallback to the cloud or to another server).
+    pub fn edge_pin_for(&self, base: &str) -> Result<Option<String>, String> {
+        match self.identity()?.edge {
+            None => Ok(None),
+            Some(l) if l.base == base.trim_end_matches('/') => Ok(Some(l.ca_fingerprint)),
+            Some(_) => Err("EDGE_LINKED".into()),
+        }
+    }
     pub fn sync_context(&self) -> Result<(String, String, String), String> {
         let id = self.identity()?;
         Ok((id.device_id.ok_or("NOT_PROVISIONED")?, id.company_id.ok_or("NOT_PROVISIONED")?, id.trust.ok_or("NOT_PROVISIONED")?.instance_id))
@@ -504,6 +532,7 @@ impl Runtime {
             "deviceId": id.device_id,
             "companyId": id.company_id,
             "instanceId": id.trust.as_ref().map(|t| t.instance_id.clone()),
+            "edge": id.edge.as_ref().map(|l| json!({ "base": l.base, "edgeId": l.edge_id, "name": l.name, "caFingerprint": l.ca_fingerprint })),
             "clockRollback": rollback,
             "grant": claims.as_ref().map(|c| json!({
                 "serial": c["serial"], "iat": c["iat"], "exp": c["exp"], "capabilities": c["capabilities"],

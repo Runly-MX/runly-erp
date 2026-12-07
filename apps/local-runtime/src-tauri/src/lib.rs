@@ -39,6 +39,7 @@ pub fn run() {
             commands::identity_status,
             commands::app_info,
             commands::identity_provision,
+            commands::edge_probe,
             commands::identity_provision_options,
             commands::identity_login,
             commands::identity_logout,

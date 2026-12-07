@@ -3,6 +3,7 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
         "identity_status",
         "identity_provision",
+        "edge_probe",
         "identity_login",
         "identity_logout",
         "identity_authorize",

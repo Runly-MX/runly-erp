@@ -4,6 +4,7 @@ description = "Scoped local identity and synthetic resource commands of the F01-
 commands.allow = [
   "identity_status",
   "identity_provision",
+  "edge_probe",
   "identity_provision_options",
   "app_info",
   "identity_login",

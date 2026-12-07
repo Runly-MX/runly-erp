@@ -14,6 +14,10 @@
     TOKEN_OTHER_DEVICE: 'La autorizacion es para otra terminal.', TOKEN_EXPIRED: 'La autorizacion vencio: pide una nueva en el ERP.', TOKEN_INVALID: 'La autorizacion no es valida.', RECOVERY_USED: 'Esa autorizacion ya se uso con otro paquete.',
     RECOVERY_EXPIRED: 'La autorizacion vencio en la instancia.', UNREACHABLE: 'Sin conexion con la instancia: guarda el paquete y subelo en el ERP.', REPLY_LOST: 'Respuesta perdida: reenvia el mismo paquete.' }
   let busy = false
+  let edge = null // F03-A: set when this till was linked to a Runly Edge (local server of the outlet)
+  const EDGE_REASONS = { UNREACHABLE: 'Edge no disponible en la red local; las ventas quedan guardadas en esta caja', TIMEOUT: 'el Edge no respondio a tiempo; las ventas quedan guardadas en esta caja',
+    TLS_CERTIFICATE_REJECTED: 'el servidor no presento el certificado del Edge vinculado; no se envio nada', EDGE_AUTHORITY_NOT_IMPLEMENTED: 'el Edge todavia no consolida ventas; quedan guardadas en esta caja', EDGE_LINKED: 'esta caja solo se sincroniza con su Edge' }
+  const why = (code) => (edge && EDGE_REASONS[code]) || reason(code)
 
   function render(c, revoked) {
     const s = c ?? {}
@@ -21,13 +25,19 @@
     const p = $('commercePill')
     p.textContent = revoked ? 'Terminal revocada: ventas pendientes requieren recuperacion' : `Por consolidar: ${s.pending ?? 0} · esperando: ${s.waiting ?? 0} · en conciliacion: ${s.reconcile ?? 0} · rechazadas: ${s.rejected ?? 0}`
     p.className = `pill ${revoked || bad ? 'bad' : s.pending || s.waiting ? 'warn' : 'ok'}`
-    $('commerceInfo').textContent = `Consolidadas: ${s.consolidated ?? 0} · ventas sin consolidar: ${s.salesPending ?? 0} · pendiente mas antigua: ${when(s.oldestPendingAt)} · ultima confirmacion: ${when(s.lastAckAt)}${s.lastError ? ` · ultimo intento: ${reason(s.lastError)}` : ''}`
+    $('commerceInfo').textContent = `Consolidadas: ${s.consolidated ?? 0} · ventas sin consolidar: ${s.salesPending ?? 0} · pendiente mas antigua: ${when(s.oldestPendingAt)} · ultima confirmacion: ${when(s.lastAckAt)}${s.lastError ? ` · ultimo intento: ${why(s.lastError)}` : ''}`
     $('recoveryBox').hidden = !revoked
   }
 
   async function refresh(st) {
     if (!$('commercebar') || st?.appId !== 'runly.pos' || !st.deviceId) return
     $('commercebar').hidden = false
+    edge = st.edge ?? null
+    $('edgeInfo').hidden = !edge
+    if (edge) {
+      $('edgeInfo').textContent = `Conectado a Edge ${edge.name ?? edge.edgeId} (red local de la sucursal; no requiere internet)`
+      $('instanceUrl').value = edge.base; $('instanceUrl').readOnly = true
+    }
     const r = await invoke('commerce_status').catch(() => null)
     render(r?.status, Boolean(st.revoked || r?.revoked))
   }
@@ -41,8 +51,8 @@
       localStorage.setItem(KEY, url)
       const r = await invoke('sync_run', { baseUrl: url, real: true })
       const c = r?.summary?.commerce ?? {}
-      $('commerceMsg').textContent = c.error ? `Sincronizacion: ${reason(c.error)}` : `Sincronizado: ${c.acknowledged ?? 0} consolidadas, ${c.waiting ?? 0} en espera, ${c.reconcile ?? 0} en conciliacion.`
-    } catch (err) { $('commerceMsg').textContent = `Sincronizacion: ${err}` } finally { busy = false; $('commerceSync').disabled = false; window.runly.refresh() }
+      $('commerceMsg').textContent = c.error ? `Sincronizacion: ${why(c.error)}` : `Sincronizado: ${c.acknowledged ?? 0} consolidadas, ${c.waiting ?? 0} en espera, ${c.reconcile ?? 0} en conciliacion.`
+    } catch (err) { $('commerceMsg').textContent = `Sincronizacion: ${why(String(err).replace(/^Error: /, ''))}` } finally { busy = false; $('commerceSync').disabled = false; window.runly.refresh() }
   }
 
   async function recover(mode) {

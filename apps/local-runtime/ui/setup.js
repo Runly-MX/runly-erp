@@ -14,6 +14,9 @@
     SCHEMA_INCOMPATIBLE: 'La instancia necesita actualizarse antes de vincular cajas.', WRONG_INSTANCE: 'Esta caja ya pertenece a otra instancia.',
     PIN_FORMAT: 'Cada PIN debe tener de 6 a 12 digitos y no repetir el mismo digito.', NO_CAPABILITIES: 'La aplicacion no tiene capacidades offline en esta instancia.',
     REVOKED: 'Ese dispositivo fue revocado.', BAD_RESPONSE: 'Respuesta inesperada de la instancia.',
+    EDGE_FINGERPRINT_INVALID: 'La huella del servidor debe tener 64 caracteres hexadecimales (como la muestra la administracion del Edge).',
+    EDGE_MISMATCH: 'El servidor no corresponde a la huella o a la empresa indicadas. No se vinculo nada.', EDGE_LINKED: 'Esta caja ya esta vinculada a otro Edge; solo un administrador puede desvincularla.',
+    EDGE_SCOPE: 'El Edge solo vincula cajas de su propia empresa y sucursal.',
   }
   const msg = (e) => { const c = String(e).replace(/^Error: /, ''); return ERR[c] ?? `No se pudo completar (${c}).` }
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -27,12 +30,18 @@
     const url = el('input', { value: localStorage.getItem(KEY) ?? 'https://', autocomplete: 'off', spellcheck: false })
     const user = el('input', { autocomplete: 'username', placeholder: 'correo@empresa.mx' })
     const pass = el('input', { type: 'password', autocomplete: 'current-password' })
+    // F03-A: only for a Runly Edge (local server of the outlet). Empty = the usual instance with public certificates.
+    const fp = el('input', { autocomplete: 'off', spellcheck: false, placeholder: 'Solo si te conectas a un Edge local' })
     const go = el('button', { type: 'submit', textContent: 'Conectar' })
-    const form = el('form', { className: 'setup-grid' }, field('Direccion de la instancia', url), field('Correo del administrador', user), field('Contrasena', pass), el('div', { className: 'row' }, go))
+    const form = el('form', { className: 'setup-grid' }, field('Direccion de la instancia', url), field('Huella del servidor (Edge)', fp), field('Correo del administrador', user), field('Contrasena', pass), el('div', { className: 'row' }, go))
     form.onsubmit = async (e) => {
       e.preventDefault(); go.disabled = true; status('Conectando...')
-      creds = { apiUrl: url.value.trim().replace(/\/+$/, ''), identifier: user.value.trim(), password: pass.value }
+      creds = { apiUrl: url.value.trim().replace(/\/+$/, ''), identifier: user.value.trim(), password: pass.value, edgeFingerprint: fp.value.trim() || null }
       try {
+        if (creds.edgeFingerprint) {
+          const p = await invoke('edge_probe', { apiUrl: creds.apiUrl, fingerprint: creds.edgeFingerprint })
+          status(`Edge verificado: ${p.name} (${p.mode === 'PERMANENT' ? 'instalacion local' : 'hibrido'}).`, 'ok')
+        }
         options = await invoke('identity_provision_options', { input: creds })
         if (!options.companies?.length) throw new Error('PERMISSION_DENIED')
         status('')

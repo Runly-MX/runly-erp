@@ -125,9 +125,10 @@ try {
 
   // ---- Provisioning through the real wizard (DOM), over HTTPS ----
   const box = page.locator('#setupBody')
+  // Inputs: instance address, Edge fingerprint (F03-A, left empty: a plain instance), administrator, password.
   await box.locator('input').nth(0).fill(GOOD)
-  await box.locator('input').nth(1).fill('admin@example.test')
-  await box.locator('input').nth(2).fill('lab-pass')
+  await box.locator('input').nth(2).fill('admin@example.test')
+  await box.locator('input').nth(3).fill('lab-pass')
   await box.getByRole('button', { name: 'Conectar' }).click()
   const terminalStep = await until(async () => (await box.getByText('Serie de folios del dispositivo: LAB-H01').count()) > 0, 20000)
   step('H6. wizard over HTTPS: single company skipped, outlet and terminal listed with its device series', !!terminalStep, await page.locator('#setupMsg').textContent())

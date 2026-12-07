@@ -34,6 +34,8 @@ pub async fn commerce_push(rt: &Rt<'_>, http: &reqwest::Client, base: &str, devi
                 Err((format!("AUTH_PAUSED:{code}"), Some(AUTH_PAUSE_MS), false))
             }
             Ok(r) if r.status().as_u16() == 503 => Err((crate::net::answer_reason(r).await, Some(SERVER_PAUSE_MS), false)),
+            // F03-A: an Edge without commercial authority keeps answering 409 until it gets it: pause like an outdated instance.
+            Ok(r) if r.status().as_u16() == 409 => { let c = crate::net::answer_reason(r).await; let p = (c == "EDGE_AUTHORITY_NOT_IMPLEMENTED").then_some(SERVER_PAUSE_MS); Err((c, p, false)) }
             Ok(r) => Err((format!("HTTP_{}", r.status().as_u16()), None, false)),
             Err(e) if e.is_timeout() => Err(("TIMEOUT".into(), None, false)),
             Err(e) => Err((crate::net::reason(&e).into(), None, false)),
@@ -103,7 +105,7 @@ pub async fn commerce_recovery(window: WebviewWindow, rt: Rt<'_>, token: String,
     let body = serde_json::to_vec(&pkg).map_err(|e| e.to_string())?;
     let t = now();
     let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, t, &body)?;
-    let http = crate::net::client(120)?;
+    let http = crate::net::client_pinned(120, lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
     let res = http.post(format!("{base}/offline-devices/sync/commerce-recovery")).header("content-type", "application/json").header("x-runly-device", &device_id)
         .header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await;
     let reply: Value = match res {

@@ -21,6 +21,8 @@ base64 = "0.22"
 rusqlite = { version = "0.43", features = ["bundled"] }
 png = "0.18"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+# Same rustls reqwest uses (0.23, ring): only to pin a Runly Edge's local CA by fingerprint (net::client_pinned).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps", "Win32_System_Time"] }

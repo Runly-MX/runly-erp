@@ -99,10 +99,22 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   // Provisioning stays inside this Edge's outlet; renew/revoke/list reuse the instance service and its permission checks.
   app.post('/offline-devices/provision', async (c, next) => {
     const b = await c.req.json().catch(() => ({}))
-    if (b.branchId && b.branchId !== identity.outletId) return c.json({ error: 'La caja debe pertenecer a la sucursal de este Edge.', code: 'EDGE_SCOPE' }, 403)
+    if (b.branchId !== identity.outletId) return c.json({ error: 'La caja debe pertenecer a la sucursal de este Edge.', code: 'EDGE_SCOPE' }, 403)
     if (!edgeMay({ topology, resource: 'identity', op: 'issue' }).ok) return c.json({ code: 'NOT_EDGE_AUTHORITY' }, 409)
     await next()
     if (c.res.status < 300) await audit('edge.terminal.provisioned', session(c)?.profileId, { label: String(b.label ?? '').slice(0, 80) })
+  })
+  // The wizard lists only what this Edge can provision: its company, its outlet and that outlet's terminals.
+  app.get('/offline-devices/provision-options', async (c, next) => {
+    const q = c.req.query('companyId')
+    if (q && q !== identity.companyId) return c.json({ error: 'Este Edge pertenece a otra empresa.', code: 'EDGE_SCOPE' }, 403)
+    await next()
+    if (c.res.status !== 200) return
+    const { data } = await c.res.json()
+    const scoped = { ...data, companies: (data.companies ?? []).filter((x) => x.id === identity.companyId) }
+    if (data.outlets) scoped.outlets = data.outlets.filter((o) => o.id === identity.outletId)
+    if (data.terminals) scoped.terminals = data.terminals.filter((t) => t.outletId === identity.outletId)
+    c.res = new Response(JSON.stringify({ data: scoped }), { status: 200, headers: { 'content-type': 'application/json' } })
   })
   // Device-authenticated sync: only what the matrix gives this Edge AND F03-A implements.
   app.use('/offline-devices/sync/*', async (c, next) => {

@@ -41,12 +41,12 @@ struct Api {
     http: reqwest::Client,
 }
 impl Api {
-    async fn login(base: &str, identifier: &str, password: &str, company: &str) -> Result<Api, String> {
+    async fn login(base: &str, identifier: &str, password: &str, company: &str, pin: Option<&str>) -> Result<Api, String> {
         let base = base.trim_end_matches('/').to_string();
-        if !(base.starts_with("https://") || (cfg!(debug_assertions) && base.starts_with("http://"))) {
+        if !(base.starts_with("https://") || (cfg!(debug_assertions) && base.starts_with("http://") && pin.is_none())) {
             return Err("HTTPS_REQUIRED".into());
         }
-        let http = crate::net::client(15)?;
+        let http = crate::net::client_pinned(15, pin)?;
         let res = http.post(format!("{base}/auth/login")).json(&json!({ "identifier": identifier, "password": password })).send().await.map_err(|e| crate::net::reason(&e))?;
         if !res.status().is_success() {
             return Err("LOGIN_FAILED".into());
@@ -99,6 +99,30 @@ pub struct ProvisionInput {
     #[serde(rename = "terminalId")]
     terminal_id: Option<String>,
     operators: Vec<Operator>,
+    /// F03-A: CA fingerprint shown by the Runly Edge administration; present = provision against that Edge.
+    #[serde(rename = "edgeFingerprint")]
+    edge_fingerprint: Option<String>,
+}
+
+/// Reads an Edge's signed-identity summary through a client that trusts only the pinned CA.
+async fn edge_identity(http: &reqwest::Client, base: &str) -> Result<Value, String> {
+    let res = http.get(format!("{base}/edge/identity")).send().await.map_err(|e| crate::net::reason(&e))?;
+    if !res.status().is_success() { return Err(crate::net::answer_reason(res).await) }
+    let body: Value = res.json().await.map_err(|_| "BAD_RESPONSE")?;
+    Ok(body["data"].clone())
+}
+
+/// Wizard step "Huella del servidor": shows which Edge answers (name, company, outlet, mode) before any credential
+/// is typed. A wrong fingerprint fails the TLS handshake (TLS_CERTIFICATE_REJECTED), never falls back.
+#[tauri::command]
+pub async fn edge_probe(window: WebviewWindow, api_url: String, fingerprint: String) -> Result<Value, String> {
+    guard(&window)?;
+    let base = api_url.trim_end_matches('/').to_string();
+    if !base.starts_with("https://") { return Err("HTTPS_REQUIRED".into()) }
+    let http = crate::net::client_pinned(8, Some(&fingerprint))?;
+    let t = std::time::Instant::now();
+    let id = edge_identity(&http, &base).await?;
+    Ok(json!({ "edgeId": id["edgeId"], "name": id["name"], "companyId": id["companyId"], "outletId": id["outletId"], "mode": id["mode"], "version": id["version"], "upstream": id["upstream"], "ms": t.elapsed().as_millis() as u64 }))
 }
 
 #[tauri::command]
@@ -112,10 +136,28 @@ pub fn identity_status(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
 #[tauri::command]
 pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: ProvisionInput) -> Result<Value, String> {
     guard(&window)?;
-    let api = Api::login(&input.api_url, &input.identifier, &input.password, &input.company_id).await?;
+    let pin = match &input.edge_fingerprint {
+        Some(f) if !f.trim().is_empty() => Some(crate::net::fingerprint_hex(&crate::net::normalize_fingerprint(f).ok_or("EDGE_FINGERPRINT_INVALID")?)),
+        _ => None,
+    };
+    // An Edge-linked device only re-provisions against its own Edge; an instance device never turns into an Edge
+    // device by itself (its pinned instance differs: WRONG_INSTANCE below).
+    if let Some(linked) = lock(&rt)?.identity()?.edge {
+        if pin.as_deref() != Some(linked.ca_fingerprint.as_str()) || linked.base != input.api_url.trim_end_matches('/') { return Err("EDGE_LINKED".into()) }
+    }
+    let api = Api::login(&input.api_url, &input.identifier, &input.password, &input.company_id, pin.as_deref()).await?;
+    let edge = match &pin {
+        None => None,
+        Some(fp) => {
+            let id = edge_identity(&api.http, &api.base).await?;
+            if id["caFingerprint"].as_str() != Some(fp.as_str()) || id["companyId"].as_str() != Some(input.company_id.as_str()) { return Err("EDGE_MISMATCH".into()) }
+            Some(crate::runtime::EdgeLink { base: api.base.clone(), ca_fingerprint: fp.clone(), edge_id: id["edgeId"].as_str().ok_or("BAD_RESPONSE")?.into(), name: id["name"].as_str().map(String::from) })
+        }
+    };
     let (trust_status, trust_body) = api.call(reqwest::Method::GET, "/offline-devices/trust", None).await?;
     if trust_status != 200 { return Err(trust_body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{trust_status}"))); }
     let server_trust = trust_of(&trust_body["data"]).ok_or("BAD_TRUST")?;
+    if let Some(l) = &edge { if l.edge_id != server_trust.instance_id { return Err("EDGE_MISMATCH".into()) } }
     let (request_id, public_key, proof) = {
         let r = lock(&rt)?;
         let id = r.identity()?;
@@ -147,7 +189,9 @@ pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: Provis
     let r = lock(&rt)?;
     let claims = r.install_grant(token, device_id, &input.company_id, Some(server_trust), &trust_updates_of(&trust_body["data"]), &endorsements_of(&trust_body["data"]), t)?;
     r.clear_provision_request();
-    r.audit(t, "provisioned", None)?;
+    let via_edge = edge.is_some();
+    if via_edge { r.set_edge_link(edge)?; }
+    r.audit(t, if via_edge { "provisioned-edge" } else { "provisioned" }, None)?;
     let mut enrolled = vec![];
     for o in &input.operators {
         if r.enroll(&o.user_id, &o.pin, t).is_ok() {
@@ -188,7 +232,8 @@ pub async fn identity_renew(window: WebviewWindow, rt: Rt<'_>, api_url: String, 
         let id = lock(&rt)?.identity()?;
         (id.device_id.ok_or("NOT_PROVISIONED")?, id.company_id.ok_or("NOT_PROVISIONED")?, id.trust.ok_or("NOT_PROVISIONED")?.instance_id, id.highest_serial)
     };
-    let api = Api::login(&api_url, &identifier, &password, &company_id).await?;
+    let pin = lock(&rt)?.edge_pin_for(&api_url)?;
+    let api = Api::login(&api_url, &identifier, &password, &company_id, pin.as_deref()).await?;
     let t = now();
     let proof = lock(&rt)?.sign_renew(&instance_id, &device_id, serial, t)?;
     let (status, body) = api.call(reqwest::Method::POST, &format!("/offline-devices/{device_id}/renew"), Some(json!({ "serial": serial, "timestamp": t, "proof": proof }))).await?;
@@ -336,7 +381,7 @@ pub(crate) fn https_or_debug(base: &str) -> Result<String, String> {
 pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real: Option<bool>) -> Result<Value, String> {
     guard(&window)?;
     let base = https_or_debug(&base_url)?;
-    let http = crate::net::client(15)?;
+    let http = crate::net::client_pinned(15, lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
     let (device_id, company_id, instance_id) = lock(&rt)?.sync_context()?;
     let t = now();
     let (batch, local_max) = { let mut r = lock(&rt)?; let st = r.store_mut()?; (st.claim_batch(t, 50)?, st.max_seq()?) };
@@ -565,6 +610,8 @@ pub struct OptionsInput {
     password: String,
     #[serde(rename = "companyId")]
     company_id: Option<String>,
+    #[serde(rename = "edgeFingerprint")]
+    edge_fingerprint: Option<String>,
 }
 
 /// F02-F: lists what the administrator may choose while provisioning this terminal (companies, then outlets,
@@ -573,7 +620,7 @@ pub struct OptionsInput {
 pub async fn identity_provision_options(window: WebviewWindow, input: OptionsInput) -> Result<Value, String> {
     guard(&window)?;
     let company = input.company_id.clone().unwrap_or_default();
-    let api = Api::login(&input.api_url, &input.identifier, &input.password, &company).await?;
+    let api = Api::login(&input.api_url, &input.identifier, &input.password, &company, input.edge_fingerprint.as_deref().filter(|f| !f.trim().is_empty())).await?;
     let path = format!("/offline-devices/provision-options?appId={}{}", crate::runtime::APP_ID, if company.is_empty() { String::new() } else { format!("&companyId={company}") });
     let (status, body) = api.call(reqwest::Method::GET, &path, None).await?;
     if status != 200 { return Err(body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))); }
