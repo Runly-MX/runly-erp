@@ -266,3 +266,25 @@ ORDER BY created_at DESC LIMIT 20;
    appears. Do not paste the results with real equipment data into tickets or docs.
 
 Not certified here: a physical iPhone (only Playwright at phone widths) and a real provider's tool choices.
+
+## 14. Publication (2026-12-07)
+
+- Source: `2406a4dcabca914cae31d382842f54bbe8353241` on `origin/main` (fast-forward from `a021a8527`). CI on that
+  SHA: Quality Gates, Security Gates, UUID Policy, Supabase Schema Ownership Policy all green.
+- Images (`infra/docker/release-selective.mjs`, built from `git archive` of the SHA, linux/amd64), promoted to latest:
+  - `raulbellosom/runlyerp:api-2406a4dcabca` `sha256:e4c43258dd5fb599592f0716dd7c7c84c596a63d064156dff7670bf272941f42`
+  - `raulbellosom/runlyerp:web-2406a4dcabca` `sha256:195732b9dbde7b249d81c66e28140971b7bf450d1ca9e1e633f41d11fc14aa6d`
+- Not rebuilt: Worker (only reaches the changed Home service through the purge job, behavior unchanged), content
+  worker (Python, untouched), DWG, transcriber, TTS, backup. `worker-latest` stays at `dabc96250add`.
+- Shared packages: run 47935323752 published the 8 packages as `0.1.0-source.2406a4dcabca914cae31d382842f54bbe8353241`.
+  Developer Hub adoption of that version is not done.
+- Installer: no new version. The devkit snapshot is not part of the installer release files; `2026.12.07.1` stays.
+- Migration on update: `20270207000000_content_page_trigram` (applied by the API entrypoint, `migrate deploy`).
+  Instances not yet on `dabc96250add` also get the Home 3 / MirAI 2 migrations listed in
+  `RUNLY_HOME_3_MIRAI_2_RELEASE_CANDIDATE.md`.
+- Rollback (previous latest digests recorded in `.artifacts/releases/2406a4dcabca.json`):
+  `docker buildx imagetools create -t raulbellosom/runlyerp:api-latest raulbellosom/runlyerp@sha256:152792a0476ae91a43a0c5b570761ec8190bf2a78998dfbba0a2eb0cd2b7750a`
+  and `docker buildx imagetools create -t raulbellosom/runlyerp:web-latest raulbellosom/runlyerp@sha256:7f7a53535c76aec730ed90b48e19ff060af0116920659563ff7cc2e5d563b994`,
+  then update the instance again. The trigram index can stay (the previous API ignores it) or be dropped with
+  `DROP INDEX IF EXISTS runly_content.content_page_normalized_trgm;`.
+- Nothing was deployed to any server.
