@@ -84,6 +84,23 @@ const uuidParamSchema = z.string().uuid();
 
 export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService = null, broadcaster = null, resolveUserContext = null, officeService = null, homeQuery = null, onMirai = null }) {
   requirePermission = withResourceInvitationAccess({ prisma, requirePermission, resourceType: 'chat' });
+  // A conversation belongs to one company: a person who belongs to several must not read or write it through another
+  // company's session (nor feed it to that company's AI configuration). Same answer as a conversation they are not in.
+  const permissionOnly = requirePermission;
+  requirePermission = (key) => {
+    const guard = permissionOnly(key);
+    return (c, next) => guard(c, async () => {
+      const companyId = c.get('companyId');
+      const hit = companyId ? new URL(c.req.url).pathname.match(/\/(conversations|messages|panel|threads)\/([0-9a-f-]{36})(?:\/|$)/i) : null;
+      if (hit) {
+        const [row] = hit[1] === 'messages'
+          ? await prisma.$queryRaw`SELECT cc.company_id FROM chat_messages m JOIN chat_conversations cc ON cc.id = m.conversation_id WHERE m.id = ${hit[2]}::uuid`
+          : await prisma.$queryRaw`SELECT company_id FROM chat_conversations WHERE id = ${hit[2]}::uuid`;
+        if (row?.company_id && row.company_id !== companyId) { c.res = c.json({ error: 'Recurso no encontrado.' }, 404); return; } // the permission middleware above discards a returned response
+      }
+      return next();
+    });
+  };
   const app = new Hono();
   const permissionsService = createChatPermissionsService({ prisma });
   const mentionsService = createChatMentionsService({ prisma });
