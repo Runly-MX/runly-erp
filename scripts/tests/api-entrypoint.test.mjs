@@ -14,7 +14,7 @@ test('API entrypoint preserves auto mode and makes skip-init fail closed', () =>
     // Stub commands; never starts an API or connects to any database.
     const source = readFileSync(join(root, 'infra/docker/api-entrypoint.sh'), 'utf8').replaceAll('\r\n', '\n');
     const script = join(directory, 'entrypoint.sh');
-    writeFileSync(script, `pnpm() { printf 'PNPM:%s\\n' "$*" >> "$RUNLY_TEST_LOG"; }; node() { printf 'NODE:%s\\n' "$*" >> "$RUNLY_TEST_LOG"; };\n${source.replace('exec pnpm', 'pnpm')}`);
+    writeFileSync(script, `pnpm() { printf 'PNPM:%s\\n' "$*" >> "$RUNLY_TEST_LOG"; }; node() { printf 'NODE:%s\\n' "$*" >> "$RUNLY_TEST_LOG"; };\n${source.replace('exec node', 'node')}`);
     const log = join(directory, 'commands.log');
     const execute = value => {
       writeFileSync(log, '');
@@ -22,8 +22,9 @@ test('API entrypoint preserves auto mode and makes skip-init fail closed', () =>
       execFileSync(bash, [script.replaceAll('\\', '/')], { env, encoding: 'utf8', windowsHide: true });
       return readFileSync(log, 'utf8').trim().split('\n');
     };
-    assert.deepEqual(execute('0'), ['PNPM:exec prisma migrate deploy', 'NODE:prisma/seed.js', 'PNPM:--filter @runly/api start']);
-    assert.deepEqual(execute('1'), ['PNPM:--filter @runly/api start']);
+    // The API image starts with plain Node (8bcccff2f): migrate deploy through the bundled Prisma CLI, seed, then the API.
+    assert.deepEqual(execute('0'), ['NODE:/app/node_modules/prisma/build/index.js migrate deploy', 'NODE:prisma/seed.js', 'NODE:/app/apps/api/src/index.js']);
+    assert.deepEqual(execute('1'), ['NODE:/app/apps/api/src/index.js']);
     assert.throws(() => execute('true'));
     assert.equal(readFileSync(log, 'utf8'), '');
   } finally {

@@ -33,9 +33,15 @@ test('both installers run the Notes Storage gate before migrations and seed', as
     const source = (await readFile(new URL(`../${file}`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n')
     const gate = source.indexOf('prepareAndVerifyNotesStorage({')
     assert.ok(gate > 0, `${file}: gate call not found`)
-    for (const later of ['"prisma", "migrate", "deploy"', '"pnpm", "db:seed"', 'prepareExternalStudioRealtime({ image: resolvedApiImage']) {
-      const index = source.lastIndexOf(later)
-      assert.ok(index > gate, `${file}: ${later} must come after the Notes Storage gate`)
+    // Each step may be spelled the way that installer invokes it (pnpm scripts or the API image's bundled Prisma CLI);
+    // every spelling present must come after the gate, and at least one spelling of each step must exist.
+    const steps = { migrate: ['"prisma", "migrate", "deploy"', '"migrate", "deploy"'], seed: ['"pnpm", "db:seed"', '"/app/prisma/seed.js"'], studio: ['prepareExternalStudioRealtime({ image: resolvedApiImage'] }
+    for (const [step, spellings] of Object.entries(steps)) {
+      const found = spellings.map((s) => source.lastIndexOf(s)).filter((i) => i >= 0)
+      assert.ok(found.length > 0, `${file}: ${step} invocation not found`)
+      for (const index of found) assert.ok(index > gate, `${file}: ${step} must come after the Notes Storage gate`)
+      // setup-local runs a read-only Studio diagnose (diagnose: true returns before any write) before the gate.
+      if (step !== 'studio') for (const s of spellings) { const first = source.indexOf(s); if (first >= 0) assert.ok(first > gate, `${file}: ${step} (${s}) appears before the Notes Storage gate`) }
     }
     assert.equal(source.split('prepareAndVerifyNotesStorage({').length - 1, 1, `${file}: the gate must run once per pass`)
   }
