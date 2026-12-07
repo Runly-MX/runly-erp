@@ -584,7 +584,7 @@ El laboratorio usa una base desechable, dos empresas sintéticas, la clave como 
 | API y Worker | Ambos leen el mismo `env_file` de Compose |
 | Respaldo y recuperación | La llave se respalda **junto con la base de datos** y por separado del volcado; sin ella las claves guardadas (de instancia y de empresa) no se pueden abrir, aunque la base se restaure. Con una llave nueva hay que volver a capturar las claves |
 
-Cambio hecho: `setup-external` generaba nada; ahora crea la llave una vez cuando está vacía o es un marcador `<...>`. Prueba: `infra/installer/lib/ai-credential-keys.test.mjs` (4 casos: ausente, vacía, marcador, existente y rotación). Versión del instalador `2026.12.07.1`; además quedó regenerado `installer-release.json`, que estaba desactualizado respecto a ediciones anteriores y hacía fallar 2 pruebas de integridad. Instalador completo: 182/182.
+Cambio hecho: `setup-external` no generaba la llave; ahora crea la llave una vez cuando está vacía o es un marcador `<...>`. Prueba: `infra/installer/lib/ai-credential-keys.test.mjs` (4 casos: ausente, vacía, marcador, existente y rotación). Versión del instalador `2026.12.07.1`; además quedó regenerado `installer-release.json`, que estaba desactualizado respecto a ediciones anteriores y hacía fallar 2 pruebas de integridad. Instalador completo: 182/182.
 
 ### 15.3 Navegación exacta (desde el código)
 
@@ -614,7 +614,7 @@ Orden, todas aditivas: `20270131000000_pos_commerce_sync`, `20270201100000_home_
 - **Actualización desde la base publicada (Home 2.2):** `.e2e/rc-migrations-upgrade.mjs` 7/7 con las nueve; idempotente; la API de la RC sirve Home 3 y MirAI 2 sobre la base actualizada.
 - **Instalación nueva:** cualquier arranque de la pila desechable aplica las nueve desde cero.
 - **Efectos irreversibles:** la redacción de tarjetas de resultado antiguas (`mirai_result_blocks_redact`, `mirai_entity_refs_redact`) elimina registros y conteos de tarjetas v1; conservan título y fuente. Es intencional y solo se deshace restaurando el respaldo.
-- **Compatibilidad API, Web y Worker:** mismo SHA para las tres; una API anterior sobre la base nueva funciona (todo aditivo) pero sin el ámbito por empresa.
+- **Compatibilidad API, Web y Worker:** mismo SHA para las tres; las migraciones son aditivas, por lo que una API anterior debería seguir abriendo la base nueva; no se probó esa combinación y no es un modo soportado.
 - **Reversa de imágenes:** volver a imágenes anteriores no revierte la base. Para volver por completo, restaurar el respaldo hecho antes de actualizar (y su `AI_CREDENTIAL_KEYS`).
 - Ninguna migración publicada se modificó; ninguna se aplicó a bases compartidas ni a servidores.
 
