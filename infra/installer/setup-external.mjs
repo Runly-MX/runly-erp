@@ -285,6 +285,19 @@ const OPTIONAL_VAR_GROUPS = [
   },
   {
     header: [
+      "# ── MirAI — claves de IA guardadas desde Runly (por empresa o de la instancia) ──",
+      "# Llave maestra que las cifra. Sin ella la pantalla no puede guardar claves. Respaldala con la base de datos.",
+    ],
+    vars: [
+      {
+        key: "AI_CREDENTIAL_KEYS",
+        placeholder: "",
+        comment: "# Generate once: node -e \"console.log('k1:'+require('crypto').randomBytes(32).toString('base64'))\"",
+      },
+    ],
+  },
+  {
+    header: [
       "# ── atlas.pfm — lectura de tickets con IA (opcional) ─────────────────────────",
       "# Sin GROQ_API_KEY el modulo funciona igual y la subida de tickets responde 503",
       "# (la UI cae a captura manual). Consigue una clave gratis en https://console.groq.com",

@@ -772,6 +772,11 @@ async function writeLocalEnv(supabaseInput, identity) {
   // Auto-generate a stable 32-byte key on first run; preserve on subsequent runs.
   const googleEncryptionKey = parseEnvValue(existingEnvContent, "GOOGLE_OAUTH_ENCRYPTION_KEY")
     || crypto.randomBytes(32).toString("base64");
+  // MirAI D-MT: master key that seals the AI keys an administrator stores from Runly (per company or for the instance).
+  // Created once on a new install, never regenerated or overwritten on updates (a new key would make the stored AI keys
+  // unreadable), never printed. Back it up together with the database. Format: k1:<base64 of 32 bytes>[,k0:...].
+  const existingAiKeys = parseEnvValue(existingEnvContent, "AI_CREDENTIAL_KEYS");
+  const aiCredentialKeys = existingAiKeys && !existingAiKeys.startsWith("<") ? existingAiKeys : `k1:${crypto.randomBytes(32).toString("base64")}`;
   // atlas.pfm receipt OCR — optional; preserve any user-provided value across re-runs.
   const pfmVisionProvider = parseEnvValue(existingEnvContent, "PFM_VISION_PROVIDER") || "groq";
   const groqApiKey        = parseEnvValue(existingEnvContent, "GROQ_API_KEY") || "";
@@ -1010,6 +1015,12 @@ GROQ_API_KEY=${groqApiKey}
 GROQ_BASE_URL=${groqBaseUrl}
 PFM_VISION_MODEL=${pfmVisionModel}
 PFM_VISION_TIMEOUT_MS=${pfmVisionTimeout}
+
+# ── MirAI: claves de IA guardadas desde Runly (por empresa o de la instancia) ──
+# Llave maestra que las cifra (AES-256-GCM). Se crea una vez al instalar y las actualizaciones la conservan.
+# Respaldala junto con la base de datos: sin ella las claves guardadas no se pueden abrir y hay que volver a capturarlas.
+# Para rotarla, antepon una llave nueva (k2:...,k1:...) y vuelve a guardar las claves; quita la anterior despues.
+AI_CREDENTIAL_KEYS=${aiCredentialKeys}
 
 # ── runly.chat MirAI assistant + runly.pfm/inventory AI extras (optional) ────
 # All reuse GROQ_API_KEY. Without it, the model overrides below are unused.
