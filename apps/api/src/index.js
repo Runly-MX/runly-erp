@@ -115,6 +115,8 @@ import { createUsersRouter } from './routes/users-routes.js'
 import { createSearchRouter } from "./routes/search-routes.js";
 import { createHomeQueryRouter } from "./routes/home-query-routes.js";
 import { createHomeConversationsRouter } from "./routes/home-conversations-routes.js";
+import { createAiAdminRouter } from "./routes/ai-admin-routes.js";
+import { createAiRuntime, setAiRuntime } from "./services/ai/ai-runtime.js";
 import { createHomeQueryCatalog, createHomeSources, sourceCapabilities } from "./services/home-query/sources/index.js";
 import { createHomeQueryService } from "./services/home-query/index.js";
 import { createMiraiCapabilityRegistry } from "./routes/chat/mirai-capability-registry.js";
@@ -244,6 +246,10 @@ pgPool.on("error", (err) => {
 const prismaAdapter = new PrismaPg(pgPool);
 // Every `contains` + mode insensitive also ignores accents ("telefono" finds "Teléfono").
 const prisma = withAccentInsensitiveSearch(new PrismaClient({ adapter: prismaAdapter }));
+// MirAI 2.0 Block D: one AI runtime (settings, Gateway credentials, budget) for every AI router of this process.
+const aiRuntime = createAiRuntime({ prisma });
+setAiRuntime(aiRuntime);
+aiRuntime.reload().catch((err) => console.warn("[ai-runtime] configuracion no cargada:", err?.message));
 // Before any custom module is discovered or loaded: untrusted code stays quarantined (F1B.1).
 configureModuleTrust({ prisma, modulesDir: await resolveCustomModulesDir() });
 if (codeIsolationEnabled()) {
@@ -1912,6 +1918,8 @@ app.get(
     }
   },
 );
+
+app.route("/", createAiAdminRouter({ prisma, authMiddleware, requirePermission, requireInstanceAdmin: createRequireInstanceAdmin({ prisma }), runtime: aiRuntime }));
 
 app.put(
   "/instance/config",

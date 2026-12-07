@@ -19,6 +19,7 @@ import { createTrashDomain } from "./domains/trash.js";
 import { createOfflineDevicesDomain } from "./domains/offline-devices.js";
 import { createPosCommercialDomain } from "./domains/pos-commercial.js";
 import { createHomeDomain } from "./domains/home.js";
+import { createAiAdminDomain } from "./domains/ai-admin.js";
 import { createInventoryCustodyDomain } from "./domains/inventory-custody.js";
 import { createInventoryLabelsDomain } from "./domains/inventory-labels.js";
 import { createInventoryAreasDomain } from "./domains/inventory-areas.js";
@@ -2445,6 +2446,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     offlineDevices: createOfflineDevicesDomain({ request, withAuthHeaders }),
     posCommercial: createPosCommercialDomain({ request, withAuthHeaders }),
     home: createHomeDomain({ request, requestBlob, withAuthHeaders }),
+    aiAdmin: createAiAdminDomain({ request, withAuthHeaders }),
     moduleCatalog: createModuleCatalogDomain({ request, withAuthHeaders }),
     projects: {
       listProjects: (token) =>

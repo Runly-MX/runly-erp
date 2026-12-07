@@ -68,6 +68,8 @@ import { createGrowthPropertyHealthWorker } from '../../api/src/services/growth-
 import { expireStaleGuestSessions } from '../../api/src/routes/chat/session-expiry-job.js'
 import { sweepOrphanChatAttachments } from '../../api/src/routes/chat/orphan-attachment-sweep-job.js'
 import { purgeDeletedHomeConversations } from '../../api/src/services/home-conversations/purge-job.js'
+import { runAiSpendJobs } from '../../api/src/services/ai/spend-jobs.js'
+import { createAiRuntime } from '../../api/src/services/ai/ai-runtime.js'
 import { createPurchaseApprovalChatService } from '../../api/src/services/purchase-approval-chat-service.js'
 import { createChatSavedService } from '../../api/src/routes/chat/chat-saved-service.js'
 import { archiveInactiveMeetingChannels } from '../../api/src/routes/chat/meeting-channel-archive-job.js'
@@ -298,6 +300,23 @@ async function runHomeConversationPurgeTick() {
     if (isConnectionError(err)) await reconnect()
   } finally {
     tickRunning.homePurge = false
+  }
+}
+
+// MirAI 2.0 Block D: abandoned AI budget reservations become uncertain; settled Gateway costs are reconciled.
+let aiRuntime = null
+async function runAiSpendTick() {
+  if (tickRunning.aiSpend) return
+  tickRunning.aiSpend = true
+  try {
+    aiRuntime ??= createAiRuntime({ prisma })
+    const { abandoned, reconciled } = await runAiSpendJobs(aiRuntime)
+    if (abandoned || reconciled) console.log(`[worker] ai spend ${formatLogTimestamp()} abandoned=${abandoned} reconciled=${reconciled}`)
+  } catch (err) {
+    console.error('[worker] ai spend job failed:', err?.message ?? err)
+    if (isConnectionError(err)) { aiRuntime = null; await reconnect() }
+  } finally {
+    tickRunning.aiSpend = false
   }
 }
 
@@ -583,6 +602,8 @@ setTimeout(runAutomationJobsTick, 20_000)
 setTimeout(runAutomationSchedulesTick, 25_000)
 setTimeout(runTrashRetentionTick, 60_000)
 setTimeout(runHomeConversationPurgeTick, 75_000)
+setTimeout(runAiSpendTick, 90_000)
+setInterval(runAiSpendTick, 10 * 60 * 1000)
 setInterval(runHomeConversationPurgeTick, 6 * 60 * 60 * 1000)
 setInterval(() => {
   runTrashRetentionTick()

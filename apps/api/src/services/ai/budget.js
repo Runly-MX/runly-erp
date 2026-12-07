@@ -17,7 +17,7 @@ export class BudgetError extends Error {
 export const EXHAUSTED_TEXT = "MirAI alcanzó el presupuesto mensual de IA avanzada. Las funciones de Runly siguen disponibles.";
 
 // Charge of each row, see the migration 20270204000000_ai_gateway_budget.
-const CHARGE_SQL = `CASE status
+export const CHARGE_SQL = `CASE status
   WHEN 'released' THEN 0
   WHEN 'settled' THEN COALESCE(reconciled_micro, CASE WHEN reported_calls = calls AND calls > 0 THEN reported_micro END, GREATEST(estimated_micro, COALESCE(reported_micro, 0))) + uncertain_micro
   ELSE GREATEST(reserved_micro, GREATEST(estimated_micro, COALESCE(reported_micro, 0)) + uncertain_micro) END`;
