@@ -500,6 +500,9 @@ export function buildChannelToolRunners({ prisma, callTranscriptService }) {
     if (!transcriptId) return { error: "Falta transcriptId." };
     try {
       const row = await callTranscriptService.getTranscript({ transcriptId, profileId: ctx.actorProfileId, companyId: ctx.companyId ?? null });
+      // The answer is posted in this channel for all its members: only this channel's own meetings, however much
+      // the person who mentioned MirAI could read elsewhere.
+      if (row.conversationId !== ctx.conversationId) return { error: "Transcripcion no encontrada en este canal." };
       if (row.status !== "READY") {
         return { transcriptId: row.id, status: row.status, note: "Esta transcripcion todavia no esta lista." };
       }

@@ -431,6 +431,13 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
       const conversationId = c.req.param("id");
       const body = await c.req.json();
       const data = chatSendMessageSchema.parse(body);
+      // The MirAI conversation exists for everyone, but writing in it spends the provider: it needs the same permission
+      // as the rest of MirAI (the @mention path below already checks it).
+      if (/^[0-9a-f-]{36}$/i.test(conversationId)) {
+        const [kind] = await prisma.$queryRaw`SELECT type FROM chat_conversations WHERE id = ${conversationId}::uuid`;
+        const uc = c.get("userContext");
+        if (kind?.type === "mirai" && !(uc?.isAdmin || uc?.permissionSet?.has("chat.mirai.use"))) return c.json({ error: "No tienes permiso para usar MirAI." }, 403);
+      }
       const result = await chatService.sendMessage({ conversationId, authUserId, ...data });
 
       // If this is the user's MirAI conversation, kick off the assistant
