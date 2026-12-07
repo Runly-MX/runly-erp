@@ -30,7 +30,11 @@ import { HomeTempRecognition } from "./HomeTempRecognition";
 const ATTACH_LIMITS_ROWS = 5000;
 const fmt = (v) => new Intl.NumberFormat("es-MX").format(v ?? 0);
 const DOC_KIND = { digital: "PDF con texto digital", scanned: "PDF escaneado", mixed: "PDF mixto (texto digital y escaneo)" };
-const STATUS = { pending: "Sin procesar", processing: "Procesando...", done: "Listo", error: "Error", cancelled: "Cancelado" };
+const STATUS = { pending: "Adjunto recibido", processing: "Procesando...", done: "Listo", error: "Error", cancelled: "Cancelado", unsupported: "Formato no compatible" };
+// What a finished reading made available: data of a sheet, text of a document, or a recognition still to come.
+const doneLabel = (data) => (data?.kind === "sheet" ? "Datos disponibles" : data?.kind === "image" || data?.scanned ? "Reconociendo texto" : "Texto disponible");
+// Readings of this tab, by attachment: a re-render, a remount or a scroll back never reads the same file twice.
+const inspected = new Map();
 
 const NO_HEADER = "none";
 const TABS = [["data", "Explorar datos"], ["inventory", "Comparar con Inventario"], ["file", "Comparar con otro archivo"], ["lookup", "Buscar en Runly"]];
@@ -187,8 +191,8 @@ function NeedsRecognition({ entry, data, url }) {
     <div className="space-y-4">
       {url && <img src={url} alt={`Vista previa de ${entry.file.name}`} className="max-h-80 rounded-xl object-contain" />}
       {savedId ? <HomeRecognizedText fileId={savedId} /> : (<>
-        <p className="text-sm">{data.scanned ? "Este PDF no tiene texto digital: parece un escaneo." : "Las imágenes no se leen automáticamente."} Puedes reconocer su texto sin guardarlo.</p>
-        <HomeTempRecognition file={entry.file} refId={entry.id} />
+        <p className="text-sm">{data.scanned ? "Este PDF no tiene texto digital: parece un escaneo." : "Es una imagen."} Su texto se reconoce en este servidor sin guardarlo.</p>
+        <HomeTempRecognition file={entry.file} refId={entry.id} autoStart />
         <div className="flex flex-wrap items-center gap-3 border-t border-[hsl(var(--border))] pt-3">
           <Button type="button" variant="outline" size="sm" className="gap-2" disabled={saving} onClick={save}>
             {saving ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />} Guardar en Archivos y reconocer
@@ -230,14 +234,15 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
   }, [work.files, selected]);
 
   async function processOne(entry) {
+    if (inspected.has(entry.id)) { set(entry.id, { status: "done", data: inspected.get(entry.id) }); return; }
     const ctrl = new AbortController();
     controllers.current.set(entry.id, ctrl);
     set(entry.id, { status: "processing", error: null });
     try {
       const data = await runly.home.inspectAttachment(entry.file, token, ctrl.signal);
-      if (!ctrl.signal.aborted) set(entry.id, { status: "done", data });
+      if (!ctrl.signal.aborted) { inspected.set(entry.id, data); set(entry.id, { status: "done", data }); }
     } catch (err) {
-      if (!ctrl.signal.aborted) set(entry.id, { status: "error", error: err?.message ?? "No se pudo leer el archivo." });
+      if (!ctrl.signal.aborted) set(entry.id, { status: err?.status === 415 || /formato admitido/.test(err?.message ?? "") ? "unsupported" : "error", error: err?.message ?? "No se pudo leer el archivo." });
     } finally {
       controllers.current.delete(entry.id);
     }
@@ -261,7 +266,16 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
     if (files.length || !onClose) onChange({ ...work, files }); else onClose();
   }
 
-  const pending = work.files.some((f) => !["done", "processing"].includes(states[f.id]?.status));
+  // Sending the files is the action: they are read right away on this instance (deterministic readers, never an AI
+  // provider), once per tab. «Procesar» stays for what was cancelled or failed.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current || !token) return;
+    autoStarted.current = true;
+    processAll();
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pending = work.files.some((f) => !["done", "processing", "unsupported"].includes(states[f.id]?.status));
   const current = work.files.find((f) => f.id === selected);
   const st = current ? states[current.id] : null;
 
@@ -285,7 +299,7 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
                 <span className="min-w-0">
                   <span className="block max-w-48 truncate text-sm font-medium">{f.file.name}</span>
                   <span className={cn("block text-[11px]", s === "error" ? "text-[hsl(var(--destructive))]" : "text-[hsl(var(--muted-foreground))]")}>
-                    {formatBytes(f.file.size)} · {STATUS[s]}
+                    {formatBytes(f.file.size)} · {s === "done" ? doneLabel(states[f.id]?.data) : STATUS[s]}
                   </span>
                 </span>
               </button>
@@ -315,6 +329,8 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
             : <p className="text-sm text-[hsl(var(--muted-foreground))]">{st?.status === "cancelled" ? "Lectura cancelada. Pulsa «Procesar» para intentarlo de nuevo." : "Pulsa «Procesar» para leer el archivo."}</p>
         ) : st.status === "processing" ? (
           <p className="flex items-center gap-2 text-sm"><Loader2 size={15} className="animate-spin" aria-hidden /> Leyendo «{current.file.name}»...</p>
+        ) : st.status === "unsupported" ? (
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">{st.error || "Este formato no se puede leer aquí."}</p>
         ) : st.status === "error" ? (
           <ErrorState title="No se pudo leer el archivo" description={st.error} showReport={false} onRetry={() => processOne(current)} />
         ) : st.data.kind === "sheet" ? (

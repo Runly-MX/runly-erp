@@ -13,6 +13,7 @@ import { useHomeConversationContext } from "./conversation/context";
 
 const TERMINAL = ["done", "partial", "empty", "failed", "cancelled", "unsupported"];
 const POLL_MS = 1500;
+const startedFiles = new WeakSet();
 
 const EXPLAIN = {
   empty: "No se encontró texto legible en el archivo.",
@@ -23,7 +24,7 @@ const EXPLAIN = {
 
 // In a Home conversation (Home 3) the job is referenced by a message: it is not discarded when this view unmounts, so a
 // reload of the same tab finds it again (resumeJobId, without the file) until it expires or the person logs out.
-export function HomeTempRecognition({ file = null, name = file?.name, refId = null, resumeJobId = null, label = "Reconocer texto", hint, onResult }) {
+export function HomeTempRecognition({ file = null, name = file?.name, refId = null, resumeJobId = null, label = "Reconocer texto", hint, onResult, autoStart = false }) {
   const { session } = useAuth();
   const token = session?.access_token;
   const conv = useHomeConversationContext();
@@ -61,6 +62,14 @@ export function HomeTempRecognition({ file = null, name = file?.name, refId = nu
       setPhase("error");
     }
   }, [file, token, conv, refId, name]);
+
+  // autoStart: the attachment itself is the request. Once per file and tab: after that the conversation's document
+  // turn holds the job (resumeJobId), so a remount never uploads the same file again.
+  useEffect(() => {
+    if (!autoStart || !file || !token || resumeJobId || startedFiles.has(file)) return;
+    startedFiles.add(file);
+    start();
+  }, [autoStart, file, token, resumeJobId, start]);
 
   useEffect(() => {
     if (phase !== "running" || !jobId.current) return undefined;
