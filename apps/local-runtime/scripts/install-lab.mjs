@@ -165,6 +165,20 @@ try {
   const orders2 = await B.db.posOrder.count({ where: { companyId: A } })
   step('I7. reinstall: same identity, the 2 pending sales survive and consolidate (7 orders, none twice)', pend3 === 2 && orders2 === 7 && (await salesPending()) === 0, `pending=${pend3} orders=${orders2}`)
   await kill()
+
+  // ---- 5. F03-A: forced close, then ONE silent uninstall right away (no unlock wait, no retry), three times ----
+  const cycles = []
+  for (let i = 0; i < 3; i++) {
+    if (i > 0) install(RC.rc2)
+    await launch(env)
+    spawnSync('taskkill', ['/F', '/T', '/PID', String(app.pid)], { stdio: 'ignore' }); lastKill = 'forced'
+    try { await browser?.close() } catch { /* the page died with the process */ }
+    execFileSync(join(INSTALL, 'uninstall.exe'), ['/S'], { stdio: 'ignore' })
+    const t0 = Date.now()
+    cycles.push(!!(await until(async () => !existsSync(EXE) && regVersion() === null, 45000, 500)) && existsSync(STORE))
+    console.log(`  I8 cycle ${i}: ${cycles.at(-1)} in ${Date.now() - t0} ms exe=${existsSync(EXE)} reg=${regVersion()} store=${existsSync(STORE)} procs=[${procs()}]`)
+  }
+  step('I8. after a FORCED close a single immediate silent uninstall removes the program (installer hook waits for the dying process to release the executable), store kept, 3 of 3 cycles', cycles.every(Boolean), JSON.stringify(cycles))
 } catch (err) {
   step('lab aborted', false, err?.stack ?? err)
 } finally {
