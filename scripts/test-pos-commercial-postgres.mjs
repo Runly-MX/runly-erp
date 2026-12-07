@@ -26,6 +26,12 @@ try {
   writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(oldSchema)}, datasource: { url: "postgresql://postgres@127.0.0.1:1/x" } };`)
   const diff = (to) => execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', to, '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
   psql(diff(oldSchema))
+  // The schema diff carries no SQL-only objects. The ledger's aggregate projection (product stock = sum of balances) is
+  // installed verbatim from its migration: refunds reconcile the aggregate before returning goods (F02-E2).
+  const stockSql = readFileSync(join(root, 'prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8')
+  const projection = stockSql.match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)
+  if (!projection) throw new Error('Stock projection trigger not found in its migration')
+  psql(projection[0])
   const seed = readFileSync(join(root, 'scripts/fixtures/pos-commercial-legacy-seed.sql'), 'utf8')
   psql(seed)
   const before = psql('SELECT company_id||\':\'||receipt_number||\':\'||kind FROM pos_receipt ORDER BY company_id, receipt_number')
@@ -43,13 +49,18 @@ try {
   const ordersBefore = psql("SELECT count(*)||':'||COALESCE(sum(total_amount),0) FROM pos_order")
   psql(readFileSync(join(root, 'prisma/migrations/20270131000000_pos_commerce_sync/migration.sql'), 'utf8'))
   if (psql("SELECT count(*)||':'||COALESCE(sum(total_amount),0) FROM pos_order") !== ordersBefore || psql("SELECT count(*) FROM pos_order WHERE source <> 'ONLINE'").trim() !== '0') throw new Error('F02-E migration changed existing orders')
+  // 2e. F02-E2 offline refunds migration, verbatim: existing refunds become ONLINE, orders keep their amounts, no authority is invented
+  const refundsBefore = psql("SELECT count(*)||':'||COALESCE(sum(amount),0) FROM pos_refund") + psql("SELECT count(*)||':'||COALESCE(sum(refunded_amount),0) FROM pos_order")
+  psql(readFileSync(join(root, 'prisma/migrations/20270203000000_pos_offline_refunds/migration.sql'), 'utf8'))
+  if (psql("SELECT count(*)||':'||COALESCE(sum(amount),0) FROM pos_refund") + psql("SELECT count(*)||':'||COALESCE(sum(refunded_amount),0) FROM pos_order") !== refundsBefore
+    || psql("SELECT count(*) FROM pos_refund WHERE source <> 'ONLINE'").trim() !== '0' || psql('SELECT count(*) FROM pos_order WHERE refund_authority IS NOT NULL').trim() !== '0') throw new Error('F02-E2 migration changed existing data')
   // 3. drift: the migrated database must equal the current Prisma schema (no hidden difference besides SQL-only objects)
   writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(join(root, 'prisma/schema.prisma'))}, datasource: { url: "postgresql://postgres@${port}/commerce_test" } };`)
   const drift = execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-config-datasource', '--to-schema', join(root, 'prisma/schema.prisma'), '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
   const noise = drift.split('\n').filter((l) => l.trim() && !l.startsWith('--') && !/^-- /.test(l))
   console.log('schema drift statements after migration:', noise.length, noise.slice(0, 6))
   const url = `postgresql://postgres@${port}/commerce_test`
-  const files = ['apps/api/src/routes/pos/__tests__/pos-commercial-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-quota-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-receipt-profile-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commerce-sync-postgres.test.js']
+  const files = ['apps/api/src/routes/pos/__tests__/pos-commercial-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-quota-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-receipt-profile-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commerce-sync-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commerce-refunds-postgres.test.js']
   const r = spawnSync(process.execPath, ['--test', ...files], { cwd: root, env: { ...process.env, RUNLY_COMMERCE_TEST_DATABASE_URL: url }, stdio: 'inherit' })
   status = r.status ?? 1
 } finally {

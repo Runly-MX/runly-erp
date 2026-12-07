@@ -2,7 +2,7 @@
 // its sealed receipt snapshot, cash-session v1, cash-movement v1, cash-close v2) and the encrypted, signed recovery
 // package. Used by the PostgreSQL suite and the volume bench; the native lab exercises the real binary.
 import { createHash, createCipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, randomUUID, sign as edSign } from 'node:crypto';
-import { canonicalJson, computeTotals } from '@runly/local-identity';
+import { canonicalJson, computeTotals, refundLineAmounts } from '@runly/local-identity';
 import { packageMessage, RECOVERY_PACKAGE_VERSION, RECOVERY_TOKEN_VERSION } from '../pos-commerce-recovery-service.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -13,12 +13,13 @@ const fmt = (n) => (n / 100).toFixed(2);
 
 export function createTerminal({ device, privateKey, companyId, outletId, terminalId, operatorId, series, lease, currency = 'MXN' }) {
   let seq = 0, folio = Number(lease.from) - 1, session = null;
+  const returned = new Map(), refundsOf = new Map();
   const ops = [];
   const push = (opType, payload, attachments, opId = randomUUID()) => { const op = { opId, opType, seq: ++seq, payload, ...(attachments ? { attachments } : {}) }; ops.push(op); return op; };
   const t = {
     ops, get seq() { return seq; }, get session() { return session; },
     open(opening = '500.00', at = Date.now()) {
-      session = { id: randomUUID(), opening: minor(opening), sales: 0, count: 0, cin: 0, cout: 0, corrIn: 0, corrOut: 0, openedAt: at };
+      session = { id: randomUUID(), opening: minor(opening), sales: 0, count: 0, cin: 0, cout: 0, corrIn: 0, corrOut: 0, refunds: 0, refundsCount: 0, openedAt: at };
       return push('commerce.session.open', { contract: 'runly.cash-session/v1', sessionId: session.id, companyId, outletId, terminalId, deviceId: device.id, openedBy: operatorId, openingAmount: opening,
         currency, denominations: [], openedAt: at, clockHighWater: at, grantSerial: device.grantSerial, kind: 'CASH_SESSION', event: 'OPEN', dependsOn: [] });
     },
@@ -54,11 +55,44 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
       return push('commerce.cash.movement', { contract: 'runly.cash-movement/v1', kind: 'CASH_MOVEMENT', movementId: randomUUID(), movementKind: kind, sessionId: session.id, dependsOn: [session.id], companyId, terminalId,
         amount: value, currency, operatorId, approvedBy: null, reason, refMovementId: null, localAt: at });
     },
-    expected() { return session.opening + session.sales + session.cin - session.cout + session.corrIn - session.corrOut; },
+    /** F02-E2 cash refund of an earlier sale op (same shapes as apps/local-runtime refund.rs). picks: [{ line: index, qty, disposition }] */
+    refund(saleOp, picks, { approver, at = Date.now(), reason = { code: 'DEFECT', label: 'Producto defectuoso', text: null }, folioNumber = null } = {}) {
+      const sale = saleOp.payload, refundId = randomUUID(), opId = randomUUID(), number = folioNumber ?? ++folio;
+      const text = `${series.code}-${String(number).padStart(8, '0')}`, back = returned.get(sale.saleId) ?? {};
+      const lines = picks.map(({ line, qty, disposition = 'RESALABLE' }) => {
+        const l = sale.lines[line], before = back[l.lineId] ?? 0;
+        const a = refundLineAmounts({ quantity: l.quantity, totalAmount: l.totalAmount, taxAmount: l.taxAmount, returnedQty: String(before), qty: String(qty) });
+        back[l.lineId] = before + qty;
+        return { lineId: l.lineId, itemId: l.snapshot.itemId, productId: l.snapshot.productId, variantId: l.snapshot.variantId, quantity: String(qty), soldQuantity: String(Number(l.quantity)),
+          returnedBefore: String(before), ...a, disposition, snapshot: l.snapshot };
+      });
+      returned.set(sale.saleId, back);
+      const tot = (k) => fmt(lines.reduce((s, l) => s + minor(l[k]), 0));
+      const totals = { netBase: tot('netBase'), taxAmount: tot('taxAmount'), totalAmount: tot('amount') };
+      const payments = [{ method: 'CASH', amount: totals.totalAmount, processedBy: 'RUNLY_LOCAL_CASH' }];
+      const folioOut = { series: series.code, number, text };
+      const receipt = seal({ contract: 'runly.refund-snapshot/v1', schemaVersion: 1, refundId, saleId: sale.saleId, saleFolio: sale.folio.text, folio: folioOut, companyId, outletId, terminalId,
+        cashier: { id: operatorId, name: 'Cajera' }, approver: { id: approver, name: 'Supervisora' }, issuedAt: at, localTime: '2026-12-06 11:00', currency, header: { businessName: 'Tienda Sintética' }, presentation: {},
+        profileVersion: 1, reason, lines, totals, payments, notice: 'Comprobante de devolución. No es un CFDI.' });
+      const env = seal({ contract: 'runly.refund/v1', kind: 'REFUND', opId, refundId, saleId: sale.saleId, saleOpId: saleOp.opId, saleFolio: sale.folio.text, deviceId: device.id, companyId, outletId, terminalId,
+        operatorId, approvedBy: approver, sessionId: session.id, seriesId: series.seriesId, leaseId: lease.leaseId, seq: seq + 1, grantSerial: device.grantSerial, refundPolicyVersion: 1, restoreEpoch: 0,
+        folio: folioOut, seriesGeneration: 1, localAt: at, clockHighWater: at, dependsOn: [session.id, sale.saleId], attemptId: randomUUID(), reason,
+        lines: lines.map(({ snapshot, ...l }) => l), totals, payments, receiptHash: receipt.integrity.payloadHash, quotaEffect: 'NONE' });
+      session.refunds += minor(totals.totalAmount); session.refundsCount += 1;
+      refundsOf.set(sale.saleId, [...(refundsOf.get(sale.saleId) ?? []), refundId]);
+      return push('commerce.refund.commit', env, { receipt }, opId);
+    },
+    /** F02-E2 journaled release of the device's exclusive refund authority over a sale. */
+    release(saleOp, { approver, at = Date.now() } = {}) {
+      const sale = saleOp.payload, refundIds = refundsOf.get(sale.saleId) ?? [];
+      return push('commerce.refund.release', { contract: 'runly.refund-release/v1', kind: 'REFUND_RELEASE', releaseId: randomUUID(), saleId: sale.saleId, saleFolio: sale.folio.text, refundIds,
+        dependsOn: [sale.saleId, ...refundIds], deviceId: device.id, companyId, outletId, terminalId, operatorId, approvedBy: approver, localAt: at });
+    },
+    expected() { return session.opening + session.sales + session.cin - session.cout + session.corrIn - session.corrOut - session.refunds; },
     close(counted = null, at = Date.now()) {
       const s = session, exp = t.expected(), c = counted == null ? exp : minor(counted);
       const close = seal({ contract: 'runly.cash-close/v2', sessionId: s.id, companyId, outletId, terminalId, currency,
-        summary: { opening: fmt(s.opening), cashSales: fmt(s.sales), salesCount: s.count, cashIn: fmt(s.cin), cashOut: fmt(s.cout), correctionsIn: fmt(s.corrIn), correctionsOut: fmt(s.corrOut), expected: fmt(exp), movements: 0, byMethod: { CASH: fmt(s.sales) } },
+        summary: { opening: fmt(s.opening), cashSales: fmt(s.sales), salesCount: s.count, cashIn: fmt(s.cin), cashOut: fmt(s.cout), correctionsIn: fmt(s.corrIn), correctionsOut: fmt(s.corrOut), refundsOut: fmt(s.refunds), refundsCount: s.refundsCount, expected: fmt(exp), movements: 0, byMethod: { CASH: fmt(s.sales) } },
         counted: fmt(c), difference: fmt(c - exp), denominations: [], countedBy: operatorId, closedBy: operatorId, approvedBy: null, reason: c === exp ? null : 'Diferencia contada', openedAt: s.openedAt, closedAt: at,
         openedBy: operatorId, openedLocal: 'x', closedLocal: 'y', names: {}, header: {}, profileVersion: 1 });
       return push('commerce.session.close', { ...close, kind: 'CASH_SESSION', event: 'CLOSE', dependsOn: [s.id] });

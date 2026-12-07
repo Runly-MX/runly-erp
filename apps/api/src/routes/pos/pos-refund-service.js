@@ -10,6 +10,8 @@ export function createPosRefundService({ commands, store }) {
     store.knownCurrency(value); store.knownCurrency(session);
     if (session.currency !== value.currency) fail('CURRENCY_MISMATCH', 'La caja de devolución usa otra moneda.');
     if (['CANCELLED','REFUNDED'].includes(value.status)) fail('INVALID_TRANSITION', 'La orden no admite devoluciones.');
+    // F02-E2: an offline sale belongs to its terminal for refunds until the terminal releases it (or it is transferred).
+    if (value.refundAuthority === 'DEVICE') fail('REFUND_AUTHORITY_DEVICE', 'Esta venta se hizo sin conexión: solo su caja puede devolverla hasta que la libere.');
     const net = decimal(value.paidAmount).minus(value.refundedAmount);
     const total = sum(data.payments, 'amount');
     if (total.gt(net)) fail('VALIDATION_ERROR', 'La devolución excede los pagos netos.', 400);

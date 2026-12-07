@@ -5,6 +5,7 @@
 // add a NOTE. Every decision is a pos_commerce_resolution row (who, when, why, from/to state).
 import { CommerceError } from './pos-contracts.js';
 import { OP_TYPES, REVIEWABLE } from './pos-commerce-import-service.js';
+import { createPosCommandService } from './pos-command-service.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATES = ['RECEIVED', 'WAITING_DEPENDENCY', 'APPLIED', 'DUPLICATE', 'RECONCILE', 'RESOLVED', 'REJECTED_INTEGRITY', 'REJECTED_AUTH'];
@@ -58,7 +59,10 @@ export function createPosCommerceReconciliationService({ prisma, importer }) {
     if (row.state !== 'RECONCILE' && !(action === 'RETRY' && row.state === 'WAITING_DEPENDENCY')) fail('INVALID_TRANSITION', 'Solo se resuelven operaciones en conciliación.');
     if (action === 'REJECT') {
       if (row.opType === 'CASH_SESSION_OPEN') fail('INVALID_TRANSITION', 'Una apertura de caja no se rechaza: concilia sus ventas y su cierre.');
-      return summaryOf(await record('RESOLVED'));
+      const done = summaryOf(await record('RESOLVED'));
+      // Refunds waiting for a sale that is now rejected leave the wait (they go to reconciliation, never applied).
+      await importer.drain(await prisma.offlineDevice.findFirst({ where: { id: row.deviceId, companyId } }));
+      return done;
     }
     if (action === 'ACCEPT_REVIEWED' && !REVIEWABLE.includes(row.reasonCode)) fail('NOT_REVIEWABLE', 'Este motivo no admite aceptación manual: no se puede forzar la importación.');
     const device = await prisma.offlineDevice.findFirst({ where: { id: row.deviceId, companyId } });
@@ -82,5 +86,36 @@ export function createPosCommerceReconciliationService({ prisma, importer }) {
     });
   }
 
-  return { list, detail, resolve, terminals };
+  /**
+   * F02-E2: moves refund authority of an offline sale from its (revoked) terminal to the instance. Never automatic and
+   * never because a grant expired: the device must be revoked, nothing of it may be pending, and either a recovery
+   * package of it was imported after the revocation, or the device is lost/compromised and the reviewer accepts that
+   * refunds it may have made offline will arrive as conflicts.
+   */
+  async function transferRefundAuthority({ companyId, actorId, orderId, note, acceptUnrecovered = false }) {
+    const text = String(note ?? '').trim();
+    if (!UUID.test(orderId ?? '')) fail('VALIDATION_ERROR', 'Venta inválida.', 400);
+    if (text.length < 10 || text.length > 500) fail('VALIDATION_ERROR', 'Escribe el motivo de la transferencia (10 a 500 caracteres).', 400);
+    const commands = createPosCommandService({ prisma });
+    return prisma.$transaction(async (tx) => {
+      await commands.lock(tx, `refund-order:${companyId}:${orderId}`);
+      const order = await tx.posOrder.findFirst({ where: { id: orderId, companyId } });
+      if (!order) fail('NOT_FOUND', 'Venta no encontrada.', 404);
+      if (order.refundAuthority !== 'DEVICE') fail('INVALID_TRANSITION', 'La venta no tiene autoridad de devolución del dispositivo.');
+      const device = await tx.offlineDevice.findFirst({ where: { id: order.deviceId, companyId } });
+      if (!device || device.status === 'ACTIVE') fail('DEVICE_ACTIVE', 'El dispositivo sigue activo: la caja debe liberar la venta. Revócalo antes de transferir.');
+      const pending = await tx.posCommerceInbox.count({ where: { companyId, deviceId: device.id, state: { in: ['RECEIVED', 'WAITING_DEPENDENCY', 'RECONCILE'] } } });
+      if (pending) fail('RECONCILIATION_REQUIRED', `El dispositivo tiene ${pending} operación(es) sin resolver: concílialas antes de transferir.`);
+      const recovered = await tx.posCommerceRecovery.findFirst({ where: { companyId, deviceId: device.id, status: 'IMPORTED', ...(device.revokedAt ? { updatedAt: { gte: device.revokedAt } } : {}) } });
+      if (!recovered && !(acceptUnrecovered === true && ['LOST', 'COMPROMISED'].includes(device.revocationKind))) {
+        fail('RECOVERY_REQUIRED', 'Importa primero la recuperación del dispositivo. Solo un equipo perdido o comprometido admite transferir sin ella, aceptando el riesgo.');
+      }
+      const after = await tx.posOrder.update({ where: { id: order.id }, data: { refundAuthority: 'CENTRAL', refundAuthorityAt: new Date(), refundAuthorityRef: `transfer:${actorId}`, version: { increment: 1 } } });
+      await commands.audit(tx, { companyId, actorId, entityType: 'PosOrder', entityId: order.id, action: 'pos.refund.authority.transfer', before: { refundAuthority: order.refundAuthority },
+        after: { refundAuthority: 'CENTRAL' }, metadata: { note: text, deviceId: device.id, recoveryId: recovered?.id ?? null, acceptUnrecovered: !recovered } });
+      return { orderId: order.id, refundAuthority: after.refundAuthority, refundAuthorityAt: after.refundAuthorityAt, recoveryId: recovered?.id ?? null };
+    });
+  }
+
+  return { list, detail, resolve, terminals, transferRefundAuthority };
 }

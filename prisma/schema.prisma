@@ -3551,6 +3551,9 @@ model PosOrder {
   experience String?
   taxSnapshot Json? @map("tax_snapshot")
   refundedAmount Decimal @default(0) @db.Decimal(12, 2) @map("refunded_amount")
+  refundAuthority    String?   @map("refund_authority")
+  refundAuthorityAt  DateTime? @map("refund_authority_at")
+  refundAuthorityRef String?   @map("refund_authority_ref")
   stockStatus String @default("LEGACY_UNKNOWN") @map("stock_status")
   refunds PosRefund[]
   id                  String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
@@ -3610,6 +3613,7 @@ model PosOrderLine {
   taxIncluded Boolean? @map("tax_included")
   priceVersion Int? @map("price_version")
   returnedQuantity Decimal @default(0) @db.Decimal(12, 3) @map("returned_quantity")
+  sourceLineId String? @map("source_line_id")
   voided Boolean @default(false)
   customItem Boolean @default(false) @map("custom_item")
   refundLines PosRefundLine[]
@@ -7135,6 +7139,13 @@ model PosRefund {
   reason String
   createdById String @db.Uuid @map("created_by_id")
   createdAt DateTime @default(now()) @map("created_at")
+  source         String    @default("ONLINE")
+  deviceId       String?   @db.Uuid @map("device_id")
+  opId           String?   @db.Uuid @map("op_id")
+  importedAt     DateTime? @map("imported_at")
+  folioText      String?   @map("folio_text")
+  reasonCode     String?   @map("reason_code")
+  authorizedById String?   @db.Uuid @map("authorized_by_id")
   order PosOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
   lines PosRefundLine[]
   payments PosRefundPayment[]
@@ -7152,6 +7163,7 @@ model PosRefundLine {
   quantity Decimal @db.Decimal(12, 3)
   amount Decimal @db.Decimal(12, 2)
   restock Boolean
+  disposition String?
   refund PosRefund @relation(fields: [refundId], references: [id], onDelete: Restrict)
   orderLine PosOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
   @@unique([refundId, orderLineId])

@@ -38,6 +38,9 @@ export function createPosCommercialRouter({ prisma, requirePermission, offlineDe
   app.get('/pos/commercial/sync/inbox', requirePermission('pos.admin.read'), run((c, x) => recon.list({ ...x, ...c.req.query() })));
   app.get('/pos/commercial/sync/inbox/:id', requirePermission('pos.admin.read'), run((c, x) => recon.detail({ ...x, id: c.req.param('id') })));
   app.post('/pos/commercial/sync/inbox/:id/resolve', requirePermission('pos.admin.update'), run(async (c, x) => { const b = await body(c); return recon.resolve({ ...x, id: c.req.param('id'), action: b.action, note: b.note }); }));
+  // F02-E2: refund authority of an offline sale moves to the instance only by this explicit, audited decision (or the device's release).
+  app.post('/pos/commercial/sync/orders/:id/refund-authority', requirePermission('identity.devices.revoke'), run(async (c, x) => { const b = await body(c);
+    return recon.transferRefundAuthority({ ...x, orderId: c.req.param('id'), note: b.note, acceptUnrecovered: b.acceptUnrecovered }); }));
   app.get('/pos/commercial/sync/recoveries', requirePermission('pos.admin.read'), run((c, x) => recovery.list({ ...x, deviceId: c.req.query('deviceId') })));
   app.post('/pos/commercial/sync/recoveries', requirePermission('identity.devices.revoke'), run(async (c, x) => { const b = await body(c); return recovery.authorize({ ...x, deviceId: b.deviceId, reason: b.reason }); }));
   app.post('/pos/commercial/sync/recoveries/:id/cancel', requirePermission('identity.devices.revoke'), run((c, x) => recovery.cancel({ ...x, recoveryId: c.req.param('id') })));

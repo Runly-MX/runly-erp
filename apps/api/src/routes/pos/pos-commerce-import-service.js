@@ -10,12 +10,14 @@ import { CommerceError, amount, decimal, sum } from './pos-contracts.js';
 import { createPosCommandService } from './pos-command-service.js';
 import { createPosFolioService } from './pos-folio-service.js';
 import { createCatalogCommerceStock } from '../catalog/catalog-commerce-stock.js';
+import { checkRefundIntegrity, createRefundAppliers } from './pos-commerce-refund-import.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 const NIL = '00000000-0000-0000-0000-000000000000';
-export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_OPEN', 'commerce.sale.commit': 'SALE', 'commerce.cash.movement': 'CASH_MOVEMENT', 'commerce.session.close': 'CASH_SESSION_CLOSE' });
+export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_OPEN', 'commerce.sale.commit': 'SALE', 'commerce.cash.movement': 'CASH_MOVEMENT', 'commerce.session.close': 'CASH_SESSION_CLOSE',
+  'commerce.refund.commit': 'REFUND', 'commerce.refund.release': 'REFUND_RELEASE' });
 export const FINAL_STATES = Object.freeze(['APPLIED', 'DUPLICATE', 'RECONCILE', 'RESOLVED', 'REJECTED_INTEGRITY', 'REJECTED_AUTH']);
 /** Reasons a reviewer may accept after looking at the evidence. Integrity, identity and folio conflicts are never acceptable. */
 export const REVIEWABLE = Object.freeze(['AFTER_REVOCATION', 'DEVICE_LOST', 'KEY_COMPROMISED', 'LEASE_REVOKED', 'QUOTA_EXPIRED', 'QUOTA_EXCEEDED', 'FUTURE_TIME']);
@@ -36,9 +38,9 @@ const asDate = (v) => (Number.isFinite(v) ? new Date(v) : null);
 const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
 export function entityOf(type, p) {
-  return { SALE: p?.saleId, CASH_SESSION_OPEN: p?.sessionId, CASH_MOVEMENT: p?.movementId, CASH_SESSION_CLOSE: p?.sessionId }[type];
+  return { SALE: p?.saleId, CASH_SESSION_OPEN: p?.sessionId, CASH_MOVEMENT: p?.movementId, CASH_SESSION_CLOSE: p?.sessionId, REFUND: p?.refundId, REFUND_RELEASE: p?.releaseId }[type];
 }
-const localAtOf = (type, p) => ({ SALE: p.localAt, CASH_SESSION_OPEN: p.openedAt, CASH_MOVEMENT: p.localAt, CASH_SESSION_CLOSE: p.closedAt }[type]);
+const localAtOf = (type, p) => ({ SALE: p.localAt, CASH_SESSION_OPEN: p.openedAt, CASH_MOVEMENT: p.localAt, CASH_SESSION_CLOSE: p.closedAt, REFUND: p.localAt, REFUND_RELEASE: p.localAt }[type]);
 
 /** Pure content checks (no database). Throws REJECTED_INTEGRITY: the payload is not what a genuine terminal builds. */
 export function checkIntegrity(type, p, attachments) {
@@ -73,10 +75,13 @@ export function checkIntegrity(type, p, attachments) {
     if (p.integrity?.payloadHash !== sha(canonicalJson(body))) bad('ENVELOPE_INVALID', 'El cierre no coincide con su sello.');
     const s = p.summary ?? {};
     for (const k of ['opening', 'cashSales', 'cashIn', 'cashOut', 'correctionsIn', 'correctionsOut', 'expected']) if (!MONEY.test(s[k] ?? '')) bad('ENVELOPE_INVALID', `Resumen de cierre inválido (${k}).`);
+    // F02-E2: refunds are their own line; closes of terminals without refunds (or older ones) carry none.
+    if (s.refundsOut !== undefined && (!MONEY.test(s.refundsOut) || !Number.isInteger(s.refundsCount))) bad('ENVELOPE_INVALID', 'Resumen de cierre inválido (refundsOut).');
     if (!Number.isInteger(s.salesCount) || !MONEY.test(p.counted ?? '') || !/^-?\d{1,10}(\.\d{1,2})?$/.test(p.difference ?? '')) bad('ENVELOPE_INVALID', 'Cierre de caja inválido.');
     if (!decimal(p.counted).minus(s.expected).eq(decimal(p.difference))) bad('ENVELOPE_INVALID', 'La diferencia del cierre no cuadra.');
-    if (!decimal(s.opening).plus(s.cashSales).plus(s.cashIn).minus(s.cashOut).plus(s.correctionsIn).minus(s.correctionsOut).eq(decimal(s.expected))) bad('ENVELOPE_INVALID', 'El esperado del cierre no cuadra.');
-  } else bad('UNKNOWN_TYPE', 'Tipo de operación desconocido.');
+    if (!decimal(s.opening).plus(s.cashSales).plus(s.cashIn).minus(s.cashOut).plus(s.correctionsIn).minus(s.correctionsOut).minus(s.refundsOut ?? '0').eq(decimal(s.expected))) bad('ENVELOPE_INVALID', 'El esperado del cierre no cuadra.');
+  } else if (type === 'REFUND' || type === 'REFUND_RELEASE') checkRefundIntegrity(type, p, attachments, bad);
+  else bad('UNKNOWN_TYPE', 'Tipo de operación desconocido.');
 }
 
 /** Scope: an operation may only touch the company, terminal and outlet the device was provisioned for. */
@@ -87,7 +92,7 @@ export function checkScope(device, type, p) {
   if (!device.terminalId || p.terminalId !== device.terminalId) no('La operación es de otra terminal.');
   if (p.outletId !== undefined && device.branchId && p.outletId !== device.branchId) no('La operación es de otra sucursal.');
   if (Number.isInteger(p.grantSerial) && p.grantSerial > device.grantSerial) no('La operación cita una autorización que la instancia no emitió.');
-  if (type === 'SALE' && !UUID.test(p.operatorId ?? '')) no('La venta no identifica a su operador.');
+  if ((type === 'SALE' || type === 'REFUND' || type === 'REFUND_RELEASE') && !UUID.test(p.operatorId ?? '')) no('La operación no identifica a su operador.');
 }
 
 /** Revoked/expired authorization policy (spec section 5-6). `reviewed` = a person accepted it in the reconciliation center. */
@@ -188,14 +193,22 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     }
   }
 
-  async function applySale(tx, device, op, p, attachments, reviewed) {
+  /** The device series and lease a folio was taken from (sales and refunds share the device's series). */
+  async function leaseOf(tx, device, p) {
     const companyId = device.companyId;
-    const session = await sessionOf(tx, device, p.sessionId);
     const series = await tx.posReceiptSeries.findFirst({ where: { id: p.seriesId, companyId } });
     if (!series || series.terminalId !== device.terminalId || series.issuer !== 'DEVICE' || series.code !== p.folio.series) reconcile('LEASE_INVALID', 'La serie del folio no pertenece a esta terminal.', 'GRAVE');
     const lease = await tx.posFolioLease.findFirst({ where: { id: p.leaseId, seriesId: series.id, companyId } });
     const n = BigInt(p.folio.number);
     if (!lease || lease.deviceId !== device.id || n < lease.rangeFrom || n > lease.rangeTo) reconcile('LEASE_INVALID', 'El folio está fuera de los rangos otorgados al dispositivo.', 'GRAVE');
+    return { series, lease, n };
+  }
+  const refunds = createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject });
+
+  async function applySale(tx, device, op, p, attachments, reviewed) {
+    const companyId = device.companyId;
+    const session = await sessionOf(tx, device, p.sessionId);
+    const { series, lease, n } = await leaseOf(tx, device, p);
     if (!reviewed && lease.status === 'REVOKED' && lease.revokedAt && p.localAt > lease.revokedAt.getTime()) reconcile('LEASE_REVOKED', 'El rango de folios estaba revocado al vender.');
     const body = without(p, ['integrity']);
     const id = await folios.registerIdentity(tx, { companyId, kind: 'SALE', id: p.saleId, opId: op.opId, deviceId: device.id, terminalId: device.terminalId, folioText: p.folio.text, payload: body });
@@ -213,13 +226,15 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       status: 'PAID', fulfillmentType: 'TAKEAWAY', salesChannel: 'IN_STORE', currency, experience: 'RETAIL', subtotalAmount: p.totals.netBase, discountAmount: amount(discount),
       taxAmount: p.totals.taxAmount, totalAmount: p.totals.totalAmount, paidAmount: p.totals.totalAmount, openedAt: at, paidAt: at, createdById: p.operatorId, stockStatus: 'APPLIED',
       taxSnapshot: { source: 'OFFLINE_DEVICE', lines: p.lines.map((l) => ({ itemId: l.snapshot.itemId, rate: l.snapshot.tax.rate, included: l.snapshot.tax.included })) },
-      source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()) } });
+      source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()),
+      // F02-E2: a terminal that may refund offline keeps exclusive refund authority over its sales until it releases them.
+      ...(device.capabilities?.includes('pos.return.create') ? { refundAuthority: 'DEVICE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `device:${device.id}` } : {}) } });
     const lines = [];
     for (const l of p.lines) {
       const s = l.snapshot;
       lines.push(await tx.posOrderLine.create({ data: { orderId: order.id, productId: s.productId, variantId: s.variantId ?? null, productName: s.name, variantLabel: s.variantLabel ?? null, sku: s.sku,
         quantity: l.quantity, unitPrice: s.unitPrice, baseUnitPrice: s.unitPrice, discountAmount: l.discountAmount ?? '0', taxRate: s.tax.rate, taxIncluded: s.tax.included, priceVersion: s.priceVersion,
-        taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED' } }));
+        taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED', sourceLineId: typeof l.lineId === 'string' ? l.lineId : null } }));
     }
     for (const pay of p.payments) {
       await tx.posPayment.create({ data: { companyId, orderId: order.id, paymentMethodId: cash.id, amount: pay.applied, tenderedAmount: pay.tendered, changeAmount: pay.change,
@@ -243,15 +258,16 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       reconcile('CLOSE_CONFLICT', 'La caja ya figura cerrada con otros datos.', 'GRAVE');
     }
     const sm = p.summary;
-    const orders = await tx.posOrder.findMany({ where: { companyId: device.companyId, sessionId: s.id, source: 'OFFLINE_DEVICE', status: 'PAID' }, select: { id: true } });
+    const orders = await tx.posOrder.findMany({ where: { companyId: device.companyId, sessionId: s.id, source: 'OFFLINE_DEVICE', status: { in: ['PAID', 'REFUNDED'] } }, select: { id: true } });
     const payments = await tx.posPayment.findMany({ where: { companyId: device.companyId, sessionId: s.id, status: 'CAPTURED', paymentMethod: { kind: 'CASH' } }, select: { amount: true } });
     const moves = await tx.posCashMovement.findMany({ where: { companyId: device.companyId, sessionId: s.id }, select: { kind: true, amount: true } });
     const cashSales = sum(payments, 'amount'), cin = sum(moves.filter((m) => m.kind === 'IN'), 'amount'), cout = sum(moves.filter((m) => m.kind === 'OUT'), 'amount');
+    const refundMoves = moves.filter((m) => m.kind === 'REFUND_OUT'), rout = sum(refundMoves, 'amount'), wantRefunds = decimal(sm.refundsOut ?? '0'), refundsCount = sm.refundsCount ?? 0;
     const wantIn = decimal(sm.cashIn).plus(sm.correctionsIn), wantOut = decimal(sm.cashOut).plus(sm.correctionsOut);
-    if (orders.length < sm.salesCount || cashSales.lt(decimal(sm.cashSales)) || cin.lt(wantIn) || cout.lt(wantOut)) {
+    if (orders.length < sm.salesCount || cashSales.lt(decimal(sm.cashSales)) || cin.lt(wantIn) || cout.lt(wantOut) || refundMoves.length < refundsCount || rout.lt(wantRefunds)) {
       waitFor('SALES_PENDING', `El cierre espera ${sm.salesCount - orders.length} venta(s) o movimientos aún no consolidados.`);
     }
-    if (orders.length !== sm.salesCount || !cashSales.eq(decimal(sm.cashSales)) || !cin.eq(wantIn) || !cout.eq(wantOut) || !decimal(s.openingCashAmount).eq(decimal(sm.opening))) {
+    if (orders.length !== sm.salesCount || !cashSales.eq(decimal(sm.cashSales)) || !cin.eq(wantIn) || !cout.eq(wantOut) || refundMoves.length !== refundsCount || !rout.eq(wantRefunds) || !decimal(s.openingCashAmount).eq(decimal(sm.opening))) {
       reconcile('CLOSE_MISMATCH', 'El cierre del dispositivo no coincide con lo consolidado en la instancia.', 'GRAVE');
     }
     const done = await tx.posSession.updateMany({ where: { id: s.id, status: 'OPEN' }, data: { status: 'CLOSED', closedById: p.closedBy, closedAt: asDate(p.closedAt),
@@ -307,7 +323,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
           checkScope(device, type, op.payload);
           checkPolicy(device, type, op.payload, { channel, reviewed, nowMs: now() });
           const apply = { SALE: () => applySale(tx, device, op, op.payload, op.attachments, reviewed), CASH_SESSION_OPEN: () => applyOpen(tx, device, op, op.payload),
-            CASH_MOVEMENT: () => applyMovement(tx, device, op, op.payload), CASH_SESSION_CLOSE: () => applyClose(tx, device, op, op.payload) }[type];
+            CASH_MOVEMENT: () => applyMovement(tx, device, op, op.payload), CASH_SESSION_CLOSE: () => applyClose(tx, device, op, op.payload),
+            REFUND: () => refunds.applyRefund(tx, device, op, op.payload, op.attachments, reviewed), REFUND_RELEASE: () => refunds.applyRelease(tx, device, op, op.payload) }[type];
           return writeRow(tx, device, op, meta, await apply(), extra);
         }, { timeout: 30_000, maxWait: 15_000 });
       } catch (err) {
