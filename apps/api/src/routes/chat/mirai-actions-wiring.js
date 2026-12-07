@@ -28,6 +28,7 @@ import { createAttendanceMiraiCapabilities } from "../attendance/mirai-capabilit
 import { createAutomationsMiraiCapabilities } from "../automations/mirai-capabilities.js";
 import { createDocumentsMiraiCapabilities } from "../documents/mirai-capabilities.js";
 import { createGrowthMiraiCapabilities } from "../growth/mirai-capabilities.js";
+import { createCallsMiraiCapabilities } from "../calls/mirai-capabilities.js";
 import { createChatAttachmentAccess } from "./chat-attachment-access.js";
 
 function createActionNotePoster({ prisma, broadcaster }) {
@@ -97,6 +98,7 @@ export function createMiraiActionsStack({ prisma, broadcaster = null, notificati
     createAutomationsMiraiCapabilities({ prisma }),
     createDocumentsMiraiCapabilities({ prisma }),
     createGrowthMiraiCapabilities({ prisma }),
+    createCallsMiraiCapabilities({ prisma }),
   ];
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
   const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities });

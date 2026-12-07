@@ -165,6 +165,7 @@ everything goes through the global MirAI sidebar and the user's MirAI conversati
 | runly.automations | `routes/automations/mirai-capabilities.js` | list with last run, runs per block, catalog of events and actions; create (always paused), activate/pause, delete. The webhook URL is never exposed |
 | runly.attendance | `routes/attendance/mirai-capabilities.js` | who is inside now (by kind/group/category), contractor quota compliance, hours worked per person; read-only, no actions |
 | runly.growth | `routes/growth/mirai-capabilities.js` | site monitors: counts up/down/degraded with problems first, recent incidents (open first); read-only, no actions. Analytics and leads are not exposed yet. Not in the MCP server: its scope string is capped at 500 characters |
+| runly.chat (meetings) | `routes/calls/mirai-capabilities.js` | transcribed meetings the person can open (current conversation member, same company): list, and read one. A stored minute keeps the tasks said in the meeting (with a quote verified against the transcript) apart from MirAI's suggestions (at most 3); without a minute, 4 evenly spaced fragments sized to the context profile's tool-result limit, marked untrusted. Read-only: tasks are created through a confirmed `runly.projects` proposal or the meeting's review dialog |
 
 Not covered yet: runly.files, runly.documents, runly.pos, runly.website, and RME3 custom modules (they keep `moduleContext.ai`).
 

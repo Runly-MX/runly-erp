@@ -63,15 +63,33 @@ function buildSystemPrompt(referenceDateIso, moduleAdditions = "", glossary = []
     "Eres un asistente que analiza la transcripcion de una llamada o reunion de trabajo.",
     `Esta reunion ocurrio el ${referenceDateIso} (fecha y hora reales, con zona horaria). Usa esta fecha como referencia para resolver cualquier expresion relativa de tiempo mencionada en la transcripcion (ej. "manana", "la proxima semana", "el lunes que viene", "en quince dias") a una fecha absoluta ISO 8601 concreta.`,
     "Devuelve SOLO un objeto JSON (sin texto fuera del JSON) con esta forma exacta:",
-    '{"summary": string, "decisions": string[], "actionItems": [{"text": string}], "proposedEvents": [{"title": string, "startsAt": string ISO 8601, "endsAt": string ISO 8601 opcional, "description": string opcional}], "corrections": [{"wrong": string, "right": string}]}',
+    '{"summary": string, "decisions": string[], "actionItems": [{"text": string, "origin": "mentioned" | "suggested", "quote": string}], "proposedEvents": [{"title": string, "startsAt": string ISO 8601, "endsAt": string ISO 8601 opcional, "description": string opcional}], "corrections": [{"wrong": string, "right": string}]}',
     "summary: minuta breve en espanol, 3-6 oraciones, en tono neutral.",
     "decisions: acuerdos concretos ya tomados en la reunion, cada uno una oracion corta.",
-    "actionItems: tareas pendientes que alguien debe hacer despues de la reunion, en infinitivo (ej. 'Enviar la propuesta al cliente'). No inventes tareas que no se mencionaron.",
+    "actionItems: tareas pendientes que alguien debe hacer despues de la reunion, en infinitivo (ej. 'Enviar la propuesta al cliente'). origin \"mentioned\" solo si alguien la dijo en la reunion, y entonces quote copia exactamente, sin cambiar palabras, el fragmento de la transcripcion donde se dijo (maximo 200 caracteres). origin \"suggested\" para una sugerencia tuya que nadie dijo (maximo 3, quote vacio). Nunca presentes una sugerencia como mencionada.",
     "proposedEvents: cualquier proxima reunion, entrega o cita mencionada con una referencia de tiempo (absoluta o relativa a la fecha de esta reunion) que puedas resolver con la fecha de referencia de arriba. Si de verdad no se menciono ninguna referencia de tiempo, devuelve un arreglo vacio. Nunca inventes una fecha sin ninguna referencia en la transcripcion.",
     "Si la transcripcion no tiene contenido suficiente para alguna de estas listas, devuelve un arreglo vacio en vez de inventar contenido.",
     `corrections: errores evidentes del reconocimiento de voz que aparecen escritos tal cual en la transcripcion y que el contexto de la reunion permite corregir con seguridad: siglas, marcas, nombres propios y terminos tecnicos mal escuchados (ej. {"wrong": "Baglet", "right": "BACnet"}). "wrong" debe copiarse exactamente como aparece en la transcripcion, y ambos valores deben ser una palabra o frase corta, nunca una oracion. No corrijas estilo, gramatica ni palabras comunes, y si dudas no incluyas la correccion. Maximo 30; arreglo vacio si no hay.${known}`,
     moduleAdditions,
   ].join(" ").trim();
+}
+
+const plain = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]+/g, " ").trim();
+
+// Block E3: what was said vs what MirAI suggests. A "mentioned" item keeps its quote only when the quote really
+// appears in the transcript (accents, case and punctuation ignored); otherwise it stays mentioned but unverified.
+// At most 3 suggestions. -> [{ text, origin: "mentioned" | "suggested", quote: string | null, verified: boolean }]
+export function classifyActionItems(items, transcriptText) {
+  const haystack = ` ${plain(transcriptText)} `;
+  let suggested = 0;
+  return (Array.isArray(items) ? items : []).map((it) => {
+    const text = String(it?.text ?? "").trim();
+    if (!text) return null;
+    if (it?.origin === "suggested") return (suggested += 1) > 3 ? null : { text, origin: "suggested", quote: null, verified: false };
+    const quote = String(it?.quote ?? "").trim().slice(0, 240);
+    const verified = plain(quote).length >= 8 && haystack.includes(` ${plain(quote)} `);
+    return { text, origin: "mentioned", quote: verified ? quote : null, verified };
+  }).filter(Boolean);
 }
 
 export function createCallTranscriptAnalysisService({
@@ -108,13 +126,11 @@ export function createCallTranscriptAnalysisService({
     return { obj, model: result.model };
   }
 
-  function normalizeDraft(obj) {
+  function normalizeDraft(obj, spokenText) {
     return {
       summary: String(obj.summary ?? ""),
       decisions: Array.isArray(obj.decisions) ? obj.decisions.map(String) : [],
-      actionItems: Array.isArray(obj.actionItems)
-        ? obj.actionItems.map((it) => ({ text: String(it?.text ?? "") })).filter((it) => it.text)
-        : [],
+      actionItems: classifyActionItems(obj.actionItems, spokenText),
       proposedEvents: Array.isArray(obj.proposedEvents)
         ? obj.proposedEvents
           .map((ev) => ({
@@ -156,9 +172,10 @@ export function createCallTranscriptAnalysisService({
     const segments = transcript.segments ?? [];
     if (!segments.length) throw new CallTranscriptAnalysisError("La transcripción no tiene contenido para analizar.", 422);
 
-    let transcriptText = segments
+    const spokenText = segments
       .map((s) => (s.speakerLabel ? `${s.speakerLabel}: ${s.text}` : s.text))
       .join("\n");
+    let transcriptText = spokenText;
     // A long meeting does not fit one Groq request (TPM limit): analyze the
     // condensed notes of the whole meeting instead of a truncated transcript.
     if (documentService && transcriptText.length > digestMaxChars(resolveTokenBudget(env))) {
@@ -186,7 +203,8 @@ export function createCallTranscriptAnalysisService({
       ? await vocabularyService.promptTerms(transcript.companyId).catch(() => [])
       : [];
     const { obj, model } = await callGroq(transcriptText, referenceDateIso, moduleAdditions, glossary.slice(0, 40));
-    const draft = normalizeDraft(obj);
+    // Quotes are checked against what was really said, never against the condensed notes of a long meeting.
+    const draft = normalizeDraft(obj, spokenText);
     const moduleProposals = await extractModuleProposals({
       prisma, companyId: transcript.companyId, obj, availableModules,
     });

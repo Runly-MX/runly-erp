@@ -1,6 +1,6 @@
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
-import { createCallTranscriptAnalysisService, CallTranscriptAnalysisError } from "../call-transcript-analysis-service.js";
+import { createCallTranscriptAnalysisService, CallTranscriptAnalysisError, classifyActionItems } from "../call-transcript-analysis-service.js";
 
 // contactsService.create/update write inside prisma.$transaction and sync
 // channel/collection rows; this gives a mock client both, with permissive
@@ -101,7 +101,10 @@ describe("call-transcript-analysis-service.analyzeTranscript", () => {
     const draft = {
       summary: "Reunion de seguimiento.",
       decisions: ["Enviar la propuesta el viernes."],
-      actionItems: [{ text: "Enviar la propuesta al cliente" }],
+      actionItems: [
+        { text: "Enviar la propuesta al cliente", origin: "mentioned", quote: "Quedamos en enviar la propuesta el viernes" },
+        { text: "Agendar revision", origin: "suggested", quote: "" },
+      ],
       proposedEvents: [],
     };
     const fetchImpl = mock.fn(async () => fakeGroqResponse(draft));
@@ -111,7 +114,10 @@ describe("call-transcript-analysis-service.analyzeTranscript", () => {
 
     assert.equal(fetchImpl.mock.calls.length, 1);
     assert.equal(result.analysis.summary, draft.summary);
-    assert.deepEqual(result.analysis.actionItems, draft.actionItems);
+    assert.deepEqual(result.analysis.actionItems, [
+      { text: "Enviar la propuesta al cliente", origin: "mentioned", quote: "Quedamos en enviar la propuesta el viernes", verified: true },
+      { text: "Agendar revision", origin: "suggested", quote: null, verified: false },
+    ]);
     const proof = verifyAiProof(result.proofToken, ENV);
     assert.equal(proof.transcriptId, "t1");
     assert.equal(proof.companyId, "c1");
@@ -494,5 +500,24 @@ describe("call-transcript-analysis-service.commitProposals", () => {
     assert.equal(createdTasks.length, 0);
     assert.equal(result.skippedActionItems.length, 1);
     assert.match(result.skippedActionItems[0].reason, /acceso suficiente/i);
+  });
+});
+
+describe("classifyActionItems (Block E3)", () => {
+  it("keeps a quote only when it was really said; never passes a suggestion off as mentioned", () => {
+    const said = "Ana: Quedamos en ENVIAR la propuesta el viernes, ¿sí?";
+    const out = classifyActionItems([
+      { text: "Enviar propuesta", origin: "mentioned", quote: "quedamos en enviar la propuesta" },
+      { text: "Llamar al proveedor", origin: "mentioned", quote: "llamamos al proveedor mañana" },
+      { text: "Sin origen", quote: "" },
+      ...Array.from({ length: 5 }, (_, i) => ({ text: `Sugerencia ${i}`, origin: "suggested", quote: "Quedamos en enviar" })),
+    ], said);
+    assert.deepEqual(out.slice(0, 3).map((x) => [x.origin, x.verified, x.quote]), [
+      ["mentioned", true, "quedamos en enviar la propuesta"],
+      ["mentioned", false, null],
+      ["mentioned", false, null],
+    ]);
+    assert.equal(out.filter((x) => x.origin === "suggested").length, 3, "at most 3 suggestions");
+    assert.ok(out.filter((x) => x.origin === "suggested").every((x) => x.quote === null));
   });
 });

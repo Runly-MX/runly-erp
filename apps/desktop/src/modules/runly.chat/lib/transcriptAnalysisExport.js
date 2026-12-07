@@ -16,9 +16,17 @@ export function analysisToPlainText(analysis) {
     for (const d of analysis.decisions) lines.push(`- ${d}`);
     lines.push("");
   }
-  if (analysis.actionItems?.length) {
-    lines.push("Tareas propuestas:");
-    for (const item of analysis.actionItems) lines.push(`- ${item.text}`);
+  // Older analyses have no origin: they were always "mentioned" tasks.
+  const mentioned = (analysis.actionItems ?? []).filter((i) => i.origin !== "suggested");
+  const suggested = (analysis.actionItems ?? []).filter((i) => i.origin === "suggested");
+  if (mentioned.length) {
+    lines.push("Tareas mencionadas en la reunión:");
+    for (const item of mentioned) lines.push(`- ${item.text}${item.quote ? ` («${item.quote}»)` : ""}`);
+    lines.push("");
+  }
+  if (suggested.length) {
+    lines.push("Sugerencias de MirAI (no se dijeron en la reunión):");
+    for (const item of suggested) lines.push(`- ${item.text}`);
     lines.push("");
   }
   if (analysis.proposedEvents?.length) {

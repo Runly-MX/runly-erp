@@ -103,7 +103,8 @@ export function TranscriptAnalysisDialog({ transcriptId, open, onOpenChange }) {
   // Still fully overridable per item below; this only sets a starting point.
   function applyProjectToAll(projectId) {
     if (!projectId || !analysis?.actionItems?.length) return;
-    setTaskProjects(Object.fromEntries(analysis.actionItems.map((_, index) => [index, projectId])));
+    // MirAI's own suggestions stay opt-in, one by one.
+    setTaskProjects((prev) => ({ ...prev, ...Object.fromEntries(analysis.actionItems.flatMap((item, index) => (item.origin === "suggested" ? [] : [[index, projectId]]))) }));
   }
   function applyCalendarToAll(calendarId) {
     if (!calendarId || !analysis?.proposedEvents?.length) return;
@@ -242,20 +243,34 @@ export function TranscriptAnalysisDialog({ transcriptId, open, onOpenChange }) {
                     />
                   )}
                 </div>
-                <div className="flex flex-col gap-2">
-                  {analysis.actionItems.map((item, index) => (
-                    <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <span className="min-w-0 flex-1 text-sm">{item.text}</span>
-                      <ComboboxField
-                        className="w-full sm:w-48"
-                        placeholder="Elegir proyecto..."
-                        options={projectOptions}
-                        value={taskProjects[index] ?? ""}
-                        onChange={(value) => setTaskProjects((prev) => ({ ...prev, [index]: value }))}
-                      />
+                {[
+                  [false, "Mencionadas en la reunión"],
+                  [true, "Sugerencias de MirAI (nadie las dijo en la reunión; revísalas antes de crearlas)"],
+                ].map(([isSuggestion, heading]) => {
+                  const items = analysis.actionItems.map((item, index) => ({ item, index })).filter(({ item }) => (item.origin === "suggested") === isSuggestion);
+                  if (!items.length) return null;
+                  return (
+                    <div key={heading} className="mt-2 flex flex-col gap-2 first:mt-0">
+                      <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">{heading}</p>
+                      {items.map(({ item, index }) => (
+                        <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                          <div className="min-w-0 flex-1 text-sm">
+                            <p>{item.text}</p>
+                            {item.quote && <p className="text-xs italic text-[hsl(var(--muted-foreground))]">«{item.quote}»</p>}
+                            {!isSuggestion && item.verified === false && <p className="text-xs text-[hsl(var(--muted-foreground))]">Sin cita verificada en la transcripción.</p>}
+                          </div>
+                          <ComboboxField
+                            className="w-full sm:w-48"
+                            placeholder="Elegir proyecto..."
+                            options={projectOptions}
+                            value={taskProjects[index] ?? ""}
+                            onChange={(value) => setTaskProjects((prev) => ({ ...prev, [index]: value }))}
+                          />
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             )}
 
