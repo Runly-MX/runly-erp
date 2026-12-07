@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   chunkSegments, createTokenPacer, parseClock, formatMs, mapChunk, collectSections, buildDigest,
-  createPipelineRunner, reduceDocument,
+  createPipelineRunner, reduceDocument, withOperation,
 } from "../transcript-map-reduce.js";
 import { createCallTranscriptDocumentService } from "../call-transcript-document-service.js";
 
@@ -125,4 +125,16 @@ test("document service: maps chunks, reduces, and reuses cached notes for the ot
   assert.equal(rows[1].status, "READY");
   assert.equal(rows[1].content.findings[0].title, "f");
   assert.equal(router.calls.length, mapCalls + 1, "RESUMEN must only run the reduce call");
+});
+
+test("withOperation: every call of one document carries the same budget operation (Block E5)", async () => {
+  const seen = [];
+  const aiRouter = { runTask: async (args) => { seen.push(args.operation); return { message: { content: '{"lines":["a"]}' }, model: "m", usage: {} }; } };
+  const pacer = { acquire: async () => ({}), settle: () => {} };
+  const op = { feature: "meeting_documents" };
+  const job = withOperation(createPipelineRunner({ aiRouter, pacer }), op);
+  await job.callJson({ system: "s", user: "u", maxTokens: 10 });
+  await job.callJson({ system: "s", user: "u2", maxTokens: 10 });
+  await createPipelineRunner({ aiRouter, pacer }).callJson({ system: "s", user: "u", maxTokens: 10 });
+  assert.deepEqual(seen, [op, op, null]);
 });

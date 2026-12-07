@@ -3,14 +3,17 @@
 // row carries status + progress and the UI polls it. SECURITY: like the
 // analysis service, access checks (participant/requester) are the caller's job.
 import { createAiRouter } from "../../services/ai/ai-router.js";
-import { isAiAvailable } from "../../services/ai/ai-runtime.js";
+import { currentAiRuntime, isAiAvailable } from "../../services/ai/ai-runtime.js";
+import { createOperation } from "../../services/ai/budget.js";
 import {
   resolveTokenBudget, chunkMaxChars, digestMaxChars, chunkSegments, createTokenPacer,
-  createPipelineRunner, mapChunk, outputLanguageName, collectSections, buildDigest, reduceDocument, sourceKeyOf,
+  createPipelineRunner, withOperation, mapChunk, outputLanguageName, collectSections, buildDigest, reduceDocument, sourceKeyOf,
 } from "./transcript-map-reduce.js";
 
 const LOG_PREFIX = "[runly.calls/transcript-documents]";
 const KINDS = ["MINUTA", "RESUMEN"];
+// Digest rounds per document; each round condenses groups of notes, so its calls are bounded by the chunk count.
+const DIGEST_ROUNDS = 4;
 // A PROCESSING row not touched for this long belongs to a run that died with
 // the API process; it is reported (and stored) as FAILED so it can be retried.
 const STALE_MS = 10 * 60 * 1000;
@@ -65,7 +68,7 @@ export function createCallTranscriptDocumentService({ prisma, env = process.env,
 
   // Per-chunk notes of the transcript, from cache when its fingerprint still
   // matches, otherwise mapped now (reporting progress to `docId`).
-  async function ensureNotes({ transcript, docId = null }) {
+  async function ensureNotes({ transcript, docId = null, runner: jobRunner = runner }) {
     const key = sourceKeyOf(transcript.segments);
     const cached = await findCachedNotes(transcript);
     if (cached) return cached;
@@ -76,7 +79,7 @@ export function createCallTranscriptDocumentService({ prisma, env = process.env,
     const notesList = [];
     let model = null;
     for (const chunk of chunks) {
-      const mapped = await mapChunk(runner, chunk, lang);
+      const mapped = await mapChunk(jobRunner, chunk, lang);
       notesList.push(mapped.notes);
       model = mapped.model;
       if (docId) await prisma.callTranscriptDocument.update({ where: { id: docId }, data: { progressDone: notesList.length, notes: { sourceKey: key, partial: true, chunks: notesList } } });
@@ -84,11 +87,19 @@ export function createCallTranscriptDocumentService({ prisma, env = process.env,
     return { chunks: notesList, model, sourceKey: key };
   }
 
+  // Block E5: one budget operation per document (every chunk, the digest rounds and the reduce), settled at the end.
+  function documentOperation(transcript, rounds) {
+    return createOperation({ feature: "meeting_documents", companyId: transcript.companyId ?? null, rounds });
+  }
+  const settle = (op) => (op.spendId ? currentAiRuntime()?.budget.settle(op.spendId).catch(() => {}) : null);
+
   async function run({ docId, transcript, kind }) {
+    const op = documentOperation(transcript, chunkSegments(transcript.segments, { maxChars: chunkMaxChars(budget) }).length * 2 + DIGEST_ROUNDS + 1);
+    const jobRunner = withOperation(runner, op);
     try {
-      const { chunks, model: mapModel, sourceKey } = await ensureNotes({ transcript, docId });
-      const digest = await buildDigest(runner, chunks, { maxChars: digestMaxChars(budget) });
-      const reduced = await reduceDocument(runner, kind, digest, outputLanguageName(transcript.language ?? transcript.requestedLanguage));
+      const { chunks, model: mapModel, sourceKey } = await ensureNotes({ transcript, docId, runner: jobRunner });
+      const digest = await buildDigest(jobRunner, chunks, { maxChars: digestMaxChars(budget), maxRounds: DIGEST_ROUNDS });
+      const reduced = await reduceDocument(jobRunner, kind, digest, outputLanguageName(transcript.language ?? transcript.requestedLanguage));
       const content = {
         kind,
         callStartedAt: transcript.call?.startedAt ?? null,
@@ -115,6 +126,8 @@ export function createCallTranscriptDocumentService({ prisma, env = process.env,
         where: { id: docId },
         data: { status: "FAILED", failureReason: String(err?.message ?? "No se pudo generar el documento.").slice(0, 300) },
       }).catch(() => {});
+    } finally {
+      await settle(op);
     }
   }
 
@@ -142,7 +155,11 @@ export function createCallTranscriptDocumentService({ prisma, env = process.env,
   // are not ready yet; in that case a RESUMEN run is started so they will be.
   async function getAnalysisDigest({ transcript, profileId }) {
     const cached = await findCachedNotes(transcript);
-    if (cached) return buildDigest(runner, cached.chunks, { maxChars: digestMaxChars(budget) });
+    if (cached) {
+      const op = documentOperation(transcript, cached.chunks.length + DIGEST_ROUNDS);
+      try { return await buildDigest(withOperation(runner, op), cached.chunks, { maxChars: digestMaxChars(budget), maxRounds: DIGEST_ROUNDS }); }
+      finally { await settle(op); }
+    }
     await startDocument({ transcriptId: transcript.id, kind: "RESUMEN", profileId });
     return null;
   }

@@ -122,8 +122,13 @@ export function createTokenPacer({ budgetPerMinute = 7500, now = Date.now, sleep
   return { acquire, settle };
 }
 
+// Block E5: every call of one document (map chunks, digest rounds, reduce) inside one budget operation.
+export function withOperation(runner, operation) {
+  return { callJson: (args) => runner.callJson({ ...args, operation }) };
+}
+
 export function createPipelineRunner({ aiRouter, pacer, task = "transcript_analysis" }) {
-  async function callJson({ system, user, maxTokens }) {
+  async function callJson({ system, user, maxTokens, operation = null }) {
     const estimate = Math.ceil((system.length + user.length) / CHARS_PER_TOKEN) + maxTokens;
     const event = await pacer.acquire(estimate);
     const result = await aiRouter.runTask({
@@ -138,6 +143,7 @@ export function createPipelineRunner({ aiRouter, pacer, task = "transcript_analy
       retryDelayMs: 4000,
       respectRateLimit: true,
       validateResponse: (msg) => Boolean(extractJsonObject(msg?.content)),
+      operation,
     });
     pacer.settle(event, result.usage?.total_tokens);
     const obj = extractJsonObject(result.message?.content);

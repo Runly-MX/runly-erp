@@ -11,7 +11,9 @@ import crypto from "node:crypto";
 import { toLocalIso } from "@runly/core";
 import { createAiRouter } from "../../services/ai/ai-router.js";
 import { AiClientError } from "../../services/ai/ai-client.js";
-import { aiUnavailableText, isAiAvailable } from "../../services/ai/ai-runtime.js";
+import { aiUnavailableText, currentAiRuntime, isAiAvailable } from "../../services/ai/ai-runtime.js";
+import { createOperation } from "../../services/ai/budget.js";
+import { CONTEXT_PROFILES, resolveContextProfile } from "../../services/ai/context-builder.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
 import { stripMentionTokens } from "../../lib/mention-utils.js";
 import { ChatServiceError } from "./chat-service-error.js";
@@ -409,6 +411,16 @@ export function createMiraiService({
     return String(m?.content ?? "").trim();
   }
 
+  // Block E5: one budget operation per MirAI request on every surface (classifier, every tool round, live search),
+  // sized like the Home turn and settled once when the request ends.
+  function requestMeter(feature, companyId) {
+    const meter = createAiMeter();
+    const profile = currentAiRuntime()?.settings?.().advanced?.contextProfile ?? resolveContextProfile(env);
+    meter.operation = createOperation({ feature, companyId: companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 2, inputTokens: (CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced).operation });
+    return meter;
+  }
+  const settleMeter = async (meter) => { if (meter?.operation?.spendId) await currentAiRuntime()?.budget.settle(meter.operation.spendId).catch(() => {}); };
+
   async function runTurn({ companyId, conversationId, actorProfileId, actorAuthUserId, triggerMessageId, route = "chat", routerMs = null, routerError = null, userText = "", pageContext = null, signal = null, meter = createAiMeter(), classifier = null }) {
     const startedAt = Date.now();
     const toolLog = [];
@@ -500,6 +512,7 @@ export function createMiraiService({
       replyInsertError = String(err?.message ?? err).slice(0, 200);
       console.error("[runly.chat] mirai reply insert failed", err);
     }
+    await settleMeter(meter);
     try {
       await prisma.chatMiraiRun.create({
         data: {
@@ -553,7 +566,7 @@ export function createMiraiService({
       let userText = "";
       let pageContext = null;
       let classifier = null;
-      const meter = createAiMeter();
+      const meter = requestMeter("direct", companyId);
       try {
         const [trigger] = triggerMessageId
           ? await prisma.$queryRaw`SELECT body, metadata FROM chat_messages WHERE id = ${triggerMessageId}::uuid LIMIT 1`
@@ -663,7 +676,7 @@ export function createMiraiService({
     let routerMs = 0;
     let routerError = null;
     let classifier = null;
-    const meter = createAiMeter();
+    const meter = requestMeter("mention", companyId);
     try {
       const c = await classifyTurn({ conversationId, userText: cleanText, meter });
       route = c.route;
@@ -686,6 +699,7 @@ export function createMiraiService({
     } catch (err) {
       console.error("[runly.chat] mirai mention reply insert failed", err);
     }
+    await settleMeter(meter);
     try {
       await prisma.chatMiraiRun.create({
         data: {
@@ -764,7 +778,7 @@ export function createMiraiService({
     let routerMs = 0;
     let routerError = null;
     let classifier = null;
-    const meter = createAiMeter();
+    const meter = requestMeter("panel", companyId);
     try {
       const c = await classifyTurn({ conversationId: hostConversationId, userText: String(content), meter });
       route = c.route;
@@ -836,6 +850,7 @@ export function createMiraiService({
       RETURNING created_at AS "createdAt"
     `;
     await prisma.$executeRaw`UPDATE chat_mirai_thread SET updated_at = NOW() WHERE id = ${threadId}::uuid`;
+    await settleMeter(meter);
     try {
       await prisma.chatMiraiRun.create({
         data: {
@@ -853,14 +868,20 @@ export function createMiraiService({
 
   // Module surfaces reuse MirAI's transport and limits without constructing
   // fake chat conversations or granting access to Chat's tool registry.
-  async function answerWithTools({ messages, tools, executeTool, actorProfileId, finishAfterTools }) {
+  async function answerWithTools({ messages, tools, executeTool, actorProfileId, finishAfterTools, companyId = null }) {
     if (!isConfigured()) throw new ChatServiceError('La IA no está configurada.', 503);
     if (!checkRate(actorProfileId)) throw new ChatServiceError('Espera un momento antes de volver a consultar.', 429);
+    const meter = requestMeter("module", companyId);
+    try { return await moduleToolLoop({ messages, tools, executeTool, finishAfterTools, meter }); }
+    finally { await settleMeter(meter); }
+  }
+
+  async function moduleToolLoop({ messages, tools, executeTool, finishAfterTools, meter }) {
     const transcript = [...messages];
     const started = Date.now();
     let calls = 0;
     for (let step = 0; step < 5 && Date.now() - started < 60_000; step++) {
-      const reply = await callGroqRaw({ task: "mirai_chat", messages: transcript, tools, toolChoice: 'auto', maxTokens: 1200, respectRateLimit: true });
+      const reply = await callGroqRaw({ task: "mirai_chat", messages: transcript, tools, toolChoice: 'auto', maxTokens: 1200, respectRateLimit: true, meter });
       if (!reply?.tool_calls?.length) {
         if (!reply?.content?.trim()) throw new ChatServiceError('La IA no pudo responder. Intenta de nuevo.', 502);
         return { text: reply.content.trim().slice(0, 6000), model, calls };
