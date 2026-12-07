@@ -15,9 +15,9 @@ const PROFILES = [
 
 function ProviderRow({ id, title, description, configured, checked, onChange, disabled }) {
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex flex-col-reverse gap-1.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
       <SwitchField id={id} label={title} description={description} checked={checked} onChange={onChange} disabled={disabled} className="flex-1" />
-      <StatusPill tone={configured ? "success" : "neutral"}>{configured ? "Configurado" : "Sin configurar"}</StatusPill>
+      <StatusPill tone={configured ? "success" : "neutral"} className="self-start">{configured ? "Configurado" : "Sin configurar"}</StatusPill>
     </div>
   );
 }

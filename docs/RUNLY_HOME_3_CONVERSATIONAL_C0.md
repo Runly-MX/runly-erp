@@ -501,3 +501,7 @@ Nada del Home, la memoria, el Context Builder ni la telemetría cambia: todos ha
 - **`ai-task-profiles.js`**: por tarea, un modelo por proveedor (`models: { groq, openrouter, gateway, ollama }`) en lugar de `groqDefaultModel` (que queda como alias), más `contextProfile` por tarea (`mirai_chat: 'reduced'`, ampliable por instancia) para que el perfil deje de ser solo global.
 - **Telemetría**: `provider` y `ai_calls[].provider` ya distinguen proveedor por llamada. Agregar `cost_usd` (numérico, NULL si el proveedor no lo reporta) en una migración del Bloque D.
 - **Sin cambios**: `context-builder.js`, `mirai-home-turn.js`, `service.js`, el contrato `home` y el frontend.
+
+## 20. Bloque D (MirAI 2.0: AI Gateway, presupuesto, proveedores y administración)
+
+Cerrado en local el 2026-12-06. Documento propio: `docs/RUNLY_MIRAI_2_BLOCK_D.md` (commits, arquitectura, migración `20270204000000_ai_gateway_budget`, verificación 21/21, limitaciones, plan de activación y contrato del Bloque E). Se apartó del contrato de §19 en tres puntos: un proveedor lógico «Gateway» con dos variantes en lugar de dos proveedores; ajustes por instancia en `instance_config` en lugar de `AI_PROVIDER_ORDER`; y costos en la tabla `ai_spend`, no en una columna de `chat_mirai_run`. El Home, la memoria y el Context Builder no cambiaron.
