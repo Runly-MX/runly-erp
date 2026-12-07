@@ -13,7 +13,20 @@ import { useTtsStatus, useSpeakText } from "../hooks/useTextToSpeech";
 import { useMiraiPanelThread, useSendMiraiPanel, useClearMiraiPanel } from "../hooks/useMirAIPanel";
 import { MiraiProposalCard } from "./MiraiProposalCard";
 import { MIRAI_NAME } from "../lib/mirai";
+import { useStickToBottom } from "../../../lib/useStickToBottom";
 import "../chat-theme.css";
+
+// Same scroll rules as the Home conversation: follow only while the reader is at the end; their own message always
+// goes to the end; only the list scrolls (never the page behind the sheet). Mounted with the sheet content, so the
+// hook's listeners attach to the element that exists while the panel is open.
+function ThreadScroller({ lastKey, forceKey, children }) {
+  const { scrollerRef, contentRef } = useStickToBottom({ lastKey, forceKey });
+  return (
+    <div ref={scrollerRef} data-mirai-panel-scroller className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-2 [overflow-anchor:none]">
+      <div ref={contentRef} className="space-y-3">{children}</div>
+    </div>
+  );
+}
 
 const FOCUS_PROMPT = "¿Qué me puedes decir de este mensaje?";
 
@@ -89,7 +102,7 @@ export function MirAIPanel({ open, onOpenChange, conversationId, focusMessage })
   const [draft, setDraft] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const pendingFocusId = useRef(null);
-  const listEndRef = useRef(null);
+  const [sentCount, setSentCount] = useState(0);
 
   const messages = data?.messages ?? [];
 
@@ -108,11 +121,6 @@ export function MirAIPanel({ open, onOpenChange, conversationId, focusMessage })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  useEffect(() => {
-    // Scroll only the list: scrollIntoView would also move the page behind the sheet.
-    const list = listEndRef.current?.parentElement;
-    if (list) list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-  }, [messages.length, send.isPending]);
 
   function submit() {
     const content = draft.trim();
@@ -120,6 +128,7 @@ export function MirAIPanel({ open, onOpenChange, conversationId, focusMessage })
     const focusMessageId = pendingFocusId.current;
     pendingFocusId.current = null;
     setDraft("");
+    setSentCount((n) => n + 1);
     send.mutate({ content, focusMessageId });
   }
 
@@ -151,7 +160,7 @@ export function MirAIPanel({ open, onOpenChange, conversationId, focusMessage })
           </Button>
         </div>
 
-        <div className="flex-1 min-h-0 space-y-3 overflow-y-auto py-2">
+        <ThreadScroller lastKey={`${messages.length}:${send.isPending}:${send.isError}`} forceKey={sentCount || undefined}>
           {isLoading && (
             <div className="space-y-2">
               {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-3/4 rounded-2xl" />)}
@@ -201,8 +210,7 @@ export function MirAIPanel({ open, onOpenChange, conversationId, focusMessage })
             </p>
           )}
 
-          <div ref={listEndRef} />
-        </div>
+        </ThreadScroller>
 
         <div className="border-t border-[hsl(var(--border))] pt-2">
           <div className="flex items-end gap-2">

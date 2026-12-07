@@ -10,6 +10,11 @@ export const END_SLACK_PX = 96;
 export const isAtEnd = ({ scrollTop, scrollHeight, clientHeight }, slack = END_SLACK_PX) => scrollHeight - scrollTop - clientHeight <= slack;
 // After a prepend the same content must stay under the reader: move by exactly what was added above.
 export const prependedTop = (before, after) => after.scrollTop + (after.scrollHeight - before.scrollHeight);
+// Only the reader moving up (wheel, touch, pointer or keyboard just before) stops following. Other scroll events are
+// not the reader: our own jump read after the content grew, or the browser clamping scrollTop while a card re-renders
+// (it shrinks and grows back before the event is dispatched).
+export const USER_INPUT_MS = 800;
+export const nextStick = ({ stick, prevTop, top, atEnd, byUser = true }) => (atEnd ? true : byUser && top < prevTop ? false : stick);
 
 // firstKey: id of the first rendered item (changes when older items are prepended).
 // lastKey: id of the last item (changes when a new item is appended).
@@ -32,13 +37,27 @@ export function useStickToBottom({ firstKey, lastKey, forceKey } = {}) {
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el) return undefined;
+    let prevTop = el.scrollTop;
+    let inputAt = -Infinity;
+    let pressed = false; // a scrollbar drag can start long before it moves
+    const onInput = (e) => { inputAt = performance.now(); if (e.type === "pointerdown") pressed = true; };
+    const onRelease = () => { pressed = false; };
+    const inputs = ["wheel", "touchmove", "pointerdown", "keydown"];
     const onScroll = () => {
-      const end = isAtEnd(el);
-      stick.current = end;
-      setAtBottom((v) => (v === end ? v : end));
+      const top = el.scrollTop;
+      const next = nextStick({ stick: stick.current, prevTop, top, atEnd: isAtEnd(el), byUser: pressed || performance.now() - inputAt < USER_INPUT_MS });
+      prevTop = top;
+      stick.current = next;
+      setAtBottom((v) => (v === next ? v : next));
     };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    for (const type of inputs) el.addEventListener(type, onInput, { passive: true });
+    window.addEventListener("pointerup", onRelease);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      for (const type of inputs) el.removeEventListener(type, onInput);
+      window.removeEventListener("pointerup", onRelease);
+    };
   }, []);
 
   // Content that grows while the reader is at the end keeps the end in view.
@@ -50,6 +69,9 @@ export function useStickToBottom({ firstKey, lastKey, forceKey } = {}) {
       if (stick.current) el.scrollTop = el.scrollHeight;
     });
     observer.observe(content);
+    // The scroller itself can shrink after the first render (the composer moves between the dock and the footer at the
+    // tablet breakpoint, the keyboard opens): keep the end in view then too.
+    observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
