@@ -72,6 +72,15 @@ const login = async (user, pin) => { const r = await inv('identity_login', { use
 const msg = () => page.evaluate(() => document.getElementById('posmsg').textContent)
 const box = () => page.evaluate(() => { const b = document.getElementById('chargebox'); return b.hidden ? '' : b.textContent })
 async function scan(code) { await page.focus('#scan'); await page.fill('#scan', ''); await page.keyboard.type(code, { delay: 0 }); await page.keyboard.press('Enter'); await sleep(80) }
+// F02-F: one release pass in three timed out here once; keep what the cashier would have seen.
+async function chargeBoxOrEvidence(tag) {
+  try { await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }) } catch (err) {
+    const seen = await page.evaluate(() => ({ msg: document.getElementById('posmsg')?.textContent, review: document.getElementById('review')?.textContent, active: document.activeElement?.id, lines: document.querySelectorAll('#lines li').length })).catch(() => null)
+    await page.screenshot({ path: join(tmpdir(), `runly-till-lab-${tag}-f8-timeout-${process.pid}.png`) }).catch(() => {})
+    console.log(`EVIDENCE F8 timeout (${tag}): ${JSON.stringify(seen)}`)
+    throw err
+  }
+}
 /** Answers the next inline prompt of the till bar (no native dialogs exist). */
 async function answer(text) { const i = page.locator('#tillform input').last(); await i.waitFor({ timeout: 5000 }); await i.fill(text); await i.press('Enter'); await sleep(150) }
 async function prepCart(codes) {
@@ -276,7 +285,7 @@ try {
       const dbKiB = () => Math.round(['store.db', 'store.db-wal'].map((f) => join(RELEASE_DIR, f)).filter(existsSync).reduce((a, f) => a + statSync(f).size, 0) / 1024)
       const kib0 = dbKiB()
       const ui = [], ipc = [], n = Number(process.env.LAB_PERF_SALES ?? 30)
-      for (let i = 0; i < n; i++) { await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); const t = Date.now(); await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }); await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); await until(async () => /Venta confirmada/.test(await box()), 10000, 10); ui.push(Date.now() - t); await page.click('#chargebox button:has-text("Nueva venta")') }
+      for (let i = 0; i < n; i++) { await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); const t = Date.now(); await page.keyboard.press('F8'); await chargeBoxOrEvidence('release'); await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); await until(async () => /Venta confirmada/.test(await box()), 10000, 10); ui.push(Date.now() - t); await page.click('#chargebox button:has-text("Nueva venta")') }
       for (let i = 0; i < n; i++) { const c = (await prepCart([[{ code: SK4 }, 1]])).v; ipc.push(await page.evaluate(async ([cart]) => { const a = crypto.randomUUID(); await window.runlyTill.till('chargeBegin', { attemptId: a, cartId: cart.cartId, hash: cart.preparedHash }); const t = performance.now(); await window.runlyTill.till('charge', { attemptId: a, payments: [{ method: 'CASH', tendered: '1000.00' }] }); return performance.now() - t }, [c])) }
       out.metrics.releaseSalesListMs = await page.evaluate(async () => { const t = performance.now(); await window.runlyTill.till('sales', { limit: 50 }); return Number((performance.now() - t).toFixed(1)) })
       out.metrics.releaseJournalHistoryMs = await page.evaluate(async () => { const t = performance.now(); await window.runly.invoke('local_history', { limit: 100 }); return Number((performance.now() - t).toFixed(1)) })

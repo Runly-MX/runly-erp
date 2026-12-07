@@ -12,6 +12,7 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
@@ -58,6 +59,26 @@ const T = (a, x) => ev(([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) =>
 const cart = (a, x) => ev(([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
 const timed = (a, x) => ev(async ([a, x]) => { const t0 = performance.now(); const v = await window.runlyTill.till(a, x).catch((e) => ({ ok: false, reason: String(e) })); return { ok: v?.ok !== false, v, ms: performance.now() - t0 } }, [a, x])
 const why = (r) => r?.e ?? r?.v?.reason ?? r?.v?.error ?? String(JSON.stringify(r?.v)).slice(0, 160)
+/** UX matrix: emulated window sizes and scale factors (CDP), light and dark; horizontal overflow fails, one
+ * screenshot per size. Emulation, not Windows display scaling itself (that stays a manual pilot check). */
+async function uxMatrix(name, selector) {
+  const cdpSession = await page.context().newCDPSession(page)
+  const bad = []
+  for (const [w, h] of [[1024, 768], [1280, 720], [1366, 768], [1920, 1080]]) {
+    for (const dpr of [1, 1.25, 1.5]) {
+      for (const scheme of ['light', 'dark']) {
+        // Windows scaling shrinks the CSS viewport: a 1366 px screen at 150 % is ~911 CSS px wide.
+        await cdpSession.send('Emulation.setDeviceMetricsOverride', { width: Math.round(w / dpr), height: Math.round(h / dpr), deviceScaleFactor: dpr, mobile: false })
+        await page.emulateMedia({ colorScheme: scheme }); await sleep(120)
+        const o = await ev((sel) => { const el = document.querySelector(sel); return { doc: document.scrollingElement.scrollWidth - window.innerWidth, el: el ? el.scrollWidth - el.clientWidth : 0 } }, selector)
+        if (o.doc > 1 || o.el > 1) bad.push(`${w}x${h}@${dpr}/${scheme}:${o.doc}/${o.el}`)
+        if (dpr === 1.5 || (dpr === 1 && scheme === 'light')) await page.screenshot({ path: join(SHOTS, `f02f-${name}-${w}x${h}-${dpr}-${scheme}.png`) })
+      }
+    }
+  }
+  await cdpSession.send('Emulation.clearDeviceMetricsOverride'); await page.emulateMedia({ colorScheme: 'light' }); await cdpSession.detach()
+  return bad
+}
 const creds = (apiUrl, companyId) => ({ input: { apiUrl, identifier: 'admin@example.test', password: 'lab-pass', ...(companyId ? { companyId } : {}) } })
 
 let B, proxies = []
@@ -78,7 +99,11 @@ try {
   const series = await admin('POST', '/pos/commercial/series', { outletId: B.outletA, terminalId: T1, code: 'LAB-H01', issuer: 'DEVICE' })
   await B.db.posPaymentMethod.create({ data: { companyId: A, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
   const [good, self, wrong] = await Promise.all([proxy(B.apiUrl, pki.good), proxy(B.apiUrl, pki.self), proxy(B.apiUrl, pki.wrong)])
-  proxies = [good, self, wrong]
+  // An instance without the offline POS migrations, as the compatibility guard answers it (valid certificate).
+  const outdated = createServer(pki.good, (_req, res) => { res.writeHead(503, { 'content-type': 'application/json' }); res.end(JSON.stringify({ code: 'SCHEMA_INCOMPATIBLE', missing: ['20270203000000_pos_offline_refunds'] })) })
+  await new Promise((r) => outdated.listen(0, '127.0.0.1', r))
+  outdated.port = outdated.address().port
+  proxies = [good, self, wrong, { server: outdated }]
   const GOOD = `https://localhost:${good.port}`
   step('H0. per-run lab CA, localhost certificate, self-signed and wrong-name certificates; TLS proxies; device series', series.status === 200)
 
@@ -95,6 +120,8 @@ try {
   step('H4. a lab-CA certificate for another host name is refused (TLS_CERTIFICATE_REJECTED)', !wrongR.ok && wrongR.e === 'TLS_CERTIFICATE_REJECTED', why(wrongR))
   const setupShown = await ev(() => !document.getElementById('setup').hidden && document.getElementById('pos').hidden)
   step('H5. an unprovisioned Runly POS opens on the provisioning wizard, not on the sales screen', setupShown === true)
+  const uxSetup = await uxMatrix('setup', '#setup')
+  step('H5b. wizard: no horizontal overflow at 1024x768..1920x1080, scale 100/125/150 %, light and dark (24 combinations)', uxSetup.length === 0, uxSetup.join(' '))
 
   // ---- Provisioning through the real wizard (DOM), over HTTPS ----
   const box = page.locator('#setupBody')
@@ -165,6 +192,8 @@ try {
   const uiPerf = { n: ui.length, p50: pct(ui, 0.5), p95: pct(ui, 0.95), max: Math.max(...ui) }
   step('H9b. F8 to "Venta confirmada" through the UI, release-lab, offline, p95 < 300 ms', ui.length === Math.min(SALES, 30) && uiPerf.p95 < 300, JSON.stringify(uiPerf))
   await page.screenshot({ path: join(SHOTS, 'f02f-sale-confirmed.png') })
+  const uxPos = await uxMatrix('pos', '#pos')
+  step('H9c. sales screen with an open till: no horizontal overflow at 1024x768..1920x1080, scale 100/125/150 %, light and dark (24 combinations)', uxPos.length === 0, uxPos.join(' '))
   B.faults.offline = false
   const s1 = await inv('sync_run', { baseUrl: GOOD, real: true })
   const s2 = await inv('sync_run', { baseUrl: GOOD, real: true })
@@ -172,6 +201,20 @@ try {
   const com = (await inv('commerce_status')).v?.status
   const held = await B.db.posCommerceInbox.findFirst({ where: { companyId: A, state: { not: 'APPLIED' } }, select: { state: true, reasonCode: true } })
   step('H10. sync over HTTPS consolidates every sale exactly once (orders = sales, nothing pending)', s1.ok && s2.ok && orders === SALES + ui.length && com?.salesPending === 0, `${orders}/${SALES + ui.length} ${JSON.stringify(com)} ${JSON.stringify(held)}`)
+  // An instance that is not up to date answers 503 SCHEMA_INCOMPATIBLE: the terminal keeps the pending sale, says why
+  // and pauses its commerce push (5 min) instead of hammering the instance.
+  {
+    const c = (await cart('create')).v
+    await cart('add', { cartId: c.cartId, ...sku(0), qty: 1 })
+    const g = (await cart('get', { cartId: c.cartId })).v
+    const p = (await cart('prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })).v
+    const attemptId = randomUUID()
+    await T('chargeBegin', { attemptId, cartId: p.cartId, hash: p.preparedHash })
+    await T('charge', { attemptId, payments: [{ method: 'CASH', tendered: '2000.00' }] })
+  }
+  const incompatible = await inv('sync_run', { baseUrl: `https://localhost:${outdated.port}`, real: true })
+  const kept = (await inv('commerce_status')).v?.status
+  step('H10b. an outdated instance (503 SCHEMA_INCOMPATIBLE): the terminal keeps its pending sale and reports the reason', kept?.salesPending === 1 && JSON.stringify(incompatible).includes('SCHEMA_INCOMPATIBLE'), `${kept?.salesPending} ${JSON.stringify(incompatible).slice(0, 240)}`)
   const renew = await inv('identity_renew', { apiUrl: GOOD, identifier: 'admin@example.test', password: 'lab-pass' })
   step('H11. grant renewal over HTTPS', renew.ok && renew.v?.ok !== false, why(renew))
   const report = await ev(() => window.runlyDiag.build().then((r) => JSON.stringify(r)))
