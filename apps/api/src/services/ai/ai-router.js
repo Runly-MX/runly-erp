@@ -91,7 +91,7 @@ export function createAiRouter({ env = process.env, fetchImpl } = {}) {
       const profile = TASK_PROFILES[task];
       const providers = resolveProviders(env);
       const fallback = groqTarget(profile, env, providers, profile.groqDefaultModel);
-      return chatComplete({ ...fallback, ...shared });
+      return { ...(await chatComplete({ ...fallback, ...shared })), fallbackFrom: "ollama" };
     }
   }
 

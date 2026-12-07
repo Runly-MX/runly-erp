@@ -83,7 +83,9 @@ test("handlePanelMessage persists a user row + an assistant row; surface='panel'
   assert.equal(out.message.content, "Resumen del chat.");
   assert.ok(prisma._threadMsgs.length >= 1); // at least the user row (assistant insert goes via $queryRaw RETURNING)
   assert.equal(prisma._runs.at(-1).surface, "panel");
-  assert.equal(prisma._runs.at(-1).route, "general");
+  // No web provider: the classifier is not called (mirai-classifier.js).
+  assert.equal(prisma._runs.at(-1).route, "chat");
+  assert.equal(prisma._runs.at(-1).classifier, "rule:no-web");
 });
 
 test("handlePanelMessage with no GROQ_API_KEY throws MIRAI_NOT_CONFIGURED", async () => {
@@ -111,17 +113,17 @@ test("focusMessageId from another conversation is ignored (no focus line)", asyn
   assert.equal(sawFocus, false, "no focus line injected for a foreign-conversation message");
 });
 
-test("route 'live' + web disabled: still persists an assistant row, error web-disabled", async () => {
+test("web disabled: a live question skips the classifier and is answered by the chat loop", async () => {
   const prisma = makePrisma();
-  const service = svc({ prisma, env: { GROQ_API_KEY: "k", CHAT_MIRAI_WEB: "false" }, fetchImpl: groq({ routeWord: "live" }) });
+  const service = svc({ prisma, env: { GROQ_API_KEY: "k", CHAT_MIRAI_WEB: "false" }, fetchImpl: groq({ routeWord: "live", answers: ["No tengo acceso a internet."] }) });
   const out = await service.handlePanelMessage({
     companyId: "co1", ownerProfileId: "p1", ownerAuthUserId: "a1",
     hostConversationId: "hc1", threadId: "th1", content: "cuanto esta el dolar",
   });
-  assert.match(out.message.content, /no tengo acceso|datos en vivo|internet/i);
-  assert.equal(prisma._runs.at(-1).route, "live");
+  assert.match(out.message.content, /internet/i);
+  assert.equal(prisma._runs.at(-1).route, "chat");
+  assert.equal(prisma._runs.at(-1).classifier, "rule:no-web");
   assert.equal(prisma._runs.at(-1).surface, "panel");
-  assert.equal(prisma._runs.at(-1).error, "web-disabled");
 });
 
 test("clearPanelThread soft-deletes; next getPanelThread creates a fresh one", async () => {

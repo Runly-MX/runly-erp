@@ -5817,6 +5817,22 @@ model ChatMiraiRun {
   route            String?
   routerMs         Int?     @map("router_ms")
   surface          String   @default("direct")
+  /// Home 3 Block C telemetry: NULL = unknown/not reported (never 0). See ai-usage.js.
+  feature              String?
+  provider             String?
+  inputTokens          Int?     @map("input_tokens")
+  outputTokens         Int?     @map("output_tokens")
+  reasoningTokens      Int?     @map("reasoning_tokens")
+  cachedTokens         Int?     @map("cached_tokens")
+  totalTokens          Int?     @map("total_tokens")
+  usageSource          String?  @map("usage_source")
+  estimatedInputTokens Int?     @map("estimated_input_tokens")
+  callCount            Int?     @map("call_count") @db.SmallInt
+  retries              Int?     @db.SmallInt
+  classifier           String?
+  cancelled            Boolean  @default(false)
+  aiCalls              Json?    @map("ai_calls")
+  context              Json?
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([companyId, createdAt])

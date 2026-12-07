@@ -21,7 +21,9 @@ function groqRouter({ routeWord = "general", answers = [], onBody } = {}) {
   };
 }
 
-function svcForRoute({ fetchImpl, env = { GROQ_API_KEY: "k" }, listMessages, historyRows } = {}) {
+// Web enabled and a trigger with a weak live signal ("hoy"): the deterministic rules cannot settle it, so the model
+// classifier runs (mirai-classifier.js). Tests of the rules themselves pass their own env/text.
+function svcForRoute({ fetchImpl, env = { GROQ_API_KEY: "k", TAVILY_API_KEY: "tvly" }, listMessages, historyRows, text = "una pregunta de hoy" } = {}) {
   const inserted = [];
   const runs = [];
   const prisma = {
@@ -29,7 +31,7 @@ function svcForRoute({ fetchImpl, env = { GROQ_API_KEY: "k" }, listMessages, his
     $queryRaw: async (strings) => {
       const sql = strings.join("?");
       // the just-sent user message the classifier reads
-      if (/SELECT\s+body,\s*metadata\s+FROM chat_messages WHERE id/i.test(sql)) return [{ body: "una pregunta", metadata: null }];
+      if (/SELECT\s+body,\s*metadata\s+FROM chat_messages WHERE id/i.test(sql)) return [{ body: text, metadata: null }];
       if (/FROM chat_messages/i.test(sql)) return historyRows ?? [];   // loadHistory / router history / web history
       if (/FROM chat_conversations/i.test(sql)) return [{ id: "mconv1", type: "mirai", company_id: "co1" }];
       return [];
@@ -96,27 +98,84 @@ test("route live + TAVILY_API_KEY: searches Tavily then synthesizes an answer (n
   };
   const { svc, inserted, runs } = svcForRoute({ fetchImpl, env: { GROQ_API_KEY: "k", TAVILY_API_KEY: "tvly" } });
   await call(svc);
-  assert.equal(tavilyQuery, "una pregunta"); // svcForRoute's trigger-body stub
+  assert.equal(tavilyQuery, "una pregunta de hoy"); // svcForRoute's trigger-body stub
   assert.match(inserted[0], /dolar/i);
   assert.equal(runs.at(-1).route, "live");
   assert.equal(synthTools, undefined, "no chat tools in the synthesis call");
 });
 
-test("route live with no web provider configured -> canned 'no internet', error web-disabled", async () => {
-  const { svc, inserted, runs } = svcForRoute({ fetchImpl: groqRouter({ routeWord: "live" }) });
+test("no web provider: the classifier is skipped (rule:no-web) and the chat loop answers", async () => {
+  let classifierCalls = 0;
+  const fetchImpl = groqRouter({ routeWord: "live", answers: ["No tengo acceso a internet."], onBody: (b) => { if (String(b.messages?.[0]?.content ?? "").startsWith("Eres un clasificador")) classifierCalls++; } });
+  const { svc, inserted, runs } = svcForRoute({ fetchImpl, env: { GROQ_API_KEY: "k" }, text: "cuanto esta el dolar hoy" });
   await call(svc);
-  assert.match(inserted[0], /no tengo acceso|datos en vivo|internet/i);
-  assert.equal(runs.at(-1).error, "web-disabled");
+  assert.equal(classifierCalls, 0);
+  assert.deepEqual(inserted, ["No tengo acceso a internet."]);
+  assert.equal(runs.at(-1).route, "chat");
+  assert.equal(runs.at(-1).classifier, "rule:no-web");
 });
 
-test("route live + web disabled: canned reply, compound NOT called", async () => {
+test("web disabled by CHAT_MIRAI_WEB=false: no classifier, no compound call", async () => {
   let compoundCalled = false;
-  const fetchImpl = groqRouter({ routeWord: "live", onBody: (b) => { if (String(b.model).includes("compound")) compoundCalled = true; } });
-  const { svc, inserted, runs } = svcForRoute({ fetchImpl, env: { GROQ_API_KEY: "k", CHAT_MIRAI_WEB: "false" } });
+  let classifierCalls = 0;
+  const fetchImpl = groqRouter({ routeWord: "live", onBody: (b) => { if (String(b.model).includes("compound")) compoundCalled = true; if (String(b.messages?.[0]?.content ?? "").startsWith("Eres un clasificador")) classifierCalls++; } });
+  const { svc, runs } = svcForRoute({ fetchImpl, env: { GROQ_API_KEY: "k", CHAT_MIRAI_WEB: "false" }, text: "cuanto esta el dolar hoy" });
   await call(svc);
   assert.equal(compoundCalled, false);
-  assert.match(inserted[0], /no tengo acceso|datos en vivo|internet/i);
-  assert.equal(runs.at(-1).error, "web-disabled");
+  assert.equal(classifierCalls, 0);
+  assert.equal(runs.at(-1).classifier, "rule:no-web");
+});
+
+test("web enabled, no live signal: rule:no-live, zero classifier calls", async () => {
+  let classifierCalls = 0;
+  const fetchImpl = groqRouter({ answers: ["listo"], onBody: (b) => { if (String(b.messages?.[0]?.content ?? "").startsWith("Eres un clasificador")) classifierCalls++; } });
+  const { svc, runs } = svcForRoute({ fetchImpl, text: "cuantos equipos tengo en bodega" });
+  await call(svc);
+  assert.equal(classifierCalls, 0);
+  assert.equal(runs.at(-1).route, "chat");
+  assert.equal(runs.at(-1).classifier, "rule:no-live");
+});
+
+test("strong live signal without company words: rule:live, no classifier call", async () => {
+  let classifierCalls = 0;
+  const fetchImpl = async (url, opts) => {
+    if (String(url).includes("api.tavily.com")) return { ok: true, status: 200, text: async () => "", json: async () => ({ answer: "18.20", results: [] }) };
+    const body = JSON.parse(opts.body);
+    if (String(body.messages?.[0]?.content ?? "").startsWith("Eres un clasificador")) classifierCalls++;
+    return { ok: true, status: 200, text: async () => "", json: async () => ({ choices: [{ message: { content: "El dolar esta en 18.20." } }] }) };
+  };
+  const { svc, runs } = svcForRoute({ fetchImpl, text: "tipo de cambio del dolar" });
+  await call(svc);
+  assert.equal(classifierCalls, 0);
+  assert.equal(runs.at(-1).route, "live");
+  assert.equal(runs.at(-1).classifier, "rule:live");
+});
+
+test("telemetry: reported usage per call, classifier as its own call, unknown stays null", async () => {
+  const fetchImpl = async (_u, opts) => {
+    const body = JSON.parse(opts.body);
+    const isClassifier = String(body.messages?.[0]?.content ?? "").startsWith("Eres un clasificador");
+    return { ok: true, status: 200, text: async () => "", json: async () => ({
+      model: body.model,
+      choices: [{ message: { content: isClassifier ? "general" : "respuesta" } }],
+      usage: isClassifier ? { prompt_tokens: 90, completion_tokens: 10, total_tokens: 100 } : { prompt_tokens: 900, completion_tokens: 60, total_tokens: 960, completion_tokens_details: { reasoning_tokens: 20 } },
+    }) };
+  };
+  const { svc, runs } = svcForRoute({ fetchImpl });
+  await call(svc);
+  const run = runs.at(-1);
+  assert.equal(run.classifier, "model");
+  assert.equal(run.usageSource, "reported");
+  assert.equal(run.callCount, 2);
+  assert.deepEqual(run.aiCalls.map((c) => c.task), ["mirai_classify", "mirai_chat"]);
+  assert.equal(run.inputTokens, 990);
+  assert.equal(run.outputTokens, 70);
+  assert.equal(run.totalTokens, 1060);
+  assert.equal(run.reasoningTokens, 20);
+  assert.equal(run.cachedTokens, null, "not reported -> null, never 0");
+  assert.equal(run.provider, "groq");
+  assert.equal(run.feature, "direct");
+  assert.ok(run.estimatedInputTokens > 0);
 });
 
 test("classifier returns junk -> route general", async () => {

@@ -1,0 +1,88 @@
+// AI usage telemetry (Home 3 Block C, MirAI 2.0 M1.0). Normalizes what an OpenAI-compatible provider reports,
+// collects one entry per model call of an operation (classifier apart, by task) and turns them into chat_mirai_run
+// columns. Unknown is NULL, never 0; reported and estimated tokens are kept apart. Never stores prompts or content.
+
+// Conservative estimate when no tokenizer is available: Spanish averages ~3.5-4 characters per token, so chars / 3
+// over-counts on purpose; +4 per message for the role/framing overhead. Always labelled "estimated".
+export const CHARS_PER_TOKEN = 3;
+export const MESSAGE_OVERHEAD_TOKENS = 4;
+
+export function estimateTextTokens(text) {
+  const n = String(text ?? "").length;
+  return n ? Math.ceil(n / CHARS_PER_TOKEN) : 0;
+}
+
+export function estimateMessageTokens(m) {
+  const toolCalls = m?.tool_calls ? JSON.stringify(m.tool_calls) : "";
+  return MESSAGE_OVERHEAD_TOKENS + estimateTextTokens(m?.content) + estimateTextTokens(toolCalls);
+}
+
+export function estimateRequestTokens(messages = [], tools = null) {
+  let total = 0;
+  for (const m of messages) total += estimateMessageTokens(m);
+  if (tools?.length) total += estimateTextTokens(JSON.stringify(tools));
+  return total;
+}
+
+const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
+
+// OpenAI-compatible usage (Groq, Ollama, and later OpenRouter / Vercel AI Gateway) -> { input, output, reasoning,
+// cached, total } or null when the provider reported nothing usable.
+export function normalizeUsage(u) {
+  if (!u || typeof u !== "object") return null;
+  const input = count(u.prompt_tokens ?? u.input_tokens);
+  const output = count(u.completion_tokens ?? u.output_tokens);
+  const reasoning = count(u.completion_tokens_details?.reasoning_tokens ?? u.output_tokens_details?.reasoning_tokens);
+  const cached = count(u.prompt_tokens_details?.cached_tokens ?? u.input_tokens_details?.cached_tokens);
+  const total = count(u.total_tokens) ?? (input != null && output != null ? input + output : null);
+  if (input == null && output == null && total == null) return null;
+  return { input, output, reasoning, cached, total };
+}
+
+// One operation (a MirAI turn): every model call it made, in order.
+export function createAiMeter() {
+  const calls = [];
+  return {
+    calls,
+    record({ task, provider = null, model = null, usage = null, ms = null, attempts = null, estimatedInput = null, error = null, cancelled = false }) {
+      calls.push({
+        task, provider, model, usage: normalizeUsage(usage), ms: count(ms), attempts: count(attempts),
+        estimatedInput: count(estimatedInput), ...(error ? { error: String(error).slice(0, 120) } : {}), ...(cancelled ? { cancelled: true } : {}),
+      });
+    },
+  };
+}
+
+const sum = (calls, key) => {
+  const values = calls.map((c) => c.usage?.[key]).filter((v) => v != null);
+  return values.length ? values.reduce((a, b) => a + b, 0) : null;
+};
+
+// chat_mirai_run columns from a meter. `feature`: home | direct | panel | mention. `context`: Context Builder report.
+export function runUsageColumns(meter, { feature, classifier = null, cancelled = false, context = null } = {}) {
+  const calls = meter?.calls ?? [];
+  const reported = calls.filter((c) => c.usage);
+  const estimates = calls.map((c) => c.estimatedInput).filter((v) => v != null);
+  const usageSource = !calls.length ? "none"
+    : reported.length === calls.length ? "reported"
+      : reported.length ? "partial"
+        : estimates.length ? "estimated" : "none";
+  const main = calls.filter((c) => c.task !== "mirai_classify").at(-1) ?? calls.at(-1) ?? null;
+  return {
+    feature: feature ?? null,
+    provider: main?.provider ?? null,
+    inputTokens: sum(reported, "input"),
+    outputTokens: sum(reported, "output"),
+    reasoningTokens: sum(reported, "reasoning"),
+    cachedTokens: sum(reported, "cached"),
+    totalTokens: sum(reported, "total"),
+    usageSource,
+    estimatedInputTokens: estimates.length ? estimates.reduce((a, b) => a + b, 0) : null,
+    callCount: calls.length,
+    retries: calls.reduce((n, c) => n + Math.max(0, (c.attempts ?? 1) - 1), 0),
+    classifier,
+    cancelled: Boolean(cancelled),
+    aiCalls: calls,
+    ...(context ? { context } : {}),
+  };
+}

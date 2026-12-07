@@ -19,11 +19,12 @@ const DEFAULT_RETRY_DELAY_MS = 1200;
 const DEFAULT_MAX_ATTEMPTS = 2;
 
 export class AiClientError extends Error {
-  constructor(message, { status = 502, retryAfterMs = null } = {}) {
+  constructor(message, { status = 502, retryAfterMs = null, attempts = null } = {}) {
     super(message);
     this.name = "AiClientError";
     this.status = status;
     this.retryAfterMs = retryAfterMs;
+    this.attempts = attempts; // requests actually sent (telemetry: retries = attempts - 1)
   }
 }
 
@@ -62,7 +63,7 @@ export async function chatComplete({
   let delay = retryDelayMs;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, delay));
-    if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499 });
+    if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499, attempts: attempt });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onCancel = () => controller.abort();
@@ -81,8 +82,8 @@ export async function chatComplete({
     } catch (err) {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onCancel);
-      if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499 });
-      lastErr = new AiClientError(`No se pudo contactar al proveedor de IA (${provider}): ${err.message}`, { status: 502 });
+      if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499, attempts: attempt + 1 });
+      lastErr = new AiClientError(`No se pudo contactar al proveedor de IA (${provider}): ${err.message}`, { status: 502, attempts: attempt + 1 });
       continue;
     }
     clearTimeout(timer);
@@ -96,16 +97,16 @@ export async function chatComplete({
           delay = retryAfterMs;
         }
       }
-      lastErr = new AiClientError(`${provider} respondio ${res.status}`, { status: res.status === 429 ? 429 : 502, retryAfterMs });
+      lastErr = new AiClientError(`${provider} respondio ${res.status}`, { status: res.status === 429 ? 429 : 502, retryAfterMs, attempts: attempt + 1 });
       continue;
     }
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
-      throw new AiClientError(`${provider} rechazo la peticion (${res.status}): ${detail.slice(0, 300)}`, { status: 502 });
+      throw new AiClientError(`${provider} rechazo la peticion (${res.status}): ${detail.slice(0, 300)}`, { status: 502, attempts: attempt + 1 });
     }
     const payload = await res.json();
     const message = payload?.choices?.[0]?.message ?? null;
-    return { message, model: payload?.model ?? model, provider, usage: payload?.usage ?? null };
+    return { message, model: payload?.model ?? model, provider, usage: payload?.usage ?? null, attempts: attempt + 1 };
   }
   throw lastErr ?? new AiClientError(`${provider} no respondio`, { status: 502 });
 }

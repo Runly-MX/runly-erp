@@ -105,13 +105,13 @@ test("handleChannelMention: no GROQ_API_KEY -> silent (no insert)", async () => 
   assert.equal(inserted.length, 0);
 });
 
-test("handleChannelMention: route 'live' degrades to a no-internet reply, surface still 'mention'", async () => {
-  const { service, inserted, runs } = svc({ fetchImpl: groq({ routeWord: "live" }), env: { GROQ_API_KEY: "k", CHAT_MIRAI_WEB: "false" } });
+test("handleChannelMention: web disabled skips the classifier; surface still 'mention'", async () => {
+  const { service, inserted, runs } = svc({ fetchImpl: groq({ routeWord: "live", answers: ["No tengo acceso a internet."] }), env: { GROQ_API_KEY: "k", CHAT_MIRAI_WEB: "false" } });
   await mention(service, { mentionText: "@MirAI cuanto esta el dolar" });
-  assert.match(inserted[0].body, /no tengo acceso|datos en vivo|internet/i);
-  assert.equal(runs.at(-1).route, "live");
+  assert.match(inserted[0].body, /internet/i);
+  assert.equal(runs.at(-1).route, "chat");
+  assert.equal(runs.at(-1).classifier, "rule:no-web");
   assert.equal(runs.at(-1).surface, "mention");
-  assert.equal(runs.at(-1).error, "web-disabled");
 });
 
 test("handleChannelMention: general question answered directly, no channel tool needed", async () => {
