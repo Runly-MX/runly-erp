@@ -16,3 +16,7 @@
 
 # Illustration pack SVGs are hashed in their manifests: never convert line endings on any platform.
 apps/api/src/routes/studio/catalog/packs/**/assets/*.svg -text
+
+# F03-A: migrations are canonical LF everywhere. A Windows checkout with core.autocrlf used to turn some of them
+# into CRLF, which changes SQL function bodies applied from that copy (scripts/check-migrations.mjs).
+*.sql text eol=lf

@@ -6,6 +6,11 @@
 // device routes answer 503 SCHEMA_INCOMPATIBLE with the missing migration names instead. Other modules keep working.
 // A complete schema is cached for the process lifetime; an incomplete one is re-checked after RECHECK_MS, so
 // applying the migrations does not need a restart. Nothing here applies, repairs or hides a migration.
+//
+// F03-A: Prisma does not wrap a PostgreSQL migration in a transaction, so a migration that fails half way leaves its
+// earlier statements applied and its sentinel may already exist. Any failed, unresolved migration in
+// _prisma_migrations (finished_at and rolled_back_at both null) therefore also blocks the POS and device routes
+// (`failed`), until an operator follows docs/RUNLY_POS_WINDOWS_UPGRADE_RUNBOOK.md section 3.
 
 export const OFFLINE_POS_SCHEMA = [
   { migration: '20270126000000_offline_device_identity', table: 'offline_device' },
@@ -36,7 +41,11 @@ export function createOfflinePosCompat({ prisma, now = () => Date.now() }) {
       WHERE t.table_schema = current_schema() AND t.table_name = ANY(${OFFLINE_POS_SCHEMA.map((s) => s.table)}::text[])`
     const have = new Set(rows.flatMap((r) => [r.table_name, `${r.table_name}.${r.column_name}`]))
     const missing = OFFLINE_POS_SCHEMA.filter((s) => !have.has(s.column ? `${s.table}.${s.column}` : s.table)).map((s) => s.migration)
-    last = { ok: missing.length === 0, missing, compatVersion: OFFLINE_POS_COMPAT_VERSION, protocols: OFFLINE_POS_PROTOCOLS, checkedAt: now() }
+    const [{ history } = {}] = await prisma.$queryRaw`SELECT to_regclass('_prisma_migrations') IS NOT NULL AS history`
+    const failed = history
+      ? (await prisma.$queryRaw`SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL ORDER BY started_at`).map((r) => r.migration_name)
+      : []
+    last = { ok: missing.length === 0 && failed.length === 0, missing, failed, compatVersion: OFFLINE_POS_COMPAT_VERSION, protocols: OFFLINE_POS_PROTOCOLS, checkedAt: now() }
     complete = last.ok
     return last
   }
@@ -48,8 +57,10 @@ export function createOfflinePosCompat({ prisma, now = () => Date.now() }) {
       return c.json({ error: 'No se pudo comprobar el esquema de la base de datos.', code: 'SCHEMA_CHECK_FAILED' }, 503)
     }
     if (!state.ok) {
-      return c.json({ error: 'La base de datos de esta instancia no tiene las migraciones del punto de venta. Un administrador debe actualizar la instancia; las operaciones de las cajas se conservan hasta entonces.',
-        code: 'SCHEMA_INCOMPATIBLE', missing: state.missing }, 503)
+      const error = state.failed?.length
+        ? 'Una migración de la base de datos quedó incompleta. Un administrador debe recuperarla antes de operar el punto de venta; las operaciones de las cajas se conservan hasta entonces.'
+        : 'La base de datos de esta instancia no tiene las migraciones del punto de venta. Un administrador debe actualizar la instancia; las operaciones de las cajas se conservan hasta entonces.'
+      return c.json({ error, code: 'SCHEMA_INCOMPATIBLE', missing: state.missing, failed: state.failed ?? [] }, 503)
     }
     return next()
   }

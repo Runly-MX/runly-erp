@@ -119,8 +119,8 @@ try {
   const again = deploy(brokenDir, up.url)
   const hist = (await pool.query("SELECT migration_name, finished_at IS NOT NULL AS done FROM _prisma_migrations WHERE migration_name = ANY($1::text[])", [['20270125000000_content_media_compatibility', BROKEN, '20270126000000_offline_device_identity']])).rows
   const done = (n) => hist.find((r) => r.migration_name === n)?.done
-  step('M4. interrupted upgrade: the chain stops at the failing migration (the one before it applied, the ones after it not), POS schema still incomplete, and a second deploy refuses to continue until resolved',
-    b.status !== 0 && done('20270125000000_content_media_compatibility') === true && done(BROKEN) === false && done('20270126000000_offline_device_identity') === undefined && !partial.ok && again.status !== 0 && /P3009|failed migrations/i.test(again.stdout + again.stderr),
+  step('M4. interrupted upgrade: the chain stops at the failing migration (the one before it applied, the ones after it not), POS schema still incomplete, the compatibility guard reports the failed migration (F03-A), and a second deploy refuses to continue until resolved',
+    b.status !== 0 && done('20270125000000_content_media_compatibility') === true && done(BROKEN) === false && done('20270126000000_offline_device_identity') === undefined && !partial.ok && partial.failed?.includes(BROKEN) && again.status !== 0 && /P3009|failed migrations/i.test(again.stdout + again.stderr),
     `deploy=${b.status} history=${JSON.stringify(hist)} redeploy=${tail(again)}`)
   // FINDING: Prisma does not roll a failed PostgreSQL migration back; what ran before the error stays.
   console.log(`INFO M4. the failed migration's statements before the error stay applied (partial table: ${leftover}); the runbook reverts them, or restores the backup, before migrate resolve --rolled-back`)
