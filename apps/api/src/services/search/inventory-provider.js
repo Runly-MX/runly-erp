@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { createInventorySearch } from "../inventory-search-service.js";
 import { createInventoryAccess } from "../inventory-access.js";
 import { scopeSql } from "../inventory-scope.js";
-import { tokenizeSearch, normalizeSearchText } from "../../lib/search-tokens.js";
+import { tokenizeSearch, normalizeSearchText, escapeLike } from "../../lib/search-tokens.js";
 import { defineProvider, joinParts, fullName, safeTitle, enc } from "./helpers.js";
 
 const MAX_IDS = 500;
@@ -35,7 +35,11 @@ export const inventoryProvider = defineProvider({
       WHERE i.company_id = ${companyId}::uuid AND i.enabled = true AND i.id = ANY(${ids}::uuid[])
       ORDER BY
         CASE WHEN atlas_unaccent(lower(coalesce(i.serial_number, ''))) = ${exact}
-              OR atlas_unaccent(lower(coalesce(i.asset_tag, ''))) = ${exact} THEN 0 ELSE 1 END,
+              OR atlas_unaccent(lower(coalesce(i.asset_tag, ''))) = ${exact} THEN 0
+          -- A partial serial ("termina en 52NT"): identifiers that start or end with it before plain mentions.
+          WHEN atlas_unaccent(lower(coalesce(i.serial_number, ''))) LIKE ${`${escapeLike(exact)}%`} OR atlas_unaccent(lower(coalesce(i.serial_number, ''))) LIKE ${`%${escapeLike(exact)}`}
+              OR atlas_unaccent(lower(coalesce(i.asset_tag, ''))) LIKE ${`${escapeLike(exact)}%`} OR atlas_unaccent(lower(coalesce(i.asset_tag, ''))) LIKE ${`%${escapeLike(exact)}`} THEN 1
+          ELSE 2 END,
         i.name ASC
       LIMIT ${Number(limit) || 5}`);
     const items = rows.map((r) => {

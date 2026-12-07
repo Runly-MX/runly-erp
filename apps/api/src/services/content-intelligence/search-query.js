@@ -13,5 +13,8 @@ export function searchQuery(value) {
     }
   }
   const exact = String(value).includes('"') ? terms.join(' <-> ') : terms.map(term=>`${term}:*`).join(' & ');
-  return { normalized,terms,exact,expanded:variants.length?`(${exact}) | (${variants.join(' | ')})`:exact };
+  // A code with a digit may sit inside a longer recognized word ("52nt" in "pf3k52nt"): full-text prefixes never reach
+  // a suffix, so such queries also match as a substring (trigram index content_page_normalized_trgm).
+  const partial = /\d/.test(normalized) && normalized.length >= 3 && normalized.length <= 64 ? `%${normalized}%` : null; // normalized holds only letters, digits and spaces: nothing to escape
+  return { normalized,terms,exact,expanded:variants.length?`(${exact}) | (${variants.join(' | ')})`:exact,partial };
 }

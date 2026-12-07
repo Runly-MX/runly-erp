@@ -204,7 +204,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     // state: 'disabled' lets callers say "Content Intelligence is off" instead of "no matches" (additive field).
     if (!(await effective(companyId)).searchEnabled) return { data: [], nextCursor: null, state: 'disabled' };
     const q = String(query.q ?? '').trim().slice(0, 200);
-    const { normalized,terms,exact:tsquery,expanded } = searchQuery(q);
+    const { normalized,terms,exact:tsquery,expanded,partial } = searchQuery(q);
     if (!normalized) return { data: [], nextCursor: null };
     const cursorScope=hash(JSON.stringify([companyId,args.activeContext.profileId,normalized,query.searchIn]));
     const cursor=query.cursor?decodeCursor(query.cursor,cursorScope):null;
@@ -215,13 +215,13 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     // Bounded candidates. Current ACL is still checked before returning any text.
     const candidates = await prisma.$queryRaw`WITH matches AS (
       SELECT j.file_id AS id,max(CASE WHEN p.normalized ~ ${`\\m${normalized.replace(/ /g,'\\s+')}\\M`} THEN 100
-        WHEN p.search_vector @@ to_tsquery('simple',${tsquery}) THEN 80 ELSE 30 END)::int AS rank
+        WHEN p.search_vector @@ to_tsquery('simple',${tsquery}) THEN 80 WHEN p.normalized LIKE ${partial ?? ''} THEN 60 ELSE 30 END)::int AS rank
       FROM runly_content.page p JOIN runly_content.job j ON j.id=p.job_id
       JOIN file_asset current ON current.id=j.file_id
       WHERE j.company_id=${companyId}::uuid AND current.enabled AND j.company_id=current.entity_id
         AND j.revision=current.content_revision AND j.object_key=current.object_key
         AND j.published_at IS NOT NULL AND (${source}::text IS NULL OR p.source=${source})
-        AND p.search_vector @@ to_tsquery('simple',${expanded}) GROUP BY j.file_id
+        AND (p.search_vector @@ to_tsquery('simple',${expanded}) OR (${partial}::text IS NOT NULL AND p.normalized LIKE ${partial ?? ''})) GROUP BY j.file_id
       UNION ALL
       SELECT id,90 AS rank FROM file_asset WHERE ${query.searchIn === 'all'} AND entity_id=${companyId}::uuid AND enabled
         AND lower(original_name) LIKE ${`%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`}
@@ -240,12 +240,12 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const data = [];
     const recordFilter = query.record ? await recordFilesWhere(prisma, companyId, String(query.record)) : null;
     const candidatePages = candidates.length ? await prisma.$queryRaw`SELECT DISTINCT ON (j.file_id) j.file_id,p.unit,p.reference,p.source,p.text,p.codes,
-      p.search_vector @@ to_tsquery('simple',${tsquery}) AS exact FROM runly_content.page p
+      p.search_vector @@ to_tsquery('simple',${tsquery}) AS exact, (${partial}::text IS NOT NULL AND p.normalized LIKE ${partial ?? ''}) AS partial FROM runly_content.page p
       JOIN runly_content.job j ON j.id=p.job_id JOIN file_asset f ON f.id=j.file_id
       WHERE j.file_id=ANY(${candidates.map(candidate=>candidate.id)}::uuid[]) AND f.enabled AND j.company_id=${companyId}::uuid
       AND j.revision=f.content_revision AND j.object_key=f.object_key AND j.published_at IS NOT NULL
-      AND (${source}::text IS NULL OR p.source=${source}) AND p.search_vector @@ to_tsquery('simple',${expanded})
-      ORDER BY j.file_id,exact DESC,p.unit` : [];
+      AND (${source}::text IS NULL OR p.source=${source}) AND (p.search_vector @@ to_tsquery('simple',${expanded}) OR (${partial}::text IS NOT NULL AND p.normalized LIKE ${partial ?? ''}))
+      ORDER BY j.file_id,exact DESC,partial DESC,p.unit` : [];
     const byFile = new Map(candidatePages.map(page=>[page.file_id,page]));
     for (const candidate of candidates) {
       let file;
@@ -264,7 +264,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       if (match?.codes?.length) match.text = indexText(match);
       const at = match ? Math.max(0, normalizeText(match.text).indexOf(terms[0]) - 60) : 0;
       data.push({ ...file, contentMatch: match ? { source: match.source, page: match.unit, reference: match.reference, snippet: match.text.slice(at, at + 240), terms,
-        approximate:!match.exact } : null });
+        approximate:!match.exact && !match.partial, partial:!match.exact && Boolean(match.partial) } : null });
     }
     // Files of the company still waiting for recognition (first page only, capped): "may not be indexed yet" is then a
     // fact, not a guess. Only whether any exist: no count and no file names.

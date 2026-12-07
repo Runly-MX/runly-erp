@@ -51,8 +51,11 @@ test("search_runly: runs only the providers the caller is allowed, returns group
   const runners = buildToolRunners({ prisma: {}, listMessages: async () => ({ data: [] }), chatSearchService: {}, visionService: {}, signAttachmentUrl: async () => "x", resolveUserContext });
   const out = await runners.search_runly({ query: "Juan" }, { companyId: "co1", actorAuthUserId: "auth1", actorProfileId: "prof1", conversationId: "c1" });
   // With only contacts permission, the contacts provider runs against the empty
-  // prisma stub -> throws -> Promise.allSettled swallows it -> no groups.
-  assert.ok(out.groups === undefined ? out.note : true);
+  // prisma stub -> throws -> dropped -> no hits, and the sources it could read are named.
+  assert.deepEqual(out.fuentes_consultadas, ["Contactos"]);
+  assert.equal(out.contenido_de_archivos, "sin permiso de archivos");
+  assert.deepEqual(out.registros, []);
+  assert.ok(out.nota);
 });
 
 test("search_runly: admin in Company A does NOT leak admin access into a tool call scoped to Company B", async () => {

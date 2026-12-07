@@ -9,7 +9,7 @@
 // is a live member of before sending any bytes to the vision model.
 // search_runly (ERP reach, Fase A) reuses the global-search providers, gated
 // per provider by the caller's own permissions.
-import { SEARCH_PROVIDERS } from "../../services/search-providers.js";
+import { createFederatedSearch, SEARCH_RUNLY_DEF } from "./mirai-federated-search.js";
 import { createHelpService } from "../../services/help-service.js";
 import { createAttachmentReader } from "../../services/ai/attachment-reader.js";
 import { createChatAttachmentAccess, ChatAttachmentAccessError } from "./chat-attachment-access.js";
@@ -114,18 +114,7 @@ export const TOOL_DEFS = [
       },
     },
   },
-  {
-    type: "function",
-    function: {
-      name: "search_runly",
-      description: "Busca registros del ERP por nombre, correo o telefono: contactos (clientes/proveedores), usuarios del sistema y empleados. Usalo cuando el usuario pregunta por una persona o empresa que podria estar en Runly ('tienes el correo de Juan Perez', 'que datos hay de la empresa X'). Solo devuelve lo que el usuario ya tiene permiso de ver.",
-      parameters: {
-        type: "object",
-        properties: { query: { type: "string", description: "Nombre, correo, telefono o codigo a buscar." } },
-        required: ["query"],
-      },
-    },
-  },
+  SEARCH_RUNLY_DEF,
   {
     type: "function",
     function: {
@@ -183,6 +172,7 @@ export function buildToolRunners({
 }) {
   const helpService = createHelpService({ prisma });
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
+  const federated = createFederatedSearch({ prisma });
 
   async function get_recent_messages(args, ctx) {
     const limit = Math.min(Math.max(parseInt(args?.limit, 10) || 30, 1), RECENT_MAX);
@@ -311,27 +301,9 @@ export function buildToolRunners({
   }
 
   async function search_runly(args, ctx) {
-    const q = String(args?.query ?? "").trim();
-    if (q.length < 2) return { error: "search_runly necesita un nombre o dato para buscar. Para listar o contar registros usa use_module del modulo (ej: runly.contacts, runly.hr) y su herramienta de busqueda sin filtro." };
     const resolved = await resolveScopedErpContext(ctx);
     if (resolved.error) return resolved;
-    const { companyId, userId, isAdmin, permissionSet } = resolved;
-    const allowed = SEARCH_PROVIDERS.filter((p) => isAdmin || permissionSet.has(p.permission));
-    if (!allowed.length) return { error: "No tienes permiso para buscar registros del ERP." };
-    const settled = await Promise.allSettled(
-      allowed.map((p) => p.run({ prisma, companyId, actorId: userId, q, limit: 5 })),
-    );
-    const groups = [];
-    settled.forEach((r, i) => {
-      if (r.status !== "fulfilled" || !Array.isArray(r.value) || !r.value.length) return;
-      // Home keeps which modules an answer read, so it can hide the answer when that access is lost.
-      if (allowed[i].moduleKey && ctx) (ctx.erpModules ??= new Set()).add(allowed[i].moduleKey);
-      groups.push({
-        tipo: allowed[i].label,
-        resultados: r.value.map((it) => ({ nombre: it.title, detalle: it.subtitle ?? null })),
-      });
-    });
-    return groups.length ? { groups } : { note: "Sin resultados en contactos, usuarios ni empleados." };
+    return federated.search(args, resolved, ctx);
   }
 
   async function search_module_help(args) {
