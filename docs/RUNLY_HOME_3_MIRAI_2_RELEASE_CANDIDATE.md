@@ -539,3 +539,122 @@ Home 3.0, Context Builder, búsqueda OCR, historial, conversaciones híbridas, s
 - El presupuesto propio de una empresa en `custom` usa su propia zona horaria; la cuota usa la de la instancia.
 - No se crean automáticamente filas para las empresas existentes: siguen en `inherit` hasta que alguien decida otra cosa.
 - Pendiente físico: la primera llamada real de OpenRouter desde una empresa (§14.11).
+
+## 15. Cierre definitivo: primera activación y publicación
+
+Sin funciones nuevas. Todo lo de esta sección es preparación y verificación; no se hizo ninguna llamada de pago, push, publicación, despliegue ni cambio en bases compartidas o servidores.
+
+### 15.1 Primera prueba real de OpenRouter
+
+Verificado en vivo el 2026-12-07 con los listados públicos de OpenRouter (sin clave):
+
+| Dato | Valor |
+|---|---|
+| Modelo | `deepseek/deepseek-v4-flash` (coincide con el catálogo curado) |
+| Tarifa | 0.09 USD por millón de tokens de entrada, 0.18 USD por millón de salida |
+| Capacidades | herramientas y salida estructurada; streaming; contexto 1 048 576; salida máxima del modelo 393 216 |
+| Retención cero | existen endpoints ZDR dentro del tope de precio (por ejemplo deepinfra fp8 0.09/0.18) |
+| Tope por solicitud | `max_price` tomado del catálogo: un endpoint más caro se rechaza, no se cobra |
+| Salida limitada por Runly | 256 tokens por llamada |
+
+El laboratorio repite esta verificación antes de gastar y se detiene si algo cambió.
+
+**Costo máximo estimado:** 0.002898 USD en total (2 operaciones, 12 000 tokens de entrada y 8 reintentos de 256 de salida cada una); la peor llamada individual es 0.001127 USD. Frente al límite de 5 USD de la clave, es menos del 0.06 %.
+
+**Comando** (PowerShell, desde la raíz del repositorio; la clave se captura sin eco y solo vive en esa terminal):
+
+```powershell
+$s = Read-Host -AsSecureString "Clave OpenRouter"
+$env:OPENROUTER_API_KEY = [System.Net.NetworkCredential]::new('', $s).Password
+node .e2e/openrouter-first-call.mjs --paid --i-authorize-a-paid-call --as-company
+Remove-Item Env:OPENROUTER_API_KEY
+```
+
+El laboratorio usa una base desechable, dos empresas sintéticas, la clave como credencial propia de la primera (configuración propia, OpenRouter, 5 USD, ZDR, un solo modelo, sin respaldo), deja el Gateway de la instancia apagado para que Groq no pueda responder y solo imprime la huella de 8 caracteres de la clave. Comprueba autenticación, disponibilidad y precio, endpoints en vivo, respuesta, streaming, modelo efectivo, tokens, costo real, una reserva por operación, conciliación, telemetría de la empresa y aislamiento de la segunda empresa. Simulado: 11/11. Sin las dos banderas no gasta nada.
+
+### 15.2 `AI_CREDENTIAL_KEYS` en el instalador
+
+| Escenario | Comportamiento verificado |
+|---|---|
+| Instalación nueva (local) | `setup-local` genera `k1:` + 32 bytes aleatorios y la escribe en `.env.local`; nunca se imprime |
+| Actualización desde Home 2.2 sin la variable | Local: se genera una vez. Externo: se añade vacía desde la plantilla y, a partir de esta versión, `setup-external` la genera una vez (`lib/ai-credential-keys.mjs`) |
+| Instancia con la variable | Se conserva tal cual, incluidos varios `k1,k2` de rotación; nunca se regenera ni se sobrescribe |
+| Reejecución del instalador | Idempotente: el archivo no cambia si ya hay valor |
+| Actualizaciones posteriores | Igual: la plantilla solo añade claves faltantes, no toca valores |
+| API y Worker | Ambos leen el mismo `env_file` de Compose |
+| Respaldo y recuperación | La llave se respalda **junto con la base de datos** y por separado del volcado; sin ella las claves guardadas (de instancia y de empresa) no se pueden abrir, aunque la base se restaure. Con una llave nueva hay que volver a capturar las claves |
+
+Cambio hecho: `setup-external` generaba nada; ahora crea la llave una vez cuando está vacía o es un marcador `<...>`. Prueba: `infra/installer/lib/ai-credential-keys.test.mjs` (4 casos: ausente, vacía, marcador, existente y rotación). Versión del instalador `2026.12.07.1`; además quedó regenerado `installer-release.json`, que estaba desactualizado respecto a ediciones anteriores y hacía fallar 2 pruebas de integridad. Instalador completo: 182/182.
+
+### 15.3 Navegación exacta (desde el código)
+
+1. Entrar a Runly y elegir la empresa activa en el selector de empresas.
+2. Ajustes del núcleo > pestaña **MirAI e IA** (`CoreSettingsTabs`).
+3. Propietario de la plataforma: control segmentado **Ámbito** con «Instancia» y «Esta empresa». Administrador de empresa: solo su empresa, sin selector de otras.
+4. En «Esta empresa», modo **Heredar / Propia / Desactivada**; elegir **Propia**.
+5. «Gateway de IA avanzada» > OpenRouter > campo «Clave de OpenRouter» > guardar clave > «Probar conexión» (no consulta al modelo, no cuesta).
+6. «Presupuesto y perfil»: «Presupuesto mensual propio (USD)» = 5, perfil **Económico**, retención cero y privacidad según la política de la instancia (solo se pueden endurecer).
+7. Pestaña avanzada: catálogo de modelos autorizados (solo `deepseek-v4-flash`), tokens de salida 256, contexto reducido; «Verificar en OpenRouter» compara con el catálogo vivo.
+8. Preguntar a MirAI desde esa empresa y revisar el panel **Consumo** de la empresa.
+
+### 15.4 Regresiones dirigidas (laboratorio desechable, 23/23)
+
+`.e2e/mirai-multicompany.mjs` agregó R1 a R3 a los 20 anteriores:
+
+- **R1** reintentos y cancelaciones con presupuesto compartido: una fila por operación, nada se cobra doble, la cancelada queda cerrada (no libera ni deja reservado), sin respaldo a otra credencial.
+- **R2** la bitácora real de la API, con credenciales sintéticas reconocibles, no contiene ninguna clave ni la llave maestra.
+- **R3** una instancia reiniciada sin `AI_CREDENTIAL_KEYS` arranca, rechaza limpiamente (503), no envía nada ni usa otra clave, Home nativo sigue funcionando; con la misma llave todo vuelve.
+- Ya cubiertos por K1 a K4 y H2: reconciliación tras reemplazar, desactivar o borrar una clave; reservas concurrentes bajo dos límites.
+- **Invalidación entre procesos:** se mantiene el límite documentado de hasta 30 s. No es un problema de seguridad: la desactivación de una clave también se aplica al leerla (`enabled`) en el proceso que guarda, y el gasto ya reservado se concilia por el ámbito original.
+
+### 15.5 Las nueve migraciones
+
+Orden, todas aditivas: `20270131000000_pos_commerce_sync`, `20270201100000_home_conversations`, `20270201110000_mirai_result_blocks_redact`, `20270201120000_mirai_entity_refs_redact`, `20270202100000_home_block_c`, `20270202110000_home_keep_owner_membership`, `20270203000000_pos_offline_refunds`, `20270204000000_ai_gateway_budget`, `20270205000000_ai_multicompany`.
+
+- **Actualización desde la base publicada (Home 2.2):** `.e2e/rc-migrations-upgrade.mjs` 7/7 con las nueve; idempotente; la API de la RC sirve Home 3 y MirAI 2 sobre la base actualizada.
+- **Instalación nueva:** cualquier arranque de la pila desechable aplica las nueve desde cero.
+- **Efectos irreversibles:** la redacción de tarjetas de resultado antiguas (`mirai_result_blocks_redact`, `mirai_entity_refs_redact`) elimina registros y conteos de tarjetas v1; conservan título y fuente. Es intencional y solo se deshace restaurando el respaldo.
+- **Compatibilidad API, Web y Worker:** mismo SHA para las tres; una API anterior sobre la base nueva funciona (todo aditivo) pero sin el ámbito por empresa.
+- **Reversa de imágenes:** volver a imágenes anteriores no revierte la base. Para volver por completo, restaurar el respaldo hecho antes de actualizar (y su `AI_CREDENTIAL_KEYS`).
+- Ninguna migración publicada se modificó; ninguna se aplicó a bases compartidas ni a servidores.
+
+### 15.6 Estado de Git y coordinación con la sesión de POS
+
+- `main` está 20 commits por delante de `origin/main` y 0 por detrás: la publicación es un avance rápido (fast-forward) sin rebase, sin reescritura y sin fuerza.
+- 8 commits son de Home y MirAI (límite de OpenRouter con `max_price`, adjuntos del Inicio, RC, multiempresa D-MT, instalador); 12 son de POS y Edge F03-A/F03-B (`apps/local-runtime`, `apps/api/src/edge`, rutas y servicios de importación comercial, `packages/local-identity`).
+- Un push no se puede separar por tema: los commits están intercalados. Publicar `main` publica también F03. Además, la imagen de API se construye del árbol completo, por lo que incluye el código Edge y de importación comercial de F03.
+- Hay cambios locales ajenos sin commit (`apps/local-runtime/scripts/edge-lab.mjs`): no se tocan ni se incluyen.
+- **Estrategia:** (1) la sesión de POS confirma por escrito que F03-A y F03-B2 están listos para publicarse junto con esta RC o que prefiere esperar; (2) con ambas autorizaciones, un único `git push origin main` (avance rápido); (3) si POS no está listo, se publica solo hasta el último commit de Home/MirAI que no dependa de F03 solo si el historial lo permite sin reordenar; hoy no lo permite, así que la opción es esperar. No se hizo push.
+
+### 15.7 Componentes por publicar
+
+El detector (`pnpm docker:release:check`, dry run) indica:
+
+| Componente | Acción | Motivo |
+|---|---|---|
+| API (`api-latest`) | Publicar | Multiempresa de IA, límite `max_price`, Edge/POS F03 |
+| Worker (`worker-latest`) | Publicar | Mismo runtime, presupuesto y conciliación |
+| Web (`web-latest`) | Publicar | Pantalla MirAI e IA, Inicio |
+| Content OCR, Transcriber, TTS, DWG, Backup | No | Sin cambios; no se reconstruyen |
+| SDK `@runly/sdk` | No se publica como paquete | Cambio aditivo (`aiAdmin`) consumido solo por Web dentro del monorepo; el Developer Hub fija su propio SDK y no usa esos dominios, no necesita adopción |
+| `@runly/local-identity` | Lo decide POS | Cambió por F03; no afecta a MirAI |
+| Instalador | Publicar archivos del instalador `2026.12.07.1` (`installer-release.json` y los listados) aparte de Docker | Crea `AI_CREDENTIAL_KEYS` en modo externo |
+| Developer Hub, Runly Web (sitio), documentación pública | No | Sin cambios |
+
+### 15.8 Comandos oficiales (después de autorizar, no ejecutados)
+
+1. Respaldar base y `AI_CREDENTIAL_KEYS`.
+2. `git push origin main` (avance rápido, ver 15.6) y comprobar CI.
+3. En la máquina de compilación: `pnpm docker:release:check` y, si coincide con 15.7, `pnpm docker:release` (compila y sube solo API, Worker y Web, `linux/amd64`; añadir `--arm64` si hay instancias ARM). Las imágenes quedan como `api-latest`, `worker-latest` y `web-latest` y comparten el mismo SHA de compilación; anotar los digests.
+4. Publicar los archivos del instalador y crear la etiqueta de la versión, con el nombre `release/<nombre>-<sha>` como las anteriores.
+5. En cada servidor: `./update-local.sh` (o `./update-external.sh`). Aplica las nueve migraciones antes de arrancar, genera `AI_CREDENTIAL_KEYS` si falta y conserva la existente.
+6. Humo: `/health`, abrir «MirAI e IA» con un administrador de empresa, una pregunta por una empresa en `inherit`, y una empresa en `disabled`.
+- **No promover `latest` ni publicar** hasta que el propietario revise la primera prueba real.
+
+### 15.9 Limitaciones que permanecen
+
+- La primera llamada de pago aún no se hizo; la validación con OpenRouter real queda a cargo del propietario.
+- Propagación entre procesos de API de hasta 30 s.
+- No hay respaldo explícito empresa a instancia (decisión de la §14.14).
+- Pruebas físicas, iPhone y dos usuarios reales siguen pendientes (§12).
+- El historial de `main` mezcla POS/Edge F03 con Home/MirAI: se publican juntos o se espera.
