@@ -58,3 +58,18 @@ pub fn cash_cents(s: &str) -> Result<i128, String> {
     if s.split_once('.').is_some_and(|(_, f)| f.len() > 2) { return Err("INVALID_AMOUNT".into()); }
     cents(s)
 }
+/// F02-E2: refund of `qty` units of a sold line (`quantity`, `total`, `tax` from its snapshot) after `returned` units
+/// were already refunded. Cumulative allocation, same as packages/local-identity/src/money.js `refundLineAmounts`:
+/// partial refunds add up to exactly the line total and tax at the last unit and never exceed them before.
+/// Returns (amount, tax) in cents.
+pub fn refund_line(quantity: &str, total: &str, tax: &str, returned: &str, qty: &str) -> Result<(i128, i128), String> {
+    let (q_all, prev, q) = (parse_scaled(quantity, 3, "INVALID_QUANTITY")?, parse_scaled(returned, 3, "INVALID_QUANTITY")?, parse_scaled(qty, 3, "INVALID_QUANTITY")?);
+    if q_all == 0 || q == 0 { return Err("INVALID_QUANTITY".into()); }
+    if prev + q > q_all { return Err("REFUND_EXCEEDS_QUANTITY".into()); }
+    let (t, x) = (parse_scaled(total, 2, "INVALID_AMOUNT")?, parse_scaled(tax, 2, "INVALID_AMOUNT")?);
+    if x > t { return Err("INVALID_AMOUNT".into()); }
+    let at = |v: i128, c: i128| div_round(v * c, q_all);
+    let (amount, tx) = (at(t, prev + q) - at(t, prev), at(x, prev + q) - at(x, prev));
+    if tx > amount { return Err("REFUND_ROUNDING".into()); }
+    Ok((amount, tx))
+}

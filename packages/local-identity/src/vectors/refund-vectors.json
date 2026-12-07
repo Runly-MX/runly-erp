@@ -1,0 +1,1303 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "line": {
+    "quantity": "1",
+    "totalAmount": "43.00",
+    "taxAmount": "5.93"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "43.00",
+     "taxAmount": "5.93",
+     "netBase": "37.07"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "1",
+    "totalAmount": "43.00",
+    "taxAmount": "5.93"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "43.00",
+     "taxAmount": "5.93",
+     "netBase": "37.07"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "2",
+    "totalAmount": "26.50",
+    "taxAmount": "3.66"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "26.50",
+     "taxAmount": "3.66",
+     "netBase": "22.84"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "2",
+    "totalAmount": "26.50",
+    "taxAmount": "3.66"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "13.25",
+     "taxAmount": "1.83",
+     "netBase": "11.42"
+    },
+    {
+     "qty": "1",
+     "amount": "13.25",
+     "taxAmount": "1.83",
+     "netBase": "11.42"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "60.00",
+    "taxAmount": "8.28"
+   },
+   "steps": [
+    {
+     "qty": "3",
+     "amount": "60.00",
+     "taxAmount": "8.28",
+     "netBase": "51.72"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "60.00",
+    "taxAmount": "8.28"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "20.00",
+     "taxAmount": "2.76",
+     "netBase": "17.24"
+    },
+    {
+     "qty": "1",
+     "amount": "20.00",
+     "taxAmount": "2.76",
+     "netBase": "17.24"
+    },
+    {
+     "qty": "1",
+     "amount": "20.00",
+     "taxAmount": "2.76",
+     "netBase": "17.24"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "60.00",
+    "taxAmount": "8.28"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "20.00",
+     "taxAmount": "2.76",
+     "netBase": "17.24"
+    },
+    {
+     "qty": "2",
+     "amount": "40.00",
+     "taxAmount": "5.52",
+     "netBase": "34.48"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "60.00",
+    "taxAmount": "8.28"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "20.00",
+     "taxAmount": "2.76",
+     "netBase": "17.24"
+    },
+    {
+     "qty": "1",
+     "amount": "20.00",
+     "taxAmount": "2.76",
+     "netBase": "17.24"
+    },
+    {
+     "qty": "1",
+     "amount": "20.00",
+     "taxAmount": "2.76",
+     "netBase": "17.24"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "0.10",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "3",
+     "amount": "0.10",
+     "taxAmount": "0.01",
+     "netBase": "0.09"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "0.10",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.03",
+     "taxAmount": "0.00",
+     "netBase": "0.03"
+    },
+    {
+     "qty": "1",
+     "amount": "0.04",
+     "taxAmount": "0.01",
+     "netBase": "0.03"
+    },
+    {
+     "qty": "1",
+     "amount": "0.03",
+     "taxAmount": "0.00",
+     "netBase": "0.03"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "0.10",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.03",
+     "taxAmount": "0.00",
+     "netBase": "0.03"
+    },
+    {
+     "qty": "2",
+     "amount": "0.07",
+     "taxAmount": "0.01",
+     "netBase": "0.06"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "3",
+    "totalAmount": "0.10",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.03",
+     "taxAmount": "0.00",
+     "netBase": "0.03"
+    },
+    {
+     "qty": "1",
+     "amount": "0.04",
+     "taxAmount": "0.01",
+     "netBase": "0.03"
+    },
+    {
+     "qty": "1",
+     "amount": "0.03",
+     "taxAmount": "0.00",
+     "netBase": "0.03"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "10",
+    "totalAmount": "0.05",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "10",
+     "amount": "0.05",
+     "taxAmount": "0.00",
+     "netBase": "0.05"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "10",
+    "totalAmount": "0.05",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "10",
+    "totalAmount": "0.05",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "9",
+     "amount": "0.04",
+     "taxAmount": "0.00",
+     "netBase": "0.04"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "10",
+    "totalAmount": "0.05",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "8",
+     "amount": "0.04",
+     "taxAmount": "0.00",
+     "netBase": "0.04"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "10",
+    "totalAmount": "0.05",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "7",
+     "amount": "0.03",
+     "taxAmount": "0.00",
+     "netBase": "0.03"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "7",
+    "totalAmount": "99.99",
+    "taxAmount": "13.79"
+   },
+   "steps": [
+    {
+     "qty": "7",
+     "amount": "99.99",
+     "taxAmount": "13.79",
+     "netBase": "86.20"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "7",
+    "totalAmount": "99.99",
+    "taxAmount": "13.79"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "14.28",
+     "taxAmount": "1.97",
+     "netBase": "12.31"
+    },
+    {
+     "qty": "1",
+     "amount": "14.29",
+     "taxAmount": "1.97",
+     "netBase": "12.32"
+    },
+    {
+     "qty": "1",
+     "amount": "14.28",
+     "taxAmount": "1.97",
+     "netBase": "12.31"
+    },
+    {
+     "qty": "1",
+     "amount": "14.29",
+     "taxAmount": "1.97",
+     "netBase": "12.32"
+    },
+    {
+     "qty": "1",
+     "amount": "14.28",
+     "taxAmount": "1.97",
+     "netBase": "12.31"
+    },
+    {
+     "qty": "1",
+     "amount": "14.29",
+     "taxAmount": "1.97",
+     "netBase": "12.32"
+    },
+    {
+     "qty": "1",
+     "amount": "14.28",
+     "taxAmount": "1.97",
+     "netBase": "12.31"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "7",
+    "totalAmount": "99.99",
+    "taxAmount": "13.79"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "14.28",
+     "taxAmount": "1.97",
+     "netBase": "12.31"
+    },
+    {
+     "qty": "6",
+     "amount": "85.71",
+     "taxAmount": "11.82",
+     "netBase": "73.89"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "7",
+    "totalAmount": "99.99",
+    "taxAmount": "13.79"
+   },
+   "steps": [
+    {
+     "qty": "5",
+     "amount": "71.42",
+     "taxAmount": "9.85",
+     "netBase": "61.57"
+    },
+    {
+     "qty": "1",
+     "amount": "14.29",
+     "taxAmount": "1.97",
+     "netBase": "12.32"
+    },
+    {
+     "qty": "1",
+     "amount": "14.28",
+     "taxAmount": "1.97",
+     "netBase": "12.31"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "7",
+    "totalAmount": "99.99",
+    "taxAmount": "13.79"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "28.57",
+     "taxAmount": "3.94",
+     "netBase": "24.63"
+    },
+    {
+     "qty": "1",
+     "amount": "14.28",
+     "taxAmount": "1.97",
+     "netBase": "12.31"
+    },
+    {
+     "qty": "4",
+     "amount": "57.14",
+     "taxAmount": "7.88",
+     "netBase": "49.26"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "4",
+    "totalAmount": "0.05",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "4",
+     "amount": "0.05",
+     "taxAmount": "0.01",
+     "netBase": "0.04"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "4",
+    "totalAmount": "0.05",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.02",
+     "taxAmount": "0.01",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "4",
+    "totalAmount": "0.05",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "3",
+     "amount": "0.04",
+     "taxAmount": "0.01",
+     "netBase": "0.03"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "4",
+    "totalAmount": "0.05",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "0.03",
+     "taxAmount": "0.01",
+     "netBase": "0.02"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "12",
+    "totalAmount": "1234567.89",
+    "taxAmount": "170285.23"
+   },
+   "steps": [
+    {
+     "qty": "12",
+     "amount": "1234567.89",
+     "taxAmount": "170285.23",
+     "netBase": "1064282.66"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "12",
+    "totalAmount": "1234567.89",
+    "taxAmount": "170285.23"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.43",
+     "netBase": "88690.23"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.65",
+     "taxAmount": "14190.44",
+     "netBase": "88690.21"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.43",
+     "netBase": "88690.23"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.65",
+     "taxAmount": "14190.43",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.43",
+     "netBase": "88690.23"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.65",
+     "taxAmount": "14190.43",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "12",
+    "totalAmount": "1234567.89",
+    "taxAmount": "170285.23"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "11",
+     "amount": "1131687.23",
+     "taxAmount": "156094.79",
+     "netBase": "975592.44"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "12",
+    "totalAmount": "1234567.89",
+    "taxAmount": "170285.23"
+   },
+   "steps": [
+    {
+     "qty": "10",
+     "amount": "1028806.58",
+     "taxAmount": "141904.36",
+     "netBase": "886902.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.65",
+     "taxAmount": "14190.43",
+     "netBase": "88690.22"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.66",
+     "taxAmount": "14190.44",
+     "netBase": "88690.22"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "12",
+    "totalAmount": "1234567.89",
+    "taxAmount": "170285.23"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "205761.32",
+     "taxAmount": "28380.87",
+     "netBase": "177380.45"
+    },
+    {
+     "qty": "1",
+     "amount": "102880.65",
+     "taxAmount": "14190.44",
+     "netBase": "88690.21"
+    },
+    {
+     "qty": "9",
+     "amount": "925925.92",
+     "taxAmount": "127713.92",
+     "netBase": "798212.00"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "5",
+    "totalAmount": "18.00",
+    "taxAmount": "1.33"
+   },
+   "steps": [
+    {
+     "qty": "5",
+     "amount": "18.00",
+     "taxAmount": "1.33",
+     "netBase": "16.67"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "5",
+    "totalAmount": "18.00",
+    "taxAmount": "1.33"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.27",
+     "netBase": "3.33"
+    },
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.26",
+     "netBase": "3.34"
+    },
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.27",
+     "netBase": "3.33"
+    },
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.26",
+     "netBase": "3.34"
+    },
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.27",
+     "netBase": "3.33"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "5",
+    "totalAmount": "18.00",
+    "taxAmount": "1.33"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.27",
+     "netBase": "3.33"
+    },
+    {
+     "qty": "4",
+     "amount": "14.40",
+     "taxAmount": "1.06",
+     "netBase": "13.34"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "5",
+    "totalAmount": "18.00",
+    "taxAmount": "1.33"
+   },
+   "steps": [
+    {
+     "qty": "3",
+     "amount": "10.80",
+     "taxAmount": "0.80",
+     "netBase": "10.00"
+    },
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.26",
+     "netBase": "3.34"
+    },
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.27",
+     "netBase": "3.33"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "5",
+    "totalAmount": "18.00",
+    "taxAmount": "1.33"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "7.20",
+     "taxAmount": "0.53",
+     "netBase": "6.67"
+    },
+    {
+     "qty": "1",
+     "amount": "3.60",
+     "taxAmount": "0.27",
+     "netBase": "3.33"
+    },
+    {
+     "qty": "2",
+     "amount": "7.20",
+     "taxAmount": "0.53",
+     "netBase": "6.67"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "6",
+    "totalAmount": "0.01",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "6",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "6",
+    "totalAmount": "0.01",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "6",
+    "totalAmount": "0.01",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "5",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "6",
+    "totalAmount": "0.01",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "4",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "6",
+    "totalAmount": "0.01",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "3",
+     "amount": "0.00",
+     "taxAmount": "0.00",
+     "netBase": "0.00"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "9",
+    "totalAmount": "100.00",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "9",
+     "amount": "100.00",
+     "taxAmount": "0.00",
+     "netBase": "100.00"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "9",
+    "totalAmount": "100.00",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.12",
+     "taxAmount": "0.00",
+     "netBase": "11.12"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "9",
+    "totalAmount": "100.00",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "8",
+     "amount": "88.89",
+     "taxAmount": "0.00",
+     "netBase": "88.89"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "9",
+    "totalAmount": "100.00",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "7",
+     "amount": "77.78",
+     "taxAmount": "0.00",
+     "netBase": "77.78"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "9",
+    "totalAmount": "100.00",
+    "taxAmount": "0.00"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "22.22",
+     "taxAmount": "0.00",
+     "netBase": "22.22"
+    },
+    {
+     "qty": "1",
+     "amount": "11.11",
+     "taxAmount": "0.00",
+     "netBase": "11.11"
+    },
+    {
+     "qty": "6",
+     "amount": "66.67",
+     "taxAmount": "0.00",
+     "netBase": "66.67"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "2",
+    "totalAmount": "0.03",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "2",
+     "amount": "0.03",
+     "taxAmount": "0.01",
+     "netBase": "0.02"
+    }
+   ]
+  },
+  {
+   "line": {
+    "quantity": "2",
+    "totalAmount": "0.03",
+    "taxAmount": "0.01"
+   },
+   "steps": [
+    {
+     "qty": "1",
+     "amount": "0.02",
+     "taxAmount": "0.01",
+     "netBase": "0.01"
+    },
+    {
+     "qty": "1",
+     "amount": "0.01",
+     "taxAmount": "0.00",
+     "netBase": "0.01"
+    }
+   ]
+  }
+ ],
+ "errors": [
+  {
+   "in": {
+    "quantity": "2",
+    "totalAmount": "10.00",
+    "taxAmount": "1.38",
+    "returnedQty": "1",
+    "qty": "2"
+   },
+   "error": "REFUND_EXCEEDS_QUANTITY"
+  },
+  {
+   "in": {
+    "quantity": "2",
+    "totalAmount": "10.00",
+    "taxAmount": "1.38",
+    "returnedQty": "0",
+    "qty": "0"
+   },
+   "error": "INVALID_QUANTITY"
+  },
+  {
+   "in": {
+    "quantity": "1",
+    "totalAmount": "1.00",
+    "taxAmount": "2.00",
+    "returnedQty": "0",
+    "qty": "1"
+   },
+   "error": "INVALID_AMOUNT"
+  }
+ ]
+}

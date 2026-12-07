@@ -72,3 +72,16 @@ function hasCap(claims, userId, capability) {
   const user = claims.users?.find((u) => u.userId === userId)
   return Boolean(user && capability && claims.capabilities?.includes(capability) && user.capabilities?.includes(capability))
 }
+
+/**
+ * F02-E2: refund policy a POS grant carries (signed, so a cashier cannot widen it locally). Versioned: the device
+ * copies `version` into every refund. Defaults are deliberately narrow; amounts are 2-decimal strings.
+ */
+export const DEFAULT_REFUND_POLICY = Object.freeze({ version: 1, windowDays: 30, maxAmount: '5000.00', nonReturnableProductIds: [], supervisor: 'ALWAYS', cashLimit: 'EXPECTED_CASH' })
+export function normalizeRefundPolicy(input = {}) {
+  const days = Number.isInteger(input?.windowDays) && input.windowDays >= 0 && input.windowDays <= 365 ? input.windowDays : DEFAULT_REFUND_POLICY.windowDays
+  const max = /^\d{1,10}\.\d{2}$/.test(input?.maxAmount ?? '') ? input.maxAmount : DEFAULT_REFUND_POLICY.maxAmount
+  const ids = Array.isArray(input?.nonReturnableProductIds) ? input.nonReturnableProductIds.filter((x) => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 500) : []
+  // Supervisor approval and the drawer cash limit are not relaxable in this version.
+  return { version: Number.isInteger(input?.version) && input.version > 0 ? input.version : 1, windowDays: days, maxAmount: max, nonReturnableProductIds: ids, supervisor: 'ALWAYS', cashLimit: 'EXPECTED_CASH' }
+}

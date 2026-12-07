@@ -26,3 +26,17 @@ test('percentage discount rounds half up and feeds the line', () => {
   assert.equal(percentDiscount('0.05', '50'), '0.03')
   assert.throws(() => percentDiscount('10', '100.0001'), /INVALID_DISCOUNT/)
 })
+
+// F02-E2: successive partial refunds of a line, cumulative allocation (oracle: server Decimal).
+test('refund vectors: partial refunds add up exactly to the line and never exceed it', async () => {
+  const { refundLineAmounts } = await import('../money.js')
+  const v = JSON.parse(readFileSync(new URL('../vectors/refund-vectors.json', import.meta.url), 'utf8'))
+  for (const c of v.cases) {
+    let returned = 0
+    for (const s of c.steps) {
+      assert.deepEqual(refundLineAmounts({ ...c.line, returnedQty: String(returned), qty: s.qty }), { amount: s.amount, taxAmount: s.taxAmount, netBase: s.netBase }, JSON.stringify(c.line))
+      returned += Number(s.qty)
+    }
+  }
+  for (const e of v.errors) assert.throws(() => refundLineAmounts(e.in), (x) => x instanceof MoneyError && x.code === e.error)
+})

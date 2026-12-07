@@ -2,7 +2,7 @@ export {
   GRANT_VERSION, ENDORSEMENT_VERSION, PROVISION_PROOF_VERSION, RENEW_PROOF_VERSION,
   b64urlEncode, b64urlDecode, provisionMessage, renewMessage, encodeSigned, decodeVerified, verifyGrant, acceptEndorsement,
 } from './grant.js'
-export { MODES, VALIDITY_PRESETS, MAX_DEVICE_VALIDITY_MS, DEFAULT_POLICY, normalizePolicy, observeClock, decide } from './policy.js'
+export { MODES, VALIDITY_PRESETS, MAX_DEVICE_VALIDITY_MS, DEFAULT_POLICY, normalizePolicy, observeClock, decide, DEFAULT_REFUND_POLICY, normalizeRefundPolicy } from './policy.js'
 export { PIN_POLICY, validatePinFormat, lockDuration, beginAttempt, finishAttempt } from './pin.js'
 export { defineRunlyApp, RUNLY_APPS, findApp, offlineCapabilities } from './apps.js'
 export { POS_CAPABILITY_MATRIX } from './pos-capabilities.js'
@@ -13,7 +13,7 @@ export {
   COMMERCIAL_CONTRACT_VERSION, validateLease, overlaps, nextFolio, canGrantLease, validateSnapshotRef, validateLineSnapshot, validateEnvelope, SERVER_VERDICTS, terminalAction,
 } from './commerce-contracts.js'
 export { COMMERCIAL_CONTRACT_V2, DOCUMENT_KINDS, canonicalJson, payloadHash, computeTotals, validateEnvelopeV2, sealEnvelope, classifyArrival } from './commerce-v2.js'
-export { lineTotals, percentDiscount, parseScaled, formatMinor, MoneyError } from './money.js'
+export { lineTotals, percentDiscount, refundLineAmounts, parseScaled, formatMinor, MoneyError } from './money.js'
 export { AVAILABILITY, STOCK_POLICIES, validateQuota, remainingQuota, decideLine } from './stock-contracts.js'
 export { UNITS, UNITS_ENABLED, assertQuantity } from './units-contract.js'
 export { TRUST_UPDATE_VERSION, trustUpdateMessage, initialTrust, applyTrustUpdate, grantAcceptable } from './trust-recovery.js'

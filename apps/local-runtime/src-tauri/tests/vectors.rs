@@ -44,3 +44,23 @@ fn key_rotation_needs_an_endorsement_from_a_trusted_key() {
     let next = accept_endorsement(v["endorsement"].as_str().unwrap(), &trust).unwrap();
     assert_eq!(verify_grant(rotated, &next, &e).unwrap()["serial"], 4);
 }
+
+#[test]
+fn refund_allocation_matches_the_shared_vectors() {
+    use runly_local_runtime_lib::money::{fmt_minor, refund_line};
+    let v: Value = serde_json::from_str(include_str!("../../../../packages/local-identity/src/vectors/refund-vectors.json")).unwrap();
+    for c in v["cases"].as_array().unwrap() {
+        let l = &c["line"];
+        let mut returned = 0i64;
+        for st in c["steps"].as_array().unwrap() {
+            let (a, t) = refund_line(l["quantity"].as_str().unwrap(), l["totalAmount"].as_str().unwrap(), l["taxAmount"].as_str().unwrap(), &returned.to_string(), st["qty"].as_str().unwrap()).unwrap();
+            assert_eq!((fmt_minor(a), fmt_minor(t), fmt_minor(a - t)), (st["amount"].as_str().unwrap().to_string(), st["taxAmount"].as_str().unwrap().to_string(), st["netBase"].as_str().unwrap().to_string()), "{l}");
+            returned += st["qty"].as_str().unwrap().parse::<i64>().unwrap();
+        }
+    }
+    for e in v["errors"].as_array().unwrap() {
+        let i = &e["in"];
+        let s = |k: &str| i[k].as_str().unwrap();
+        assert_eq!(refund_line(s("quantity"), s("totalAmount"), s("taxAmount"), s("returnedQty"), s("qty")).unwrap_err(), e["error"].as_str().unwrap());
+    }
+}

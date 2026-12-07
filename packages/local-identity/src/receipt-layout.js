@@ -135,6 +135,25 @@ export function modelFromDeviceSnapshot(r, { copy = false, copyNote = null, loca
   }
 }
 
+/**
+ * F02-E2: device refund snapshot (runly.refund-snapshot/v1) -> model. A separate document with its own folio that
+ * names the original sale; the sale's snapshot is never touched. Amounts are what was refunded (cumulative allocation).
+ */
+export function modelFromDeviceRefund(r, { copy = false, copyNote = null, localTime = null } = {}) {
+  const h = r.header ?? {}, p = r.presentation ?? {}
+  const refs = [['Venta original', r.saleFolio ?? ''], ['Motivo', r.reason?.label ?? r.reason?.code ?? '']]
+  if (r.approver?.name || r.approver?.id) refs.push(['Autorizo', r.approver.name ?? String(r.approver.id).slice(0, 8)])
+  return {
+    kind: 'REFUND', copy, copyNote, folio: { text: r.folio?.text ?? '', legacyRef: null }, refs: refs.filter(([, v]) => v), localTime: r.localTime ?? localTime,
+    header: { businessName: h.businessName ?? null, address: h.address ?? null, phone: h.phone ?? null, taxId: h.taxId ?? null, outletName: h.outletName ?? null, terminalName: h.terminalName ?? null, cashierName: r.cashier?.name ?? null, logo: h.logoSha256 ?? null },
+    lines: (r.lines ?? []).map((l) => ({ quantity: l.quantity, name: l.snapshot?.name, variantLabel: l.snapshot?.variantLabel ?? null, sku: l.snapshot?.sku ?? null, unitPrice: l.snapshot?.unitPrice, discountAmount: '0.00', taxRate: l.snapshot?.tax?.rate, taxAmount: l.taxAmount, totalAmount: l.amount })),
+    totals: { netBase: r.totals?.netBase, taxAmount: r.totals?.taxAmount, totalAmount: r.totals?.totalAmount, currency: r.currency ?? null, extra: [] },
+    payments: (r.payments ?? []).map((x) => ({ label: x.method === 'CASH' ? 'Reembolso en efectivo' : x.method, amount: x.amount, tendered: null, change: null })),
+    messages: [], notice: r.notice ?? null, documentId: r.refundId ?? null,
+    options: { showLogo: p.showLogo !== false, showSku: Boolean(p.showSku), showTaxBreakdown: Boolean(p.showTaxBreakdown), showCashier: p.showCashier !== false },
+  }
+}
+
 /** Server receipt document (schemaVersion 1, pos-receipt-documents.js) -> model. The new series folio is primary. */
 export function modelFromServerDocument(doc, { copy = false, profile = null } = {}) {
   const h = doc.header ?? {}, p = profile ?? {}
@@ -191,6 +210,8 @@ export function modelFromCashClose(c, { copy = false, copyNote = null, syncLabel
   const who = (id) => (id ? names[id] ?? String(id).slice(0, 8) : null)
   const rows = [['Sesion', c.sessionId], ['Apertura', c.openedLocal ?? null], ['Cierre', c.closedLocal ?? null], ['Abrio', who(c.openedBy)], ['Cerro', who(c.closedBy)],
     ['Fondo inicial', groupAmount(s.opening)], [`Ventas efectivo (${s.salesCount ?? 0})`, groupAmount(s.cashSales)], ['Entradas', groupAmount(s.cashIn)], ['Retiros', groupAmount(s.cashOut)]]
+  // F02-E2: refunds paid from this drawer (closes before refunds never carry the field).
+  if (s.refundsOut && s.refundsOut !== '0.00') rows.push([`Devoluciones (${s.refundsCount ?? 0})`, groupAmount(s.refundsOut)])
   if (s.correctionsIn && s.correctionsIn !== '0.00') rows.push(['Correcciones +', groupAmount(s.correctionsIn)])
   if (s.correctionsOut && s.correctionsOut !== '0.00') rows.push(['Correcciones -', groupAmount(s.correctionsOut)])
   rows.push(['Efectivo esperado', groupAmount(s.expected)], ['Efectivo contado', groupAmount(c.counted)], ['Diferencia', groupAmount(c.difference)])

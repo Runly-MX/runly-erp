@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import {
   GRANT_VERSION, ENDORSEMENT_VERSION, encodeSigned, provisionMessage, renewMessage, findApp, offlineCapabilities,
-  normalizePolicy, VALIDITY_PRESETS,
+  normalizePolicy, normalizeRefundPolicy, VALIDITY_PRESETS,
 } from '@runly/local-identity'
 import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyB64 } from '@runly/local-identity/node'
 import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
@@ -32,6 +32,7 @@ export const CAPABILITY_PERMISSION = Object.freeze({
   'pos.cash.movement': 'pos.cash.manage',
   'pos.receipt.read': 'pos.orders.read',
   'pos.printer.manage': 'pos.settings.manage',
+  'pos.return.create': 'pos.refunds.create',
   'inventory.items.read': 'inventory.items.read',
   'inventory.count.create': 'inventory.items.update',
   'ledger.accounts.read': 'ledger.accounts.read',
@@ -177,6 +178,8 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
       policyVersion: 1, permissionsVersion: createHash('sha256').update(JSON.stringify(users)).digest('base64url').slice(0, 16),
       branchId: device.branchId ?? null, terminalId: device.terminalId ?? null,
       capabilities: device.capabilities, users,
+      // F02-E2: the refund policy travels signed; only grants that carry the refund capability get it.
+      ...(device.capabilities?.includes('pos.return.create') ? { posPolicy: { refunds: normalizeRefundPolicy(device.policy?.refunds) } } : {}),
     }
     return encodeSigned(claims, signerFor(ring.current.privateKey))
   }

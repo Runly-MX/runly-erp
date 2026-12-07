@@ -34,6 +34,24 @@ export function lineTotals({ quantity, unitPrice, discountAmount = '0', taxRate,
   if (base + tax > MAX_MINOR) throw new MoneyError('AMOUNT_OVERFLOW')
   return { netBase: formatMinor(base), taxAmount: formatMinor(tax), totalAmount: formatMinor(base + tax) }
 }
+/**
+ * F02-E2: what a refund of `qty` units of a sold line gives back, from the line's historical snapshot only.
+ * Cumulative allocation: amount = R(T * (returned + qty) / Q) - R(T * returned / Q), same for tax (R = HALF_UP to cents).
+ * Successive partial refunds therefore add up to EXACTLY the line total and tax when the last unit is returned, and
+ * never more at any step (a per-step rounding could exceed the line total, e.g. ten refunds of 1 unit of a 0.05 line).
+ * The first refund and the final remainder equal the online rule (pos-refund-quote-service.js).
+ */
+export function refundLineAmounts({ quantity, totalAmount, taxAmount, returnedQty = '0', qty }) {
+  const Q = parseScaled(quantity, 3, 'INVALID_QUANTITY'), prev = parseScaled(returnedQty, 3, 'INVALID_QUANTITY'), q = parseScaled(qty, 3, 'INVALID_QUANTITY')
+  if (Q === 0n || q === 0n) throw new MoneyError('INVALID_QUANTITY')
+  if (prev + q > Q) throw new MoneyError('REFUND_EXCEEDS_QUANTITY')
+  const T = parseScaled(totalAmount, 2), X = parseScaled(taxAmount, 2)
+  if (X > T) throw new MoneyError('INVALID_AMOUNT')
+  const at = (v, c) => divRound(v * c, Q)
+  const amount = at(T, prev + q) - at(T, prev), tax = at(X, prev + q) - at(X, prev)
+  if (tax > amount) throw new MoneyError('REFUND_ROUNDING')
+  return { amount: formatMinor(amount), taxAmount: formatMinor(tax), netBase: formatMinor(amount - tax) }
+}
 /** Percentage discount on a gross amount (2-decimal string), HALF_UP: the amount to feed into `discountAmount`. */
 export function percentDiscount(gross, percent) {
   const g = parseScaled(gross, 2), p = parseScaled(percent, 4, 'INVALID_DISCOUNT')

@@ -1,5 +1,5 @@
 //! F02-D: the Rust receipt layout reproduces the JS reference (packages/local-identity/src/receipt-layout.js) exactly.
-use runly_local_runtime_lib::receipt::{layout_close, layout_sale, receipt_html, DocOpts, Line};
+use runly_local_runtime_lib::receipt::{layout_close, layout_refund, layout_sale, receipt_html, DocOpts, Line};
 use serde_json::Value;
 
 fn opts(v: &Value) -> DocOpts {
@@ -13,7 +13,7 @@ fn every_vector_matches_the_js_reference() {
     assert!(vectors.len() >= 20);
     for v in &vectors {
         let cols = v["columns"].as_u64().unwrap() as usize;
-        let lines = if v["kind"] == "CASH_CLOSE" { layout_close(&v["snapshot"], &opts(&v["opts"]), cols) } else { layout_sale(&v["snapshot"], &opts(&v["opts"]), cols) };
+        let lines = match v["kind"].as_str() { Some("CASH_CLOSE") => layout_close(&v["snapshot"], &opts(&v["opts"]), cols), Some("REFUND") => layout_refund(&v["snapshot"], &opts(&v["opts"]), cols), _ => layout_sale(&v["snapshot"], &opts(&v["opts"]), cols) };
         assert_eq!(serde_json::to_value(&lines).unwrap(), v["lines"], "{}@{}", v["name"], cols);
     }
 }

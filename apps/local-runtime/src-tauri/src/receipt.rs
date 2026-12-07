@@ -136,7 +136,7 @@ struct Pay { label: Option<String>, amount: String, tendered: Option<String>, ch
 #[derive(Default)]
 struct Opts { show_logo: bool, show_sku: bool, show_tax_breakdown: bool, show_cashier: bool }
 struct Model {
-    close: bool, copy: bool, copy_note: Option<String>, folio: String, local_time: Option<String>, header: Header, items: Vec<Item>,
+    close: bool, title: &'static str, refs: Vec<(String, String)>, copy: bool, copy_note: Option<String>, folio: String, local_time: Option<String>, header: Header, items: Vec<Item>,
     net_base: String, tax: String, total: String, currency: Option<String>, payments: Vec<Pay>, rows: Vec<(String, String)>,
     messages: Vec<String>, notice: Option<String>, document_id: Option<String>, opts: Opts,
 }
@@ -153,10 +153,11 @@ fn layout(m: &Model, columns: usize) -> Vec<Line> {
     let rfc = nz(&h.tax_id).map(|x| format!("RFC {x}"));
     for v in [h.address.as_deref(), h.phone.as_deref(), rfc.as_deref(), h.outlet.as_deref()] { push(&mut out, centered(v.unwrap_or("")), 0); }
     rule(&mut out);
-    push(&mut out, vec![center(if m.close { "CORTE DE CAJA" } else { "VENTA" }, w)], 1);
+    push(&mut out, vec![center(m.title, w)], 1);
     if m.copy { push(&mut out, vec![center("*** COPIA ***", w)], 1); }
     if m.copy { if let Some(n) = nz(&m.copy_note) { push(&mut out, centered(n), 0); } }
     push(&mut out, pair("Folio", &m.folio, w), 1);
+    for (label, value) in &m.refs { push(&mut out, pair(label, value, w), 0); }
     if let Some(t) = nz(&m.local_time) { push(&mut out, pair("Fecha", t, w), 0); }
     if let Some(t) = nz(&h.terminal) { push(&mut out, pair("Caja", t, w), 0); }
     if o.show_cashier { if let Some(c) = nz(&h.cashier) { push(&mut out, pair("Cajero", c, w), 0); } }
@@ -213,10 +214,35 @@ pub fn layout_sale(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
     }).collect()).unwrap_or_default();
     let messages = [&p["thanks"], &p["promo"], &p["returnPolicy"]].into_iter().filter(|v| truthy(v)).map(s).collect();
     let m = Model {
-        close: false, copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),
+        close: false, title: "VENTA", refs: vec![], copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),
         local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: header_of(&r["header"], opt(&r["cashier"]["name"])), items,
         net_base: s(&r["totals"]["netBase"]), tax: s(&r["totals"]["taxAmount"]), total: s(&r["totals"]["totalAmount"]), currency: opt(&r["currency"]),
         payments, rows: vec![], messages, notice: opt(&r["notice"]), document_id: opt(&r["saleId"]),
+        opts: Opts { show_logo: p["showLogo"] != Value::Bool(false), show_sku: truthy(&p["showSku"]), show_tax_breakdown: truthy(&p["showTaxBreakdown"]), show_cashier: p["showCashier"] != Value::Bool(false) },
+    };
+    layout(&m, columns)
+}
+
+/// F02-E2: device refund snapshot (runly.refund-snapshot/v1): its own folio, naming the original sale.
+pub fn layout_refund(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
+    let p = &r["presentation"];
+    let items = r["lines"].as_array().map(|a| a.iter().map(|l| {
+        let sn = &l["snapshot"];
+        Item { quantity: s(&l["quantity"]), name: s(&sn["name"]), variant: opt(&sn["variantLabel"]), sku: opt(&sn["sku"]), unit_price: s(&sn["unitPrice"]),
+            discount: "0.00".into(), tax_rate: s(&sn["tax"]["rate"]), tax: s(&l["taxAmount"]), total: s(&l["amount"]) }
+    }).collect()).unwrap_or_default();
+    let payments = r["payments"].as_array().map(|a| a.iter().map(|x| Pay {
+        label: if x["method"] == "CASH" { Some("Reembolso en efectivo".into()) } else { opt(&x["method"]) }, amount: s(&x["amount"]), tendered: None, change: None,
+    }).collect()).unwrap_or_default();
+    let reason = opt(&r["reason"]["label"]).or_else(|| opt(&r["reason"]["code"]));
+    let approver = opt(&r["approver"]["name"]).or_else(|| opt(&r["approver"]["id"]).map(|x| x.chars().take(8).collect()));
+    let refs = [("Venta original", opt(&r["saleFolio"])), ("Motivo", reason), ("Autorizo", approver)].into_iter()
+        .filter_map(|(l, v)| v.filter(|x| !x.is_empty()).map(|v| (l.to_string(), v))).collect();
+    let m = Model {
+        close: false, title: "DEVOLUCION", refs, copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),
+        local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: header_of(&r["header"], opt(&r["cashier"]["name"])), items,
+        net_base: s(&r["totals"]["netBase"]), tax: s(&r["totals"]["taxAmount"]), total: s(&r["totals"]["totalAmount"]), currency: opt(&r["currency"]),
+        payments, rows: vec![], messages: vec![], notice: opt(&r["notice"]), document_id: opt(&r["refundId"]),
         opts: Opts { show_logo: p["showLogo"] != Value::Bool(false), show_sku: truthy(&p["showSku"]), show_tax_breakdown: truthy(&p["showTaxBreakdown"]), show_cashier: p["showCashier"] != Value::Bool(false) },
     };
     layout(&m, columns)
@@ -238,6 +264,8 @@ pub fn layout_close(c: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
         ("Fondo inicial".into(), g(&sm["opening"])), (format!("Ventas efectivo ({})", or0(&sm["salesCount"])), g(&sm["cashSales"])),
         ("Entradas".into(), g(&sm["cashIn"])), ("Retiros".into(), g(&sm["cashOut"])),
     ];
+    // F02-E2: refunds paid from this drawer (closes before refunds never carry the field).
+    if truthy(&sm["refundsOut"]) && sm["refundsOut"] != "0.00" { rows.push((format!("Devoluciones ({})", or0(&sm["refundsCount"])), g(&sm["refundsOut"]))); }
     if truthy(&sm["correctionsIn"]) && sm["correctionsIn"] != "0.00" { rows.push(("Correcciones +".into(), g(&sm["correctionsIn"]))); }
     if truthy(&sm["correctionsOut"]) && sm["correctionsOut"] != "0.00" { rows.push(("Correcciones -".into(), g(&sm["correctionsOut"]))); }
     rows.push(("Efectivo esperado".into(), g(&sm["expected"])));
@@ -249,7 +277,7 @@ pub fn layout_close(c: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
     if let Some(l) = nz(&o.sync_label) { rows.push(("Estado".into(), Some(l.to_string()))); }
     let h = &c["header"];
     let m = Model {
-        close: true, copy: o.copy, copy_note: o.copy_note.clone(), folio: format!("CORTE-{}", s(&c["sessionId"]).chars().take(8).collect::<String>()),
+        close: true, title: "CORTE DE CAJA", refs: vec![], copy: o.copy, copy_note: o.copy_note.clone(), folio: format!("CORTE-{}", s(&c["sessionId"]).chars().take(8).collect::<String>()),
         local_time: opt(&c["closedLocal"]), header: header_of(h, None), items: vec![], net_base: String::new(), tax: String::new(), total: String::new(),
         currency: None, payments: vec![], rows: rows.into_iter().filter_map(|(l, v)| v.filter(|x| !x.is_empty()).map(|v| (l, v))).collect(),
         messages: vec![], notice: Some("Documento interno de caja. No es un comprobante fiscal.".into()), document_id: None,

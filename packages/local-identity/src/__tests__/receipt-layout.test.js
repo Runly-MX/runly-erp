@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { layoutReceipt, modelFromDeviceSnapshot, modelFromCashClose, modelFromServerDocument, receiptHtml, receiptText, receiptEscPos, groupAmount } from '../receipt-layout.js'
+import { layoutReceipt, modelFromDeviceSnapshot, modelFromCashClose, modelFromDeviceRefund, modelFromServerDocument, receiptHtml, receiptText, receiptEscPos, groupAmount } from '../receipt-layout.js'
 
 const vectors = JSON.parse(readFileSync(new URL('../../../../apps/local-runtime/src-tauri/tests/receipt_vectors.json', import.meta.url), 'utf8'))
 const width = (s) => [...s].length
 
 test('vectors are current: the JS reference still produces every pinned layout', () => {
   for (const v of vectors) {
-    const model = v.kind === 'CASH_CLOSE' ? modelFromCashClose(v.snapshot, v.opts) : modelFromDeviceSnapshot(v.snapshot, v.opts)
+    const model = v.kind === 'CASH_CLOSE' ? modelFromCashClose(v.snapshot, v.opts) : v.kind === 'REFUND' ? modelFromDeviceRefund(v.snapshot, v.opts) : modelFromDeviceSnapshot(v.snapshot, v.opts)
     assert.deepEqual(layoutReceipt(model, v.columns), v.lines, `${v.name}@${v.columns}`)
   }
 })

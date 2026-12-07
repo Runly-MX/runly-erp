@@ -7162,5 +7162,1991 @@
     "b": 0
    }
   ]
+ },
+ {
+  "name": "close-v2-refunds",
+  "kind": "CASH_CLOSE",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "syncLabel": "Pendiente de sincronizar"
+  },
+  "snapshot": {
+   "contract": "runly.cash-close/v2",
+   "sessionId": "01a24bea-0000-7000-8000-000000000123",
+   "currency": "MXN",
+   "counted": "1620.00",
+   "difference": "0.00",
+   "countedBy": "u1",
+   "closedBy": "u1",
+   "approvedBy": null,
+   "reason": null,
+   "summary": {
+    "opening": "500.00",
+    "cashSales": "1113.00",
+    "salesCount": 67,
+    "cashIn": "100.00",
+    "cashOut": "50.00",
+    "correctionsIn": "0.00",
+    "correctionsOut": "0.00",
+    "expected": "1620.00",
+    "movements": 70,
+    "refundsOut": "43.00",
+    "refundsCount": 2
+   },
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "names": {
+    "u1": "Ana Lopez"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "         CORTE DE CAJA",
+    "b": 1
+   },
+   {
+    "t": "Folio             CORTE-01a24bea",
+    "b": 1
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Sesion",
+    "b": 0
+   },
+   {
+    "t": "01a24bea-0000-7000-8000-00000000",
+    "b": 0
+   },
+   {
+    "t": "                            0123",
+    "b": 0
+   },
+   {
+    "t": "Cerro                  Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "Fondo inicial             500.00",
+    "b": 0
+   },
+   {
+    "t": "Ventas efectivo (67)    1,113.00",
+    "b": 0
+   },
+   {
+    "t": "Entradas                  100.00",
+    "b": 0
+   },
+   {
+    "t": "Retiros                    50.00",
+    "b": 0
+   },
+   {
+    "t": "Devoluciones (2)           43.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo esperado       1,620.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo contado        1,620.00",
+    "b": 0
+   },
+   {
+    "t": "Diferencia                  0.00",
+    "b": 0
+   },
+   {
+    "t": "Movimientos                   70",
+    "b": 0
+   },
+   {
+    "t": "Estado  Pendiente de sincronizar",
+    "b": 0
+   },
+   {
+    "t": "Documento interno de caja. No es",
+    "b": 0
+   },
+   {
+    "t": "     un comprobante fiscal.",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "close-v2-refunds",
+  "kind": "CASH_CLOSE",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "syncLabel": "Pendiente de sincronizar"
+  },
+  "snapshot": {
+   "contract": "runly.cash-close/v2",
+   "sessionId": "01a24bea-0000-7000-8000-000000000123",
+   "currency": "MXN",
+   "counted": "1620.00",
+   "difference": "0.00",
+   "countedBy": "u1",
+   "closedBy": "u1",
+   "approvedBy": null,
+   "reason": null,
+   "summary": {
+    "opening": "500.00",
+    "cashSales": "1113.00",
+    "salesCount": 67,
+    "cashIn": "100.00",
+    "cashOut": "50.00",
+    "correctionsIn": "0.00",
+    "correctionsOut": "0.00",
+    "expected": "1620.00",
+    "movements": 70,
+    "refundsOut": "43.00",
+    "refundsCount": 2
+   },
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "names": {
+    "u1": "Ana Lopez"
+   }
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                 CORTE DE CAJA",
+    "b": 1
+   },
+   {
+    "t": "Folio                             CORTE-01a24bea",
+    "b": 1
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Sesion      01a24bea-0000-7000-8000-000000000123",
+    "b": 0
+   },
+   {
+    "t": "Cerro                                  Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "Fondo inicial                             500.00",
+    "b": 0
+   },
+   {
+    "t": "Ventas efectivo (67)                    1,113.00",
+    "b": 0
+   },
+   {
+    "t": "Entradas                                  100.00",
+    "b": 0
+   },
+   {
+    "t": "Retiros                                    50.00",
+    "b": 0
+   },
+   {
+    "t": "Devoluciones (2)                           43.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo esperado                       1,620.00",
+    "b": 0
+   },
+   {
+    "t": "Efectivo contado                        1,620.00",
+    "b": 0
+   },
+   {
+    "t": "Diferencia                                  0.00",
+    "b": 0
+   },
+   {
+    "t": "Movimientos                                   70",
+    "b": 0
+   },
+   {
+    "t": "Estado                  Pendiente de sincronizar",
+    "b": 0
+   },
+   {
+    "t": "Documento interno de caja. No es un comprobante",
+    "b": 0
+   },
+   {
+    "t": "                    fiscal.",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-partial",
+  "kind": "REFUND",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000aa",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000001",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 7,
+    "text": "LAB-C01-00000007"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "approver": {
+    "id": "s1",
+    "name": "Sara Supervisora"
+   },
+   "currency": "MXN",
+   "localTime": "2026-12-07 10:15",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showTaxBreakdown": true
+   },
+   "reason": {
+    "code": "DEFECT",
+    "label": "Defecto",
+    "text": "No enciende"
+   },
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "2.76",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Refresco",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "20.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "20.00",
+     "netBase": "17.24",
+     "disposition": "DAMAGED"
+    }
+   ],
+   "totals": {
+    "netBase": "17.24",
+    "taxAmount": "2.76",
+    "totalAmount": "20.00"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "20.00"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "           DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "Folio           LAB-C01-00000007",
+    "b": 1
+   },
+   {
+    "t": "Venta original  LAB-C01-00000001",
+    "b": 0
+   },
+   {
+    "t": "Motivo                   Defecto",
+    "b": 0
+   },
+   {
+    "t": "Autorizo        Sara Supervisora",
+    "b": 0
+   },
+   {
+    "t": "Fecha           2026-12-07 10:15",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Refresco",
+    "b": 0
+   },
+   {
+    "t": "  1 x 20.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                   17.24",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                2.76",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                 $20.00",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo     $20.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es",
+    "b": 0
+   },
+   {
+    "t": " un CFDI ni una nota de credito",
+    "b": 0
+   },
+   {
+    "t": "            fiscal.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "01a24bea-0000-7000-8000-00000000",
+    "b": 0
+   },
+   {
+    "t": "              00aa",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-partial",
+  "kind": "REFUND",
+  "columns": 32,
+  "opts": {
+   "copy": true,
+   "copyNote": "Reimpresion por Ana",
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000aa",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000001",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 7,
+    "text": "LAB-C01-00000007"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "approver": {
+    "id": "s1",
+    "name": "Sara Supervisora"
+   },
+   "currency": "MXN",
+   "localTime": "2026-12-07 10:15",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showTaxBreakdown": true
+   },
+   "reason": {
+    "code": "DEFECT",
+    "label": "Defecto",
+    "text": "No enciende"
+   },
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "2.76",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Refresco",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "20.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "20.00",
+     "netBase": "17.24",
+     "disposition": "DAMAGED"
+    }
+   ],
+   "totals": {
+    "netBase": "17.24",
+    "taxAmount": "2.76",
+    "totalAmount": "20.00"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "20.00"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "           DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "         *** COPIA ***",
+    "b": 1
+   },
+   {
+    "t": "      Reimpresion por Ana",
+    "b": 0
+   },
+   {
+    "t": "Folio           LAB-C01-00000007",
+    "b": 1
+   },
+   {
+    "t": "Venta original  LAB-C01-00000001",
+    "b": 0
+   },
+   {
+    "t": "Motivo                   Defecto",
+    "b": 0
+   },
+   {
+    "t": "Autorizo        Sara Supervisora",
+    "b": 0
+   },
+   {
+    "t": "Fecha           2026-12-07 10:15",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Refresco",
+    "b": 0
+   },
+   {
+    "t": "  1 x 20.00                20.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                   17.24",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                2.76",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                 $20.00",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo     $20.00",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es",
+    "b": 0
+   },
+   {
+    "t": " un CFDI ni una nota de credito",
+    "b": 0
+   },
+   {
+    "t": "            fiscal.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "01a24bea-0000-7000-8000-00000000",
+    "b": 0
+   },
+   {
+    "t": "              00aa",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-partial",
+  "kind": "REFUND",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000aa",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000001",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 7,
+    "text": "LAB-C01-00000007"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "approver": {
+    "id": "s1",
+    "name": "Sara Supervisora"
+   },
+   "currency": "MXN",
+   "localTime": "2026-12-07 10:15",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showTaxBreakdown": true
+   },
+   "reason": {
+    "code": "DEFECT",
+    "label": "Defecto",
+    "text": "No enciende"
+   },
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "2.76",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Refresco",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "20.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "20.00",
+     "netBase": "17.24",
+     "disposition": "DAMAGED"
+    }
+   ],
+   "totals": {
+    "netBase": "17.24",
+    "taxAmount": "2.76",
+    "totalAmount": "20.00"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "20.00"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                   DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "Folio                           LAB-C01-00000007",
+    "b": 1
+   },
+   {
+    "t": "Venta original                  LAB-C01-00000001",
+    "b": 0
+   },
+   {
+    "t": "Motivo                                   Defecto",
+    "b": 0
+   },
+   {
+    "t": "Autorizo                        Sara Supervisora",
+    "b": 0
+   },
+   {
+    "t": "Fecha                           2026-12-07 10:15",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Refresco",
+    "b": 0
+   },
+   {
+    "t": "  1 x 20.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                   17.24",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                                2.76",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                 $20.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo                     $20.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es un CFDI ni una",
+    "b": 0
+   },
+   {
+    "t": "            nota de credito fiscal.",
+    "b": 0
+   },
+   {
+    "t": "    Id 01a24bea-0000-7000-8000-0000000000aa",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-partial",
+  "kind": "REFUND",
+  "columns": 48,
+  "opts": {
+   "copy": true,
+   "copyNote": "Reimpresion por Ana",
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000aa",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000001",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 7,
+    "text": "LAB-C01-00000007"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": "Ana Lopez"
+   },
+   "approver": {
+    "id": "s1",
+    "name": "Sara Supervisora"
+   },
+   "currency": "MXN",
+   "localTime": "2026-12-07 10:15",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": "abababababababababababababababababababababababababababababababab"
+   },
+   "presentation": {
+    "showTaxBreakdown": true
+   },
+   "reason": {
+    "code": "DEFECT",
+    "label": "Defecto",
+    "text": "No enciende"
+   },
+   "lines": [
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "2.76",
+     "totalAmount": "20.00",
+     "snapshot": {
+      "name": "Refresco",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "20.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "20.00",
+     "netBase": "17.24",
+     "disposition": "DAMAGED"
+    }
+   ],
+   "totals": {
+    "netBase": "17.24",
+    "taxAmount": "2.76",
+    "totalAmount": "20.00"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "20.00"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "logo": "abababababababababababababababababababababababababababababababab"
+   },
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                   DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "                 *** COPIA ***",
+    "b": 1
+   },
+   {
+    "t": "              Reimpresion por Ana",
+    "b": 0
+   },
+   {
+    "t": "Folio                           LAB-C01-00000007",
+    "b": 1
+   },
+   {
+    "t": "Venta original                  LAB-C01-00000001",
+    "b": 0
+   },
+   {
+    "t": "Motivo                                   Defecto",
+    "b": 0
+   },
+   {
+    "t": "Autorizo                        Sara Supervisora",
+    "b": 0
+   },
+   {
+    "t": "Fecha                           2026-12-07 10:15",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "Cajero                                 Ana Lopez",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Refresco",
+    "b": 0
+   },
+   {
+    "t": "  1 x 20.00                                20.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                   17.24",
+    "b": 0
+   },
+   {
+    "t": "Impuesto 16%                                2.76",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                 $20.00",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo                     $20.00",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es un CFDI ni una",
+    "b": 0
+   },
+   {
+    "t": "            nota de credito fiscal.",
+    "b": 0
+   },
+   {
+    "t": "    Id 01a24bea-0000-7000-8000-0000000000aa",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-no-approver",
+  "kind": "REFUND",
+  "columns": 32,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000ab",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000002",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 8,
+    "text": "LAB-C01-00000008"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": null
+   },
+   "approver": null,
+   "currency": "MXN",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": null
+   },
+   "reason": {
+    "code": "OTHER",
+    "label": "Otro motivo documentado"
+   },
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.33",
+     "totalAmount": "18.00",
+     "snapshot": {
+      "name": "Pan dulce",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "9.00",
+      "tax": {
+       "rate": "8.0000",
+       "included": true
+      }
+     },
+     "amount": "18.00",
+     "netBase": "0"
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.72",
+     "totalAmount": "12.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "12.50",
+     "netBase": "0"
+    }
+   ],
+   "totals": {
+    "netBase": "27.45",
+    "taxAmount": "3.05",
+    "totalAmount": "30.50"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "30.50"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "           DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "Folio           LAB-C01-00000008",
+    "b": 1
+   },
+   {
+    "t": "Venta original  LAB-C01-00000002",
+    "b": 0
+   },
+   {
+    "t": "Motivo   Otro motivo documentado",
+    "b": 0
+   },
+   {
+    "t": "Fecha           2026-12-07 10:14",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Pan dulce",
+    "b": 0
+   },
+   {
+    "t": "  2 x 9.00                 18.00",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche",
+    "b": 0
+   },
+   {
+    "t": "deslactosada",
+    "b": 0
+   },
+   {
+    "t": "  1 x 14.00                12.50",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                   27.45",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                   3.05",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                 $30.50",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo     $30.50",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es",
+    "b": 0
+   },
+   {
+    "t": " un CFDI ni una nota de credito",
+    "b": 0
+   },
+   {
+    "t": "            fiscal.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "01a24bea-0000-7000-8000-00000000",
+    "b": 0
+   },
+   {
+    "t": "              00ab",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-no-approver",
+  "kind": "REFUND",
+  "columns": 32,
+  "opts": {
+   "copy": true,
+   "copyNote": "Reimpresion por Ana",
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000ab",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000002",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 8,
+    "text": "LAB-C01-00000008"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": null
+   },
+   "approver": null,
+   "currency": "MXN",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": null
+   },
+   "reason": {
+    "code": "OTHER",
+    "label": "Otro motivo documentado"
+   },
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.33",
+     "totalAmount": "18.00",
+     "snapshot": {
+      "name": "Pan dulce",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "9.00",
+      "tax": {
+       "rate": "8.0000",
+       "included": true
+      }
+     },
+     "amount": "18.00",
+     "netBase": "0"
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.72",
+     "totalAmount": "12.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "12.50",
+     "netBase": "0"
+    }
+   ],
+   "totals": {
+    "netBase": "27.45",
+    "taxAmount": "3.05",
+    "totalAmount": "30.50"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "30.50"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "t": "       Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": " Av. Reforma 123, Col. Centro,",
+    "b": 0
+   },
+   {
+    "t": "              CDMX",
+    "b": 0
+   },
+   {
+    "t": "          55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "       RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "        Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "           DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "         *** COPIA ***",
+    "b": 1
+   },
+   {
+    "t": "      Reimpresion por Ana",
+    "b": 0
+   },
+   {
+    "t": "Folio           LAB-C01-00000008",
+    "b": 1
+   },
+   {
+    "t": "Venta original  LAB-C01-00000002",
+    "b": 0
+   },
+   {
+    "t": "Motivo   Otro motivo documentado",
+    "b": 0
+   },
+   {
+    "t": "Fecha           2026-12-07 10:14",
+    "b": 0
+   },
+   {
+    "t": "Caja                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Pan dulce",
+    "b": 0
+   },
+   {
+    "t": "  2 x 9.00                 18.00",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche",
+    "b": 0
+   },
+   {
+    "t": "deslactosada",
+    "b": 0
+   },
+   {
+    "t": "  1 x 14.00                12.50",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                   27.45",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                   3.05",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                 $30.50",
+    "b": 1
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo     $30.50",
+    "b": 0
+   },
+   {
+    "t": "--------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es",
+    "b": 0
+   },
+   {
+    "t": " un CFDI ni una nota de credito",
+    "b": 0
+   },
+   {
+    "t": "            fiscal.",
+    "b": 0
+   },
+   {
+    "t": "               Id",
+    "b": 0
+   },
+   {
+    "t": "01a24bea-0000-7000-8000-00000000",
+    "b": 0
+   },
+   {
+    "t": "              00ab",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-no-approver",
+  "kind": "REFUND",
+  "columns": 48,
+  "opts": {
+   "copy": false,
+   "copyNote": null,
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000ab",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000002",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 8,
+    "text": "LAB-C01-00000008"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": null
+   },
+   "approver": null,
+   "currency": "MXN",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": null
+   },
+   "reason": {
+    "code": "OTHER",
+    "label": "Otro motivo documentado"
+   },
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.33",
+     "totalAmount": "18.00",
+     "snapshot": {
+      "name": "Pan dulce",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "9.00",
+      "tax": {
+       "rate": "8.0000",
+       "included": true
+      }
+     },
+     "amount": "18.00",
+     "netBase": "0"
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.72",
+     "totalAmount": "12.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "12.50",
+     "netBase": "0"
+    }
+   ],
+   "totals": {
+    "netBase": "27.45",
+    "taxAmount": "3.05",
+    "totalAmount": "30.50"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "30.50"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                   DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "Folio                           LAB-C01-00000008",
+    "b": 1
+   },
+   {
+    "t": "Venta original                  LAB-C01-00000002",
+    "b": 0
+   },
+   {
+    "t": "Motivo                   Otro motivo documentado",
+    "b": 0
+   },
+   {
+    "t": "Fecha                           2026-12-07 10:14",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Pan dulce",
+    "b": 0
+   },
+   {
+    "t": "  2 x 9.00                                 18.00",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche deslactosada",
+    "b": 0
+   },
+   {
+    "t": "  1 x 14.00                                12.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                   27.45",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                                   3.05",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                 $30.50",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo                     $30.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es un CFDI ni una",
+    "b": 0
+   },
+   {
+    "t": "            nota de credito fiscal.",
+    "b": 0
+   },
+   {
+    "t": "    Id 01a24bea-0000-7000-8000-0000000000ab",
+    "b": 0
+   }
+  ]
+ },
+ {
+  "name": "refund-no-approver",
+  "kind": "REFUND",
+  "columns": 48,
+  "opts": {
+   "copy": true,
+   "copyNote": "Reimpresion por Ana",
+   "localTime": "2026-12-07 10:14"
+  },
+  "snapshot": {
+   "contract": "runly.refund-snapshot/v1",
+   "refundId": "01a24bea-0000-7000-8000-0000000000ab",
+   "saleId": "1cdb22ed-de28-4573-a16b-06379f1b8007",
+   "saleFolio": "LAB-C01-00000002",
+   "folio": {
+    "series": "LAB-C01",
+    "number": 8,
+    "text": "LAB-C01-00000008"
+   },
+   "cashier": {
+    "id": "u1",
+    "name": null
+   },
+   "approver": null,
+   "currency": "MXN",
+   "header": {
+    "businessName": "Cafeteria La Ñandú",
+    "address": "Av. Reforma 123, Col. Centro, CDMX",
+    "phone": "55 1234 5678",
+    "taxId": "XAXX010101000",
+    "outletName": "Sucursal Centro",
+    "terminalName": "Caja 1",
+    "logoSha256": null
+   },
+   "reason": {
+    "code": "OTHER",
+    "label": "Otro motivo documentado"
+   },
+   "lines": [
+    {
+     "quantity": "2",
+     "discountAmount": "0",
+     "taxAmount": "1.33",
+     "totalAmount": "18.00",
+     "snapshot": {
+      "name": "Pan dulce",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "9.00",
+      "tax": {
+       "rate": "8.0000",
+       "included": true
+      }
+     },
+     "amount": "18.00",
+     "netBase": "0"
+    },
+    {
+     "quantity": "1",
+     "discountAmount": "0",
+     "taxAmount": "1.72",
+     "totalAmount": "12.50",
+     "snapshot": {
+      "name": "Café americano grande con leche deslactosada",
+      "variantLabel": null,
+      "sku": "SKU-000001",
+      "unitPrice": "14.00",
+      "tax": {
+       "rate": "16.0000",
+       "included": true
+      }
+     },
+     "amount": "12.50",
+     "netBase": "0"
+    }
+   ],
+   "totals": {
+    "netBase": "27.45",
+    "taxAmount": "3.05",
+    "totalAmount": "30.50"
+   },
+   "payments": [
+    {
+     "method": "CASH",
+     "amount": "30.50"
+    }
+   ],
+   "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal."
+  },
+  "lines": [
+   {
+    "t": "               Cafeteria La Ñandú",
+    "b": 1
+   },
+   {
+    "t": "       Av. Reforma 123, Col. Centro, CDMX",
+    "b": 0
+   },
+   {
+    "t": "                  55 1234 5678",
+    "b": 0
+   },
+   {
+    "t": "               RFC XAXX010101000",
+    "b": 0
+   },
+   {
+    "t": "                Sucursal Centro",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "                   DEVOLUCION",
+    "b": 1
+   },
+   {
+    "t": "                 *** COPIA ***",
+    "b": 1
+   },
+   {
+    "t": "              Reimpresion por Ana",
+    "b": 0
+   },
+   {
+    "t": "Folio                           LAB-C01-00000008",
+    "b": 1
+   },
+   {
+    "t": "Venta original                  LAB-C01-00000002",
+    "b": 0
+   },
+   {
+    "t": "Motivo                   Otro motivo documentado",
+    "b": 0
+   },
+   {
+    "t": "Fecha                           2026-12-07 10:14",
+    "b": 0
+   },
+   {
+    "t": "Caja                                      Caja 1",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Pan dulce",
+    "b": 0
+   },
+   {
+    "t": "  2 x 9.00                                 18.00",
+    "b": 0
+   },
+   {
+    "t": "Café americano grande con leche deslactosada",
+    "b": 0
+   },
+   {
+    "t": "  1 x 14.00                                12.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Subtotal                                   27.45",
+    "b": 0
+   },
+   {
+    "t": "Impuestos                                   3.05",
+    "b": 0
+   },
+   {
+    "t": "TOTAL MXN                                 $30.50",
+    "b": 1
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Reembolso en efectivo                     $30.50",
+    "b": 0
+   },
+   {
+    "t": "------------------------------------------------",
+    "b": 0
+   },
+   {
+    "t": "Comprobante de devolucion. No es un CFDI ni una",
+    "b": 0
+   },
+   {
+    "t": "            nota de credito fiscal.",
+    "b": 0
+   },
+   {
+    "t": "    Id 01a24bea-0000-7000-8000-0000000000ab",
+    "b": 0
+   }
+  ]
  }
 ]

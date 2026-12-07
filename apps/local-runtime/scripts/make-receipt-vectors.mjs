@@ -2,7 +2,7 @@
 // The Rust port (src-tauri/src/receipt.rs) must produce exactly the same lines (src-tauri/tests/receipt.rs).
 // Run: node apps/local-runtime/scripts/make-receipt-vectors.mjs
 import { writeFileSync } from 'node:fs'
-import { layoutReceipt, modelFromDeviceSnapshot, modelFromCashClose } from '../../../packages/local-identity/src/receipt-layout.js'
+import { layoutReceipt, modelFromDeviceSnapshot, modelFromCashClose, modelFromDeviceRefund } from '../../../packages/local-identity/src/receipt-layout.js'
 
 const line = (name, qty, price, total, tax, rate = '16.0000', extra = {}) => ({ quantity: qty, discountAmount: extra.discount ?? '0', taxAmount: tax, totalAmount: total,
   snapshot: { name, variantLabel: extra.variant ?? null, sku: extra.sku ?? 'SKU-000001', unitPrice: price, tax: { rate, included: true } } })
@@ -28,6 +28,17 @@ const close = (o) => ({ contract: 'runly.cash-close/v2', sessionId: '01a24bea-00
 const closes = {
   'close-v2': close({ header, openedBy: 'u1', openedLocal: '2026-12-06 08:00', closedLocal: '2026-12-06 21:15', names: { u1: 'Ana Lopez', s1: 'Sara Supervisora' }, approvedBy: 's1', summary: { ...close({}).summary, correctionsIn: '20.00', correctionsOut: '5.00' } }),
   'close-v1': { ...close({}), contract: 'runly.cash-close/v1' },
+  'close-v2-refunds': close({ header, names: { u1: 'Ana Lopez' }, summary: { ...close({}).summary, refundsOut: '43.00', refundsCount: 2, expected: '1620.00' }, counted: '1620.00', difference: '0.00', reason: null }),
+}
+const refunds = {
+  'refund-partial': { contract: 'runly.refund-snapshot/v1', refundId: '01a24bea-0000-7000-8000-0000000000aa', saleId: base.saleId, saleFolio: 'LAB-C01-00000001', folio: { series: 'LAB-C01', number: 7, text: 'LAB-C01-00000007' },
+    cashier: { id: 'u1', name: 'Ana Lopez' }, approver: { id: 's1', name: 'Sara Supervisora' }, currency: 'MXN', localTime: '2026-12-07 10:15', header, presentation: { showTaxBreakdown: true },
+    reason: { code: 'DEFECT', label: 'Defecto', text: 'No enciende' }, lines: [{ ...line('Refresco', '1', '20.00', '20.00', '2.76'), amount: '20.00', taxAmount: '2.76', netBase: '17.24', disposition: 'DAMAGED' }],
+    totals: { netBase: '17.24', taxAmount: '2.76', totalAmount: '20.00' }, payments: [{ method: 'CASH', amount: '20.00' }], notice: 'Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal.' },
+  'refund-no-approver': { contract: 'runly.refund-snapshot/v1', refundId: '01a24bea-0000-7000-8000-0000000000ab', saleId: base.saleId, saleFolio: 'LAB-C01-00000002', folio: { series: 'LAB-C01', number: 8, text: 'LAB-C01-00000008' },
+    cashier: { id: 'u1', name: null }, approver: null, currency: 'MXN', header: { ...header, logoSha256: null }, reason: { code: 'OTHER', label: 'Otro motivo documentado' },
+    lines: [line('Pan dulce', '2', '9.00', '18.00', '1.33', '8.0000'), line('Café americano grande con leche deslactosada', '1', '14.00', '12.50', '1.72')].map((l) => ({ ...l, amount: l.totalAmount, taxAmount: l.taxAmount, netBase: '0' })),
+    totals: { netBase: '27.45', taxAmount: '3.05', totalAmount: '30.50' }, payments: [{ method: 'CASH', amount: '30.50' }], notice: 'Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal.' },
 }
 
 const vectors = []
@@ -38,6 +49,10 @@ for (const [name, snapshot] of Object.entries(sales)) for (const columns of [32,
 for (const [name, snapshot] of Object.entries(closes)) for (const columns of [32, 48]) {
   const opts = { copy: false, copyNote: null, syncLabel: 'Pendiente de sincronizar' }
   vectors.push({ name, kind: 'CASH_CLOSE', columns, opts, snapshot, lines: layoutReceipt(modelFromCashClose(snapshot, opts), columns) })
+}
+for (const [name, snapshot] of Object.entries(refunds)) for (const columns of [32, 48]) for (const copy of [false, true]) {
+  const opts = { copy, copyNote: copy ? 'Reimpresion por Ana' : null, localTime: '2026-12-07 10:14' }
+  vectors.push({ name, kind: 'REFUND', columns, opts, snapshot, lines: layoutReceipt(modelFromDeviceRefund(snapshot, opts), columns) })
 }
 writeFileSync(new URL('../src-tauri/tests/receipt_vectors.json', import.meta.url), `${JSON.stringify(vectors, null, 1)}\n`)
 console.log(`${vectors.length} receipt vectors`)
