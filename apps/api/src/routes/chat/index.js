@@ -96,7 +96,11 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
         const [row] = hit[1] === 'messages'
           ? await prisma.$queryRaw`SELECT cc.company_id FROM chat_messages m JOIN chat_conversations cc ON cc.id = m.conversation_id WHERE m.id = ${hit[2]}::uuid`
           : await prisma.$queryRaw`SELECT company_id FROM chat_conversations WHERE id = ${hit[2]}::uuid`;
-        if (row?.company_id && row.company_id !== companyId) { c.res = c.json({ error: 'Recurso no encontrado.' }, 404); return; } // the permission middleware above discards a returned response
+        if (row?.company_id && row.company_id !== companyId) {
+          // Ids only, never content; the response stays neutral.
+          prisma.auditLog.create({ data: { actorId: c.get('userId') ?? null, companyId, moduleKey: 'runly.chat', entityType: `chat_${hit[1]}`, entityId: hit[2], action: 'security.cross_company_denied', metadata: { method: c.req.method } } }).catch(() => {});
+          c.res = c.json({ error: 'Recurso no encontrado.' }, 404); return;
+        } // the permission middleware above discards a returned response
       }
       return next();
     });
