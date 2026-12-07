@@ -75,7 +75,15 @@ export function builderSource(mod, entry, model, columns, prisma) {
 
   const schema = z.object(Object.fromEntries(Object.entries(filters).map(([k, f]) => [k, z.enum(Object.keys(f.values)).optional()]))).strict();
 
-  async function prepare(plan) {
+  // Read on every use (no cache): a module uninstalled, disabled, or switched off for the company stops answering at once.
+  async function assertLive(ctx) {
+    const rows = await prisma.$queryRaw`SELECT 1 AS ok FROM runly_module m WHERE m.key = ${mod.key} AND m.status = 'INSTALLED' AND m.enabled
+      AND NOT EXISTS (SELECT 1 FROM company_module cm WHERE cm.module_id = m.id AND cm.company_id = ${ctx.companyId}::uuid AND cm.enabled = false) LIMIT 1`;
+    if (!rows.length) throw new SourceInputError('Este módulo no está disponible.', 404);
+  }
+
+  async function prepare(plan, ctx) {
+    await assertLive(ctx);
     if (plan.terms?.length) {
       return { needsInput: { plan: { ...plan, terms: undefined }, ambiguities: [], unmatched: plan.terms } };
     }
@@ -107,6 +115,7 @@ export function builderSource(mod, entry, model, columns, prisma) {
   }
 
   async function execute(prepared, ctx, { exportAll = false } = {}) {
+    await assertLive(ctx);
     const { plan, filters: values } = prepared;
     const { clause, params } = whereOf(ctx, values, plan.period);
     const m = plan.measure ? measures[plan.measure] : null;

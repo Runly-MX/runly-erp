@@ -22,21 +22,26 @@ test('a custom provider is gated by the model read permission and lists at the g
   assert.equal(buildCustomProvider({ name: 'a.b', moduleKey: 'custom.a', tableName: 'bad table;', label: 'x', schema: { fields: [{ name: 'f', type: 'text' }] } }), null)
 })
 
-test('providers are resolved per company, skip modules disabled for it and are cached', async () => {
-  let calls = 0
+test('providers are resolved per company; definitions are cached but a disabled or uninstalled module drops out at once', async () => {
+  let loads = 0
+  const state = { live: ['m1', 'm2'], off: { c2: ['m2'] } }
+  const mods = [{ id: 'm1', key: 'custom.a', name: 'A' }, { id: 'm2', key: 'custom.b', name: 'B' }]
   const prisma = {
-    runlyModule: { findMany: async () => { calls += 1; return [{ id: 'm1', key: 'custom.a', name: 'A' }, { id: 'm2', key: 'custom.b', name: 'B' }] } },
-    runlyModel: { findMany: async () => [
+    runlyModule: { findMany: async ({ where }) => (where.id ? mods.filter((m) => state.live.includes(m.id)).map((m) => ({ id: m.id })) : mods) },
+    runlyModel: { findMany: async () => { loads += 1; return [
       { name: 'a.x', moduleKey: 'custom.a', tableName: 'a_x', label: 'X', pluralLabel: null, schema: { fields: [{ name: 'n', type: 'text' }] } },
       { name: 'b.y', moduleKey: 'custom.b', tableName: 'b_y', label: 'Y', pluralLabel: null, schema: { fields: [{ name: 'n', type: 'text' }] } },
-    ] },
-    companyModule: { findMany: async ({ where }) => (where.companyId === 'c2' ? [{ moduleId: 'm2' }] : []) },
+    ] } },
+    companyModule: { findMany: async ({ where }) => (state.off[where.companyId] ?? []).map((moduleId) => ({ moduleId })) },
   }
   const providersFor = createCustomProviders({ prisma })
   assert.equal((await providersFor('c1')).length, 2)
   assert.deepEqual((await providersFor('c2')).map((p) => p.moduleKey), ['custom.a'])
-  await providersFor('c1')
-  assert.equal(calls, 1)
+  assert.equal(loads, 1, 'definitions are cached')
+  state.off.c1 = ['m1']
+  assert.deepEqual((await providersFor('c1')).map((p) => p.moduleKey), ['custom.b'], 'a company disable applies on the next search')
+  state.live = ['m1']
+  assert.deepEqual((await providersFor('c3')).map((p) => p.moduleKey), ['custom.a'], 'an uninstalled module applies on the next search')
 })
 
 test('the registry includes chat messages, courses, vehicles and automations with permissions', () => {

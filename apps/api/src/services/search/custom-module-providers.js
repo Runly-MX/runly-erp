@@ -56,10 +56,11 @@ export function buildCustomProvider(model) {
   });
 }
 
-// Providers of the installed Builder modules enabled for a company (cached for a minute).
+// Providers of the installed Builder modules enabled for a company. Only the model definitions are cached (a minute); whether
+// a module is still installed/enabled and whether the company switched it off is read on every search, so a disabled or
+// uninstalled module stops being searchable immediately.
 export function createCustomProviders({ prisma, now = () => Date.now() }) {
   let models = null;
-  const byCompany = new Map();
 
   async function loadModels() {
     if (models && now() - models.at < CACHE_MS) return models;
@@ -68,18 +69,20 @@ export function createCustomProviders({ prisma, now = () => Date.now() }) {
       ? await prisma.runlyModel.findMany({ where: { moduleKey: { in: modules.map((m) => m.key) }, enabled: true, companyScoped: true }, select: { name: true, moduleKey: true, tableName: true, label: true, pluralLabel: true, schema: true } })
       : [];
     models = { at: now(), modules, providers: rows.map(buildCustomProvider).filter(Boolean) };
-    byCompany.clear();
     return models;
   }
 
   return async function providersFor(companyId) {
     const loaded = await loadModels();
-    const cached = byCompany.get(companyId);
-    if (cached && now() - cached.at < CACHE_MS) return cached.providers;
-    const off = await prisma.companyModule.findMany({ where: { companyId, enabled: false, moduleId: { in: loaded.modules.map((m) => m.id) } }, select: { moduleId: true } });
-    const offKeys = new Set(loaded.modules.filter((m) => off.some((row) => row.moduleId === m.id)).map((m) => m.key));
-    const providers = loaded.providers.filter((provider) => !offKeys.has(provider.moduleKey));
-    byCompany.set(companyId, { at: now(), providers });
-    return providers;
+    if (!loaded.modules.length) return [];
+    const ids = loaded.modules.map((m) => m.id);
+    const [live, off] = await Promise.all([
+      prisma.runlyModule.findMany({ where: { id: { in: ids }, status: "INSTALLED", enabled: true }, select: { id: true } }),
+      prisma.companyModule.findMany({ where: { companyId, enabled: false, moduleId: { in: ids } }, select: { moduleId: true } }),
+    ]);
+    const liveIds = new Set(live.map((row) => row.id));
+    const offIds = new Set(off.map((row) => row.moduleId));
+    const usable = new Set(loaded.modules.filter((m) => liveIds.has(m.id) && !offIds.has(m.id)).map((m) => m.key));
+    return loaded.providers.filter((provider) => usable.has(provider.moduleKey));
   };
 }

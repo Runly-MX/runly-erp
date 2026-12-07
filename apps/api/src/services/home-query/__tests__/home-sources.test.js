@@ -111,7 +111,8 @@ test('RME3 homeQueries: closed contract; stale or wrong-typed fields drop the qu
 
 test('RME3 homeQueries: company first, values bound, labels from options, drill only through declared filters', async () => {
   const calls = [];
-  const prisma = { $queryRawUnsafe: async (sql, ...params) => { calls.push({ sql, params }); return sql.includes('GROUP BY') ? [{ key: 'open', count: 3, value: 7.5 }, { key: null, count: 1, value: 0 }] : [{ total: 4, value: 7.5 }]; } };
+  let live = true;
+  const prisma = { $queryRaw: async () => (live ? [{ ok: 1 }] : []), $queryRawUnsafe: async (sql, ...params) => { calls.push({ sql, params }); return sql.includes('GROUP BY') ? [{ key: 'open', count: 3, value: 7.5 }, { key: null, count: 1, value: 0 }] : [{ total: 4, value: 7.5 }]; } };
   const source = builderSource(MOD, TICKETS, MODEL, COLS, prisma);
   const svc = createHomeQueryService({ prisma, registry: registry(['home.custom.mesa.tickets']), sources: [source] });
   const plan = { v: 1, module: 'custom.mesa', entity: 'tickets' };
@@ -125,6 +126,9 @@ test('RME3 homeQueries: company first, values bound, labels from options, drill 
   await assert.rejects(svc.run({ ...plan, op: 'count', filters: { estado: "x' OR 1=1" } }, ctx), (e) => e.status === 400);
   await assert.rejects(svc.run({ ...plan, op: 'group', groupBy: 'titulo' }, ctx), (e) => e.status === 400);
   await assert.rejects(createHomeQueryService({ prisma, registry: registry([]), sources: [source] }).run({ ...plan, op: 'count' }, ctx), (e) => e.status === 403);
+  // a module uninstalled, disabled or switched off for the company answers nothing on the very next query
+  live = false;
+  await assert.rejects(svc.run({ ...plan, op: 'count' }, ctx), (e) => e.status === 404);
 });
 
 import { readdirSync, readFileSync } from 'node:fs';
