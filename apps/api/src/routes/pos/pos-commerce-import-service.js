@@ -107,7 +107,11 @@ export function checkPolicy(device, type, p, { channel, reviewed, nowMs }) {
   if (!device.revokedAt || at > new Date(device.revokedAt).getTime()) reconcile('AFTER_REVOCATION', 'La operación es posterior a la revocación del dispositivo.');
 }
 
-export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now() }) {
+// sharedStock (F03-B, Runly Edge): the Edge's ledger is the only stock authority for its outlet. Terminals hold no quota:
+// every sale consumes the ledger inside its inbox transaction (the second sale of the last unit is refused with
+// INSUFFICIENT_STOCK and applies nothing), and every sale carries refund authority 'EDGE', so any terminal of the same
+// outlet may refund it once. Without it (central instance) behaviour is unchanged.
+export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now(), sharedStock = false }) {
   const commands = createPosCommandService({ prisma });
   const folios = createPosFolioService({ prisma });
   const stock = createCatalogCommerceStock({ prisma });
@@ -165,6 +169,18 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       if (!product.trackStock) continue;
       const variantId = snap.variantId ?? null, qty = Number(c.qty);
       await commands.lock(tx, `catalog:item:${companyId}:${snap.productId}:${variantId ?? 'base'}`);
+      if (sharedStock) {
+        for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
+          try {
+            await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: -Number(line.quantity),
+              operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta en Edge ${p.folio.text}` });
+          } catch (err) {
+            if (err instanceof CommerceError) reconcile(err.code === 'INSUFFICIENT_STOCK' ? 'INSUFFICIENT_STOCK' : 'STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
+            throw err;
+          }
+        }
+        continue;
+      }
       const [quota] = await tx.$queryRaw`SELECT id::text AS id, assigned, consumed, expires_at FROM pos_terminal_stock_quota WHERE terminal_id = ${device.terminalId}::uuid
         AND product_id = ${snap.productId}::uuid AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) AND status = 'ACTIVE' FOR UPDATE`;
       if (!quota) {
@@ -203,7 +219,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     if (!lease || lease.deviceId !== device.id || n < lease.rangeFrom || n > lease.rangeTo) reconcile('LEASE_INVALID', 'El folio está fuera de los rangos otorgados al dispositivo.', 'GRAVE');
     return { series, lease, n };
   }
-  const refunds = createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject });
+  const refunds = createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock });
 
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
@@ -228,7 +244,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       taxSnapshot: { source: 'OFFLINE_DEVICE', lines: p.lines.map((l) => ({ itemId: l.snapshot.itemId, rate: l.snapshot.tax.rate, included: l.snapshot.tax.included })) },
       source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()),
       // F02-E2: a terminal that may refund offline keeps exclusive refund authority over its sales until it releases them.
-      ...(device.capabilities?.includes('pos.return.create') ? { refundAuthority: 'DEVICE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `device:${device.id}` } : {}) } });
+      ...(sharedStock ? { refundAuthority: 'EDGE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `edge:${device.id}` }
+        : device.capabilities?.includes('pos.return.create') ? { refundAuthority: 'DEVICE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `device:${device.id}` } : {}) } });
     const lines = [];
     for (const l of p.lines) {
       const s = l.snapshot;

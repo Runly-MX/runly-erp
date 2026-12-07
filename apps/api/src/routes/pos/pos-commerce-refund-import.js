@@ -53,7 +53,7 @@ export function checkRefundIntegrity(type, p, attachments, bad) {
     || r.folio?.text !== p.folio.text || r.totals?.totalAmount !== t.totalAmount) bad('RECEIPT_HASH', 'El comprobante no corresponde a la devolución.');
 }
 
-export function createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject }) {
+export function createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock = false }) {
   const documents = createPosReceiptDocuments();
   const authorityConflict = (reason) => reconcile('REFUND_AUTHORITY_CONFLICT', reason, 'GRAVE');
 
@@ -61,6 +61,11 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
   async function saleOf(tx, device, saleId) {
     const order = await tx.posOrder.findFirst({ where: { id: saleId, companyId: device.companyId }, include: { lines: true } });
     if (order) {
+      // Under an Edge (shared stock) the sale belongs to the establishment: any terminal of its outlet may refund it.
+      if (sharedStock) {
+        if (order.source !== 'OFFLINE_DEVICE' || order.outletId !== device.branchId) authorityConflict('La venta no pertenece a la sucursal de este Edge.');
+        return order;
+      }
       if (order.source !== 'OFFLINE_DEVICE' || order.deviceId !== device.id) authorityConflict('La venta no pertenece a este dispositivo: solo la instancia puede devolverla.');
       return order;
     }
@@ -83,7 +88,7 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
     // One order at a time: concurrent online and imported refunds of the same sale serialize here.
     await commands.lock(tx, `refund-order:${companyId}:${order.id}`);
     const fresh = await tx.posOrder.findUnique({ where: { id: order.id } });
-    if (fresh.refundAuthority !== 'DEVICE') authorityConflict('La autoridad de devolución de la venta ya no es del dispositivo.');
+    if (fresh.refundAuthority !== (sharedStock ? 'EDGE' : 'DEVICE')) authorityConflict(sharedStock ? 'La autoridad de devolución de la venta no es de este Edge.' : 'La autoridad de devolución de la venta ya no es del dispositivo.');
     if (await tx.posRefund.findFirst({ where: { orderId: order.id, source: 'ONLINE' }, select: { id: true } })) authorityConflict('La venta ya tiene devoluciones hechas en la instancia.');
     if (session.status !== 'OPEN') reconcile('SESSION_CLOSED', 'La devolución llegó después del cierre de su caja.', 'GRAVE');
     if (session.currency && order.currency && session.currency !== order.currency) reconcile('CURRENCY_MISMATCH', 'La caja de la devolución usa otra moneda.', 'GRAVE');
@@ -95,7 +100,11 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
       if (!line) reconcile('REFUND_LINE_UNKNOWN', 'La devolución cita una línea que la venta no tiene.', 'GRAVE');
       if (!decimal(line.quantity).eq(decimal(l.soldQuantity))) reconcile('REFUND_MISMATCH', 'La cantidad vendida de la línea no coincide con la instancia.', 'GRAVE');
       const back = decimal(line.returnedQuantity);
-      if (back.lt(decimal(l.returnedBefore))) waitFor('REFUND_PENDING', 'Espera devoluciones anteriores de la misma venta.');
+      if (sharedStock) {
+        // Two registers may refund the same sale: the Edge's own count decides, the loser is told to look the sale up again.
+        if (back.plus(l.quantity).gt(decimal(line.quantity))) reconcile('REFUND_EXCEEDS_QUANTITY', `La devolución de ${line.sku ?? line.productName} excede lo vendido: otra caja ya devolvió esas unidades.`, 'REVIEW');
+        if (!back.eq(decimal(l.returnedBefore))) reconcile('REFUND_STALE', 'La venta cambió desde que se consultó (otra caja devolvió): consúltala de nuevo.', 'REVIEW');
+      } else if (back.lt(decimal(l.returnedBefore))) waitFor('REFUND_PENDING', 'Espera devoluciones anteriores de la misma venta.');
       if (back.gt(decimal(l.returnedBefore)) || back.plus(l.quantity).gt(decimal(line.quantity))) reconcile('REFUND_EXCEEDS_QUANTITY', `La devolución de ${line.sku ?? line.productName} excede lo vendido.`, 'GRAVE');
       let calc;
       try {

@@ -39,11 +39,16 @@ export function authorityFor({ topology, resource, op, delegation = null }) {
   return delegation?.resources?.[resource]?.includes(op) ? { holder: 'edge' } : { holder: 'central' }
 }
 
-// What the Edge service actually implements in F03-A. Everything else answers EDGE_AUTHORITY_NOT_IMPLEMENTED even
-// when the matrix gives it to the Edge: shared sales, stock, folios and refunds are F03-B.
+// What the Edge service actually implements. Everything else answers EDGE_AUTHORITY_NOT_IMPLEMENTED even when the
+// matrix gives it to the Edge. F03-B adds the shared commercial engine: terminal folio leases, shared stock (the ledger
+// is the only authority; terminals never hold quotas under an Edge), consolidation of sales and cash sessions, and
+// cross-register refunds. An EDGE_HYBRID Edge still needs a verified delegation naming each resource/operation
+// (authorityFor), so none of this is reachable by a hybrid Edge until the central instance delegates it (F03-C).
 export const EDGE_IMPLEMENTED = Object.freeze({
   identity: ['read', 'configure', 'issue'], catalog: ['read', 'configure'], prices: ['read', 'configure'], taxes: ['read'],
   documentConfig: ['read'], audit: ['read', 'issue'],
+  folios: ['reserve'], inventory: ['read', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
+  refunds: ['read', 'return', 'consolidate'],
 })
 /** The Edge may serve `op` on `resource` now: it holds the authority AND the operation is implemented. */
 export function edgeMay({ topology, resource, op, delegation }) {

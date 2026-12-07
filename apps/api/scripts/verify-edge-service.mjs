@@ -99,10 +99,13 @@ if (process.argv[1]?.endsWith('verify-edge-service.mjs')) {
     const page = async (d) => (await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/catalog?limit=1000', device: d, instanceId: inst })).body
     const [p1, p2] = [await page(d1), await page(d2)]
     step('E7. both terminals read the SAME catalog from the Edge (same items, versions and manifest digest)', p1?.items?.length > 0 && JSON.stringify(p1.items) === JSON.stringify(p2.items) && p1.manifest?.digest === p2.manifest?.digest, `items=${p1?.items?.length}`)
-    const blocked = []
-    for (const path of ['/offline-devices/sync/folio-lease', '/offline-devices/sync/commerce']) blocked.push((await devicePost({ url, ca: caPem, path, device: d1, instanceId: inst, body: { requestId: 'x' } })).body?.code)
-    blocked.push((await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/stock-quotas', device: d1, instanceId: inst })).body?.code)
-    step('E8. shared folios, stock and sale consolidation are NOT served yet (409 EDGE_AUTHORITY_NOT_IMPLEMENTED): no unsafe authority', blocked.every((c) => c === 'EDGE_AUTHORITY_NOT_IMPLEMENTED'), blocked.join(','))
+    // F03-B: folio leases and commerce consolidation are now served by a PERMANENT Edge (the commercial engine is verified by
+    // verify-edge-commerce.mjs); terminal stock quotas stay blocked because the Edge's ledger is the only stock authority.
+    const lease = await devicePost({ url, ca: caPem, path: '/offline-devices/sync/folio-lease', device: d1, instanceId: inst, body: { requestId: 'x' } })
+    const commerce = await devicePost({ url, ca: caPem, path: '/offline-devices/sync/commerce', device: d1, instanceId: inst, body: { ops: [] } })
+    const quotaCode = (await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/stock-quotas', device: d1, instanceId: inst })).body?.code
+    step('E8. a permanent Edge serves folio leases and commerce consolidation (no longer 409 EDGE_AUTHORITY_NOT_IMPLEMENTED) but never terminal stock quotas',
+      lease.body?.code !== 'EDGE_AUTHORITY_NOT_IMPLEMENTED' && lease.status !== 404 && commerce.status === 200 && quotaCode === 'EDGE_AUTHORITY_NOT_IMPLEMENTED', `${lease.status} ${lease.body?.code} ${commerce.status} ${quotaCode}`)
     const ghost = { key: d1.key, deviceId: '01900000-0000-7000-8000-00000000dead' }
     const unknown = await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/catalog', device: ghost, instanceId: inst })
     const forged = await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/catalog', device: { key: d2.key, deviceId: d1.deviceId }, instanceId: inst })

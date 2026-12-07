@@ -10,20 +10,28 @@ import { hostname } from 'node:os'
 import { createServer } from 'node:https'
 import { edgeMay, EDGE_IMPLEMENTED } from '@runly/local-identity'
 import { createOfflineDevicesRouter, createOfflineDeviceSyncRouter } from '../routes/offline-devices.js'
+import { createOfflineCatalogProjectionService } from '../services/offline-catalog-projection-service.js'
+import { createEdgeCommerceDeviceRouter, createEdgeCommerceAdminRouter } from './edge-commerce.js'
 import { createOfflineDeviceService } from '../services/offline-device-service.js'
 import { checkAdmin, EDGE_VERSION } from './edge-runtime.js'
 import { issueServerCert } from './edge-pki.js'
 
 const SESSION_MS = 8 * 3600_000
-// Device sync routes -> the resource/operation they exercise.
+// Device sync routes -> every resource/operation they exercise (the Edge must hold ALL of them). F03-B: a register under
+// an Edge never holds stock quotas (inventory.reserve stays unimplemented: the ledger is the only stock authority), and one
+// commerce batch may carry sales, cash sessions and refunds, so it needs the authority of all three.
+const COMMERCE = [['sales', 'consolidate'], ['cashSessions', 'consolidate'], ['refunds', 'consolidate'], ['inventory', 'consume']]
 const SYNC_AUTHORITY = {
-  '/offline-devices/sync/catalog': ['catalog', 'read'],
-  '/offline-devices/sync/receipt-profile': ['documentConfig', 'read'],
-  '/offline-devices/sync/folio-lease': ['folios', 'reserve'],
-  '/offline-devices/sync/stock-quotas': ['inventory', 'reserve'],
-  '/offline-devices/sync/commerce': ['sales', 'consolidate'],
-  '/offline-devices/sync/commerce-recovery': ['sales', 'consolidate'],
+  '/offline-devices/sync/catalog': [['catalog', 'read']],
+  '/offline-devices/sync/receipt-profile': [['documentConfig', 'read']],
+  '/offline-devices/sync/folio-lease': [['folios', 'reserve']],
+  '/offline-devices/sync/stock-quotas': [['inventory', 'reserve']],
+  '/offline-devices/sync/commerce': COMMERCE,
+  '/offline-devices/sync/commerce-recovery': COMMERCE,
+  '/offline-devices/sync/inventory': [['inventory', 'read']],
+  '/offline-devices/sync/history': [['sales', 'read']],
 }
+const authorityOf = (path) => SYNC_AUTHORITY[path] ?? (path.startsWith('/offline-devices/sync/sales/') ? [['sales', 'read'], ['refunds', 'read']] : null)
 
 /** Fixed-window limiter per client address (login is the expensive and sensitive one). */
 function limiter(max, windowMs, now) {
@@ -118,12 +126,17 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   // Device-authenticated sync: only what the matrix gives this Edge AND F03-A implements.
   app.use('/offline-devices/sync/*', async (c, next) => {
-    const [resource, op] = SYNC_AUTHORITY[new URL(c.req.url).pathname] ?? []
-    const may = resource ? edgeMay({ topology, resource, op }) : { ok: false, code: 'NOT_FOUND' }
-    if (!may.ok) return c.json({ error: 'Este Edge todavía no tiene autoridad para esta operación; los datos de la caja se conservan.', code: may.code, resource, op }, 409)
+    const needs = authorityOf(new URL(c.req.url).pathname)
+    if (!needs) return c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404)
+    for (const [resource, op] of needs) {
+      const may = edgeMay({ topology, resource, op, delegation: edge.delegation ?? null })
+      if (!may.ok) return c.json({ error: 'Este Edge todavía no tiene autoridad para esta operación; los datos de la caja se conservan.', code: may.code, resource, op }, 409)
+    }
     return next()
   })
-  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, now }))
+  const projection = createOfflineCatalogProjectionService({ prisma, instanceId: service.instanceId, now })
+  app.route('/', createEdgeCommerceDeviceRouter({ prisma, projection }))
+  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true }))
   app.route('/', createOfflineDevicesRouter({ prisma, service, getUserContext, resolveTenantContext }))
 
   // ---- administration ----
@@ -161,6 +174,8 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     await audit('edge.catalog.changed', c.get('actorId'), { productId: before.id, before: { price: String(before.price), enabled: before.enabled }, after: { price: String(after.price), enabled: after.enabled } })
     return c.json({ data: { id: after.id, price: String(after.price), enabled: after.enabled, priceVersion: after.priceVersion } })
   })
+  // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
+  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
 
   app.notFound((c) => c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404))

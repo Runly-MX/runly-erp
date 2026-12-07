@@ -15,10 +15,17 @@ test('authority matrix: one holder per operation, terminals only inside their le
   assert.equal(authorityFor({ topology: 'EDGE_HYBRID', resource: 'sales', op: 'issue', delegation }).holder, 'terminal')
   assert.equal(authorityFor({ topology: 'EDGE_PERMANENT', resource: 'audit', op: 'consolidate' }).code, 'NO_UPSTREAM')
   assert.equal(authorityFor({ topology: 'CENTRAL', resource: 'sales', op: 'reserve' }).code, 'NO_AUTHORITY')
-  // F03-A implements identity and catalog only; shared stock, folios and refunds stay blocked even when held.
+  // F03-B serves shared stock, folio leases, sales/cash consolidation and refunds for a PERMANENT Edge only; terminal
+  // stock quotas (inventory.reserve) stay unimplemented under an Edge: the ledger is the only stock authority.
   assert.deepEqual(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'catalog', op: 'read' }), { ok: true })
-  assert.equal(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'inventory', op: 'consume' }).code, 'EDGE_AUTHORITY_NOT_IMPLEMENTED')
-  assert.equal(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'folios', op: 'reserve' }).code, 'EDGE_AUTHORITY_NOT_IMPLEMENTED')
+  for (const [resource, op] of [['inventory', 'consume'], ['inventory', 'return'], ['folios', 'reserve'], ['sales', 'consolidate'], ['cashSessions', 'consolidate'], ['refunds', 'return'], ['refunds', 'consolidate']]) {
+    assert.deepEqual(edgeMay({ topology: 'EDGE_PERMANENT', resource, op }), { ok: true }, `${resource}.${op}`)
+    // A hybrid Edge with no delegation, or with an unrelated one, never gets the same authority.
+    assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource, op }).code, 'NOT_EDGE_AUTHORITY', `hybrid ${resource}.${op}`)
+    assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource, op, delegation }).code, 'NOT_EDGE_AUTHORITY')
+  }
+  assert.equal(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'inventory', op: 'reserve' }).code, 'EDGE_AUTHORITY_NOT_IMPLEMENTED')
+  assert.deepEqual(edgeMay({ topology: 'EDGE_HYBRID', resource: 'sales', op: 'consolidate', delegation: { resources: { sales: ['consolidate'] } } }), { ok: true })
   assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource: 'catalog', op: 'configure', delegation }).code, 'NOT_EDGE_AUTHORITY')
 })
 

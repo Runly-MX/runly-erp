@@ -56,9 +56,9 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
         amount: value, currency, operatorId, approvedBy: null, reason, refMovementId: null, localAt: at });
     },
     /** F02-E2 cash refund of an earlier sale op (same shapes as apps/local-runtime refund.rs). picks: [{ line: index, qty, disposition }] */
-    refund(saleOp, picks, { approver, at = Date.now(), reason = { code: 'DEFECT', label: 'Producto defectuoso', text: null }, folioNumber = null } = {}) {
+    refund(saleOp, picks, { approver, at = Date.now(), reason = { code: 'DEFECT', label: 'Producto defectuoso', text: null }, folioNumber = null, returnedBefore = null } = {}) {
       const sale = saleOp.payload, refundId = randomUUID(), opId = randomUUID(), number = folioNumber ?? ++folio;
-      const text = `${series.code}-${String(number).padStart(8, '0')}`, back = returned.get(sale.saleId) ?? {};
+      const text = `${series.code}-${String(number).padStart(8, '0')}`, back = returnedBefore ? { ...returnedBefore } : (returned.get(sale.saleId) ?? {}); // returnedBefore (F03-B): the Edge's live count, for sales another register made
       const lines = picks.map(({ line, qty, disposition = 'RESALABLE' }) => {
         const l = sale.lines[line], before = back[l.lineId] ?? 0;
         const a = refundLineAmounts({ quantity: l.quantity, totalAmount: l.totalAmount, taxAmount: l.taxAmount, returnedQty: String(before), qty: String(qty) });
