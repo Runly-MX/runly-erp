@@ -247,6 +247,8 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
    */
   async function provision({ companyId, actorId, body }) {
     await assertManage(companyId, actorId, 'identity.devices.provision')
+    // Fail closed before any write: without a signing key no device row may exist (the sync routes trust the row).
+    await signingRing()
     const app = findApp(body?.appId)
     if (!app) throw new OfflineDeviceError('Aplicación desconocida.', 400, 'UNKNOWN_APP')
     if (!UUID.test(body?.provisionRequestId ?? '')) throw new OfflineDeviceError('provisionRequestId inválido.', 400, 'INVALID')

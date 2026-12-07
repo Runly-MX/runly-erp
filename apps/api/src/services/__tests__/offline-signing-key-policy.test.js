@@ -24,6 +24,22 @@ test('production without a key fails closed and generates nothing', async () => 
   assert.equal(prisma.rows.has('offline_signing_keys'), false)
 })
 
+test('provisioning without a signing key fails closed before creating any device row', async () => {
+  const created = []
+  const prisma = {
+    ...fakePrisma(),
+    membership: {
+      findFirst: async () => ({ enabled: true, role: { key: 'custom', permissions: [{ permission: { key: 'identity.devices.provision' } }] } }),
+      findMany: async () => [],
+    },
+    userPermissionGrant: { findMany: async () => [] },
+    offlineDevice: { create: async (args) => { created.push(args); return { id: 'x', ...args.data } }, findUnique: async () => null, findFirst: async () => null },
+  }
+  const companyId = '01900000-0000-7000-8000-00000000000a', actorId = '01900000-0000-7000-8000-00000000000b'
+  await assert.rejects(svc(prisma, {}).provision({ companyId, actorId, body: { appId: 'runly.pos' } }), { code: 'KEY_NOT_CONFIGURED' })
+  assert.equal(created.length, 0)
+})
+
 test('lab key only with the explicit flag, and rotation works there', async () => {
   const prisma = fakePrisma()
   const s = svc(prisma, { RUNLY_OFFLINE_ALLOW_DB_KEY: 'true' })
