@@ -7,7 +7,7 @@
   const KEY = 'runly.instanceUrl'
   const AUTO_MS = 60_000
   const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
-  const REASONS = { UNREACHABLE: 'sin conexion con la instancia', TIMEOUT: 'la instancia no respondio a tiempo', REPLY_LOST: 'respuesta perdida; se reenviara igual', REVOKED: 'terminal revocada',
+  const REASONS = { UNREACHABLE: 'sin conexion con la instancia', SCHEMA_INCOMPATIBLE: 'la instancia necesita actualizarse; las operaciones quedan guardadas en esta caja', TLS_CERTIFICATE_REJECTED: 'certificado de la instancia no valido para esta direccion; no se envio nada', TIMEOUT: 'la instancia no respondio a tiempo', REPLY_LOST: 'respuesta perdida; se reenviara igual', REVOKED: 'terminal revocada',
     ACK_INVALID: 'confirmacion no verificable; se reenviara', NO_ANSWER: 'sin respuesta; se reenviara', SESSION_PENDING: 'espera la apertura de su caja', SALES_PENDING: 'el corte espera sus ventas' }
   const reason = (code) => (code ? REASONS[code] ?? (code.startsWith('AUTH_PAUSED') ? 'pausado: la instancia rechazo la autorizacion' : code.startsWith('HTTP_') ? `error de la instancia (${code.slice(5)})` : code) : '')
   const RECOVERY = { TOKEN_BAD_SIGNATURE: 'La autorizacion no esta firmada por esta instancia.', TOKEN_UNKNOWN_KEY: 'La autorizacion no esta firmada por esta instancia.', TOKEN_MALFORMED: 'La autorizacion esta incompleta.',

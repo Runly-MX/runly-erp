@@ -1,0 +1,22 @@
+{
+  "productName": "Runly POS",
+  "version": "0.9.0-rc.1",
+  "identifier": "mx.runly.pos",
+  "build": { "frontendDist": "../ui-dist" },
+  "app": {
+    "windows": [{ "label": "main", "title": "Runly POS", "width": 1280, "height": 800, "minWidth": 1024, "minHeight": 700, "center": true }]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Runly",
+    "copyright": "Runly",
+    "category": "Business",
+    "shortDescription": "Punto de venta Runly para Windows",
+    "longDescription": "Punto de venta de Runly: ventas en efectivo con o sin conexion, caja, comprobantes y sincronizacion con la instancia de Runly.",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": { "installMode": "currentUser", "installerHooks": "installer-hooks.nsh", "languages": ["Spanish"], "displayLanguageSelector": false }
+    }
+  }
+}

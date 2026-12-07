@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// F02-F: builds the Runly POS Windows candidates. Two variants that can never be confused:
+//
+//   product  identifier mx.runly.pos, "Runly POS", no lab feature, UI without the development section and lab
+//            banners. The executable is scanned: any laboratory override name in it fails the build.
+//   lab      identifier mx.runly.pos.lab, "Runly POS LAB", --features lab (marked data dir + one lab CA root),
+//            full development UI. For isolated laboratories only; never distributed.
+//
+// Usage: node scripts/build-pos.mjs <product|lab> [--version 0.9.0-rc.1] [--no-bundle]
+// Output: apps/local-runtime/dist/<variant>/ (installer + artifacts.json with SHA-256). Nothing is signed or
+// published here; artifacts.json says so.
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const TAURI_DIR = join(ROOT, 'src-tauri')
+const TAURI_CLI = resolve(ROOT, '../desktop/node_modules/.bin', process.platform === 'win32' ? 'tauri.CMD' : 'tauri')
+const LAB_STRINGS = ['RUNLY_LR_DATA_DIR', 'RUNLY_LR_LAB_CA_PEM', 'RUNLY_LR_FAULT', 'RUNLY_LR_CLOCK_OFFSET_MS', 'RUNLY_LR_PRINT_FAULT', 'RUNLY_LR_PRINT_OUTPUT_DIR', 'RUNLY_LR_EXPORT_DIR', '.runly-lab-owner']
+
+const args = process.argv.slice(2)
+const variant = args[0]
+if (!['product', 'lab'].includes(variant)) { console.error('usage: build-pos.mjs <product|lab> [--version x.y.z] [--no-bundle]'); process.exit(2) }
+const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
+const base = JSON.parse(readFileSync(join(TAURI_DIR, 'tauri.pos.conf.json'), 'utf8'))
+const version = flag('--version') ?? base.version
+const bundle = !args.includes('--no-bundle')
+const lab = variant === 'lab'
+
+/** Product UI: everything between <!-- lab:start --> and <!-- lab:end --> is removed. */
+function stripLab(html) {
+  const out = html.replace(/<!-- lab:start -->[\s\S]*?<!-- lab:end -->/g, '')
+  if (/lab:(start|end)|id="devmain"|id="prep"/.test(out)) throw new Error('UI_STRIP_INCOMPLETE')
+  return out
+}
+
+function makeUi(dest) {
+  rmSync(dest, { recursive: true, force: true })
+  cpSync(join(ROOT, 'ui'), dest, { recursive: true })
+  if (!lab) {
+    const html = readFileSync(join(dest, 'index.html'), 'utf8').replace('<title>Runly - terminal local (referencia de desarrollo)</title>', '<title>Runly POS</title>')
+    writeFileSync(join(dest, 'index.html'), stripLab(html))
+  }
+}
+
+const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
+function scanProduct(exe) {
+  const bytes = readFileSync(exe)
+  const found = LAB_STRINGS.filter((s) => bytes.includes(Buffer.from(s)))
+  if (found.length) throw new Error(`PRODUCT_CONTAINS_LAB_OVERRIDES: ${found.join(', ')}`)
+}
+
+const uiDir = lab ? 'ui-dist-lab' : 'ui-dist'
+const targetDir = join(TAURI_DIR, lab ? 'target-pos-lab' : 'target-pos-product')
+makeUi(join(ROOT, uiDir))
+const config = {
+  ...base, version, build: { frontendDist: `../${uiDir}` },
+  ...(lab ? { productName: 'Runly POS LAB', identifier: 'mx.runly.pos.lab', app: { windows: [{ ...base.app.windows[0], title: 'Runly POS LAB - no usar en un establecimiento' }] } } : {}),
+}
+const configFile = join(targetDir, `tauri.pos.${variant}.gen.json`)
+mkdirSync(targetDir, { recursive: true })
+writeFileSync(configFile, JSON.stringify(config, null, 2))
+
+const cli = ['build', '--config', configFile, ...(lab ? ['--features', 'lab'] : []), ...(bundle ? [] : ['--no-bundle'])]
+console.log(`[build-pos] ${variant} ${version}: tauri ${cli.join(' ')}`)
+const r = spawnSync(TAURI_CLI, cli, { cwd: TAURI_DIR, stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, RUNLY_LR_APP_ID: 'runly.pos', CARGO_TARGET_DIR: targetDir } })
+if (r.status !== 0) { console.error(`[build-pos] tauri build failed (${r.status})`); process.exit(1) }
+
+const exe = join(targetDir, 'release', 'runly_local_runtime.exe')
+if (!existsSync(exe)) throw new Error(`missing ${exe}`)
+if (!lab) scanProduct(exe)
+const out = join(ROOT, 'dist', variant)
+rmSync(out, { recursive: true, force: true })
+mkdirSync(out, { recursive: true })
+const files = [{ kind: 'executable', file: exe }]
+const nsis = join(targetDir, 'release', 'bundle', 'nsis')
+if (bundle && existsSync(nsis)) for (const f of readdirSync(nsis).filter((n) => n.endsWith('.exe') && n.includes(version))) files.push({ kind: 'installer', file: join(nsis, f) })
+const artifacts = files.map(({ kind, file }) => {
+  const name = file.split(/[\\/]/).pop()
+  cpSync(file, join(out, name))
+  return { kind, name, bytes: readFileSync(file).length, sha256: sha256(file) }
+})
+const manifest = {
+  product: config.productName, identifier: config.identifier, version, variant, build: lab ? 'release-lab' : 'release',
+  signed: false, signature: 'none: unsigned local candidate (Authenticode and update signing pending, see docs/RUNLY_POS_WINDOWS_RELEASE_CHECKLIST.md)',
+  distributable: false, labOverridesScan: lab ? 'not applicable (lab build)' : 'passed', builtAt: new Date().toISOString(),
+  commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(),
+  dirty: spawnSync('git', ['status', '--porcelain', '--', '.'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() !== '',
+  artifacts,
+}
+writeFileSync(join(out, 'artifacts.json'), JSON.stringify(manifest, null, 2))
+console.log(JSON.stringify(manifest, null, 2))

@@ -46,8 +46,8 @@ impl Api {
         if !(base.starts_with("https://") || (cfg!(debug_assertions) && base.starts_with("http://"))) {
             return Err("HTTPS_REQUIRED".into());
         }
-        let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
-        let res = http.post(format!("{base}/auth/login")).json(&json!({ "identifier": identifier, "password": password })).send().await.map_err(|_| "UNREACHABLE")?;
+        let http = crate::net::client(15)?;
+        let res = http.post(format!("{base}/auth/login")).json(&json!({ "identifier": identifier, "password": password })).send().await.map_err(|e| crate::net::reason(&e))?;
         if !res.status().is_success() {
             return Err("LOGIN_FAILED".into());
         }
@@ -60,7 +60,7 @@ impl Api {
         if let Some(b) = body {
             req = req.json(&b);
         }
-        let res = req.send().await.map_err(|_| "UNREACHABLE")?;
+        let res = req.send().await.map_err(|e| crate::net::reason(&e))?;
         let status = res.status().as_u16();
         Ok((status, res.json().await.unwrap_or(Value::Null)))
     }
@@ -108,7 +108,8 @@ pub fn identity_status(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
 pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: ProvisionInput) -> Result<Value, String> {
     guard(&window)?;
     let api = Api::login(&input.api_url, &input.identifier, &input.password, &input.company_id).await?;
-    let (_, trust_body) = api.call(reqwest::Method::GET, "/offline-devices/trust", None).await?;
+    let (trust_status, trust_body) = api.call(reqwest::Method::GET, "/offline-devices/trust", None).await?;
+    if trust_status != 200 { return Err(trust_body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{trust_status}"))); }
     let server_trust = trust_of(&trust_body["data"]).ok_or("BAD_TRUST")?;
     let (request_id, public_key, proof) = {
         let r = lock(&rt)?;
@@ -330,7 +331,7 @@ pub(crate) fn https_or_debug(base: &str) -> Result<String, String> {
 pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real: Option<bool>) -> Result<Value, String> {
     guard(&window)?;
     let base = https_or_debug(&base_url)?;
-    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
+    let http = crate::net::client(15)?;
     let (device_id, company_id, instance_id) = lock(&rt)?.sync_context()?;
     let t = now();
     let (batch, local_max) = { let mut r = lock(&rt)?; let st = r.store_mut()?; (st.claim_batch(t, 50)?, st.max_seq()?) };
@@ -344,7 +345,7 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
         let outcome: Result<Value, String> = match sent_result {
             Ok(res) if res.status().is_success() => res.json::<Value>().await.map_err(|_| "REPLY_LOST".to_string()),
             Ok(res) => Err(format!("HTTP_{}", res.status().as_u16())),
-            Err(_) => Err("UNREACHABLE".into()),
+            Err(e) => Err(crate::net::reason(&e).into()),
         };
         let mut r = lock(&rt)?;
         match outcome {
@@ -384,13 +385,14 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
         let res = match http.get(&url).header("x-runly-device", &device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
             Ok(r) if r.status().is_success() => r,
             Ok(r) => {
-                summary["pull"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) });
                 // 410 on a device-authenticated request means the instance revoked this device: stop operating now,
                 // not at the next renewal. Pending work stays deliverable and recoverable.
-                if r.status().as_u16() == 410 { lock(&rt)?.apply_revocation(now())?; summary["revoked"] = json!(true); }
+                let gone = r.status().as_u16() == 410;
+                summary["pull"] = json!({ "error": crate::net::answer_reason(r).await });
+                if gone { lock(&rt)?.apply_revocation(now())?; summary["revoked"] = json!(true); }
                 break;
             }
-            Err(_) => { summary["pull"] = json!({ "error": "UNREACHABLE" }); break; }
+            Err(e) => { summary["pull"] = json!({ "error": crate::net::reason(&e) }); break; }
         };
         let page: Value = res.json().await.map_err(|_| "BAD_RESPONSE")?;
         let next = page["nextCursor"].as_str().ok_or("BAD_RESPONSE")?.to_string();
@@ -442,7 +444,7 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
                 out["quotas"] = lock(rt).and_then(|mut r| r.store_mut()?.quota_install(company_id, &ctx, &list, now())).unwrap_or_else(|e| json!({ "error": e }));
             }
             Ok(r) => out["quotas"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
-            Err(_) => out["quotas"] = json!({ "error": "UNREACHABLE" }),
+            Err(e) => out["quotas"] = json!({ "error": crate::net::reason(&e) }),
         }
     }
     // 1b. F02-D receipt profile (header, messages, validated logo) kept for offline documents
@@ -455,7 +457,7 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
                 out["receiptProfile"] = lock(rt).and_then(|mut r| r.store_mut()?.profile_install(company_id, &body["profile"], now())).unwrap_or_else(|e| json!({ "error": e }));
             }
             Ok(r) => out["receiptProfile"] = json!({ "error": format!("HTTP_{}", r.status().as_u16()) }),
-            Err(_) => out["receiptProfile"] = json!({ "error": "UNREACHABLE" }),
+            Err(e) => out["receiptProfile"] = json!({ "error": crate::net::reason(&e) }),
         }
     }
     // 2. folio lease when the device has little or nothing left (or never had one)
@@ -471,7 +473,7 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
                     out["folio"] = lock(rt).and_then(|mut r| r.folio_lease_install(company_id, &b, now())).unwrap_or_else(|e| json!({ "error": e }));
                 }
                 Ok(r) => { let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)); out["folio"] = json!({ "error": code.unwrap_or_else(|| "HTTP".into()) }); }
-                Err(_) => out["folio"] = json!({ "error": "UNREACHABLE" }),
+                Err(e) => out["folio"] = json!({ "error": crate::net::reason(&e) }),
             }
         }
     }
@@ -533,4 +535,42 @@ pub fn identity_recover_export(window: WebviewWindow, rt: Rt) -> Result<Value, S
     // Unpaid carts travel apart from confirmed operations: they are drafts and never become sales by being recovered.
     let drafts = match r.store.as_ref() { Some(st) => st.draft_export()?, None => vec![] };
     Ok(json!({ "ok": true, "reason": reason, "items": items, "unpaidDrafts": drafts }))
+}
+
+/// F02-F: what this binary is (for the diagnostics screen and support). No secrets, no business data.
+#[tauri::command]
+pub fn app_info(app: tauri::AppHandle, window: WebviewWindow) -> Result<Value, String> {
+    guard(&window)?;
+    let p = app.package_info();
+    Ok(json!({
+        "product": p.name, "version": p.version.to_string(), "identifier": app.config().identifier, "build": crate::net::BUILD_KIND,
+        "appId": crate::runtime::APP_ID, "runtime": env!("CARGO_PKG_VERSION"),
+        "localSchema": crate::store::migrations::MIGRATIONS.last().map(|m| m.version),
+        "protocols": { "provision": "runly.offline-provision/v1", "renew": "runly.offline-renew/v1", "sale": "runly.sale-envelope/v2", "receipt": "runly.receipt-snapshot/v2",
+            "refund": "runly.refund/v1", "refundRelease": "runly.refund-release/v1", "refundReceipt": "runly.refund-snapshot/v1", "ack": "runly.commerce-ack/v1" },
+        "tls": if cfg!(debug_assertions) { "debug: http loopback allowed" } else if cfg!(feature = "lab") { "https only; may add one laboratory CA root" } else { "https only; public web PKI roots" },
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct OptionsInput {
+    #[serde(rename = "apiUrl")]
+    api_url: String,
+    identifier: String,
+    password: String,
+    #[serde(rename = "companyId")]
+    company_id: Option<String>,
+}
+
+/// F02-F: lists what the administrator may choose while provisioning this terminal (companies, then outlets,
+/// terminals and eligible operators). The credentials are used for this request only and never stored.
+#[tauri::command]
+pub async fn identity_provision_options(window: WebviewWindow, input: OptionsInput) -> Result<Value, String> {
+    guard(&window)?;
+    let company = input.company_id.clone().unwrap_or_default();
+    let api = Api::login(&input.api_url, &input.identifier, &input.password, &company).await?;
+    let path = format!("/offline-devices/provision-options?appId={}{}", crate::runtime::APP_ID, if company.is_empty() { String::new() } else { format!("&companyId={company}") });
+    let (status, body) = api.call(reqwest::Method::GET, &path, None).await?;
+    if status != 200 { return Err(body["code"].as_str().map(String::from).unwrap_or_else(|| format!("HTTP_{status}"))); }
+    Ok(body["data"].clone())
 }

@@ -52,6 +52,10 @@ modules/official/*
 apps/desktop/src-tauri/target
 apps/local-runtime/src-tauri/target-pos
 apps/local-runtime/src-tauri/target-pos-lab
+# F02-F: every local-runtime build directory, the generated product UI and build artifacts
+apps/local-runtime/src-tauri/target-*
+apps/local-runtime/ui-dist*
+apps/local-runtime/dist/
 apps/desktop/src-tauri/tauri.native.generated.json
 # Recreated by tauri-build; platform-specific output is not source code.
 apps/desktop/src-tauri/gen/schemas/

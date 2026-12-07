@@ -9,6 +9,8 @@ use tauri::WebviewWindow;
 const BATCH: i64 = 100;
 const MAX_BATCHES: usize = 50;
 const AUTH_PAUSE_MS: i64 = 15 * 60_000;
+/// The instance answered 503 (e.g. SCHEMA_INCOMPATIBLE: its database lacks POS migrations): keep everything pending, retry later.
+const SERVER_PAUSE_MS: i64 = 5 * 60_000;
 
 /// Delivers due commercial operations in journal order, batch by batch. Stops at the first transport problem.
 /// 410 = revoked (the device stops; pending work waits for an authorized recovery); 401/403 = paused, not retried hot.
@@ -31,9 +33,10 @@ pub async fn commerce_push(rt: &Rt<'_>, http: &reqwest::Client, base: &str, devi
                 let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)).unwrap_or_else(|| "AUTH".into());
                 Err((format!("AUTH_PAUSED:{code}"), Some(AUTH_PAUSE_MS), false))
             }
+            Ok(r) if r.status().as_u16() == 503 => Err((crate::net::answer_reason(r).await, Some(SERVER_PAUSE_MS), false)),
             Ok(r) => Err((format!("HTTP_{}", r.status().as_u16()), None, false)),
             Err(e) if e.is_timeout() => Err(("TIMEOUT".into(), None, false)),
-            Err(_) => Err(("UNREACHABLE".into(), None, false)),
+            Err(e) => Err((crate::net::reason(&e).into(), None, false)),
         };
         let mut r = match lock(rt) { Ok(r) => r, Err(e) => { out["error"] = json!(e); break; } };
         match outcome {
@@ -100,13 +103,13 @@ pub async fn commerce_recovery(window: WebviewWindow, rt: Rt<'_>, token: String,
     let body = serde_json::to_vec(&pkg).map_err(|e| e.to_string())?;
     let t = now();
     let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, t, &body)?;
-    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(120)).build().map_err(|e| e.to_string())?;
+    let http = crate::net::client(120)?;
     let res = http.post(format!("{base}/offline-devices/sync/commerce-recovery")).header("content-type", "application/json").header("x-runly-device", &device_id)
         .header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await;
     let reply: Value = match res {
         Ok(r) if r.status().is_success() => match r.json().await { Ok(v) => v, Err(_) => return Ok(json!({ "ok": false, "reason": "REPLY_LOST", "ops": n, "recoveryId": recovery_id })) },
         Ok(r) => { let s = r.status().as_u16(); let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)); return Ok(json!({ "ok": false, "reason": code.unwrap_or_else(|| format!("HTTP_{s}")), "ops": n, "recoveryId": recovery_id })); }
-        Err(_) => return Ok(json!({ "ok": false, "reason": "UNREACHABLE", "ops": n, "recoveryId": recovery_id })),
+        Err(e) => return Ok(json!({ "ok": false, "reason": crate::net::reason(&e), "ops": n, "recoveryId": recovery_id })),
     };
     let mut r = lock(&rt)?;
     let trust = r.identity()?.trust.ok_or("NOT_PROVISIONED")?;

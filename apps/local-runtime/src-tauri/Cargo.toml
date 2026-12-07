@@ -24,3 +24,8 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Storage_Xps", "Win32_System_Time"] }
+
+[features]
+# Laboratory build: may add one lab CA root (RUNLY_LR_LAB_CA_PEM) and use a marked lab data directory
+# (RUNLY_LR_DATA_DIR). Never packaged as product (scripts/build-pos.mjs).
+lab = []

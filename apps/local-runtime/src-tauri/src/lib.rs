@@ -3,6 +3,7 @@ pub mod commerce_cmd;
 pub mod identity;
 pub mod localtime;
 pub mod money;
+pub mod net;
 pub mod pos;
 pub mod pos_docs;
 pub mod print;
@@ -16,9 +17,19 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            // Debug builds only: the lab points each run at its own disposable directory.
-            let dir = match std::env::var("RUNLY_LR_DATA_DIR").ok().filter(|_| cfg!(debug_assertions)) {
-                Some(d) => std::path::PathBuf::from(d),
+            // Laboratory builds only (debug, or release with --features lab): each run points at its own disposable
+            // directory. A release lab build only accepts a directory its lab marked as its own, so it can never be
+            // aimed at an installed product's data. Product release builds ignore the variable entirely.
+            // The branch is compiled out of product builds (LAB_OVERRIDES is a constant false there).
+            let lab_dir = if net::LAB_OVERRIDES { std::env::var("RUNLY_LR_DATA_DIR").ok().filter(|d| !d.is_empty()) } else { None };
+            let dir = match lab_dir {
+                Some(d) => {
+                    let d = std::path::PathBuf::from(d);
+                    if !cfg!(debug_assertions) && !d.parent().map(|p| p.join(".runly-lab-owner").is_file()).unwrap_or(false) {
+                        return Err("RUNLY_LR_DATA_DIR: lab marker .runly-lab-owner missing in the parent directory".into());
+                    }
+                    d
+                }
                 None => app.path().app_local_data_dir()?.join("local-identity"),
             };
             app.manage(std::sync::Mutex::new(runtime::Runtime::new(dir)?));
@@ -26,7 +37,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::identity_status,
+            commands::app_info,
             commands::identity_provision,
+            commands::identity_provision_options,
             commands::identity_login,
             commands::identity_logout,
             commands::identity_authorize,

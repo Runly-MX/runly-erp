@@ -303,7 +303,34 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     return rows.map(publicDevice)
   }
 
-  return { instanceId, trust, rotateKey, provision, renew, revoke, list, sign, signToken }
+  /**
+   * F02-F: what a terminal shows while an administrator provisions it (no ids typed by hand). Companies where the
+   * actor may provision; for the chosen one, POS outlets, terminals (with whether a device folio series exists) and
+   * the users that would enter the grant (same rule as grantUsers). Bots never appear.
+   */
+  async function provisionOptions({ actorId, companyId, appId }) {
+    const memberships = await prisma.membership.findMany({ where: { userId: actorId, enabled: true }, select: { companyId: true, company: { select: { name: true } } }, take: 100 })
+    const companies = []
+    for (const m of memberships) {
+      const perms = await resolveCompanyPermissions({ prisma, profileId: actorId, companyId: m.companyId })
+      if (hasCompanyPermission(perms, 'identity.devices.provision')) companies.push({ id: m.companyId, name: m.company?.name ?? null })
+    }
+    if (!companyId) return { companies }
+    if (!companies.some((x) => x.id === companyId)) throw new OfflineDeviceError('No tienes permiso para administrar dispositivos.', 403, 'PERMISSION_DENIED')
+    const app = findApp(appId)
+    if (!app) throw new OfflineDeviceError('Aplicación desconocida.', 400, 'UNKNOWN_APP')
+    const capabilities = offlineCapabilities(app)
+    const [outlets, terminals, series, members] = await Promise.all([
+      prisma.posOutlet.findMany({ where: { companyId, enabled: true }, select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 200 }),
+      prisma.posTerminal.findMany({ where: { companyId, enabled: true }, select: { id: true, name: true, outletId: true }, orderBy: { name: 'asc' }, take: 500 }),
+      prisma.posReceiptSeries.findMany({ where: { companyId, issuer: 'DEVICE', status: 'ACTIVE' }, select: { terminalId: true, code: true } }),
+      prisma.membership.findMany({ where: { companyId, enabled: true }, select: { userId: true }, take: 300 }),
+    ])
+    const users = await grantUsers(companyId, members.map((m) => ({ userId: m.userId })), capabilities)
+    return { companies, outlets, terminals: terminals.map((t) => ({ ...t, deviceSeries: series.find((s) => s.terminalId === t.id)?.code ?? null })), users, capabilities }
+  }
+
+  return { instanceId, trust, rotateKey, provision, provisionOptions, renew, revoke, list, sign, signToken }
 }
 
 function publicDevice(d) {

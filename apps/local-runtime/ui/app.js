@@ -7,15 +7,19 @@ const pill = (id, text, cls = '') => { const e = $(id); e.textContent = text; e.
 const when = (t) => (t ? new Date(t).toLocaleString('es-MX') : 'nunca')
 const newOpId = () => crypto.randomUUID()
 let isPos = false
+// Product builds ship without the development section (scripts/build-pos.mjs strips it): every dev element is optional.
+const dev = !!$('devmain')
+const out = (text) => { if (dev) $('out').textContent = text }
+const hide = (id, v) => { const e = $(id); if (e) e.hidden = v }
 let pendingOpId = null // one id per intent: a double click or a retry after an error reuses it
 
 async function call(cmd, args) {
   try {
     const result = await invoke(cmd, args)
-    $('out').textContent = JSON.stringify(result, null, 2)
+    out(JSON.stringify(result, null, 2))
     return result
   } catch (err) {
-    $('out').textContent = `Error: ${err}`
+    out(`Error: ${err}`)
     throw err
   } finally {
     refresh()
@@ -26,11 +30,11 @@ async function refresh() {
   try {
     const s = await invoke('identity_status')
     isPos = s.appId === 'runly.pos'
-    $('prep').hidden = !isPos
-    $('devmain').hidden = isPos
+    hide('prep', !isPos)
+    hide('devmain', isPos)
     if ($('pos')) $('pos').hidden = !isPos
-    $('register').hidden = isPos
-    $('qty').hidden = isPos
+    hide('register', isPos)
+    hide('qty', isPos)
     pill('p-device', `Dispositivo: ${s.deviceId ? s.deviceId.slice(-6) : 'sin aprovisionar'}`, s.provisioned ? 'ok' : 'warn')
     pill('p-company', `Empresa: ${s.companyId ? s.companyId.slice(-6) : '-'}`)
     pill('p-operator', `Operador: ${s.operator ? s.operator.slice(-6) : 'sin sesion'}`, s.operator ? 'ok' : '')
@@ -47,11 +51,11 @@ async function refresh() {
       const pj = stat?.projection
       if (isPos && pj) pill('p-sync', `Catalogo: ${pj.state === 'COMPLETE' ? `completo, ${stat.catalogItems} articulos, ${when(pj.completedAt)}` : `NO UTILIZABLE (${pj.state})`}`, pj.state === 'COMPLETE' ? 'ok' : 'bad')
       else pill('p-sync', stat ? `Sincronizacion: ${when(stat.lastAckAt)}${stat.reconcile ? ' (requiere conciliacion)' : ''}` : 'Sincronizacion: -', stat?.reconcile ? 'bad' : '')
-      renderHistory(await invoke('local_history', { limit: 15 }).catch(() => null))
+      if (dev) renderHistory(await invoke('local_history', { limit: 15 }).catch(() => null))
     }
     for (const f of window.runlyRefreshed) f(s)
   } catch (err) {
-    $('out').textContent = `Error: ${err}`
+    out(`Error: ${err}`)
   }
 }
 
@@ -79,12 +83,13 @@ async function search() {
 
 window.runly = { invoke, call, refresh, newOpId }
 window.runlyRefreshed = []
+if (dev) {
 $('login').onclick = () => call('identity_login', { userId: $('user').value.trim(), pin: $('pin').value })
 $('logout').onclick = () => call('identity_logout')
 $('search').onclick = search
 $('q').onkeydown = (e) => { if (e.key === 'Enter') search() }
 $('register').onclick = () => {
-  if (!selected) return ($('out').textContent = 'Selecciona un producto')
+  if (!selected) return out('Selecciona un producto')
   pendingOpId ??= newOpId()
   call('local_sim_create', { opId: pendingOpId, code: selected.sku, qty: Number($('qty').value) }).then(() => { pendingOpId = null })
 }
@@ -93,6 +98,7 @@ $('recover').onclick = () => call('identity_recover_export')
 $('backup').onclick = () => call('storage_backup')
 $('restore').onclick = () => call('storage_restore', { name: $('backupName').value.trim() })
 $('verify').onclick = () => call('storage_verify')
+}
 addEventListener('online', refresh)
 addEventListener('offline', refresh)
 refresh()

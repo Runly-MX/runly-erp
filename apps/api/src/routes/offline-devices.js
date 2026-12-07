@@ -36,6 +36,18 @@ export function createOfflineDevicesRouter({ prisma, getUserContext, resolveTena
   const body = async (c) => c.req.json().catch(() => ({}))
 
   app.get('/offline-devices/trust', run(async (c) => c.json({ data: await devices.trust() })))
+  // F02-F provisioning from the terminal: no company header needed for the first step (list of companies).
+  app.get('/offline-devices/provision-options', async (c) => {
+    try {
+      const ctx = await getUserContext(c)
+      if (!ctx?.profile) return c.json({ error: 'No autorizado.' }, 401)
+      return c.json({ data: await devices.provisionOptions({ actorId: ctx.profile.id, companyId: c.req.query('companyId') || null, appId: c.req.query('appId') || 'runly.pos' }) })
+    } catch (err) {
+      if (err instanceof OfflineDeviceError) return c.json({ error: err.message, code: err.code }, err.status)
+      console.error('[offline-devices]', err?.message ?? err)
+      return c.json({ error: 'Error interno' }, 500)
+    }
+  })
   app.get('/offline-devices', run(async (c, ctx) => c.json({ data: await devices.list(ctx) })))
   app.post('/offline-devices/provision', run(async (c, ctx) => c.json({ data: await devices.provision({ ...ctx, body: await body(c) }) }, 201)))
   app.post('/offline-devices/:id/renew', run(async (c, ctx) => {
