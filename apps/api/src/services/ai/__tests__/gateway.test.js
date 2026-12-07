@@ -56,6 +56,9 @@ test("variants: fixed endpoints, loopback-only override, request extras, cost an
   assert.deepEqual(gatewayRequestExtras("openrouter", { zdr: true }).extraBody, { provider: { zdr: true, data_collection: "deny" } });
   assert.deepEqual(gatewayRequestExtras("vercel", { zdr: true }).extraBody, { providerOptions: { gateway: { zeroDataRetention: true } } });
   assert.deepEqual(gatewayRequestExtras("vercel").extraBody, {});
+  // The budget's price caps the upstream OpenRouter may pick (0.09 / 0.18 USD per million tokens).
+  assert.deepEqual(gatewayRequestExtras("openrouter", { zdr: true, maxPrice: { input: 90000n, output: 180000n } }).extraBody,
+    { provider: { zdr: true, data_collection: "deny", max_price: { prompt: 0.09, completion: 0.18 } } });
   assert.equal(reportedCostMicro("openrouter", { usage: { cost: 0.00042 } }), 420n);
   assert.equal(reportedCostMicro("vercel", { usage: { prompt_tokens: 3 } }), null, "unknown is null, not 0");
   assert.equal(effectiveProviderOf("openrouter", { provider: "DeepInfra" }), "DeepInfra");

@@ -2,7 +2,7 @@
 // fallback only along this list). No model is used to choose. Pure: everything comes in through `input`.
 import { resolveProviders } from "./ai-providers.js";
 import { TASK_PROFILES } from "./ai-task-profiles.js";
-import { findModel, pickModel } from "./gateway/model-catalog.js";
+import { findModel, pickModel, priceFor } from "./gateway/model-catalog.js";
 import { gatewayEndpoint, gatewayRequestExtras } from "./gateway/gateway-variants.js";
 import { DEFAULT_SETTINGS, privacyFor } from "./ai-settings.js";
 
@@ -66,7 +66,7 @@ export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy 
       gateway = {
         provider: "gateway", gateway: variant, model: entry.ids[variant], entry, baseUrl: ep.baseUrl, apiPath: ep.apiPath,
         apiKey: null, privacy: settings.gateway.zdr ? "external-zdr" : "external", paid: true,
-        ...gatewayRequestExtras(variant, { zdr: settings.gateway.zdr }),
+        ...gatewayRequestExtras(variant, { zdr: settings.gateway.zdr, maxPrice: priceFor(entry, variant, snapshot) }),
       };
     }
   }

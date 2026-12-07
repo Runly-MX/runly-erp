@@ -23,9 +23,15 @@ export function gatewayEndpoint(variant, env = {}) {
 
 // Extra request fields. zdr: require Zero Data Retention upstream. No require_parameters: OpenRouter would then drop
 // providers that ignore one optional parameter (temperature), and every curated model supports tools anyway.
-export function gatewayRequestExtras(variant, { zdr = false } = {}) {
+// maxPrice (pico-USD per token = micro-USD per million): OpenRouter never routes to an upstream dearer than the price
+// the budget reserved with (ZDR endpoints of one model can cost several times the listed price).
+export function gatewayRequestExtras(variant, { zdr = false, maxPrice = null } = {}) {
   if (variant === "openrouter") {
-    return { extraBody: zdr ? { provider: { zdr: true, data_collection: "deny" } } : {}, extraHeaders: { "X-Title": "Runly" } };
+    const provider = {
+      ...(zdr ? { zdr: true, data_collection: "deny" } : {}),
+      ...(maxPrice ? { max_price: { prompt: Number(maxPrice.input) / 1e6, completion: Number(maxPrice.output) / 1e6 } } : {}),
+    };
+    return { extraBody: Object.keys(provider).length ? { provider } : {}, extraHeaders: { "X-Title": "Runly" } };
   }
   return { extraBody: zdr ? { providerOptions: { gateway: { zeroDataRetention: true } } } : {}, extraHeaders: {} };
 }
