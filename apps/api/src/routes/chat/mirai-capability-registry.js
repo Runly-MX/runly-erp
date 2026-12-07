@@ -9,34 +9,25 @@
 import { hasScopedPermission } from "./mirai-scoped-context.js";
 import { buildActionContext } from "./mirai-proposal-service.js";
 
-const MODULE_CACHE_MS = 30_000;
-
 export function createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities }) {
   const byModule = new Map(capabilities.map((c) => [c.moduleKey, c]));
   const actionModule = new Map(capabilities.flatMap((c) => (c.actions ?? []).map((a) => [a.key, c.moduleKey])));
-  let moduleCache = { at: 0, keys: new Set() };
-  const companyCache = new Map(); // companyId -> { at, disabled: Set<moduleKey> }
-
+  // No cache: a module disabled or uninstalled by an admin must stop being usable (tools and proposal confirmations) on the very
+  // next call, in every API process. Two small indexed reads per turn.
   async function installedModuleKeys() {
-    if (Date.now() - moduleCache.at < MODULE_CACHE_MS) return moduleCache.keys;
     const rows = await prisma.runlyModule.findMany({
       where: { key: { in: [...byModule.keys()] }, status: "INSTALLED", enabled: true },
       select: { key: true },
     });
-    moduleCache = { at: Date.now(), keys: new Set(rows.map((r) => r.key)) };
-    return moduleCache.keys;
+    return new Set(rows.map((r) => r.key));
   }
 
   async function disabledForCompany(companyId) {
-    const cached = companyCache.get(companyId);
-    if (cached && Date.now() - cached.at < MODULE_CACHE_MS) return cached.disabled;
     const rows = await prisma.companyModule.findMany({
       where: { companyId, enabled: false },
       select: { module: { select: { key: true } } },
     });
-    const disabled = new Set(rows.map((r) => r.module?.key).filter(Boolean));
-    companyCache.set(companyId, { at: Date.now(), disabled });
-    return disabled;
+    return new Set(rows.map((r) => r.module?.key).filter(Boolean));
   }
 
   async function enabledModuleKeys(companyId) {
