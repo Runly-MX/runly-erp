@@ -44,13 +44,24 @@ export function createAiMeter() {
   const calls = [];
   return {
     calls,
-    record({ task, provider = null, model = null, usage = null, ms = null, attempts = null, estimatedInput = null, error = null, cancelled = false }) {
+    // route (Block D, from ai-router runTask): gateway, effective upstream provider, generation id, costs in micro-USD
+    // as strings (estimated from catalog prices; reported by the gateway; null = unknown), fallback, failure class.
+    record({ task, provider = null, model = null, usage = null, ms = null, attempts = null, estimatedInput = null, error = null, cancelled = false, route = null }) {
       calls.push({
         task, provider, model, usage: normalizeUsage(usage), ms: count(ms), attempts: count(attempts),
         estimatedInput: count(estimatedInput), ...(error ? { error: String(error).slice(0, 120) } : {}), ...(cancelled ? { cancelled: true } : {}),
+        ...routeFields(route),
       });
     },
   };
+}
+
+const ROUTE_KEYS = ["gateway", "effectiveProvider", "generationId", "costEstimatedMicro", "costReportedMicro", "fallbackFrom", "failure", "spendId", "charged"];
+function routeFields(route) {
+  if (!route) return {};
+  const out = {};
+  for (const k of ROUTE_KEYS) if (route[k] != null) out[k] = typeof route[k] === "bigint" ? route[k].toString() : route[k];
+  return out;
 }
 
 const sum = (calls, key) => {
