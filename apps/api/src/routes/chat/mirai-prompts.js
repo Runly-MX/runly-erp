@@ -131,6 +131,8 @@ export function turnErrorText(err) {
   if (TOO_LARGE_RE.test(String(err?.message ?? ""))) {
     return "Ese texto es demasiado largo para procesarlo de una sola vez. Si es la transcripcion de una llamada, abrela en Grabaciones > Transcripcion > \"Minuta y resumen\" y la analizo por partes; si es otro texto, enviamelo en partes mas cortas.";
   }
+  // Block D: budget, privacy and availability refusals carry their own explanation for the person.
+  if (["budget", "privacy", "unavailable"].includes(err?.failure)) return String(err.message);
   return err?.status === 429
     ? "Llegue al limite de uso del proveedor de IA por este minuto. Espera un momento y vuelve a preguntar."
     : "No pude responder ahora mismo, intentalo de nuevo en un momento.";

@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import { toLocalIso } from "@runly/core";
 import { createAiRouter } from "../../services/ai/ai-router.js";
 import { AiClientError } from "../../services/ai/ai-client.js";
-import { isLocalEnabled } from "../../services/ai/ai-providers.js";
+import { isAiAvailable } from "../../services/ai/ai-runtime.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
 import { stripMentionTokens } from "../../lib/mention-utils.js";
 import { ChatServiceError } from "./chat-service-error.js";
@@ -165,7 +165,7 @@ export function createMiraiService({
   const channelRunners = buildChannelToolRunners({ prisma, callTranscriptService });
 
   function isConfigured() {
-    return Boolean(env.GROQ_API_KEY) || isLocalEnabled(env);
+    return isAiAvailable("mirai_chat", env);
   }
 
   function checkRate(actorProfileId) {
@@ -281,11 +281,12 @@ export function createMiraiService({
     const started = Date.now();
     const estimatedInput = estimateRequestTokens(messages, tools);
     try {
-      const out = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal });
-      meter?.record({ task, provider: out.provider, model: out.model, usage: out.usage, ms: Date.now() - started, attempts: out.attempts, estimatedInput });
+      // meter.operation (Block D): one budget reservation for every round of the turn.
+      const out = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal, operation: meter?.operation ?? null, feature: meter?.operation?.feature ?? "mirai" });
+      meter?.record({ task, provider: out.provider, model: out.model, usage: out.usage, ms: Date.now() - started, attempts: out.attempts, estimatedInput, route: out.route });
       return out.message;
     } catch (err) {
-      meter?.record({ task, model: m ?? null, ms: Date.now() - started, attempts: err?.attempts ?? null, estimatedInput, error: err?.message ?? err, cancelled: Boolean(signal?.aborted) });
+      meter?.record({ task, model: m ?? null, ms: Date.now() - started, attempts: err?.attempts ?? null, estimatedInput, error: err?.message ?? err, cancelled: Boolean(signal?.aborted), route: err?.route ?? (err?.failure ? { failure: err.failure } : null) });
       if (respectRateLimit && err instanceof AiClientError && err.status === 429) {
         throw new ChatServiceError('La IA alcanzó el límite temporal del proveedor. Espera un momento y vuelve a enviar; no se ha creado ningún registro.', 429);
       }

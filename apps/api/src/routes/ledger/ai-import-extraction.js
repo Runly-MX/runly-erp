@@ -1,7 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import { fileURLToPath } from 'node:url'
 import { createAiRouter } from '../../services/ai/ai-router.js'
-import { isLocalEnabled } from '../../services/ai/ai-providers.js'
+import { isAiAvailable } from '../../services/ai/ai-runtime.js'
 import { isValidRow } from './ai-import-dedup.js'
 
 const WORKER_PATH = fileURLToPath(new URL('../../services/ledger-import-pdf-worker.js', import.meta.url))
@@ -75,8 +75,8 @@ function extractJsonObject(text) {
 // extraction) and suggestColumnMapping (CSV/XLSX header mapping) so neither
 // duplicates the HTTP/retry plumbing.
 async function callGroqText({ systemPrompt, userContent, env = process.env, fetchImpl, aiRouter }) {
-  if (!env.GROQ_API_KEY && !isLocalEnabled(env)) {
-    throw new ExtractionError('Importacion con IA no configurada (falta GROQ_API_KEY).', 503)
+  if (!isAiAvailable('ledger_import_text', env)) {
+    throw new ExtractionError('Importacion con IA no configurada.', 503)
   }
   // aiRouter should be supplied by any caller that lives longer than one
   // request (a route factory, a service) so the circuit breaker's state

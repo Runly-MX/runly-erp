@@ -8,7 +8,7 @@
 // See docs/superpowers/specs/2026-09-26-module-help-assistant-phase2-design.md.
 import { createHelpService } from "../../services/help-service.js";
 import { createAiRouter } from "../../services/ai/ai-router.js";
-import { isLocalEnabled } from "../../services/ai/ai-providers.js";
+import { isAiAvailable } from "../../services/ai/ai-runtime.js";
 
 const RATE_MAX = 20;
 const RATE_WINDOW_MS = 60_000;
@@ -41,7 +41,7 @@ export function createHelpAssistantService({ prisma, helpService, env = process.
   const buckets = new Map();
 
   function isConfigured() {
-    return Boolean(env.GROQ_API_KEY) || isLocalEnabled(env);
+    return isAiAvailable("help_assistant", env);
   }
 
   function checkRate(actorId) {

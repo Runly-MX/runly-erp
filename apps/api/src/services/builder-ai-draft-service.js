@@ -6,7 +6,7 @@
 import { FIELD_TYPES, MODULE_ICON_NAMES } from '@runly/module-engine'
 import { EXTERNAL_RELATION_TARGETS, normalizeModuleDefinition, validateModuleDefinition } from '@runly/module-compiler'
 import { createAiRouter } from './ai/ai-router.js'
-import { isLocalEnabled } from './ai/ai-providers.js'
+import { isAiAvailable } from './ai/ai-runtime.js'
 
 export class BuilderAiDraftError extends Error {
   constructor(message, status = 502, code = 'ai_draft_failed') {
@@ -108,7 +108,7 @@ function parseJson(text) {
 
 export function createBuilderAiDraftService({ env = process.env, fetchImpl, aiRouter = null } = {}) {
   const router = aiRouter ?? createAiRouter({ env, fetchImpl })
-  const isConfigured = () => Boolean(env.GROQ_API_KEY) || isLocalEnabled(env)
+  const isConfigured = () => isAiAvailable('builder_draft', env)
 
   async function ask(messages) {
     const { message } = await router.runTask({ task: 'builder_draft', messages, jsonMode: true, maxTokens: 4000, temperature: 0.2, timeoutMs: 60_000 })

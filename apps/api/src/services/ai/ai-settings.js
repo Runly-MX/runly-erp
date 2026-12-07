@@ -1,0 +1,63 @@
+// Instance AI settings (MirAI 2.0 Block D), non-secret, in instance_config['ai.settings'] as validated JSON.
+// No row = the behaviour before Block D (Groq/Ollama from env, no Gateway). Keys never live here (ai-credentials.js).
+import { z } from "zod";
+import { TASK_PROFILES } from "./ai-task-profiles.js";
+import { MODEL_CATALOG } from "./gateway/model-catalog.js";
+
+export const SETTINGS_KEY = "ai.settings";
+export const SNAPSHOT_KEY = "ai.catalog.snapshot";
+export const DATA_CLASSES = ["general", "business", "financial", "documents", "images", "transcripts"];
+export const PRIVACY_LEVELS = ["external", "zdr", "local"];
+export const PROFILES = ["economy", "balanced", "advanced", "custom"];
+const TASKS = Object.keys(TASK_PROFILES);
+const MODEL_KEYS = MODEL_CATALOG.map((e) => e.key);
+
+const validZone = (tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };
+
+export const aiSettingsSchema = z.object({
+  v: z.literal(1).default(1),
+  enabled: z.boolean().default(true),
+  groq: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
+  ollama: z.object({ enabled: z.boolean().default(true) }).default({ enabled: true }),
+  gateway: z.object({
+    enabled: z.boolean().default(false),
+    variant: z.enum(["openrouter", "vercel"]).nullable().default(null),
+    zdr: z.boolean().default(true),
+  }).default({ enabled: false, variant: null, zdr: true }),
+  profile: z.enum(PROFILES).default("economy"),
+  budget: z.object({
+    monthlyUsd: z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Presupuesto no válido").nullable().default(null),
+    timeZone: z.string().max(60).refine(validZone, "Zona horaria no válida").default("America/Mexico_City"),
+  }).default({ monthlyUsd: null, timeZone: "America/Mexico_City" }),
+  privacy: z.object({
+    classes: z.partialRecord(z.enum(DATA_CLASSES), z.enum(PRIVACY_LEVELS)).default({}),
+  }).default({ classes: {} }),
+  advanced: z.object({
+    tasks: z.partialRecord(z.enum(TASKS), z.object({
+      provider: z.enum(["auto", "groq", "ollama", "gateway"]).default("auto"),
+      model: z.enum(MODEL_KEYS).nullable().default(null),
+    })).default({}),
+    allowedModels: z.array(z.enum(MODEL_KEYS)).max(MODEL_KEYS.length).nullable().default(null),
+    fallback: z.boolean().default(true),
+    maxOutputTokens: z.number().int().min(256).max(8000).nullable().default(null),
+    contextProfile: z.enum(["reduced", "standard", "extended"]).nullable().default(null),
+  }).default({ tasks: {}, allowedModels: null, fallback: true, maxOutputTokens: null, contextProfile: null }),
+}).superRefine((s, ctx) => {
+  if (s.gateway.enabled && !s.gateway.variant) ctx.addIssue({ code: "custom", path: ["gateway", "variant"], message: "Elige OpenRouter o Vercel AI Gateway." });
+  if (s.gateway.enabled && !(Number(s.budget.monthlyUsd) > 0)) ctx.addIssue({ code: "custom", path: ["budget", "monthlyUsd"], message: "El Gateway necesita un presupuesto mensual mayor que cero." });
+});
+
+export const DEFAULT_SETTINGS = aiSettingsSchema.parse({});
+
+// Stored JSON -> settings; a damaged row falls back to the defaults (never to a looser configuration than stored:
+// the Gateway stays off).
+export function readSettings(raw) {
+  if (raw == null) return { ...DEFAULT_SETTINGS, stored: false };
+  let value = raw;
+  if (typeof raw === "string") { try { value = JSON.parse(raw); } catch { value = null; } }
+  const parsed = aiSettingsSchema.safeParse(value);
+  return parsed.success ? { ...parsed.data, stored: true } : { ...DEFAULT_SETTINGS, stored: true, damaged: true };
+}
+
+// The privacy level an instance requires for a data class (default: external, today's behaviour).
+export const privacyFor = (settings, dataClass) => settings?.privacy?.classes?.[dataClass] ?? "external";

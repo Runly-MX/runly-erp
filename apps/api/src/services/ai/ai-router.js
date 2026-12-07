@@ -1,99 +1,152 @@
 // apps/api/src/services/ai/ai-router.js
 //
-// Deterministic AI task router (spec: docs/superpowers/specs/2026-09-26-
-// unified-ai-provider-router-design.md). Resolves { provider, model } for a
-// declared task per fixed rules, calls the shared client, and — only for a
-// local (Ollama) attempt — falls back to Groq on any failure and opens a
-// short circuit breaker after repeated failures so a dead local server
-// doesn't add latency to every subsequent request.
+// Deterministic AI task router (specs: 2026-09-26-unified-ai-provider-router-design.md; MirAI 2.0 Block D
+// 2026-12-06-mirai-block-d-gateway-design.md). For a declared task it asks for a route plan (ai-route-plan.js:
+// profile, capability, privacy, availability), then tries the targets in order:
+// - Ollama: any failure falls back to the next target (as before Block D), with a circuit breaker.
+// - Groq / Gateway: fallback only for failures that did not come from the request itself (rate, server, timeout,
+//   network, credits, budget, model), never after cancellation, never outside the plan (the plan already applied
+//   the privacy policy). At most MAX_TARGETS targets, each with its own bounded retries.
+// - Gateway calls are paid: the operation reserves budget before the first one (budget.js) and every call is
+//   checked against what is left of the reservation; costs are recorded (estimated, reported, uncertain).
+// Without a runtime (tests, scripts) the behaviour is exactly the one before Block D.
 import { chatComplete, AiClientError } from "./ai-client.js";
-import { resolveProviders } from "./ai-providers.js";
-import { TASK_PROFILES } from "./ai-task-profiles.js";
+import { planRoute } from "./ai-route-plan.js";
+import { currentAiRuntime } from "./ai-runtime.js";
+import { estimateRequestTokens } from "./ai-usage.js";
+import { BudgetError, createOperation, EXHAUSTED_TEXT } from "./budget.js";
+import { callCostMicro, maxCallCostMicro } from "./gateway/model-catalog.js";
+import { effectiveProviderOf, reportedCostMicro } from "./gateway/gateway-variants.js";
 
-const LOCAL_FAIL_THRESHOLD = 3;
-const LOCAL_COOLDOWN_MS = 60_000;
+const FALLBACK_FAILURES = new Set(["rate", "server", "timeout", "network", "credits", "budget", "model"]);
+const UNAVAILABLE_TEXT = "No hay un proveedor de IA disponible para esta tarea en este momento.";
+const PRIVACY_TEXT = "La política de privacidad de esta instancia no permite enviar estos datos a ningún proveedor de IA disponible.";
 
-function resolveModelOverride(profile, env) {
-  const vars = Array.isArray(profile.envOverrideVar) ? profile.envOverrideVar : [profile.envOverrideVar];
-  for (const v of vars) {
-    if (v && env[v]) return env[v];
-  }
-  return null;
-}
-
-function resolveGroqBaseUrl(profile, env, providers) {
-  if (profile.envBaseUrlOverrideVar && env[profile.envBaseUrlOverrideVar]) {
-    return String(env[profile.envBaseUrlOverrideVar]).replace(/\/$/, "");
-  }
-  return providers.groq.baseUrl;
-}
-
-function groqTarget(profile, env, providers, model) {
+// Legacy circuits (no runtime): per router instance, Ollama only, 3 failures -> 60 s.
+function createLocalCircuits() {
+  const map = new Map();
   return {
-    provider: "groq",
-    model,
-    baseUrl: resolveGroqBaseUrl(profile, env, providers),
-    apiPath: providers.groq.apiPath,
-    apiKey: providers.groq.apiKey,
+    open: (p) => Date.now() < (map.get(p)?.openUntil ?? 0),
+    note(p, ok) {
+      const c = map.get(p) ?? { streak: 0, openUntil: 0 };
+      if (ok) c.streak = 0;
+      else {
+        c.streak += 1;
+        if (c.streak === 3) { c.openUntil = Date.now() + 60_000; console.warn(`[ai-router] circuito local abierto tras 3 fallas; usando Groq por 60000ms.`); c.streak = 0; }
+      }
+      map.set(p, c);
+    },
   };
 }
 
-export function createAiRouter({ env = process.env, fetchImpl } = {}) {
-  let localFailStreak = 0;
-  let localOpenUntil = 0;
+export function createAiRouter({ env = process.env, fetchImpl, runtime = null } = {}) {
+  const local = createLocalCircuits();
+  const rt = () => runtime ?? currentAiRuntime();
 
-  function resolve({ task, explicitModel }) {
-    const profile = TASK_PROFILES[task];
-    if (!profile) throw new Error(`Tarea de IA desconocida: ${task}`);
-    const providers = resolveProviders(env);
-    const modelOverride = explicitModel || resolveModelOverride(profile, env);
-
-    if (modelOverride) return groqTarget(profile, env, providers, modelOverride);
-
-    const circuitOpen = Date.now() < localOpenUntil;
-    if (!profile.localCapable || !providers.ollama.enabled || circuitOpen) {
-      return groqTarget(profile, env, providers, profile.groqDefaultModel);
-    }
-    const model = profile.weight === "light" ? providers.ollama.modelLight : providers.ollama.modelHeavy;
-    return { provider: "ollama", model, baseUrl: providers.ollama.baseUrl, apiPath: providers.ollama.apiPath, apiKey: null };
+  function plan(task, opts) {
+    const r = rt();
+    if (r) return r.plan(task, opts);
+    return planRoute({ task, env, legacy: true, circuitOpen: local.open, ...opts });
   }
+  const noteResult = (provider, ok) => (rt() ? rt().noteResult(provider, ok) : local.note(provider, ok));
 
   async function runTask({
     task, model, messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort,
     timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, validateResponse, signal,
+    operation = null, feature = null, companyId = null,
   }) {
-    const resolved = resolve({ task, explicitModel: model });
-    const shared = { messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal };
-
-    if (resolved.provider !== "ollama") {
-      return chatComplete({ ...resolved, ...shared });
+    const estimatedInput = estimateRequestTokens(messages, tools);
+    const { targets, reason } = plan(task, { explicitModel: model, contextTokens: estimatedInput });
+    if (!targets.length) {
+      throw new AiClientError(reason === "privacy" ? PRIVACY_TEXT : UNAVAILABLE_TEXT, { status: 503, failure: reason === "privacy" ? "privacy" : "unavailable" });
     }
-
+    const cap = rt()?.settings?.().advanced?.maxOutputTokens ?? null;
+    const outputCap = cap ? Math.min(maxTokens ?? 1000, cap) : maxTokens;
+    const shared = { messages, tools, toolChoice, temperature, maxTokens: outputCap, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal };
+    const ownOperation = !operation;
+    const op = operation ?? createOperation({ feature: feature ?? task, companyId, rounds: 1 });
+    let lastErr = null;
+    let fallbackFrom = null;
     try {
-      const result = await chatComplete({ ...resolved, ...shared });
-      if (validateResponse && !validateResponse(result.message)) {
-        throw new AiClientError("Ollama devolvio una respuesta invalida.", { status: 502 });
+      for (let i = 0; i < targets.length; i += 1) {
+        const target = targets[i];
+        const last = i === targets.length - 1;
+        try {
+          const result = target.paid
+            ? await runPaid(target, { task, shared: { ...shared, maxAttempts: last ? maxAttempts : 1 }, op, estimatedInput, maxTokens: outputCap ?? 1000 })
+            : await runFree(target, shared);
+          if (target.provider === "ollama" && validateResponse && !validateResponse(result.message)) {
+            throw new AiClientError("Ollama devolvio una respuesta invalida.", { status: 502, failure: "invalid" });
+          }
+          noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, true);
+          return { ...result, ...(fallbackFrom ? { fallbackFrom } : {}), route: { ...(result.route ?? {}), ...(fallbackFrom ? { fallbackFrom } : {}) } };
+        } catch (err) {
+          // A cancelled turn is not a provider failure: no circuit, no fallback.
+          if (signal?.aborted) throw withRoute(err, fallbackFrom);
+          lastErr = err;
+          const failure = err instanceof BudgetError ? "budget" : err?.failure;
+          if (target.provider === "ollama") {
+            console.warn(`[ai-router] intento local fallido para "${task}": ${err?.message ?? err}`);
+            noteResult("ollama", false);
+          } else if (!(err instanceof BudgetError)) {
+            noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, false);
+            if (!FALLBACK_FAILURES.has(failure)) throw withRoute(err, fallbackFrom);
+          }
+          fallbackFrom = target.paid ? `gateway:${target.gateway}` : target.provider;
+        }
       }
-      if (localFailStreak > 0) {
-        console.warn(`[ai-router] Ollama respondio de nuevo tras ${localFailStreak} falla(s); circuito cerrado.`);
-      }
-      localFailStreak = 0;
-      return result;
-    } catch (err) {
-      // A cancelled turn is not a local failure: no circuit trip, no Groq fallback.
-      if (signal?.aborted) throw err;
-      console.warn(`[ai-router] intento local fallido para "${task}": ${err?.message ?? err}`);
-      localFailStreak += 1;
-      if (localFailStreak === LOCAL_FAIL_THRESHOLD) {
-        localOpenUntil = Date.now() + LOCAL_COOLDOWN_MS;
-        console.warn(`[ai-router] circuito local abierto tras ${localFailStreak} fallas; usando Groq por ${LOCAL_COOLDOWN_MS}ms.`);
-      }
-      const profile = TASK_PROFILES[task];
-      const providers = resolveProviders(env);
-      const fallback = groqTarget(profile, env, providers, profile.groqDefaultModel);
-      return { ...(await chatComplete({ ...fallback, ...shared })), fallbackFrom: "ollama" };
+      if (lastErr instanceof BudgetError) throw new AiClientError(lastErr.reason === "exhausted" ? EXHAUSTED_TEXT : lastErr.message, { status: 402, failure: "budget" });
+      throw withRoute(lastErr, fallbackFrom);
+    } finally {
+      if (ownOperation && op.spendId) await rt()?.budget.settle(op.spendId).catch(() => {});
     }
   }
 
-  return { runTask };
+  async function runFree(target, shared) {
+    const result = await chatComplete({ ...target, ...shared });
+    return { ...result, route: { charged: result.charged || undefined } };
+  }
+
+  // Paid call: reserve (once per operation), check the call against the reservation, call, record its cost.
+  async function runPaid(target, { task, shared, op, estimatedInput, maxTokens }) {
+    const r = rt();
+    if (!r) throw new AiClientError(UNAVAILABLE_TEXT, { status: 503, failure: "unavailable" });
+    const callMax = maxCallCostMicro(target.entry, target.gateway, { inputTokens: estimatedInput, maxOutputTokens: maxTokens }, r.snapshot());
+    if (callMax == null) throw new BudgetError("No se pudo acotar el costo de esta operación.", "unbounded");
+    if (!op.spendId) {
+      const opMax = op.inputTokens ? maxCallCostMicro(target.entry, target.gateway, { inputTokens: op.inputTokens, maxOutputTokens: maxTokens * op.rounds }, r.snapshot()) : null;
+      const amount = opMax != null && opMax > callMax ? opMax : callMax * BigInt(op.rounds);
+      op.spendId = await r.budget.reserve({ amountMicro: amount, companyId: op.companyId, feature: op.feature, task, provider: "gateway", gateway: target.gateway, model: target.model });
+      op.reservedMicro = amount;
+    }
+    if (op.reservedMicro - op.spentMicro < callMax) throw new BudgetError("Esta operación ya usó el presupuesto que reservó.", "exhausted");
+    const apiKey = await r.credentials.keyFor(target.gateway);
+    if (!apiKey) throw new AiClientError(UNAVAILABLE_TEXT, { status: 503, failure: "auth" });
+    try {
+      const result = await chatComplete({ ...target, ...shared, apiKey, dialect: "gateway", provider: "gateway" });
+      const usage = result.usage ?? {};
+      const estimated = callCostMicro(target.entry, target.gateway, { inputTokens: usage.prompt_tokens ?? estimatedInput, outputTokens: usage.completion_tokens ?? maxTokens }, r.snapshot());
+      const reported = reportedCostMicro(target.gateway, result.payload);
+      const uncertain = callMax * BigInt(result.charged ?? 0);
+      await r.budget.charge(op.spendId, { estimatedMicro: estimated, reportedMicro: reported, uncertainMicro: uncertain, inputTokens: usage.prompt_tokens ?? null, outputTokens: usage.completion_tokens ?? null, generationId: result.payload?.id ?? null });
+      op.spentMicro += (reported != null && reported > estimated ? reported : estimated) + uncertain;
+      return {
+        ...result, provider: "gateway",
+        route: { gateway: target.gateway, effectiveProvider: effectiveProviderOf(target.gateway, result.payload), generationId: result.payload?.id ?? null, costEstimatedMicro: estimated, costReportedMicro: reported, spendId: op.spendId, charged: result.charged || undefined },
+      };
+    } catch (err) {
+      const uncertain = callMax * BigInt(err?.charged ?? 0);
+      await r.budget.charge(op.spendId, { estimatedMicro: 0n, reportedMicro: null, uncertainMicro: uncertain, failure: err?.failure ?? "error" }).catch(() => {});
+      op.spentMicro += uncertain;
+      err.route = { gateway: target.gateway, spendId: op.spendId, failure: err?.failure ?? null, charged: err?.charged || undefined };
+      throw err;
+    }
+  }
+
+  return { runTask, plan };
+}
+
+function withRoute(err, fallbackFrom) {
+  if (err && fallbackFrom) err.route = { ...(err.route ?? {}), fallbackFrom };
+  return err;
 }

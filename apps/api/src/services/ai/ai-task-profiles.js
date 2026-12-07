@@ -19,20 +19,29 @@
 // groqDefaultModel: the model sent to Groq both when routing normally
 //   resolves to Groq for this task, and as the fallback model when a local
 //   (Ollama) attempt fails — see ai-router.js's circuit breaker.
+// Block D (MirAI 2.0, spec 2026-12-06-mirai-block-d-gateway-design.md):
+// dataClass: what the request carries (general | business | financial | documents | images | transcripts); the
+//   instance privacy policy decides which targets may receive it.
+// needs: capabilities the model must have on the Gateway (tools, structured, vision).
+// gateway: false keeps the task off the Gateway (Groq-specific live search; vision until Block E).
+// gatewayPreferred: the balanced profile sends this heavy task to the Gateway first.
 export const TASK_PROFILES = {
   mirai_classify: {
+    dataClass: "business", needs: {}, gateway: true, gatewayPreferred: false,
     weight: "light",
     localCapable: true,
     envOverrideVar: "CHAT_MIRAI_ROUTER_MODEL",
     groqDefaultModel: "openai/gpt-oss-120b",
   },
   mirai_chat: {
+    dataClass: "business", needs: { tools: true }, gateway: true, gatewayPreferred: false,
     weight: "heavy",
     localCapable: true,
     envOverrideVar: "CHAT_MIRAI_MODEL",
     groqDefaultModel: "openai/gpt-oss-120b",
   },
   mirai_web: {
+    dataClass: "general", needs: {}, gateway: false, gatewayPreferred: false,
     weight: "heavy",
     localCapable: false,
     envOverrideVar: "CHAT_MIRAI_WEB_MODEL",
@@ -40,24 +49,28 @@ export const TASK_PROFILES = {
   },
   // "Crear con IA" in the Module Builder: description -> module definition JSON.
   builder_draft: {
+    dataClass: "general", needs: { structured: true }, gateway: true, gatewayPreferred: true,
     weight: "heavy",
     localCapable: true,
     envOverrideVar: "BUILDER_DRAFT_MODEL",
     groqDefaultModel: "openai/gpt-oss-120b",
   },
   help_assistant: {
+    dataClass: "general", needs: {}, gateway: true, gatewayPreferred: false,
     weight: "light",
     localCapable: true,
     envOverrideVar: "HELP_ASSISTANT_MODEL",
     groqDefaultModel: "openai/gpt-oss-120b",
   },
   pfm_vision: {
+    dataClass: "images", needs: { vision: true }, gateway: false, gatewayPreferred: false,
     weight: "heavy",
     localCapable: false,
     envOverrideVar: "PFM_VISION_MODEL",
     groqDefaultModel: "qwen/qwen3.8-27b",
   },
   transcript_analysis: {
+    dataClass: "transcripts", needs: { structured: true }, gateway: true, gatewayPreferred: true,
     weight: "heavy",
     localCapable: true,
     // NOTE: setting CHAT_MIRAI_MODEL (even if you only meant to pin
@@ -70,6 +83,7 @@ export const TASK_PROFILES = {
     groqDefaultModel: "openai/gpt-oss-120b",
   },
   ledger_import_text: {
+    dataClass: "financial", needs: { structured: true }, gateway: true, gatewayPreferred: true,
     weight: "heavy",
     localCapable: true,
     envOverrideVar: "LEDGER_IMPORT_MODEL",

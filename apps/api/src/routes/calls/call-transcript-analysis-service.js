@@ -6,7 +6,7 @@
 // next to chat-service.js).
 import { signAiProof, verifyAiProof, AiProofTokenError } from "../../lib/ai-proof-token.js";
 import { createAiRouter } from "../../services/ai/ai-router.js";
-import { isLocalEnabled } from "../../services/ai/ai-providers.js";
+import { isAiAvailable } from "../../services/ai/ai-runtime.js";
 import { resolveTokenBudget, digestMaxChars } from "./transcript-map-reduce.js";
 import { sanitizePairs, applyPairsToSegments } from "./call-transcript-corrections.js";
 import {
@@ -87,8 +87,8 @@ export function createCallTranscriptAnalysisService({
   const aiRouter = createAiRouter({ env, fetchImpl });
 
   async function callGroq(transcriptText, referenceDateIso, moduleAdditions, glossary = []) {
-    if (!env.GROQ_API_KEY && !isLocalEnabled(env)) {
-      throw new CallTranscriptAnalysisError("Analisis con IA no configurado (falta GROQ_API_KEY).", 503);
+    if (!isAiAvailable("transcript_analysis", env)) {
+      throw new CallTranscriptAnalysisError("Analisis con IA no configurado.", 503);
     }
     const messages = [
       { role: "system", content: buildSystemPrompt(referenceDateIso, moduleAdditions, glossary) },
