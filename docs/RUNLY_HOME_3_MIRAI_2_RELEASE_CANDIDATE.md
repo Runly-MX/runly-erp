@@ -821,3 +821,59 @@ Lo que F03-B declara NO APTO (dos cajas Windows, comprobantes bajo Edge, recuper
 3. Esta autorización no declara POS offline ni Edge listos para uso: siguen en laboratorio.
 
 No se hizo push ni se publicaron imágenes.
+
+## 21. Procedimiento de publicación (2026-12-07)
+
+### 21.1 Estado verificado
+
+| Punto | Estado |
+|---|---|
+| Git | `main` limpio, 14 commits por delante de `origin/main`, 0 por detrás: push de avance rápido |
+| Privacidad | 0 hallazgos (`b33b4b700`, sin excepciones nuevas) |
+| CI reproducida en local | Quality Gates `fast`: verde salvo lint por artefactos locales ignorados de Rust (fuera de ellos, 0 errores). Security Gates: `test:security` 168/168, `test:home-security` 74/74, `verify:home-security` 24/24 y 21/21 |
+| Migraciones | Diez, actualización 7/7 desde Home 2.2; solo `20270206000000_mirai_history_sources` es nueva respecto a `origin/main` |
+| Instalador | 182/182; sin cambios respecto a `origin/main` (`2026.12.07.1`) |
+| API | Arranca en las pilas desechables con el árbol final |
+| Web | `build:web` correcto |
+| Worker | Importaciones resueltas; solo agrega trabajos de Home y MirAI |
+| POS y Edge | Inactivos en instalaciones publicadas (§20) |
+
+### 21.2 Qué hace `pnpm docker:release` (`infra/docker/build-push.mjs`)
+
+- Construye desde el **árbol local** (contexto `.`): incluye cambios sin commit y archivos sin seguimiento que no excluya `.dockerignore`. Si otra sesión tiene cambios a medio hacer, entran en la imagen.
+- Decide qué publicar comparando con `infra/docker/.release-state.json` (por máquina): hoy API, Worker y Web (último registro `f88f9103e`); Content OCR, Transcriber, TTS, DWG y Backup sin cambios.
+- Publica **directamente** `api-latest`, `worker-latest` y `web-latest` (`linux/amd64`; `--arm64` para multiarquitectura). No crea etiqueta inmutable ni guarda el digest anterior para volver.
+- No publica el instalador: solo verifica su integridad e indica que se publica aparte.
+
+Con el árbol limpio funcionaría, pero no es el procedimiento recomendado.
+
+### 21.3 Procedimiento recomendado: `infra/docker/release-selective.mjs`
+
+Construye desde `git archive <sha>` (solo lo commiteado), publica etiquetas inmutables `<imagen>-<sha12>` y se niega a sobrescribirlas, promueve `-latest` por digest y guarda el digest anterior en `.artifacts/releases/<sha12>.json` para rollback. Las imágenes `-latest` actuales son `linux/amd64`, igual que las que produce. El instalador se publica con el propio push: `update-local.sh` y `update-external.sh` descargan el instalador del commit de `main`.
+
+Comandos, en la raíz del repositorio y en este orden:
+
+```bash
+git push origin main
+gh run list --branch main --limit 4
+node infra/docker/release-selective.mjs --images=api,web,worker
+node infra/docker/release-selective.mjs --images=api,web,worker --build
+node infra/docker/release-selective.mjs --images=api,web,worker --push --confirm=<sha12>
+node infra/docker/release-selective.mjs --images=api,web,worker --promote --confirm=<sha12>
+node infra/docker/build-push.mjs --mark-released --api --web --worker
+docker buildx imagetools inspect raulbellosom/runlyerp:api-latest
+docker buildx imagetools inspect raulbellosom/runlyerp:web-latest
+docker buildx imagetools inspect raulbellosom/runlyerp:worker-latest
+```
+
+- Antes de compilar: los cuatro workflows del SHA en `success`. El trabajo de la pila desechable de Security Gates se puede lanzar manualmente si se quiere en CI (ya corrió en local).
+- `<sha12>` son los 12 primeros caracteres que imprime el plan; debe coincidir con `git rev-parse origin/main`.
+- Tras `--promote`, cada digest de `-latest` debe coincidir con el registrado en `.artifacts/releases/<sha12>.json`; el mismo archivo imprime el comando de rollback por imagen (`docker buildx imagetools create -t ...-latest raulbellosom/runlyerp@<digest anterior>`).
+- `--mark-released` solo sincroniza el registro de `build-push.mjs` para que un `pnpm docker:release` posterior no reconstruya lo mismo.
+- No reconstruir Content OCR, Transcriber, TTS, DWG ni Backup.
+
+Después, en cada VPS, §19.7.
+
+### 21.4 Dictamen
+
+**APTO PARA PUBLICAR.** No hay bloqueos reales: la CI que fallaba quedó corregida y POS y Edge permanecen inactivos sin configuración adicional.
