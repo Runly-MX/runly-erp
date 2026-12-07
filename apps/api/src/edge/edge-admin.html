@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runly Edge</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f7f7f8; --fg: #18181b; --muted: #52525b; --card: #fff; --line: #e4e4e7; --accent: #c2410c; --ok: #15803d; --bad: #b91c1c }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0f0f12; --fg: #f4f4f5; --muted: #a1a1aa; --card: #18181b; --line: #27272a; --ok: #4ade80; --bad: #f87171 } }
+  * { box-sizing: border-box } body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg) }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap }
+  h1 { font-size: 18px; margin: 0 } h2 { font-size: 15px; margin: 0 0 8px } main { padding: 16px 24px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px } .muted { color: var(--muted) }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 } dt { color: var(--muted) } dd { margin: 0; overflow-wrap: anywhere }
+  label { display: grid; gap: 4px; margin-bottom: 8px } input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg) }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer } button.primary { background: var(--accent); border-color: var(--accent); color: #fff }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+  table { width: 100%; border-collapse: collapse } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line) } .ok { color: var(--ok) } .bad { color: var(--bad) } [hidden] { display: none }
+</style>
+</head>
+<body>
+<header><h1>Runly Edge</h1><span class="muted" id="sub">Servidor local de la sucursal</span></header>
+<main>
+  <section id="login" aria-labelledby="lt">
+    <h2 id="lt">Iniciar sesión</h2>
+    <form id="lf">
+      <label>Usuario<input id="id" autocomplete="username" required></label>
+      <label>Contraseña<input id="pw" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Entrar</button> <span id="lm" role="status" class="bad"></span>
+    </form>
+  </section>
+  <section id="ident" hidden aria-labelledby="it"><h2 id="it">Identidad</h2><dl id="idl"></dl></section>
+  <section id="svc" hidden aria-labelledby="st"><h2 id="st">Servicio</h2><dl id="sdl"></dl></section>
+  <section id="terms" hidden aria-labelledby="tt"><h2 id="tt">Cajas vinculadas</h2><table><thead><tr><th>Caja</th><th>Estado</th><th>Concesión</th><th></th></tr></thead><tbody id="tb"></tbody></table><p id="tm" role="status"></p></section>
+  <section id="cat" hidden aria-labelledby="ct">
+    <h2 id="ct">Catálogo</h2><dl id="cdl"></dl>
+    <form id="pf" style="margin-top:12px">
+      <label>Producto (identificador)<input id="pid" required></label>
+      <label>Precio nuevo<input id="pp" inputmode="decimal" required pattern="\d{1,8}(\.\d{1,4})?"></label>
+      <button type="submit">Cambiar precio</button> <span id="pm" role="status"></span>
+    </form>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id)
+  let token = null
+  const api = async (path, opts = {}) => {
+    const r = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) } })
+    const b = await r.json().catch(() => ({}))
+    if (!r.ok) throw Object.assign(new Error(b.error ?? `Error ${r.status}`), { code: b.code })
+    return b.data
+  }
+  const dl = (el, rows) => { el.textContent = ''; for (const [k, v] of rows) { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v ?? '—'; el.append(dt, dd) } }
+  const fp = (h) => h.toUpperCase().match(/.{1,4}/g).join('-')
+  async function load() {
+    const s = await api('/edge/status')
+    for (const id of ['ident', 'svc', 'terms', 'cat']) $(id).hidden = false
+    $('login').hidden = true
+    $('sub').textContent = `${s.identity.name} · ${s.identity.mode === 'PERMANENT' ? 'Instalación local permanente' : 'Edge híbrido'}`
+    dl($('idl'), [['Edge', s.identity.edgeId], ['Empresa', s.identity.companyId], ['Sucursal', s.identity.outletId], ['Versión', s.identity.version], ['Generación de autoridad', s.identity.generation], ['Huella para vincular cajas', fp(s.identity.caFingerprint)]])
+    dl($('sdl'), [['Estado', s.service.state === 'RUNNING' ? 'En servicio' : s.service.state], ['Dirección local', s.address?.url], ['Memoria', `${s.service.memoryMb} MB`], ['Base de datos', `${(s.storage.bytes / 1048576).toFixed(1)} MB`], ['Conexión superior', s.connectivity.upstream === 'none' ? 'No requiere internet' : 'Instancia central'], ['Capacidades', Object.entries(s.capabilities).map(([r, o]) => `${r}: ${o.join(', ')}`).join(' · ')], ['Incidencias recientes', s.incidents.length ? s.incidents.map((i) => i.action).join(', ') : 'Ninguna']])
+    dl($('cdl'), [['Productos', s.catalog.products], ['Último cambio', s.catalog.lastChangeAt ? new Date(s.catalog.lastChangeAt).toLocaleString('es-MX') : '—']])
+    const tb = $('tb'); tb.textContent = ''
+    for (const d of Array.isArray(s.terminals) ? s.terminals : []) {
+      const tr = document.createElement('tr')
+      for (const v of [d.label, d.status === 'ACTIVE' ? 'Activa' : 'Revocada', d.grantExpiresAt ? new Date(d.grantExpiresAt).toLocaleDateString('es-MX') : '—']) { const td = document.createElement('td'); td.textContent = v; tr.append(td) }
+      const td = document.createElement('td')
+      if (d.status === 'ACTIVE') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Revocar'; b.onclick = async () => { b.disabled = true; try { await api(`/offline-devices/${d.id}/revoke`, { method: 'POST', body: JSON.stringify({ reason: 'Revocada desde la administración del Edge' }) }); $('tm').textContent = 'Caja revocada.'; load() } catch (e) { $('tm').textContent = e.message; b.disabled = false } }; td.append(b) }
+      tr.append(td); tb.append(tr)
+    }
+  }
+  $('lf').onsubmit = async (e) => { e.preventDefault(); $('lm').textContent = ''; try { token = (await api('/auth/login', { method: 'POST', body: JSON.stringify({ identifier: $('id').value, password: $('pw').value }) })).access_token; await load() } catch (err) { $('lm').textContent = err.message } }
+  $('pf').onsubmit = async (e) => { e.preventDefault(); try { const r = await api(`/edge/catalog/products/${encodeURIComponent($('pid').value.trim())}`, { method: 'PATCH', body: JSON.stringify({ price: $('pp').value.trim() }) }); $('pm').textContent = `Precio actualizado a ${r.price}.`; load() } catch (err) { $('pm').textContent = err.message } }
+</script>
+</body>
+</html>

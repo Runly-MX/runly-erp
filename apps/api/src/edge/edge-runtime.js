@@ -1,0 +1,83 @@
+// F03-A: Runly Edge installation state. An Edge is the commercial authority of one establishment (company + outlet)
+// for the terminals paired with it, over the LAN, without needing the internet.
+//
+// Data directory (never served, never shared with terminals):
+//   edge.json            identity token (signed by the Edge root key), root PUBLIC key, CA certificate, local admins
+//   secrets/signing.key  operational Ed25519 key (PKCS#8): signs grants and acks, like a central instance's key
+//   secrets/ca.key       the Edge CA private key (ECDSA P-256): issues the server certificate for current addresses
+// The root PRIVATE key is written once to a custody file OUTSIDE the data directory and is not needed to run: it
+// only re-signs the identity (new generation) and signs trust updates (retirement of the operational key).
+// The mode comes from the signed identity, never from an environment variable.
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve, relative, isAbsolute } from 'node:path'
+import { signEdgeIdentity, verifyEdgeIdentity } from '@runly/local-identity'
+import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyEd25519 } from '@runly/local-identity/node'
+import { createEdgeCa, fingerprintOf } from './edge-pki.js'
+
+export const EDGE_VERSION = '0.1.0-f03a'
+const kidOf = (publicKey) => createHash('sha256').update(publicKey).digest('base64url').slice(0, 16)
+const write = (file, data) => { mkdirSync(resolve(file, '..'), { recursive: true }); writeFileSync(file, data, { mode: 0o600 }) }
+const inside = (dir, file) => { const r = relative(resolve(dir), resolve(file)); return !r.startsWith('..') && !isAbsolute(r) }
+
+export class EdgeError extends Error { constructor(message, code) { super(message); this.code = code } }
+
+/** Creates a PERMANENT Edge for an existing company and outlet of this Edge's database. Refuses to overwrite. */
+export async function initEdge({ dataDir, custodyFile, prisma, companyId, outletId, name, now = Date.now() }) {
+  if (existsSync(join(dataDir, 'edge.json'))) throw new EdgeError('Este directorio ya tiene un Edge inicializado.', 'ALREADY_INITIALIZED')
+  if (!custodyFile || inside(dataDir, custodyFile)) throw new EdgeError('La custodia de la clave raíz debe quedar fuera del directorio de datos.', 'CUSTODY_INSIDE_DATA')
+  if (existsSync(custodyFile)) throw new EdgeError('El archivo de custodia ya existe.', 'CUSTODY_EXISTS')
+  const outlet = await prisma.posOutlet.findFirst({ where: { id: outletId, companyId } })
+  if (!outlet) throw new EdgeError('La sucursal no pertenece a la empresa en esta base de datos.', 'SCOPE_NOT_FOUND')
+  const existing = await prisma.instanceConfig.findUnique({ where: { key: 'instance_id' } })
+  const [{ id }] = existing ? [{ id: existing.value }] : await prisma.$queryRaw`SELECT uuidv7()::text AS id`
+  if (existing) {
+    const prior = await prisma.instanceConfig.findUnique({ where: { key: 'edge_id' } })
+    if (prior?.value !== existing.value) throw new EdgeError('Esta base de datos ya pertenece a otra instancia.', 'DATABASE_OWNED')
+  }
+  const root = generateKeyPair(), signing = generateKeyPair()
+  const ca = createEdgeCa({ edgeId: id })
+  const identity = await signEdgeIdentity({ edgeId: id, mode: 'PERMANENT', name, companyId, outletId, signingKid: kidOf(signing.publicKey), caFingerprint: ca.fingerprint, generation: 1, createdAt: now },
+    { kid: 'root', sign: signerFor(root.privateKey) })
+  write(custodyFile, JSON.stringify({ v: 'runly.edge-root-custody/v1', edgeId: id, publicKey: root.publicKey, pkcs8: root.pkcs8 }))
+  write(join(dataDir, 'secrets', 'signing.key'), signing.pkcs8)
+  write(join(dataDir, 'secrets', 'ca.key'), ca.caKeyPem)
+  write(join(dataDir, 'edge.json'), JSON.stringify({ v: 1, identity, rootKey: { kid: 'root', publicKey: root.publicKey }, caCertPem: ca.caCertPem, admins: [] }, null, 1))
+  for (const [key, value] of [['instance_id', id], ['edge_id', id]]) await prisma.instanceConfig.upsert({ where: { key }, update: { value }, create: { key, value } })
+  return { edgeId: id, fingerprint: ca.fingerprint, rootPublicKey: root.publicKey }
+}
+
+/** Loads and VERIFIES an Edge: identity signature, operational key, CA, and that the database is this Edge's. */
+export async function loadEdge({ dataDir, prisma }) {
+  const file = join(dataDir, 'edge.json')
+  if (!existsSync(file)) throw new EdgeError('Edge sin inicializar.', 'NOT_INITIALIZED')
+  const state = JSON.parse(readFileSync(file, 'utf8'))
+  const v = await verifyEdgeIdentity(state.identity, { rootKey: state.rootKey, verify: verifyEd25519 })
+  if (!v.ok) throw new EdgeError(`Identidad del Edge inválida (${v.code}).`, 'IDENTITY_INVALID')
+  const signingPkcs8 = readFileSync(join(dataDir, 'secrets', 'signing.key'), 'utf8').trim()
+  if (kidOf(rawPublicKey(privateKeyFromPkcs8(signingPkcs8))) !== v.identity.signingKid) throw new EdgeError('La clave operativa no corresponde a la identidad.', 'SIGNING_KEY_MISMATCH')
+  if (fingerprintOf(state.caCertPem) !== v.identity.caFingerprint) throw new EdgeError('La CA no corresponde a la identidad.', 'CA_MISMATCH')
+  const dbEdge = await prisma.instanceConfig.findUnique({ where: { key: 'edge_id' } })
+  const dbInstance = await prisma.instanceConfig.findUnique({ where: { key: 'instance_id' } })
+  if (dbEdge?.value !== v.identity.edgeId || dbInstance?.value !== v.identity.edgeId) throw new EdgeError('La base de datos no pertenece a este Edge.', 'DATABASE_MISMATCH')
+  return {
+    identity: v.identity, rootKey: state.rootKey, caCertPem: state.caCertPem, caKeyPem: readFileSync(join(dataDir, 'secrets', 'ca.key'), 'utf8'),
+    signingPkcs8, admins: state.admins ?? [], dataDir,
+  }
+}
+
+// ---- local administrators (no cloud session needed) ----------------------------------------------------------
+const hash = (password, salt) => scryptSync(password, salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+export function addAdmin({ dataDir, identifier, password, profileId }) {
+  if (String(password ?? '').length < 10) throw new EdgeError('La contraseña debe tener al menos 10 caracteres.', 'WEAK_PASSWORD')
+  const file = join(dataDir, 'edge.json'), state = JSON.parse(readFileSync(file, 'utf8'))
+  const salt = randomBytes(16)
+  state.admins = [...(state.admins ?? []).filter((a) => a.identifier !== identifier), { identifier, profileId, salt: salt.toString('base64'), hash: hash(password, salt).toString('base64') }]
+  write(file, JSON.stringify(state, null, 1))
+}
+export function checkAdmin(admins, identifier, password) {
+  const a = admins.find((x) => x.identifier === identifier)
+  const expected = a ? Buffer.from(a.hash, 'base64') : Buffer.alloc(32)
+  const got = hash(String(password ?? ''), a ? Buffer.from(a.salt, 'base64') : Buffer.alloc(16)) // same cost for unknown users
+  return a && timingSafeEqual(expected, got) ? a : null
+}

@@ -1,0 +1,174 @@
+// F03-A: the Runly Edge HTTP surface. It serves terminals the SAME protocol a central instance serves (provisioning,
+// grants, trust, device-authenticated catalog), reusing the instance's own routers and services on the Edge's
+// PostgreSQL, so there is no third implementation of the commercial rules. Every route is gated by the authority
+// matrix (packages/local-identity edge-authority.js): what F03-A does not implement answers 409
+// EDGE_AUTHORITY_NOT_IMPLEMENTED. No SQL, shell, file or generic command endpoint exists here.
+import { Hono } from 'hono'
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { hostname } from 'node:os'
+import { createServer } from 'node:https'
+import { edgeMay, EDGE_IMPLEMENTED } from '@runly/local-identity'
+import { createOfflineDevicesRouter, createOfflineDeviceSyncRouter } from '../routes/offline-devices.js'
+import { createOfflineDeviceService } from '../services/offline-device-service.js'
+import { checkAdmin, EDGE_VERSION } from './edge-runtime.js'
+import { issueServerCert } from './edge-pki.js'
+
+const SESSION_MS = 8 * 3600_000
+// Device sync routes -> the resource/operation they exercise.
+const SYNC_AUTHORITY = {
+  '/offline-devices/sync/catalog': ['catalog', 'read'],
+  '/offline-devices/sync/receipt-profile': ['documentConfig', 'read'],
+  '/offline-devices/sync/folio-lease': ['folios', 'reserve'],
+  '/offline-devices/sync/stock-quotas': ['inventory', 'reserve'],
+  '/offline-devices/sync/commerce': ['sales', 'consolidate'],
+  '/offline-devices/sync/commerce-recovery': ['sales', 'consolidate'],
+}
+
+/** Fixed-window limiter per client address (login is the expensive and sensitive one). */
+function limiter(max, windowMs, now) {
+  const hits = new Map()
+  return (key) => {
+    const t = now(), h = hits.get(key)
+    if (!h || t - h.start >= windowMs) { hits.set(key, { start: t, n: 1 }); return true }
+    h.n += 1
+    return h.n <= max
+  }
+}
+
+export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = {} }) {
+  const { identity } = edge
+  const topology = identity.mode === 'PERMANENT' ? 'EDGE_PERMANENT' : 'EDGE_HYBRID'
+  const env = { RUNLY_OFFLINE_SIGNING_KEY: edge.signingPkcs8, RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY: edge.rootKey.publicKey }
+  const service = createOfflineDeviceService({ prisma, now, env })
+  const sessions = new Map()
+  const loginOk = limiter(10, 60_000, now), requestOk = limiter(600, 60_000, now)
+  const peers = new Map() // remote address -> requests (laboratory evidence of who talks to the Edge; no payloads)
+  const app = new Hono()
+  const peer = (c) => c.env?.incoming?.socket?.remoteAddress ?? 'unknown'
+  const audit = (action, actorId, metadata = {}) =>
+    prisma.auditLog.create({ data: { companyId: identity.companyId, actorId: actorId ?? null, moduleKey: 'runly.edge', entityType: 'edge', action, metadata: { edgeId: identity.edgeId, ...metadata } } }).catch((e) => console.error('[edge] audit', e?.message))
+
+  app.use('*', async (c, next) => {
+    const p = peer(c); peers.set(p, (peers.get(p) ?? 0) + 1)
+    if (!requestOk(p)) return c.json({ error: 'Demasiadas solicitudes.', code: 'RATE_LIMITED' }, 429)
+    await next()
+    c.header('Cache-Control', 'no-store')
+  })
+
+  // ---- public identity (what a terminal shows before pairing; verified by the pinned CA, never trusted alone) ----
+  app.get('/edge/identity', (c) => c.json({ data: {
+    edgeId: identity.edgeId, name: identity.name, mode: identity.mode, companyId: identity.companyId, outletId: identity.outletId,
+    caFingerprint: identity.caFingerprint, generation: identity.generation, version: EDGE_VERSION, upstream: identity.mode === 'PERMANENT' ? 'none' : 'central',
+    capabilities: EDGE_IMPLEMENTED,
+  } }))
+
+  // ---- local administrator session ----
+  app.post('/auth/login', async (c) => {
+    if (!loginOk(peer(c))) return c.json({ error: 'Demasiados intentos. Espera un minuto.', code: 'RATE_LIMITED' }, 429)
+    const b = await c.req.json().catch(() => ({}))
+    const admin = checkAdmin(edge.admins, b.identifier, b.password)
+    if (!admin) { await audit('edge.login.failed', null, { identifier: String(b.identifier ?? '').slice(0, 80) }); return c.json({ error: 'Credenciales inválidas.' }, 401) }
+    const token = randomBytes(32).toString('base64url')
+    sessions.set(token, { profileId: admin.profileId, exp: now() + SESSION_MS })
+    await audit('edge.login', admin.profileId)
+    return c.json({ data: { access_token: token, expires_in: SESSION_MS / 1000 } })
+  })
+  const session = (c) => {
+    const t = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const s = sessions.get(t)
+    if (!s || s.exp <= now()) { sessions.delete(t); return null }
+    return s
+  }
+  const getUserContext = async (c) => { const s = session(c); return s ? { profile: { id: s.profileId } } : null }
+  // One company, one outlet: anything else is another scope.
+  const resolveTenantContext = async (c) => {
+    const company = c.req.header('x-runly-company-id')
+    if (company && company !== identity.companyId) return { ok: false, response: c.json({ error: 'Este Edge pertenece a otra empresa.', code: 'EDGE_SCOPE' }, 403) }
+    return { ok: true, tenant: { companyId: identity.companyId } }
+  }
+  const admin = async (c, next) => {
+    const s = session(c)
+    if (!s) return c.json({ error: 'No autorizado.' }, 401)
+    const scope = await resolveTenantContext(c)
+    if (!scope.ok) return scope.response
+    c.set('actorId', s.profileId)
+    return next()
+  }
+
+  // Provisioning stays inside this Edge's outlet; renew/revoke/list reuse the instance service and its permission checks.
+  app.post('/offline-devices/provision', async (c, next) => {
+    const b = await c.req.json().catch(() => ({}))
+    if (b.branchId && b.branchId !== identity.outletId) return c.json({ error: 'La caja debe pertenecer a la sucursal de este Edge.', code: 'EDGE_SCOPE' }, 403)
+    if (!edgeMay({ topology, resource: 'identity', op: 'issue' }).ok) return c.json({ code: 'NOT_EDGE_AUTHORITY' }, 409)
+    await next()
+    if (c.res.status < 300) await audit('edge.terminal.provisioned', session(c)?.profileId, { label: String(b.label ?? '').slice(0, 80) })
+  })
+  // Device-authenticated sync: only what the matrix gives this Edge AND F03-A implements.
+  app.use('/offline-devices/sync/*', async (c, next) => {
+    const [resource, op] = SYNC_AUTHORITY[new URL(c.req.url).pathname] ?? []
+    const may = resource ? edgeMay({ topology, resource, op }) : { ok: false, code: 'NOT_FOUND' }
+    if (!may.ok) return c.json({ error: 'Este Edge todavía no tiene autoridad para esta operación; los datos de la caja se conservan.', code: may.code, resource, op }, 409)
+    return next()
+  })
+  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, now }))
+  app.route('/', createOfflineDevicesRouter({ prisma, service, getUserContext, resolveTenantContext }))
+
+  // ---- administration ----
+  app.get('/edge/status', admin, async (c) => {
+    const [devices, products, latest, size, incidents] = await Promise.all([
+      service.list({ companyId: identity.companyId, actorId: c.get('actorId') }).catch((e) => ({ error: e.code ?? 'ERROR' })),
+      prisma.catalogProduct.count({ where: { companyId: identity.companyId } }),
+      prisma.catalogProduct.aggregate({ where: { companyId: identity.companyId }, _max: { updatedAt: true } }),
+      prisma.$queryRaw`SELECT pg_database_size(current_database())::bigint AS bytes`,
+      prisma.auditLog.findMany({ where: { companyId: identity.companyId, moduleKey: 'runly.edge', action: { endsWith: 'failed' } }, orderBy: { createdAt: 'desc' }, take: 10, select: { action: true, createdAt: true } }),
+    ])
+    return c.json({ data: {
+      identity: { edgeId: identity.edgeId, name: identity.name, mode: identity.mode, companyId: identity.companyId, outletId: identity.outletId, version: EDGE_VERSION, generation: identity.generation, caFingerprint: identity.caFingerprint },
+      address, service: { state: 'RUNNING', uptimeSec: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1048576) },
+      storage: { database: 'postgresql', bytes: Number(size[0]?.bytes ?? 0) },
+      terminals: devices, catalog: { products, lastChangeAt: latest._max.updatedAt },
+      connectivity: { upstream: identity.mode === 'PERMANENT' ? 'none' : 'central', internetRequired: false },
+      capabilities: EDGE_IMPLEMENTED, incidents,
+    } })
+  })
+  // Authorized catalog change (price, availability). Terminals pick it up through the same projection cursor.
+  app.patch('/edge/catalog/products/:id', admin, async (c) => {
+    const b = await c.req.json().catch(() => ({}))
+    for (const [res, op] of [['catalog', 'configure'], ...(b.price !== undefined ? [['prices', 'configure']] : [])]) {
+      const may = edgeMay({ topology, resource: res, op })
+      if (!may.ok) return c.json({ code: may.code, resource: res, op }, 409)
+    }
+    const data = {}
+    if (b.price !== undefined) { if (!/^\d{1,8}(\.\d{1,4})?$/.test(String(b.price))) return c.json({ error: 'Precio inválido.', code: 'INVALID_PRICE' }, 400); data.price = String(b.price); data.priceVersion = { increment: 1 } }
+    if (b.enabled !== undefined) data.enabled = b.enabled === true
+    if (!Object.keys(data).length) return c.json({ error: 'Nada que cambiar.', code: 'EMPTY' }, 400)
+    const before = await prisma.catalogProduct.findFirst({ where: { id: c.req.param('id'), companyId: identity.companyId }, select: { id: true, price: true, enabled: true } })
+    if (!before) return c.json({ error: 'Producto no encontrado.', code: 'NOT_FOUND' }, 404)
+    const after = await prisma.catalogProduct.update({ where: { id: before.id }, data, select: { id: true, price: true, enabled: true, priceVersion: true } })
+    await audit('edge.catalog.changed', c.get('actorId'), { productId: before.id, before: { price: String(before.price), enabled: before.enabled }, after: { price: String(after.price), enabled: after.enabled } })
+    return c.json({ data: { id: after.id, price: String(after.price), enabled: after.enabled, priceVersion: after.priceVersion } })
+  })
+  app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
+
+  app.notFound((c) => c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404))
+  return { app, peers, sessions }
+}
+
+/** HTTPS server for the Edge's current names and addresses; the certificate is re-issued at every start. */
+export async function startEdgeServer({ prisma, edge, host = '127.0.0.1', port = 0, names = [] }) {
+  const all = [...new Set(['localhost', '127.0.0.1', hostname().toLowerCase(), host, ...names].filter((n) => n && n !== '0.0.0.0'))]
+  const tls = issueServerCert({ caCertPem: edge.caCertPem, caKeyPem: edge.caKeyPem, edgeId: edge.identity.edgeId, names: all })
+  const address = {}
+  const { app, peers } = createEdgeApp({ prisma, edge, address })
+  const server = createServer({ key: tls.keyPem, cert: tls.chainPem, minVersion: 'TLSv1.2' }, async (req, res) => {
+    try {
+      const chunks = []; for await (const ch of req) chunks.push(ch)
+      const r = await app.fetch(new Request(`https://${req.headers.host ?? 'edge'}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }), { incoming: req })
+      res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()))
+    } catch (err) { console.error('[edge]', err?.message ?? err); res.writeHead(500); res.end() }
+  })
+  await new Promise((r, j) => { server.once('error', j); server.listen(port, host, r) })
+  Object.assign(address, { host, port: server.address().port, names: all, url: `https://${host}:${server.address().port}` })
+  return { server, address, peers, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r) }) }
+}

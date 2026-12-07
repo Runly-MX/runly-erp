@@ -98,6 +98,6 @@ export async function startRealBackend({ products = 300, variableEvery = 10 } = 
       res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()))
     })
     await new Promise((r) => server.listen(0, '127.0.0.1', r))
-    return { apiUrl: `http://127.0.0.1:${server.address().port}`, db, service, company, users, outletA: outletA.id, outletB: outletB.id, ids, vrows, faults, clock, uuid, stop, sql: psql }
+    return { apiUrl: `http://127.0.0.1:${server.address().port}`, databaseUrl: `postgresql://postgres@${port}/f01e`, db, service, company, users, outletA: outletA.id, outletB: outletB.id, ids, vrows, faults, clock, uuid, stop, sql: psql }
   } catch (err) { await stop(); throw err }
 }
