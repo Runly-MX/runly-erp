@@ -14,6 +14,11 @@ import { createHelpService } from "../../services/help-service.js";
 import { createAttachmentReader } from "../../services/ai/attachment-reader.js";
 import { createChatAttachmentAccess, ChatAttachmentAccessError } from "./chat-attachment-access.js";
 import { createScopedErpContextResolver } from "./mirai-scoped-context.js";
+import { noteSource } from "./mirai-history-access.js";
+
+// Other conversations an answer read (the current one is its own context): kept with the reply so the history can be
+// hidden when the person leaves them.
+const noteConversation = (ctx, id) => { if (id && String(id) !== String(ctx?.conversationId)) noteSource(ctx, "conv", String(id)); };
 
 const RECENT_MAX = 50;
 const SEARCH_MAX = 30;
@@ -200,6 +205,7 @@ export function buildToolRunners({
         conversationId: String(args.conversationId), authUserId: ctx.actorAuthUserId, companyId: ctx.companyId ?? null,
         limit, before: args?.before || null,
       });
+      noteConversation(ctx, args.conversationId);
       return { conversationId: String(args.conversationId), messages: (res.data ?? []).map(trimMessage) };
     } catch (err) {
       return { error: err?.status === 403 || err?.status === 404 ? "Sin acceso a esa conversacion." : `No se pudo leer la conversacion: ${String(err?.message ?? err).slice(0, 160)}` };
@@ -212,6 +218,7 @@ export function buildToolRunners({
     const limit = Math.min(Math.max(parseInt(args?.limit, 10) || 15, 1), SEARCH_MAX);
     try {
       const res = await chatSearchService.searchMessages({ authUserId: ctx.actorAuthUserId, companyId: ctx.companyId ?? null, q, conversationId: null, limit, offset: 0 });
+      for (const r of res.data ?? []) noteConversation(ctx, r.conversationId ?? r.conversation_id);
       return {
         results: (res.data ?? []).map((r) => ({
           conversationId: r.conversationId ?? r.conversation_id,
@@ -234,6 +241,7 @@ export function buildToolRunners({
     } catch (err) {
       return { error: err?.status === 403 || err?.status === 404 ? "Sin acceso a esa conversacion." : `No se pudo acceder: ${String(err?.message ?? err).slice(0, 160)}` };
     }
+    noteConversation(ctx, conversationId);
     const rows = await prisma.$queryRaw`
       SELECT a.id, a.file_name, a.mime_type, a.size_bytes,
              up.display_name AS sender_name, m.created_at AS sent_at
@@ -270,6 +278,7 @@ export function buildToolRunners({
       return { error: "Ese adjunto no es una imagen; solo puedo describir imagenes." };
     }
     try {
+      noteConversation(ctx, att.conversation_id);
       const file = await attachmentAccess.download(att);
       const { description } = await visionService.describeImage({
         imageBase64: file.buffer.toString("base64"), mimeType: file.mimeType, question: args?.question,
@@ -285,7 +294,9 @@ export function buildToolRunners({
     if (!attachmentId) return { error: "Falta attachmentId." };
     let file;
     try {
-      file = await attachmentAccess.fetchForActor(attachmentId, ctx);
+      const att = await attachmentAccess.checkAccess(attachmentId, ctx);
+      noteConversation(ctx, att.conversation_id);
+      file = await attachmentAccess.download(att);
     } catch (err) {
       return { error: err instanceof ChatAttachmentAccessError ? err.message : `No pude leer ese archivo: ${String(err?.message ?? err).slice(0, 160)}` };
     }
@@ -343,6 +354,7 @@ export function buildToolRunners({
     if (resolved.error) return resolved;
     const conversationId = String(args?.conversationId || ctx.conversationId);
     try {
+      noteConversation(ctx, conversationId);
       const rows = await callTranscriptService.listTranscripts({ conversationId, profileId: resolved.userId, companyId: resolved.companyId });
       return {
         transcripts: rows.map((t) => ({
@@ -366,6 +378,7 @@ export function buildToolRunners({
     if (resolved.error) return resolved;
     try {
       const row = await callTranscriptService.getTranscript({ transcriptId, profileId: resolved.userId, companyId: resolved.companyId });
+      noteConversation(ctx, row.conversationId);
       if (row.status !== "READY") {
         return { transcriptId: row.id, status: row.status, note: "Esta transcripcion todavia no esta lista." };
       }

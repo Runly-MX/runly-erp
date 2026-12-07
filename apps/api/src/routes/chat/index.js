@@ -422,6 +422,11 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
         limit: limit ? Math.min(parseInt(limit, 10), 100) : 40,
         before: before || null,
       });
+      // Replies of MirAI that read data the person can no longer access are shown as omitted.
+      if (result?.data?.some((m) => m.metadata?.miraiSources?.length)) {
+        const actorProfileId = await resolveUserProfileId(prisma, authUserId);
+        result.data = await miraiService.redactForReader(result.data, { companyId: c.get("companyId") ?? null, actorProfileId, actorAuthUserId: authUserId });
+      }
       return c.json(result);
     } catch (err) {
       return handleError(c, err, "Error listando mensajes.");

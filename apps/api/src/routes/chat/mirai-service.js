@@ -88,6 +88,8 @@ export function trimHistoryRows(rows) {
   return kept.reverse();
 }
 
+import { createMiraiHistoryAccess, RESTRICTED_HISTORY_TEXT } from "./mirai-history-access.js";
+import { createScopedErpContextResolver } from "./mirai-scoped-context.js";
 import { ROUTER_SYSTEM, chatSystemPrompt, liveSystemPrompt, channelSystemPrompt, panelSystemPrompt, sanitizeAssistantText, turnErrorText } from "./mirai-prompts.js";
 
 export { sanitizeAssistantText };
@@ -149,6 +151,9 @@ export function createMiraiService({
   // Shared Tavily client + record lookup for module assistants (public-lookup.js).
   const publicLookup = createPublicLookup({ env, fetchImpl: fetchFn });
   const tavilySearch = publicLookup.search;
+
+  // What a reply read is kept with it; the history is shown to the model and to the reader only while that access holds.
+  const historyAccess = createMiraiHistoryAccess({ prisma, resolveScope: createScopedErpContextResolver({ prisma, resolveUserContext }) });
 
   const runners = buildToolRunners({
     prisma, listMessages, chatSearchService, visionService, resolveUserContext,
@@ -296,9 +301,15 @@ export function createMiraiService({
     }
   }
 
-  async function loadHistory(conversationId) {
+  // Rows of the direct chat as the reader may use them now: a reply whose sources were lost is not passed on.
+  async function visibleRows(rows, reader) {
+    if (!reader) return rows;
+    return (await historyAccess.mark(rows, reader)).map((r) => (r.restricted ? { ...r, body: RESTRICTED_HISTORY_TEXT } : r));
+  }
+
+  async function loadHistory(conversationId, ctx = null) {
     const rows = await prisma.$queryRaw`
-      SELECT m.sender_type, m.body, m.message_type
+      SELECT m.sender_type, m.body, m.message_type, m.metadata->'miraiSources' AS sources
       FROM chat_messages m
       WHERE m.conversation_id = ${conversationId}::uuid
         AND m.deleted_at IS NULL
@@ -306,12 +317,12 @@ export function createMiraiService({
       ORDER BY m.created_at DESC
       LIMIT ${HISTORY_LIMIT}
     `;
-    const kept = trimHistoryRows(rows);
+    const kept = ctx ? await historyAccess.mark(trimHistoryRows(rows), ctx) : trimHistoryRows(rows);
     // One huge pasted message must not be replayed in full on every later turn.
     const clip = (text) => (text.length > HISTORY_MESSAGE_MAX_CHARS ? `${text.slice(0, HISTORY_MESSAGE_MAX_CHARS)}
 [mensaje largo recortado]` : text);
     return kept.map((m) => {
-      if (m.sender_type === "assistant") return { role: "assistant", content: clip(m.body || "") };
+      if (m.sender_type === "assistant") return { role: "assistant", content: m.restricted ? RESTRICTED_HISTORY_TEXT : clip(m.body || "") };
       if (m.sender_type === "system") return { role: "user", content: `[sistema] ${clip(m.body || "")}` };
       return { role: "user", content: clip(m.body || "") };
     });
@@ -322,7 +333,7 @@ export function createMiraiService({
   // failure returns { route: "chat" } and trips the circuit breaker.
   // Deterministic rules first (mirai-classifier.js); the model classifier only runs when they cannot settle it.
   // history: [{ role, content }] already filtered by the caller (Home turns); otherwise the last rows of the conversation.
-  async function classifyTurn({ conversationId, userText, signal = null, meter = null, history = null }) {
+  async function classifyTurn({ conversationId, userText, signal = null, meter = null, history = null, reader = null }) {
     const ruled = preClassify(userText, { webEnabled });
     if (ruled) return { route: ruled.route, ms: 0, mode: ruled.mode };
     if (routerFailStreak >= ROUTER_BREAKER_MAX) return { route: "chat", ms: 0, mode: "breaker" };
@@ -330,15 +341,15 @@ export function createMiraiService({
     try {
       const rows = history
         ? history.slice(-ROUTER_HISTORY_LIMIT).map((m) => ({ sender_type: m.role === "assistant" ? "assistant" : "user", body: m.content }))
-        : (await prisma.$queryRaw`
-        SELECT m.sender_type, m.body
+        : (await visibleRows(await prisma.$queryRaw`
+        SELECT m.sender_type, m.body, m.metadata->'miraiSources' AS sources
         FROM chat_messages m
         WHERE m.conversation_id = ${conversationId}::uuid
           AND m.deleted_at IS NULL
           AND m.thread_root_id IS NULL
         ORDER BY m.created_at DESC
         LIMIT ${ROUTER_HISTORY_LIMIT}
-      `).reverse();
+      `, reader)).reverse();
       const messages = [
         { role: "system", content: ROUTER_SYSTEM },
         ...rows.map((m) => ({
@@ -360,16 +371,16 @@ export function createMiraiService({
     }
   }
 
-  async function loadWebHistory(conversationId) {
-    const rows = await prisma.$queryRaw`
-      SELECT m.sender_type, m.body
+  async function loadWebHistory(conversationId, reader = null) {
+    const rows = await visibleRows(await prisma.$queryRaw`
+      SELECT m.sender_type, m.body, m.metadata->'miraiSources' AS sources
       FROM chat_messages m
       WHERE m.conversation_id = ${conversationId}::uuid
         AND m.deleted_at IS NULL
         AND m.thread_root_id IS NULL
       ORDER BY m.created_at DESC
       LIMIT ${WEB_HISTORY_LIMIT}
-    `;
+    `, reader);
     rows.reverse();
     return rows.map((m) => ({
       role: m.sender_type === "assistant" ? "assistant" : "user",
@@ -380,7 +391,7 @@ export function createMiraiService({
   // Resolve a `live` question. Tavily: search, then one gpt-oss call to phrase
   // the answer in Spanish with the source domain. Compound: a single call to
   // the compound model, which runs its own web tools.
-  async function callWeb({ conversationId, query, signal = null, meter = null }) {
+  async function callWeb({ conversationId, query, signal = null, meter = null, reader = null }) {
     if (webProvider === "tavily") {
       const data = await tavilySearch(query || "");
       const results = Array.isArray(data?.results) ? data.results.slice(0, 5) : [];
@@ -405,7 +416,7 @@ export function createMiraiService({
     // compound
     const messages = [
       { role: "system", content: liveSystemPrompt() },
-      ...(await loadWebHistory(conversationId)),
+      ...(await loadWebHistory(conversationId, reader)),
     ];
     const m = await callGroqRaw({ task: "mirai_web", model: webModel, messages, maxTokens: 1000, timeoutMs: WEB_TIMEOUT_MS, signal, meter });
     return String(m?.content ?? "").trim();
@@ -432,6 +443,7 @@ export function createMiraiService({
     let proposalId = null;
     let recordLinks = [];
     let resultBlocks = [];
+    let turnCtx = null;
 
     if (route === "live") {
       // Tavily does the search, then the base model phrases the answer; compound
@@ -445,7 +457,7 @@ export function createMiraiService({
         runError = "live-rate-limited";
       } else {
         try {
-          finalText = (await callWeb({ conversationId, query: userText, signal, meter })) || "Busque pero no encontre un dato confiable ahora mismo.";
+          finalText = (await callWeb({ conversationId, query: userText, signal, meter, reader: { companyId, actorProfileId, actorAuthUserId } })) || "Busque pero no encontre un dato confiable ahora mismo.";
         } catch (err) {
           const detail = String(err?.message ?? err);
           // The Groq compound (web-search) model is gated by plan/account and
@@ -459,8 +471,9 @@ export function createMiraiService({
       }
     } else {
     try {
-      const history = await loadHistory(conversationId);
       const ctx = { companyId, actorProfileId, actorAuthUserId, conversationId, surface: "direct", pageContext };
+      turnCtx = ctx;
+      const history = await loadHistory(conversationId, ctx);
       const contextLine = moduleTools ? await moduleTools.toolset.startTurn(ctx).catch(() => null) : null;
       const modulesLine = moduleTools ? await moduleTools.toolset.modulesLine(ctx) : null;
       const llmMessages = [
@@ -499,12 +512,13 @@ export function createMiraiService({
     }
 
     let replyInsertError = null;
+    const miraiSources = turnCtx ? await historyAccess.stamp(turnCtx).catch(() => []) : [];
     try {
       const reply = await insertAssistantMessage({
         conversationId,
         body: sanitizeAssistantText(finalText),
-        metadata: proposalId || recordLinks.length || resultBlocks.length
-          ? { ...(proposalId ? { miraiProposalId: proposalId } : {}), ...(recordLinks.length ? { entityRefs: recordLinks } : {}), ...(resultBlocks.length ? { resultBlocks } : {}) }
+        metadata: proposalId || recordLinks.length || resultBlocks.length || miraiSources.length
+          ? { ...(proposalId ? { miraiProposalId: proposalId } : {}), ...(recordLinks.length ? { entityRefs: recordLinks } : {}), ...(resultBlocks.length ? { resultBlocks } : {}), ...(miraiSources.length ? { miraiSources } : {}) }
           : null,
       });
       if (proposalId && reply?.id) await moduleTools.attachMessage(proposalId, reply.id);
@@ -575,7 +589,7 @@ export function createMiraiService({
         pageContext = parseMiraiPageContext(trigger?.metadata?.miraiPageContext);
         if (userText) threads.autoTitle({ conversationId, text: userText }).catch(() => {});
         if (userText) {
-          const c = await classifyTurn({ conversationId, userText, signal: abort.signal, meter });
+          const c = await classifyTurn({ conversationId, userText, signal: abort.signal, meter, reader: { companyId, actorProfileId, actorAuthUserId } });
           route = c.route;
           routerMs = c.ms;
           routerError = c.routerError ?? null;
@@ -731,14 +745,16 @@ export function createMiraiService({
     return row?.id ?? null;
   }
 
-  async function getPanelThread({ ownerProfileId, hostConversationId }) {
+  async function getPanelThread({ ownerProfileId, hostConversationId, reader = null }) {
     const threadId = await getOrCreatePanelThread({ companyId: null, ownerProfileId, hostConversationId });
-    const messages = threadId
+    const rows = threadId
       ? await prisma.$queryRaw`
-          SELECT role, content, proposal_id AS "proposalId", created_at AS "createdAt"
+          SELECT role, content, sources, proposal_id AS "proposalId", created_at AS "createdAt"
           FROM chat_mirai_message WHERE thread_id = ${threadId}::uuid ORDER BY created_at ASC
         `
       : [];
+    const marked = reader ? await historyAccess.mark(rows, reader) : rows;
+    const messages = marked.map(({ sources: _sources, restricted, ...m }) => (restricted ? { ...m, content: RESTRICTED_HISTORY_TEXT, proposalId: null } : m));
     return { threadId, messages };
   }
 
@@ -792,6 +808,7 @@ export function createMiraiService({
     let finalText = "";
     let runError = null;
     let proposalId = null;
+    let panelCtx = null;
     const toolLog = routerError ? [{ routerError }] : [];
 
     if (route === "live") {
@@ -811,19 +828,22 @@ export function createMiraiService({
     } else {
       const focus = await focusMessageContext({ hostConversationId, focusMessageId }).catch(() => null);
       const history = await prisma.$queryRaw`
-        SELECT role, content FROM chat_mirai_message
+        SELECT role, content, sources FROM chat_mirai_message
         WHERE thread_id = ${threadId}::uuid ORDER BY created_at DESC LIMIT ${HISTORY_LIMIT}
       `;
       history.reverse();
+      const panelActor = { companyId, actorProfileId: ownerProfileId, actorAuthUserId: ownerAuthUserId };
+      const seen = await historyAccess.mark(history, panelActor);
       const llmMessages = [
         { role: "system", content: panelSystemPrompt({ actions: Boolean(moduleTools), web: webEnabled }) },
         ...(focus ? [{ role: "system", content: focus }] : []),
-        ...history.map((m) => ({
+        ...seen.map((m) => ({
           role: m.role === "assistant" ? "assistant" : "user",
-          content: m.role === "system" ? `[sistema] ${m.content || ""}` : (m.content || ""),
+          content: m.restricted ? RESTRICTED_HISTORY_TEXT : m.role === "system" ? `[sistema] ${m.content || ""}` : (m.content || ""),
         })),
       ];
       const ctx = { companyId, actorProfileId: ownerProfileId, actorAuthUserId: ownerAuthUserId, conversationId: hostConversationId, surface: "panel", threadId };
+      panelCtx = ctx;
       // The panel has no page-context sidebar; startTurn just resets ctx.activeModules.
       if (moduleTools) await moduleTools.toolset.startTurn(ctx).catch(() => null);
       try {
@@ -844,9 +864,10 @@ export function createMiraiService({
     }
 
     finalText = sanitizeAssistantText(String(finalText)).slice(0, 4000);
+    const panelSources = await historyAccess.stamp(panelCtx).catch(() => []);
     const [saved] = await prisma.$queryRaw`
-      INSERT INTO chat_mirai_message (thread_id, role, content, proposal_id)
-      VALUES (${threadId}::uuid, 'assistant', ${finalText}, ${proposalId}::uuid)
+      INSERT INTO chat_mirai_message (thread_id, role, content, proposal_id, sources)
+      VALUES (${threadId}::uuid, 'assistant', ${finalText}, ${proposalId}::uuid, ${panelSources.length ? JSON.stringify(panelSources) : null}::jsonb)
       RETURNING created_at AS "createdAt"
     `;
     await prisma.$executeRaw`UPDATE chat_mirai_thread SET updated_at = NOW() WHERE id = ${threadId}::uuid`;
@@ -937,6 +958,11 @@ export function createMiraiService({
     handleChannelMention,
     matchMiraiMention,
     getPanelThread,
+    // Direct-chat messages as the reader may see them now (replies that read data they can no longer access are hidden).
+    redactForReader: async (messages, reader) => {
+      const rows = (messages ?? []).map((m) => ({ ...m, sources: m.sender_type === "assistant" ? m.metadata?.miraiSources : null }));
+      return (await historyAccess.mark(rows, reader)).map(({ sources: _s, restricted, ...m }) => (restricted ? { ...m, body: RESTRICTED_HISTORY_TEXT, metadata: { restricted: true } } : m));
+    },
     handlePanelMessage,
     clearPanelThread,
     _internals: { checkRate, systemPrompt: chatSystemPrompt, model, runners, inFlight, classifyTurn, webModel, webEnabled },

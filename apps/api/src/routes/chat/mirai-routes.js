@@ -98,7 +98,7 @@ export function createMiraiRoutes({ requirePermission, miraiService, resolveProf
         return c.json({ error: "Conversacion no encontrada." }, 404);
       }
       const ownerProfileId = await resolveProfileId(authUserId);
-      const { threadId, messages } = await miraiService.getPanelThread({ ownerProfileId, hostConversationId: conversationId });
+      const { threadId, messages } = await miraiService.getPanelThread({ ownerProfileId, hostConversationId: conversationId, reader: { companyId: c.get("companyId") ?? null, actorProfileId: ownerProfileId, actorAuthUserId: authUserId } });
       return c.json({ data: { threadId, messages } });
     } catch (err) {
       console.error("[runly.chat] mirai panel get", err?.message ?? err);
