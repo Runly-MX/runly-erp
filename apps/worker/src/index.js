@@ -67,6 +67,7 @@ import { createTicketingCalendarProjection } from '../../api/src/routes/ticketin
 import { createGrowthPropertyHealthWorker } from '../../api/src/services/growth-property-health-worker.js'
 import { expireStaleGuestSessions } from '../../api/src/routes/chat/session-expiry-job.js'
 import { sweepOrphanChatAttachments } from '../../api/src/routes/chat/orphan-attachment-sweep-job.js'
+import { purgeDeletedHomeConversations } from '../../api/src/services/home-conversations/purge-job.js'
 import { createPurchaseApprovalChatService } from '../../api/src/services/purchase-approval-chat-service.js'
 import { createChatSavedService } from '../../api/src/routes/chat/chat-saved-service.js'
 import { archiveInactiveMeetingChannels } from '../../api/src/routes/chat/meeting-channel-archive-job.js'
@@ -285,6 +286,21 @@ async function runDeliveryTick() {
 }
 
 // Purges records deactivated longer than each company's retention (Desactivados).
+// Home 3 Block C: Home conversations deleted more than 30 days ago are removed for good (messages, memory, members).
+async function runHomeConversationPurgeTick() {
+  if (tickRunning.homePurge) return
+  tickRunning.homePurge = true
+  try {
+    const { purged } = await purgeDeletedHomeConversations(prisma)
+    if (purged) console.log(`[worker] home conversations ${formatLogTimestamp()} purged=${purged}`)
+  } catch (err) {
+    console.error('[worker] home conversation purge failed:', err?.message ?? err)
+    if (isConnectionError(err)) await reconnect()
+  } finally {
+    tickRunning.homePurge = false
+  }
+}
+
 async function runTrashRetentionTick() {
   if (tickRunning.trashRetention) return
   tickRunning.trashRetention = true
@@ -566,6 +582,8 @@ setInterval(runAutomationSchedulesTick, AUTOMATION_SCHEDULES_INTERVAL_MS)
 setTimeout(runAutomationJobsTick, 20_000)
 setTimeout(runAutomationSchedulesTick, 25_000)
 setTimeout(runTrashRetentionTick, 60_000)
+setTimeout(runHomeConversationPurgeTick, 75_000)
+setInterval(runHomeConversationPurgeTick, 6 * 60 * 60 * 1000)
 setInterval(() => {
   runTrashRetentionTick()
 }, TRASH_RETENTION_INTERVAL_MS)

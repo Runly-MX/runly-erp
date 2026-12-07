@@ -82,7 +82,7 @@ function handleError(c, err, fallback) {
 
 const uuidParamSchema = z.string().uuid();
 
-export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService = null, broadcaster = null, resolveUserContext = null, officeService = null, homeQuery = null }) {
+export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService = null, broadcaster = null, resolveUserContext = null, officeService = null, homeQuery = null, onMirai = null }) {
   requirePermission = withResourceInvitationAccess({ prisma, requirePermission, resourceType: 'chat' });
   const app = new Hono();
   const permissionsService = createChatPermissionsService({ prisma });
@@ -198,6 +198,7 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
     showRecords: createShowRecordsTool({ resolveEntityRefs: entityReferencesService.resolveEntityRefs }),
     showQueryResult: homeQuery ? createShowQueryResultTool({ getService: homeQuery }) : null,
   });
+  onMirai?.(miraiService);
   const miraiTtsService = createMiraiTtsService();
 
   // ================================================================

@@ -2391,7 +2391,9 @@ const homeQueryCatalog = createHomeQueryCatalog({
     registry: createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext: homeQueryScope, capabilities: sourceCapabilities(sources) }),
   }),
 });
-app.route("/", createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService, broadcaster, resolveUserContext: getUserContextByAuthId, officeService, homeQuery: homeQueryCatalog }));
+// Home 3 Block C: the MirAI service built by the chat router also answers explicit MirAI turns of Home conversations.
+const miraiHolder = { service: null };
+app.route("/", createChatRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService, broadcaster, resolveUserContext: getUserContextByAuthId, officeService, homeQuery: homeQueryCatalog, onMirai: (service) => { miraiHolder.service = service; } }));
 const callsSmtpService = createSmtpService({ prisma });
 app.route("/", createCallsRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, notificationService, broadcaster, deliveryWorker: notificationDeliveryWorker, smtpService: callsSmtpService }));
 app.route("/", createNotesRouter({ prisma, supabaseAdmin, authMiddleware, requirePermission, broadcaster, notificationService }));
@@ -2698,7 +2700,7 @@ mountWithAuth(app, createSearchRouter({ prisma, getUserContext: getOrLoadUserCon
 // Builder modules join through manifest.homeQueries (the catalog follows installs without a restart).
 mountWithAuth(app, createHomeQueryRouter({ prisma, requireActiveCompany, supabaseAdmin, service: homeQueryCatalog }));
 // Home 3: the Home's persistent conversations (chat_conversations surface 'home'); a query turn runs the same engine.
-mountWithAuth(app, createHomeConversationsRouter({ prisma, requireActiveCompany, getQueryService: homeQueryCatalog }));
+mountWithAuth(app, createHomeConversationsRouter({ prisma, requireActiveCompany, getQueryService: homeQueryCatalog, getMirai: () => miraiHolder.service, resolveUserContext: getUserContextByAuthId }));
 mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, enrichFilesWithSignedUrls: filesService.enrichFilesWithSignedUrls.bind(filesService) }));
 mountWithAuth(app, createCatalogRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
 mountWithAuth(app, createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster, deviceService: posDeviceService }));

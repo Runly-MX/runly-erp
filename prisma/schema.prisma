@@ -5806,7 +5806,7 @@ model PfmGoal {
 model ChatMiraiRun {
   id               String   @id @default(uuid(7)) @db.Uuid
   companyId        String?  @map("company_id") @db.Uuid
-  conversationId   String   @map("conversation_id") @db.Uuid
+  conversationId   String?  @map("conversation_id") @db.Uuid
   actorProfileId   String   @map("actor_profile_id") @db.Uuid
   triggerMessageId String?  @map("trigger_message_id") @db.Uuid
   model            String?

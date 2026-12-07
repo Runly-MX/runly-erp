@@ -4,6 +4,7 @@
 // source's closed declaration, resolves catalog words and runs the shared
 // executor (or the source's own analytics). No model, internet or generative
 // tool is reachable here.
+import { createHash } from 'node:crypto';
 import { parsePlan, PERIODS } from './plan.js';
 import { matchTerms } from './inventory-terms.js';
 import { countOf, filterSchema, groupOf, listOf, loadRows, memoryResult, whereOf } from './sources/executor.js';
@@ -55,6 +56,39 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
       throw new HomeQueryError(`No tienes acceso a ${source.label} en esta empresa.`, 403);
     }
     return { ...ctx, isAdmin: Boolean(out.scope.isAdmin), permissionSet: out.scope.permissionSet ?? new Set(), memo: new Map() };
+  }
+
+  // Home 3 Block C: what the caller may see now, to decide whether a stored answer can still be shown. key(module) is a
+  // short hash of the admin flag, the whole permission set and the module's own scope (inventory areas): any change
+  // gives another key, so a historical figure computed under different access is hidden (never recomputed silently).
+  // Changing permissions unrelated to the module also changes it: conservative on purpose.
+  async function access(rawCtx) {
+    const out = await registry.listModules(rawCtx);
+    if (out.error) return { isAdmin: false, key: async () => null, sourceAvailable: () => false };
+    const tools = new Set(out.modules.flatMap((m) => m.tools.map((t) => t.name)));
+    const modules = new Set(out.modules.map((m) => m.moduleKey));
+    const isAdmin = Boolean(out.scope.isAdmin);
+    const permissionSet = out.scope.permissionSet ?? new Set();
+    const perms = [...permissionSet].sort().join(',');
+    const keys = new Map();
+    const plain = (_k, v) => (v instanceof Set ? [...v].sort() : v instanceof Map ? [...v.entries()] : v);
+    async function key(moduleKey) {
+      if (!modules.has(moduleKey)) return null;
+      if (!keys.has(moduleKey)) {
+        const custom = sources.find((s) => s.module === moduleKey && s.custom?.scopeOf);
+        let scope = null;
+        if (custom) {
+          try { scope = await custom.custom.scopeOf({ ...rawCtx, isAdmin, permissionSet }); } catch { scope = 'unresolved'; }
+        }
+        keys.set(moduleKey, createHash('sha256').update(JSON.stringify([isAdmin, perms, moduleKey, scope], plain)).digest('hex').slice(0, 16));
+      }
+      return keys.get(moduleKey);
+    }
+    const sourceAvailable = (slashKey) => {
+      const s = byKey.get(String(slashKey ?? '').replace('/', ':'));
+      return Boolean(s && tools.has(sourceTool(s)));
+    };
+    return { isAdmin, key, sourceAvailable };
   }
 
   async function catalogOf(source, ctx, dimKey) {
@@ -146,5 +180,5 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
     return { status: 'ok', plan: prepared.plan, chips: prepared.chips, result, source: describeSource(prepared.source) };
   }
 
-  return { run, prepare, available, authorize, sourceOf: (module, entity) => byKey.get(`${module}:${entity}`), periods: PERIODS };
+  return { run, prepare, available, authorize, access, sourceOf: (module, entity) => byKey.get(`${module}:${entity}`), periods: PERIODS };
 }

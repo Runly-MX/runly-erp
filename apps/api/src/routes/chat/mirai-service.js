@@ -18,6 +18,7 @@ import { ChatServiceError } from "./chat-service-error.js";
 import { TOOL_DEFS, buildToolRunners, CHANNEL_TOOL_DEFS, buildChannelToolRunners } from "./mirai-tools.js";
 import { runMiraiToolLoop } from "./mirai-tool-loop.js";
 import { preClassify } from "./mirai-classifier.js";
+import { createMiraiHomeTurn } from "./mirai-home-turn.js";
 import { createAiMeter, estimateRequestTokens, runUsageColumns } from "../../services/ai/ai-usage.js";
 import { createMiraiThreadsService } from "./mirai-threads-service.js";
 import { createWebSearchTool } from "./mirai-web-search.js";
@@ -317,13 +318,16 @@ export function createMiraiService({
   // Classify the turn in one word (chat | general | live). Never throws — on
   // failure returns { route: "chat" } and trips the circuit breaker.
   // Deterministic rules first (mirai-classifier.js); the model classifier only runs when they cannot settle it.
-  async function classifyTurn({ conversationId, userText, signal = null, meter = null }) {
+  // history: [{ role, content }] already filtered by the caller (Home turns); otherwise the last rows of the conversation.
+  async function classifyTurn({ conversationId, userText, signal = null, meter = null, history = null }) {
     const ruled = preClassify(userText, { webEnabled });
     if (ruled) return { route: ruled.route, ms: 0, mode: ruled.mode };
     if (routerFailStreak >= ROUTER_BREAKER_MAX) return { route: "chat", ms: 0, mode: "breaker" };
     const started = Date.now();
     try {
-      const rows = await prisma.$queryRaw`
+      const rows = history
+        ? history.slice(-ROUTER_HISTORY_LIMIT).map((m) => ({ sender_type: m.role === "assistant" ? "assistant" : "user", body: m.content }))
+        : (await prisma.$queryRaw`
         SELECT m.sender_type, m.body
         FROM chat_messages m
         WHERE m.conversation_id = ${conversationId}::uuid
@@ -331,8 +335,7 @@ export function createMiraiService({
           AND m.thread_root_id IS NULL
         ORDER BY m.created_at DESC
         LIMIT ${ROUTER_HISTORY_LIMIT}
-      `;
-      rows.reverse();
+      `).reverse();
       const messages = [
         { role: "system", content: ROUTER_SYSTEM },
         ...rows.map((m) => ({
@@ -889,9 +892,17 @@ export function createMiraiService({
     return { cancelled };
   }
 
+  // Home 3 Block C: explicit MirAI turns inside Home conversations (same transport, limits and tools).
+  const home = createMiraiHomeTurn({
+    prisma, env, callGroqRaw, classifyTurn, callWeb, checkRate, checkLiveRate, webEnabled, webProvider, model,
+    coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch,
+  });
+
   return {
     answerWithTools,
     cancelTurn,
+    homeTurn: home.homeTurn,
+    recordRun: home.recordRun,
     publicLookup,
     isConfigured,
     isWebEnabled: () => webEnabled,

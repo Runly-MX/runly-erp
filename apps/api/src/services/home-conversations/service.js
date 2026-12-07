@@ -1,16 +1,25 @@
-// Home 3 C1: the Home's persistent conversations. They are MirAI conversations (chat_conversations type 'mirai') on
-// the 'home' surface: Chat's inbox, Chat search, the enterprise search and the MirAI sidebar leave them out, and a
-// turn written here never reaches MirAI or the Chat notifications (it does not go through POST /chat/.../messages).
-// Each conversation belongs to one person in one company; every query checks owner, company, surface and deletion.
-// Results keep the plan and a receipt (counts), never records: the browser re-runs the plan when it shows it.
+// Home 3: the Home's persistent conversations. They are MirAI conversations (chat_conversations type 'mirai') on
+// the 'home' surface: Chat's inbox, Chat search and the enterprise search leave them out, and a turn written here never
+// reaches the Chat notifications (it does not go through POST /chat/.../messages). Each conversation belongs to one
+// person in one company; every query checks owner, company, surface and deletion.
+// Results keep the plan and a receipt (counts), never records. Block C: structured memory v2 (memory.js), historical
+// answers seen through the reader's current access (access.js), explicit MirAI turns in the same conversation, and the
+// retention of deleted conversations (restore, permanent deletion, 30-day purge in purge-job.js).
 import { Prisma } from '@prisma/client';
 import { homeMessageSchema, homeTurnSchema, homeConversationPatchSchema, HOME_MESSAGE_VERSION } from '@runly/validators';
 import { autoTitleFrom } from '../../routes/chat/mirai-threads-service.js';
+import { applyTurn, contextOf, digestOf, memoryLine, readMemory, revalidateMemory } from './memory.js';
+import { accessView } from './access.js';
 
 export const DEFAULT_TITLE = 'Nueva conversación';
+export const RETENTION_DAYS = 30;
 const PAGE = 30;
 const PINNED_MAX = 20;
 const MESSAGES_PAGE = 30;
+// Messages a MirAI turn reads verbatim (the Context Builder may keep fewer); older ones reach it as a digest and,
+// when relevant to the question, by full-text retrieval within the same conversation.
+const RECENT_WINDOW = 12;
+const RETRIEVED_MAX = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class HomeConversationError extends Error {
@@ -33,7 +42,8 @@ export function decodeCursor(raw) {
 }
 
 // What the person saw, as counts only: enough to describe the answer in the history and to MirAI, never the records.
-export function receiptOf(result, at = new Date()) {
+// access: the reader's access key for the source's module when it was counted (access.js decides who sees it later).
+export function receiptOf(result, at = new Date(), access = null) {
   const groupCount = result?.groupTotal ?? result?.groups?.length;
   return {
     kind: result.kind,
@@ -41,6 +51,7 @@ export function receiptOf(result, at = new Date()) {
     ...(typeof groupCount === 'number' ? { groupCount } : {}),
     ...(typeof result.value === 'number' ? { value: result.value } : {}),
     at: iso(at),
+    ...(access ? { access } : {}),
   };
 }
 
@@ -72,7 +83,7 @@ export function messageOf(row) {
 }
 
 // The reply Runly writes for a query turn, from the engine's response (or its refusal).
-export function replyForQuery(response, at = new Date()) {
+export function replyForQuery(response, at = new Date(), access = null) {
   if (response.status === 'needs_input') {
     return {
       body: 'Antes de consultar, aclara lo siguiente.',
@@ -90,7 +101,7 @@ export function replyForQuery(response, at = new Date()) {
     body: summaryOf(response),
     home: {
       v: HOME_MESSAGE_VERSION, origin: 'runly', kind: 'result', plan: response.plan, sourceKey: `${response.source.module}/${response.source.entity}`,
-      receipt: receiptOf(response.result, at), ...(response.plan?.present ? { presentation: response.plan.present } : {}),
+      receipt: receiptOf(response.result, at, access), ...(response.plan?.present ? { presentation: response.plan.present } : {}),
     },
   };
 }
@@ -102,47 +113,86 @@ export function userMessageOf(user) {
     return { ...base, kind: 'query', plan: user.plan, continuation: user.continuation, ...(user.action ? { action: user.action, format: user.format ?? null } : {}) };
   }
   if (user.kind === 'attachments') return { ...base, kind: 'attachments', files: user.files };
+  if (user.kind === 'mirai') return { ...base, kind: 'mirai' };
   return { ...base, kind: 'text' };
+}
+
+// What a model may read of a message already seen through accessView: restricted answers are left out entirely.
+export function modelTextOf(m) {
+  if (m.home?.restricted) return null;
+  const body = String(m.body ?? '').trim();
+  if (!body) return null;
+  return { role: m.role === 'user' ? 'user' : 'assistant', content: m.home?.kind === 'result' ? `[Resultado de Runly] ${body}` : body };
+}
+
+// Result contexts a stored reply adds to the memory (a Runly result, or the cards of a MirAI answer).
+export function contextsOfReply(stored, home) {
+  if (home.kind === 'result') return [contextOf({ messageId: stored.id, plan: home.plan, sourceKey: home.sourceKey, presentation: home.presentation, origin: 'runly', at: stored.created_at })];
+  if (home.kind === 'answer') return home.results.map((r) => contextOf({ messageId: stored.id, plan: r.plan, sourceKey: r.sourceKey, origin: 'mirai', title: r.title, at: stored.created_at }));
+  return [];
 }
 
 // ---- service ---------------------------------------------------------------------------------------------------
 
 // getQueryService: () => Promise<HomeQueryService> (the catalog that follows Builder installs).
-export function createHomeConversationsService({ prisma, getQueryService }) {
+// getMirai: () => MirAI service | null (createChatRouter builds it); resolveUserContext: authUserId -> { isAdmin, permissionSet }.
+export function createHomeConversationsService({ prisma, getQueryService, getMirai = () => null, resolveUserContext = null }) {
+  // The same turn sent twice at once (a retry while the first is still running, two tabs) runs once.
+  const inflight = new Map();
+
   function actor(ctx) {
     if (!ctx?.actorProfileId || !ctx?.companyId) throw new HomeConversationError('Sesión o empresa activa requerida.', 401);
     return ctx;
   }
 
-  const OWNED = (ctx) => Prisma.sql`c.type = 'mirai' AND c.surface = 'home' AND c.deleted_at IS NULL
+  const OWNED_ANY = (ctx) => Prisma.sql`c.type = 'mirai' AND c.surface = 'home'
     AND c.company_id = ${ctx.companyId}::uuid AND c.created_by_user_id = ${ctx.actorProfileId}::uuid`;
+  const OWNED = (ctx) => Prisma.sql`${OWNED_ANY(ctx)} AND c.deleted_at IS NULL`;
 
   function conversationOf(r) {
-    return { id: r.id, title: r.title || DEFAULT_TITLE, createdAt: iso(r.created_at), lastActivityAt: iso(r.last_at), status: r.archived_at ? 'archived' : 'active', pinned: Boolean(r.pinned_at), preview: r.preview ?? '' };
+    return {
+      id: r.id, title: r.title || DEFAULT_TITLE, createdAt: iso(r.created_at), lastActivityAt: iso(r.last_at),
+      status: r.deleted_at ? 'deleted' : r.archived_at ? 'archived' : 'active', pinned: Boolean(r.pinned_at), preview: r.preview ?? '',
+      ...(r.deleted_at ? { deletedAt: iso(r.deleted_at), purgeAt: iso(new Date(new Date(r.deleted_at).getTime() + RETENTION_DAYS * 86_400_000)) } : {}),
+    };
   }
 
+  // The preview is the person's own last words: an answer's figures could outlive the reader's access.
   const SELECT = (ctx) => Prisma.sql`
-    SELECT c.id, c.title, c.created_at, COALESCE(c.last_message_at, c.created_at) AS last_at, cm.pinned_at, cm.archived_at,
-      (SELECT LEFT(m.body, 120) FROM chat_messages m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview
+    SELECT c.id, c.title, c.created_at, c.deleted_at, COALESCE(c.last_message_at, c.created_at) AS last_at, cm.pinned_at, cm.archived_at,
+      (SELECT LEFT(m.body, 120) FROM chat_messages m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL AND m.sender_type = 'user' ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS preview
     FROM chat_conversations c
     JOIN chat_conversation_members cm ON cm.conversation_id = c.id AND cm.user_id = ${ctx.actorProfileId}::uuid AND cm.left_at IS NULL`;
 
-  async function owned(id, ctx, db = prisma) {
+  async function owned(id, ctx, db = prisma, { deleted = false } = {}) {
     if (!UUID.test(String(id ?? ''))) throw new HomeConversationError('Conversación no encontrada.', 404);
-    const [row] = await db.$queryRaw`${SELECT(ctx)} WHERE c.id = ${id}::uuid AND ${OWNED(ctx)} LIMIT 1`;
+    const [row] = await db.$queryRaw`${SELECT(ctx)} WHERE c.id = ${id}::uuid AND ${deleted ? OWNED_ANY(ctx) : OWNED(ctx)} LIMIT 1`;
     if (!row) throw new HomeConversationError('Conversación no encontrada.', 404);
     return row;
   }
 
+  async function accessOf(ctx) {
+    const service = await getQueryService();
+    return service.access({ actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId });
+  }
+
   // First page: pinned ones apart (up to 20), then the rest newest first with a cursor. q filters by title.
+  // status 'deleted': the conversations waiting for the purge (restore or delete permanently).
   async function list(ctx, { cursor = null, q = '', status = 'active', limit = PAGE } = {}) {
     actor(ctx);
     const after = decodeCursor(cursor);
     const take = Math.min(Math.max(Number(limit) || PAGE, 1), 50);
-    const archived = status === 'archived' ? Prisma.sql`cm.archived_at IS NOT NULL` : Prisma.sql`cm.archived_at IS NULL`;
     const term = String(q ?? '').trim().slice(0, 80);
     const search = term ? Prisma.sql`AND c.title ILIKE ${`%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`}` : Prisma.empty;
     const page = after ? Prisma.sql`AND (COALESCE(c.last_message_at, c.created_at), c.id) < (${after.at}, ${after.id}::uuid)` : Prisma.empty;
+    if (status === 'deleted') {
+      const rows = await prisma.$queryRaw`${SELECT(ctx)} WHERE ${OWNED_ANY(ctx)} AND c.deleted_at IS NOT NULL ${search} ${page}
+        ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC LIMIT ${take + 1}`;
+      const items = rows.slice(0, take).map(conversationOf);
+      const last = items.at(-1);
+      return { pinned: [], items, nextCursor: rows.length > take && last ? encodeCursor(last.lastActivityAt, last.id) : null };
+    }
+    const archived = status === 'archived' ? Prisma.sql`cm.archived_at IS NOT NULL` : Prisma.sql`cm.archived_at IS NULL`;
     const unpinned = status === 'archived' || term ? Prisma.empty : Prisma.sql`AND cm.pinned_at IS NULL`;
     const rows = await prisma.$queryRaw`${SELECT(ctx)} WHERE ${OWNED(ctx)} AND ${archived} ${search} ${unpinned} ${page}
       ORDER BY COALESCE(c.last_message_at, c.created_at) DESC, c.id DESC LIMIT ${take + 1}`;
@@ -157,14 +207,26 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
     return { pinned, items, nextCursor: more && last ? encodeCursor(last.lastActivityAt, last.id) : null };
   }
 
+  async function readStoredMemory(id, db = prisma) {
+    const [memory] = await db.$queryRaw`SELECT state, version, updated_at FROM chat_conversation_memory WHERE conversation_id = ${id}::uuid`;
+    return memory ?? null;
+  }
+
+  // The memory as the reader may use it now: contexts of sources they lost are kept without their plan.
+  async function memoryView(stored, ctx, access = null) {
+    if (!stored) return { state: readMemory({}), version: 0, updatedAt: null };
+    const acc = access ?? await accessOf(ctx);
+    return { state: revalidateMemory(stored.state, acc), version: stored.version, updatedAt: iso(stored.updated_at) };
+  }
+
   async function get(id, ctx) {
     actor(ctx);
     const row = await owned(id, ctx);
-    const [memory] = await prisma.$queryRaw`SELECT state, version, updated_at FROM chat_conversation_memory WHERE conversation_id = ${id}::uuid`;
-    return { ...conversationOf(row), memory: memory ? { state: memory.state ?? {}, version: memory.version, updatedAt: iso(memory.updated_at) } : { state: {}, version: 0, updatedAt: null } };
+    return { ...conversationOf(row), memory: await memoryView(await readStoredMemory(id), ctx) };
   }
 
-  // Newest page first; `before` (a message id of this conversation) pages back. Returned oldest -> newest.
+  // Newest page first; `before` (a message id of this conversation) pages back. Returned oldest -> newest, each one as
+  // the reader may see it now.
   async function messages(id, ctx, { before = null, limit = MESSAGES_PAGE } = {}) {
     actor(ctx);
     await owned(id, ctx);
@@ -179,7 +241,9 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
       WHERE m.conversation_id = ${id}::uuid AND m.deleted_at IS NULL AND m.thread_root_id IS NULL ${older}
       ORDER BY m.created_at DESC, m.id DESC LIMIT ${take + 1}`;
     const more = rows.length > take;
-    return { items: rows.slice(0, take).reverse().map(messageOf), hasMore: more };
+    const items = rows.slice(0, take).reverse().map(messageOf);
+    const historical = items.some((m) => m.role === 'assistant' && (m.home?.kind === 'result' || m.home?.kind === 'answer'));
+    return { items: historical ? await accessView(items, await accessOf(ctx)) : items, hasMore: more };
   }
 
   // A stored turn for this key, wherever it landed (a retried first turn has no conversation id yet).
@@ -195,13 +259,92 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
     return { conversationId: user.conversation_id, user: messageOf(user), reply: reply ? messageOf(reply) : null };
   }
 
+  async function canUseMirai(ctx) {
+    if (!resolveUserContext) return false;
+    const u = await resolveUserContext(ctx.actorAuthUserId).catch(() => null);
+    return Boolean(u && (u.isAdmin || u.permissionSet?.has?.('chat.mirai.use')));
+  }
+
+  // The pieces MirAI may read for this turn, already filtered by the reader's current access. Bounded queries only:
+  // the recent window, one aggregate for the digest, at most 3 full-text matches, the memory row.
+  async function miraiPieces(conversationId, ctx, text, access) {
+    if (!conversationId) return { recent: [], retrieved: [], digest: null, memory: null, documents: [], summaryUpto: null };
+    const rows = await prisma.$queryRaw`
+      SELECT m.id, m.client_key, m.sender_type, m.body, m.metadata, m.created_at FROM chat_messages m
+      WHERE m.conversation_id = ${conversationId}::uuid AND m.deleted_at IS NULL AND m.thread_root_id IS NULL
+      ORDER BY m.created_at DESC, m.id DESC LIMIT ${RECENT_WINDOW}`;
+    rows.reverse();
+    const recent = (await accessView(rows.map(messageOf), access)).map(modelTextOf).filter(Boolean);
+    const cut = rows[0];
+    let digest = null;
+    let retrieved = [];
+    if (cut && rows.length === RECENT_WINDOW) {
+      const before = Prisma.sql`(m.created_at, m.id) < (${cut.created_at}, ${cut.id}::uuid)`;
+      const agg = await prisma.$queryRaw`
+        SELECT m.metadata->'home'->>'kind' AS kind, m.metadata->'home'->>'sourceKey' AS source_key, count(*)::int AS n
+        FROM chat_messages m WHERE m.conversation_id = ${conversationId}::uuid AND m.deleted_at IS NULL AND ${before}
+        GROUP BY 1, 2`;
+      digest = digestOf(agg);
+      const query = String(text ?? '').slice(0, 300);
+      if (query.trim()) {
+        const found = await prisma.$queryRaw`
+          SELECT m.id, m.client_key, m.sender_type, m.body, m.metadata, m.created_at FROM chat_messages m
+          WHERE m.conversation_id = ${conversationId}::uuid AND m.deleted_at IS NULL AND m.thread_root_id IS NULL AND ${before}
+            AND to_tsvector('spanish', m.body) @@ plainto_tsquery('spanish', ${query})
+          ORDER BY ts_rank(to_tsvector('spanish', m.body), plainto_tsquery('spanish', ${query})) DESC, m.created_at DESC
+          LIMIT ${RETRIEVED_MAX}`;
+        retrieved = (await accessView(found.map(messageOf), access)).map(modelTextOf).filter(Boolean);
+      }
+    }
+    const stored = await readStoredMemory(conversationId);
+    const memory = stored ? revalidateMemory(stored.state, access) : null;
+    return {
+      recent, retrieved, digest,
+      memory: memory ? memoryLine(memory) : null,
+      documents: (memory?.documents ?? []).filter((d) => !d.expired && d.jobId),
+      summaryUpto: cut && rows.length === RECENT_WINDOW ? cut.id : null,
+    };
+  }
+
+  // MirAI's answer for an explicit MirAI turn. Refusals (permission, provider, rate) throw before anything is stored.
+  async function miraiReply(conversationId, input, ctx, signal) {
+    const mirai = getMirai();
+    if (!mirai?.isConfigured?.()) throw new HomeConversationError('MirAI no está configurado en este entorno. Tus consultas de Runly siguen funcionando.', 503);
+    if (!(await canUseMirai(ctx))) throw new HomeConversationError('No tienes acceso a MirAI. Tus consultas de Runly siguen funcionando.', 403);
+    const access = await accessOf(ctx);
+    const pieces = await miraiPieces(conversationId, ctx, input.text, access);
+    let out;
+    try {
+      out = await mirai.homeTurn({ ctx: { ...ctx, conversationId }, text: input.text, pieces, signal });
+    } catch (err) {
+      if (typeof err?.status === 'number' && err.status < 500) throw new HomeConversationError(err.message, err.status);
+      throw err;
+    }
+    const uses = [];
+    for (const module of out.modules ?? []) {
+      const key = await access.key(module);
+      if (key) uses.push({ module, key });
+    }
+    const home = {
+      v: HOME_MESSAGE_VERSION, origin: 'mirai', kind: 'answer',
+      results: (out.results ?? []).filter((r) => access.sourceAvailable(r.sourceKey)).slice(0, 2),
+      records: (out.records ?? []).slice(0, 5), uses: uses.slice(0, 8),
+      ...(out.route ? { route: out.route } : {}),
+    };
+    const parsed = homeMessageSchema.safeParse(home);
+    return { body: String(out.text ?? '').slice(0, 4000), home: parsed.success ? parsed.data : { ...home, results: [], records: [] }, run: out.run, cancelled: Boolean(out.cancelled) };
+  }
+
   // The reply for a turn, computed before anything is written (a query may take seconds; no transaction is held).
-  async function replyFor(input, ctx, signal) {
+  async function replyFor(id, input, ctx, signal) {
+    if (input.user.kind === 'mirai') return miraiReply(id === 'new' ? null : id, input, ctx, signal);
     if (input.user.kind === 'query') {
       try {
         const service = await getQueryService();
-        const response = await service.run(input.user.plan, { actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId }, signal ? { signal } : undefined);
-        return { ...replyForQuery(response), response };
+        const qctx = { actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId };
+        const response = await service.run(input.user.plan, qctx, signal ? { signal } : undefined);
+        const key = response.status === 'ok' ? await (await service.access(qctx)).key(response.plan.module) : null;
+        return { ...replyForQuery(response, new Date(), key), response };
       } catch (err) {
         if (typeof err?.status !== 'number' || err.status >= 500) console.error('[home-conversations] query', err?.message);
         const message = typeof err?.status === 'number' && err.status < 500 ? String(err.message).slice(0, 300) : 'No se pudo completar la consulta.';
@@ -234,12 +377,26 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
     return row;
   }
 
-  // POST /home/conversations/:id/turns — id 'new' creates the conversation with its first turn (no empty conversations).
-  async function turn(id, rawInput, ctx, { signal = null } = {}) {
-    actor(ctx);
-    const parsed = homeTurnSchema.safeParse(rawInput);
-    if (!parsed.success) throw new HomeConversationError(parsed.error.issues[0]?.message ?? 'Turno no válido.', 400);
-    const input = parsed.data;
+  // Memory follows the turn, under a row lock: a turn composed on an older version never replaces the newer active
+  // context (two tabs, a late answer). -> { state, version, stale }
+  async function updateMemory(tx, conversationId, ctx, { stored, home, baseVersion }) {
+    const contexts = stored && home ? contextsOfReply(stored, home) : [];
+    const documents = home?.kind === 'document' && home.jobId
+      ? [{ refId: home.attachmentRefId, name: home.name ?? 'Documento', jobId: home.jobId, expiresAt: home.expiresAt ?? null, messageId: stored.id }]
+      : [];
+    if (!contexts.length && !documents.length) return null;
+    const [row] = await tx.$queryRaw`SELECT state, version FROM chat_conversation_memory WHERE conversation_id = ${conversationId}::uuid FOR UPDATE`;
+    const version = row?.version ?? 0;
+    const stale = typeof baseVersion === 'number' && baseVersion < version;
+    const state = applyTurn(row?.state ?? {}, { contexts, documents, stale });
+    await tx.$executeRaw`
+      INSERT INTO chat_conversation_memory (conversation_id, company_id, owner_profile_id, state, version, updated_at)
+      VALUES (${conversationId}::uuid, ${ctx.companyId}::uuid, ${ctx.actorProfileId}::uuid, ${JSON.stringify(state)}::jsonb, 1, NOW())
+      ON CONFLICT (conversation_id) DO UPDATE SET state = EXCLUDED.state, version = chat_conversation_memory.version + 1, updated_at = NOW()`;
+    return { state, version: version + 1, stale };
+  }
+
+  async function runTurn(id, input, ctx, signal) {
     const isNew = id === 'new';
     if (!isNew) await owned(id, ctx);
 
@@ -249,11 +406,16 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
       return { conversation: conversationOf(await owned(again.conversationId, ctx)), user: again.user, reply: again.reply, replayed: true };
     }
 
-    const reply = await replyFor(input, ctx, signal);
-    if (signal?.aborted) throw new HomeConversationError('Consulta cancelada.', 499);
+    const reply = await replyFor(id, input, ctx, signal);
+    const mirai = input.user.kind === 'mirai' ? getMirai() : null;
+    if (signal?.aborted || reply?.cancelled) {
+      if (reply?.run) await mirai?.recordRun?.(reply.run, { conversationId: isNew ? null : id, triggerMessageId: null, cancelled: true });
+      throw new HomeConversationError('Consulta cancelada.', 499);
+    }
     const userHome = userMessageOf(input.user);
     const files = input.user.kind === 'attachments' ? input.user.files : [];
     const text = input.text.trim() || (files.length ? (files.length === 1 ? `Adjunto: ${files[0].name}` : `${files.length} archivos adjuntos`) : '');
+    const botId = mirai ? await mirai.getOrCreateMiraiProfile({ companyId: ctx.companyId }) : null;
 
     try {
       const out = await prisma.$transaction(async (tx) => {
@@ -267,32 +429,35 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
           await tx.$executeRaw`
             INSERT INTO chat_conversation_members (conversation_id, user_id, role) VALUES (${conversationId}::uuid, ${ctx.actorProfileId}::uuid, 'owner')`;
         }
+        // MirAI joins the conversation only when it first answers in it (C1 architecture: the bot is a member of
+        // MirAI conversations it speaks in; it never reads anything as a member).
+        if (botId) {
+          await tx.$executeRaw`
+            INSERT INTO chat_conversation_members (conversation_id, user_id, role)
+            SELECT ${conversationId}::uuid, ${botId}::uuid, 'member'
+            WHERE NOT EXISTS (SELECT 1 FROM chat_conversation_members WHERE conversation_id = ${conversationId}::uuid AND user_id = ${botId}::uuid AND left_at IS NULL)`;
+        }
         const user = await insertMessage(tx, { conversationId, clientKey: input.clientKey, senderType: 'user', senderId: ctx.actorProfileId, body: text, home: userHome });
-        const stored = reply ? await insertMessage(tx, { conversationId, clientKey: `${input.clientKey}:r`, senderType: 'assistant', senderId: null, body: reply.body, home: reply.home }) : null;
+        const stored = reply ? await insertMessage(tx, { conversationId, clientKey: `${input.clientKey}:r`, senderType: 'assistant', senderId: botId, body: reply.body, home: reply.home }) : null;
         const last = stored ?? user;
         await tx.$executeRaw`
           UPDATE chat_conversations SET last_message_id = ${last.id}::uuid, last_message_at = ${last.created_at}, updated_at = NOW()
           WHERE id = ${conversationId}::uuid`;
-        // Structured memory follows the last answered query (C4 extends it); a new conversation starts empty.
-        if (reply?.home.kind === 'result') {
-          const state = { v: 1, active: { plan: reply.home.plan, sourceKey: reply.home.sourceKey } };
-          await tx.$executeRaw`
-            INSERT INTO chat_conversation_memory (conversation_id, company_id, owner_profile_id, state, version, updated_at)
-            VALUES (${conversationId}::uuid, ${ctx.companyId}::uuid, ${ctx.actorProfileId}::uuid, ${JSON.stringify(state)}::jsonb, 1, NOW())
-            ON CONFLICT (conversation_id) DO UPDATE SET state = chat_conversation_memory.state || EXCLUDED.state,
-              version = chat_conversation_memory.version + 1, updated_at = NOW()`;
-        }
-        return { conversationId, user, stored };
+        const memory = await updateMemory(tx, conversationId, ctx, { stored, home: reply?.home, baseVersion: input.baseVersion });
+        return { conversationId, user, stored, memory };
       });
+      if (reply?.run) await mirai?.recordRun?.(reply.run, { conversationId: out.conversationId, triggerMessageId: out.user.id });
       if (!isNew) {
         // An untouched default title takes the first words, as MirAI threads do (no model).
         const title = autoTitleFrom(text);
         if (title) await prisma.$executeRaw`UPDATE chat_conversations SET title = ${title} WHERE id = ${out.conversationId}::uuid AND title = ${DEFAULT_TITLE}`;
       }
+      const memory = out.memory ? await memoryView({ state: out.memory.state, version: out.memory.version, updated_at: new Date() }, ctx) : null;
       return {
         conversation: conversationOf(await owned(out.conversationId, ctx)),
         user: messageOf(out.user),
         reply: out.stored ? messageOf(out.stored) : null,
+        ...(memory ? { memory: { ...memory, stale: out.memory.stale } } : {}),
         ...(reply?.response ? { response: reply.response } : {}),
       };
     } catch (err) {
@@ -303,6 +468,20 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
       }
       throw err;
     }
+  }
+
+  // POST /home/conversations/:id/turns — id 'new' creates the conversation with its first turn (no empty conversations).
+  async function turn(id, rawInput, ctx, { signal = null } = {}) {
+    actor(ctx);
+    const parsed = homeTurnSchema.safeParse(rawInput);
+    if (!parsed.success) throw new HomeConversationError(parsed.error.issues[0]?.message ?? 'Turno no válido.', 400);
+    const input = parsed.data;
+    const key = `${ctx.companyId}:${ctx.actorProfileId}:${input.clientKey}`;
+    const running = inflight.get(key);
+    if (running) return { ...(await running), replayed: true };
+    const work = runTurn(id, input, ctx, signal).finally(() => inflight.delete(key));
+    inflight.set(key, work);
+    return work;
   }
 
   async function update(id, rawPatch, ctx) {
@@ -325,17 +504,45 @@ export function createHomeConversationsService({ prisma, getQueryService }) {
     return conversationOf(await owned(id, ctx));
   }
 
-  // Hidden at once; its structured memory goes with it (the messages wait for the retention purge).
-  async function remove(id, ctx) {
+  // Temporary recognitions referenced by the conversation stop being readable at once (the sweep removes them).
+  const expireRecognitions = (id, ctx) => prisma.$executeRaw`
+    UPDATE runly_content.temp_job SET expires_at = now()
+    WHERE company_id = ${ctx.companyId}::uuid AND owner_id = ${ctx.actorProfileId}::uuid AND expires_at > now()
+      AND id IN (SELECT (m.metadata->'home'->>'jobId')::uuid FROM chat_messages m
+        WHERE m.conversation_id = ${id}::uuid AND m.metadata->'home'->>'kind' = 'document' AND m.metadata->'home'->>'jobId' IS NOT NULL)`;
+
+  // Hidden at once and no longer usable as context: its structured memory goes and its recognitions expire. The
+  // messages wait RETENTION_DAYS for the purge (restorable until then) unless deleted permanently.
+  async function remove(id, ctx, { permanent = false } = {}) {
     actor(ctx);
-    await owned(id, ctx);
+    await owned(id, ctx, prisma, { deleted: permanent });
+    if (permanent) return purge(id, ctx);
     await prisma.$transaction([
       prisma.$executeRaw`UPDATE chat_conversations SET deleted_at = NOW(), updated_at = NOW() WHERE id = ${id}::uuid`,
       prisma.$executeRaw`DELETE FROM chat_conversation_memory WHERE conversation_id = ${id}::uuid`,
       prisma.$executeRaw`UPDATE mirai_action_proposals SET status = 'cancelled', decided_at = NOW() WHERE conversation_id = ${id}::uuid AND status = 'pending'`,
+      expireRecognitions(id, ctx),
     ]);
-    return { deleted: true };
+    return { deleted: true, purgeAt: iso(new Date(Date.now() + RETENTION_DAYS * 86_400_000)) };
   }
 
-  return { list, get, messages, turn, update, remove };
+  // Restores a deleted conversation (its messages; the memory starts again from the next turn).
+  async function restore(id, ctx) {
+    actor(ctx);
+    await owned(id, ctx, prisma, { deleted: true });
+    await prisma.$executeRaw`UPDATE chat_conversations SET deleted_at = NULL, updated_at = NOW() WHERE id = ${id}::uuid AND deleted_at IS NOT NULL`;
+    return conversationOf(await owned(id, ctx));
+  }
+
+  // Permanent deletion: messages, members and memory go with the conversation (FK cascade).
+  async function purge(id, ctx) {
+    await prisma.$transaction([
+      expireRecognitions(id, ctx),
+      prisma.$executeRaw`DELETE FROM mirai_action_proposals WHERE conversation_id = ${id}::uuid`,
+      prisma.$executeRaw`DELETE FROM chat_conversations WHERE id = ${id}::uuid AND surface = 'home' AND company_id = ${ctx.companyId}::uuid AND created_by_user_id = ${ctx.actorProfileId}::uuid`,
+    ]);
+    return { deleted: true, permanent: true };
+  }
+
+  return { list, get, messages, turn, update, remove, restore };
 }

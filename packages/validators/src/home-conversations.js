@@ -6,8 +6,9 @@ import { z } from "zod";
 export const HOME_MESSAGE_VERSION = 1;
 export const HOME_MESSAGE_KINDS = [
   "text", "query", "result", "clarify", "record", "export", "report", "attachment", "attachments", "dataset", "document", "error", "proposal",
+  "mirai", "answer",
 ];
-// Kinds the browser may declare as Runly's reply; result, clarify and proposal are only ever written by the server.
+// Kinds the browser may declare as Runly's reply; result, clarify, proposal and answer are only ever written by the server.
 export const HOME_CLIENT_REPLY_KINDS = ["text", "record", "export", "report", "attachment", "dataset", "document", "error"];
 
 const KEY = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/);
@@ -28,7 +29,11 @@ const receipt = z.object({
   groupCount: z.number().int().nonnegative().optional(),
   value: z.number().nullable().optional(),
   at: z.string().datetime(),
+  // Block C: who could see what when it was counted (hash of admin flag, permissions and the module's own scope). A
+  // reader whose key differs (and is not admin) gets the result as restricted: no counts, no summary.
+  access: z.string().regex(/^[a-f0-9]{16}$/).optional(),
 }).strict();
+const ACCESS_USE = z.object({ module: z.string().regex(/^[a-z][a-z0-9_.-]{1,79}$/), key: z.string().regex(/^[a-f0-9]{16}$/) }).strict();
 
 const base = { v: z.literal(HOME_MESSAGE_VERSION), origin: z.enum(["user", "runly", "mirai"]) };
 const REF = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
@@ -71,6 +76,18 @@ export const homeMessageSchema = z.discriminatedUnion("kind", [
   }).strict(),
   z.object({ ...base, kind: z.literal("error"), code: z.string().regex(/^[a-z0-9_.-]{1,40}$/), message: z.string().max(300) }).strict(),
   z.object({ ...base, kind: z.literal("proposal"), miraiProposalId: z.string().uuid() }).strict(),
+  // Block C: the person asked MirAI explicitly (@MirAI or "Preguntar a MirAI") inside the Home conversation.
+  z.object({ ...base, kind: z.literal("mirai") }).strict(),
+  // MirAI's generative answer: plain text (the message body), plus recipes it showed (result plans, record ids), never
+  // rows. `uses`: the modules it read and the reader's access key then, to hide it from a reader who lost access.
+  z.object({
+    ...base, kind: z.literal("answer"),
+    results: z.array(z.object({ plan: homePlanSchema, sourceKey: SOURCE_KEY, title: SHORT }).strict()).max(2).default([]),
+    records: z.array(z.object({ entityType: KEY, recordId: z.string().uuid() }).strict()).max(5).default([]),
+    uses: z.array(ACCESS_USE).max(8).default([]),
+    route: z.enum(["chat", "general", "live"]).optional(),
+    cancelled: z.boolean().optional(),
+  }).strict(),
 ]);
 
 const CLIENT_KEY = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
@@ -80,8 +97,11 @@ const CLIENT_KEY = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 export const homeTurnSchema = z.object({
   clientKey: CLIENT_KEY,
   text: z.string().max(4000).default(""),
+  // The memory version the browser composed this turn on: an older one never replaces the newer active context.
+  baseVersion: z.number().int().nonnegative().optional(),
   user: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text") }).strict(),
+    z.object({ kind: z.literal("mirai") }).strict(),
     z.object({ kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false), ...queryIntent }).strict(),
     z.object({ kind: z.literal("attachments"), files: z.array(attachedFile).min(1).max(5) }).strict(),
   ]),

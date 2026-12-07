@@ -20,6 +20,8 @@ ALTER TABLE "chat_mirai_run"
   ADD COLUMN "cancelled" BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN "ai_calls" JSONB,
   ADD COLUMN "context" JSONB;
+-- A MirAI turn cancelled or refused before its Home conversation existed is still recorded (with no conversation).
+ALTER TABLE "chat_mirai_run" ALTER COLUMN "conversation_id" DROP NOT NULL;
 ALTER TABLE "chat_mirai_run" ADD CONSTRAINT "chat_mirai_run_usage_source_check"
   CHECK ("usage_source" IS NULL OR "usage_source" IN ('reported', 'partial', 'estimated', 'none'));
 
