@@ -66,6 +66,7 @@ import { useCoarsePointer } from "../hooks/usePointerCapabilities.js";
 import { useViewerTouchGestures } from "../hooks/useViewerTouchGestures.js";
 import { MAX_ZOOM, MIN_ZOOM, useViewerImageTransform } from "../hooks/useViewerImageTransform.js";
 import { shortcutLabel, useViewerShortcuts, withShortcut } from "../hooks/useViewerShortcuts.js";
+import { cn } from "../lib/utils.js";
 
 const HLS_MIME_TYPES = new Set(["application/vnd.apple.mpegurl", "application/x-mpegurl"]);
 
@@ -113,6 +114,9 @@ export function AdvancedFileViewer({
   // Recognized text for image/pdf: { active, onChange(bool) | onToggle(), selectionCount, copySelection(), copyAll() }.
   // `active` is the "Seleccionar texto" mode; the panel (sidebar or bottom sheet) opens with it and closes it.
   textMode = null,
+  // (file) => [{ key, label, icon, onSelect }]: where this file lives (the file in Files, the record it is attached
+  // to). Shown as labelled buttons in the top bar and in the actions menu; the host decides which apply.
+  fileLinks = null,
 }) {
   const editing = useContext(ViewerImageEditingContext);
   const sharing = useContext(ViewerSharingContext);
@@ -379,6 +383,7 @@ export function AdvancedFileViewer({
   const textPanelOpen = hasTextMode && sidePanelOpen;
   const toggleText = () => { setSidePanelOpen(!textPanelOpen); setSelecting(!textPanelOpen); };
   const panelWide = useViewerPanelWide(open && sidePanelOpen);
+  const links = file && fileLinks ? fileLinks(file) : null;
   const actions = [
     hasTextMode && { key: "text", group: "file", label: textPanelOpen ? "Ocultar texto" : "Texto del archivo", icon: ScanText, onSelect: toggleText },
     // With recognized words selected, Ctrl/Cmd+C copies that text, never the image (one clipboard write, one toast).
@@ -403,6 +408,7 @@ export function AdvancedFileViewer({
     isMedia && { key: "fwd", shortcut: "fwd", group: "media", label: "Adelantar 10 s", icon: FastForward, onSelect: () => seekMedia(getMedia(), 10), disabled: !mediaReady },
     isMedia && { key: "mute", shortcut: "mute", group: "media", label: "Silenciar / activar sonido", icon: VolumeX, onSelect: () => toggleMediaMute(getMedia()), disabled: !mediaReady },
     kind === "video" && { key: "fullscreen", shortcut: "fullscreen", group: "media", label: "Pantalla completa", icon: Maximize, onSelect: () => toggleMediaFullscreen(getMedia()), disabled: !mediaReady },
+    ...(links ?? []).map((l) => ({ key: `go:${l.key}`, group: "go", label: l.label, icon: l.icon ?? ExternalLink, onSelect: l.onSelect })),
     multi && { key: "prev", shortcut: "prev", group: "nav", label: "Archivo anterior", icon: ChevronLeft, onSelect: () => goTo(activeIndex - 1), disabled: !canPrev },
     multi && { key: "next", shortcut: "next", group: "nav", label: "Archivo siguiente", icon: ChevronRight, onSelect: () => goTo(activeIndex + 1), disabled: !canNext },
   ].filter(Boolean);
@@ -569,6 +575,14 @@ export function AdvancedFileViewer({
                   <Share2 className="h-3.5 w-3.5" />
                 </button>
               )}
+              {!coarse && (links ?? []).map((l) => {
+                const Icon = l.icon ?? ExternalLink;
+                return (
+                  <button key={l.key} type="button" onClick={l.onSelect} title={l.label} className={cn(barBtn, "w-auto gap-1.5 px-2 text-xs font-medium")}>
+                    <Icon className="h-3.5 w-3.5" /> <span className="max-w-40 truncate">{l.label}</span>
+                  </button>
+                );
+              })}
               {coarse && (
                 <button type="button" onClick={() => setActionsOpen(true)} aria-label="Más acciones" title="Más acciones" className={barBtn}>
                   <MoreHorizontal className="h-5 w-5" />

@@ -107,7 +107,7 @@ export function FileDetailPanel({
               onClick={() => onGoOrigin(origin.originPath)}
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              Ir al origen
+              {origin.originLabel ?? "Ir al origen"}
             </Button>
           ) : (
             <p className="text-xs text-[hsl(var(--muted-foreground))]">

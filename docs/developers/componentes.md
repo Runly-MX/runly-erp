@@ -691,6 +691,7 @@ Visor a pantalla completa de imágenes, PDF, video, audio y otros archivos. Las 
 | `activeIndex` / `onIndexChange` | número · función | Archivo actual |
 | `onResolveSignedUrl` | `(file) => Promise<string>` | Devuelve la URL para ver el archivo |
 | `imageEditing` | boolean | `false` oculta el botón Editar (úsalo en evidencias o archivos que no deben alterarse) |
+| `fileLinks` | `(file) => [{ key, label, icon?, onSelect }]` | Enlaces a donde vive el archivo (por ejemplo, el archivo en Archivos o el registro al que está adjunto); aparecen como botones con texto en la barra y en el menú de acciones |
 
 ### ImageEditorDialog
 

@@ -16,10 +16,39 @@ function getModuleLabel(moduleKey) {
   return MODULE_LABELS[moduleKey] ?? moduleKey ?? "Modulo desconocido";
 }
 
+// entityType of an attachment -> the record it belongs to (metadata.sourceEntityId). Only the path and a generic
+// label: the record's name is never read here, and the destination screen applies the reader's permissions.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RECORD_ROUTES = {
+  InvItem: [(id) => `/app/m/runly.inventory/inventory/${id}`, "Abrir el equipo"],
+  InvCustody: [(id) => `/app/m/runly.inventory/inventory/custodies/${id}`, "Abrir el resguardo"],
+  Contact: [(id) => `/app/m/runly.contacts/contacts/${id}`, "Abrir el contacto"],
+  HrEmployee: [(id) => `/app/m/runly.hr/hr/employees/${id}`, "Abrir el colaborador"],
+  FleetVehicle: [(id) => `/app/m/runly.fleet/vehicles/${id}`, "Abrir el vehículo"],
+  FleetDriver: [(id) => `/app/m/runly.fleet/drivers/${id}`, "Abrir el conductor"],
+  CanvasBoard: [(id) => `/app/m/runly.canvas/${id}`, "Abrir el plano"],
+  Project: [(id) => `/app/m/runly.projects?open=project:${id}`, "Abrir el proyecto"],
+  Task: [(id) => `/app/m/runly.projects?open=task:${id}`, "Abrir la tarea"],
+  purchase_order: [(id) => `/app/m/runly.purchases/purchases/orders/${id}`, "Abrir la orden de compra"],
+  purchase_invoice: [(id) => `/app/m/runly.purchases/purchases/invoices/${id}`, "Abrir la factura de compra"],
+  LmsCourse: [(id) => `/app/m/runly.lms/courses/${id}`, "Abrir el curso"],
+};
+
+// -> { path, label } of the record an attachment belongs to, or null (a plain Files document, or no known record).
+export function fileRecordLink(file) {
+  const route = RECORD_ROUTES[file?.entityType];
+  const id = file?.metadata?.sourceEntityId;
+  return route && UUID.test(String(id ?? "")) ? { path: route[0](id), label: route[1] } : null;
+}
+
 export function resolveFileOrigin(file) {
   const detailPath = `/app/m/runly.files/files/${file?.id ?? ""}`;
   const moduleKey = file?.moduleKey ?? "runly.files";
   const sourceEntityId = file?.metadata?.sourceEntityId ?? null;
+  const record = fileRecordLink(file);
+  if (record) {
+    return { label: getModuleLabel(moduleKey), moduleLabel: getModuleLabel(moduleKey), detailPath, originPath: record.path, originLabel: record.label, originHint: "Adjunto de un registro" };
+  }
 
   if (moduleKey === "runly.company") {
     return {

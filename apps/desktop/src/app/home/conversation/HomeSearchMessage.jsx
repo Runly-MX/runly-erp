@@ -2,9 +2,10 @@
 // index Content Intelligence already keeps. Only the recipe is stored; hits are read when shown, with the reader's
 // permissions at that moment. Changing the scope is a new turn of the conversation.
 import { Suspense, lazy, useCallback, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ExternalLink, Info, Loader2, Lock, Search, SearchX, X } from "lucide-react";
+import { ExternalLink, FolderOpen, Info, Loader2, Lock, Search, SearchX, X } from "lucide-react";
+import { identifierMatch } from "@runly/core/browser";
 import { Button, cn } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
@@ -15,6 +16,7 @@ import { matchKind } from "../../../lib/universal/contextResults";
 import { useRuntimeModules } from "../../useRuntimeModules";
 import { isFreshReply } from "./useHomeConversation";
 import { OriginBadge } from "./HomeMessages";
+import { fileRecordLink } from "../../../modules/runly.files/lib/file-origin-resolver";
 
 const FilesContentViewer = lazy(() => import("../../../modules/runly.files/components/FilesContentViewer").then((m) => ({ default: m.FilesContentViewer })));
 
@@ -29,6 +31,17 @@ const SCOPE_TEXT = { all: "", modules: " en módulos", inventory: " en inventari
 const KIND_LABEL = { image: "imágenes", pdf: "PDF", doc: "documentos de texto", sheet: "hojas de cálculo", csv: "CSV", text: "texto" };
 const FILE_PAGE = 10;
 const fileTarget = (id) => `/app/m/runly.files/files/${id}`;
+const MATCH_TEXT = { exact: "Exacta", prefix: "Empieza así", suffix: "Termina así", contains: "Contiene" };
+// Where the searched identifier sits in a hit (title, subtitle, badge): the best place among its words.
+function placeIn(item, q) {
+  const order = ["exact", "prefix", "suffix", "contains"];
+  let best = null;
+  for (const w of [item.title, item.subtitle, item.badge].filter(Boolean).join(" ").split(/[\s·,;:()]+/)) {
+    const m = identifierMatch(w, q);
+    if (m && (!best || order.indexOf(m) < order.indexOf(best))) best = m;
+  }
+  return best;
+}
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("es-MX", { dateStyle: "medium" }) : "");
 
 const wantsRecords = (scope) => scope === "all" || scope === "modules" || scope === "inventory";
@@ -50,6 +63,7 @@ function FileHit({ file, onOpen, moduleName }) {
   const m = file.contentMatch;
   const kind = matchKind(m);
   const origin = !file.moduleKey || file.moduleKey === "runly.files" ? "Archivos" : `Adjunto en ${moduleName(file.moduleKey)}`;
+  const record = fileRecordLink(file);
   return (
     <li className="flex min-w-0 gap-3 rounded-[1rem] p-2.5 hover:bg-[hsl(var(--foreground)/0.04)]">
       <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", fileTypeStyle(file.mimeType, file.originalName).tile)}>
@@ -59,6 +73,7 @@ function FileHit({ file, onOpen, moduleName }) {
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="min-w-0 max-w-full truncate text-sm font-medium">{file.originalName ?? "Documento"}</span>
           {m ? <Badge title={kind.label}>{m.source === "ocr" ? "OCR" : "Contenido"}</Badge> : <Badge title="Coincide en el nombre o los datos del archivo">Nombre</Badge>}
+          {m?.partial && <Badge title="El texto buscado aparece dentro de una palabra o código más largo">Parcial</Badge>}
           {m?.approximate && <Badge title="La coincidencia no es exacta">Aproximada</Badge>}
         </div>
         <p className="mt-0.5 truncate text-xs text-[hsl(var(--muted-foreground))]">
@@ -67,26 +82,29 @@ function FileHit({ file, onOpen, moduleName }) {
         {m?.snippet && <Snippet text={m.snippet} terms={m.terms ?? []} />}
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           <Button type="button" variant="outline" size="sm" onClick={() => onOpen(file)}>Abrir</Button>
-          <Button asChild variant="ghost" size="sm" className="gap-1.5"><Link to={fileTarget(file.id)}><ExternalLink size={13} aria-hidden /> Ver en Archivos</Link></Button>
+          <Button asChild variant="ghost" size="sm" className="gap-1.5"><Link to={fileTarget(file.id)}><FolderOpen size={13} aria-hidden /> Ver en Archivos</Link></Button>
+          {record && <Button asChild variant="ghost" size="sm" className="gap-1.5"><Link to={record.path}><ExternalLink size={13} aria-hidden /> {record.label}</Link></Button>}
         </div>
       </div>
     </li>
   );
 }
 
-function RecordGroup({ group }) {
+function RecordGroup({ group, q, match }) {
+  // A partial identifier search ("termina en 52NT"): hits where it sits as asked come first, and each says where.
+  const items = match ? group.items.map((item) => ({ item, place: placeIn(item, q) })).sort((a, b) => rank(a.place, match) - rank(b.place, match)) : group.items.map((item) => ({ item, place: null }));
   return (
     <div>
       <p className="px-2.5 pb-1 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">{group.label}{group.total > group.items.length ? ` · ${group.total}` : ""}</p>
       <ul>
-        {group.items.map((item) => (
+        {items.map(({ item, place }) => (
           <li key={`${group.source}:${item.id}`}>
             <Link to={item.target} className="flex min-w-0 items-center gap-2 rounded-[1rem] px-2.5 py-2 hover:bg-[hsl(var(--foreground)/0.04)]">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{item.title}</span>
                 {item.subtitle && <span className="block truncate text-xs text-[hsl(var(--muted-foreground))]">{item.subtitle}</span>}
               </span>
-              <Badge title="Coincide en el nombre o los datos del registro">Nombre o datos</Badge>
+              {place ? <Badge title="Dónde aparece el dato buscado">{MATCH_TEXT[place]}</Badge> : <Badge title="Coincide en el nombre o los datos del registro">Nombre o datos</Badge>}
             </Link>
           </li>
         ))}
@@ -95,6 +113,8 @@ function RecordGroup({ group }) {
     </div>
   );
 }
+
+const rank = (place, match) => (place === "exact" ? 0 : place === match ? 1 : place ? 2 : 3);
 
 function Notice({ icon: Icon = Info, children, tone }) {
   return (
@@ -111,7 +131,8 @@ function SearchResults({ recipe }) {
   const { availableModules } = useRuntimeModules();
   const moduleName = useCallback((key) => availableModules.find((m) => m.key === key)?.name ?? key, [availableModules]);
   const [viewing, setViewing] = useState(null);
-  const { q, scope, fileKind } = recipe;
+  const { q, scope, fileKind, match } = recipe;
+  const navigate = useNavigate();
   const base = ["home-search", activeCompanyId, q, scope, fileKind];
 
   const records = useQuery({
@@ -142,7 +163,7 @@ function SearchResults({ recipe }) {
     <div className="w-full space-y-3">
       {loading && <p className="flex items-center gap-2 px-1 text-xs text-[hsl(var(--muted-foreground))]"><Loader2 size={13} className="animate-spin" aria-hidden /> Buscando...</p>}
       {records.data?.fallback && <Notice>Sin resultados en inventario; estos son de otros módulos.</Notice>}
-      {groups.map((g) => <RecordGroup key={`${g.source}:${g.moduleKey}`} group={g} />)}
+      {groups.map((g) => <RecordGroup key={`${g.source}:${g.moduleKey}`} group={g} q={q} match={match} />)}
       {hits.length > 0 && (
         <div>
           <p className="px-2.5 pb-1 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">Archivos</p>
@@ -170,6 +191,14 @@ function SearchResults({ recipe }) {
             files={[viewing]}
             activeIndex={0}
             onIndexChange={() => {}}
+            fileLinks={(f) => {
+              const record = fileRecordLink(f);
+              const go = (path) => { setViewing(null); navigate(path); };
+              return [
+                { key: "files", label: "Ver en Archivos", icon: FolderOpen, onSelect: () => go(fileTarget(f.id)) },
+                ...(record ? [{ key: "record", label: record.label, icon: ExternalLink, onSelect: () => go(record.path) }] : []),
+              ];
+            }}
             onResolveSignedUrl={async (f) => (await runly.files.getSignedUrl(f.id, token).catch(() => null))?.data?.signedUrl ?? null}
           />
         </Suspense>
@@ -180,7 +209,7 @@ function SearchResults({ recipe }) {
 
 export function SearchMessage({ message, onSend }) {
   const home = message.home;
-  const recipe = { q: home.q, scope: home.scope ?? "all", fileKind: home.fileKind ?? null };
+  const recipe = { q: home.q, scope: home.scope ?? "all", fileKind: home.fileKind ?? null, match: home.match ?? null };
   const [open, setOpen] = useState(() => isFreshReply(message.clientKey));
   const send = (next) => onSend({ text: `Buscar «${next.q}»${SCOPE_TEXT[next.scope]}${next.fileKind ? `, solo ${KIND_LABEL[next.fileKind]}` : ""}`, user: { kind: "search", ...next } });
   return (
