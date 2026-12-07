@@ -871,3 +871,17 @@ Detalle y dictámenes en `docs/RUNLY_POS_F02E_COMMERCIAL_SYNCHRONIZATION.md`. Re
   - Simulación de 30 días: OK.
   - Regresiones en verde.
 - **Pendiente.** Laboratorio HTTPS release (condición de F02-F), migración en la base de desarrollo, prueba con dos binarios simultáneos y la causa del aumento de latencia offline en release (111-135 ms frente a 82 ms). Las devoluciones (F02-E2) solo están diseñadas. `notes-storage-gate` sigue siendo bloqueo de distribución.
+
+## 31. Anexo F02-E2 (2026-12-06): devoluciones offline, reembolsos y compensación comercial
+
+Detalle y dictámenes en `docs/RUNLY_POS_F02E2_RETURNS_REFUNDS.md`. Resumen:
+
+- **Devoluciones en la caja.** La caja que vendió devuelve en efectivo, sin conexión, de forma parcial, total o sucesiva. Usa límites acumulados persistentes y dinero exacto compartido entre JS y Rust. Exige política firmada y supervisor. Cada devolución tiene folio propio y un comprobante que no es CFDI. Solo la mercancía revendible vuelve al inventario, y el cupo local nunca se recarga.
+- **Autoridad exclusiva.** La instancia rechaza la devolución en línea mientras la caja tenga la autoridad. La autoridad pasa a la instancia solo por una liberación registrada en el diario o por una transferencia auditada de una caja revocada.
+- **Importación central.** Recalcula cada importe y espera a la venta y a las devoluciones previas. Registra `REFUND_OUT` y el comprobante con el folio del dispositivo. Lo inconsistente va a conciliación.
+- **Verificación.**
+  - Laboratorio con dos cajas Windows simultáneas: OK.
+  - Devolución en release: p95 39 ms, con el PIN del supervisor.
+  - ERP en stack desechable completo con roles reales y navegador: 15/15.
+  - PostgreSQL: 27/27. Volumen 100/1000 y mes simulado con devoluciones: OK. Regresiones en verde.
+- **Pendiente.** Laboratorio HTTPS release, migración en la base de desarrollo y en staging, e impresora física. No está habilitado en producción. `notes-storage-gate` sigue siendo bloqueo de distribución. F02-F no se inició.
