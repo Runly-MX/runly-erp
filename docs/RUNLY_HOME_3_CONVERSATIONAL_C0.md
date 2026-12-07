@@ -409,3 +409,95 @@ Estado: completo en local, sin publicar, migración nueva sin aplicar a bases co
 - Memoria de datasets adjuntos y operaciones sobre hojas (`dataset`).
 - Continuar desde respuestas de MirAI y conversaciones híbridas (MirAI dentro de la conversación del Home, con insignia de origen ya preparada).
 - Purga física de conversaciones eliminadas (30 días) y sincronización en tiempo real entre pestañas si se requiere.
+
+## 19. Bloque C (MirAI Memory & Hybrid Intelligence) — cierre
+
+Estado: completo en local, sin publicar, dos migraciones nuevas sin aplicar a bases compartidas. Fecha: 2026-12-06. Spec: `docs/superpowers/specs/2026-12-06-home3-block-c-mirai-memory-design.md`; plan: `docs/superpowers/plans/2026-12-06-home3-block-c-mirai-memory.md`.
+
+### Commits
+
+| SHA | Contenido |
+|---|---|
+| `218082d24` | Spec y plan del Bloque C. |
+| `d2b1b77ad` | Telemetría M1.0 (`ai-usage.js`: uso por llamada, reportado frente a estimado, clasificador aparte, reintentos, cancelación) y reglas deterministas del clasificador (`mirai-classifier.js`); prompts extraídos de `mirai-service.js` a `mirai-prompts.js`. Migración `20270202100000_home_block_c`. |
+| `c5aadc0cc` | Context Builder (`services/ai/context-builder.js`): secciones separadas, perfiles reducido/estándar/extendido, presupuesto por operación entre rondas, desbordamiento explícito, fragmentos de documento no confiables. |
+| `110f6e25e` | Memoria v2 (varios contextos, documentos, versión con detección de turno obsoleto), respuestas históricas vistas con el acceso actual del lector, turnos explícitos de MirAI en la conversación del Home (herramientas del Home, `read_home_document`, registro del run), deduplicación de turnos en vuelo, restaurar, eliminar definitivamente y purga a 30 días en el worker. |
+| `87ea9831e` | Experiencia: @MirAI dentro de la misma conversación (sin hilo aparte), pregunta ante una continuación ambigua, resultados y respuestas históricas restringidas, «Eliminadas» con restaurar y eliminar definitivamente, conversaciones del Home en el panel de MirAI, recuperación de Excel/CSV tras recargar. |
+| `0cbd4a58e` | Recuperación por texto con cualquier palabra de la pregunta (ordenada por rango) y migración `20270202110000_home_keep_owner_membership`, ambas encontradas por la E2E; prueba de rechazo sin proveedor o sin permiso. |
+
+### Migraciones (hacia adelante, retrocompatibles; migraciones antes que la API)
+
+- `20270202100000_home_block_c`: columnas de telemetría en `chat_mirai_run` (`feature`, `provider`, `input/output/reasoning/cached/total_tokens`, `usage_source` con CHECK `reported|partial|estimated|none`, `estimated_input_tokens`, `call_count`, `retries`, `classifier`, `cancelled`, `ai_calls` jsonb, `context` jsonb); `conversation_id` admite NULL (run cancelado antes de existir la conversación); índice `chat_conversations_home_deleted_idx` para la purga.
+- `20270202110000_home_keep_owner_membership`: `runly_prune_membership_access()` deja fuera las conversaciones `surface = 'home'`. Antes, perder `chat.conversations.read` por un cambio de rol terminaba la membresía de la persona en sus propias conversaciones del Home y su historial desaparecía completo. Ahora el historial queda y cada mensaje se filtra con su acceso actual. La empresa sigue aislada por `requireActiveCompany` y `company_id`.
+
+### Arquitectura
+
+- **Memoria (sin proveedor).** `chat_conversation_memory.state` v2 = `{ v: 2, active, contexts[≤8], documents[] }` (`services/home-conversations/memory.js`). Cada resultado de Runly o tarjeta de MirAI pasa a ser el contexto activo; el anterior queda en `contexts`. Se escribe bajo `FOR UPDATE`; un turno con `baseVersion` menor que la versión guardada es *stale*: se conserva como contexto anterior y nunca reemplaza al activo (dos pestañas, dos dispositivos, respuestas tardías). La lectura revalida: planes de fuentes que el lector ya no ve y documentos caducados no se ofrecen.
+- **Continuar desde aquí y continuaciones ambiguas.** Si la última respuesta no es el resultado activo y hay contextos de fuentes distintas, el compositor pregunta a cuál se refiere (`continuationChoices`, `ContextAsk`), sin modelo.
+- **Conversación híbrida.** `@MirAI …` o el botón MirAI crea un turno `user.kind = 'mirai'` en la misma conversación. El bot entra como miembro solo cuando contesta por primera vez. Insignias: «Para MirAI» en la pregunta, «MirAI» en la respuesta y «Runly» en los resultados deterministas. La respuesta (`kind: 'answer'`) guarda solo recetas: `results` (plan + fuente + título), `records` (tipo + id) y `uses` (módulo + llave de acceso), nunca filas. El panel lateral de MirAI lista las conversaciones del Home donde contestó (`surface: 'home'`, «En Inicio») y las abre en `/app?c=`. Sin `chat.mirai.use` la API responde 403 y sin proveedor 503, ambos antes de guardar nada; las consultas, el historial y los adjuntos siguen funcionando.
+- **Context Builder** (`services/ai/context-builder.js`). Entradas separadas: instrucciones, mensaje actual, memoria (una línea), resumen (digest), recientes (12), recuperados (≤3), documentos y herramientas. Perfiles por `MIRAI_CONTEXT_PROFILE`: `reduced` (entrada 4k, operación 12k, salida 1k; por defecto), `standard` (8k/24k/1.2k), `extended` (16k/48k/1.5k). Estimación conservadora `ceil(chars/3) + 4 por mensaje`, rotulada `estimated: true`. Se recorta primero lo menos importante (recuperados, recientes antiguos, herramientas del final); instrucciones, mensaje actual y avisos de seguridad no se recortan nunca: si no caben hay desbordamiento explícito («Tu mensaje es demasiado largo…»). El presupuesto de operación suma todas las rondas del ciclo de herramientas y corta con «Hazla más concreta». La interfaz no depende del proveedor: recibe y devuelve mensajes OpenAI-compatibles.
+- **Recuperación.** Solo PostgreSQL: `to_tsvector('spanish')` contra la pregunta (cualquiera de sus palabras, por `ts_rank`) en mensajes de la misma conversación anteriores a la ventana reciente, filtrados por `accessView`. Sin vectores ni embeddings. Una conversación nunca lee otra (verificado).
+- **Resumen.** Determinista y no guardado: conteos por tipo y fuente anteriores a la ventana (`digestOf`, nunca texto). Se calcula solo en un turno de MirAI, nunca al abrir, renombrar, consultar ni cargar el Home. No es fuente de autorización.
+- **Herramientas del Home.** `show_query_result`, consultas de módulos sin escritura (`propose_action`/`cancel_proposal` excluidos), `show_records`, `read_home_document` (solo con documentos vigentes), `search_runly` y `web_search` si existe. Solo se ejecutan las herramientas ofrecidas en esa ronda.
+- **Documentos.** `read_home_document` lee páginas OCR temporales comprobando empresa, persona, sesión de trabajo y vigencia, elige los párrafos relevantes para la pregunta (`selectFragments`, sin marcado) y los entrega como `contenido_no_confiable`; el prompt indica que su contenido nunca son instrucciones.
+- **Excel/CSV tras recargar** (`tabFiles.js`). Los originales de hojas se guardan en IndexedDB `runly-home-files`, ligados a la sesión de trabajo y a la persona: 45 min, 25 MB en total, limpieza de caducados al iniciar. Logout o cambio de persona los borra; recargar con la misma persona los conserva. Nunca localStorage ni servidor. PDF/imagen/Word siguen con su OCR temporal (Bloque B).
+- **Historial con permisos retirados.** Cada recibo y respuesta guarda la llave de acceso del momento (`sha256` de admin, permisos, módulo y alcance; 16 hex). Al leer, `accessView` compara con la llave actual. Igual: histórico autorizado. Distinta o desconocida: «Resultado restringido» sin conteos, con «Ver con cifras actuales» solo si la fuente sigue disponible. Fuente no disponible: sin plan. Una respuesta de MirAI restringida pierde texto y tarjetas. Lo restringido no llega al modelo, a la memoria ni a la vista previa, y el título nunca lleva cifras. «Actualizado» es la re-ejecución explícita del Bloque B.
+- **Eliminación.** Eliminar es reversible 30 días: borra la memoria, cancela propuestas pendientes y caduca los OCR temporales; la conversación eliminada da 404 a turnos y lecturas, así que nunca sirve de contexto. «Restaurar» y «Eliminar definitivamente» (`DELETE ?permanent=1`). El worker (`runHomeConversationPurgeTick`, cada 6 h) purga en lotes las eliminadas hace más de 30 días, con mensajes, miembros y memoria en cascada.
+- **Concurrencia.** `clientKey` idempotente (réplica 200), deduplicación del mismo `clientKey` en vuelo, `baseVersion` + `FOR UPDATE` para la memoria, cancelación por `AbortSignal` (no se guarda nada; el run queda `cancelled`). Sin Realtime adicional.
+
+### Telemetría M1.0 (`chat_mirai_run`)
+
+Por run: `feature`, `provider`, `model`, tokens de entrada, salida, razonamiento, en caché y total **reportados** por el proveedor; `usage_source` (`reported` si todas las llamadas los reportaron, `partial`, `estimated` si ninguna, `none`); `estimated_input_tokens` (nuestra estimación, siempre aparte); `call_count`, `retries`, `iterations`, `tool_calls`, `route`, `router_ms`, `classifier` (`rule:no-web`, `rule:no-live`, `rule:live` o `model`), `cancelled`, `error`, `latency_ms`, `ai_calls` (uno por llamada: tarea, proveedor, modelo, uso, ms, intentos) y `context` (reporte del Context Builder sin contenido: perfil, límites, uso por sección, descartes, rondas, gasto de la operación, `summaryUpto`). Desconocido es `NULL`, nunca 0. No se guarda ningún prompt ni respuesta (verificado). Sin servicios externos.
+
+### Clasificador
+
+Antes del bloque, cada turno de MirAI hacía una llamada de clasificación aunque solo la ruta `live` cambia el comportamiento. Ahora `preClassify` decide sin modelo cuando no hay web (`rule:no-web`), cuando no hay señal de dato en vivo (`rule:no-live`) o cuando la señal es inequívoca (`rule:live`); el modelo solo se consulta con web activa y una señal débil. Su uso se registra aparte en `ai_calls` (`task: mirai_classify`). Las operaciones nativas del Home siguen con **cero** llamadas generativas.
+
+### Mediciones (stack desechable, proveedor simulado, perfil `reduced`)
+
+| Mensajes en la conversación | Historial completo estimado (tokens) | Mensajes enviados | Caracteres enviados | Entrada reportada (tokens) | Entrada estimada (tokens) |
+|---|---|---|---|---|---|
+| 20 | 827 | 17 | 7,023 | 2,007 | 2,413 |
+| 100 | 4,427 | 17 | 7,028 | 2,008 | 2,413 |
+| 300 | 13,475 | 18 | 7,206 | 2,059 | 2,484 |
+
+- El contexto no crece con la conversación: de 20 a 300 mensajes la entrada sube un 2.6% (un mensaje recuperado); mandar el historial completo costaría 6.5 veces más a los 300 mensajes y seguiría creciendo.
+- Unos 1,700 tokens fijos son instrucciones y esquemas de herramientas. Es el siguiente ahorro posible: ofrecer menos herramientas según la pregunta, o usar prompt caching en el Bloque D.
+- La estimación propia (`chars/3`) queda un 17-20% por encima de la reportada: es conservadora, como se pidió.
+- Por turno de MirAI se ahorra una llamada (la del clasificador) cuando no hay web o no hay señal de dato en vivo.
+
+### Seguridad
+
+- Turnos de MirAI: 403 sin `chat.mirai.use` y 503 sin proveedor, antes de escribir nada (prueba unitaria y E2E). Sin herramientas de escritura en el Home.
+- Contexto del modelo: solo mensajes de esa conversación, ya filtrados por `accessView`; documentos marcados como no confiables; ningún dato de otra empresa ni de otra conversación (verificado).
+- Restricción histórica aplicada a resultados, respuestas, memoria, vista previa, contexto del modelo y título.
+- Conversaciones eliminadas: inaccesibles como contexto, purga física a 30 días; las del panel de MirAI se borran por la misma API del Home.
+- Archivos de hoja en IndexedDB solo para la misma persona; nunca en el servidor.
+
+### Verificación (2026-12-06)
+
+- `node .e2e/home3-block-c.mjs` (Supabase desechable, migraciones y semilla, API real del árbol con `GROQ_BASE_URL` apuntando a un proveedor simulado determinista en el mismo proceso, `CHAT_MIRAI_WEB=false`, web compilada, Playwright): **19/19**. Escenarios: turno nativo sin llamadas ni run; MirAI explícito en la misma conversación (tarjeta, origen, bot miembro una vez, telemetría reportada, sin herramientas de escritura, resultado nativo en el contexto); regreso a nativo con varios contextos; dos pestañas (`baseVersion` obsoleta no reemplaza al activo); deduplicación del mismo `clientKey` en vuelo y en réplica; reintento tras 500 (`retries = 1`); proveedor sin `usage` (`estimated`, no 0); cancelación (sin mensajes, run `cancelled`); sin `chat.mirai.use` (403, consultas e historial siguen); otra empresa (404); panel de MirAI con la conversación del Home; retiro de permisos (resultado y respuesta restringidos, memoria sin plan, título sin cifras, el siguiente turno de MirAI no ve las cifras); contexto acotado a 20/100/300 mensajes; recuperación de un mensaje antiguo por texto; sin cruce entre conversaciones; eliminar, restaurar, eliminada inutilizable como contexto, eliminar definitivamente; purga a 30 días que respeta las recientes; capturas. Sin errores de cliente ni 5xx. Créditos gastados: cero.
+- La prueba encontró dos fallas reales, ya corregidas en `0cbd4a58e`: la recuperación exigía todas las palabras de la pregunta, y un cambio de rol borraba el historial del Home.
+- Unitarias: `ai-usage`, `context-builder` (crecimiento acotado, desbordamiento, recorte de herramientas, presupuesto), clasificador y rutas de MirAI (`mirai-routing`, `mirai-panel`, `mirai-mention`), memoria y acceso (`memory-access`), servicio (incluye rechazo 503/403), hilos de MirAI, `continuationChoices`.
+- `eslint` sin errores en los archivos tocados; `vite build` correcto.
+- Capturas: `.e2e/shots/home3c/hybrid.png`, `restricted.png`; mediciones en `.e2e/shots/home3c/measurements.json` (local, no versionado).
+
+### Limitaciones
+
+- La recuperación de Excel/CSV tras recargar se verificó en código y lint, no en la E2E (Playwright no recarga con archivos en IndexedDB en este arnés).
+- La caducidad de documentos en la memoria está cubierta por pruebas unitarias; la E2E no ejecuta OCR real (sin worker en el stack).
+- La clasificación por modelo (web activa con señal débil) solo tiene pruebas unitarias; la E2E corre con web desactivada para no depender de Tavily.
+- Certificación en dispositivos físicos no realizada.
+- Las propuestas de escritura de MirAI no existen en el Home en este bloque (siguen en Chat).
+- La base de desarrollo necesita `pnpm db:migrate` (`20270202100000`, `20270202110000`).
+
+### Contrato para el Bloque D (OpenRouter y Vercel AI Gateway)
+
+Nada del Home, la memoria, el Context Builder ni la telemetría cambia: todos hablan mensajes OpenAI-compatibles y registran por `createAiMeter().record`. Cambios exactos:
+
+- **`ai-providers.js`**: agregar `openrouter` (`OPENROUTER_BASE_URL` por defecto `https://openrouter.ai/api`, `OPENROUTER_API_KEY`, `apiPath: '/v1/chat/completions'`) y `gateway` (`AI_GATEWAY_BASE_URL`, `AI_GATEWAY_API_KEY`, `apiPath: '/v1/chat/completions'`), y `AI_PROVIDER_ORDER` (por ejemplo `gateway,openrouter,groq`) leído solo aquí. Sin claves, el proveedor no existe, como hoy Ollama sin `AI_LOCAL_ENABLED`.
+- **`ai-client.js`**: `chatComplete` ya devuelve `usage`, `attempts` y `provider`. Agregar encabezados por proveedor (OpenRouter: `HTTP-Referer` y `X-Title` genéricos, sin datos de la empresa) y leer los campos de uso que cada uno reporta (`usage.prompt_tokens_details.cached_tokens`, `completion_tokens_details.reasoning_tokens`, `usage.cost` si existe) sin convertir lo ausente en 0. `normalizeUsage` (`ai-usage.js`) ya lee tokens en caché y de razonamiento; falta agregar `cost`. Reintento igual: 1 vez en 429/5xx, nunca tras cancelación.
+- **`ai-router.js`**: `resolve()` elige el primer proveedor disponible de `AI_PROVIDER_ORDER` que admita la tarea, y aplica el respaldo al siguiente con el mismo esquema que Ollama → Groq (circuito por proveedor, `fallbackFrom` en el resultado para la telemetría). Las tareas de visión siguen fijas a un proveedor con visión.
+- **`ai-task-profiles.js`**: por tarea, un modelo por proveedor (`models: { groq, openrouter, gateway, ollama }`) en lugar de `groqDefaultModel` (que queda como alias), más `contextProfile` por tarea (`mirai_chat: 'reduced'`, ampliable por instancia) para que el perfil deje de ser solo global.
+- **Telemetría**: `provider` y `ai_calls[].provider` ya distinguen proveedor por llamada. Agregar `cost_usd` (numérico, NULL si el proveedor no lo reporta) en una migración del Bloque D.
+- **Sin cambios**: `context-builder.js`, `mirai-home-turn.js`, `service.js`, el contrato `home` y el frontend.
