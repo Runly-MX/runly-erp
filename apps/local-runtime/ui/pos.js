@@ -65,11 +65,24 @@
   async function ensureCart() { if (current && current.state === 'DRAFT') return current; const r = await run('create', {}); if (r) render(r); return r }
   const focusScan = () => { const a = document.activeElement; if (!a || a === document.body || a.id === 'scan' || a.classList?.contains('pick') || a.tagName === 'BUTTON') $('scan').focus() }
 
-  async function addCode(code, itemId) {
-    const c = await ensureCart(); if (!c) return
-    const r = await run('add', { cartId: c.cartId, ...(itemId ? { itemId } : { code }), qty: 1 })
-    if (r) { render(r); $('scan').value = ''; $('found').textContent = ''; say(`Agregado: ${r.lines.at(-1)?.name ?? ''}`.trim(), 'ok') }
-    return r
+  // F03-A: the add in flight. F8 pressed right after a scan used to be ignored while the add was still rendering.
+  let adding = Promise.resolve()
+  function addCode(code, itemId) {
+    const job = (async () => {
+      const c = await ensureCart(); if (!c) return
+      const r = await run('add', { cartId: c.cartId, ...(itemId ? { itemId } : { code }), qty: 1 })
+      if (r) { render(r); $('scan').value = ''; $('found').textContent = ''; say(`Agregado: ${r.lines.at(-1)?.name ?? ''}`.trim(), 'ok') }
+      return r
+    })()
+    adding = job.catch(() => null)
+    return job
+  }
+  /** F8: waits for a scan still being added, then prepares; never fails silently. */
+  async function prepareKey() {
+    await adding
+    if (!$('prepare').disabled) return $('prepare').click()
+    const c = current
+    say(!c || !c.lines?.length ? 'Agrega al menos un producto antes de cobrar (F8).' : c.review?.length ? 'Acepta los cambios pendientes antes de cobrar.' : 'Esta venta no se puede cobrar en su estado actual.', 'bad')
   }
 
   async function search(q) {
@@ -149,7 +162,7 @@
     if (window.runlyTill?.busy()) return // the charge panel owns the keyboard while open
     if (e.key === 'F2') { e.preventDefault(); $('scan').focus(); $('scan').select() }
     if (e.key === 'F4' && !$('suspend').disabled) { e.preventDefault(); $('suspend').click() }
-    if (e.key === 'F8' && !$('prepare').disabled) { e.preventDefault(); $('prepare').click() }
+    if (e.key === 'F8') { e.preventDefault(); prepareKey() }
     if (e.key === 'Escape' && document.activeElement === $('scan')) { $('scan').value = ''; $('found').textContent = '' }
   })
 

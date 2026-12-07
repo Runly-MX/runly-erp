@@ -161,9 +161,13 @@ try {
   step('T3. a second open (new op id) is refused while the session is live: one session per terminal', !dupOpen.ok && /SESSION_ALREADY_OPEN/.test(why(dupOpen)), why(dupOpen))
 
   // ---- 5. Cash sale through the UI: insufficient cash, exact change, double Enter ----
-  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); await scan(SK3); await scan(SK4)
-  await page.keyboard.press('F8')
-  await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  // F03-A: the last code's Enter and F8 back to back (no pause), as a fast cashier or a scanner + key does. Before the fix
+  // F8 was ignored silently while the add was still in flight (cause of the F02-F release-pass timeout).
+  await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); await scan(SK3)
+  await page.focus('#scan'); await page.fill('#scan', ''); await page.keyboard.type(SK4, { delay: 0 }); await page.keyboard.press('Enter'); await page.keyboard.press('F8')
+  let racedOk = true
+  try { await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }) } catch { racedOk = false }
+  step('C0. F8 pressed immediately after the scan Enter (add still in flight) waits for the add and opens the charge panel with every line', racedOk && (await page.evaluate(() => (window.runlyPos.current?.lines ?? []).reduce((a, l) => a + Number(l.qty), 0))) === 3, `opened=${racedOk}`)
   const due = (await page.evaluate(() => window.runlyPos.current.totals.totalAmount))
   await shot('charge-panel')
   await page.type('#chargebox input.cash', '1', { delay: 60 }); await page.keyboard.press('Enter'); await sleep(400)
