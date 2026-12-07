@@ -696,3 +696,18 @@ Ejecutada personalmente por el propietario con `--as-company` y las dos banderas
 - **POS no autorizó F03.** El informe de cierre de F03-B se declara parcial (`RUNLY_EDGE_F03B_SHARED_COMMERCIAL_AUTHORITY.md`: dos cajas vendiendo y devolviendo, comprobantes bajo Edge y recuperación del runtime figuran «NO APTO») y no hay confirmación de la sesión de POS para publicarlo. Como los commits están intercalados y la imagen de API incluye el código Edge, publicar `main` publicaría F03.
 - Por tanto, **la publicación se detiene en este punto**: no hay push, CI, imágenes, instalador publicado ni `latest`. Queda un cambio ajeno sin commit (`apps/local-runtime/scripts/edge-lab.mjs`) que no se toca.
 - Cuando POS confirme por escrito, el resto sigue el §15.8 sin cambios, más la conciliación posterior de arriba.
+
+## 17. Security Release Gate (2026-12-07)
+
+Documento completo: `docs/RUNLY_HOME_3_MIRAI_2_SECURITY_GATE.md`. Laboratorio `.e2e/home-security-gate.mjs`: 24/24 con tres empresas, diez usuarios, marcadores únicos y un proveedor simulado que ordena herramientas maliciosas. Sin P0. Se encontraron y corrigieron cinco defectos, cada uno con una prueba que falla antes y pasa después:
+
+- **P1** Respuestas del Inicio con datos de `search_runly` se mostraban y se reenviaban al modelo tras perder el acceso (`fdfde49d7`).
+- **P1** Una persona de dos empresas podía leer, escribir y abrir en el panel de MirAI conversaciones de una empresa con la sesión de otra (`a1f1555d9`).
+- **P1** Las transcripciones de una empresa se servían con la sesión de otra (`9dd8ef6b0`).
+- **P1** Una mención de MirAI en un grupo podía publicar transcripciones privadas de otra conversación (`efc739b6f`, `0e1da90a3`).
+- **P2** Escribir en la conversación de MirAI no exigía `chat.mirai.use` (`efc739b6f`).
+- Además, los intentos entre empresas dejan un evento de auditoría con identificadores (`ce0a3b648`).
+
+Regresión: multiempresa 23/23, Inicio bloque C 19/19, pruebas unitarias de chat, llamadas e Inicio sin fallas. `mirai-block-d.mjs` falla en M4, B2 y U1 por aserciones de laboratorio obsoletas (cambios previos de `max_price` y de la pantalla multiempresa), no por seguridad.
+
+**Dictamen: APTO CON CONDICIONES.** Condiciones: coordinar la publicación con POS (sin cambio, sigue detenida), decidir los riesgos P2/P3 residuales de la sección 8 del documento (historial del chat directo reenviado al modelo tras perder acceso, 30 s de propagación de la configuración de IA) y mantener pendientes las pruebas físicas y multimodales con proveedor real. No se prueban archivos reales, URLs firmadas, caché ni carga; ver el documento para el alcance exacto. Los cambios son del servidor (API y Worker de la misma construcción); no hay migraciones nuevas.
