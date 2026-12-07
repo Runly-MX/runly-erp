@@ -49,12 +49,13 @@ export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy 
   const local = settings.ollama.enabled && providers.ollama.enabled && profile.localCapable && !circuitOpen("ollama")
     ? { provider: "ollama", model: profile.weight === "light" ? providers.ollama.modelLight : providers.ollama.modelHeavy, baseUrl: providers.ollama.baseUrl, apiPath: providers.ollama.apiPath, apiKey: null, privacy: "local", paid: false }
     : null;
-  const groq = groqOn ? groqTarget(profile, env, providers, profile.groqDefaultModel) : null;
+  // groqModelVar picks the Groq model without forcing Groq (unlike envOverrideVar).
+  const groq = groqOn ? groqTarget(profile, env, providers, (profile.groqModelVar && env[profile.groqModelVar]) || profile.groqDefaultModel) : null;
 
   let gateway = null;
   const variant = settings.gateway.variant;
   const custom = settings.profile === "custom" ? settings.advanced.tasks?.[task] : null;
-  if (settings.gateway.enabled && variant && profile.gateway && gatewayKey(variant) && !circuitOpen(`gateway:${variant}`)) {
+  if (settings.gateway.enabled && variant && profile.gateway && (!profile.gatewaySwitch || settings.gateway[profile.gatewaySwitch] === true) && gatewayKey(variant) && !circuitOpen(`gateway:${variant}`)) {
     const allowed = settings.advanced.allowedModels ?? null;
     const named = custom?.model ? findModel(custom.model) : null;
     const entry = named && (!allowed || allowed.includes(named.key)) && named.ids[variant]

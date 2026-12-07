@@ -153,3 +153,16 @@ test("operation: every round is checked against one reservation", async () => {
   assert.equal(op.spentMicro, 10_000n, "the reported cost (higher than the estimate) is what counts");
   await assert.rejects(router.runTask({ task: "mirai_chat", messages: msg, maxTokens: 1000, operation: op }), (e) => e.status === 402, "the reservation for 2 rounds cannot cover a $0.01 round");
 });
+
+test("Block E2: mirai_vision never runs locally and reaches the Gateway only with the vision switch", () => {
+  const g = { gatewayKey: () => true, env };
+  assert.deepEqual(providers(planRoute({ task: "mirai_vision", settings: settings(), ...g })), ["groq"], "switch off by default: no Gateway, no Ollama");
+  const on = planRoute({ task: "mirai_vision", settings: settings({ gateway: { enabled: true, variant: "openrouter", vision: true } }), ...g });
+  assert.deepEqual(providers(on), ["groq", "gateway"]);
+  assert.ok(on.targets[1].entry.vision, "a vision-capable catalog model");
+  const localOnly = settings({ gateway: { enabled: true, variant: "openrouter", vision: true }, privacy: { classes: { images: "local" } } });
+  assert.equal(planRoute({ task: "mirai_vision", settings: localOnly, ...g }).reason, "privacy", "the images privacy class still applies");
+  const pfm = planRoute({ task: "mirai_vision", settings: settings({ gateway: { enabled: true, variant: "openrouter", vision: true } }), gatewayKey: () => true, env: { ...env, PFM_VISION_MODEL: "pfm-model" } });
+  assert.deepEqual(providers(pfm), ["groq", "gateway"], "the receipt-OCR model var does not pin the task to Groq");
+  assert.equal(pfm.targets[0].model, "pfm-model");
+});

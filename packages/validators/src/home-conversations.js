@@ -52,6 +52,19 @@ const searchRecipe = {
   fileKind: z.enum(HOME_SEARCH_FILE_KINDS).nullable().default(null),
 };
 
+// Block E2: what MirAI read in an attached photo, in three groups; serials, models and amounts only as recognized.
+const VTEXT = z.string().max(160);
+const visionCard = z.object({
+  summary: z.string().max(400).default(""),
+  recognized: z.array(z.object({ field: z.string().max(60), value: VTEXT, evidence: VTEXT }).strict()).max(12),
+  inferred: z.array(z.object({ field: z.string().max(60), value: VTEXT, reason: VTEXT }).strict()).max(12),
+  unverifiable: z.array(z.object({ field: z.string().max(60), reason: VTEXT }).strict()).max(12),
+  needsReview: z.boolean(),
+  images: z.array(z.string().max(120)).max(2).default([]),
+}).strict();
+// A photo sent with a MirAI turn: downscaled by the browser (JPEG/PNG/WebP, 1.5 MB at most), used during the turn only.
+const turnImage = z.object({ refId: REF, name: SHORT, mime: z.enum(["image/jpeg", "image/png", "image/webp"]), data: z.string().max(2_100_000).regex(/^[A-Za-z0-9+/=]+$/) }).strict();
+
 export const homeMessageSchema = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("text") }).strict(),
   z.object({ ...base, kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false), ...queryIntent }).strict(),
@@ -97,6 +110,7 @@ export const homeMessageSchema = z.discriminatedUnion("kind", [
     uses: z.array(ACCESS_USE).max(8).default([]),
     route: z.enum(["chat", "general", "live"]).optional(),
     cancelled: z.boolean().optional(),
+    vision: z.array(visionCard).max(2).optional(),
   }).strict(),
 ]);
 
@@ -111,7 +125,7 @@ export const homeTurnSchema = z.object({
   baseVersion: z.number().int().nonnegative().optional(),
   user: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("text") }).strict(),
-    z.object({ kind: z.literal("mirai") }).strict(),
+    z.object({ kind: z.literal("mirai"), images: z.array(turnImage).max(2).optional() }).strict(),
     z.object({ kind: z.literal("search"), ...searchRecipe }).strict(),
     z.object({ kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false), ...queryIntent }).strict(),
     z.object({ kind: z.literal("attachments"), files: z.array(attachedFile).min(1).max(5) }).strict(),

@@ -4,6 +4,7 @@
 // the provider for that turn alone. Every other turn runs the deterministic engine only.
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import { bodyLimit } from 'hono/body-limit';
 import { createHomeConversationsService, HomeConversationError } from '../services/home-conversations/service.js';
 
 const TURN_TIMEOUT_MS = 10_000;
@@ -41,7 +42,9 @@ export function createHomeConversationsRouter({ prisma, requireActiveCompany, ge
   }));
 
   // body: homeTurnSchema. :id 'new' starts a conversation with this turn. A repeated clientKey returns what was stored.
-  app.post('/home/conversations/:id/turns', requireActiveCompany, (c) => handle(c, async () => {
+  // Up to two downscaled photos (Block E2) plus the text.
+  const turnBody = bodyLimit({ maxSize: 5 * 1024 * 1024, onError: (c) => c.json({ error: 'Las imágenes son demasiado grandes.' }, 413) });
+  app.post('/home/conversations/:id/turns', requireActiveCompany, turnBody, (c) => handle(c, async () => {
     const key = c.get('userId');
     const n = inFlight.get(key) ?? 0;
     if (n >= MAX_TURNS_IN_FLIGHT) return c.json({ error: 'Espera a que terminen tus consultas en curso.' }, 429);

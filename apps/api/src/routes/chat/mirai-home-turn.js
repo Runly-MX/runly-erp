@@ -7,7 +7,7 @@
 // The model never writes: no proposals in the Home in this block.
 import { toLocalIso, toLocalMonth } from "@runly/core";
 import { buildContext, clampToolResultFor, createOperationBudget, resolveContextProfile, CONTEXT_PROFILES } from "../../services/ai/context-builder.js";
-import { createAiMeter, runUsageColumns } from "../../services/ai/ai-usage.js";
+import { createAiMeter, IMAGE_TOKENS, runUsageColumns } from "../../services/ai/ai-usage.js";
 import { createOperation } from "../../services/ai/budget.js";
 import { currentAiRuntime } from "../../services/ai/ai-runtime.js";
 import { selectFragments } from "../../services/home-conversations/memory.js";
@@ -15,6 +15,7 @@ import { ChatServiceError } from "./chat-service-error.js";
 import { runMiraiToolLoop } from "./mirai-tool-loop.js";
 import { sanitizeAssistantText, turnErrorText, WEB_PROMPT } from "./mirai-prompts.js";
 import { createThinkFilter } from "../../services/ai/ai-stream.js";
+import { LOOK_AT_IMAGE_DEF, lookAtImage, MAX_IMAGES } from "./mirai-vision.js";
 
 const WRITE_TOOLS = new Set(["propose_action", "cancel_proposal"]);
 const MAX_TOOL_ITERATIONS = 6;
@@ -57,7 +58,7 @@ export const READ_HOME_DOCUMENT_DEF = {
 // deps: closures and tools of mirai-service.js (same transport, limits and permission checks as the other surfaces).
 export function createMiraiHomeTurn({
   prisma, env, callGroqRaw, classifyTurn, callWeb, checkRate, checkLiveRate, webEnabled, webProvider, model,
-  coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch,
+  coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch, canRoute = () => true,
 }) {
   // The admin may pin a context profile (Block D); a model with a larger window never widens it by itself.
   const profileNow = () => currentAiRuntime()?.settings?.().advanced?.contextProfile ?? resolveContextProfile(env);
@@ -70,6 +71,7 @@ export function createMiraiHomeTurn({
       ...(moduleTools ? moduleTools.toolset.getTools(ctx).filter((t) => !WRITE_TOOLS.has(t.function?.name)) : []),
       ...(showRecords ? [showRecords.def] : []),
       ...(ctx.documents?.length ? [READ_HOME_DOCUMENT_DEF] : []),
+      ...(ctx.images?.length && ctx.callVision ? [LOOK_AT_IMAGE_DEF] : []),
       ...(searchRunly ? [searchRunly] : []),
       ...(webSearch.enabled ? [webSearch.def] : []),
     ];
@@ -92,6 +94,7 @@ export function createMiraiHomeTurn({
   async function runHomeTool(name, args, ctx) {
     if (!homeTools(ctx).some((t) => t.function?.name === name)) return { error: `Herramienta no disponible aqui: ${name}` };
     if (name === "read_home_document") return readDocument(args, ctx);
+    if (name === "look_at_image") return lookAtImage(args, ctx, ctx.callVision);
     if (name === "show_query_result") return showQueryResult.run(args, ctx);
     if (name === "show_records") return showRecords.run(args, ctx);
     return runTool(name, args, ctx);
@@ -102,7 +105,9 @@ export function createMiraiHomeTurn({
   // starts (understanding, web, context, thinking, tool, writing), { type: 'delta', text } for answer text as the
   // model produces it, { type: 'reset' } when a round that streamed text turned out to call tools (that text is not
   // the answer). No percentages and no reasoning: only what actually happens.
-  async function homeTurn({ ctx, text, pieces, signal = null, onEvent = null }) {
+  // images (Block E2): photos attached in this turn's conversation, downscaled by the browser and never stored; they
+  // reach a provider only if the model calls look_at_image (task mirai_vision, same budget operation as the turn).
+  async function homeTurn({ ctx, text, pieces, signal = null, onEvent = null, images = [] }) {
     const emit = (e) => { try { onEvent?.(e); } catch { /* a closed stream never breaks the turn */ } };
     if (!checkRate(ctx.actorProfileId)) throw new ChatServiceError("Voy un poco saturado, dame un momento e intentalo de nuevo.", 429);
     const started = Date.now();
@@ -110,12 +115,15 @@ export function createMiraiHomeTurn({
     const limits = CONTEXT_PROFILES[profile];
     const meter = createAiMeter();
     // One budget reservation for the whole turn (classifier + every tool round), sized from the operation budget.
-    meter.operation = createOperation({ feature: "home", companyId: ctx.companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 1, inputTokens: limits.operation });
+    meter.operation = createOperation({ feature: "home", companyId: ctx.companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 1, inputTokens: limits.operation + Math.min(images.length, MAX_IMAGES) * IMAGE_TOKENS });
     const toolLog = [];
     const userText = String(text ?? "").replace(/^\s*@mirai\b[\s,:]*/i, "").trim() || "Hola";
     const tctx = {
       companyId: ctx.companyId, actorProfileId: ctx.actorProfileId, actorAuthUserId: ctx.actorAuthUserId,
       conversationId: ctx.conversationId, surface: "home", workSession: ctx.workSession, documents: pieces.documents ?? [], userText,
+      // No provider may take images (switch off, privacy "local", no key): the tool is not even offered.
+      images: images.length && canRoute("mirai_vision") ? images : [],
+      callVision: ({ messages }) => callGroqRaw({ task: "mirai_vision", messages, maxTokens: 900, signal, meter }),
     };
     // The classifier reads the same filtered history the answer does, never the raw conversation.
     emit({ type: "stage", stage: "understanding" });
@@ -201,6 +209,7 @@ export function createMiraiHomeTurn({
       }),
     };
     return {
+      vision: (tctx.visionCards ?? []).slice(0, 2),
       text: sanitizeAssistantText(finalText), results, records: (tctx.recordLinks ?? []).map(({ entityType, recordId }) => ({ entityType, recordId })),
       modules, route, cancelled, run,
     };

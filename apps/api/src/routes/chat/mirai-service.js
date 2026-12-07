@@ -277,12 +277,12 @@ export function createMiraiService({
   // to respect the provider's rate limit (answerWithTools's respectRateLimit).
   // `meter` (ai-usage.js) records every call of the operation: provider, model, reported usage, attempts and the
   // conservative input estimate. No content is recorded.
-  async function callGroqRaw({ task, model: m, messages, tools, toolChoice, maxTokens = 1000, timeoutMs = GROQ_TIMEOUT_MS, respectRateLimit = false, signal = null, meter = null, onDelta = null }) {
+  async function callGroqRaw({ task, model: m, messages, tools, toolChoice, maxTokens = 1000, timeoutMs = GROQ_TIMEOUT_MS, respectRateLimit = false, signal = null, meter = null, onDelta = null, jsonMode = false }) {
     const started = Date.now();
     const estimatedInput = estimateRequestTokens(messages, tools);
     try {
       // meter.operation (Block D): one budget reservation for every round of the turn.
-      const out = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal, onDelta, operation: meter?.operation ?? null, feature: meter?.operation?.feature ?? "mirai" });
+      const out = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal, onDelta, jsonMode, operation: meter?.operation ?? null, feature: meter?.operation?.feature ?? "mirai" });
       meter?.record({ task, provider: out.provider, model: out.model, usage: out.usage, ms: Date.now() - started, attempts: out.attempts, estimatedInput, route: out.route });
       return out.message;
     } catch (err) {
@@ -897,6 +897,7 @@ export function createMiraiService({
   const home = createMiraiHomeTurn({
     prisma, env, callGroqRaw, classifyTurn, callWeb, checkRate, checkLiveRate, webEnabled, webProvider, model,
     coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch,
+    canRoute: (task) => aiRouter.plan(task).targets.length > 0,
   });
 
   return {

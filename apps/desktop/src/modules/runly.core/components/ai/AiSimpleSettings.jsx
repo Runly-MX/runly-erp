@@ -93,6 +93,7 @@ export function AiSimpleSettings({ data, token, onData }) {
           {variant && <GatewayKey data={data} variant={variant} token={token} onData={onData} />}
           <SwitchField id="ai-gateway" label="Usar el Gateway" description="Requiere clave y presupuesto mensual." checked={form.gateway.enabled} onChange={(v) => set("gateway.enabled", v)} disabled={!form.enabled || !variant} />
           <SwitchField id="ai-zdr" label="Exigir retención cero de datos" description="Solo se usan proveedores que no guardan los datos enviados. En Vercel requiere un plan con créditos comprados." checked={form.gateway.zdr} onChange={(v) => set("gateway.zdr", v)} />
+          <SwitchField id="ai-vision" label="Permitir imágenes en el Gateway" description="Cuando una pregunta a MirAI necesita mirar una foto adjunta, también puede usar el Gateway. Apagado, las fotos solo van a Groq si está configurado. La privacidad de la clase «imágenes» sigue aplicando." checked={form.gateway.vision ?? false} onChange={(v) => set("gateway.vision", v)} />
         </div>
       </SectionCard>
 

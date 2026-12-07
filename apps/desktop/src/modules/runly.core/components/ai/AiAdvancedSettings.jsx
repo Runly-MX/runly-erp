@@ -6,7 +6,7 @@ import { runly } from "../../../../lib/runly.js";
 import { useAiSettingsForm, VARIANT_LABEL } from "./useAiAdmin.js";
 
 const TASKS = [
-  ["mirai_chat", "MirAI: conversación"], ["mirai_classify", "MirAI: clasificador"], ["help_assistant", "Ayuda de módulos"],
+  ["mirai_chat", "MirAI: conversación"], ["mirai_classify", "MirAI: clasificador"], ["mirai_vision", "MirAI: leer fotos"], ["help_assistant", "Ayuda de módulos"],
   ["transcript_analysis", "Análisis de transcripciones"], ["builder_draft", "Crear módulo con IA"], ["ledger_import_text", "Importación contable"],
 ];
 const CLASSES = [

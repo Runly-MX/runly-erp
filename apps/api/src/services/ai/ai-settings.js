@@ -23,7 +23,9 @@ export const aiSettingsSchema = z.object({
     enabled: z.boolean().default(false),
     variant: z.enum(["openrouter", "vercel"]).nullable().default(null),
     zdr: z.boolean().default(true),
-  }).default({ enabled: false, variant: null, zdr: true }),
+    // Block E2: images (MirAI looking at an attached photo) reach the Gateway only with this switch on.
+    vision: z.boolean().default(false),
+  }).default({ enabled: false, variant: null, zdr: true, vision: false }),
   profile: z.enum(PROFILES).default("economy"),
   budget: z.object({
     monthlyUsd: z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Presupuesto no válido").nullable().default(null),

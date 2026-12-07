@@ -25,6 +25,7 @@ import { ENTITY_TYPE_BY_VALUE } from "../../modules/runly.chat/lib/entityReferen
 import { useHomeConversation } from "./conversation/useHomeConversation";
 import { attachedFileOf, continuationChoices } from "./conversation/turns";
 import { rememberFiles } from "./conversation/tabFiles";
+import { liveImagesOf } from "./conversation/miraiImages";
 import { useShellLayoutStore } from "../../stores/shellLayout";
 import { HomeComposer } from "./HomeComposer";
 import { HomeWidgetsSection } from "./HomeWidgetsSection";
@@ -259,10 +260,13 @@ export function WorkspaceHome() {
     else sendQuery(q, text);
   }
   // An explicit MirAI turn in this conversation (a new one if there is none). From a result without text: analyze it.
-  function askMirai(text) {
+  async function askMirai(text) {
     enterConversation();
     const words = typeof text === "string" ? text.replace(/^\s*@mirai[\s,:]*/i, "").trim() : "";
-    conversation.send({ text: words || "Analiza el resultado activo", user: { kind: "mirai" } });
+    // Block E2: photos attached in this conversation and still in this tab go with the turn (downscaled, never
+    // stored); MirAI looks at them only if the question needs it.
+    const images = await liveImagesOf(conversation.items);
+    conversation.send({ text: words || "Analiza el resultado activo", user: { kind: "mirai", ...(images.length ? { images } : {}) } });
   }
   // Block E: a deterministic search turn (records + the existing file index). Only the recipe is stored.
   function runSearch(recipe, text) {

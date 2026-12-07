@@ -324,7 +324,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const pieces = await miraiPieces(conversationId, ctx, input.text, access);
     let out;
     try {
-      out = await mirai.homeTurn({ ctx: { ...ctx, conversationId }, text: input.text, pieces, signal, onEvent });
+      out = await mirai.homeTurn({ ctx: { ...ctx, conversationId }, text: input.text, pieces, signal, onEvent, images: input.user.images ?? [] });
     } catch (err) {
       if (typeof err?.status === 'number' && err.status < 500) throw new HomeConversationError(err.message, err.status);
       throw err;
@@ -339,6 +339,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
       results: (out.results ?? []).filter((r) => access.sourceAvailable(r.sourceKey)).slice(0, 2),
       records: (out.records ?? []).slice(0, 5), uses: uses.slice(0, 8),
       ...(out.route ? { route: out.route } : {}),
+      ...(out.vision?.length ? { vision: out.vision } : {}),
     };
     const parsed = homeMessageSchema.safeParse(home);
     return { body: String(out.text ?? '').slice(0, 4000), home: parsed.success ? parsed.data : { ...home, results: [], records: [] }, run: out.run, cancelled: Boolean(out.cancelled) };

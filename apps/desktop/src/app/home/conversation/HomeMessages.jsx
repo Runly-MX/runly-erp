@@ -312,6 +312,33 @@ function AnswerResult({ result, sources, open: startOpen, onContinueFrom, onMira
   );
 }
 
+// Block E2: what MirAI read in a photo, in three labelled groups. Recognized data comes with where it was seen;
+// deductions and what could not be verified are never presented as data. Nothing here creates a record.
+function VisionGroup({ title, tone, items, render }) {
+  if (!items?.length) return null;
+  return (
+    <div>
+      <p className={cn("text-[11px] font-semibold uppercase tracking-wide", tone)}>{title}</p>
+      <ul className="mt-1 space-y-1">{items.map((it, i) => <li key={i} className="text-sm">{render(it)}</li>)}</ul>
+    </div>
+  );
+}
+function VisionCard({ card }) {
+  return (
+    <div className="w-full max-w-2xl space-y-3 rounded-[1.25rem] border border-[hsl(var(--border))] p-4">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
+        <ScanText size={13} aria-hidden /> Lectura de {card.images?.length > 1 ? "las imágenes" : "la imagen"}{card.images?.length ? `: ${card.images.join(", ")}` : ""}
+        {card.needsReview && <span className="rounded-full bg-amber-500/12 px-2 py-0.5 font-medium text-amber-800 dark:text-amber-200">Revisar antes de usar</span>}
+      </div>
+      {card.summary && <p className="text-sm">{card.summary}</p>}
+      <VisionGroup title="Reconocido en la imagen" tone="text-emerald-700 dark:text-emerald-300" items={card.recognized} render={(r) => <><span className="font-medium">{r.field}:</span> {r.value} <span className="text-xs text-[hsl(var(--muted-foreground))]">({r.evidence})</span></>} />
+      <VisionGroup title="Deducido, no leído" tone="text-sky-700 dark:text-sky-300" items={card.inferred} render={(r) => <><span className="font-medium">{r.field}:</span> {r.value} <span className="text-xs text-[hsl(var(--muted-foreground))]">({r.reason})</span></>} />
+      <VisionGroup title="No verificable" tone="text-amber-700 dark:text-amber-300" items={card.unverifiable} render={(r) => <><span className="font-medium">{r.field}:</span> <span className="text-[hsl(var(--muted-foreground))]">{r.reason}</span></>} />
+      <p className="text-xs text-[hsl(var(--muted-foreground))]">MirAI no crea ni modifica registros con esta lectura; si la usas, revísala en el módulo.</p>
+    </div>
+  );
+}
+
 // MirAI's generative answer in a Home conversation: its text, the cards it showed and the records it linked.
 function AnswerMessage({ message, sources, onContinueFrom, onMirai }) {
   const home = message.home;
@@ -325,6 +352,7 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai }) {
         {home.restricted && <span className="inline-flex items-center gap-1"><Lock size={11} aria-hidden /> Restringida</span>}
       </div>
       <Bubble><p className={cn("whitespace-pre-wrap break-words", home.restricted && "text-[hsl(var(--muted-foreground))]")}>{message.body}</p></Bubble>
+      {(home.vision ?? []).map((card, i) => <VisionCard key={`${message.id}:v${i}`} card={card} />)}
       {(home.results ?? []).map((r, i) => <AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} />)}
       {(home.records ?? []).length > 0 && (
         <div className="flex flex-wrap gap-1.5">

@@ -25,6 +25,7 @@
 // needs: capabilities the model must have on the Gateway (tools, structured, vision).
 // gateway: false keeps the task off the Gateway (Groq-specific live search; vision until Block E).
 // gatewayPreferred: the balanced profile sends this heavy task to the Gateway first.
+// gatewaySwitch (Block E2): the task reaches the Gateway only when settings.gateway[gatewaySwitch] is on.
 export const TASK_PROFILES = {
   mirai_classify: {
     dataClass: "business", needs: {}, gateway: true, gatewayPreferred: false,
@@ -67,6 +68,16 @@ export const TASK_PROFILES = {
     weight: "heavy",
     localCapable: false,
     envOverrideVar: "PFM_VISION_MODEL",
+    groqDefaultModel: "qwen/qwen3.8-27b",
+  },
+  // Block E2: MirAI looks at a photo the person attached in the Home (only when OCR cannot answer). Never local.
+  mirai_vision: {
+    dataClass: "images", needs: { vision: true }, gateway: true, gatewaySwitch: "vision", gatewayPreferred: false,
+    weight: "heavy",
+    localCapable: false,
+    envOverrideVar: "MIRAI_VISION_MODEL",
+    // Reuse the receipt-OCR model on Groq, but without pinning the task to Groq (the Gateway switch still applies).
+    groqModelVar: "PFM_VISION_MODEL",
     groqDefaultModel: "qwen/qwen3.8-27b",
   },
   transcript_analysis: {

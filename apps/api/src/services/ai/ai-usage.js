@@ -12,9 +12,17 @@ export function estimateTextTokens(text) {
   return n ? Math.ceil(n / CHARS_PER_TOKEN) : 0;
 }
 
+// Block E2: an image part costs a conservative flat amount (1280 px images), never its base64 length.
+export const IMAGE_TOKENS = 1600;
+
+function contentTokens(content) {
+  if (!Array.isArray(content)) return estimateTextTokens(content);
+  return content.reduce((n, part) => n + (part?.type === "image_url" ? IMAGE_TOKENS : estimateTextTokens(part?.text)), 0);
+}
+
 export function estimateMessageTokens(m) {
   const toolCalls = m?.tool_calls ? JSON.stringify(m.tool_calls) : "";
-  return MESSAGE_OVERHEAD_TOKENS + estimateTextTokens(m?.content) + estimateTextTokens(toolCalls);
+  return MESSAGE_OVERHEAD_TOKENS + contentTokens(m?.content) + estimateTextTokens(toolCalls);
 }
 
 export function estimateRequestTokens(messages = [], tools = null) {
