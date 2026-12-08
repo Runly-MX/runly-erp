@@ -364,6 +364,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <SegmentedControl
             size="sm"
+            variant="subtle"
             ariaLabel="Tipo de resultado"
             value={opValue}
             onChange={(op) => setPlan({ ...plan, op, ...(op === "group" ? { groupBy: plan.groupBy ?? source.quick[0] ?? source.dimensions[0]?.key } : {}), page: 1 })}
@@ -372,6 +373,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey 
           {plan.op === "group" && result?.kind !== "number" && (
             <SegmentedControl
               size="sm"
+              variant="subtle"
               ariaLabel="Presentación"
               value={presentation.mode}
               onChange={(present) => onChange({ ...work, plan: { ...plan, present } })}
@@ -453,7 +455,7 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey 
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[hsl(var(--border)/0.6)] pt-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" size="sm" className="gap-1.5" disabled={Boolean(busy)}>
+              <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={Boolean(busy)}>
                 {busy && !busy.endsWith("pdf") ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Download size={14} aria-hidden />} Exportar
               </Button>
             </DropdownMenuTrigger>

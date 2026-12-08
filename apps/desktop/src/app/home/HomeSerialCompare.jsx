@@ -101,7 +101,7 @@ export function HomeSerialCompare({ values, sourceLabel, rowLabel = "Fila" }) {
       <div className="flex flex-wrap items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" size="sm" className="gap-1.5"><Download size={15} aria-hidden /> Exportar</Button>
+            <Button type="button" variant="outline" size="sm" className="gap-1.5"><Download size={15} aria-hidden /> Exportar</Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-60">
             <DropdownMenuLabel>Todas las filas ({fmt(result.total)})</DropdownMenuLabel>

@@ -33,7 +33,7 @@ const withoutPresent = ({ present: _p, ...rest }) => rest;
 export function OriginBadge({ origin }) {
   const mirai = origin === "mirai";
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", mirai ? "bg-violet-500/10 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200" : "bg-[hsl(var(--foreground)/0.06)] text-[hsl(var(--muted-foreground))]")}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", mirai ? "bg-violet-500/10 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200" : "bg-[hsl(var(--foreground)/0.06)] text-[hsl(var(--foreground)/0.8)]")}>
       {mirai ? <Sparkles size={11} aria-hidden /> : <Zap size={11} aria-hidden />} {mirai ? "MirAI" : "Runly"}
     </span>
   );
@@ -88,7 +88,7 @@ export function UserMessage({ message, pending, onRetry, onCancel }) {
   return (
     <div className="group/msg flex flex-col items-end gap-1">
       {message.home?.ref && <RefQuote quote={message.home.ref} />}
-      <div className={cn("max-w-[min(36rem,92%)] rounded-[1.25rem] rounded-br-md bg-(--brand-primary) px-4 py-2.5 text-sm text-(--brand-primary-foreground)", pending?.status === "sending" && "opacity-80")}>
+      <div className={cn("max-w-[min(36rem,92%)] rounded-[1.25rem] rounded-br-md bg-(--brand-primary-text) px-4 py-2.5 text-sm text-white", pending?.status === "sending" && "opacity-80")}>
         <p className="whitespace-pre-wrap break-words">{message.body || (files.length ? "Archivos adjuntos" : "")}</p>
       </div>
       {files.length > 0 && <FileChips files={files} />}
@@ -237,7 +237,7 @@ function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
         </p>
         {home.restricted !== "unavailable" && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <Button type="button" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
           </div>
         )}
       </div>
@@ -251,7 +251,7 @@ function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
         <p className="mt-1 text-sm text-[hsl(var(--foreground))]">{message.body}</p>
         <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">Cifras del {at}; se guardó la consulta, no los registros. Al abrirla se cuenta de nuevo con tus permisos actuales.</p>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <Button type="button" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
+          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
           {actions}
         </div>
       </div>
@@ -351,7 +351,7 @@ function AnswerResult({ result, sources, open: startOpen, onContinueFrom, onMira
       <p className="text-xs text-[hsl(var(--muted-foreground))]">{source?.label ?? "Consulta"}</p>
       <p className="mt-0.5 text-sm font-medium">{result.title}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <Button type="button" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
+        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setOpen(true)}><ChevronDown size={14} aria-hidden /> Ver con cifras actuales</Button>
         {continueBtn}
       </div>
     </div>
@@ -462,15 +462,34 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
   );
 }
 
+// Copy and reply for Runly's deterministic replies (search, record card, recognized document): the body is their own
+// description (never hits or recognized text, which are read live).
+function SimpleActions({ message }) {
+  const conv = useHomeConversationContext();
+  return (
+    <MessageActions
+      text={message.body}
+      fileName={message.home.kind}
+      onReply={conv?.onReply ? () => conv.onReply({ messageId: message.id, author: "runly", kind: message.home.kind, excerpt: message.body.slice(0, 140) }) : null}
+    />
+  );
+}
+
 // One assistant message, by kind. intent: the export/report the person asked for in the matching turn.
 export function AssistantMessage({ message, sources, onSend, onContinueFrom, onMirai, intent, conversationId }) {
   const home = message.home ?? { kind: "unsupported" };
   if (home.kind === "result") return <ResultMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intent} />;
   if (home.kind === "answer") return <AnswerMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} conversationId={conversationId} />;
   if (home.kind === "clarify") return <ClarifyMessage message={message} sources={sources} onSend={onSend} onMirai={onMirai} />;
-  if (home.kind === "record") return <RecordMessage message={message} />;
-  if (home.kind === "document") return <DocumentMessage message={message} />;
-  if (home.kind === "search") return <SearchMessage message={message} onSend={onSend} />;
+  if (["record", "document", "search"].includes(home.kind)) {
+    const Body = { record: RecordMessage, document: DocumentMessage, search: SearchMessage }[home.kind];
+    return (
+      <div className="group/msg flex w-full flex-col items-start gap-1">
+        <Body message={message} onSend={onSend} />
+        <SimpleActions message={message} />
+      </div>
+    );
+  }
   if (home.kind === "error") {
     return (
       <div className="flex w-full max-w-2xl items-start gap-2 rounded-[1.25rem] border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.06)] px-4 py-3 text-sm" role="alert">
