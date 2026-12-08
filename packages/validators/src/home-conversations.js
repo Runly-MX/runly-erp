@@ -35,7 +35,20 @@ const receipt = z.object({
 }).strict();
 const ACCESS_USE = z.object({ module: z.string().regex(/^[a-z][a-z0-9_.-]{1,79}$/), key: z.string().regex(/^[a-f0-9]{16}$/) }).strict();
 
-const base = { v: z.literal(HOME_MESSAGE_VERSION), origin: z.enum(["user", "runly", "mirai"]) };
+// CX5: what a turn replies to. The browser names only the message (and, optionally, the part the person selected); the
+// server checks it belongs to the same conversation, is not deleted and is still visible to the reader, and checks a
+// text fragment against the message itself. Row and group fragments are the person's own quote of a result they see.
+export const HOME_REF_PART_KINDS = ["text", "row", "group", "record"];
+const refPart = z.object({ kind: z.enum(HOME_REF_PART_KINDS), text: z.string().trim().min(1).max(600) }).strict();
+export const homeReplyToSchema = z.object({ messageId: z.string().uuid(), part: refPart.optional() }).strict();
+const storedRef = z.object({
+  messageId: z.string().uuid(),
+  author: z.enum(["user", "runly", "mirai"]),
+  kind: z.string().max(20),
+  part: refPart.optional(),
+}).strict();
+
+const base = { v: z.literal(HOME_MESSAGE_VERSION), origin: z.enum(["user", "runly", "mirai"]), ref: storedRef.optional() };
 const REF = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 const FILE_KIND = z.enum(["sheet", "csv", "pdf", "word", "text", "image"]);
 // Files the person attached in one turn: names and sizes only; the bytes stay in the browser tab.
@@ -134,6 +147,7 @@ export const homeTurnSchema = z.object({
     z.object({ kind: z.literal("attachments"), files: z.array(attachedFile).min(1).max(5) }).strict(),
   ]),
   reply: z.object({ kind: z.enum(HOME_CLIENT_REPLY_KINDS), body: z.string().max(4000).default("") }).passthrough().optional(),
+  replyTo: homeReplyToSchema.optional(),
 }).strict();
 
 export const homeConversationPatchSchema = z.object({

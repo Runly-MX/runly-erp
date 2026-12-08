@@ -169,7 +169,7 @@ export function createMiraiHomeTurn({
         const built = buildContext({
           profile,
           instructions: [homeSystemPrompt({ web: webEnabled }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null],
-          current: userText, memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
+          current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
         });
         report = built.report;
