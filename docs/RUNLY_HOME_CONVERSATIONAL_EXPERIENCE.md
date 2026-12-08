@@ -272,3 +272,82 @@ Actions the browser or the content cannot do are not shown (no placeholder butto
 
 ### Publication
 Not performed. Reasons: (1) the unpublished range includes other sessions' work that is not covered by this authorization; (2) the WebKit gate above is open; (3) the full integrated lab and CI were not re-run in this round. Pending the owner's decision on those points; the selective release script (`infra/docker/release-selective.mjs`, modes `--plan/--build/--push/--promote`, `--confirm=<sha12>`) is ready.
+
+## CX17 / CX18 (2026-12-08): WebKit diagnosis, integration, progressive loading
+
+Supersedes "Repository state", "WebKit (blocked)" and "Publication" above where they differ.
+
+### CX18: progressive loading of Home (`c3fd55519`)
+- Cause of the abrupt arrival: `HomeScreen` renders nothing until the `app.view` preference is read; after that `WorkspaceHome` shows the greeting and composer while `GET /runtime/modules` may still be in flight. Shortcuts, Continuar and Favoritos are all derived from that module list, so only the shortcuts that need no module (Mi trabajo) were visible, Favoritos was absent and everything else appeared at once. A second cause: the preference query key included the access token, so a token refresh dropped the cached favorites for a moment; it is now keyed by user id (still per user, so no cross-user or cross-company leak; company switch and logout still clear the query cache as before).
+- Reused: `cn`, the `animate-pulse` token already used by `@runly/ui` `Skeleton`, `fadeRise`. No new dependency, no new cache layer (React Query keeps the data; Home reads it on remount, so returning from a module or conversation does not reload visually).
+- Strategy (`HomeInicioView.jsx`): while the modules load, the missing shortcut slots are filled with placeholders of the final size (desktop pill 44 px, phone tile 56 px), Favoritos shows its heading with three chip-sized placeholders, and Continuar reserves space only when this device actually remembers recents (no ghost row). Greeting, MirAI and composer are never replaced and accept typing during the load. When data arrives, content fades in (opacity only, 180 ms); content present on first paint is not animated. Placeholders are `aria-hidden` (no repeated announcements) and static under `prefers-reduced-motion`. A section that finishes empty is removed (existing `empty:hidden`), so no phantom space remains. A failed module request ends the loading state after its retries; there is no indefinite skeleton.
+- Lab `.e2e/home-cx18-skeleton.mjs` (real dev API, modules delayed 3 s through route interception): the composer stays at the same y (488 px) for the whole load; skeleton frames show 3 shortcut fillers + 3 Favoritos chips; at arrival all 4 shortcuts and Favoritos appear and no skeleton is left. Ran in Chromium 1440 (light, dark + reduced motion, CPU 4x), 390 px and WebKit 1440 (service workers blocked, see below).
+- What still moves, honestly: when the data arrives the Home Pulse card (a pre-existing, idle-delayed component that needs the module list) mounts and, because the idle layout is vertically centered (CX16), the whole group shifts 59-73 px on desktop (CLS about 0.08) and the heading 50 px on a phone (CLS about 0.17 in the lab, throttled network). The skeletons themselves add no shift. Reserving room for Pulse would create the phantom space the brief rules out; left as is, to decide with the owner. No "before" measurement of the delayed scenario was taken; the "before" is the behaviour in the reported captures.
+- Not verified: a failing `app.view` read. With the endpoint forced to 500 the shell shows but Home stays blank (the preference is re-requested every second by several observers and `isLoading` never settles). This predates CX18 (`HomeScreen` returns `null` while loading) and was not fixed here.
+
+### CX17 WEB1/WEB2: the WebKit freeze
+`.e2e/webkit-freeze-diag.mjs` serves two production builds with the same server code, API and user and probes the page every 500 ms for 22 s after login (a DOM evaluate with a 4 s ceiling plus an in-page heartbeat and requestAnimationFrame counter).
+
+| Run | Result |
+|---|---|
+| WebKit, published build (`web-2406a4dcabca`) | 11/44 probes answered, 33 timeouts: frozen |
+| WebKit, candidate build (working tree, CX0-CX18) | 11/44, 33 timeouts: identical |
+| Chromium, published build | 44/44, max 92-119 ms, heartbeat gap under 210 ms |
+| WebKit, no login (login page only) | 44/44, no stall |
+| WebKit, published build, service workers blocked | 44/44, max 7 ms, heartbeat gap 157 ms |
+
+Reading: the freeze is the same in the published build, so it is not a regression of this range. It needs login and disappears when service workers are blocked: after login the app registers `sw-notifications.js` (`lib/webPush.js`, `usePushAutoSubscribe`). The page-level hang (the evaluate never returns, not only a slow one) points at the Playwright WebKit build for Windows (WinCairo) service worker support rather than at Runly code, but that was not proven: a real Safari or a Playwright WebKit on macOS/Linux was not available. Conclusion: test-environment defect, **not a Home regression**; Safari is NOT certified. Alternative verification used: WebKit with `serviceWorkers: 'block'` (CX18 lab above; the CX lab's WebKit 390 scenario passes on the disposable stack, which does not hit it). Pending: one real iPhone Safari session, to confirm the notification service worker does not stall there.
+
+### INT1/INT2: range and scope
+The 24 commits were already on `origin/main` when this round started (`origin/main` = `6ab1ec396`, CI green on all five workflows). `main` now adds `c3fd55519` (CX18, local). Range since the published reference `2406a4dca`: 227 files, no migrations, no installer change.
+
+| Group | Commits | Scope | Tests | Risk |
+|---|---|---|---|---|
+| Home CX | `fb7a023cb 01ad2e07a 310f0d9fc 82b5e28bd db03ec07d 7ac79c2fe d9c1fddaa adfb171eb 4c5236585 0acf6649d 7657f472c c3fd55519` | Home conversation, replies, actions, adaptive idle layout, loading | lab 18/18, unit | in scope |
+| MirAI/Home quality | `97fb64778 c3b21543d 951ccd098 4d9ec8d14 8f0507cf1 6410da59f 084e0b367 b357ed4b9 c08e23e70 110d6555e 4d7a77a2e` | search, answers, attachments | home-security 74/74, api chat/ai 551/551 | in scope |
+| Adaptive controls / UI | `56c243215 092888088 e4d177718 18ba123f1 c4f5cafb5 837861aa5 61d99db0c d409b5bb2 363bffaf0 2d42fd0c6` | `SegmentedControl` V2, overlay back entry (`@runly/ui`) | ui/core/desktop unit 439/439, adaptive gallery | `@runly/ui` consumers; in scope (the brief names `@runly/ui`) |
+| Runly Games / MirAI Orbit | `59b789378 c65569a19 9fc0ad399 171efc87b 8231973c0 6ab1ec396` | new game catalog, Orbit (lazy chunks, ~100 assets) | its own labs; phone QA and publication authorization still pending | NOT authorized |
+| Docs/release | `2406a4dca ac9181023 dabc96250 6ffcea7de 42566ffb5 454e88300 a021a8527` | records | n/a | none |
+
+### INT2: isolation of Games
+Games is not authorized, and the web image bundles it (lazy chunks, but shipped). The six Games commits revert cleanly (no conflicts) on `c3fd55519`. Done in a throwaway clone in the session scratch folder (the shared checkout, history and `origin` untouched): `git revert --no-commit` of the six commits, one local commit, fetched into the repo as a bare object (no branch, no ref). Candidate for the **images**: `904adce2f4d3`; it is not on `origin/main` and was never pushed. Nothing references `games/orbit`, `OrbitGame` or `GamesCatalog` afterwards. `/jugar` returns to the previously published Saltos behaviour. Shared packages (`@runly/core`, `@runly/validators`, `@runly/ui`, module-compiler docs snapshot) contain no Games code, so they release from the main commit and are not affected by the isolation.
+
+### INT3: integrated verification
+- Lab `.e2e/home-cx-lab.mjs` (disposable stack, working tree = `c3fd55519`): 18/18 (references and security, revoked permissions, clipboard, exports, charts, numeric answers, history, OCR, contrast light/dark/purple, widths 320-1440, WebKit 390).
+- Unit: desktop lib + home conversation + `@runly/ui` + `@runly/core` 439/439; `test:home-security` 74/74; API chat, home-conversations, ai 551/551.
+- `pnpm lint`: no error in any source file; the 175 errors all come from build output in the ignored `apps/local-runtime/src-tauri/target/` folder (another session's Tauri build), which ESLint scans. `pnpm build:web` OK.
+- Not re-run: the isolated candidate itself was not run through the lab (a clone has no `node_modules`, and duplicating them is forbidden); it differs from the tested tree only by the Games revert. Its Docker build is recorded below.
+- CI: green on `origin/main` `6ab1ec396`. CI cannot run on the isolated candidate (unpushed) nor on `c3fd55519` (unpushed).
+
+### Release gate
+**Not published.** Nothing was pushed, tagged, promoted or deployed; no registry write happened. Local build of the isolated candidate succeeded: `node infra/docker/release-selective.mjs --images=api,web --ref=904adce2f4d39f8992da38ba117401d23bc8b744 --build` -> local images `api-904adce2f4d3` and `web-904adce2f4d3` (record `.artifacts/releases/904adce2f4d3.json`, git-ignored).
+
+Gate status:
+| Condition | Status |
+|---|---|
+| No WebKit regression attributable to the candidate | met (identical freeze in the published build; cause isolated to service workers in the Windows lab) |
+| Technical decision on WebKit | met; Safari still NOT certified |
+| Candidate SHA identified | `904adce2f4d3` (isolated, local only) / `c3fd55519` (main, with Games) |
+| Scope authorized | only with the isolation; Games has no publication authorization |
+| Integrated lab | met on `c3fd55519` (18/18); isolated candidate differs only by the Games revert and builds |
+| CI green | **not met for the candidate**: CI is green on `6ab1ec396`, but neither `c3fd55519` nor the isolated commit is on `origin`, and CI cannot run on an unpushed commit |
+| No unauthorized functionality | met only by the isolation |
+
+Blockers for the owner:
+1. Pushing `c3fd55519` (CX18) is needed for CI on a commit that contains it, and a push needs explicit authorization.
+2. An image published from `904adce2f4d3` would point `-latest` at a tree that is on no branch and never had CI, and the next release from `main` would bring Games back. Either authorize publishing Games/Orbit with `main` (then `6ab1ec396` + `c3fd55519` after CI), or authorize a published isolation (a revert commit pushed to `main`, which removes another session's work from `main`), or accept the unpushed isolated candidate knowingly.
+
+If authorized (all from the repository root, `<sha12>` as printed by the plan):
+```
+node infra/docker/release-selective.mjs --images=api,web --ref=<sha> --plan
+node infra/docker/release-selective.mjs --images=api,web --ref=<sha> --build
+node infra/docker/release-selective.mjs --images=api,web --ref=<sha> --push --confirm=<sha12>
+node infra/docker/release-selective.mjs --images=api,web --ref=<sha> --promote --confirm=<sha12>
+```
+Shared packages (`@runly/core`, `@runly/validators`, `@runly/ui`; `module-compiler` only changes its docs snapshot) go through the "Shared packages controlled release" workflow (`workflow_dispatch`, revision = a SHA reachable from `main`, protected environment for `publish`); they hold no Games code. No other package changed. No migration, no installer version. Update on each VPS stays the owner's step (`./update-local.sh`). Rollback: the record keeps the previous `-latest` digests (api/web `2406a4dcabca`); `--promote --confirm=2406a4dcabca` re-points `-latest` to them.
+
+### Limitations and pending
+- Real iPhone and Android devices not tested (Safari, keyboard, safe areas, copy, downloads, scroll, company switch on a phone).
+- The notification service worker on real Safari not exercised; the Windows WebKit freeze is attributed, not proven.
+- Pulse card still shifts the centered group when it mounts (CLS above); blank Home when the `app.view` read keeps failing (pre-existing).
+- Future (not blocking, as decided): `--brand-primary-fill` token, retention policy for historical `chat_mirai_run` rows, galleries, location cards and photo actions, strict-contrast beyond catalog/POS.
