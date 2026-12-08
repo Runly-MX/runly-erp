@@ -1,0 +1,48 @@
+# Runly Games: adding a game
+
+Runly Games is a small set of shared pieces plus a catalog. Each game keeps its own rules, renderer and art. Read this
+before starting a new game; see `docs/games/MIRAI_ORBIT.md` for a complete example.
+
+## What is shared (`apps/desktop/src/games/shared/`)
+
+| Module | Use |
+| --- | --- |
+| `fixedStep.js` | Fixed-timestep accumulator. Rules advance in equal steps (Orbit uses 1/120 s), a long frame is capped instead of replayed. Return `false` from the step callback to stop the batch (defeat). |
+| `gameStore.js` | Records, preferences and flags per game, company and person: key `runly.games.v1.<game>.<companyId>.<userId>`. Corrupt values read as empty; scores are clamped. Local and unsigned: never a competitive ranking. |
+| `frameStats.js` | Rolling frame intervals, p95, and the quality tier (`high` > `medium` > `low`). Skips the first 60 frames of a run and any gap of 100 ms or more; steps down only on sustained slowness, never up within a run. |
+
+Also reused, not owned by games: the sound preference of `lib/mirai/sounds.js` (`miraiSounds.getPrefs()`, `setEnabled`,
+`setChannel("game", true)`), so one switch rules every game; `lib/miraiCostume.js` for the person's MirAI color.
+
+## The catalog and the host
+
+- `games/catalog.js`: one metadata entry per game (`id`, `title`, `tagline`, `controls`, optional `tag`).
+- `components/MiraiGameHost.jsx`: maps the id to a `lazy()` import. `setPlaying(true)` opens the catalog,
+  `setPlaying("<id>")` a game, `setPlaying(false)` closes. `/jugar` and five taps on MirAI open the catalog.
+- `games/GamesCatalog.jsx`: the catalog dialog; a cover image is imported there (it loads only when the catalog opens).
+
+## Rules every game follows
+
+1. **Nothing at Home startup.** All game code and art sit behind the host's `lazy()` import. Import art through a
+   `import.meta.glob(..., { eager: true, query: "?no-inline" })` inside the game's chunk: files are emitted with a hash
+   and fetched only when drawn (`?no-inline` stops Vite from base64-inlining small files into the JS).
+2. **Pure rules.** Plain-data state, a seeded RNG, no DOM or clock; the view feeds steps and inputs and drains events.
+   Test determinism and, for generated levels, that a skilled player always has a route.
+3. **Lifecycle.** One `requestAnimationFrame` loop; stop stepping when paused; pause on `visibilitychange`/`pagehide`
+   and on the Back gesture; on unmount cancel the loop, remove listeners, close the `AudioContext`, release images and
+   set the canvas size to 0.
+4. **Input.** Pointer (touch and mouse) on the stage with `touch-action: none`, keyboard with `e.repeat` ignored, 44 px
+   minimum targets, Escape/P pause. Do not use the app `DialogContent` for full-screen games: on phones it is a
+   draggable sheet that a swipe closes. Use the `Dialog` root + `DialogPortal` with a full-viewport Radix content.
+5. **Accessibility.** `prefers-reduced-motion` removes shake, flashes, trails and bobbing; the canvas has a label;
+   state the game exposes for tests goes in `data-*` attributes on the canvas (no `window` debug handle).
+6. **Audio** is off by default, fetched only after the person enables it, stopped on pause/background/close.
+7. **No backdrop blur over the canvas** (measured: 14-17 fps with glass, 49-56 without). Fake glass with gradients.
+8. **Quality tiers** from `frameStats`: lower DPR, fewer layers and particles. Never change the rules.
+
+## Verification pattern
+
+Unit tests next to the game (`node --test "apps/desktop/src/games/**/*.test.js"`), a browser script in `scripts/`
+against a private API 4090 + a production build served by `vite preview` (dev HMR reloads the page when another
+session edits files): Home makes no game request, catalog, each viewport, input, pause, background, record, close
+(no rAF left, heap stable), a missing asset, and the other games still working.

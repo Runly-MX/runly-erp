@@ -84,7 +84,7 @@ not mapped onto this character: compatibility is color only, and that is what th
 | Item | Budget |
 | --- | --- |
 | Home startup | zero Orbit requests; host chunk grows only by the catalog code |
-| Orbit JS (lazy chunk) | <= 45 KB minified |
+| Orbit JS (lazy chunk) | <= 45 KB minified (estimate; measured 57.4 KB / 19.3 KB gzip, accepted: see `docs/games/MIRAI_ORBIT.md`) |
 | Orbit images on first play | <= 700 KB (one region + character + planets) |
 | Audio | fetched only after the person enables sound; <= 300 KB total |
 | Frame time | 60 FPS target; auto-degrade when p95 > 22 ms over 2 s (DPR, ribbons, particles) |
