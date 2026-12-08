@@ -4,7 +4,7 @@
 // counters, server data and typing never replay it.
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Clock3, History, LayoutGrid, Plus, SlidersHorizontal, Star } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, ModuleNavIcon, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
@@ -138,10 +138,18 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
   }
 
   // A Home conversation (queries, records, files) takes the Inicio, laid out like a chat with the composer at the bottom.
-  if (conversation) return conversation;
-
+  // CX13: one transformation, not two pages: the composer glides to the bottom (shared layout), the greeting and
+  // shortcuts fade out while the conversation takes their place. Only opacity and transform move.
   return (
+    <AnimatePresence initial={false} mode="popLayout">
+      {conversation ? (
+        <motion.div key="conversation" exit={{ opacity: 0, transition: { duration: 0.14 } }} className="flex min-h-0 w-full flex-1 flex-col">
+          {conversation}
+        </motion.div>
+      ) : (
     <motion.section
+      key="inicio"
+      exit={{ opacity: 0, transition: { duration: 0.14 } }}
       initial={playEntrance ? "hidden" : false}
       animate="show"
       variants={staggerChildren(0.02)}
@@ -187,7 +195,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
 
       {!isMobile && (
         // layout="position": when searching starts the composer glides down to the bottom instead of jumping.
-        <motion.div variants={fadeRise} layout="position" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
+        <motion.div variants={fadeRise} layout="position" layoutId="home-composer" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
           <HomeComposer variant="hero" opensUp={searchMode} onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} onRecord={onRecord} onSearch={onSearch} />
         </motion.div>
       )}
@@ -244,5 +252,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
         />
       </div>
     </motion.section>
+      )}
+    </AnimatePresence>
   );
 }

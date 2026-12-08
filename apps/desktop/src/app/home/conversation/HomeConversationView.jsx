@@ -2,8 +2,10 @@
 // pinned at the bottom. Results use the full width (tables and charts are not squeezed into a bubble). Older messages
 // load by page on demand; opening a long conversation reads its last page only and re-runs no query by itself.
 import { Fragment, useEffect, useMemo } from "react";
+import { motion } from "motion/react";
 import { ArrowDown, ArrowLeft, CornerDownRight, CornerUpLeft, History, Loader2, MessageSquarePlus, Sparkles, X } from "lucide-react";
 import { Button, ErrorState, Skeleton } from "@runly/ui";
+import { DURATION, EASE, LAYOUT_GLIDE } from "../../../lib/motion";
 import { useStickToBottom } from "../../../lib/useStickToBottom";
 import { HomeComposer } from "../HomeComposer";
 import { HomeConversationContext } from "./context";
@@ -76,14 +78,14 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
   return (
     <HomeConversationContext.Provider value={context}>
       <section className="flex min-h-0 w-full flex-1 flex-col" aria-label="Conversación">
-        <header className="mx-auto flex w-full max-w-5xl shrink-0 items-center gap-2 px-3 pb-2 pt-3 md:px-6 md:pt-4">
+        <motion.header initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.view, ease: EASE.out }} className="mx-auto flex w-full max-w-5xl shrink-0 items-center gap-2 px-3 pb-2 pt-3 md:px-6 md:pt-4">
           <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" aria-label="Volver a Inicio" onClick={onHome}><ArrowLeft size={15} aria-hidden /> <span className="max-sm:sr-only">Inicio</span></Button>
           <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" onClick={onHistory}><History size={15} aria-hidden /> <span className="max-sm:sr-only">Historial</span></Button>
           <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium text-[hsl(var(--muted-foreground))]">{conv.conversation?.title ?? "Nueva conversación"}</h1>
           <Button type="button" variant="ghost" size="sm" className="shrink-0 gap-1.5" onClick={onNew}><MessageSquarePlus size={15} aria-hidden /> <span className="max-sm:sr-only">Nueva</span></Button>
-        </header>
+        </motion.header>
 
-        <div className="relative min-h-0 flex-1">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DURATION.view, ease: EASE.out }} className="relative min-h-0 flex-1">
         <div ref={scrollerRef} data-home-scroller className="h-full overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none]">
         <div ref={contentRef} className="mx-auto w-full max-w-5xl space-y-5 px-3 pb-4 pt-2 md:px-6" aria-live="polite">
           {conv.hasOlder && (
@@ -128,7 +130,7 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
             <ArrowDown size={14} aria-hidden /> Ir al final
           </button>
         )}
-        </div>
+        </motion.div>
 
         {(continueFrom || replyTo || !isMobile) && (
           <footer className="mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-2 px-3 pb-4 pt-2 md:px-0">
@@ -139,7 +141,11 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
                 <button type="button" aria-label="Seguir desde la última consulta" onClick={onClearContinue} className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full hover:bg-[hsl(var(--foreground)/0.08)]"><X size={12} aria-hidden /></button>
               </div>
             )}
-            {!isMobile && <HomeComposer variant="hero" opensUp {...composer} />}
+            {!isMobile && (
+              <motion.div layout="position" layoutId="home-composer" transition={{ layout: LAYOUT_GLIDE }} className="w-full">
+                <HomeComposer variant="hero" opensUp focusOnMount {...composer} />
+              </motion.div>
+            )}
           </footer>
         )}
       </section>

@@ -131,7 +131,7 @@ function withSearchRow(sections, text, lastSearch) {
   return [...sections, { id: "home-search", title: "Buscar", items: [searchRow({ q: text.slice(0, 200), scope: "all", fileKind: null }, false)] }];
 }
 
-export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach, attachments = [], onRemoveAttachment, opensUp = false, onRecord, onSearch, lastSearch = null }) {
+export function HomeComposer({ variant = "hero", className, onActiveChange, onOpenChange, onMiraiSend, onQuery, queryPlan = null, onAttach, attachments = [], onRemoveAttachment, opensUp = false, focusOnMount = false, onRecord, onSearch, lastSearch = null }) {
   const navigate = useNavigate();
   const listId = useId();
   const inputRef = useRef(null);
@@ -183,9 +183,21 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
 
   // Ctrl+K / top bar / corner menu focus this composer while it is on screen.
   useEffect(() => {
-    useCommandStore.getState().setHomeFocus(() => focusComposer.current());
-    return () => useCommandStore.getState().setHomeFocus(null);
+    // The composer leaving (it may still be on screen for a moment while Home changes mode) must not clear the new one's.
+    const focusMine = () => focusComposer.current();
+    useCommandStore.getState().setHomeFocus(focusMine);
+    return () => { if (useCommandStore.getState().homeFocus === focusMine) useCommandStore.getState().setHomeFocus(null); };
   }, []);
+
+  // CX13: the composer of a conversation takes focus when it appears (the one of the Inicio unmounted), without opening
+  // the results panel over the answer that is arriving.
+  const quietFocus = useRef(false);
+  useEffect(() => {
+    if (!focusOnMount) return;
+    quietFocus.current = true;
+    inputRef.current?.focus({ preventScroll: true });
+    quietFocus.current = false;
+  }, [focusOnMount]);
 
   // "/" from anywhere on Home (not while typing elsewhere) focuses the composer.
   useEffect(() => {
@@ -222,7 +234,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
       setQuery("");
       clearScope();
       setOpen(false);
-      inputRef.current?.blur();
+      if (!focusOnMount) inputRef.current?.blur(); // the conversation composer keeps focus for the next message
       return;
     }
     // Choosing MirAI in the results switches the composer to MirAI mode instead of opening the side panel.
@@ -233,7 +245,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
         setQuery("");
         clearScope();
         setOpen(false);
-        inputRef.current?.blur();
+        if (!focusOnMount) inputRef.current?.blur();
         return;
       }
       enterMirai(item.text ?? "");
@@ -249,14 +261,14 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
       setQuery("");
       clearScope();
       setOpen(false);
-      inputRef.current?.blur();
+      if (!focusOnMount) inputRef.current?.blur();
       return;
     }
     if (engine.runItem(item, { navigate, setQuery }) === "keep") return;
     setQuery("");
     clearScope();
     setOpen(false);
-    inputRef.current?.blur();
+    if (!focusOnMount) inputRef.current?.blur();
   }
 
   function setPrefix(prefix) {
@@ -448,7 +460,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
               setQuery(value);
               setOpen(true);
             }}
-            onFocus={() => setOpen(true)}
+            onFocus={() => { if (!quietFocus.current) setOpen(true); }}
             onKeyDown={onKeyDown}
             onPaste={(e) => {
               // Pasted files, screenshots and spreadsheet cells are attached like a drop; plain text stays text.

@@ -35,8 +35,20 @@ import { HomeInicioView, HomePrefsMenu } from "./HomeInicioView";
 import "./home-fluid.css";
 
 // Home 3: the conversation and its history load only when used; the Inicio stays as light as in Home 2.x.
-const HomeConversationView = lazy(() => import("./conversation/HomeConversationView"));
-const HomeHistory = lazy(() => import("./conversation/HomeHistory").then((m) => ({ default: m.HomeHistory })));
+// CX13: fetched while the Home is idle (and when the composer is first used), so the first question never waits for the
+// chunk: it used to unmount the Inicio and show an empty skeleton until the download finished.
+let loadedConversationView = null;
+const loadConversationView = () => import("./conversation/HomeConversationView").then((m) => { loadedConversationView = m.default; return m; });
+const loadHistory = () => import("./conversation/HomeHistory").then((m) => ({ default: m.HomeHistory }));
+const HomeConversationView = lazy(loadConversationView);
+const HomeHistory = lazy(loadHistory);
+let preloaded = false;
+export function preloadConversation() {
+  if (preloaded) return;
+  preloaded = true;
+  loadConversationView().catch(() => { preloaded = false; });
+  loadHistory().catch(() => {});
+}
 const HISTORY_PREF = "runly.home.history";
 const readHistoryPref = () => { try { return localStorage.getItem(HISTORY_PREF) === "1"; } catch { return false; } };
 
@@ -181,7 +193,12 @@ export function WorkspaceHome() {
   const { availableModules, isLoading } = useRuntimeModules();
   const launcher = useModuleLauncher(availableModules);
   const modulesByKey = useMemo(() => new Map(availableModules.map((m) => [m.key, m])), [availableModules]);
-  const [searchMode, setSearchMode] = useState(false);
+  const [searchMode, setSearchModeState] = useState(false);
+  const setSearchMode = useCallback((on) => { if (on) preloadConversation(); setSearchModeState(on); }, []);
+  useEffect(() => {
+    const id = window.requestIdleCallback ? window.requestIdleCallback(preloadConversation, { timeout: 4000 }) : window.setTimeout(preloadConversation, 1500);
+    return () => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
+  }, []);
   const [direction, setDirection] = useState(1);
   // Home 3 Block C: MirAI answers inside the same Home conversation (a MirAI turn), never in a separate thread.
   // A conversation belongs to one company: switching company closes it so nothing of the previous one stays on screen.
@@ -197,6 +214,12 @@ export function WorkspaceHome() {
     return next;
   }, { replace }), [setParams]);
   const conversation = useHomeConversation(convId, { onCreated: openConversation });
+  // Once the chunk is in memory the view renders without a Suspense gap; it is picked only while no conversation is
+  // mounted (changing the component type mid-conversation would remount it).
+  const conversationViewRef = useRef(HomeConversationView);
+  const wasConversing = useRef(false);
+  if (!wasConversing.current && loadedConversationView) conversationViewRef.current = loadedConversationView;
+  const ConversationView = conversationViewRef.current;
   // Ephemeral, never stored: a chart asked for without a dimension ({ q, text }), the result an ambiguous continuation
   // applies to ({ kind: 'context', text, options }), and "Continuar desde aquí" ({ plan, title }).
   // Both are stamped with their company, like the MirAI conversation.
@@ -211,6 +234,7 @@ export function WorkspaceHome() {
   const basePlan = continueFrom?.plan ?? conversation.activePlan;
   const conversing = Boolean(convId) || conversation.items.length > 0 || Boolean(ask);
   const fullHeight = conversing && view === "inicio";
+  useEffect(() => { wasConversing.current = conversing; }, [conversing]);
   const [historyPinned, setHistoryPinned] = useState(readHistoryPref);
   const [historySheet, setHistorySheet] = useState(false);
   const { session } = useAuth();
@@ -358,7 +382,7 @@ export function WorkspaceHome() {
   const composer = { onActiveChange: setSearchMode, onMiraiSend: askMirai, onQuery: runQuery, onAttach: attachFiles, onRecord: openRecord, queryPlan: basePlan, onSearch: runSearch, lastSearch };
   const conversationView = conversing ? (
     <Suspense fallback={<div className="fluid-glass mx-auto mt-6 h-64 w-full max-w-5xl rounded-[1.75rem]" aria-busy="true" />}>
-      <HomeConversationView
+      <ConversationView
         conv={conversation}
         sources={sources}
         isMobile={isMobile}
@@ -472,7 +496,7 @@ export function WorkspaceHome() {
           <div className={cn("relative min-w-0 flex-1", fullHeight && "flex min-h-0 flex-col")}>
           {/* No initial={false} on AnimatePresence: it would also switch off the Inicio entrance inside. */}
           <AnimatePresence mode="wait" custom={direction}>
-            <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className={cn("w-full", fullHeight && "flex min-h-0 flex-1 flex-col")}>
+            <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className={cn("relative w-full", fullHeight && "flex min-h-0 flex-1 flex-col")}>
               {view === "inicio" && (
                 <HomeInicioView
                   modules={availableModules}
