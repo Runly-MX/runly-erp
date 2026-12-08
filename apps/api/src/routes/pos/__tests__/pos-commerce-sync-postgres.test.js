@@ -181,6 +181,23 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     await assert.rejects(recon.resolve({ companyId: f.company.id, actorId: f.actor.id, id: crow.id, action: 'ACCEPT_REVIEWED', note: 'intento forzar' }), { code: 'NOT_REVIEWABLE' });
   });
 
+  it('review rejection persists its signed final ack and replay never returns the previous reconciliation decision', async () => {
+    const f = await tenant({ stock: 10, quota: 1 });
+    const { importer, recon } = services();
+    f.term.open(); const sale = f.term.sale([f.line('2')]);
+    const original = await importer.ingest(f.device, f.term.ops);
+    assert.equal(original[1].state, 'RECONCILE');
+    const row = await db.posCommerceInbox.findFirst({ where: { opId: sale.opId } });
+    await recon.resolve({ companyId: f.company.id, actorId: f.actor.id, id: row.id, action: 'REJECT', note: 'No se entrego mercancia ni se recibio efectivo' });
+    const final = await db.posCommerceInbox.findUnique({ where: { id: row.id } });
+    assert.equal(final.state, 'RESOLVED'); assert.equal(final.ack.state, final.state);
+    assert.equal(final.ack.reasonCode, 'REJECTED_BY_REVIEW'); assert.ok(verifyAck(f.device, final.ack));
+    const [again] = await importer.ingest(f.device, [sale]);
+    assert.deepEqual(again, final.ack);
+    assert.equal(await db.posOrder.count({ where: { companyId: f.company.id } }), 0);
+    assert.equal((await quotaOf(f)).consumed, 0);
+  });
+
   it('a quota written off (lost device procedure) or missing sends the sale to reconciliation; an old (40 days) authorized sale imports', async () => {
     const f = await tenant({ stock: 10, quota: 3 });
     const { importer } = services();

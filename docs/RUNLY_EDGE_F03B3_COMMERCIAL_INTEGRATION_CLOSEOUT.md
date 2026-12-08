@@ -128,3 +128,25 @@ Pruebas adicionales: Edge refund Rust 4/4; store 12/12 y un benchmark ignorado;
 contratos POS/SDK 14/14; identidad/offline 179/179; ESLint dirigido y privacidad
 sin hallazgos. Ventas n=15 p50 84 ms/p95 124 ms; Enter a confirmación UI 159 ms,
 solo loopback. Las regresiones completas y dictámenes finales siguen pendientes.
+
+## Checkpoint 4: concurrencia y resolución administrativa
+
+El laboratorio ampliado `.artifacts/f03b3-edge-pos-34276-d1ffd7f5/` terminó PASS.
+Dos pantallas de devolución compitieron por la misma unidad; solo una produjo
+reembolso, efectivo y reincorporación. La administración rechazó el intento
+perdedor con motivo y su caja recuperó ese resultado desde Confirmaciones.
+Ambas sesiones pudieron cerrar. Eventos: 12 firmados para 12 operaciones
+aceptadas en ese punto. Ventas n=15 p50 76 ms/p95 111 ms; Enter a confirmación 165 ms.
+
+La primera ejecución encontró un defecto: la resolución REJECT cambiaba el
+estado del inbox pero conservaba su ACK firmado anterior. La caja permanecía
+bloqueada de forma segura. Ahora la resolución y su ACK final se escriben en
+la misma transacción. La prueba PostgreSQL verifica firma, replay y ausencia
+de venta/consumo al rechazar. PostgreSQL POS: 28/28 PASS tras la corrección.
+Se conservó el fallo anterior en evidencia local, sin contabilizarlo como PASS.
+
+Regresión Rust: 76 PASS en once targets, tres benchmarks ignorados, ejecutables
+y datos propios retirados por el runner. SDK/API ampliado: 121 PASS.
+Lint global PASS con exclusión limitada a target y target-* de src-tauri;
+el código fuente JavaScript permanece incluido. Las regresiones Windows y
+migraciones integrales continúan; estos resultados no certifican producción.

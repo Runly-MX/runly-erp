@@ -425,6 +425,31 @@ try {
   await T2.page.getByLabel('Nota del supervisor (obligatoria)',{exact:true}).fill('Se verifico entrega anterior; no se paga nuevamente')
   await T2.page.locator('#tillalert').getByRole('button',{name:'Aceptar',exact:true}).click()
 
+  // Two rendered refund panels race for the same remaining unit. Only Edge can select the winner.
+  const raceOrder=await B.db.posOrder.findUnique({where:{id:c9.v.saleId},include:{receipts:true}})
+  const raceFolio=raceOrder.receipts.find((r)=>r.kind==='SALE').folioText
+  await Promise.all([uiFind(T1,raceFolio),uiFind(T2,raceFolio)])
+  const raceCash=[(await till(T1,'current')).v.summary.expected,(await till(T2,'current')).v.summary.expected]
+  await Promise.all([T1,T2].map(async(t)=>{await t.page.locator('#refundbox input[inputmode=numeric]').first().fill('1');await until(async()=>await t.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).isEnabled());await t.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).click()}))
+  await Promise.all([uiApprove(T1),uiApprove(T2)])
+  const raced=await until(async()=>{const rows=await B.db.posCommerceInbox.findMany({where:{companyId:A,opType:'REFUND',payload:{path:['saleId'],equals:raceOrder.id}}});return rows.length===2?rows:null})
+  const appliedRefund=raced.find((r)=>r.state==='APPLIED'),refusedRefund=raced.find((r)=>r.state==='RECONCILE')
+  const winner=appliedRefund.terminalId===terminals.t1?T1:T2,loser=winner===T1?T2:T1
+  await until(async()=>(await winner.page.locator('#refundbox').textContent()).includes('confirmada por Edge'))
+  await winner.page.getByRole('button',{name:'Efectivo entregado (Enter)',exact:true}).click()
+  await adminPage.locator('[data-view=incidents]').click()
+  const incidentRow=adminPage.locator('#wb tr').filter({hasText:refusedRefund.opId})
+  await incidentRow.getByRole('button',{name:'Rechazar',exact:true}).click()
+  await adminPage.locator('#confirmReason').fill('La otra caja ya devolvio la unica unidad; no se entrego efectivo en esta caja')
+  await adminPage.locator('#confirmAction button[value=ok]').click()
+  await until(async()=>(await B.db.posCommerceInbox.findUnique({where:{id:refusedRefund.id}})).state==='RESOLVED')
+  await loser.page.locator('#edgeConfirmations').click()
+  const refusedRow=loser.page.locator('#edgeWorkspaceBody li').filter({hasText:refusedRefund.payload.attemptId})
+  await refusedRow.getByRole('button',{name:'Consultar resultado original',exact:true}).click()
+  const rejectedUI=await until(async()=>(await refusedRow.textContent()).includes('Rechazada por Edge'))
+  const raceAfter=[(await till(T1,'current')).v.summary.expected,(await till(T2,'current')).v.summary.expected]
+  step('B3-15. two real refund UIs race for one unit: one financial effect, supervised admin rejection of original losing intent recovered from UI',!!appliedRefund&&!!refusedRefund&&!!rejectedUI&&(await B.db.posRefund.count({where:{orderId:raceOrder.id}}))===1&&Math.round((Number(raceCash[0])+Number(raceCash[1])-Number(raceAfter[0])-Number(raceAfter[1]))*100)===2200&&await stockOf(BULK)===46)
+
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
   const closeOf = async (t) => { const z = await till(t, 'count', { counted: '0.00' }); if (!z.ok) console.log('COUNT0', JSON.stringify(z).slice(0, 300)); const c = (await till(t, 'current')).v; const z2 = await till(t, 'count', { counted: c.summary?.expected ?? c.expected }); if (!z2.ok) console.log('COUNT2', JSON.stringify(z2).slice(0, 300), JSON.stringify(c).slice(0, 300)); return till(t, 'close', { opId: randomUUID() }) }
   const [cl1, cl2] = [await closeOf(T1), await closeOf(T2)]

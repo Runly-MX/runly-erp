@@ -49,11 +49,15 @@ export function createPosCommerceReconciliationService({ prisma, importer }) {
     if (text.length < 3 || text.length > 500) fail('VALIDATION_ERROR', 'Escribe el motivo de la decisión (3 a 500 caracteres).', 400);
     const row = await prisma.posCommerceInbox.findFirst({ where: { id, companyId } });
     if (!row) fail('NOT_FOUND', 'Operación no encontrada.', 404);
+    const device = await prisma.offlineDevice.findFirst({ where: { id: row.deviceId, companyId } });
     const record = (toState) => prisma.$transaction(async (tx) => {
       const moved = toState === row.state ? { count: 1 } : await tx.posCommerceInbox.updateMany({ where: { id: row.id, state: row.state }, data: { state: toState, reasonCode: toState === 'RESOLVED' ? 'REJECTED_BY_REVIEW' : row.reasonCode, updatedAt: new Date() } });
       if (!moved.count) fail('RESOURCE_VERSION_CONFLICT', 'La operación cambió mientras la revisabas.');
       await tx.posCommerceResolution.create({ data: { companyId, inboxId: row.id, action, fromState: row.state, toState, note: text, actorId } });
-      return tx.posCommerceInbox.findUnique({ where: { id: row.id } });
+      const current = await tx.posCommerceInbox.findUnique({ where: { id: row.id } });
+      // State and signed result must agree in the same transaction, including explicit rejection.
+      if (toState !== row.state) return tx.posCommerceInbox.update({ where: { id: row.id }, data: { ack: await importer.makeAck(device, current) } });
+      return current;
     });
     if (action === 'NOTE') return summaryOf(await record(row.state));
     if (row.state !== 'RECONCILE' && !(action === 'RETRY' && row.state === 'WAITING_DEPENDENCY')) fail('INVALID_TRANSITION', 'Solo se resuelven operaciones en conciliación.');
@@ -65,7 +69,6 @@ export function createPosCommerceReconciliationService({ prisma, importer }) {
       return done;
     }
     if (action === 'ACCEPT_REVIEWED' && !REVIEWABLE.includes(row.reasonCode)) fail('NOT_REVIEWABLE', 'Este motivo no admite aceptación manual: no se puede forzar la importación.');
-    const device = await prisma.offlineDevice.findFirst({ where: { id: row.deviceId, companyId } });
     const result = await importer.ingestOne(device, { opId: row.opId, opType: TYPE_OF[row.opType], seq: row.seq, payload: row.payload, attachments: row.attachments },
       { channel: row.channel, recoveryId: row.recoveryId, reviewed: action === 'ACCEPT_REVIEWED', resolution: { action, fromState: row.state, note: text, actorId } });
     if (result.state === 'APPLIED') await importer.drain(device);
