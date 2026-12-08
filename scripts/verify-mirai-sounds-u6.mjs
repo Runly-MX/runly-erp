@@ -52,7 +52,9 @@ for (const engine of engines) {
 
   // preview: one context, one file, explicit gesture
   await cmd('/vestidor'); await page.getByRole('dialog').getByText('Vestidor de MirAI').waitFor({ timeout: 20000 })
-  await page.getByRole('radio', { name: 'Sonidos' }).click()
+  // Wardrobe sections use SegmentedControl auto: a radiogroup when it fits, else a 'Qué cambiar: …' menu of menuitemradio.
+  const chooseSection = async (name) => { const radio = page.getByRole('radio', { name, exact: true }); if (await radio.count()) return radio.click(); await page.getByRole('button', { name: /^Qué cambiar:/ }).click(); await page.getByRole('menuitemradio', { name, exact: true }).click() }
+  await chooseSection('Sonidos')
   await page.getByRole('button', { name: 'Saludo' }).click(); await page.waitForTimeout(900)
   let a = await audio()
   check(engine, 'preview while off: exactly one AudioContext, the one file, one voice started', (await mirai()) === 1 && new Set(wavs).size === 1 && a.starts === 1, JSON.stringify(a))

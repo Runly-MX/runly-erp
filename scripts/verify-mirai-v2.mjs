@@ -18,8 +18,12 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, 
 const page = await ctx.newPage()
 page.on('pageerror', (e) => errors.push(e.message.slice(0, 160)))
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 160)) })
-const wavs = []; page.on('request', (r) => { if (/\.wav/.test(r.url())) wavs.push(r.url().split('/').pop().split('?')[0]) })
-const svgs = []; page.on('request', (r) => { if (/assets\/mirai\/v2\/.*\.svg/.test(r.url())) svgs.push(r.url().split('/').pop().split('?')[0]) })
+// A production build serves flat /assets/<name>-<hash>.<ext>; strip the hash so dev and build compare the same names.
+const fileName = (url) => { const n = url.split('/').pop().split('?')[0]; return url.includes('/src/') ? n : n.replace(/-[\w-]{8}(\.\w+)$/, '$1') }
+const wavs = []; page.on('request', (r) => { if (/\.wav/.test(r.url())) wavs.push(fileName(r.url())) })
+const svgs = []; page.on('request', (r) => { if (/(assets\/mirai\/v2\/|\/assets\/)[^/]*\.svg/.test(r.url())) svgs.push(fileName(r.url())) })
+// The build ships `?raw` SVG imports (wardrobe and game art) as tiny JS chunks: recognize them by their content.
+page.on('response', async (r) => { const u = r.url(); if (u.includes('/src/') || !/\/assets\/[^/]+\.js$/.test(u)) return; try { const t = await r.text(); if (t.length < 60000 && /^[^`]{0,40}`<svg/.test(t)) svgs.push(fileName(u).replace(/\.js$/, '.svg')) } catch {} })
 
 await page.goto(WEB + '/')
 await page.locator('#identifier').fill(env.E2E_USER_EMAIL); await page.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await page.locator('button[type="submit"]').click()
@@ -39,8 +43,10 @@ await openWardrobe()
 await page.getByTestId('options-hat').waitFor(); await page.waitForTimeout(1200)
 check('wardrobe: 11 hat options (none + 10)', await page.getByTestId('options-hat').locator('button').count() === 11)
 await page.getByTestId('options-hat').getByRole('button', { name: 'Corona' }).click()
-await page.getByRole('radio', { name: 'Lentes' }).click(); await page.getByTestId('options-glasses').getByRole('button', { name: 'Redondos' }).click()
-await page.getByRole('radio', { name: 'Extras' }).click(); await page.getByTestId('options-extra').getByRole('button', { name: 'Moño' }).click()
+// Wardrobe sections use SegmentedControl auto: a radiogroup when it fits, else a 'Qué cambiar: …' menu of menuitemradio.
+const chooseSection = async (name) => { const radio = page.getByRole('radio', { name, exact: true }); if (await radio.count()) return radio.click(); await page.getByRole('button', { name: /^Qué cambiar:/ }).click(); await page.getByRole('menuitemradio', { name, exact: true }).click() }
+await chooseSection('Lentes'); await page.getByTestId('options-glasses').getByRole('button', { name: 'Redondos' }).click()
+await chooseSection('Extras'); await page.getByTestId('options-extra').getByRole('button', { name: 'Moño' }).click()
 await page.waitForTimeout(800)
 const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('runly.mirai.costume')))
 check('wardrobe: three accessories at once are saved', stored.hat === 'crown' && stored.glasses === 'round' && stored.extra === 'bowtie', JSON.stringify(stored))
@@ -48,9 +54,9 @@ const previewIds = await page.getByTestId('wardrobe-preview').evaluate((el) => [
 check('wardrobe: preview has unique svg ids and the outfit drawn', new Set(previewIds).size === previewIds.length && previewIds.some((i) => /hat-crown/.test(i)) && previewIds.some((i) => /glasses-round/.test(i)) && previewIds.some((i) => /extra-bowtie/.test(i)), `${previewIds.length} ids`)
 await page.screenshot({ path: join(SHOTS, 'wardrobe-outfit.png') })
 for (const mood of ['Feliz', 'Triste', 'Derrotado']) { await page.getByRole('group', { name: 'Expresión' }).getByRole('button', { name: mood }).click(); await page.waitForTimeout(250); check(`wardrobe: expression ${mood} previewed`, (await page.getByTestId('wardrobe-preview').locator('svg').getAttribute('data-mood')) === { Feliz: 'happy', Triste: 'sad', Derrotado: 'defeated' }[mood]) }
-await page.getByRole('radio', { name: 'Color' }).click(); await page.getByRole('button', { name: 'Color #2563eb' }).click(); await page.waitForTimeout(300)
+await chooseSection('Color'); await page.getByRole('button', { name: 'Color #2563eb' }).click(); await page.waitForTimeout(300)
 check('wardrobe: dynamic color applied to the preview', (await page.getByTestId('wardrobe-preview').locator('svg').evaluate((s) => s.style.getPropertyValue('--brand-primary'))) === '#2563eb')
-await page.getByRole('radio', { name: 'Sonidos' }).click()
+await chooseSection('Sonidos')
 const sw = page.getByRole('switch', { name: 'Sonidos de MirAI' })
 check('sounds: off by default', (await sw.getAttribute('aria-checked')) === 'false' && wavs.length === 0)
 await page.getByRole('button', { name: 'Saludo' }).click(); await page.waitForTimeout(800)
