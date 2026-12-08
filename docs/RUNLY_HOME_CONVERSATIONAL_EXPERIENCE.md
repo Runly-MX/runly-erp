@@ -388,3 +388,19 @@ Scope: only the concrete defects left after CX18. No new phase.
 - **Lint.** `eslint.config.js` now ignores `**/src-tauri/**` (it only covered `apps/desktop`); `apps/local-runtime/src-tauri/target*`
   build output made `pnpm lint` fail locally (never in CI, where it is not checked out). `pnpm lint` is clean.
 - **Checks on the final tree.** Integrated lab `.e2e/home-cx-lab.mjs` 18/18; `useAppViewPrefs` tests 3/3; lint clean.
+
+### CX19 publication (2026-12-08)
+
+- SHA: `96d9e5dc175360919ce5db1903263ecafa178fa0` (pushed to `origin/main`, fast-forward). CI on that SHA: Quality Gates, Security
+  Gates, UUID Policy and Supabase Schema Ownership Policy green. Two prepare-only dispatches of the shared packages workflow
+  (revision `4fac9a828`, packages `core` and `ui`, started by another session) were seen: the `ui` one fails by design when a
+  single package depends on another that is not in the same release (`SHARED_DEPENDENCY_OUTSIDE_RELEASE:@atlas/core`); release
+  all packages together.
+- Images (`infra/docker/release-selective.mjs --images=api,web`): `api-96d9e5dc1753` and `web-96d9e5dc1753` pushed, then
+  promoted to `api-latest` / `web-latest`. Record `.artifacts/releases/96d9e5dc1753.json` (git-ignored). Worker, Content Worker and
+  Installer not rebuilt (no changes).
+- Shared packages: run 48021981882 (all packages, `publish=true`, revision above): prepare and publish succeeded.
+- Update on each VPS (not done by this session): `./update-local.sh`. No migrations in this range.
+- Rollback: `docker buildx imagetools create -t raulbellosom/runlyerp:api-latest raulbellosom/runlyerp@sha256:14e7a9913b5c3514dc4dcb8df31b6ebb7bdd59ce7347a9395f4cdc43bd0dd58d` and the same for web with `sha256:0394ab9abdc8834df3d799b2cff9137ad4aa7f990bc2fc9cf4db005ce376233a`, then `./update-local.sh`.
+- Pending physical tests: iPhone Safari (notification service worker, first query, clipboard, downloads, safe areas), Android
+  Chrome, Orbit on devices (`docs/games/PHYSICAL_TEST_GUIDE.md`), Pulse shift on a real phone.
