@@ -24,11 +24,12 @@ pub const MIGRATIONS: &[Migration] = &[Migration { version: 1, name: "foundation
     Migration { version: 10, name: "edge_refunds", sql: include_str!("sql/010_edge_refunds.sql") },
 ];
 
-fn checksum(sql: &str) -> String {
-    // Line endings differ between a Windows and a Linux/Android checkout of the same file; the checksum must not.
-    crate::identity::b64e(digest::digest(&digest::SHA256, sql.replace("
-", "
-").as_bytes()).as_ref())
+fn sql_hash(sql: &str) -> String {
+    crate::identity::b64e(digest::digest(&digest::SHA256, sql.as_bytes()).as_ref())
+}
+fn checksum(sql: &str) -> String { sql_hash(&sql.replace("\r\n", "\n")) }
+fn legacy_crlf_checksum(sql: &str) -> String {
+    sql_hash(&sql.replace("\r\n", "\n").replace("\n", "\r\n"))
 }
 
 pub fn migrate(store: &mut Store, migrations: &[Migration]) -> Result<(), String> {
@@ -40,7 +41,7 @@ pub fn migrate(store: &mut Store, migrations: &[Migration]) -> Result<(), String
         match migrations.iter().find(|m| m.version == *v) {
             None if *v > known_max => return Err("SCHEMA_TOO_NEW".into()),
             None => return Err("MIGRATION_UNKNOWN".into()),
-            Some(m) if &checksum(m.sql) != sum => return Err("MIGRATION_TAMPERED".into()),
+            Some(m) if &checksum(m.sql) != sum && &legacy_crlf_checksum(m.sql) != sum => return Err("MIGRATION_TAMPERED".into()),
             _ => {}
         }
     }

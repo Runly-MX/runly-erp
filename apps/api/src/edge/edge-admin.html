@@ -12,10 +12,11 @@
   h1 { font-size: 18px; margin: 0 } h2 { font-size: 15px; margin: 0 0 8px } main { padding: 16px 24px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px } .muted { color: var(--muted) }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 } dt { color: var(--muted) } dd { margin: 0; overflow-wrap: anywhere }
-  label { display: grid; gap: 4px; margin-bottom: 8px } input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg) }
+  label { display: grid; gap: 4px; margin-bottom: 8px } input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg) }
   button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer } button.primary { background: var(--accent); border-color: var(--accent); color: #fff }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
   table { width: 100%; border-collapse: collapse } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line) } .ok { color: var(--ok) } .bad { color: var(--bad) } [hidden] { display: none }
+  .row { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 } #workspace { grid-column:1/-1 } dialog { max-width:min(92vw,520px);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);padding:20px } dialog::backdrop { background:#0008 }
 </style>
 </head>
 <body>
@@ -40,10 +41,34 @@
       <button type="submit">Cambiar precio</button> <span id="pm" role="status"></span>
     </form>
   </section>
+  <section id="workspace" hidden aria-labelledby="wt"><h2 id="wt">Operación de la sucursal</h2>
+    <div class="row"><button type="button" data-view="inventory">Existencias</button><button type="button" data-view="sales">Ventas</button><button type="button" data-view="refunds">Devoluciones</button><button type="button" data-view="sessions">Sesiones y cortes</button><button type="button" data-view="incidents">Incidencias</button><button type="button" data-view="series">Series autorizadas</button></div>
+    <div class="row"><input id="wsearch" aria-label="Buscar en la sucursal" placeholder="Nombre, SKU o código en existencias; folio en ventas"><button type="button" id="wfirst">Consultar desde el inicio</button><button type="button" id="wrefresh">Actualizar</button><button type="button" id="wnext" hidden>Siguiente página</button></div>
+    <p id="wm" role="status"></p><div id="wb"></div>
+  </section>
 </main>
+<dialog id="confirmAction" aria-labelledby="confirmTitle"><form method="dialog"><h2 id="confirmTitle"></h2><p id="confirmText"></p><label>Motivo<input id="confirmReason" required minlength="3" maxlength="500"></label><div class="row"><button value="cancel" formnovalidate>Cancelar</button><button value="ok" class="primary">Confirmar</button></div></form></dialog>
 <script>
   const $ = (id) => document.getElementById(id)
   let token = null
+  const el=(tag,props={},...children)=>{const e=Object.assign(document.createElement(tag),props);for(const [k,v]of Object.entries(props))if(k.startsWith('aria-'))e.setAttribute(k,v);e.append(...children);return e}
+  const btn=(text,onclick)=>el('button',{type:'button',textContent:text,onclick})
+  const when=(at)=>at?new Date(at).toLocaleString('es-MX'):'—'
+  const table=(titles,rows)=>{
+    const t=el('table',{},el('thead',{},el('tr',{},...titles.map((s)=>el('th',{textContent:s}))))),body=el('tbody')
+    for(const row of rows)body.append(el('tr',{},...row.map((v)=>v instanceof Node?el('td',{},v):el('td',{textContent:v??'—'}))))
+    if(!rows.length)body.append(el('tr',{},el('td',{textContent:'Sin resultados para esta consulta autorizada.',colSpan:titles.length})))
+    t.append(body);return el('div',{style:'overflow:auto'},t)
+  }
+  function confirmAction(title,text){
+    const d=$('confirmAction');if(d.open)return Promise.resolve(null)
+    $('confirmTitle').textContent=title;$('confirmText').textContent=text;$('confirmReason').value='';d.returnValue='cancel'
+    return new Promise((resolve)=>{d.onclose=()=>{resolve(d.returnValue==='ok'?$('confirmReason').value.trim():null);d.onclose=null};d.showModal()})
+  }
+  async function recoverDevice(device){
+    const reason=await confirmAction('Autorizar recuperación','Se autoriza un paquete del dispositivo revocado. No se crea un nuevo cobro ni reembolso.');if(!reason)return
+    try{const r=await api(`/edge/devices/${device.id}/recovery`,{method:'POST',body:JSON.stringify({reason})});$('workspace').hidden=false;$('wb').textContent='';$('wb').append(el('p',{textContent:`Autorización de recuperación de ${device.label}. Pégala únicamente en esa caja. Vence ${when(r.expiresAt)}.`}),el('textarea',{readOnly:true,value:r.token,rows:5,'aria-label':'Autorización de recuperación'}))}catch(e){$('tm').textContent=e.message}
+  }
   const api = async (path, opts = {}) => {
     const r = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) } })
     const b = await r.json().catch(() => ({}))
@@ -54,7 +79,7 @@
   const fp = (h) => h.toUpperCase().match(/.{1,4}/g).join('-')
   async function load() {
     const s = await api('/edge/status')
-    for (const id of ['ident', 'svc', 'terms', 'cat']) $(id).hidden = false
+    for (const id of ['ident', 'svc', 'terms', 'cat', 'workspace']) $(id).hidden = false
     $('login').hidden = true
     $('sub').textContent = `${s.identity.name} · ${s.identity.mode === 'PERMANENT' ? 'Instalación local permanente' : 'Edge híbrido'}`
     dl($('idl'), [['Edge', s.identity.edgeId], ['Empresa', s.identity.companyId], ['Sucursal', s.identity.outletId], ['Versión', s.identity.version], ['Generación de autoridad', s.identity.generation], ['Huella para vincular cajas', fp(s.identity.caFingerprint)]])
@@ -63,12 +88,52 @@
     const tb = $('tb'); tb.textContent = ''
     for (const d of Array.isArray(s.terminals) ? s.terminals : []) {
       const tr = document.createElement('tr')
+      tr.dataset.deviceId=d.id
       for (const v of [d.label, d.status === 'ACTIVE' ? 'Activa' : 'Revocada', d.grantExpiresAt ? new Date(d.grantExpiresAt).toLocaleDateString('es-MX') : '—']) { const td = document.createElement('td'); td.textContent = v; tr.append(td) }
       const td = document.createElement('td')
-      if (d.status === 'ACTIVE') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Revocar'; b.onclick = async () => { b.disabled = true; try { await api(`/offline-devices/${d.id}/revoke`, { method: 'POST', body: JSON.stringify({ reason: 'Revocada desde la administración del Edge' }) }); $('tm').textContent = 'Caja revocada.'; load() } catch (e) { $('tm').textContent = e.message; b.disabled = false } }; td.append(b) }
+      if (d.status === 'ACTIVE') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Revocar'; b.onclick = async () => { const reason=await confirmAction('Revocar caja','Se detendrán nuevas operaciones de esta caja. Sus resultados e intenciones pendientes se conservan.');if(!reason)return;b.disabled = true; try { await api(`/offline-devices/${d.id}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) }); $('tm').textContent = 'Caja revocada.'; await load() } catch (e) { $('tm').textContent = e.message; b.disabled = false } }; td.append(b) }
+      else td.append(btn('Autorizar recuperación',()=>recoverDevice(d)))
       tr.append(td); tb.append(tr)
     }
   }
+  let view='inventory',after=null,nextCursor=null,working=false,queued=false
+  async function saleDetail(id){
+    try{const r=await api(`/edge/sales/${id}`);$('wb').textContent='';$('wb').append(el('h3',{textContent:`Venta ${r.original?.folio?.text??r.saleId} · caja ${r.terminalId}`}),el('p',{textContent:`Total ${r.total} ${r.currency} · devuelto ${r.refunded} · ${r.status}`}),table(['Producto','Cantidad vendida','Devuelto','Total histórico','Impuesto','Descuento'],r.lines.map((l)=>[`${l.name} (${l.sku??''})`,l.quantity,l.returned,l.total,l.tax,l.discount])))
+      for(const x of r.refunds){const rc=x.receipt;$('wb').append(el('h3',{textContent:`Devolución ${x.folio}`}),el('p',{textContent:`Caja de origen ${r.terminalId} · caja de devolución ${rc?.terminalId??'—'} · ${rc?.totals?.totalAmount??''} · motivo ${rc?.reason?.label??''} · supervisor ${rc?.approver?.name??rc?.approver?.id??'—'}`}),table(['Producto','Cantidad','Importe','Impuesto','Destino'],(rc?.lines??[]).map((l)=>[l.snapshot?.name,l.quantity,l.amount,l.taxAmount,l.disposition])))}
+    }catch(e){$('wm').textContent=e.message}
+  }
+  async function sessionDetail(id,cursor=null){
+    try{const r=await api(`/edge/sessions/${id}?limit=50${cursor?`&after=${encodeURIComponent(cursor)}`:''}`);$('wb').textContent='';$('wb').append(el('h3',{textContent:`Sesión ${id} · caja ${r.terminalId} · ${r.status}`}),table(['Fecha','Movimiento','Importe','Motivo','Operador'],r.movements.map((m)=>[when(m.at),m.kind,m.amount,m.reason,m.operatorId])))
+      if(r.close)$('wb').append(el('p',{textContent:`Corte confirmado: esperado ${r.close.summary?.expected} · contado ${r.close.counted} · diferencia ${r.close.difference} · ${when(r.close.closedAt)}`}));else $('wb').append(el('p',{textContent:'Sin corte confirmado.'}))
+      if(r.nextAfter)$('wb').append(btn('Más movimientos',()=>sessionDetail(id,r.nextAfter)))
+    }catch(e){$('wm').textContent=e.message}
+  }
+  async function resolveIncident(row,action){
+    const note=await confirmAction(action==='REJECT'?'Rechazar operación sin efectos':'Revisar la operación original',action==='REJECT'?'El rechazo conserva la evidencia y no revierte efectivo entregado físicamente.':'Se conserva la identidad original. No se permite forzar importes ni existencias.');if(!note)return
+    try{await api(`/edge/incidents/${row.id}/resolve`,{method:'POST',body:JSON.stringify({action,note})});await workspace(false)}catch(e){$('wm').textContent=e.message}
+  }
+  async function workspace(reset=true){
+    if(!token)return;if(working){if(reset)queued=true;return}if(reset)after=null;working=true;$('wrefresh').disabled=true
+    try{
+      const q=new URLSearchParams({limit:'50',paged:'1',search:$('wsearch').value.trim()});if(after)q.set(view==='incidents'?'cursor':'after',after)
+      const data=await api(`/edge/${view}?${q}`),items=Array.isArray(data)?data:data.items??[]
+      $('wb').textContent='';nextCursor=data.nextAfter??data.nextCursor??null;$('wnext').hidden=!nextCursor
+      if(view==='inventory')$('wb').append(table(['Producto','Variante','SKU','Código','Disponibilidad','Estado',''],items.map((r)=>[r.name,r.variantLabel,r.sku,r.barcode,r.sellable,r.available?'Disponible':'No vendible',btn('Cambiar precio',()=>{$('pid').value=r.productId;$('pp').focus()})])))
+      if(view==='sales')$('wb').append(table(['Folio','Fecha','Caja','Operador','Importe','Estado','Devuelto',''],items.map((r)=>[r.folio,when(r.paidAt),r.terminalId,r.operatorId,`${r.total} ${r.currency}`,r.status,r.refunded,btn('Ver venta',()=>saleDetail(r.saleId))])))
+      if(view==='refunds')$('wb').append(table(['Folio','Venta original','Caja origen','Caja devolución','Importe','Motivo',''],items.map((r)=>[r.folio,r.saleFolio,r.originTerminalId,r.terminalId,`${r.amount} ${r.currency}`,r.reason,btn('Ver comprobantes',()=>saleDetail(r.saleId))])))
+      if(view==='sessions')$('wb').append(table(['Caja','Apertura','Estado','Fondo','Contado','Diferencia',''],items.map((r)=>[r.terminalId,when(r.openedAt),r.status,r.opening,r.counted,r.difference,btn('Ver movimientos y corte',()=>sessionDetail(r.sessionId))])))
+      if(view==='incidents')$('wb').append(table(['Fecha','Tipo','Identidad','Estado','Motivo','Acción permitida'],items.map((r)=>[when(r.receivedAt),r.opType,r.opId,r.state,`${r.reasonCode??''} ${r.reason??''}`,el('div',{className:'row'},btn('Anotar',()=>resolveIncident(r,'NOTE')),...(['RECONCILE','WAITING_DEPENDENCY'].includes(r.state)?[btn('Consultar de nuevo',()=>resolveIncident(r,'RETRY'))]:[]),...(r.state==='RECONCILE'&&r.opType!=='CASH_SESSION_OPEN'?[btn('Rechazar',()=>resolveIncident(r,'REJECT'))]:[]))])))
+      if(view==='series'){
+        $('wb').append(table(['Serie','Caja','Generación','Estado','Próximo folio',''],items.map((r)=>[r.code,r.terminalName,r.generation,r.status,r.nextNumber,r.status==='ACTIVE'?btn('Revocar serie',async()=>{const reason=await confirmAction('Revocar serie','Los rangos de esta serie dejarán de autorizar nuevas operaciones. Se conserva su historial.');if(!reason)return;try{await api(`/edge/series/${r.id}/revoke`,{method:'POST',body:JSON.stringify({reason})});workspace(false)}catch(e){$('wm').textContent=e.message}}):'—'])))
+        const terminals=await api('/edge/terminals'),select=el('select',{'aria-label':'Caja para la serie'},...terminals.map((t)=>el('option',{value:t.id,textContent:t.name}))),code=el('input',{'aria-label':'Código de serie',placeholder:'Código único, hasta 8 letras o números',maxLength:8})
+        $('wb').append(el('div',{className:'row'},select,code,btn('Crear serie autorizada',async()=>{try{await api(`/edge/terminals/${select.value}/series`,{method:'POST',body:JSON.stringify({code:code.value.trim()})});workspace(false)}catch(e){$('wm').textContent=e.message}})))
+      }
+      $('wm').textContent=`Consulta al Edge: ${when(data.serverTime??Date.now())}${view==='inventory'?'. La disponibilidad consultada no reserva ni autoriza operaciones.':''}`
+    }catch(e){$('wm').textContent=e.message}finally{working=false;$('wrefresh').disabled=false;if(queued){queued=false;workspace(true)}}
+  }
+  for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{view=b.dataset.view;$('wsearch').value='';workspace(true)}
+  $('wfirst').onclick=()=>workspace(true);$('wrefresh').onclick=()=>workspace(false);$('wnext').onclick=()=>{after=nextCursor;workspace(false)}
+  $('wsearch').onkeydown=(e)=>{if(e.key==='Enter'){e.preventDefault();workspace(true)}}
   $('lf').onsubmit = async (e) => { e.preventDefault(); $('lm').textContent = ''; try { token = (await api('/auth/login', { method: 'POST', body: JSON.stringify({ identifier: $('id').value, password: $('pw').value }) })).access_token; await load() } catch (err) { $('lm').textContent = err.message } }
   $('pf').onsubmit = async (e) => { e.preventDefault(); try { const r = await api(`/edge/catalog/products/${encodeURIComponent($('pid').value.trim())}`, { method: 'PATCH', body: JSON.stringify({ price: $('pp').value.trim() }) }); $('pm').textContent = `Precio actualizado a ${r.price}.`; load() } catch (err) { $('pm').textContent = err.message } }
 </script>

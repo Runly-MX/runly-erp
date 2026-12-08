@@ -75,7 +75,9 @@
     else if (c.state === 'NONE') { st.textContent = 'Caja cerrada'; st.className = 'pill bad' }
     else { st.textContent = `${c.state === 'CLOSING' ? 'En arqueo' : 'Caja abierta'} · fondo ${c.opening} · ${c.salesCount} venta(s)${c.summary ? ` · esperado ${c.summary.expected}` : ''}`; st.className = `pill ${c.state === 'OPEN' ? 'ok' : 'warn'}` }
     $('tillOpen').hidden = c?.state !== 'NONE'
-    const alert = $('tillalert'); alert.textContent = ''; alert.hidden = true
+    const alert = $('tillalert')
+    if (alert.querySelector('input')) return // preserve a supervisor's pending PIN/note while background sync refreshes
+    alert.textContent = ''; alert.hidden = true
     if (c?.reconciliationRequired) { alert.hidden = false; alert.append('Hay una caja que requiere conciliacion (dispositivo revocado o sin autoridad). Sus ventas se conservan.') }
     const pend = await till('attempts').catch(() => null)
     for (const a of pend?.attempts ?? []) {
@@ -146,7 +148,7 @@
     if (res.state === 'VOIDED') {
       box.append(el('div', { className: 'done bad' }, el('strong', { textContent: `El Edge rechazo la venta · Folio ${sale.folio} anulado` }),
         el('div', { textContent: EDGE_WHY[res.code] ?? res.reason ?? res.code ?? 'Rechazada' }), el('div', { textContent: 'No se vendio nada: devuelve el efectivo recibido y no entregues la mercancia.' })),
-        el('div', { className: 'row' }, btn('Entendido', () => { box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() })))
+        el('div', { className: 'row' }, btn('Entendido', () => { charging = null; box.hidden = true; box.textContent = ''; P.clear(); P.focusScan(); $('scan').focus() })))
       P.say('Venta rechazada por el Edge', 'bad'); window.runly.refresh(); return null
     }
     // No usable answer: the sale may or may not exist at the Edge. Never charge again; ask again with the same operation.
@@ -226,7 +228,7 @@
   }
   $('tillIncidents').onclick = async () => {
     const r = await t('incidents'); if (!r) return
-    list(r.incidents.length ? r.incidents.map((x) => el('li', { textContent: `${new Date(x.at).toLocaleString('es-MX')} · ${x.kind} · ${x.detail.difference ?? ''} ${x.detail.reason ?? ''}` })) : [el('li', { textContent: 'Sin incidencias' })])
+    list(r.incidents.length ? r.incidents.map((x) => el('li', { textContent: `${new Date(x.at).toLocaleString('es-MX')} · ${x.kind} · ${x.detail.difference ?? ''} ${x.detail.reason ?? x.detail.note ?? ''} ${x.detail.outcome ?? ''}` })) : [el('li', { textContent: 'Sin incidencias' })])
   }
   $('switchOp').onclick = async () => { await invoke('identity_logout').catch(() => null); P.clear(); window.runly.refresh() }
   $('charge').onclick = () => openCharge(P.current)

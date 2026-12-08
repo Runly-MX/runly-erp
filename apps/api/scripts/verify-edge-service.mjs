@@ -20,14 +20,23 @@ const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return Number(s[
 const metrics = {}
 
 /** Starts `edge.mjs start` as a separate process; resolves when it prints its ready line. */
-export function startEdgeProcess({ dataDir, databaseUrl, port = 0, host = '127.0.0.1', names = [] }) {
+export function startEdgeProcess({ dataDir, databaseUrl, port = 0, host = '127.0.0.1', names = [], env = {} }) {
   const args = [join(here, 'edge.mjs'), 'start', '--data', dataDir, '--database', databaseUrl, '--host', host, '--port', String(port), ...names.flatMap((n) => ['--name', n])]
-  const child = spawn(process.execPath, args, { stdio: ['pipe', 'pipe', 'pipe'], cwd: resolve(here, '..') })
+  const child = spawn(process.execPath, args, { stdio: ['pipe', 'pipe', 'pipe'], cwd: resolve(here, '..'), env:{...process.env,...env} })
   let err = ''
-  child.stderr.on('data', (d) => { err += d })
+  child.stderr.on('data', (d) => { err = (err+d).slice(-32768) })
+  const stop=()=>{
+    if(child.exitCode!==null||child.signalCode!==null)return Promise.resolve()
+    return new Promise((resolve,reject)=>{
+      const kill=setTimeout(()=>child.kill(),10000)
+      const timeout=setTimeout(()=>reject(new Error('OWN_EDGE_STOP_FAILED')),20000)
+      child.once('exit',()=>{clearTimeout(kill);clearTimeout(timeout);resolve()})
+      child.stdin.write('stop\n',()=>{})
+    })
+  }
   return new Promise((res, rej) => {
     let buf = ''
-    child.stdout.on('data', (d) => { buf += d; const line = buf.split('\n').find((l) => l.startsWith('{"ready"')); if (line) res({ child, ...JSON.parse(line), stop: () => new Promise((r) => { child.once('exit', r); child.stdin.write('stop\n') }) }) })
+    child.stdout.on('data', (d) => { buf += d; const line = buf.split('\n').find((l) => l.startsWith('{"ready"')); if (line) res({ child, ...JSON.parse(line), stop }) })
     child.once('exit', (code) => rej(new Error(`edge exited ${code}: ${err.slice(0, 400)}`)))
   })
 }

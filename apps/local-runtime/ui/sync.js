@@ -33,10 +33,12 @@
     if (!$('commercebar') || st?.appId !== 'runly.pos' || !st.deviceId) return
     $('commercebar').hidden = false
     edge = st.edge ?? null
+    $('commerceTitle').textContent = edge ? 'Confirmación comercial con Edge' : 'Sincronización con la instancia'
     $('edgeInfo').hidden = !edge
     if (edge) {
       $('edgeInfo').textContent = `Conectado a Edge ${edge.name ?? edge.edgeId} (red local de la sucursal; no requiere internet)`
       $('instanceUrl').value = edge.base; $('instanceUrl').readOnly = true
+      $('posAuthorityNotice').textContent = 'Edge es la autoridad comercial de esta sucursal. Cada venta o devolución requiere su confirmación. La consulta de disponibilidad no reserva existencias. No se necesita una instancia central en modo permanente.'
     }
     const r = await invoke('commerce_status').catch(() => null)
     render(r?.status, Boolean(st.revoked || r?.revoked))

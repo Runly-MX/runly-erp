@@ -90,7 +90,7 @@
     for (const l of r.lines) {
       const qty = el('input', { inputMode: 'numeric', value: '0', style: 'width:64px; text-align:center', disabled: !l.returnable }); qty.setAttribute('aria-label', `Piezas a devolver de ${l.name}`)
       const disp = select(`Destino de ${l.name}`, DISP, 'RESALABLE'); disp.disabled = !l.returnable
-      const all = btn(`Todo (${l.availableQty})`, () => { qty.value = String(l.availableQty); qty.focus() }, true); all.disabled = !l.returnable
+      const all = btn(`Todo (${l.availableQty})`, () => { qty.value = String(l.availableQty); qty.dispatchEvent(new Event('input')); qty.focus() }, true); all.disabled = !l.returnable
       const info = `${l.name}${l.variantLabel ? ` ${l.variantLabel}` : ''} (${l.sku}) · vendidas ${l.soldQty} · devueltas ${l.returnedQty} · disponibles ${l.availableQty} · ${l.availableAmount}`
       ul.append(el('li', {}, el('span', { className: 'line-name', textContent: l.reason === 'NON_RETURNABLE' ? `${info} · no admite devolucion` : info }), qty, all, disp))
       rows.push({ l, qty, disp })
@@ -98,7 +98,28 @@
     const reason = select('Motivo', REASONS, 'DEFECT')
     const text = el('input', { placeholder: 'Detalle del motivo (obligatorio si es otro)', style: 'flex:1; min-width:200px' }); text.setAttribute('aria-label', 'Detalle del motivo')
     const ok = btn('Confirmar devolucion (Enter)', () => confirm(rows, reason, text, ok))
+    const selectedAmount = el('div', { className: 'sub', role: 'status', textContent: edge() ? 'Selecciona las piezas para consultar el importe reembolsable.' : '' })
+    if (edge()) {
+      ok.disabled = true
+      let previewSeq = 0
+      const preview = async () => {
+        const seq = ++previewSeq; ok.disabled = true
+        const lines = rows.filter((x) => /^\d+$/.test(x.qty.value) && Number(x.qty.value) > 0).map((x) => ({ lineId: x.l.lineId, qty: Number(x.qty.value) }))
+        if (!lines.length) { selectedAmount.textContent = 'Selecciona las piezas para consultar el importe reembolsable.'; return }
+        selectedAmount.textContent = 'Consultando importe en Edge…'
+        try {
+          const result = await edgeCall('quote', { saleId: r.saleId, lines })
+          if (seq !== previewSeq || panel?.saleId !== r.saleId) return
+          if (result.ok === false) throw result
+          if (result.quoteHash !== panel.quoteHash) throw 'REFUND_STALE'
+          selectedAmount.textContent = `Importe a reembolsar: ${result.selectedAmount} ${r.currency}`
+          ok.disabled = false
+        } catch (e) { if (seq === previewSeq) { selectedAmount.textContent = P.explain(e); P.say(P.explain(e), 'bad') } }
+      }
+      for (const row of rows) row.qty.oninput = preview
+    }
     b.append(ul, el('div', { className: 'row' }, el('strong', { textContent: 'Motivo' }), reason, text),
+      selectedAmount,
       el('div', { className: 'row' }, ok, btn('Cancelar (Esc)', close, true), ...(edge() ? [] : [btn('Liberar a la instancia', () => release(r), true)])),
       el('div', { className: 'sub', textContent: 'El importe lo calcula la terminal con el reparto de la venta original. Liberar entrega a la instancia las devoluciones futuras de esta venta.' }))
     // HID scanner guard: a burst of keys + Enter in a quantity field is a scan, never a confirmation.
@@ -115,7 +136,7 @@
   }
 
   async function confirm(rows, reason, text, button) {
-    if (!panel || panel.busy) return // the first request is the only one in flight
+    if (!panel || panel.busy || button.disabled) return // the first request is the only one in flight
     const lines = rows.filter((x) => x.l.returnable && /^\d+$/.test(x.qty.value.trim()) && Number(x.qty.value) > 0).map((x) => ({ lineId: x.l.lineId, qty: Number(x.qty.value), disposition: x.disp.value }))
     if (rows.some((x) => x.qty.value.trim() && !/^\d+$/.test(x.qty.value.trim()))) return P.say(P.ERR.INVALID_QTY, 'bad')
     if (!lines.length) return P.say(P.ERR.REFUND_ZERO, 'bad')
@@ -184,6 +205,11 @@
   }
 
   // ---- unfinished work after a restart -----------------------------------------------------------------------------
+  async function reportIncident(attemptId, where = box()) {
+    const approver = await supervisor(where); if (!approver) return
+    const note = await askText(where, 'Describe el efectivo entregado y lo sucedido'); if (!note) return
+    if (await call('refundIncident', { attemptId, approver, note }, 'Incidencia registrada. El intento se conserva para verificar su resultado.')) window.runly.refresh()
+  }
   async function pending() {
     const r = await till('refundPending').catch(() => null); if (!r?.ok) return
     const alert = $('tillalert')
@@ -191,7 +217,7 @@
       alert.hidden = false
       alert.append(el('div', { className: 'row' }, 'Devolucion interrumpida: el resultado no se registro. Revisa si se entrego efectivo.',
         btn('Revisar', async () => { try { const st = a.edge ? await edgeCall('recover', { attemptId: a.attemptId }) : await call('refundStatus', { attemptId: a.attemptId }); if (st?.attemptState === 'CONFIRMED') { box().hidden = false; done({ ...st, replayed: true }) } else if (st) P.say(a.edge ? 'Edge todavía no confirmó la devolución. Conserva el intento y no entregues efectivo.' : 'No se confirmó ninguna devolución: indica que no se devolvió', 'warn'); window.runly.refresh() } catch (e) { P.say(P.explain(e), 'bad') } }),
-        ...(a.edge ? [] : [btn('No se devolvio', async () => { const why = await askText(alert, 'Motivo (obligatorio)'); if (why && await call('refundAbandon', { attemptId: a.attemptId, reason: why }, 'Registrado como incidencia')) window.runly.refresh() }, true)])))
+        ...(a.edge ? [btn('Reportar efectivo entregado', () => reportIncident(a.attemptId, alert), true)] : [btn('No se devolvio', async () => { const why = await askText(alert, 'Motivo (obligatorio)'); if (why && await call('refundAbandon', { attemptId: a.attemptId, reason: why }, 'Registrado como incidencia')) window.runly.refresh() }, true)])))
     }
     for (const h of r.handovers.filter((x) => x.interrupted)) {
       alert.hidden = false
@@ -204,5 +230,5 @@
 
   $('tillRefund').onclick = () => start()
   addEventListener('keydown', (e) => { if (e.key === 'F12' && !window.runlyTill?.busy()) { e.preventDefault(); start() } })
-  window.runlyRefund = { start, close, pending, get busy() { return !!panel?.busy } }
+  window.runlyRefund = { start, close, pending, reportIncident, get busy() { return !!panel?.busy } }
 })()

@@ -91,7 +91,7 @@ impl Runtime {
             return self.pos_edge_refund(action, a, &Value::Null, now);
         }
         let (capname, intent) = match action {
-            "current" | "movements" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" => ("sale.create", "read"),
+            "current" | "movements" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" | "edgeOperations" => ("sale.create", "read"),
             "open" => ("session.open", "create"),
             "movement" => ("cash.movement", "create"),
             "count" | "resume" | "close" => ("session.close", "create"),
@@ -117,6 +117,7 @@ impl Runtime {
         let claims = self.claims(&id).ok_or("NOT_PROVISIONED")?;
         let (company, outlet, terminal) = (id.company_id.clone().ok_or("NOT_PROVISIONED")?, claims["branchId"].as_str().ok_or("NO_TERMINAL")?.to_string(), claims["terminalId"].as_str().ok_or("NO_TERMINAL")?.to_string());
         let supervisor = has_cap(&claims, &user, "device.recover");
+        let can_return = has_cap(&claims, &user, &cap("return.create"));
         // Blind close: the expected cash is hidden from cashiers until they have counted (policy from the grant).
         let blind = claims.pointer("/posPolicy/cashClose").and_then(Value::as_str) == Some("BLIND");
         let approver = match action {
@@ -143,6 +144,7 @@ impl Runtime {
             "attempts" => st.charge_pending(&who),
             "chargeStatus" => st.charge_status(&who, &uuid("attemptId")?),
             "edgeResolve" => st.edge_resolve(&who, &uuid("saleId")?, now),
+            "edgeOperations" if crate::store::edge_mode() => st.edge_operations(&who,a,can_return),
             "sales" => st.sales_list(&who, a),
             "sale" => st.sale_get(&who, a["saleId"].as_str(), a["folio"].as_str()),
             "open" => st.till_open(&who, &actor, op(a)?, s(a, "opening")?, &a["denominations"], now),

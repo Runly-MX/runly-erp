@@ -28,6 +28,7 @@
     #pos { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.1fr); gap: 12px; padding: 12px; max-width: 1200px; margin: 0 auto; }
     @media (max-width: 760px) { #pos { grid-template-columns: 1fr; } }
     #pos .panel { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    #edgeWorkspaceBody { max-height: 360px; overflow: auto; overflow-wrap: anywhere; } #edgeWorkspaceBody li { flex-wrap: wrap; }
     #pos ul { margin: 0; } #pos li { cursor: default; align-items: center; }
     #pos li.pick { cursor: pointer; } #pos li.pick:focus, #pos li.pick.sel { outline: 2px solid #2563eb; outline-offset: -2px; }
     #pos .tot { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; } #pos .sub { color: var(--muted); font-size: 13px; }
@@ -81,7 +82,7 @@
   </section>
   <div id="pos" hidden>
     <div class="panel" id="commercebar" hidden aria-label="Sincronizacion comercial">
-      <div class="row"><strong>Sincronizacion con la instancia</strong><span id="commercePill" class="pill">-</span>
+      <div class="row"><strong id="commerceTitle">Sincronizacion con la instancia</strong><span id="commercePill" class="pill">-</span>
         <input id="instanceUrl" placeholder="URL de la instancia (https://...)" aria-label="URL de la instancia" style="flex:1; min-width:220px" />
         <button type="button" id="commerceSync" class="secondary">Sincronizar ahora</button></div>
       <div class="sub ok" id="edgeInfo" hidden></div>
@@ -93,6 +94,11 @@
           <button type="button" id="recoverySend">Enviar por red</button><button type="button" id="recoverySave" class="secondary">Guardar paquete para el ERP</button></div>
         <div class="sub" id="recoveryMsg" role="status" aria-live="polite"></div>
       </div>
+    </div>
+    <div class="panel" id="edgeWorkspace" hidden style="grid-column:1/-1" aria-label="Espacio de trabajo Edge">
+      <div class="row"><strong>Espacio Edge</strong><button type="button" id="edgeHistory" class="secondary">Historial compartido</button><button type="button" id="edgeInventory" class="secondary">Disponibilidad compartida</button><button type="button" id="edgeSessions" class="secondary">Sesiones y cortes</button><button type="button" id="edgeConfirmations" class="secondary">Confirmaciones</button></div>
+      <div class="row"><label>Ámbito <select id="edgeScope" aria-label="Ámbito Edge"><option value="terminal">Mi caja</option><option value="outlet">Sucursal autorizada</option></select></label><input id="edgeSearch" aria-label="Buscar en Edge" placeholder="Folio o SKU, nombre y código en disponibilidad"><button type="button" id="edgeRefresh" class="secondary">Actualizar consulta</button><button type="button" id="edgeFirst" class="secondary">Primera página</button></div>
+      <div id="edgeWorkspaceMessage" class="sub" role="status" aria-live="polite">Elige una consulta.</div><div id="edgeWorkspaceBody"></div><button type="button" id="edgeNext" class="secondary" hidden>Siguiente página</button>
     </div>
     <div class="panel" id="tillbar" aria-label="Caja">
       <div class="row"><strong>Caja</strong><span id="tillstate" class="pill">-</span>
@@ -117,7 +123,7 @@
       <div class="tot" id="total">0.00</div>
       <div class="row"><button type="button" id="prepare">Preparar cobro (F8)</button><button type="button" id="charge">Cobrar (F9)</button><button type="button" id="suspend" class="secondary">Suspender (F4)</button><button type="button" id="cancelCart" class="secondary">Cancelar venta</button><button type="button" id="accept" class="secondary" hidden>Revisar y aceptar cambios</button></div>
       <div id="chargebox" hidden aria-label="Cobro"></div>
-      <div class="nopay">Cobro en efectivo con folio local. Las ventas quedan confirmadas en esta terminal y pendientes de sincronizar con la instancia. Tarjeta y transferencia no disponibles sin conexion.<!-- lab:start --> Entorno de laboratorio: no usar en un establecimiento real.<!-- lab:end --></div>
+      <div class="nopay" id="posAuthorityNotice">Cobro en efectivo con folio local. Las ventas quedan confirmadas en esta terminal y pendientes de sincronizar con la instancia. Tarjeta y transferencia no disponibles sin conexion.<!-- lab:start --> Entorno de laboratorio: no usar en un establecimiento real.<!-- lab:end --></div>
       <strong>Ventas suspendidas</strong><ul id="held"></ul>
     </div>
   </div>
@@ -173,6 +179,7 @@
   <script src="till.js"></script>
   <script src="docs.js"></script>
   <script src="refund.js"></script>
+  <script src="edge-workspace.js"></script>
   <script src="sync.js"></script>
   <script src="setup.js"></script>
   <script src="diag.js"></script>

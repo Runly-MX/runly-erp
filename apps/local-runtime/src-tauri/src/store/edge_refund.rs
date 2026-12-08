@@ -34,7 +34,50 @@ pub fn quote(sale: &Value, policy: &Value, now: i64) -> Result<Value, String> {
         "policy": { "windowEndsAt": end, "maxAmount": policy["maxAmount"] }, "refundable": blocked.is_none(), "blocked": blocked, "authority": { "holder": "EDGE" } }))
 }
 
+pub fn selected_amount(sale:&Value,policy:&Value,picks:&Value,now:i64)->Result<String,String>{
+    let q=quote(sale,policy,now)?;let picks=picks.as_array().filter(|ls|ls.len()<=200).ok_or("INVALID_ARG:lines")?;
+    if q["refundable"]!=true{return Err(q["blocked"].as_str().unwrap_or("REFUND_BLOCKED").into());}
+    let (mut total,mut seen)=(0,vec![]);
+    for p in picks {
+        if seen.contains(&p["lineId"]) {return Err("DUPLICATE_LINE".into());}seen.push(p["lineId"].clone());
+        let live=q["lines"].as_array().and_then(|ls|ls.iter().find(|l|l["lineId"]==p["lineId"])).ok_or("LINE_NOT_IN_SALE")?;
+        if live["returnable"]!=true{return Err("NON_RETURNABLE".into());}
+        let qty=p["qty"].as_i64().filter(|n|*n>0&&*n<=live["availableQty"].as_i64().unwrap_or(0)).ok_or("REFUND_EXCEEDS_QUANTITY")?;
+        let l=sale["receipt"]["lines"].as_array().and_then(|ls|ls.iter().find(|l|l["lineId"]==p["lineId"])).ok_or("LINE_NOT_IN_SALE")?;
+        total+=refund_line(l["quantity"].as_str().unwrap_or(""),l["totalAmount"].as_str().unwrap_or(""),l["taxAmount"].as_str().unwrap_or(""),&live["returnedQty"].as_i64().unwrap_or(0).to_string(),&qty.to_string())?.0;
+    }
+    if total>cents(policy["maxAmount"].as_str().unwrap_or("0"))?{return Err("REFUND_LIMIT_EXCEEDED".into());}
+    Ok(fmt_minor(total))
+}
+
 impl Store {
+    pub fn edge_operations(&self, who: &Who, f: &Value, refunds: bool) -> Result<Value,String> {
+        let limit=f["limit"].as_i64().unwrap_or(50).clamp(1,100);
+        let mut q=self.conn.prepare("SELECT * FROM (SELECT 'SALE' AS kind,s.attempt_id,s.sale_id AS entity_id,s.op_id,s.created_at,s.receipt,s.receipt_mac,CASE WHEN EXISTS(SELECT 1 FROM sale_void v WHERE v.sale_id=s.sale_id) THEN 'REJECTED_EDGE' WHEN o.state='ACKNOWLEDGED' THEN 'CONFIRMED_EDGE' WHEN o.state='RECONCILIATION_REQUIRED' THEN 'IN_RECONCILIATION' ELSE 'PENDING_VERIFICATION' END AS state,o.last_error FROM sale s JOIN outbox o USING(op_id) WHERE s.company_id=?1 AND s.terminal_id=?2 UNION ALL SELECT 'REFUND',i.attempt_id,i.refund_id,i.op_id,i.created_at,i.receipt,i.receipt_mac,COALESCE(r.state,CASE WHEN o.state='RECONCILIATION_REQUIRED' THEN 'IN_RECONCILIATION' ELSE 'PENDING_VERIFICATION' END),o.last_error FROM edge_refund_intent i JOIN outbox o USING(op_id) LEFT JOIN edge_refund_result r USING(refund_id) WHERE i.company_id=?1 AND i.terminal_id=?2 AND ?3=1) WHERE (?4 IS NULL OR created_at<?4 OR (created_at=?4 AND op_id<?5)) ORDER BY created_at DESC,op_id DESC LIMIT ?6").map_err(db_err)?;
+        let rows=q.query_map(params![who.company,who.terminal,refunds,f["after"]["at"].as_i64(),f["after"]["opId"].as_str(),limit],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?,r.get::<_,i64>(4)?,r.get::<_,Vec<u8>>(5)?,r.get::<_,String>(6)?,r.get::<_,String>(7)?,r.get::<_,Option<String>>(8)?))).map_err(db_err)?;
+        let mut items=vec![];
+        for row in rows {
+            let (kind,attempt,id,op,at,b,m,state,error)=row.map_err(db_err)?;
+            let prefix=if kind=="SALE" { "receipt" } else { "edge-refund" };
+            let r=self.open_json(&format!("{prefix}|{}|{id}",who.company),&b,&m)?;
+            let cash_incident: bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM till_incident WHERE company_id=?1 AND kind='EDGE_REFUND_CASH_UNCERTAIN' AND ref_id=?2)",[who.company,&attempt],|r|r.get(0)).map_err(db_err)?;
+            items.push(json!({"kind":kind,"attemptId":attempt,"entityId":id,"opId":op,"at":at,"terminalId":who.terminal,"state":state,"error":error,"total":r["totals"]["totalAmount"],"folio":if state=="CONFIRMED_EDGE" {r["folio"]["text"].clone()}else{Value::Null},"cashIncident":cash_incident,"recoverable":state=="PENDING_VERIFICATION"||state=="IN_RECONCILIATION"}));
+        }
+        let next=if items.len() as i64==limit {items.last().map(|r|json!({"at":r["at"],"opId":r["opId"]})).unwrap_or(Value::Null)}else{Value::Null};
+        Ok(json!({"ok":true,"items":items,"next":next}))
+    }
+
+    pub fn edge_refund_incident(&mut self, who: &Who, attempt: &str, approver: &str, note: &str, now:i64) -> Result<Value,String> {
+        let note=note.trim();if note.is_empty()||note.len()>500 {return Err("REASON_REQUIRED".into());}
+        let tx=self.begin()?;
+        let (session,id):(String,String)=tx.query_row("SELECT session_id,refund_id FROM edge_refund_intent i WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3 AND NOT EXISTS(SELECT 1 FROM edge_refund_result r WHERE r.refund_id=i.refund_id)",[attempt,who.company,who.terminal],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(db_err)?.ok_or("REFUND_NOT_PENDING")?;
+        let prior:Option<String>=tx.query_row("SELECT incident_id FROM till_incident WHERE company_id=?1 AND kind='EDGE_REFUND_CASH_UNCERTAIN' AND ref_id=?2",[who.company,attempt],|r|r.get(0)).optional().map_err(db_err)?;
+        let incident=match prior {Some(p)=>p,None=>self.add_incident(&tx,who.company,Some(&session),"EDGE_REFUND_CASH_UNCERTAIN",Some(attempt),who.user,&json!({"approvedBy":approver,"note":note,"outcome":"CASH_DELIVERED_WITH_UNKNOWN_RESULT","refundId":id}),now)?};
+        tx.commit().map_err(db_err)?;
+        self.attempts_this_run.retain(|r|*r!=id);
+        Ok(json!({"ok":true,"incidentId":incident,"state":"PENDING_VERIFICATION","attemptId":attempt}))
+    }
+
     pub fn edge_refund_pending(&self, who: &Who) -> Result<Value, String> {
         let mut q = self.conn.prepare("SELECT i.attempt_id,i.sale_id,i.refund_id,i.created_at,r.state,h.outcome,o.last_error FROM edge_refund_intent i JOIN outbox o USING(op_id) LEFT JOIN edge_refund_result r USING(refund_id) LEFT JOIN edge_refund_handover h USING(refund_id) WHERE i.company_id=?1 AND i.terminal_id=?2 ORDER BY i.created_at DESC LIMIT 200").map_err(db_err)?;
         let rows = q.query_map([who.company,who.terminal],|r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,i64>(3)?,r.get::<_,Option<String>>(4)?,r.get::<_,Option<String>>(5)?,r.get::<_,Option<String>>(6)?))).map_err(db_err)?;
@@ -112,6 +155,7 @@ impl Store {
         let (refund, op) = (crate::runtime::uuid_v4()?, crate::runtime::uuid_v4()?);
         let epoch = self.restore_epoch()?;
         let f = Self::folio_take(&tx, who.company, &series, &op, "REFUND", epoch, now)?;
+        super::sale::fault("edge_refund_folio")?;
         let folio = json!({ "series": f.code, "number": f.number, "text": f.text });
         let reason = json!({ "code": code, "label": super::refund::REASONS.iter().find(|r| r.0 == code).map(|r| r.1), "text": text });
         let totals = json!({ "totalAmount": fmt_minor(total), "taxAmount": fmt_minor(tax), "netBase": fmt_minor(total-tax) });
@@ -132,6 +176,7 @@ impl Store {
         self.journal_append(&tx, actor, &Op { op_id: &op, op_type: "commerce.refund.commit", contract_version: 2, payload: env }, now)?;
         let (b,m) = self.seal_json(&aad(who.company, &refund), &receipt)?;
         tx.execute("INSERT INTO edge_refund_intent(attempt_id,company_id,terminal_id,session_id,sale_id,refund_id,op_id,request_hash,receipt,receipt_mac,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)", params![attempt, who.company, who.terminal, session, sale["saleId"].as_str(), refund, op, sha_hex(req), b, m, now]).map_err(db_err)?;
+        super::sale::fault("edge_refund_intent")?;
         tx.commit().map_err(db_err)?;
         self.attempts_this_run.push(refund);
         self.edge_refund_status(who, attempt)
@@ -143,7 +188,7 @@ impl Store {
     }
 
     pub fn edge_refund_status(&self, who: &Who, attempt: &str) -> Result<Value, String> {
-        let row: Option<(String,Option<String>,Option<String>)> = self.conn.query_row("SELECT i.refund_id,r.state,o.last_error FROM edge_refund_intent i JOIN outbox o USING(op_id) LEFT JOIN edge_refund_result r USING(refund_id) WHERE i.attempt_id=?1 AND i.company_id=?2 AND i.terminal_id=?3", [attempt,who.company,who.terminal], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(db_err)?;
+        let row: Option<(String,Option<String>,Option<String>)> = self.conn.query_row("SELECT i.refund_id,COALESCE(r.state,CASE WHEN o.state='RECONCILIATION_REQUIRED' THEN 'IN_RECONCILIATION' END),o.last_error FROM edge_refund_intent i JOIN outbox o USING(op_id) LEFT JOIN edge_refund_result r USING(refund_id) WHERE i.attempt_id=?1 AND i.company_id=?2 AND i.terminal_id=?3", [attempt,who.company,who.terminal], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(db_err)?;
         let Some((id,state,error)) = row else { return Ok(json!({ "ok": true, "state": "NOT_REGISTERED" })); };
         let state = state.unwrap_or("PENDING_VERIFICATION".into());
         if state != "CONFIRMED_EDGE" { return Ok(json!({ "ok": true, "attemptId": attempt, "refundId": id, "state": state, "error": error })); }
@@ -152,12 +197,18 @@ impl Store {
         Ok(json!({ "ok": true, "attemptId": attempt, "attemptState": "CONFIRMED", "refundId": id, "state": state, "folio": r["folio"]["text"], "total": r["totals"]["totalAmount"], "saleId": r["saleId"], "saleFolio": r["saleFolio"], "receipt": r, "sync": "CONFIRMED_EDGE", "handover": handover.unwrap_or("PENDING".into()), "replayed": !self.attempts_this_run.contains(&id) }))
     }
 
+    pub fn edge_refund_recheck(&self,who:&Who,attempt:&str,now:i64)->Result<Value,String>{
+        self.conn.execute("UPDATE outbox SET next_attempt_at=?4 WHERE op_id IN (SELECT op_id FROM edge_refund_intent WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3) AND state IN ('RETRYABLE','RECONCILIATION_REQUIRED')",params![attempt,who.company,who.terminal,now]).map_err(db_err)?;
+        self.edge_refund_status(who,attempt)
+    }
+
     pub fn edge_refund_resolve(&mut self, who: &Who, attempt: &str, sale: &Value, now: i64) -> Result<Value, String> {
         let tx = self.begin()?;
         let row: Option<(String,String,String)> = tx.query_row("SELECT i.refund_id,i.session_id,i.op_id FROM edge_refund_intent i WHERE i.attempt_id=?1 AND i.company_id=?2 AND i.terminal_id=?3 AND NOT EXISTS(SELECT 1 FROM edge_refund_result r WHERE r.refund_id=i.refund_id)", [attempt,who.company,who.terminal], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional().map_err(db_err)?;
         if let Some((id,session,op)) = row {
             let ack: Option<String> = tx.query_row("SELECT state FROM commerce_ack WHERE op_id=?1", [&op], |r| r.get(0)).optional().map_err(db_err)?;
             if let Some(state) = ack.filter(|s| s != "WAITING_DEPENDENCY") {
+                if state=="RECONCILE" {drop(tx);return self.edge_refund_status(who,attempt);}
                 let confirmed = state == "APPLIED" || state == "DUPLICATE";
                 if confirmed {
                     let local = self.edge_refund_receipt(&tx,who,&id,false)?;
@@ -170,9 +221,7 @@ impl Store {
                     let r = self.edge_refund_receipt(&tx,who,&id,false)?;
                     self.add_movement(&tx,who.company,&session,"REFUND_OUT",&op,&json!({ "amount": r["totals"]["totalAmount"], "refundId": id, "saleId": r["saleId"], "folio": r["folio"]["text"], "by": r["cashier"]["id"] }),now)?;
                     if let Some(printer) = self.auto_printer(&tx,who)? { self.job_insert(&tx,who,"REFUND",Some(&id),"AUTO",Some(&printer),None,now)?; }
-                } else {
-                    // A reviewable server outcome stays recoverable: never locally cancel or stop asking for its result.
-                    if state == "RECONCILE" { return Err("REFUND_IN_RECONCILIATION".into()); }
+                    super::sale::fault("edge_refund_result")?;
                 }
             }
         }

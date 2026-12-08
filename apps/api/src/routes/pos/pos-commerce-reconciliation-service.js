@@ -21,11 +21,11 @@ function summaryOf(r) {
 }
 
 export function createPosCommerceReconciliationService({ prisma, importer }) {
-  async function list({ companyId, state, deviceId, opType, cursor, limit }) {
+  async function list({ companyId, state, deviceId, opType, cursor, limit, terminalIds = null }) {
     if (state && !STATES.includes(state) && state !== 'ATTENTION') fail('VALIDATION_ERROR', 'Estado inválido.', 400);
     if (deviceId && !UUID.test(deviceId)) fail('VALIDATION_ERROR', 'Dispositivo inválido.', 400);
     const take = Math.min(Math.max(Number(limit) || 50, 1), 200);
-    const where = { companyId, ...(state === 'ATTENTION' ? { state: { in: ['RECONCILE', 'WAITING_DEPENDENCY', 'REJECTED_INTEGRITY', 'REJECTED_AUTH'] } } : state ? { state } : {}),
+    const where = { companyId, ...(terminalIds ? { terminalId: { in: terminalIds } } : {}), ...(state === 'ATTENTION' ? { state: { in: ['RECONCILE', 'WAITING_DEPENDENCY', 'REJECTED_INTEGRITY', 'REJECTED_AUTH'] } } : state ? { state } : {}),
       ...(deviceId ? { deviceId } : {}), ...(opType && TYPE_OF[opType] ? { opType } : {}) };
     const rows = await prisma.posCommerceInbox.findMany({ where, orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }], take: take + 1, ...(cursor && UUID.test(cursor) ? { cursor: { id: cursor }, skip: 1 } : {}) });
     return { items: rows.slice(0, take).map(summaryOf), nextCursor: rows.length > take ? rows[take - 1].id : null };

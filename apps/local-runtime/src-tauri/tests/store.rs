@@ -23,6 +23,19 @@ fn seeded(d: &PathBuf, n: usize) -> Store { let mut s = open(d); s.apply_catalog
 fn row_count(s: &Store, t: &str) -> i64 { s.conn.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap() }
 
 #[test]
+fn migration_checksums_accept_lf_crlf_and_legacy_records_without_rewriting_them() {
+    let d=dir("line-endings");let s=open(&d);
+    let legacy = |sql: &str| runly_local_runtime_lib::identity::b64e(ring::digest::digest(&ring::digest::SHA256,sql.replace("\r\n","\n").replace("\n","\r\n").as_bytes()).as_ref());
+    for m in MIGRATIONS {s.conn.execute("UPDATE schema_migrations SET checksum=?2 WHERE version=?1",rusqlite::params![m.version,legacy(m.sql)]).unwrap();}
+    drop(s);let s=open(&d);
+    for m in MIGRATIONS {
+        let sum:String=s.conn.query_row("SELECT checksum FROM schema_migrations WHERE version=?1",[m.version],|r|r.get(0)).unwrap();
+        assert_eq!(sum,legacy(m.sql),"historical migration evidence is never rewritten");
+    }
+    drop(s);std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn migrations_are_versioned_immutable_and_never_rebuild() {
     let d = dir("mig");
     // A database created by the F01-D binary (schema v1) with a committed local operation.
@@ -35,30 +48,31 @@ fn migrations_are_versioned_immutable_and_never_rebuild() {
     drop(s);
     // Upgrading keeps the data, adds the projection columns and leaves a pre-upgrade snapshot.
     let mut s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 8);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().version);
     assert_eq!(row_count(&s, "journal"), 1);
     assert_eq!(row_count(&s, "catalog_item"), 3);
     assert!(d.join("store.pre-v1").exists());
     assert!(s.catalog_by_code("co", "SKU-000001").unwrap().is_some(), "legacy rows stay readable (no projection state)");
     drop(s);
-    assert_eq!(open(&d).schema_version().unwrap(), 8, "reopen is a no-op");
-    // A failing v9 rolls back as a unit, keeps the data, and leaves a pre-upgrade snapshot.
-    const BAD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], MIGRATIONS[4], MIGRATIONS[5], MIGRATIONS[6], MIGRATIONS[7], Migration { version: 9, name: "bad", sql: "ALTER TABLE catalog_item ADD COLUMN x TEXT; THIS IS NOT SQL;" }];
-    let err = Store::open_with(&d.join("store.db"), &MASTER, BAD).err().unwrap();
-    assert!(err.starts_with("MIGRATION_FAILED:9"), "{err}");
+    let current=MIGRATIONS.last().unwrap().version;
+    assert_eq!(open(&d).schema_version().unwrap(), current, "reopen is a no-op");
+    // A failing next migration rolls back as a unit, preserving data and the pre-upgrade snapshot.
+    let mut bad=MIGRATIONS.to_vec();bad.push(Migration{version:current+1,name:"bad",sql:"ALTER TABLE catalog_item ADD COLUMN x TEXT; THIS IS NOT SQL;"});
+    let err = Store::open_with(&d.join("store.db"), &MASTER, &bad).err().unwrap();
+    assert!(err.starts_with(&format!("MIGRATION_FAILED:{}",current+1)), "{err}");
     let s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 8);
+    assert_eq!(s.schema_version().unwrap(), current);
     assert_eq!(row_count(&s, "journal"), 1);
     assert!(s.conn.prepare("SELECT x FROM catalog_item").is_err(), "partial DDL was rolled back");
-    assert!(d.join("store.pre-v8").exists());
+    assert!(d.join(format!("store.pre-v{current}")).exists());
     drop(s);
-    // A good v9 applies, and an edited applied migration is refused.
-    const GOOD: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], MIGRATIONS[4], MIGRATIONS[5], MIGRATIONS[6], MIGRATIONS[7], Migration { version: 9, name: "good", sql: "CREATE TABLE extra(a INTEGER);" }];
-    let s = Store::open_with(&d.join("store.db"), &MASTER, GOOD).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 9);
+    // A good next migration applies, and editing that applied migration is refused.
+    let mut good=MIGRATIONS.to_vec();good.push(Migration{version:current+1,name:"good",sql:"CREATE TABLE extra(a INTEGER);"});
+    let s = Store::open_with(&d.join("store.db"), &MASTER, &good).unwrap();
+    assert_eq!(s.schema_version().unwrap(), current+1);
     drop(s);
-    const EDITED: &[Migration] = &[MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3], MIGRATIONS[4], MIGRATIONS[5], MIGRATIONS[6], MIGRATIONS[7], Migration { version: 9, name: "good", sql: "CREATE TABLE extra(a INTEGER, b INTEGER);" }];
-    assert_eq!(Store::open_with(&d.join("store.db"), &MASTER, EDITED).err().unwrap(), "MIGRATION_TAMPERED");
+    let mut edited=MIGRATIONS.to_vec();edited.push(Migration{version:current+1,name:"good",sql:"CREATE TABLE extra(a INTEGER, b INTEGER);"});
+    assert_eq!(Store::open_with(&d.join("store.db"), &MASTER, &edited).err().unwrap(), "MIGRATION_TAMPERED");
     // A database newer than this binary is refused, not rebuilt.
     assert_eq!(Store::open(&d.join("store.db"), &MASTER).err().unwrap(), "SCHEMA_TOO_NEW");
 }

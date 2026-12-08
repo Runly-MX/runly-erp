@@ -1,0 +1,37 @@
+// Unique test executable names avoid Windows image locks after deliberate aborts; dependencies stay in one target tree.
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync, readdirSync, existsSync, rmSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..','src-tauri')
+const target=resolve(process.env.CARGO_TARGET_DIR??join(root,'target-pos-lab'))
+const tests=process.argv.slice(2)
+if(!tests.length||tests.some((t)=>!/^[a-z][a-z0-9_]*$/.test(t)||!existsSync(join(root,'tests',`${t}.rs`))))throw new Error('Pass the affected integration target names, e.g. edge_refund store refund')
+const suffix=`-owned-${process.pid}-${randomUUID().slice(0,8)}`
+const temp=mkdtempSync(join(tmpdir(),'runly-native-tests-'))
+writeFileSync(join(temp,'.runly-lab-owner'),JSON.stringify({owner:'test-native-integration',pid:process.pid,purpose:'native integration tests',expires:new Date(Date.now()+3600000).toISOString()}))
+const env={...process.env,RUNLY_LR_APP_ID:'runly.pos',CARGO_TARGET_DIR:target}
+let failed=false
+try{
+  for(const test of tests){
+    const build=spawnSync('cargo',['rustc','--features','lab','--offline','--test',test,'--','-C',`extra-filename=${suffix}`],{cwd:root,env,stdio:'inherit'})
+    if(build.error||build.status!==0){failed=true;console.error(`BUILD FAILED ${test}`);continue}
+    const exe=join(target,'debug','deps',`${test}${suffix}${process.platform==='win32'?'.exe':''}`)
+    const r=spawnSync(exe,['--test-threads=1'],{cwd:root,env:{...env,TEMP:temp,TMP:temp,TMPDIR:temp},stdio:'inherit'})
+    if(r.error||r.status!==0){failed=true;console.error(`TEST FAILED ${test}`)}
+  }
+}finally{
+  // Only files from this invocation are removed; old locked executables and other sessions' targets are untouched.
+  const deps=resolve(target,'debug','deps')
+  for(const name of readdirSync(deps).filter((n)=>tests.some((t)=>n.startsWith(`${t}${suffix}.`)))){
+    const file=resolve(deps,name);if(!file.startsWith(deps+sep))throw new Error('CLEANUP_SCOPE')
+    rmSync(file,{force:true,maxRetries:10,retryDelay:500})
+  }
+  if(!resolve(temp).startsWith(resolve(tmpdir())+sep)||!existsSync(join(temp,'.runly-lab-owner')))throw new Error('CLEANUP_SCOPE')
+  rmSync(temp,{recursive:true,force:true,maxRetries:10,retryDelay:500})
+  console.log('Owned test executables and temporary test data removed.')
+}
+process.exitCode=failed?1:0

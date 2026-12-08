@@ -65,6 +65,12 @@ fn remote_refund_has_no_local_financial_effect_until_verified_ack_and_edge_snaps
     let mut s = setup(&d,500);
     let sale=remote_sale(); let req=request(&sale); let w=who("u1");
     s.printer_set(&w,&json!({ "version":0,"paper":80,"columns":48,"marginMm":0,"mode":"AUTO","printer":"Synthetic test printer" }),19).unwrap();
+    for point in ["edge_refund_folio","edge_refund_intent"] {
+        runly_local_runtime_lib::store::sale::set_fault(Some(point));
+        assert_eq!(s.edge_refund_prepare(&w,&actor("u1"),&req,&sale,&policy(),"sup",&json!({}),20).unwrap_err(),format!("FAULT_INJECTED:{point}"));
+        runly_local_runtime_lib::store::sale::set_fault(None);
+        assert_eq!(count(&s,"edge_refund_intent"),0);assert_eq!(count(&s,"folio_issued"),0);assert_eq!(count(&s,"journal"),1);assert_eq!(count(&s,"outbox"),1);
+    }
     let r=s.edge_refund_prepare(&w,&actor("u1"),&req,&sale,&policy(),"sup",&json!({}),20).unwrap();
     assert_eq!(r["state"],"PENDING_VERIFICATION");
     assert_eq!(count(&s,"sale"),0); assert_eq!(count(&s,"refund"),0);
@@ -74,6 +80,7 @@ fn remote_refund_has_no_local_financial_effect_until_verified_ack_and_edge_snaps
     let mut other=req.clone(); other["lines"][0]["qty"]=json!(2);
     assert_eq!(s.edge_refund_prepare(&w,&actor("u1"),&other,&sale,&policy(),"sup",&json!({}),22).unwrap_err(),"ATTEMPT_CONFLICT");
     assert_eq!(s.till_count(&w,"500.00",&json!([]),22).unwrap_err(),"UNRESOLVED_REFUND");
+    assert_eq!(s.till_movement(&w,&actor("u1"),&id(54),"OUT","10.00",&json!({"reason":"Withdrawal"}),Some("sup"),22).unwrap_err(),"UNRESOLVED_REFUND");
     let batch=s.claim_commerce(100,100).unwrap(); let op=batch.iter().find(|o|o["opType"]=="commerce.refund.commit").unwrap();
     let receipt=op["attachments"]["receipt"].clone();
     let i=instance(); let mut forged=ack(&i,op,"APPLIED",None); forged["sig"]=json!(b64e(&[0u8;64]));
@@ -82,6 +89,11 @@ fn remote_refund_has_no_local_financial_effect_until_verified_ack_and_edge_snaps
     s.apply_commerce_acks(&sent(&batch),&[ack(&i,op,"APPLIED",None)],&i.trust,"dev",103).unwrap();
     assert_eq!(s.edge_refund_resolve(&w,&id(50),&sale,104).unwrap()["state"],"PENDING_VERIFICATION","an ack alone does not provide the definitive server snapshot");
     let mut definitive=sale.clone(); definitive["refunds"]=json!([{ "receipt":receipt }]);
+    runly_local_runtime_lib::store::sale::set_fault(Some("edge_refund_result"));
+    assert_eq!(s.edge_refund_resolve(&w,&id(50),&definitive,105).unwrap_err(),"FAULT_INJECTED:edge_refund_result");
+    runly_local_runtime_lib::store::sale::set_fault(None);
+    assert_eq!(count(&s,"edge_refund_result"),0);assert_eq!(count(&s,"print_job"),0);
+    assert_eq!(s.till_current(&w,true).unwrap()["summary"]["expected"],"500.00");
     let rr=s.edge_refund_resolve(&w,&id(50),&definitive,105).unwrap();
     assert_eq!(rr["state"],"CONFIRMED_EDGE"); assert_eq!(rr["total"],"33.33");
     assert_eq!(count(&s,"print_job"),1);
@@ -102,10 +114,26 @@ fn stale_quote_bad_quantities_and_missing_policy_do_not_create_intents() {
     r["quoteHash"]=json!("wrong");
     assert_eq!(s.edge_refund_prepare(&w,&actor("u1"),&r,&sale,&policy(),"sup",&json!({}),20).unwrap_err(),"REFUND_STALE");
     r=request(&sale); r["lines"][0]["qty"]=json!(4);
+    assert_eq!(runly_local_runtime_lib::store::edge_refund::selected_amount(&sale,&policy(),&json!([{"lineId":"line-a","qty":1}]),20).unwrap(),"33.33");
+    assert_eq!(runly_local_runtime_lib::store::edge_refund::selected_amount(&sale,&policy(),&r["lines"],20).unwrap_err(),"REFUND_EXCEEDS_QUANTITY");
     assert_eq!(s.edge_refund_prepare(&w,&actor("u1"),&r,&sale,&policy(),"sup",&json!({}),20).unwrap_err(),"REFUND_EXCEEDS_QUANTITY");
     assert_eq!(count(&s,"edge_refund_intent"),0); assert_eq!(count(&s,"refund"),0);
     assert_eq!(s.edge_refund_prepare(&w,&actor("u1"),&request(&sale),&sale,&json!({}),"sup",&json!({}),20).unwrap_err(),"REFUND_POLICY_MISSING");
     drop(s); std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn physical_cash_uncertainty_is_a_supervised_persistent_incident_and_never_a_cancellation(){
+    let d=dir("edge-cash-incident");let mut s=setup(&d,500);let sale=remote_sale();let r=request(&sale);let w=who("u1");
+    s.edge_refund_prepare(&w,&actor("u1"),&r,&sale,&policy(),"sup",&json!({}),20).unwrap();
+    let incident=s.edge_refund_incident(&w,&id(50),"sup","Physical cash was handed over while the outcome was unknown",21).unwrap();
+    assert_eq!(s.edge_refund_incident(&w,&id(50),"sup","Repeated report",22).unwrap()["incidentId"],incident["incidentId"]);
+    assert_eq!(count(&s,"edge_refund_result"),0);assert_eq!(count(&s,"till_incident"),1);
+    assert_eq!(s.till_current(&w,true).unwrap()["summary"]["expected"],"500.00");
+    drop(s);let s=open(&d);
+    let list=s.edge_operations(&w,&json!({}),true).unwrap();assert_eq!(list["items"][0]["cashIncident"],true);assert_eq!(list["items"][0]["state"],"PENDING_VERIFICATION");
+    assert!(s.edge_operations(&w,&json!({}),false).unwrap()["items"].as_array().unwrap().is_empty(),"operator without refund permission never receives refund details");
+    drop(s);std::fs::remove_dir_all(d).unwrap();
 }
 
 #[test]
@@ -115,8 +143,9 @@ fn rejected_refund_never_reaches_drawer_or_documents_and_review_remains_recovera
     let batch=s.claim_commerce(100,100).unwrap(); let op=batch.iter().find(|o|o["opType"]=="commerce.refund.commit").unwrap();
     let i=instance();
     s.apply_commerce_acks(&sent(&batch),&[ack(&i,op,"RECONCILE",Some("REFUND_STALE"))],&i.trust,"dev",101).unwrap();
-    assert_eq!(s.edge_refund_resolve(&w,&id(50),&sale,102).unwrap_err(),"REFUND_IN_RECONCILIATION");
+    assert_eq!(s.edge_refund_resolve(&w,&id(50),&sale,102).unwrap()["state"],"IN_RECONCILIATION");
     assert_eq!(count(&s,"edge_refund_result"),0,"review is not a final local cancellation");
+    let ops=count(&s,"journal");s.edge_refund_recheck(&w,&id(50),102).unwrap();assert_eq!(count(&s,"journal"),ops,"a manual result query never creates another operation");
     assert_eq!(s.till_current(&w,true).unwrap()["summary"]["expected"],"500.00");
     s.apply_commerce_acks(&sent(&batch),&[ack(&i,op,"REJECTED_AUTH",Some("REVOKED"))],&i.trust,"dev",103).unwrap();
     let out=s.edge_refund_resolve(&w,&id(50),&sale,104).unwrap();

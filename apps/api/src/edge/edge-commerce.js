@@ -6,15 +6,18 @@
 import { Hono } from 'hono'
 import { OfflineDeviceError } from '../services/offline-device-service.js'
 import { createPosFolioService } from '../routes/pos/pos-folio-service.js'
+import { createEdgeWorkspaceReads } from './edge-workspace-reads.js'
+import { createPosCommerceImportService } from '../routes/pos/pos-commerce-import-service.js'
+import { createPosCommerceReconciliationService } from '../routes/pos/pos-commerce-reconciliation-service.js'
+import { createPosCommerceRecoveryService } from '../routes/pos/pos-commerce-recovery-service.js'
 
-const MAX = 200
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const lim = (v, d = 50) => Math.min(Math.max(Number(v) || d, 1), MAX)
 // A register that may refund (pos.return.create) is trusted to look up sales of the whole outlet; any other only sees its own.
 const outletReader = (device) => device.capabilities?.includes('pos.return.create')
 
 export function createEdgeCommerceDeviceRouter({ prisma, projection }) {
   const app = new Hono()
+  const reads = createEdgeWorkspaceReads({prisma})
   const fail = (c, err) => {
     if (err instanceof OfflineDeviceError || (err?.status && err?.code)) return c.json({ error: err.message, code: err.code }, err.status)
     console.error('[edge/commerce]', err?.message ?? err)
@@ -30,14 +33,12 @@ export function createEdgeCommerceDeviceRouter({ prisma, projection }) {
   app.get('/offline-devices/sync/inventory', async (c) => {
     try {
       const device = await deviceOf(c)
-      const rows = await prisma.catalogStockBalance.findMany({ where: { companyId: device.companyId, outletId: device.branchId }, orderBy: { id: 'asc' }, take: lim(c.req.query('limit'), 1000) })
-      const items = rows.map((r) => ({ productId: r.productId, variantId: r.variantId ?? null, onHand: r.quantity, reserved: 0, sellable: r.quantity, updatedAt: r.updatedAt }))
-      return c.json({ outletId: device.branchId, items, serverTime: Date.now() })
+      return c.json(await reads.inventory({companyId:device.companyId,outletId:device.branchId},c.req.query()))
     } catch (err) { return fail(c, err) }
   })
 
   const saleView = (o) => ({
-    saleId: o.id, orderNumber: o.orderNumber, status: o.status, terminalId: o.terminalId, deviceId: o.deviceId, sessionId: o.sessionId, outletId: o.outletId, currency: o.currency,
+    saleId: o.id, orderNumber: o.orderNumber, status: o.status, terminalId: o.terminalId, operatorId:o.createdById, deviceId: o.deviceId, sessionId: o.sessionId, outletId: o.outletId, currency: o.currency,
     total: String(o.totalAmount), paid: String(o.paidAmount), refunded: String(o.refundedAmount), refundAuthority: o.refundAuthority, paidAt: o.paidAt,
     folio: o.receipts?.find((r) => r.kind === 'SALE')?.folioText ?? null,
     lines: (o.lines ?? []).map((l) => ({ lineId: l.sourceLineId, productId: l.productId, variantId: l.variantId, sku: l.sku, name: l.productName, quantity: String(l.quantity), returnedQuantity: String(l.returnedQuantity),
@@ -66,38 +67,77 @@ export function createEdgeCommerceDeviceRouter({ prisma, projection }) {
       const device = await deviceOf(c)
       const scope = c.req.query('scope') === 'outlet' ? 'outlet' : 'terminal'
       if (scope === 'outlet' && !outletReader(device)) return c.json({ error: 'Esta caja no puede consultar las ventas de otras cajas.', code: 'NO_CAPABILITY' }, 403)
-      const before = c.req.query('before') ? new Date(c.req.query('before')) : null
-      if (before && Number.isNaN(before.getTime())) return c.json({ error: 'Cursor inválido.', code: 'BAD_CURSOR' }, 400)
-      const rows = await prisma.posOrder.findMany({ where: { companyId: device.companyId, outletId: device.branchId, ...(scope === 'terminal' ? { terminalId: device.terminalId } : {}), ...(before ? { paidAt: { lt: before } } : {}) },
-        orderBy: { paidAt: 'desc' }, take: lim(c.req.query('limit')), include: { receipts: { select: { kind: true, folioText: true } } } })
-      return c.json({ scope, items: rows.map((o) => ({ ...saleView({ ...o, lines: [] }), lines: undefined })), nextBefore: rows.length ? rows[rows.length - 1].paidAt : null })
+      const s={companyId:device.companyId,outletId:device.branchId,...(scope==='terminal'?{terminalId:device.terminalId}:{})}
+      const kind=c.req.query('kind')??'sales'
+      if(kind==='session')return c.json(await reads.session(s,c.req.query('id'),c.req.query()))
+      if(!['sales','sessions'].includes(kind))return c.json({code:'BAD_QUERY'},400)
+      return c.json({scope,...await reads[kind](s,c.req.query())})
     } catch (err) { return fail(c, err) }
   })
   return app
 }
 
 /** Administrator routes. `admin` is the Edge's session middleware; `scope` = { companyId, outletId }. */
-export function createEdgeCommerceAdminRouter({ prisma, admin, scope, audit }) {
+export function createEdgeCommerceAdminRouter({ prisma, admin, scope, audit, devices, commercialAuthority, mayManageFolios }) {
   const app = new Hono()
+  const reads=createEdgeWorkspaceReads({prisma})
+  app.onError((err,c)=>{if(err.status&&err.code)return c.json({error:err.message,code:err.code},err.status);console.error('[edge/admin]',err.message);return c.json({error:'Error interno'},500)})
   const folios = createPosFolioService({ prisma })
+  const importer=createPosCommerceImportService({prisma,sign:devices.sign,instanceId:devices.instanceId,sharedStock:true,commercialAuthority})
+  const reconciliation=createPosCommerceReconciliationService({prisma,importer})
+  const recovery=createPosCommerceRecoveryService({prisma,devices,importer})
+  const ownInbox=async(id)=>{
+    if(!UUID.test(id??''))throw new OfflineDeviceError('Operación inválida.',400,'BAD_QUERY')
+    const row=await prisma.posCommerceInbox.findFirst({where:{id,companyId:scope.companyId},select:{terminalId:true}})
+    if(!row?.terminalId||!await prisma.posTerminal.findFirst({where:{id:row.terminalId,...scope}}))throw new OfflineDeviceError('Operación no encontrada.',404,'NOT_FOUND')
+  }
+  const folioAuthority=(c)=>{const may=mayManageFolios();return may.ok?null:c.json({code:may.code,error:'Este Edge no tiene autoridad para gestionar estos folios.'},409)}
   app.get('/edge/inventory', admin, async (c) => {
-    const rows = await prisma.catalogStockBalance.findMany({ where: { companyId: scope.companyId, outletId: scope.outletId }, orderBy: { id: 'asc' }, take: lim(c.req.query('limit'), 500) })
-    const products = await prisma.catalogProduct.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.productId))] } }, select: { id: true, name: true, sku: true } })
-    const by = new Map(products.map((p) => [p.id, p]))
-    const refunded = await prisma.posRefundLine.groupBy({ by: ['disposition'], where: { refund: { companyId: scope.companyId } }, _sum: { quantity: true } })
-    return c.json({ data: { items: rows.map((r) => ({ productId: r.productId, variantId: r.variantId, name: by.get(r.productId)?.name, sku: by.get(r.productId)?.sku, onHand: r.quantity, sellable: r.quantity })),
+    const inventory=await reads.inventory(scope,c.req.query())
+    const refunded = await prisma.posRefundLine.groupBy({ by: ['disposition'], where: { refund: { companyId: scope.companyId, order:{outletId:scope.outletId} } }, _sum: { quantity: true } })
+    return c.json({ data: { ...inventory,
       returnedByDisposition: Object.fromEntries(refunded.map((r) => [r.disposition ?? 'UNKNOWN', Number(r._sum.quantity ?? 0)])) } })
   })
   app.get('/edge/sales', admin, async (c) => {
-    const rows = await prisma.posOrder.findMany({ where: { companyId: scope.companyId, outletId: scope.outletId }, orderBy: { paidAt: 'desc' }, take: lim(c.req.query('limit')), include: { receipts: { select: { kind: true, folioText: true } } } })
-    return c.json({ data: rows.map((o) => ({ saleId: o.id, terminalId: o.terminalId, status: o.status, total: String(o.totalAmount), refunded: String(o.refundedAmount), folio: o.receipts.find((r) => r.kind === 'SALE')?.folioText ?? null, paidAt: o.paidAt })) })
+    const result=await reads.sales(scope,c.req.query());return c.json({data:c.req.query('paged')==='1'?result:result.items})
   })
+  app.get('/edge/sales/:id',admin,async(c)=>c.json({data:await reads.sale(scope,c.req.param('id'))}))
   app.get('/edge/sessions', admin, async (c) => {
-    const rows = await prisma.posSession.findMany({ where: { companyId: scope.companyId, outletId: scope.outletId }, orderBy: { openedAt: 'desc' }, take: lim(c.req.query('limit')) })
-    return c.json({ data: rows.map((s) => ({ sessionId: s.id, terminalId: s.terminalId, status: s.status, openedAt: s.openedAt, closedAt: s.closedAt, opening: String(s.openingCashAmount), counted: s.countedCashAmount == null ? null : String(s.countedCashAmount) })) })
+    const result=await reads.sessions(scope,c.req.query());return c.json({data:c.req.query('paged')==='1'?result:result.items})
+  })
+  app.get('/edge/sessions/:id',admin,async(c)=>c.json({data:await reads.session(scope,c.req.param('id'),c.req.query())}))
+  app.get('/edge/refunds',admin,async(c)=>c.json({data:await reads.refunds(scope,c.req.query())}))
+  app.get('/edge/series',admin,async(c)=>c.json({data:await folios.listSeries(scope)}))
+  app.get('/edge/terminals',admin,async(c)=>{
+    const terminals=await prisma.posTerminal.findMany({where:scope,orderBy:{name:'asc'},take:200,select:{id:true,name:true}})
+    return c.json({data:terminals})
+  })
+  app.post('/edge/series/:id/revoke',admin,async(c)=>{
+    const denied=folioAuthority(c);if(denied)return denied
+    const id=c.req.param('id');if(!UUID.test(id))return c.json({code:'BAD_QUERY'},400)
+    if(!await prisma.posReceiptSeries.findFirst({where:{id,...scope,issuer:'DEVICE'}}))return c.json({code:'NOT_FOUND'},404)
+    const b=await c.req.json().catch(()=>({}));const reason=String(b.reason??'').trim();if(reason.length<3||reason.length>500)return c.json({code:'REASON_REQUIRED'},400)
+    const result=await folios.revokeSeries({companyId:scope.companyId,seriesId:id})
+    await audit('edge.series.revoked',c.get('actorId'),{seriesId:id,reason});return c.json({data:result})
+  })
+  app.get('/edge/incidents',admin,async(c)=>{
+    const terminals=await prisma.posTerminal.findMany({where:scope,select:{id:true}})
+    return c.json({data:await reconciliation.list({...c.req.query(),companyId:scope.companyId,state:'ATTENTION',terminalIds:terminals.map((t)=>t.id)})})
+  })
+  app.get('/edge/incidents/:id',admin,async(c)=>{await ownInbox(c.req.param('id'));return c.json({data:await reconciliation.detail({companyId:scope.companyId,id:c.req.param('id')})})})
+  app.post('/edge/incidents/:id/resolve',admin,async(c)=>{
+    await ownInbox(c.req.param('id'));const b=await c.req.json().catch(()=>({}))
+    if(!['RETRY','REJECT','NOTE'].includes(b.action))return c.json({code:'INVALID_ACTION'},400)
+    return c.json({data:await reconciliation.resolve({companyId:scope.companyId,actorId:c.get('actorId'),id:c.req.param('id'),action:b.action,note:b.note})})
+  })
+  app.post('/edge/devices/:id/recovery',admin,async(c)=>{
+    const id=c.req.param('id');if(!UUID.test(id))return c.json({code:'BAD_QUERY'},400)
+    if(!await prisma.offlineDevice.findFirst({where:{id,companyId:scope.companyId,branchId:scope.outletId}}))return c.json({code:'NOT_FOUND'},404)
+    const b=await c.req.json().catch(()=>({}));return c.json({data:await recovery.authorize({companyId:scope.companyId,actorId:c.get('actorId'),deviceId:id,reason:b.reason})})
   })
   // Folio series of a register (ADR-05). The Edge creates only its own outlet's series; a terminal gets one DEVICE series.
   app.post('/edge/terminals/:id/series', admin, async (c) => {
+    const denied=folioAuthority(c);if(denied)return denied
     const terminal = await prisma.posTerminal.findFirst({ where: { id: c.req.param('id'), companyId: scope.companyId, outletId: scope.outletId } })
     if (!terminal) return c.json({ error: 'Terminal no encontrada en esta sucursal.', code: 'NOT_FOUND' }, 404)
     if (await folios.deviceSeries({ companyId: scope.companyId, terminalId: terminal.id })) return c.json({ error: 'La terminal ya tiene su serie.', code: 'SERIES_EXISTS' }, 409)

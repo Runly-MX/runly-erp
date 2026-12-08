@@ -102,3 +102,29 @@ ni cambios de firewall. Los procesos, PostgreSQL tmpfs y directorios de ejecuciÃ
 de los laboratorios se retiraron; se conserva la evidencia final y el candidato
 local regenerable para las siguientes verificaciones. No se construyeron imÃ¡genes
 Docker ni se crearon volÃºmenes persistentes.
+
+## Checkpoint 3: espacio compartido y recuperación
+
+Verificado con el candidato release-lab SHA256
+`01209fa8bca2a4762306a434200a56e94b1ffd46cf36150d5643f07ed02ec100`.
+El laboratorio `edge-pos-lab.mjs` terminó PASS, evidencia local
+`.artifacts/f03b3-edge-pos-30812-632665ec/`: historial de otra caja con filtro,
+detalle original y devolución relacionada, inventario vivo, administración real
+en navegador (login, existencias, comprobantes, precio, series con motivo,
+cortes y revocación). Se corrigió la carrera que descartaba cambios de filtro
+durante una consulta en curso.
+
+Se perdió deliberadamente la respuesta después de APPLIED en PostgreSQL.
+La UI conservó el intento sin proyectar efectivo local; una incidencia supervisada
+persistió tras reiniciar y el panel recuperó la misma operación una sola vez.
+Dos devoluciones parciales completaron exactamente los 44.00 históricos aunque
+el precio nuevo fuera 23.00; la mercancía dañada no aumentó existencias vendibles.
+El navegador del laboratorio confía solamente en la clave pública de su certificado
+sintético; el cliente nativo sigue verificando la CA fijada. No hay certificados
+globales ni relajación de TLS del producto. Proxies propios bloquean HTTP(S)
+externo de esos procesos; esto no certifica ausencia absoluta de tráfico del SO.
+
+Pruebas adicionales: Edge refund Rust 4/4; store 12/12 y un benchmark ignorado;
+contratos POS/SDK 14/14; identidad/offline 179/179; ESLint dirigido y privacidad
+sin hallazgos. Ventas n=15 p50 84 ms/p95 124 ms; Enter a confirmación UI 159 ms,
+solo loopback. Las regresiones completas y dictámenes finales siguen pendientes.

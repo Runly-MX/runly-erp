@@ -116,6 +116,18 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     c.set('actorId', s.profileId)
     return next()
   }
+  app.use('/offline-devices/:id/*',async(c,next)=>{
+    const match=new URL(c.req.url).pathname.match(/^\/offline-devices\/([0-9a-f-]{36})\//i)
+    if(match&&!await prisma.offlineDevice.findFirst({where:{id:match[1],companyId:identity.companyId,branchId:identity.outletId},select:{id:true}}))return c.json({error:'Dispositivo no encontrado en esta sucursal.',code:'NOT_FOUND'},404)
+    return next()
+  })
+  app.get('/offline-devices',async(c,next)=>{
+    await next()
+    if(c.res.status>=300)return
+    const body=await c.res.json()
+    if(Array.isArray(body.data))body.data=body.data.filter((d)=>d.branchId===identity.outletId)
+    c.res=new Response(JSON.stringify(body),{status:200,headers:{'content-type':'application/json'}})
+  })
 
   // Provisioning stays inside this Edge's outlet; renew/revoke/list reuse the instance service and its permission checks.
   app.post('/offline-devices/provision', async (c, next) => {
@@ -139,8 +151,11 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   // Device-authenticated sync: only what the matrix gives this Edge AND F03-A implements.
   app.use('/offline-devices/sync/*', async (c, next) => {
-    const needs = authorityOf(new URL(c.req.url).pathname)
-    if (!needs) return c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404)
+    const requestUrl=new URL(c.req.url)
+    const baseNeeds = authorityOf(requestUrl.pathname)
+    if (!baseNeeds) return c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404)
+    const needs=[...baseNeeds]
+    if(requestUrl.pathname==='/offline-devices/sync/history'&&['sessions','session'].includes(requestUrl.searchParams.get('kind')))needs.push(['cashSessions','read'])
     for (const [resource, op] of needs) {
       const may = edgeMay({ topology, resource, op, delegation: edge.delegation ?? null })
       if (!may.ok) return c.json({ error: 'Este Edge todavía no tiene autoridad para esta operación; los datos de la caja se conservan.', code: may.code, resource, op }, 409)
@@ -173,7 +188,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
       identity: { edgeId: identity.edgeId, name: identity.name, mode: identity.mode, companyId: identity.companyId, outletId: identity.outletId, version: EDGE_VERSION, generation: identity.generation, caFingerprint: identity.caFingerprint },
       address, service: { state: 'RUNNING', uptimeSec: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1048576) },
       storage: { database: 'postgresql', bytes: Number(size[0]?.bytes ?? 0) },
-      terminals: devices, catalog: { products, lastChangeAt: latest._max.updatedAt },
+      terminals: Array.isArray(devices)?devices.filter((d)=>d.branchId===identity.outletId):devices, catalog: { products, lastChangeAt: latest._max.updatedAt },
       connectivity: { upstream: identity.mode === 'PERMANENT' ? 'none' : 'central', internetRequired: false },
       capabilities: EDGE_IMPLEMENTED, incidents,
     } })
@@ -196,7 +211,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     return c.json({ data: { id: after.id, price: String(after.price), enabled: after.enabled, priceVersion: after.priceVersion } })
   })
   // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
-  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit }))
+  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>edgeMay({topology,resource:'folios',op:'reserve',delegation:edge.delegation??null}) }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
 
   app.notFound((c) => c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404))

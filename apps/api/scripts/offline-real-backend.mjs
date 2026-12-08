@@ -22,13 +22,21 @@ const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'ut
 export async function startRealBackend({ products = 300, variableEvery = 10 } = {}) {
   const temp = mkdtempSync(join(tmpdir(), 'runly-f01e-'))
   const name = `runly-f01e-${randomUUID().slice(0, 10)}`
-  docker(['run', '--pull=never', '--detach', '--rm', '--name', name, '--label', 'runly.test=f01e', '--label', `runly.session=${process.env.RUNLY_LAB_SESSION ?? name}`, '--label', 'runly.project=runly', '--label', 'runly.purpose=offline-pos-test', '--label', `runly.expires=${new Date(Date.now() + 3600000).toISOString()}`, '--log-opt', 'max-size=10m', '--log-opt', 'max-file=3', '--tmpfs', '/var/lib/postgresql:rw', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=f01e', '-p', '127.0.0.1::5432', 'postgres:18-alpine'])
+  const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()
+  docker(['run', '--pull=never', '--detach', '--rm', '--name', name, '--label', 'runly.test=f01e', '--label', `runly.session=${process.env.RUNLY_LAB_SESSION ?? name}`, '--label', 'runly.project=runly', '--label', `runly.commit=${commit}`, '--label', 'runly.purpose=offline-pos-test', '--label', `runly.expires=${new Date(Date.now() + 3600000).toISOString()}`, '--log-opt', 'max-size=10m', '--log-opt', 'max-file=3', '--tmpfs', '/var/lib/postgresql:rw', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=f01e', '-p', '127.0.0.1::5432', 'postgres:18-alpine'])
   const psql = (sql) => docker(['exec', '-i', name, 'psql', '-U', 'postgres', '-d', 'f01e', '-v', 'ON_ERROR_STOP=1', '-At'], { input: sql })
   let db, server
   const stop = async () => {
     await db?.$disconnect().catch(() => {})
     server?.close(); server?.closeAllConnections?.()
-    try { if (docker(['inspect', '--format', '{{index .Config.Labels "runly.test"}}', name]).trim() === 'f01e') docker(['stop', name]) } catch { /* gone */ }
+    const inspect=()=>spawnSync('docker',['inspect','--format','{{index .Config.Labels "runly.test"}}',name],{encoding:'utf8'})
+    const current=inspect()
+    if(current.status===0){
+      if(current.stdout.trim()!=='f01e')throw new Error('LAB_CONTAINER_OWNER_MISMATCH')
+      docker(['stop',name])
+      const remaining=inspect()
+      if(remaining.status===0||!/No such (object|container)/i.test(remaining.stderr))throw new Error('LAB_CONTAINER_CLEANUP_FAILED')
+    }else if(!/No such (object|container)/i.test(current.stderr))throw new Error('LAB_CONTAINER_INSPECTION_FAILED')
     rmSync(temp, { recursive: true, force: true })
   }
   try {

@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 impl Runtime {
     /// The sale argument is supplied only by the native pinned HTTP client, never by an IPC argument.
     pub(crate) fn pos_edge_refund(&mut self, action: &str, a: &Value, sale: &Value, now: i64) -> Result<Value, String> {
-        let create = matches!(action, "prepare" | "refundHandover");
+        let create = matches!(action, "prepare" | "refundHandover" | "refundIncident");
         let (id,user) = match self.gate(&cap("return.create"), if create { "create" } else { "read" }, now)? { Ok(v) => v, Err(d) => return Ok(d) };
         if id.edge.is_none() { return Err("NOT_EDGE_LINKED".into()); }
         let claims = self.claims(&id).ok_or("NOT_PROVISIONED")?;
@@ -24,6 +24,7 @@ impl Runtime {
             "quote" => {
                 let mut q = crate::store::edge_refund::quote(sale,&policy,now)?;
                 q["refundTerminalId"] = json!(terminal);
+                if a["lines"].is_array(){q["selectedAmount"]=json!(crate::store::edge_refund::selected_amount(sale,&policy,&a["lines"],now)?);}
                 Ok(q)
             }
             "existing" => {
@@ -35,6 +36,7 @@ impl Runtime {
                 st.edge_refund_prepare(&who,&actor,&req,sale,&policy,approver.as_deref().ok_or("SUPERVISOR_REQUIRED")?,&labels,now)
             }
             "resolve" => st.edge_refund_resolve(&who,arg("attemptId")?,sale,now),
+            "recheck" => st.edge_refund_recheck(&who,arg("attemptId")?,now),
             "refundStatus" => st.edge_refund_status(&who,arg("attemptId")?),
             "refundPending" => st.edge_refund_pending(&who),
             "refundGet" => {
@@ -42,6 +44,7 @@ impl Runtime {
                 st.edge_refund_status(&who,&attempt)
             }
             "refundHandover" => st.edge_refund_handover(&who,arg("refundId")?,arg("outcome")?,approver.as_deref(),a["note"].as_str(),now),
+            "refundIncident" => st.edge_refund_incident(&who,arg("attemptId")?,approver.as_deref().ok_or("SUPERVISOR_REQUIRED")?,a["note"].as_str().ok_or("REASON_REQUIRED")?,now),
             _ => Err("EDGE_REFUND_REQUIRES_SERVER".into()),
         }
     }

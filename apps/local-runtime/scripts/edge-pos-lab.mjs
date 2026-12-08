@@ -25,6 +25,7 @@ import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { edgeCall, adminLogin, provisionDevice, deviceGet } from '../../api/scripts/edge-device-client.mjs'
 import { createEdgeCa, issueServerCert } from '../../api/src/edge/edge-pki.js'
+import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
 
 const RUN = `f03b3-edge-pos-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`)
@@ -32,7 +33,7 @@ const EVIDENCE = resolve('.artifacts', RUN)
 const checks = []
 const PIN = { cashier: '735204', supervisor: '482913' }
 const EDGE_ADMIN = ['admin@edge.test', 'contrasena-larga-de-lab']
-let failed = false
+let failed = false, transport, adminBrowser
 const step = (name, ok, detail = '') => { checks.push({ name, ok, detail: String(detail) }); if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 320)}` : ''}`) }
 const info = (name, detail) => console.log(`INFO ${name} - ${String(detail).slice(0, 600)}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -45,10 +46,11 @@ if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/bui
 function pos(name, cdp) {
   const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
   t.launch = async () => {
-    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport?.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`,...(transport?.browserArgs??[])].join(' ') }, stdio: 'ignore' })
     await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
     t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
     t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
+    t.page.setDefaultTimeout(20000)
     await t.page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
   }
   t.kill = async () => {
@@ -82,7 +84,7 @@ try {
   mkdirSync(ROOT, { recursive: true })
   mkdirSync(EVIDENCE, { recursive: true })
   process.env.RUNLY_LAB_SESSION = RUN
-  writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-pos-lab.mjs', run: RUN, pid: process.pid, createdAt: new Date().toISOString() }))
+  writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-pos-lab.mjs', run: RUN, pid: process.pid, project:'runly',commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),purpose:'F03-B3 native integration',createdAt: new Date().toISOString(),expires:new Date(Date.now()+3600000).toISOString() }))
   B = await startRealBackend({ products: 300 })
   B.sql('DROP TABLE pos_commerce_event;')
   B.sql(readFileSync(resolve('prisma/migrations/20270208000000_edge_commercial_events/migration.sql'), 'utf8'))
@@ -107,8 +109,10 @@ try {
   runEdgeCli(['add-admin', '--data', dataDir, '--identifier', EDGE_ADMIN[0], '--profile', B.users.admin], `${EDGE_ADMIN[1]}\n`)
   edge = await startEdgeProcess({ dataDir, databaseUrl: B.databaseUrl })
   const port = Number(new URL(edge.url).port)
-  const URL_ = edge.url
   const ca = JSON.parse(readFileSync(join(dataDir, 'edge.json'), 'utf8')).caCertPem
+  transport=await edgeFaultProxy({targetUrl:edge.url,caCertPem:ca,caKeyPem:readFileSync(join(dataDir,'secrets','ca.key'),'utf8'),edgeId:init.edgeId})
+  await edge.stop();edge=await startEdgeProcess({dataDir,databaseUrl:B.databaseUrl,port,env:transport.env})
+  const URL_ = transport.url
   const fpDisplay = init.fingerprint.toUpperCase().match(/.{1,4}/g).join('-')
   metrics.edgeInitMs = initMs; metrics.edgeStartMs = edge.startMs
   step('S1. Edge initialised as PERMANENT for one company and outlet, started as its own HTTPS process', init.ok && edge.mode === 'PERMANENT' && URL_.startsWith('https://127.0.0.1:'), `${URL_} ${init.edgeId}`)
@@ -169,6 +173,15 @@ try {
   const ev = (t, fn, a) => t.ev(fn, a)
   const cart = (t, a, x) => ev(t, ([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
   const till = (t, a, x) => ev(t, ([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const uiPrepare=async(t,sku,qty=1)=>{
+    await t.page.evaluate(()=>{window.runlyPos.clear();return window.runly.refresh()})
+    for(let i=0;i<qty;i++){await t.page.locator('#scan').fill(sku);await t.page.locator('#scan').press('Enter');await sleep(120)}
+    await t.page.keyboard.press('F8');await t.page.locator('#chargebox input.cash').waitFor({timeout:15000})
+    await t.page.locator('#chargebox input.cash').fill('500')
+  }
+  const uiPay=async(t,double=false)=>{await t.page.locator('#chargebox input.cash').press('Enter');if(double)await t.page.keyboard.press('Enter');return until(async()=>{const text=await t.page.locator('#chargebox').textContent();return /Venta confirmada por el Edge|El Edge rechazo la venta/.test(text)?text:null},20000)}
+  const uiFind=async(t,folio)=>{await t.page.keyboard.press('F12');await t.page.getByLabel('Folio de la venta',{exact:true}).fill(folio);await t.page.getByLabel('Folio de la venta',{exact:true}).press('Enter');return until(async()=>(await t.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).count())>0,15000)}
+  const uiApprove=async(t,where='#refundbox')=>{const box=t.page.locator(where);await box.getByLabel('Supervisor',{exact:true}).selectOption(B.users.supervisor);await box.getByLabel('PIN del supervisor',{exact:true}).fill(PIN.supervisor);await box.getByRole('button',{name:'Autorizar',exact:true}).click()}
   const prep = async (t, lines) => {
     const c = (await cart(t, 'create')).v
     for (const [sku, qty] of lines) { const r = await cart(t, 'add', { cartId: c.cartId, code: sku, qty }); if (!r.ok) return r }
@@ -186,6 +199,7 @@ try {
     return { prepared: p, charge, commit: commit.v, commitRaw: commit, chargeMs, commitMs, attemptId, saleId: charge.v.saleId }
   }
   const orders = (p) => B.db.posOrder.count({ where: { companyId: A, lines: { some: { productId: p.id } } } })
+  const charge=async(t,p)=>{const attemptId=randomUUID();await till(t,'chargeBegin',{attemptId,cartId:p.v.cartId,hash:p.v.preparedHash});return till(t,'charge',{attemptId,payments:[{method:'CASH',tendered:'2000.00'}]})}
 
   // ---- P1: shared stock mode: no quotas, folio range from the Edge ----
   await T1.sync(URL_); await T2.sync(URL_)
@@ -209,13 +223,15 @@ try {
   step('P5. asking again (double Enter, lost reply, restart) returns the same confirmed sale and creates nothing new', again.v?.state === 'CONFIRMED_EDGE' && (await orders(BULK)) === 1 && (await stockOf(BULK)) === 48, `${again.v?.state} orders=${await orders(BULK)}`)
 
   // ---- P6: the last unit: both registers prepare it, only the Edge decides ----
-  const [pa, pb] = [await prep(T1, [[LAST.sku, 1]]), await prep(T2, [[LAST.sku, 1]])]
-  const charge = async (t, p) => { const attemptId = randomUUID(); await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash }); return till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '500.00' }] }) }
-  const [ca1, ca2] = await Promise.all([charge(T1, pa), charge(T2, pb)]) // both local intents exist; neither is a sale yet
-  const [v1, v2] = await Promise.all([T1.inv('edge_sale_commit', { saleId: ca1.v.saleId }), T2.inv('edge_sale_commit', { saleId: ca2.v.saleId })])
+  await Promise.all([uiPrepare(T1,LAST.sku),uiPrepare(T2,LAST.sku)])
+  const raceUI=await Promise.all([uiPay(T1),uiPay(T2)])
+  const lastSale=async(t)=>{const id=(await till(t,'sales',{limit:1})).v.sales[0].saleId;const r=await till(t,'sale',{saleId:id});r.v.code=r.v.voided?.code;return r}
+  const [v1,v2]=await Promise.all([lastSale(T1),lastSale(T2)])
+  const ca1={v:{saleId:v1.v.saleId}},ca2={v:{saleId:v2.v.saleId}}
   const verdicts = [v1.v?.state, v2.v?.state].sort(), loserV = v1.v?.state === 'VOIDED' ? v1.v : v2.v, loserSale = v1.v?.state === 'VOIDED' ? ca1.v.saleId : ca2.v.saleId, loserT = v1.v?.state === 'VOIDED' ? T1 : T2
   step('P6. two REAL registers hold the last unit: exactly one sale is confirmed by the Edge, the other is VOIDED with INSUFFICIENT_STOCK; the Edge has one order, stock 0 and nothing of the loser',
-    verdicts.join() === 'CONFIRMED_EDGE,VOIDED' && loserV?.code === 'INSUFFICIENT_STOCK' && (await orders(LAST)) === 1 && (await stockOf(LAST)) === 0 && !(await B.db.posOrder.findFirst({ where: { id: loserSale } })), `${verdicts} ${loserV?.code} orders=${await orders(LAST)} stock=${await stockOf(LAST)}`)
+    raceUI.every(Boolean)&&verdicts.join() === 'CONFIRMED_EDGE,VOIDED' && loserV?.code === 'INSUFFICIENT_STOCK' && (await orders(LAST)) === 1 && (await stockOf(LAST)) === 0 && !(await B.db.posOrder.findFirst({ where: { id: loserSale } })), `${verdicts} ${loserV?.code} orders=${await orders(LAST)} stock=${await stockOf(LAST)}`)
+  await loserT.page.getByRole('button',{name:'Entendido',exact:true}).click()
   const cur = (await till(loserT, 'current')).v
   const loserHist = (await till(loserT, 'sale', { saleId: loserSale })).v
   step('P7. the refused sale does not count in the loser drawer (its sales count and expected exclude it) and its local copy says VOIDED with the Edge reason', loserHist?.state === 'VOIDED' && loserHist.voided?.code === 'INSUFFICIENT_STOCK' && cur?.salesCount === (loserT === T1 ? 1 : 0), `${loserHist?.state} salesCount=${cur?.salesCount}`)
@@ -238,9 +254,13 @@ try {
   const c9 = await till(T1, 'charge', { attemptId: att9, payments: [{ method: 'CASH', tendered: '100.00' }] })
   await T1.kill(); await T1.launch()
   await T1.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
-  const r9 = await T1.inv('edge_sale_commit', { saleId: c9.v.saleId })
+  await T1.page.evaluate(()=>window.runly.refresh());await T1.page.locator('#edgeConfirmations').click()
+  const pendingSaleRow=T1.page.locator('#edgeWorkspaceBody li').filter({hasText:att9})
+  await pendingSaleRow.getByRole('button',{name:'Consultar resultado original',exact:true}).click()
+  const recoveredSaleUI=await until(async()=>/Confirmada por Edge/.test(await pendingSaleRow.textContent()),20000)
+  const r9 = await till(T1,'sale',{saleId:c9.v.saleId})
   step('P9. the register is killed after it recorded the sale intent and before asking the Edge; after restart the same operation is sent and the Edge confirms it once (stock 48 -> 47)',
-    c9.v?.state === 'PENDING_EDGE' && r9.v?.state === 'CONFIRMED_EDGE' && (await orders(BULK)) === 2 && (await stockOf(BULK)) === 47, `${c9.v?.state} ${r9.v?.state} orders=${await orders(BULK)} stock=${await stockOf(BULK)}`)
+    recoveredSaleUI&&c9.v?.state === 'PENDING_EDGE' && r9.v?.state === 'CONFIRMED_EDGE' && (await orders(BULK)) === 2 && (await stockOf(BULK)) === 47, `${c9.v?.state} ${r9.v?.state} orders=${await orders(BULK)} stock=${await stockOf(BULK)}`)
 
   // ---- P10: Edge down: safe block, nothing sold, same operation confirmed when it returns ----
   const p10 = await prep(T1, [[BULK.sku, 1]])
@@ -251,24 +271,18 @@ try {
   const noRead = await T1.inv('edge_read', { kind: 'inventory' })
   step('P10. Edge stopped: the sale stays PENDING_VERIFICATION (never confirmed, never charged twice), availability cannot be read, nothing is taken from local stock',
     down.v?.state === 'PENDING_VERIFICATION' && noRead.v?.ok === false && (await orders(BULK)) === 2 && (await stockOf(BULK)) === 47, `${down.v?.state} ${JSON.stringify(noRead.v).slice(0, 80)}`)
-  edge = await startEdgeProcess({ dataDir, databaseUrl: B.databaseUrl, port })
+  edge = await startEdgeProcess({ dataDir, databaseUrl: B.databaseUrl, port,env:transport.env })
+  transport.setTarget(edge.url)
   token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
   const resent = await until(async () => { const r = await T1.inv('edge_sale_commit', { saleId: c10.v.saleId }); return r.v?.state === 'CONFIRMED_EDGE' ? r : null }, 120000, 3000)
   step('P11. Edge restarted: the SAME pending operation is delivered and confirmed exactly once (stock 47 -> 46, one more order, same folio)', !!resent && (await orders(BULK)) === 3 && (await stockOf(BULK)) === 46 && resent.v.sale?.folio === c10.v.folio, `${resent?.v?.state} orders=${await orders(BULK)} stock=${await stockOf(BULK)}`)
 
   // ---- P12: a sale from the real UI (scan, F8, cash, Enter) ----
-  await T1.page.evaluate(() => window.runlyPos.clear())
-  const scan = async (code) => { await T1.page.focus('#scan'); await T1.page.fill('#scan', ''); await T1.page.keyboard.type(code, { delay: 0 }); await T1.page.keyboard.press('Enter'); await sleep(120) }
-  await scan(BULK.sku)
-  await scan(BULK.sku)
+  await uiPrepare(T1,BULK.sku,2)
   const t0 = performance.now()
-  await T1.page.keyboard.press('F8')
-  const panel = await until(async () => (await T1.page.locator('#chargebox input.cash').count()) > 0, 10000, 50)
-  await T1.page.type('#chargebox input.cash', '500', { delay: 40 })
-  await T1.page.focus('#chargebox input.cash'); await T1.page.keyboard.press('Enter')
-  const done = await until(async () => { const b = await T1.page.evaluate(() => document.getElementById('chargebox').textContent); return /Venta confirmada por el Edge/.test(b) ? b : null }, 15000, 50)
+  const done = await uiPay(T1,true)
   metrics.uiEnterToEdgeConfirmedMs = Math.round(performance.now() - t0)
-  step('P12. from the real UI (scan, F8, cash, Enter) the screen says "Venta confirmada por el Edge" only after the Edge applied it', !!panel && !!done && (await orders(BULK)) === 4 && (await stockOf(BULK)) === 44, `${(done ?? '').slice(0, 120)} orders=${await orders(BULK)}`)
+  step('P12. real UI scan, F8, cash and double Enter confirm exactly one sale through Edge', !!done && (await orders(BULK)) === 4 && (await stockOf(BULK)) === 44, `${(done ?? '').slice(0, 120)} orders=${await orders(BULK)}`)
 
   // ---- B3 P0 checkpoint: sale in register 1 UI, partial return in register 2 UI ----
   const original = await B.db.posOrder.findFirst({ where: { companyId: A, terminalId: terminals.t1 }, orderBy: { paidAt: 'desc' }, include: { lines: true, receipts: true } })
@@ -309,10 +323,6 @@ try {
   await T2.page.getByLabel('Folio de la venta', { exact: true }).press('Enter')
   await T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).waitFor()
   await T2.page.locator('#refundbox input[inputmode=numeric]').first().fill('2')
-  await T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
-  await T2.page.getByLabel('Supervisor', { exact: true }).selectOption(B.users.supervisor)
-  await T2.page.getByLabel('PIN del supervisor', { exact: true }).fill(PIN.supervisor)
-  await T2.page.getByRole('button', { name: 'Autorizar', exact: true }).click()
   const refused = await until(async () => /excede lo pendiente|REFUND_EXCEEDS_QUANTITY/.test(await T2.page.locator('#posmsg').textContent()), 15000)
   step('B3-5. incompatible refund from the real UI rejected without another financial effect', !!refused && (await B.db.posRefund.count({ where: { companyId: A } })) === beforeCount && await stockOf(BULK) === 45, await T2.page.locator('#posmsg').textContent())
   await T2.page.getByRole('button', { name: `Ver devoluci\u00f3n ${ref.folioText}`, exact: true }).click()
@@ -338,6 +348,83 @@ try {
   step('B3-7. restart recovers the same refund, folio and handover without another payout or print job', recovered.v?.state === 'CONFIRMED_EDGE' && recovered.v?.refundId === ref.id && recovered.v?.handover === 'DELIVERED' && beforeJobs === afterJobs && (await B.db.posRefund.count({ where: { companyId: A } })) === beforeCount && await stockOf(BULK) === 45, why(recovered))
   info('B3 checkpoint evidence', EVIDENCE)
 
+  // Shared reads are exercised through the rendered native workspace, not only IPC.
+  await T2.page.evaluate(()=>window.runly.refresh())
+  await T2.page.locator('#edgeHistory').click()
+  await T2.page.locator('#edgeScope').selectOption('outlet')
+  await T2.page.locator('#edgeSearch').fill(saleFolio)
+  await T2.page.locator('#edgeSearch').press('Enter')
+  const sharedHistory=await until(async()=>(await T2.page.locator('#edgeWorkspaceBody').textContent()).includes(saleFolio))
+  await T2.page.getByRole('button',{name:'Ver venta y devoluciones',exact:true}).first().click()
+  const sharedDetail=await until(async()=>(await T2.page.locator('#edgeWorkspaceBody').textContent()).includes(ref.folioText))
+  step('B3-9. native shared history filters the other register sale and renders its original lines and related refund',!!sharedHistory&&!!sharedDetail)
+  await T2.page.locator('#edgeInventory').click()
+  await T2.page.locator('#edgeSearch').fill(BULK.sku)
+  await T2.page.locator('#edgeSearch').press('Enter')
+  const availability=await until(async()=>(await T2.page.locator('#edgeWorkspaceBody').textContent()).includes('disponibles 45'))
+  step('B3-10. native availability reads live Edge stock without a local authorization or quota',!!availability)
+
+  // Scope browser trust to this owned synthetic leaf key; native clients still validate the pinned CA.
+  if((await edgeCall(`${URL_}/edge/admin`,{ca})).status!==200)throw new Error('Admin TLS preflight failed')
+  adminBrowser=await chromium.launch({headless:true,args:[...transport.browserArgs,`--ignore-certificate-errors-spki-list=${transport.spki}`]})
+  const adminPage=await adminBrowser.newPage()
+  await adminPage.goto(`${URL_}/edge/admin`)
+  await adminPage.locator('#id').fill(EDGE_ADMIN[0]);await adminPage.locator('#pw').fill(EDGE_ADMIN[1])
+  await adminPage.locator('#lf button').click()
+  await adminPage.locator('#workspace').waitFor({state:'visible'})
+  await adminPage.locator('[data-view=inventory]').click()
+  await adminPage.locator('#wsearch').fill(BULK.sku);await adminPage.locator('#wsearch').press('Enter')
+  const adminStock=await until(async()=>(await adminPage.locator('#wb').textContent()).includes(BULK.sku))
+  await adminPage.locator('[data-view=refunds]').click()
+  const adminRefund=await until(async()=>(await adminPage.locator('#wb').textContent()).includes(ref.folioText))
+  await adminPage.getByRole('button',{name:'Ver comprobantes',exact:true}).first().click()
+  const adminDetail=await until(async()=>(await adminPage.locator('#wb').textContent()).includes(ref.folioText))
+  step('B3-11. real local admin browser login, stock, refunds and original receipt detail',!!adminStock&&!!adminRefund&&!!adminDetail)
+  await adminPage.screenshot({path:join(EVIDENCE,'admin-refund.png'),fullPage:true})
+  await adminPage.locator('#pid').fill(BULK.id);await adminPage.locator('#pp').fill('23.00');await adminPage.locator('#pf button').click()
+  step('B3-11b. real administrator changes the shared catalog price',!!await until(async()=>(await adminPage.locator('#pm').textContent()).includes('23')))
+  const extraTerminal=await B.db.posTerminal.create({data:{companyId:A,outletId:B.outletA,name:'Serie laboratorio'}})
+  await adminPage.locator('[data-view=series]').click()
+  await adminPage.getByLabel('Caja para la serie',{exact:true}).selectOption(extraTerminal.id)
+  await adminPage.getByLabel('Código de serie',{exact:true}).fill('LABB3')
+  await adminPage.getByRole('button',{name:'Crear serie autorizada',exact:true}).click()
+  const seriesRow=adminPage.locator('#wb tr').filter({hasText:'LABB3'})
+  await seriesRow.getByRole('button',{name:'Revocar serie',exact:true}).click()
+  await adminPage.locator('#confirmReason').fill('Serie temporal no utilizada')
+  await adminPage.locator('#confirmAction button[value=ok]').click()
+  step('B3-11c. real administrator creates and revokes an unused series with reason and preserves its history',!!await until(async()=>(await seriesRow.textContent()).includes('REVOKED')))
+
+  // Lose only an APPLIED refund reply. The proxy never changes its signed operation or Edge decision.
+  await T2.page.keyboard.press('Escape')
+  await uiFind(T2,saleFolio)
+  await T2.page.locator('#refundbox input[inputmode=numeric]').first().fill('1')
+  await T2.page.locator('#refundbox select').first().selectOption('DAMAGED')
+  await until(async()=>await T2.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).isEnabled())
+  transport.fault.deviceId=st2.deviceId;transport.fault.dropNextRefund=1
+  const beforeLostCash=(await till(T2,'current')).v.summary.expected
+  await T2.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).click();await uiApprove(T2)
+  const lost=await until(async()=>transport.fault.dropped.length>0)
+  await until(async()=>(await T2.page.locator('#posmsg').textContent()).includes('pendiente de verificar'))
+  const lostInbox=await B.db.posCommerceInbox.findFirst({where:{companyId:A,opId:transport.fault.dropped[0]?.operationIds[0]}})
+  step('B3-13. lost APPLIED reply leaves native refund unresolved, no local cash projection and damaged goods do not increase sellable stock',!!lost&&lostInbox?.state==='APPLIED'&&(await till(T2,'current')).v.summary.expected===beforeLostCash&&await stockOf(BULK)===45)
+  await T2.page.locator('#edgeConfirmations').click()
+  await T2.page.locator('#edgeWorkspaceBody').getByRole('button',{name:'Reportar efectivo entregado',exact:true}).first().click()
+  await uiApprove(T2,'#edgeWorkspaceBody')
+  await T2.page.getByLabel('Describe el efectivo entregado y lo sucedido',{exact:true}).fill('Entrega fisica durante respuesta perdida, verificar el intento original')
+  await T2.page.locator('#edgeWorkspaceBody').getByRole('button',{name:'Aceptar',exact:true}).click()
+  await T2.kill();await T2.launch();await T2.inv('identity_login',{userId:B.users.cashier,pin:PIN.cashier});await T2.page.evaluate(()=>window.runly.refresh())
+  await T2.page.locator('#edgeConfirmations').click()
+  const pendingRefund=T2.page.locator('#edgeWorkspaceBody li').filter({hasText:lostInbox.payload.attemptId})
+  const incidentPersisted=(await pendingRefund.textContent()).includes('INCIDENCIA')
+  await pendingRefund.getByRole('button',{name:'Consultar resultado original',exact:true}).click()
+  const recoveredRefund=await until(async()=>(await pendingRefund.textContent()).includes('Confirmada por Edge'))
+  const fullyReturned=await B.db.posOrder.findUnique({where:{id:original.id}})
+  step('B3-14. real UI restart recovers the same lost refund and persistent cash incident, completes successive partial refunds exactly once',incidentPersisted&&!!recoveredRefund&&Number(fullyReturned.refundedAmount)===44&&(await B.db.posRefund.count({where:{orderId:original.id}}))===2&&Math.round((Number(beforeLostCash)-Number((await till(T2,'current')).v.summary.expected))*100)===2200&&await stockOf(BULK)===45)
+  await T2.page.locator('#tillalert').getByRole('button',{name:'Se entrego',exact:true}).click()
+  await uiApprove(T2,'#tillalert')
+  await T2.page.getByLabel('Nota del supervisor (obligatoria)',{exact:true}).fill('Se verifico entrega anterior; no se paga nuevamente')
+  await T2.page.locator('#tillalert').getByRole('button',{name:'Aceptar',exact:true}).click()
+
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
   const closeOf = async (t) => { const z = await till(t, 'count', { counted: '0.00' }); if (!z.ok) console.log('COUNT0', JSON.stringify(z).slice(0, 300)); const c = (await till(t, 'current')).v; const z2 = await till(t, 'count', { counted: c.summary?.expected ?? c.expected }); if (!z2.ok) console.log('COUNT2', JSON.stringify(z2).slice(0, 300), JSON.stringify(c).slice(0, 300)); return till(t, 'close', { opId: randomUUID() }) }
   const [cl1, cl2] = [await closeOf(T1), await closeOf(T2)]
@@ -347,6 +434,10 @@ try {
   const pend = [(await T1.inv('commerce_status')).v?.status, (await T2.inv('commerce_status')).v?.status]
   step('P13. each register closes its own cash session and the Edge accepts both closes (the refused sale was excluded from the drawer): both sessions CLOSED on the Edge, nothing pending',
     cl1.ok && cl2.ok && sessions.length === 2 && sessions.every((s) => s.status === 'CLOSED') && pend.every((p) => p.pending === 0 && p.salesPending === 0), `${why(cl1)} ${why(cl2)} ${JSON.stringify(sessions.map((s) => s.status))} ${JSON.stringify(pend)}`)
+  await adminPage.locator('[data-view=sessions]').click()
+  await until(async()=>(await adminPage.getByRole('button',{name:'Ver movimientos y corte',exact:true}).count())===2)
+  await adminPage.getByRole('button',{name:'Ver movimientos y corte',exact:true}).first().click()
+  step('B3-12. browser reads real session movements and confirmed close',!!await until(async()=>(await adminPage.locator('#wb').textContent()).includes('Corte confirmado')))
 
   // ---- P14: durable events, isolation, revocation, measurements ----
   const inbox = await B.db.posCommerceInbox.groupBy({ by: ['state'], where: { companyId: A }, _count: true })
@@ -358,18 +449,22 @@ try {
     exportEvents.length === applied && exportEvents.some((e) => e.inbox.opType === 'REFUND') && exportEvents.some((e) => e.inbox.opType === 'SALE') && exportEvents.every((e) => e.originEdgeId === init.edgeId && e.authorityGeneration === authorityIdentity.generation && e.originKind === 'PERMANENT_EDGE' && e.delegationRef === null && e.integrityHash && e.sig),
     `${exportEvents.length} events for ${applied} accepted operations`)
   const sellTimes = []
+  await T1.sync(URL_)
   const reopen = await till(T1, 'open', { opId: randomUUID(), opening: '100.00' })
   for (let i = 0; i < 15 && reopen.ok; i++) { const r = await sell(T1, [[BULK.sku, 1]], '500.00'); if (r.commit?.state === 'CONFIRMED_EDGE') sellTimes.push(Math.round(r.chargeMs + r.commitMs)) }
   const pctl = (a, p) => { const x = [...a].sort((m, n) => m - n); return x[Math.min(x.length - 1, Math.floor(p * x.length))] }
   metrics.realRegisterSaleConfirmMs = { n: sellTimes.length, p50: pctl(sellTimes, 0.5), p95: pctl(sellTimes, 0.95), note: 'invoke -> local intent -> Edge ack -> invoke result; no UI render' }
   step('P15. measured on the real register: local intent + Edge confirmation, sequential (loopback, release lab binary, no UI render)', sellTimes.length === 15 && pctl(sellTimes, 0.95) < 300, JSON.stringify(metrics.realRegisterSaleConfirmMs))
-  const rvk = await adminCall('POST', `/offline-devices/${st2.deviceId}/revoke`, { reason: 'Prueba', kind: 'ADMINISTRATIVE' })
+  await adminPage.locator(`#tb tr[data-device-id="${st2.deviceId}"]`).getByRole('button',{name:'Revocar',exact:true}).click()
+  await adminPage.locator('#confirmReason').fill('Prueba de revocacion de la caja de laboratorio')
+  await adminPage.locator('#confirmAction button[value=ok]').click()
+  const rvk=await until(async()=>(await adminPage.locator('#tm').textContent()).includes('Caja revocada'))
   const p16 = await prep(T2, [[BULK.sku, 1]]).catch(() => null)
   const revSale = p16?.ok ? await till(T2, 'chargeBegin', { attemptId: randomUUID(), cartId: p16.v.cartId, hash: p16.v.preparedHash }) : null
   await T2.sync(URL_)
   const revoked = (await T2.inv('identity_status')).v?.revoked === true
   const t1ok = await sell(T1, [[BULK.sku, 1]], '500.00')
-  step('P16. a revoked register stops (revoked on its next contact) while the other keeps selling through the Edge', rvk.status === 200 && revoked && t1ok.commit?.state === 'CONFIRMED_EDGE', `${rvk.status} ${revoked} ${t1ok.commit?.state}`)
+  step('P16. browser revokes register 2 with reason; it stops on its next contact while register 1 keeps selling through Edge', !!rvk && revoked && t1ok.commit?.state === 'CONFIRMED_EDGE', `${!!rvk} ${revoked} ${t1ok.commit?.state}`)
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
 } catch (err) {
@@ -384,7 +479,9 @@ try {
   await T1.kill().catch(() => {}); await T2.kill().catch(() => {})
   impostor?.close()
   await edge?.stop?.().catch(() => {})
-  await B?.stop().catch(() => {})
+  await adminBrowser?.close().catch((err)=>{failed=true;console.error(`Own browser cleanup failed: ${err.message}`)})
+  await transport?.stop().catch((err)=>{failed=true;console.error(`Own proxy cleanup failed: ${err.message}`)})
+  await B?.stop().catch((err) => { failed=true; console.error(`Own backend cleanup failed: ${err.message}`) })
   await sleep(800)
   if (existsSync(join(ROOT, '.runly-lab-owner')) && !process.env.LAB_KEEP) rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 })
   if (!labAppDirExisted && existsSync(LAB_APP_DIR) && readdirSync(LAB_APP_DIR).length === 0) rmSync(LAB_APP_DIR, { recursive: true })

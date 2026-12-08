@@ -159,19 +159,34 @@ pub async fn edge_sale_commit(window: WebviewWindow, rt: Rt<'_>, sale_id: String
 /// F03-B2: live reads from the LINKED Edge (device-signed GET, pinned TLS). Closed set: inventory, history, sale. What
 /// comes back is information for the cashier, never authorization: the Edge re-validates everything when it confirms.
 #[tauri::command]
-pub async fn edge_read(window: WebviewWindow, rt: Rt<'_>, kind: String, arg: Option<String>) -> Result<Value, String> {
+pub async fn edge_read(window: WebviewWindow, rt: Rt<'_>, kind: String, arg: Option<String>, query: Option<Value>) -> Result<Value, String> {
     guard(&window)?;
-    edge_get(&rt,&kind,arg.as_deref()).await
+    let capability=match kind.as_str(){"inventory"=>"catalog.read","history"|"sessions" if arg.as_deref()!=Some("outlet")=>"sale.create","history"|"sessions"|"sale"|"session"=>"return.create",_=>return Err("UNKNOWN_READ".into())};
+    let (allow,reason)=lock(&rt)?.authorize(&crate::runtime::cap(capability),"read",now())?;
+    if !allow{return Ok(json!({"ok":false,"reason":reason}));}
+    edge_get_query(&rt,&kind,arg.as_deref(),query.as_ref()).await
 }
 
 async fn edge_get(rt: &Rt<'_>, kind: &str, arg: Option<&str>) -> Result<Value,String> {
+    edge_get_query(rt,kind,arg,None).await
+}
+
+async fn edge_get_query(rt: &Rt<'_>, kind: &str, arg: Option<&str>,query:Option<&Value>) -> Result<Value,String> {
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
-    let path = match (kind, arg) {
+    let mut path = match (kind, arg) {
         ("inventory", _) => "/offline-devices/sync/inventory".to_string(),
         ("history", Some(scope)) if scope == "terminal" || scope == "outlet" => format!("/offline-devices/sync/history?scope={scope}"),
+        ("sessions", Some(scope)) if scope == "terminal" || scope == "outlet" => format!("/offline-devices/sync/history?kind=sessions&scope={scope}"),
+        ("session", Some(id)) if crate::runtime::is_uuid(id) => format!("/offline-devices/sync/history?kind=session&scope=outlet&id={}",enc(id)),
         ("sale", Some(id)) if !id.is_empty() && id.len() <= 80 => format!("/offline-devices/sync/sales/{}", enc(id)),
         _ => return Err("UNKNOWN_READ".into()),
     };
+    if let Some(q)=query{
+        if let Some(n)=q["limit"].as_i64(){if !(1..=200).contains(&n){return Err("BAD_CURSOR".into());}path.push_str(&format!("{}limit={n}",if path.contains('?'){'&'}else{'?'}));}
+        for (key,max) in [("after",300),("search",100),("operatorId",80)]{
+            if !q[key].is_null(){let value=q[key].as_str().filter(|s|s.len()<=max).ok_or("BAD_QUERY")?;path.push_str(&format!("{}{key}={}",if path.contains('?'){'&'}else{'?'},enc(value)));}
+        }
+    }
     let (base, device_id, instance_id) = {
         let r = lock(&rt)?;
         let link = r.identity()?.edge.ok_or("NOT_EDGE_LINKED")?;
@@ -221,7 +236,7 @@ pub async fn edge_refund(window: WebviewWindow, rt: Rt<'_>, action: String, args
     }
     // Resolve any previously stored ack first (also creates the print intent once).
     let resolved = lock(&rt)?.pos_edge_refund("resolve",&json!({ "attemptId": attempt }),&Value::Null,now())?;
-    if resolved["ok"] == false || resolved["state"] != "PENDING_VERIFICATION" { return Ok(resolved); }
+    if resolved["ok"] == false || !matches!(resolved["state"].as_str(),Some("PENDING_VERIFICATION"|"IN_RECONCILIATION")) { return Ok(resolved); }
     let (base,device,instance) = {
         let r = lock(&rt)?;
         let link = r.identity()?.edge.ok_or("NOT_EDGE_LINKED")?;
@@ -229,6 +244,8 @@ pub async fn edge_refund(window: WebviewWindow, rt: Rt<'_>, action: String, args
         (link.base,d,i)
     };
     let http = crate::net::client_pinned(15,lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
+    let checked=lock(&rt)?.pos_edge_refund("recheck",&json!({"attemptId":attempt}),&Value::Null,now())?;
+    if checked["ok"]==false{return Ok(checked);}
     let push = commerce_push(&rt,&http,&base,&device,&instance).await;
     let sale_id = {
         let mut r = lock(&rt)?;

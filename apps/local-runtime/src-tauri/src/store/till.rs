@@ -170,6 +170,10 @@ impl Store {
             Some(r)
         } else { None };
         if kind == "OUT" || kind == "CORRECTION_OUT" {
+            if self.schema_version()? >= 10 {
+                let pending: i64 = tx.query_row("SELECT COUNT(*) FROM edge_refund_intent i LEFT JOIN edge_refund_result r USING(refund_id) WHERE i.company_id=?1 AND i.terminal_id=?2 AND r.refund_id IS NULL",[who.company,who.terminal],|r|r.get(0)).map_err(db_err)?;
+                if pending > 0 { return Err("UNRESOLVED_REFUND".into()); }
+            }
             // Cash cannot leave a drawer that does not hold it.
             if value > self.summary(&tx, who.company, &sid)?.expected() { return Err("INSUFFICIENT_CASH".into()); }
         }
