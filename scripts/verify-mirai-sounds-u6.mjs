@@ -13,7 +13,9 @@ const check = (engine, name, ok, detail = '') => { checks += 1; console.log(`${o
 
 for (const engine of engines) {
   const browser = await (engine === 'webkit' ? webkit : chromium).launch()
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 1000 }, locale: 'es-MX' })
+  // Playwright WebKit on Windows hangs after login when the notifications service worker registers (same in the published
+  // build; docs/RUNLY_HOME_CONVERSATIONAL_EXPERIENCE.md CX17). Sounds do not use it, so block it there.
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 1000 }, locale: 'es-MX', ...(engine === 'webkit' && { serviceWorkers: 'block' }) })
   const page = await ctx.newPage(); const errors = []
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 160)))
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 160)) })
