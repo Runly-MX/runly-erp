@@ -9,7 +9,7 @@ before starting a new game; see `docs/games/MIRAI_ORBIT.md` for a complete examp
 | --- | --- |
 | `fixedStep.js` | Fixed-timestep accumulator. Rules advance in equal steps (Orbit uses 1/120 s), a long frame is capped instead of replayed. Return `false` from the step callback to stop the batch (defeat). |
 | `gameStore.js` | Records, preferences and flags per game, company and person: key `runly.games.v1.<game>.<companyId>.<userId>`. Corrupt values read as empty; scores are clamped. Local and unsigned: never a competitive ranking. |
-| `frameStats.js` | Rolling frame intervals, p95, and the quality tier (`high` > `medium` > `low`). Skips the first 60 frames of a run and any gap of 100 ms or more; steps down only on sustained slowness, never up within a run. |
+| `frameStats.js` | Rolling frame intervals, p95, and the quality tier (`ultra` > `high` > `balanced` > `low`). Skips the first second of a run and stalls of 1 s or more; decides after 90 frames or 2.5 s (a 5 fps device degrades within seconds); steps down only, never up within a run. |
 
 Also reused, not owned by games: the sound preference of `lib/mirai/sounds.js` (`miraiSounds.getPrefs()`, `setEnabled`,
 `setChannel("game", true)`), so one switch rules every game; `lib/miraiCostume.js` for the person's MirAI color.
@@ -32,17 +32,26 @@ Also reused, not owned by games: the sound preference of `lib/mirai/sounds.js` (
    and on the Back gesture; on unmount cancel the loop, remove listeners, close the `AudioContext`, release images and
    set the canvas size to 0.
 4. **Input.** Pointer (touch and mouse) on the stage with `touch-action: none`, keyboard with `e.repeat` ignored, 44 px
-   minimum targets, Escape/P pause. Do not use the app `DialogContent` for full-screen games: on phones it is a
-   draggable sheet that a swipe closes. Use the `Dialog` root + `DialogPortal` with a full-viewport Radix content.
+   minimum targets, Escape/P pause, window blur pauses. Do not use the app `DialogContent` for full-screen games: on
+   phones it is a draggable sheet that a swipe closes. Use the `Dialog` root + `DialogPortal` with a full-viewport Radix
+   content. Back during a run pauses: handle `onOpenChange(false)` by pausing and bump the `rearm` prop of `Dialog` so the
+   next Back is caught too.
 5. **Accessibility.** `prefers-reduced-motion` removes shake, flashes, trails and bobbing; the canvas has a label;
    state the game exposes for tests goes in `data-*` attributes on the canvas (no `window` debug handle).
-6. **Audio** is off by default, fetched only after the person enables it, stopped on pause/background/close.
+6. **Audio** is off by default, fetched only after the person enables it, stopped on pause/background/close. Ship Ogg
+   plus an MP3 fallback and fetch one set by `canPlayType` (older Safari has no Ogg Vorbis).
 7. **No backdrop blur over the canvas** (measured: 14-17 fps with glass, 49-56 without). Fake glass with gradients.
-8. **Quality tiers** from `frameStats`: lower DPR, fewer layers and particles. Never change the rules.
+8. **Quality tiers** from `frameStats`: lower DPR (down to 0.75), fewer layers and particles. Never change the rules.
+9. **Raster cost.** Profile before optimizing (a Chromium trace under CPU throttle shows canvas raster as
+   `LayerTreeHost::DoUpdateLayers`). On software raster a scaled `drawImage` costs several times a 1:1 copy: pre-scale
+   sprites once per size (bounded cache, released on close), copy at whole-pixel positions, and put static overlays
+   (vignettes) in CSS.
 
 ## Verification pattern
 
 Unit tests next to the game (`node --test "apps/desktop/src/games/**/*.test.js"`), a browser script in `scripts/`
 against a private API 4090 + a production build served by `vite preview` (dev HMR reloads the page when another
 session edits files): Home makes no game request, catalog, each viewport, input, pause, background, record, close
-(no rAF left, heap stable), a missing asset, and the other games still working.
+(no rAF left, heap stable), a missing asset, and the other games still working. Run frame-rate-sensitive checks also
+with `E2E_GPU=1` (hardware GPU instead of SwiftShader; thresholds unchanged): software compositing of the blurred app
+dialog alone holds Saltos at 12-14 fps. Phones: `scripts/verify-mirai-orbit-mobile.mjs --engine=webkit|chromium`.

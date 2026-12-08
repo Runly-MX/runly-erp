@@ -17,7 +17,9 @@ const check = (name, ok, detail = '') => { checks += 1; console.log(`${ok ? 'PAS
 const ART_RE = /\/(garden|ocean|volcanic|station|ringed|black-hole|comet|asteroid|solar-flare|shield-glass|time-warp|cradle|crystal-ribbon|solar-ribbon|flight|surprised|default-torso|capture|launch|ambient-[a-z]+)-[\w-]{6,}\.(webp|svg|ogg)/
 const ORBIT_RE = new RegExp(`games/orbit|GamesCatalog|OrbitGame|assets/games/|${ART_RE.source}`)
 
-const browser = await chromium.launch({ args: ['--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required'] })
+// E2E_GPU=1: hardware GPU (ANGLE D3D11) instead of SwiftShader software raster, closer to a real device; thresholds unchanged.
+const GPU_ARGS = process.env.E2E_GPU === '1' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : []
+const browser = await chromium.launch({ args: ['--enable-precise-memory-info', '--autoplay-policy=no-user-gesture-required', ...GPU_ARGS] })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: 'es-MX' })
 const page = await ctx.newPage()
 const errors = []; const requests = []
@@ -66,6 +68,7 @@ await openCatalog(); await page.waitForTimeout(800); await shot('catalog-1280')
 check('catalog: lists Orbit and Saltos', (await page.getByTestId('game-orbit').count()) === 1 && (await page.getByTestId('game-saltos').count()) === 1)
 const catOrbit = requests.filter((u) => (/assets\/games\/orbit/.test(u) || ART_RE.test(u)) && !/catalog[.-]/.test(u))
 check('catalog: opening it fetches only the cover, no game art', catOrbit.length === 0, catOrbit.slice(0, 2).join(' '))
+check('catalog: empty record state before the first run', /Sin récord todavía/.test(await page.getByTestId('best-orbit').innerText()))
 await page.getByTestId('game-orbit').click(); await canvas().waitFor({ timeout: 30000 })
 await page.waitForFunction(() => document.querySelector('[data-testid="orbit-start"]')?.disabled === false, null, { timeout: 60000 })
 const loaded = requests.filter((u) => /assets\/games\/orbit/.test(u) || ART_RE.test(u) || /\.(webp|svg|ogg)(\?|$)/.test(u))
@@ -149,6 +152,8 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(200)
 const heap = async () => { await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); return page.evaluate(() => performance.memory?.usedJSHeapSize ?? 0) }
 await page.getByRole('button', { name: 'Volver a los juegos' }).click(); await page.getByTestId('games-catalog').waitFor()
 check('exit: Volver a los juegos returns to the catalog', true)
+const bestText = await page.getByTestId('best-orbit').innerText()
+check('catalog: shows the Orbit record kept for this company and person', /Tu récord:\s*[\d,.]+/.test(bestText), bestText)
 await page.keyboard.press('Escape'); await page.waitForTimeout(800)
 const rafHome0 = await page.evaluate(() => window.__frames.raf); await page.waitForTimeout(1500); const rafHome = (await page.evaluate(() => window.__frames.raf)) - rafHome0
 const h0 = await heap()
@@ -164,16 +169,12 @@ await page.setViewportSize({ width: 900, height: 1000 })
 await openCatalog(); await page.getByTestId('game-saltos').click()
 const saltos = page.getByRole('img', { name: /Juego Saltos/ }); await saltos.waitFor({ timeout: 30000 }); await page.waitForTimeout(800)
 await page.getByRole('button', { name: 'Jugar', exact: true }).click(); await page.waitForTimeout(400)
-let hops = 0
-// Like a person: press the lane of the next platform, then wait until MirAI landed and a new target shows.
-for (let i = 0; i < 6; i++) {
-  const lane = await saltos.getAttribute('data-next-lane'); if (lane === '' || lane == null) break
-  const before = await saltos.evaluate((c) => c.dataset.here + '|' + c.dataset.nextLane)
-  await page.keyboard.press(String(Number(lane) + 1)); hops += 1
-  await page.waitForFunction((b) => { const c = document.querySelector('canvas[aria-label^="Juego Saltos"]'); return c.dataset.over || (c.dataset.here + '|' + c.dataset.nextLane) !== b }, before, { timeout: 3000 }).catch(() => {})
-  await page.waitForTimeout(200)
-}
-check('saltos: opens from the catalog and plays as before', hops >= 5 && !(await saltos.getAttribute('data-over')), `${hops} hops`)
+// Catalog routing smoke only: Saltos gameplay is covered by verify-mirai-game-u6.mjs (landing-aware). A multi-hop loop
+// here raced the take-off (the next lane changes before MirAI lands) and failed intermittently.
+const lane = await saltos.getAttribute('data-next-lane')
+if (lane) await page.keyboard.press(String(Number(lane) + 1))
+const scored = await page.waitForFunction(() => /Saltos [1-9]/.test(document.body.innerText), null, { timeout: 4000 }).then(() => true).catch(() => false)
+check('saltos: opens from the catalog and the first jump scores', Boolean(lane) && scored, `lane ${lane}`)
 await shot('saltos-900'); await page.keyboard.press('Escape'); await page.waitForTimeout(400)
 
 // ===== touch, reduced motion and a missing asset (fresh mobile context) =====

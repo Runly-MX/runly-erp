@@ -15,7 +15,9 @@ const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filte
 let checks = 0; const failures = []; const report = {}
 const check = (name, ok, detail = '') => { checks += 1; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); if (!ok) failures.push(name) }
 
-const browser = await chromium.launch({ args: ['--enable-precise-memory-info'] })
+// E2E_GPU=1: hardware GPU (ANGLE D3D11) instead of SwiftShader software raster, closer to a real device; thresholds unchanged.
+const GPU_ARGS = process.env.E2E_GPU === '1' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : []
+const browser = await chromium.launch({ args: ['--enable-precise-memory-info', ...GPU_ARGS] })
 const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 2, locale: 'es-MX' })
 const page = await ctx.newPage()
 const errors = []
