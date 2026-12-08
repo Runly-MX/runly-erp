@@ -46,3 +46,9 @@ Las confirmaciones superiores futuras serán registros separados, inmutables,
 vinculados a `eventId` y hash, nunca una mutación de la venta o evento original.
 Una instalación permanente no se presenta como pendiente de sincronización con
 una central inexistente. No se habilita transporte Edge–ERP ni se inicia F03-C.
+
+La proyección es privada del servidor, igual que la bandeja. Una segunda
+migración aditiva activa RLS sin políticas públicas y revoca permisos de
+`PUBLIC`, `anon` y `authenticated`; la enumeración autorizada sigue pasando
+por la API. La verificación instala permisos públicos sintéticos antes de aplicar
+la migración y comprueba que efectivamente se retiran.
