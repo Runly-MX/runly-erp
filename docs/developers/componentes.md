@@ -123,19 +123,19 @@ Interruptor en forma de píldora para filtros de sí/no.
 
 ### SegmentedControl
 
-Selección única entre pocas opciones fijas (de 2 a 5, etiquetas cortas). Se adapta al ancho que realmente recibe, también dentro de modales, tarjetas o paneles laterales: las opciones comparten una fila cuando sus etiquetas caben y se apilan una por línea cuando no, nunca con una opción sola en una segunda fila. Es CSS puro, el valor no cambia al redimensionar y el teclado sigue el patrón de radio (una sola parada de Tab; flechas, Inicio y Fin mueven y seleccionan).
+Selección única entre pocas opciones fijas. Se adapta al ancho que realmente recibe, también dentro de modales, tarjetas, paneles laterales o barras de herramientas: mientras las opciones caben en una fila se ven todas (control segmentado); cuando no caben, se convierte en un selector compacto del alto de un campo que muestra el valor elegido y, al abrirlo, todas las opciones con su descripción. Nunca apila las opciones por su cuenta ni deja una opción sola en una segunda fila. Cambiar de presentación no cambia el valor, no llama a `onChange` y conserva el foco. Teclado: en la fila, una sola parada de Tab y flechas, Inicio y Fin seleccionan; en el selector, Intro o flecha abajo lo abren, flechas recorren, Intro elige y Escape cierra.
 
 | Prop | Tipo | Qué hace |
 |---|---|---|
-| `options` | `[{ value, label, disabled? }]` | Opciones; `label` puede ser texto o un nodo (icono + texto) |
+| `options` | `[{ value, label, description?, icon?, disabled? }]` | Opciones. `label` texto o nodo; `description` se muestra en el menú y bajo el control para la opción elegida; `icon` componente lucide |
 | `value` / `onChange` | valor / `(value) => void` | Controlado |
-| `ariaLabel` | string | Nombre accesible del grupo |
-| `layout` | `'auto'` · `'row'` · `'stack'` | `auto` (predeterminado) elige fila o lista según el espacio; `row` fuerza una fila (las etiquetas se parten dentro de su opción); `stack` fuerza una opción por línea |
+| `ariaLabel` | string | Nombre accesible del grupo y del selector |
+| `layout` | `'auto'` · `'scroll'` · `'dropdown'` · `'stack'` · `'row'` | `auto` (predeterminado): fila si cabe, selector compacto si no. `scroll`: siempre una fila que se desplaza en horizontal, para navegación, cambios de vista y filtros, donde las opciones deben seguir a la vista. `dropdown`: siempre compacto. `stack`: todas las opciones con su descripción, una por línea, cuando conviene compararlas. `row`: siempre una fila, las etiquetas se parten dentro de su opción |
 | `size` | `'md'` · `'lg'` | `lg` da 44 px de alto para pantallas táctiles |
 | `variant` | `'solid'` · `'subtle'` | `subtle` resalta la opción activa en neutro, para paneles densos |
 | `disabled` | boolean | Desactiva todo el control |
 
-Cuándo usar otro componente: más de 5 opciones o una lista que crece, `SelectField`; opciones que necesitan descripción, `RadioGroupField` o `ChoiceCardGroup`; cambiar de sección o de vista, `Tabs` o `ChipTabs` (navegación, se desplazan en horizontal); filtros de sí/no, `ToggleFilter`.
+Cuándo usar otro componente: más de 6 opciones o una lista que crece, `SelectField`; tarjetas con imagen o mucho texto, `ChoiceCardGroup`; secciones con su propio contenido, `Tabs` o `ChipTabs`; filtros de sí/no, `ToggleFilter`.
 
 ### DateRangeFilter
 

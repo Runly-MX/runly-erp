@@ -1,21 +1,61 @@
-import { useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "../lib/utils.js";
-import { segmentedBasis, segmentedFit } from "../lib/segmented-layout.js";
+import { observeWidth, optionText, segmentedFit, segmentedPresentation } from "../lib/segmented-layout.js";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "./DropdownMenu.jsx";
 
-// Single-choice control for short, fixed option sets (e.g. contact type). WAI-ARIA radiogroup: one tab stop, arrows /
-// Home / End move and select. Adapts to the width it actually gets (pure CSS, no observers): options share one row
-// when their labels fit and stack one per line when they do not; resizing never changes the value.
-// size "lg" gives 44px touch targets (POS screens on tablets and phones).
-// variant "subtle": neutral raised active option (dense editor panels).
-// layout "auto" (default) | "row" (always one row, labels wrap inside) | "stack" (always one option per line).
-// option.disabled disables a single option.
+// Single choice among a few fixed options (docs/developers/componentes.md, docs/RUNLY_UI_ADAPTIVE_CONTROLS.md).
+// layout "auto" (default): every option visible in one row while they fit the width the control really gets, a
+// compact dropdown (selected value + menu with descriptions) when they do not. Explicit: "row" (always one row),
+// "scroll" (one row that scrolls: navigation, view switches, filters), "stack" (all options with their
+// descriptions, one per line), "dropdown" (always compact). Fit is measured on an inert hidden copy of the row that
+// stays in layout, through one ResizeObserver shared by every instance; changing presentation never calls onChange.
+// option: { value, label, description?, icon?, disabled? }. size "lg": 44px touch targets. variant "subtle": neutral
+// raised active option for dense panels.
 export function SegmentedControl({ options = [], value, onChange, disabled = false, className, ariaLabel, size = "md", variant = "solid", layout = "auto" }) {
-  const groupRef = useRef(null);
-  const { rowEm, grow } = segmentedFit(options);
-  const basis = segmentedBasis(layout, rowEm);
+  const rootRef = useRef(null);
+  const measureRef = useRef(null);
+  const fitsRef = useRef(true);
+  const refocus = useRef(false);
+  const [fits, setFits] = useState(true);
+  const measured = layout === "auto";
+  const labelsKey = options.map(optionText).join("\u0000");
+
+  useLayoutEffect(() => {
+    const box = measureRef.current;
+    const row = box?.firstElementChild;
+    if (!measured || !row) return undefined;
+    // box: the width the control gets; row: the options at natural width (changes with fonts and text size).
+    const update = () => {
+      const pad = parseFloat(getComputedStyle(box).paddingLeft) * 2; // the track's p-1, in the current text size
+      const next = row.getBoundingClientRect().width <= box.getBoundingClientRect().width - 2 - pad; // 2 = border
+      if (next === fitsRef.current) return;
+      refocus.current = rootRef.current?.contains(document.activeElement) ?? false;
+      fitsRef.current = next;
+      setFits(next);
+    };
+    update();
+    const stopBox = observeWidth(box, update);
+    const stopRow = observeWidth(row, update);
+    return () => { stopBox(); stopRow(); };
+  }, [measured, labelsKey]);
+
+  const presentation = segmentedPresentation(layout, measured ? fits : true);
+
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    rootRef.current?.querySelector("[data-focus-target]")?.focus();
+  }, [presentation]);
+
+  const { grow } = segmentedFit(options);
   const enabled = options.map((o) => !disabled && !o.disabled);
   const activeIndex = options.findIndex((o) => o.value === value);
+  const selected = options[activeIndex];
   const tabStop = activeIndex >= 0 && enabled[activeIndex] ? activeIndex : enabled.indexOf(true);
+  const lg = size === "lg";
+  const optionPad = cn("px-2", variant === "subtle" ? "" : "sm:px-3");
+  const iconOf = (o) => (o.icon ? <o.icon className="h-4 w-4 shrink-0" aria-hidden="true" /> : null);
 
   const onKeyDown = (event) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -26,51 +66,129 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
     else if (event.key === "End") next = enabled.lastIndexOf(true);
     if (next < 0 || tabStop < 0) return;
     event.preventDefault();
-    groupRef.current?.querySelectorAll('[role="radio"]')[next]?.focus();
+    const radio = rootRef.current?.querySelectorAll('[role="radio"]')[next];
+    radio?.focus();
+    radio?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     if (next !== activeIndex) onChange?.(options[next].value);
   };
 
-  return (
-    <div
-      ref={groupRef}
-      role="radiogroup"
-      aria-label={ariaLabel}
-      aria-disabled={disabled || undefined}
-      onKeyDown={onKeyDown}
-      className={cn(
-        "inline-flex w-full flex-wrap gap-1 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-1",
-        className,
-      )}
-    >
-      {options.map((option, index) => {
-        const active = index === activeIndex;
-        return (
+  const track = "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-1";
+  const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]";
+  const activeTone = variant === "subtle"
+    ? "bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-sm ring-1 ring-[hsl(var(--border))]"
+    : "bg-[var(--brand-primary)] text-[var(--brand-primary-foreground)]";
+
+  let body;
+  if (presentation === "dropdown") {
+    body = (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild disabled={disabled}>
           <button
-            key={option.value}
             type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={!enabled[index]}
-            tabIndex={index === tabStop ? 0 : -1}
-            onClick={() => onChange?.(option.value)}
-            style={{ flexGrow: grow[index], flexShrink: 1, flexBasis: basis }}
+            data-focus-target=""
+            aria-label={ariaLabel ? `${ariaLabel}: ${selected ? optionText(selected) : "sin elegir"}` : undefined}
             className={cn(
-              "min-w-0 break-words rounded-sm px-2 text-center text-sm font-medium leading-snug transition-colors motion-reduce:transition-none",
-              variant === "subtle" ? "" : "sm:px-3",
-              size === "lg" ? "min-h-11 py-2.5" : "min-h-8 py-1.5",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-              active
-                ? variant === "subtle"
-                  ? "bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-sm ring-1 ring-[hsl(var(--border))]"
-                  : "bg-[var(--brand-primary)] text-[var(--brand-primary-foreground)]"
-                : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--card))]/60 hover:text-[hsl(var(--foreground))]",
+              "group flex w-full items-center gap-2 text-left text-sm font-medium text-[hsl(var(--foreground))] transition-colors motion-reduce:transition-none",
+              track, "px-3", lg ? "min-h-11 py-2.5" : "min-h-9 py-1.5",
+              "hover:bg-[hsl(var(--muted))]/70 data-[state=open]:bg-[hsl(var(--muted))]/70",
+              focusRing, "disabled:cursor-not-allowed disabled:opacity-50",
             )}
           >
-            {option.label}
+            {selected && iconOf(selected)}
+            <span className="min-w-0 flex-1 break-words">{selected ? selected.label : <span className="text-[hsl(var(--muted-foreground))]">Elegir</span>}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-[hsl(var(--muted-foreground))] transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
           </button>
-        );
-      })}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" aria-label={ariaLabel} className="min-w-[var(--radix-dropdown-menu-trigger-width)]">
+          <DropdownMenuRadioGroup value={activeIndex >= 0 ? String(activeIndex) : ""} onValueChange={(i) => onChange?.(options[Number(i)].value)}>
+            {options.map((option, index) => (
+              <DropdownMenuRadioItem key={option.value} value={String(index)} disabled={!enabled[index]} className={cn("items-start", lg ? "min-h-11 py-2.5" : "py-2")}>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex items-center gap-2 font-medium">{iconOf(option)}{option.label}</span>
+                  {option.description && <span className="whitespace-normal text-xs leading-snug text-[hsl(var(--muted-foreground))]">{option.description}</span>}
+                </span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  } else {
+    const stack = presentation === "stack";
+    const scroll = layout === "scroll";
+    body = (
+      <div
+        role="radiogroup"
+        aria-label={ariaLabel}
+        aria-disabled={disabled || undefined}
+        onKeyDown={onKeyDown}
+        className={cn(
+          "flex w-full gap-1", track,
+          stack && "flex-col",
+          scroll && "snap-x overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        )}
+      >
+        {options.map((option, index) => {
+          const active = index === activeIndex;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              disabled={!enabled[index]}
+              tabIndex={index === tabStop ? 0 : -1}
+              data-focus-target={index === tabStop ? "" : undefined}
+              onClick={() => onChange?.(option.value)}
+              style={layout === "row" ? { flex: `${grow[index]} 1 0%` } : undefined}
+              className={cn(
+                "min-w-0 break-words rounded-sm text-sm font-medium leading-snug transition-colors motion-reduce:transition-none",
+                optionPad, lg ? "min-h-11 py-2.5" : "min-h-8 py-1.5",
+                stack ? "px-3 text-left" : "text-center",
+                scroll ? "flex-none snap-start whitespace-nowrap" : layout === "row" ? "" : "flex-auto",
+                focusRing, "disabled:cursor-not-allowed disabled:opacity-50",
+                active ? activeTone : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--card))]/60 hover:text-[hsl(var(--foreground))]",
+              )}
+            >
+              {option.icon && <option.icon className="mr-1.5 inline h-4 w-4 align-[-3px]" aria-hidden="true" />}
+              {option.label}
+              {stack && option.description && <span className={cn("mt-0.5 block text-xs font-normal", active && variant !== "subtle" ? "opacity-90" : "text-[hsl(var(--muted-foreground))]")}>{option.description}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={rootRef} data-presentation={presentation} className={cn("inline-flex w-full min-w-0 max-w-full flex-col align-middle", className)}>
+      {measured && (
+        // Same row at natural width, laid out but invisible and inert. Its width is the control's, never its content's.
+        <div ref={measureRef} aria-hidden="true" inert className="pointer-events-none invisible h-0 overflow-hidden whitespace-nowrap border border-transparent px-1">
+          <div className="flex w-max gap-1">
+          {options.map((option) => {
+            // Text labels are drawn by ::before so the copy adds no text nodes (getByText in E2E scripts stays unique).
+            const text = typeof option.label === "string" || typeof option.label === "number";
+            return (
+              <button
+                key={option.value}
+                type="button"
+                tabIndex={-1}
+                data-label={text ? String(option.label) : undefined}
+                className={cn("flex-none text-sm font-medium leading-snug", optionPad, text && "before:content-[attr(data-label)]")}
+              >
+                {option.icon && <option.icon className="mr-1.5 inline h-4 w-4 align-[-3px]" aria-hidden="true" />}
+                {text ? null : option.label}
+              </button>
+            );
+          })}
+          </div>
+        </div>
+      )}
+      {body}
+      {presentation !== "stack" && selected?.description && (
+        <p className="mt-1.5 text-sm text-[hsl(var(--muted-foreground))]">{selected.description}</p>
+      )}
     </div>
   );
 }
