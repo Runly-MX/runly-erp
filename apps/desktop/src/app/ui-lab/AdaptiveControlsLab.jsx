@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { BarChart3, LineChart, PieChart, Table2 } from "lucide-react";
 import { Button, SegmentedControl, SliderRow } from "@runly/ui";
+import { CoreScopeTabs } from "../../modules/runly.core/components/CoreSettingsTabs.jsx";
 
 const o = (...labels) => labels.map((label) => ({ value: label, label }));
 const icon = (Icon, text) => ({ value: text, label: <span className="inline-flex items-center justify-center gap-1.5"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{text}</span> });
@@ -79,6 +80,21 @@ function ToolbarCase({ id, layout }) {
   );
 }
 
+// The header of the MirAI e IA screen (AiSettingsScreen): scope pills, then the sections bar across the full width.
+function MiraiHeader() {
+  const [scope, setScope] = useState("instance");
+  const [section, setSection] = useState("simple");
+  return (
+    <>
+      <CoreScopeTabs value={scope} onChange={setScope} />
+      <div data-case="secciones" data-frame="full" data-value={section} data-changes="0">
+        <SegmentedControl layout="scroll" ariaLabel="Sección" value={section} onChange={setSection} variant="subtle"
+          options={[{ value: "simple", label: "Básico" }, { value: "advanced", label: "Avanzado" }, { value: "usage", label: "Consumo" }]} />
+      </div>
+    </>
+  );
+}
+
 // Inside a form: choosing an option, in either presentation, must never submit it.
 function FormCase() {
   const [value, setValue] = useState("Económico");
@@ -102,6 +118,10 @@ export default function AdaptiveControlsLab() {
         <div className="w-64"><SliderRow label="Ancho del contenedor" value={width} min={20} max={100} zero={100} format={(v) => `${v}%`} onChange={setWidth} /></div>
       </header>
       <main className="space-y-4" style={{ width: `${width}%` }}>
+        <section className="space-y-4 rounded-md border border-[hsl(var(--border))] p-3">
+          <h2 className="text-sm font-medium">MirAI e IA: encabezado (ámbito y secciones)</h2>
+          <MiraiHeader />
+        </section>
         <section className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
           <h2 className="text-sm font-medium">Presentaciones del perfil de MirAI</h2>
           {PRESENTATIONS.map((layout) => (

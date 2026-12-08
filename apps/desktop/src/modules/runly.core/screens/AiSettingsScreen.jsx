@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorState, PageHeader, SegmentedControl, Skeleton } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider.jsx";
 import { runly } from "../../../lib/runly.js";
-import { CoreSettingsTabs } from "../components/CoreSettingsTabs.jsx";
+import { CoreScopeTabs, CoreSettingsTabs } from "../components/CoreSettingsTabs.jsx";
 import { InstanceScopeAlert } from "../components/PlatformOwnerCard.jsx";
 import { usePlatformOwner } from "../lib/usePlatformOwner.js";
 import { AiSimpleSettings } from "../components/ai/AiSimpleSettings.jsx";
@@ -66,7 +66,7 @@ export default function AiSettingsScreen() {
         ) : (
           <>
             {hasInstance && hasCompany && (
-              <SegmentedControl layout="scroll" ariaLabel="Ámbito" value={active} onChange={(v) => { setScope(v); setView("simple"); }} variant="subtle" options={[{ value: "instance", label: "Instancia" }, { value: "company", label: "Esta empresa" }]} />
+              <CoreScopeTabs value={active} onChange={(v) => { setScope(v); setView("simple"); }} />
             )}
             {active === "company" && <AiCompanyMode data={query.data} token={token} onData={setData} />}
             <SegmentedControl layout="scroll"

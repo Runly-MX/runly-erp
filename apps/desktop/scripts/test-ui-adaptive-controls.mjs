@@ -61,6 +61,10 @@ function measure() {
         if (w > 0.5 && hh > 0.5) out.problems.push(`${id}: "${name}" overlaps "${radios[j].textContent.trim()}"`);
       }
     });
+    // A row that does not overflow must span its control (options bunched on the left read as broken).
+    if (presentation === "segmented" && rects.length && control.scrollWidth <= control.clientWidth + 1 && rects.at(-1).right < c.right - 8) {
+      out.problems.push(`${id}: options do not fill the control (${Math.round(c.right - rects.at(-1).right)}px empty)`);
+    }
     info.rows = new Set(rects.map((r) => Math.round(r.top))).size;
     if (info.rows !== 1 && info.rows !== radios.length) out.problems.push(`${id}: ${info.rows} rows for ${radios.length} options (orphan row)`);
     if (presentation === "segmented" && info.rows !== 1 && radios.length > 1) out.problems.push(`${id}: segmented control on ${info.rows} rows`);

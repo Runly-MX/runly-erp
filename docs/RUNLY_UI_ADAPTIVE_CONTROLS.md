@@ -37,7 +37,7 @@ All previous props keep their meaning; additions are optional.
 
 | Presentation | When | Looks |
 |---|---|---|
-| Segmented | `auto` while the options fit; `row`; `scroll` | all options in one row (scroll: the row scrolls horizontally, snap, hidden scrollbar) |
+| Segmented | `auto` while the options fit; `row`; `scroll` | all options in one row spanning the control (scroll: options fill the row while they fit and keep their label width when they do not, then the row scrolls horizontally, snap, hidden scrollbar) |
 | Dropdown / menu | `auto` when they do not fit; `dropdown` | one select-height trigger with the selected label (icon optional) and a chevron; the menu lists every option with icon, label, description, selected dot and disabled state (existing `glass-floating` menu) |
 | Stack | `stack` only | every option with its description, one per line, for decisions where alternatives must be compared |
 
@@ -82,6 +82,10 @@ MirAI e IA (acceptance case), data only, same values and business logic:
 - Empresas de la instancia: labels "Heredar configuración" / "Requerir autorización" with descriptions "Las empresas
   heredan la configuración compartida de la instancia." / "Las empresas no usan IA hasta que las autorices."
 - Heredar / Propia / Desactivada (AiCompanyMode): untouched; segmented from about 240px of control, compact below.
+- Screen header (review 2026-12-07): the scope is no longer a second option bar. `CoreScopeTabs` (next to
+  `CoreSettingsTabs`, same pill styles and icons) reads "Configurar para: Instancia / Esta empresa" as the screen's
+  context; Básico / Avanzado / Consumo stays a `scroll` segmented bar, which now spans the full width (before, scroll
+  options kept their natural width and bunched on the left; the test now fails any row that does not fill its control).
 
 Hand-rolled radiogroups/tablists (about 60, listed in V1): the three candidates were reviewed. `CalendarToolbar` and
 `ChatSubviewBar` are correct tablists with short labels in a fixed grid/bar; `LabelTemplateBar` is a wrapping set of

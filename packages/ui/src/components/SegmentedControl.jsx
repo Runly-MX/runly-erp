@@ -145,7 +145,8 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
                 "min-w-0 break-words rounded-sm text-sm font-medium leading-snug transition-colors motion-reduce:transition-none",
                 optionPad, lg ? "min-h-11 py-2.5" : "min-h-8 py-1.5",
                 stack ? "px-3 text-left" : "text-center",
-                scroll ? "flex-none snap-start whitespace-nowrap" : layout === "row" ? "" : "flex-auto",
+                // scroll: fill the row while the options fit, never shrink below their label (then the row scrolls)
+                scroll ? "flex-auto shrink-0 snap-start whitespace-nowrap" : layout === "row" ? "" : "flex-auto",
                 focusRing, "disabled:cursor-not-allowed disabled:opacity-50",
                 active ? activeTone : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--card))]/60 hover:text-[hsl(var(--foreground))]",
               )}
