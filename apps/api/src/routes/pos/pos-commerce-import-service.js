@@ -5,6 +5,7 @@
 // sale from today's catalog: amounts, taxes and folio are the device's, verified (envelope hash, totals, receipt hash).
 // Every answer is an ack signed by the instance key, bound to the operation id, entity id, content hash and state.
 import { createHash } from 'node:crypto';
+import { createEdgeCommercialEvents } from '../../edge/edge-commercial-events.js';
 import { validateEnvelopeV2, canonicalJson } from '@runly/local-identity';
 import { CommerceError, amount, decimal, sum } from './pos-contracts.js';
 import { createPosCommandService } from './pos-command-service.js';
@@ -112,12 +113,13 @@ export function checkPolicy(device, type, p, { channel, reviewed, nowMs }) {
 // every sale consumes the ledger inside its inbox transaction (the second sale of the last unit is refused with
 // INSUFFICIENT_STOCK and applies nothing), and every sale carries refund authority 'EDGE', so any terminal of the same
 // outlet may refund it once. Without it (central instance) behaviour is unchanged.
-export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now(), sharedStock = false }) {
+export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now(), sharedStock = false, commercialAuthority = null }) {
   const commands = createPosCommandService({ prisma });
   const folios = createPosFolioService({ prisma });
   const stock = createCatalogCommerceStock({ prisma });
   const sellables = sharedStock ? createCatalogSellablesService({ prisma, supabaseAdmin: null }) : null;
   const may = (device, userId, capability) => (device.users ?? []).find((u) => u.userId === userId)?.capabilities?.includes(capability) === true;
+  const events = commercialAuthority ? createEdgeCommercialEvents({ prisma, sign, authority: commercialAuthority }) : null;
 
   /**
    * Edge only (F03-B2 P0). A device signature proves WHO sent a sale and that it was not altered, not that the sale is
@@ -332,7 +334,9 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       await tx.posCommerceResolution.create({ data: { companyId: device.companyId, inboxId: row.id, action: extra.resolution.action, fromState: extra.resolution.fromState, toState: row.state, note: extra.resolution.note, actorId: extra.resolution.actorId } });
     }
     const ack = await makeAck(device, row);
-    return tx.posCommerceInbox.update({ where: { id: row.id }, data: { ack } });
+    row = await tx.posCommerceInbox.update({ where: { id: row.id }, data: { ack } });
+    if (events) await events.record(tx, row, device);
+    return row;
   }
 
   /** One operation, one transaction. Returns the inbox row (with its signed ack). */
@@ -363,6 +367,9 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
           }
           checkIntegrity(type, op.payload, op.attachments);
           checkScope(device, type, op.payload);
+          if (events && ['origin','originEdgeId','authorityGeneration','delegationId','delegationRef','eventId'].some((k) => Object.hasOwn(op.payload, k) || Object.hasOwn(op, k))) {
+            reject('REJECTED_AUTH', 'CLIENT_AUTHORITY_METADATA', 'El origen y la autoridad solo los determina el servidor.');
+          }
           checkPolicy(device, type, op.payload, { channel, reviewed, nowMs: now() });
           const apply = { SALE: () => applySale(tx, device, op, op.payload, op.attachments, reviewed), CASH_SESSION_OPEN: () => applyOpen(tx, device, op, op.payload),
             CASH_MOVEMENT: () => applyMovement(tx, device, op, op.payload), CASH_SESSION_CLOSE: () => applyClose(tx, device, op, op.payload),

@@ -8123,11 +8123,32 @@ model PosCommerceInbox {
   updatedAt   DateTime  @default(now()) @map("updated_at")
 
   resolutions PosCommerceResolution[]
+  event       PosCommerceEvent?
 
   @@unique([companyId, opId, payloadHash], map: "pos_commerce_inbox_op_content_key")
   @@index([companyId, state])
   @@index([deviceId, seq])
   @@map("pos_commerce_inbox")
+}
+
+model PosCommerceEvent {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  cursor              BigInt   @unique @map("export_cursor")
+  inboxId             String   @unique @db.Uuid @map("inbox_id")
+  companyId           String   @db.Uuid @map("company_id")
+  outletId            String   @db.Uuid @map("outlet_id")
+  originEdgeId        String   @db.Uuid @map("origin_edge_id")
+  originKind          String   @map("origin_kind")
+  authorityGeneration Int      @map("authority_generation")
+  delegationRef       String?  @map("delegation_ref")
+  integrityHash       String   @map("integrity_hash")
+  kid                 String
+  sig                 String
+  createdAt           DateTime @default(now()) @map("created_at")
+  inbox               PosCommerceInbox @relation(fields: [inboxId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, outletId, originEdgeId, cursor], map: "pos_commerce_event_scope_cursor_idx")
+  @@map("pos_commerce_event")
 }
 
 model PosCommerceResolution {

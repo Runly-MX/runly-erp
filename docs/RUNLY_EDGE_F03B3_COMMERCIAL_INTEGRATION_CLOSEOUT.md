@@ -65,8 +65,27 @@ de Edge. La entrega recuperada requiere supervisor y no ordena pagar de nuevo.
 
 ## Estado restante
 
-La fase continúa: faltan los metadatos y contrato durable para F03-C,
-su segundo checkpoint, completar el espacio de trabajo Edge, endurecer y ampliar
+Checkpoint 2 verificado con `verify-edge-events.mjs` (7 escenarios) y repetición
+completa de `edge-pos-lab.mjs`, evidencia local
+`.artifacts/f03b3-edge-pos-38888-41041bed/`. La venta y devolución hechas por UI
+cuentan con diez eventos para diez operaciones aceptadas, origen real, generación
+real, firma y ninguna delegación inventada. La consulta inicial de generación
+usaba un campo que el comando de sondeo no expone; la aserción consulta ahora la
+identidad administrativa real del Edge, sin sustituir la generación por una constante.
+
+La migración PostgreSQL `20270208000000_edge_commercial_events` crea solamente
+una proyección inmutable de metadatos con referencia a la bandeja. No duplica
+snapshots. La decisión está en `docs/ADR_F03B3_DURABLE_COMMERCIAL_EVENTS.md`.
+Se verificaron conservación de históricos sin origen inventado, rollback de una
+migración parcial y reejecución, ausencia de deriva Prisma, firma y paginación,
+idempotencia, rechazo de origen manipulado por cliente y fallo transaccional del
+evento tanto en venta como en devolución sin efectos financieros parciales.
+La delegación del escenario es sintética, firmada y verificada localmente,
+incluida su vinculación a la clave del Edge; no implementa transporte ni provisión
+desde una instancia central. Los eventos históricos sin evidencia no son exportables.
+Referencia de rendimiento de esta repetición: ventas n=15, p50 86 ms, p95 151 ms.
+
+La fase continúa: falta completar el espacio de trabajo Edge, endurecer y ampliar
 recuperación e incidencias y ejecutar las regresiones y el laboratorio final.
 Este documento todavía no certifica el cierre completo de F03-B3.
 
@@ -74,7 +93,7 @@ Este documento todavía no certifica el cierre completo de F03-B3.
 |---|---|
 | Checkpoint UI de devolución entre cajas | APTO CON CONDICIONES: loopback, laboratorio sintético |
 | Cierre completo de F03-B | NO APTO: capacidades y regresiones pendientes |
-| Inicio de F03-C | NO APTO: metadatos y segundo checkpoint pendientes |
+| Inicio de F03-C | NO APTO: cierre integrado y regresiones todavía pendientes |
 | Edge para laboratorio | APTO CON CONDICIONES: solo el recorrido verificado |
 | Producción | NO APTO |
 

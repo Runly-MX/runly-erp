@@ -60,7 +60,7 @@ export function createOfflineDevicesRouter({ prisma, getUserContext, resolveTena
 
 // F01-E: device-authenticated read of the cashier catalog projection. NO user session (the device proves possession
 // of its provisioned key); mount it without the user auth middleware.
-export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false }) {
+export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false, commercialAuthority = null }) {
   const app = new Hono()
   const devices = service ?? createOfflineDeviceService({ prisma })
   const catalog = projection ?? createOfflineCatalogProjectionService({ prisma, instanceId: devices.instanceId, supabaseAdmin, ...(now ? { now } : {}) })
@@ -113,7 +113,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
   const COMMERCE_CAPS = ['pos.sale.create', 'pos.session.open']
   const MAX_SYNC_BYTES = 16 * 1024 * 1024
   const clock = now ?? (() => Date.now())
-  const importer = createPosCommerceImportService({ prisma, sign: devices.sign, instanceId: devices.instanceId, now: clock, sharedStock })
+  const importer = createPosCommerceImportService({ prisma, sign: devices.sign, instanceId: devices.instanceId, now: clock, sharedStock, commercialAuthority })
   const recovery = createPosCommerceRecoveryService({ prisma, devices, importer, now: clock })
   // Same proof as every sync route; a REVOKED device may still prove possession, but only the recovery route accepts it.
   async function proven(c, raw, { allowRevoked = false } = {}) {

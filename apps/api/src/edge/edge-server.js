@@ -4,11 +4,13 @@
 // matrix (packages/local-identity edge-authority.js): what F03-A does not implement answers 409
 // EDGE_AUTHORITY_NOT_IMPLEMENTED. No SQL, shell, file or generic command endpoint exists here.
 import { Hono } from 'hono'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { createServer } from 'node:https'
-import { edgeMay, EDGE_IMPLEMENTED } from '@runly/local-identity'
+import { edgeMay, EDGE_IMPLEMENTED, verifyDelegation } from '@runly/local-identity'
+import { verifyEd25519, rawPublicKey, privateKeyFromPkcs8 } from '@runly/local-identity/node'
+import { createEdgeCommercialEvents } from './edge-commercial-events.js'
 import { createOfflineDevicesRouter, createOfflineDeviceSyncRouter } from '../routes/offline-devices.js'
 import { createOfflineCatalogProjectionService } from '../services/offline-catalog-projection-service.js'
 import { createEdgeCommerceDeviceRouter, createEdgeCommerceAdminRouter } from './edge-commerce.js'
@@ -49,6 +51,17 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   const topology = identity.mode === 'PERMANENT' ? 'EDGE_PERMANENT' : 'EDGE_HYBRID'
   const env = { RUNLY_OFFLINE_SIGNING_KEY: edge.signingPkcs8, RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY: edge.rootKey.publicKey }
   const service = createOfflineDeviceService({ prisma, now, env })
+  const commercialAuthority = async () => {
+    const base = { edgeId: identity.edgeId, companyId: identity.companyId, outletId: identity.outletId }
+    if (identity.mode === 'PERMANENT') return { ...base, kind: 'PERMANENT_EDGE', generation: identity.generation }
+    // Real delegation provisioning is F03-C; an arbitrary resources object cannot stamp a commercial event.
+    if (!edge.delegationToken || !edge.centralTrust) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
+    const verified = await verifyDelegation(edge.delegationToken, { trust: edge.centralTrust, edgeId: identity.edgeId, now: now(), minGeneration: edge.minAuthorityGeneration ?? 0, verify: verifyEd25519 })
+    const d = verified.delegation
+    if (!verified.ok || d.edgeKey !== rawPublicKey(privateKeyFromPkcs8(edge.signingPkcs8)) || d.companyId !== identity.companyId || d.outletId !== identity.outletId || !COMMERCE.every(([resource, op]) => edgeMay({ topology, resource, op, delegation: d }).ok)) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
+    return { ...base, kind: 'DELEGATED_EDGE', generation: d.generation, delegationRef: createHash('sha256').update(edge.delegationToken).digest('hex') }
+  }
+  const commercialEvents = createEdgeCommercialEvents({ prisma, authority: commercialAuthority, sign: service.sign })
   const sessions = new Map()
   const loginOk = limiter(10, 60_000, now), requestOk = limiter(600, 60_000, now)
   const peers = new Map() // remote address -> requests (laboratory evidence of who talks to the Edge; no payloads)
@@ -136,10 +149,18 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   const projection = createOfflineCatalogProjectionService({ prisma, instanceId: service.instanceId, now })
   app.route('/', createEdgeCommerceDeviceRouter({ prisma, projection }))
-  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true }))
+  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true, commercialAuthority }))
   app.route('/', createOfflineDevicesRouter({ prisma, service, getUserContext, resolveTenantContext }))
 
   // ---- administration ----
+  app.get('/edge/events', admin, async (c) => {
+    try {
+      return c.json({ data: await commercialEvents.page({ companyId: identity.companyId, outletId: identity.outletId, edgeId: identity.edgeId, after: c.req.query('after') ?? '0', limit: c.req.query('limit') ? Number(c.req.query('limit')) : 50 }) })
+    } catch (err) {
+      if (err.status === 400) return c.json({ error: err.message, code: err.code }, 400)
+      throw err
+    }
+  })
   app.get('/edge/status', admin, async (c) => {
     const [devices, products, latest, size, incidents] = await Promise.all([
       service.list({ companyId: identity.companyId, actorId: c.get('actorId') }).catch((e) => ({ error: e.code ?? 'ERROR' })),

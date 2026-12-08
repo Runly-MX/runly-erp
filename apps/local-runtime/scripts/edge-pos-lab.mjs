@@ -84,6 +84,8 @@ try {
   process.env.RUNLY_LAB_SESSION = RUN
   writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-pos-lab.mjs', run: RUN, pid: process.pid, createdAt: new Date().toISOString() }))
   B = await startRealBackend({ products: 300 })
+  B.sql('DROP TABLE pos_commerce_event;')
+  B.sql(readFileSync(resolve('prisma/migrations/20270208000000_edge_commercial_events/migration.sql'), 'utf8'))
   // Prisma's schema diff omits SQL triggers. Install the real ledger projection, as verify-edge-commerce does.
   const stockSql = readFileSync(resolve('prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8')
   B.sql(stockSql.match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)[0])
@@ -350,6 +352,11 @@ try {
   const inbox = await B.db.posCommerceInbox.groupBy({ by: ['state'], where: { companyId: A }, _count: true })
   const applied = inbox.find((i) => i.state === 'APPLIED')?._count ?? 0
   step('P14. every accepted operation is a durable inbox event on the Edge (state APPLIED); the refused one is recorded as RECONCILE with its reason, not applied', applied >= 7 && inbox.some((i) => i.state === 'RECONCILE'), JSON.stringify(inbox))
+  const exportEvents = await B.db.posCommerceEvent.findMany({ where: { companyId: A }, include: { inbox: true }, orderBy: { cursor: 'asc' } })
+  const authorityIdentity = (await adminCall('GET', '/edge/status')).body.data.identity
+  step('B3-8. real UI sale and cross-register refund have signed durable events with trusted Edge identity/generation, no invented delegation and one event per accepted operation',
+    exportEvents.length === applied && exportEvents.some((e) => e.inbox.opType === 'REFUND') && exportEvents.some((e) => e.inbox.opType === 'SALE') && exportEvents.every((e) => e.originEdgeId === init.edgeId && e.authorityGeneration === authorityIdentity.generation && e.originKind === 'PERMANENT_EDGE' && e.delegationRef === null && e.integrityHash && e.sig),
+    `${exportEvents.length} events for ${applied} accepted operations`)
   const sellTimes = []
   const reopen = await till(T1, 'open', { opId: randomUUID(), opening: '100.00' })
   for (let i = 0; i < 15 && reopen.ok; i++) { const r = await sell(T1, [[BULK.sku, 1]], '500.00'); if (r.commit?.state === 'CONFIRMED_EDGE') sellTimes.push(Math.round(r.chargeMs + r.commitMs)) }
