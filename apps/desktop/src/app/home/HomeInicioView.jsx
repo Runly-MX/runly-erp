@@ -2,7 +2,7 @@
 // composer, real shortcuts as soft icon tiles, recents and favorites.
 // The entrance plays once per page load (first Inicio mount); later visits,
 // counters, server data and typing never replay it.
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Clock3, History, LayoutGrid, Plus, SlidersHorizontal, Star } from "lucide-react";
@@ -14,7 +14,8 @@ import { buildHomeShortcuts, getGreeting } from "../../lib/homeViews";
 import { QUICK_ACTIONS } from "../../lib/quickActionRegistry";
 import { glassTileStyle } from "../../lib/paletteAccent";
 import { useChatUnreadCount } from "../../modules/runly.chat/hooks/useChatConversations";
-import { LAYOUT_GLIDE, fadeRise, staggerChildren } from "../../lib/motion";
+import { fadeRise, staggerChildren } from "../../lib/motion";
+import { useGlide } from "../../lib/useGlide";
 import { ModuleIcon } from "../../components/ModuleCard";
 import { HomeComposer } from "./HomeComposer";
 import { MiraiCompanion } from "./MiraiCompanion";
@@ -124,6 +125,8 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
   // Every favorite is listed (so each one can be removed from here), not only those absent from Continuar.
   const favoriteModules = useMemo(() => favorites.map((k) => byKey.get(k)).filter(Boolean), [favorites, byKey]);
   const unreadChat = useChatUnreadCount();
+  const composerRef = useRef(null);
+  useGlide(composerRef, searchMode);
   const shortcuts = useMemo(() => buildHomeShortcuts(modules.map((m) => m.key), QUICK_ACTIONS), [modules]);
 
   // A MirAI conversation takes the Inicio: the greeting and shortcuts cede their place.
@@ -138,7 +141,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
   }
 
   // A Home conversation (queries, records, files) takes the Inicio, laid out like a chat with the composer at the bottom.
-  // CX13: one transformation, not two pages: the composer glides to the bottom (shared layout), the greeting and
+  // CX13: one transformation, not two pages: the composer stays one persistent box, the greeting and
   // shortcuts fade out while the conversation takes their place. Only opacity and transform move.
   return (
     <AnimatePresence initial={false} mode="popLayout">
@@ -154,10 +157,12 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       animate="show"
       variants={staggerChildren(0.02)}
       className={cn(
-        "relative mx-auto flex w-full max-w-3xl flex-col items-center px-5 pb-10 text-center transition-[padding] duration-200 ease-out md:px-6",
-        searchMode ? "pt-6 md:pt-8" : "pt-[clamp(1.25rem,9dvh,7rem)] md:pt-[clamp(2rem,13dvh,9rem)]",
-        // Searching on desktop: the box sinks to the bottom of the screen and results open above it, like a chat.
-        searchMode && !isMobile && "min-h-[calc(var(--shell-viewport-height,100dvh)-5rem)]",
+        "relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center px-5 text-center transition-[padding] duration-200 ease-out md:px-6",
+        // Idle (CX16): the set is centered in the room the screen gives it (a little above the middle), so it neither
+        // sinks toward the footer on tall screens nor needs a scroll when it fits; when it does not fit it just scrolls.
+        searchMode ? "pb-10 pt-6 md:pt-8" : "justify-center pb-[clamp(1rem,4dvh,3rem)] pt-3 md:pt-4",
+        // Searching on desktop: the box sinks to the bottom of the room the screen gives it (flex-1) and results open
+        // above it, like a chat. Sized by the layout, not by a viewport guess, so it never adds a scroll of its own.
       )}
     >
       {/* Desktop shows this menu next to the view switcher (WorkspaceHome). */}
@@ -194,8 +199,8 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
       </div>
 
       {!isMobile && (
-        // layout="position": when searching starts the composer glides down to the bottom instead of jumping.
-        <motion.div variants={fadeRise} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
+        // useGlide: when searching starts (and when it ends) the composer glides between its places instead of jumping.
+        <motion.div ref={composerRef} variants={fadeRise} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
           <HomeComposer variant="hero" opensUp={searchMode} onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} onRecord={onRecord} onSearch={onSearch} />
         </motion.div>
       )}
@@ -238,7 +243,8 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
 
       {!searchMode && <HomePulse modules={modules} />}
 
-      <div className={cn("mt-10 flex w-full flex-col gap-6 md:mt-14", searchMode && "hidden")}>
+      {/* No empty block (and no margin) when there is nothing to list. */}
+      <div className={cn("mt-10 flex w-full flex-col gap-6 empty:hidden md:mt-14", searchMode && "hidden")}>
         <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" oneLine={!isMobile} carousel={isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
         <AppRow
           title="Favoritos"

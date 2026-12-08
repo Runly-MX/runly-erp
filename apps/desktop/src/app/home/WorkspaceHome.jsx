@@ -493,10 +493,10 @@ export function WorkspaceHome() {
               </div>
             </aside>
           )}
-          <div className={cn("relative min-w-0 flex-1", fullHeight && "flex min-h-0 flex-col")}>
+          <div className={cn("relative min-w-0 flex-1", view === "inicio" && "flex flex-col", fullHeight && "min-h-0")}>
           {/* No initial={false} on AnimatePresence: it would also switch off the Inicio entrance inside. */}
           <AnimatePresence mode="wait" custom={direction}>
-            <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className={cn("relative w-full", fullHeight && "flex min-h-0 flex-1 flex-col")}>
+            <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className={cn("relative w-full", view === "inicio" && "flex flex-1 flex-col", fullHeight && "min-h-0")}>
               {view === "inicio" && (
                 <HomeInicioView
                   modules={availableModules}

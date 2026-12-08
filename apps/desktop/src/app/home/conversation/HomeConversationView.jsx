@@ -133,7 +133,7 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
         </motion.div>
 
         {(continueFrom || replyTo || !isMobile) && (
-          <footer className="mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-2 px-3 pb-4 pt-2 md:px-0">
+          <footer className="mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-2 px-3 pb-4 pt-2 md:px-0 md:pb-10">
             {replyTo && <ReplyChip reply={replyTo} onClear={onClearReply} />}
             {continueFrom && !replyTo?.plan && (
               <div className="flex w-full items-center gap-2 rounded-full bg-(--brand-primary)/10 px-3 py-1.5 text-xs">

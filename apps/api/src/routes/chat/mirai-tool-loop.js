@@ -36,7 +36,8 @@ export async function runMiraiToolLoop({
       }
       toolLog.push({
         name, ms: Date.now() - t0, ok: !result?.error,
-        ...(name === "web_search" ? { query: String(args?.query ?? "").slice(0, 200) } : {}),
+        // CX15: the run audit keeps no search text (it can carry names, folios or other private words): only its size.
+        ...(name === "web_search" ? { queryChars: String(args?.query ?? "").length } : {}),
       });
       messages.push({ role: "tool", tool_call_id: call.id, content: clampToolResult(result) });
     }

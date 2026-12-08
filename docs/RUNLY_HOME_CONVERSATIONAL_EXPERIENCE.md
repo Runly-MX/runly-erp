@@ -225,3 +225,50 @@ Local, git-ignored (synthetic data): `.e2e/shots/home-cx/` - `actions-hover.png`
 - No database migration.
 
 Publication, push and deploy wait for the owner's authorization.
+
+## CX15 / CX16 consolidation (2026-12-08)
+
+### Correction to the CX13 follow-up
+The previous section said the Inicio composer kept its search glide (`layout="position"`). It did not: that attribute was removed together with the shared layout in `0acf6649d`, so the composer had been jumping between its idle and search places. Restored in this round with a localized FLIP (below).
+
+### Repository state
+`main` is 24+ commits ahead of `origin/main`, `origin/main` has nothing new. The range contains unrelated sessions' work (Runly Games and Orbit, adaptive controls, SegmentedControl) mixed linearly between the CX commits (`fb7a023cb` ... `4c5236585`, `7ac79c2fe`, `0acf6649d`). Nothing was reset, stashed, rebased or force-pushed; other sessions' dirty files were not staged. Nothing was pushed or published (see "Publication").
+
+### CX16: idle layout and vertical distribution
+Reproduced with `.e2e/home-cx16-idle.mjs` (1440x900, 1366x650, 1920x1080, 1280x800, 1440x1400, 390x780; light and dark): typing then deleting (Backspace, select all and delete, Escape, blur, three cycles, and back from a conversation) always returned to the same layout, to the pixel. No stuck search state was found in Chromium. What was wrong is the idle layout itself:
+
+| Cause | Evidence (1440x900) | Fix |
+|---|---|---|
+| Fixed top padding `13dvh` plus stacked content pushed the set low and left a gap above | greeting at y=419, content 925 px in a 796 px area, the Favoritos row below the fold, footer pressed | the section is `flex-1 justify-center` with small paddings; a short set is centered, a long one just scrolls |
+| An empty list container still added `mt-14` | 56 px of blank margin when there are no recents or favorites | `empty:hidden` |
+| Search mode used `min-h: 100dvh - 5rem`, a viewport guess | 84-96 px of scroll of its own | `flex-1` through the layout chain (`Inicio` wrappers are flex columns) |
+| Conversation footer composer 24 px lower than the search composer | composer jump 24 px on send | footer `md:pb-10`: 2 px |
+
+After: idle overflow 129 px -> 24 px at 1440x900 (the remaining 24 px is the test company's real content: pulse card plus Favoritos row), 0 at 1080 and taller; search state overflow 0. Evidence: `.e2e/shots/home-cx16/` (`a-1440x900-*` before, `n3-*` after: idle, search, cleared, select-all, escape, blur, cycled, back from a conversation).
+
+Transition in both directions: `useGlide` (`apps/desktop/src/lib/useGlide.js`) measures one `offsetTop` when `searchMode` flips and animates a `translateY` with the Web Animations API (compositor only, 280 ms, `EASE.out`); a window resize refreshes the stored position so it never glides from a stale one. Sampled per frame: idle -> search `415, 429, 427, 509, 631, 669, 697, 737, 746, 750, 751, 752`, search -> idle `752, 756, 670, 599, 503, 474, 441, 425, 421, 417, 416, 415`; with reduced motion it jumps. No `layoutId`, no Motion layout.
+
+### CX15 performance (first frame with limited CPU)
+Build, CPU 4x, 4 s response latency, three runs: first long task 202-211 ms (was 240-480 ms after `0acf6649d`, 725 ms before it). The later answer-render long task no longer appears. CPU 1x: no long tasks, worst frame 33 ms, shell with the message at 8 ms. The target of 100-150 ms at 4x was not reached; the rest is style recalculation of the Inicio and the new tree in one commit. The next step would be splitting that commit, which was left out of this bounded cycle.
+
+### WebKit (blocked, not certified)
+Playwright WebKit on Windows loads the login page and the app, but the page freezes about 5-10 s after login on every authenticated route, including `/app/m/runly.projects` (so it is not Home-specific), with no console error and no repeated network traffic. Not caused by ResizeObserver, IntersectionObserver, `backdrop-filter` or CSS animations (each disabled in turn). It could not be determined whether it predates this work or is a lab limitation, so the WebKit checklist (first query, focus, clipboard, downloads, safe areas, long conversations) is NOT verified, and no iPhone or Android device was tested.
+
+### Capability matrix (from the code, no browser run on WebKit)
+| Content | Supported today |
+|---|---|
+| MirAI / Runly message | copy (plain), copy Markdown, download .md/.txt, reply, reply to a fragment, regenerate (MirAI) |
+| Result table | copy visible page as table, copy a row, reply about a row, export Excel / report (existing mechanisms) |
+| Chart | copy as image (when the browser allows it), download PNG, download SVG |
+| Search result file | open in Archivos (menu "Ver en Archivos") |
+| Photos, galleries, location cards | not connected to the representation selector in this round; documented as next evolution |
+Actions the browser or the content cannot do are not shown (no placeholder buttons). Quantity questions use the numeric answer without a provider (`fb7a023cb`, covered by the lab). Structured references keep server checks (company isolation, permissions, expiry), as covered by lab 18/18 and the CX3 tests.
+
+### Shared contrast decision
+`strictContrast` stays opt-in (`AA_FOREGROUND_MODULES`: catalog and POS). A filled control with a mid blue falls at about 3.7-4.0:1 with white text because the foreground rule (`l < 65` means white) trades AA for the established look; making dark text or a darker fill the default would change every module and POS, so it was not changed. Proposal for a separate task: derive a `--brand-primary-fill` (lightness reduced until white reaches 4.5:1, as `strictFill` already does) and use it only for filled controls, with a per-company switch first, then default. Home keeps its own accessible fills (CX8).
+
+### MirAI telemetry privacy
+`chat_mirai_run` (written per run, read only through aggregate admin and company usage reports and Studio; no endpoint returns `tool_calls`) stored the text of every `web_search` query, up to 200 characters, with no specific retention. The text can carry names, folios or other private words typed by the person. The audit now stores only `queryChars` (the size): `mirai-tool-loop.js`, test `mirai-tool-loop-privacy.test.js`. Historical rows were not touched; no purge job exists for them (a retention policy is a follow-up, reusing the existing company data-retention mechanism rather than a new audit subsystem). Metrics (tool name, latency, ok, tokens) are kept.
+
+### Publication
+Not performed. Reasons: (1) the unpublished range includes other sessions' work that is not covered by this authorization; (2) the WebKit gate above is open; (3) the full integrated lab and CI were not re-run in this round. Pending the owner's decision on those points; the selective release script (`infra/docker/release-selective.mjs`, modes `--plan/--build/--push/--promote`, `--confirm=<sha12>`) is ready.
