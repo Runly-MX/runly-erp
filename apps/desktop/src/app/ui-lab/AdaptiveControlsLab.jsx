@@ -8,11 +8,24 @@ import { Button, SegmentedControl, SliderRow } from "@runly/ui";
 const o = (...labels) => labels.map((label) => ({ value: label, label }));
 const icon = (Icon, text) => ({ value: text, label: <span className="inline-flex items-center justify-center gap-1.5"><Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{text}</span> });
 
+// Real MirAI e IA options (AiSimpleSettings.jsx).
+const PERFIL = [
+  { value: "Económico", label: "Económico", description: "Groq u Ollama primero; el Gateway solo cuando ellos no pueden hacer la tarea." },
+  { value: "Equilibrado", label: "Equilibrado", description: "Proveedor base para el día a día; el Gateway para análisis largos (transcripciones, importaciones, borradores)." },
+  { value: "Avanzado", label: "Avanzado", description: "El Gateway primero para las tareas pesadas, con modelos de mejor calidad dentro del presupuesto." },
+  { value: "Personalizado", label: "Personalizado", description: "Eliges proveedor y modelo por funcionalidad en la sección Avanzado." },
+];
+const EMPRESAS = [
+  { value: "inherit", label: "Heredar configuración", description: "Las empresas heredan la configuración compartida de la instancia." },
+  { value: "disabled", label: "Requerir autorización", description: "Las empresas no usan IA hasta que las autorices." },
+];
+
 export const SCENARIOS = [
   { id: "dos-cortas", title: "Dos opciones cortas", options: o("Sí", "No") },
   { id: "tres", title: "Tres opciones", options: o("Día", "Semana", "Mes") },
-  { id: "perfil", title: "MirAI: perfil (ejemplo A)", options: o("Económico", "Equilibrado", "Avanzado", "Personalizado") },
-  { id: "empresas", title: "MirAI: empresas (ejemplo B)", variant: "subtle", options: o("Empresas heredan la configuración compartida", "Empresas sin IA hasta autorizarlas") },
+  { id: "perfil", title: "MirAI: perfil (ejemplo A)", options: PERFIL },
+  { id: "empresas", title: "MirAI: empresas de la instancia (ejemplo B)", variant: "subtle", options: EMPRESAS },
+  { id: "largas", title: "Etiquetas largas (ejemplo B original)", variant: "subtle", options: o("Empresas heredan la configuración compartida", "Empresas sin IA hasta autorizarlas") },
   { id: "modo", title: "MirAI: modo de empresa (ejemplo C)", variant: "subtle", options: o("Heredar", "Propia", "Desactivada") },
   { id: "consumo", title: "Cuatro medianas", variant: "subtle", options: o("Este mes", "Mes anterior", "7 días", "30 días") },
   { id: "seis", title: "Seis opciones", options: o("Líneas", "Barras", "Tabla", "Gráfica", "Circular", "Área") },
@@ -21,7 +34,11 @@ export const SCENARIOS = [
   { id: "desactivada", title: "Opción desactivada", options: [...o("Mostrador", "Mesas"), { value: "Delivery", label: "Delivery", disabled: true }] },
   { id: "denso", title: "Panel denso (Studio, text-xs)", variant: "subtle", className: "[&_button]:min-w-0 [&_button]:px-1.5 [&_button]:text-xs", options: o("Rellenar", "Ajustar", "Estirar", "Mosaico") },
   { id: "pos", title: "POS táctil (size lg)", size: "lg", options: o("Todas", "Libres · 3", "Ocupadas · 12", "Por cobrar · 2") },
+  { id: "navegacion", title: "Navegación (layout scroll)", layout: "scroll", options: o("Módulos", "Plantillas Studio", "Automatizaciones", "Website", "Solutions") },
+  { id: "menu-desactivada", title: "Menú con opción desactivada (layout dropdown)", layout: "dropdown", options: [...o("Mostrador", "Mesas"), { value: "Delivery", label: "Delivery", description: "No disponible en esta sucursal.", disabled: true }] },
 ];
+
+export const PRESENTATIONS = ["auto", "row", "scroll", "stack", "dropdown"];
 
 // Frames the same control is rendered in: the full column, a modal body (max-w-md) and a sidebar (w-64).
 export const FRAMES = [
@@ -30,7 +47,7 @@ export const FRAMES = [
   { id: "sidebar", label: "Sidebar (16rem)", className: "w-full max-w-64" },
 ];
 
-function Case({ scenario, frame }) {
+function Case({ scenario, frame, layout = scenario.layout }) {
   const [value, setValue] = useState(scenario.options[0].value);
   const [changes, setChanges] = useState(0);
   return (
@@ -42,20 +59,34 @@ function Case({ scenario, frame }) {
         onChange={(v) => { setValue(v); setChanges((n) => n + 1); }}
         variant={scenario.variant}
         size={scenario.size}
+        layout={layout}
         className={scenario.className}
       />
     </div>
   );
 }
 
-// A toolbar where the control is sized by its content (w-auto), like the inventory dashboard panels.
-function ToolbarCase() {
+// Toolbars where the control is sized by its content (w-auto), like the inventory dashboard panels: a view switch
+// (scroll) and a setting (auto).
+function ToolbarCase({ id, layout }) {
   const [value, setValue] = useState("Tipo");
+  const [changes, setChanges] = useState(0);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2" data-case="toolbar" data-frame="toolbar" data-value={value} data-changes="0">
+    <div className="flex flex-wrap items-center justify-between gap-2" data-case={id} data-frame="toolbar" data-value={value} data-changes={changes}>
       <h3 className="text-sm font-semibold">Distribución</h3>
-      <SegmentedControl ariaLabel="Agrupar por" className="w-auto" value={value} onChange={setValue} options={o("Tipo", "Marca", "Modelo", "Ubicación", "Condición")} />
+      <SegmentedControl ariaLabel={`Agrupar por (${layout})`} className="w-auto" layout={layout} value={value} onChange={(v) => { setValue(v); setChanges((n) => n + 1); }} options={o("Tipo", "Marca", "Modelo", "Ubicación", "Condición")} />
     </div>
+  );
+}
+
+// Inside a form: choosing an option, in either presentation, must never submit it.
+function FormCase() {
+  const [value, setValue] = useState("Económico");
+  const [submits, setSubmits] = useState(0);
+  return (
+    <form data-case="formulario" data-frame="form" data-value={value} data-changes="0" data-submits={submits} onSubmit={(e) => { e.preventDefault(); setSubmits((n) => n + 1); }}>
+      <SegmentedControl ariaLabel="Perfil en formulario" options={PERFIL} value={value} onChange={setValue} />
+    </form>
   );
 }
 
@@ -72,8 +103,22 @@ export default function AdaptiveControlsLab() {
       </header>
       <main className="space-y-4" style={{ width: `${width}%` }}>
         <section className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
-          <h2 className="text-sm font-medium">Barra con ancho por contenido (w-auto)</h2>
-          <ToolbarCase />
+          <h2 className="text-sm font-medium">Presentaciones del perfil de MirAI</h2>
+          {PRESENTATIONS.map((layout) => (
+            <div key={layout} className="space-y-1">
+              <p className="text-xs text-[hsl(var(--muted-foreground))]">layout=&quot;{layout}&quot;</p>
+              <Case scenario={{ ...SCENARIOS[2], id: `perfil-${layout}` }} frame={{ id: "presentation", label: layout, className: "w-full" }} layout={layout} />
+            </div>
+          ))}
+        </section>
+        <section className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
+          <h2 className="text-sm font-medium">Barras con ancho por contenido (w-auto)</h2>
+          <ToolbarCase id="toolbar" layout="scroll" />
+          <ToolbarCase id="toolbar-auto" layout="auto" />
+        </section>
+        <section className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
+          <h2 className="text-sm font-medium">Dentro de un formulario</h2>
+          <FormCase />
         </section>
         {SCENARIOS.map((scenario) => (
           <section key={scenario.id} className="space-y-2 rounded-md border border-[hsl(var(--border))] p-3">
