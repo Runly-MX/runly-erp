@@ -16,7 +16,7 @@ export function createView({ reduced = false, tier = "high" } = {}) {
   return {
     reduced, tier, anchor: ANCHOR, t: 0, camY: 0, camReady: false, shake: 0, trail: [], particles: [], fx: [], popups: [], past: [],
     region: 0, regionFrom: null, regionT: 1, squash: 0, rot: 0, look: { suit: "default", accessory: "none", mood: null, moodUntil: 0, steady: "neutral" },
-    defeat: null, flash: 0, ribbonCache: new Map(), vignette: null,
+    defeat: null, flash: 0, vignette: null,
   };
 }
 
@@ -81,9 +81,11 @@ export function stepView(v, s, dt) {
 }
 
 // A ribbon with soft top and bottom edges (the panorama strips have hard edges), built once per region.
+// Shared by every run of the session (keyed by the image, released with it).
+const ribbonCache = new WeakMap();
 function softRibbon(v, img) {
   if (!img) return null;
-  if (v.ribbonCache.has(img)) return v.ribbonCache.get(img);
+  if (ribbonCache.has(img)) return ribbonCache.get(img);
   const c = document.createElement("canvas");
   c.width = img.naturalWidth; c.height = img.naturalHeight;
   const x = c.getContext("2d");
@@ -92,7 +94,7 @@ function softRibbon(v, img) {
   const g = x.createLinearGradient(0, 0, 0, c.height);
   g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.3, "rgba(0,0,0,1)"); g.addColorStop(0.7, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
   x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-  v.ribbonCache.set(img, c);
+  ribbonCache.set(img, c);
   return c;
 }
 

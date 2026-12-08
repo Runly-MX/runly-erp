@@ -164,7 +164,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
       const r = run.current;
       const ph = phaseRef.current;
       const tier = r.stats.push(elapsed * 1000);
-      if (tier !== r.view.tier) { r.view.tier = tier; fit(); }
+      if (tier !== r.view.tier) { r.view.tier = tier; fit(); canvas.dataset.tierLog = `${tier} at ${r.s.time.toFixed(1)}s planet ${r.s.visited} phase ${ph}`; }
       if (ph === "play") {
         r.fixed.advance(elapsed, (dt) => { step(r.s, dt); return r.s.mode !== "defeat"; });
         const events = takeEvents(r.s);
@@ -236,7 +236,6 @@ export default function OrbitGame({ open, onExit, onClose }) {
   useEffect(() => () => {
     audioRef.current?.dispose();
     artRef.current?.dispose();
-    if (run.current?.view) run.current.view.ribbonCache.clear();
     run.current = null;
     const c = canvasRef.current;
     if (c) { c.width = 0; c.height = 0; }
@@ -284,12 +283,12 @@ export default function OrbitGame({ open, onExit, onClose }) {
             {/* HUD */}
             {(phase === "play" || phase === "pause") && (
               <div className="orbit-hud pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-3">
-                <div className="orbit-panel pointer-events-auto flex min-w-0 items-center gap-4 rounded-2xl px-4 py-2.5">
+                <div className="orbit-panel pointer-events-auto flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 min-[360px]:gap-4 min-[360px]:px-4">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold tracking-[0.14em] text-white/60 uppercase">Puntos</p>
-                    <p className="text-xl leading-tight font-bold text-white tabular-nums" data-testid="orbit-score">{hud.score.toLocaleString("es-MX")}</p>
+                    <p className="text-lg leading-tight font-bold text-white tabular-nums min-[360px]:text-xl" data-testid="orbit-score">{hud.score.toLocaleString("es-MX")}</p>
                   </div>
-                  <div className="w-28 sm:w-40">
+                  <div className="w-20 min-[360px]:w-28 sm:w-40">
                     <p className="flex items-center gap-1 text-[10px] font-semibold tracking-[0.14em] text-white/60 uppercase"><Zap size={11} aria-hidden /> Energía</p>
                     <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/12" role="meter" aria-label="Energía" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.energy}>
                       <div className={`orbit-energy orbit-energy-${energyTone} h-full rounded-full`} style={{ width: `${hud.energy}%` }} />

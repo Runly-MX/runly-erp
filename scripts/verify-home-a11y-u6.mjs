@@ -78,7 +78,7 @@ const focusAfter = await page.evaluate(() => document.activeElement?.tagName + '
 
 // ===== game =====
 await page.emulateMedia({ reducedMotion: 'no-preference' })
-await cmd('/jugar'); const canvas = page.getByRole('img', { name: /Juego Saltos/ }); await canvas.waitFor({ timeout: 30000 }); await page.waitForTimeout(900)
+await cmd('/jugar'); await page.getByTestId('game-saltos').click(); const canvas = page.getByRole('img', { name: /Juego Saltos/ }); await canvas.waitFor({ timeout: 30000 }); await page.waitForTimeout(900)
 await axe('game', '[role="dialog"]'); await page.screenshot({ path: join(SHOTS, 'game-start.png') })
 check('game: the canvas is an image with a descriptive label', (await canvas.getAttribute('aria-label'))?.length > 10, await canvas.getAttribute('aria-label'))
 await page.getByRole('button', { name: 'Jugar', exact: true }).focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400)

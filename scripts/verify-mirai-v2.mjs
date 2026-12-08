@@ -59,7 +59,7 @@ await page.screenshot({ path: join(SHOTS, 'wardrobe-sounds.png') })
 await page.getByRole('button', { name: 'Listo' }).click(); await page.waitForTimeout(500)
 
 // ===== Game =====
-const openGame = async () => { await box.click(); await box.fill('/jugar'); await page.waitForTimeout(400); await page.keyboard.press('Enter'); await page.getByRole('img', { name: /Juego Saltos/ }).waitFor({ timeout: 20000 }) }
+const openGame = async () => { await box.click(); await box.fill('/jugar'); await page.waitForTimeout(400); await page.keyboard.press('Enter'); await page.getByTestId('game-saltos').click(); await page.getByRole('img', { name: /Juego Saltos/ }).waitFor({ timeout: 20000 }) }
 await openGame()
 const canvas = page.getByRole('img', { name: /Juego Saltos/ })
 await page.getByRole('button', { name: 'Jugar', exact: true }).waitFor({ timeout: 30000 })

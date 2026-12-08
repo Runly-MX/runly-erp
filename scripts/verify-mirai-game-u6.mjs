@@ -34,7 +34,7 @@ await page.waitForFunction(() => document.body.innerText.includes('Mi espacio'),
 const setColor = async (color) => { await page.evaluate((c) => { const k = 'runly.mirai.costume'; const cur = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...cur, color: c })); localStorage.removeItem('runly.mirai.game.saltos.local') }, color); await page.reload(); await page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 }); await page.waitForTimeout(1500) }
 const box = () => page.getByLabel('Buscar o ir a cualquier parte de Runly')
 const canvas = () => page.getByRole('img', { name: /Juego Saltos/ })
-const openGame = async () => { await box().click(); await box().fill('/jugar'); await page.waitForTimeout(400); await page.keyboard.press('Enter'); await canvas().waitFor({ timeout: 20000 }); await page.waitForTimeout(900) }
+const openGame = async () => { await box().click(); await box().fill('/jugar'); await page.waitForTimeout(400); await page.keyboard.press('Enter'); await page.getByTestId('game-saltos').click(); await canvas().waitFor({ timeout: 20000 }); await page.waitForTimeout(900) }
 const closeGame = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(500) }
 const attr = (n) => canvas().getAttribute(n)
 const startRun = async () => { await page.getByRole('button', { name: 'Jugar', exact: true }).click({ timeout: 8000 }); await page.waitForTimeout(400) }

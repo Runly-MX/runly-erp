@@ -44,7 +44,7 @@ for (const engine of engines) {
   const box = () => page.getByLabel('Buscar o ir a cualquier parte de Runly')
   const cmd = async (text) => { await box().click(); await box().fill(text); await page.waitForTimeout(400); await page.keyboard.press('Enter') }
   // game with sound off: playing makes no sound
-  await cmd('/jugar'); await page.getByRole('img', { name: /Juego Saltos/ }).waitFor({ timeout: 30000 }); await page.waitForTimeout(600)
+  await cmd('/jugar'); await page.getByTestId('game-saltos').click(); await page.getByRole('img', { name: /Juego Saltos/ }).waitFor({ timeout: 30000 }); await page.waitForTimeout(600)
   await page.getByRole('button', { name: 'Jugar', exact: true }).click(); await page.waitForTimeout(300)
   const lane = Number(await page.getByRole('img', { name: /Juego Saltos/ }).getAttribute('data-next-lane')); await page.keyboard.press(String(lane + 1)); await page.waitForTimeout(500)
   check(engine, 'playing with sounds off: nothing fetched, no MirAI context', (await mirai()) === 0 && wavs.length === 0, `wavs ${wavs.length}`)
@@ -78,7 +78,7 @@ for (const engine of engines) {
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
 
   // closing the game frees the audio; a new play creates a fresh single context
-  await cmd('/jugar'); await page.getByRole('img', { name: /Juego Saltos/ }).waitFor({ timeout: 30000 }); await page.waitForTimeout(600)
+  await cmd('/jugar'); await page.getByTestId('game-saltos').click(); await page.getByRole('img', { name: /Juego Saltos/ }).waitFor({ timeout: 30000 }); await page.waitForTimeout(600)
   await page.keyboard.press('Escape'); await page.waitForTimeout(600)
   a = await audio(); check(engine, 'closing the game closes the audio context', a.closed >= 1, `closed ${a.closed}`)
 

@@ -53,7 +53,8 @@ test("game store survives corrupt or hostile values", () => {
 
 test("frame stats step the tier down on slow frames only", () => {
   assert.equal(percentile([1, 2, 3, 4, 100], 95), 100);
-  const f = createFrameStats({ minSamples: 40, window: 40 });
+  const f = createFrameStats({ minSamples: 40, window: 40, warmup: 20 });
+  for (let i = 0; i < 20; i++) f.push(60); // warm-up frames do not count
   for (let i = 0; i < 60; i++) f.push(16.7);
   f.push(40); // one spike is not a slow device
   assert.equal(f.tier(), "high");
