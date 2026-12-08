@@ -139,6 +139,16 @@ function textOnLight(hsl) {
   return hslToCss(candidate);
 }
 
+// Accent for text and icons on dark surfaces: at least 55% lightness (the old rule), then lighter until it clears
+// 4.5:1 on the lighter dark surfaces it sits on (glass cards over #1f2937). A saturated purple or blue at 55% was
+// about 4:1 there, so record links and accents read poorly in dark mode.
+const DARK_SURFACE = { r: 31, g: 41, b: 55 };
+export function textOnDark(hsl) {
+  let candidate = { ...hsl, l: Math.max(hsl.l, 55) };
+  while (candidate.l < 100 && contrastRatio(hslToRgb(candidate), DARK_SURFACE) < 4.5) candidate = adjustLightness(candidate, 1);
+  return candidate;
+}
+
 // The same derived tokens applyBrandTheme writes on :root, as a plain object -
 // for scopes (the chat's per-user accent) that restyle a subtree only.
 export function deriveBrandVars(primaryColor, { strictContrast = false } = {}) {
@@ -146,7 +156,7 @@ export function deriveBrandVars(primaryColor, { strictContrast = false } = {}) {
   if (!official) return null;
   const rgb = strictContrast ? strictFill(official) : official;
   const hsl = rgbToHsl(rgb);
-  const darkHsl = { ...hsl, l: Math.max(hsl.l, 55) };
+  const darkHsl = textOnDark(hsl);
   return {
     "--brand-primary": `#${((rgb.r << 16) | (rgb.g << 8) | rgb.b).toString(16).padStart(6, "0")}`,
     "--brand-primary-on-dark": hslToCss(darkHsl),
@@ -165,10 +175,8 @@ export function applyBrandTheme(primaryColor, { strictContrast = false } = {}) {
   const hsl = rgbToHsl(rgb);
   const hover = adjustLightness(hsl, -8);
 
-  // Dark-mode-safe variant: guarantee minimum lightness so the primary color
-  // stays visible against dark backgrounds regardless of the module's color.
-  const DARK_MIN_L = 55;
-  const darkHsl = { ...hsl, l: Math.max(hsl.l, DARK_MIN_L) };
+  // Dark-mode-safe variant: readable (4.5:1) on dark surfaces regardless of the module's color.
+  const darkHsl = textOnDark(hsl);
 
   root.style.setProperty(
     "--brand-primary",

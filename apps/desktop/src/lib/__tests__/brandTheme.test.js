@@ -31,6 +31,12 @@ test('accent text derived for light surfaces reaches 4.5:1 on white', () => {
   }
 })
 
+test('accent text for dark surfaces reaches 4.5:1 on the lighter dark cards', () => {
+  for (const color of ['#7C3AED', '#6D28D9', '#0A7BFF', '#1D4ED8', '#F97316', '#008C8C', '#111827']) {
+    assert.ok(ratio(deriveBrandVars(color)['--brand-primary-on-dark'], '#1f2937') >= 4.5, color)
+  }
+})
+
 test('strict POS teal gets a darker fill that carries white text at AA', () => {
   const pos = deriveBrandVars('#008C8C', { strictContrast: true })
   assert.notEqual(pos['--brand-primary'], '#008c8c')
