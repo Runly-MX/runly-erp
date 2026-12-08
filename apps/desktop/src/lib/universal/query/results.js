@@ -46,7 +46,12 @@ export function withoutChip(plan, chip) {
   return next;
 }
 
-const cell = (v) => String(v ?? "").replace(/[\t\r\n]+/g, " ");
+// A value pasted into Excel that starts with = + @ (or - and is not a number) would run as a formula: quoted, as the
+// server's CSV export does (csvCell).
+const cell = (v) => {
+  const s = String(v ?? "").replace(/[\t\r\n]+/g, " ");
+  return /^[=+@]/.test(s) || (/^-/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) ? `'${s}` : s;
+};
 
 // Tab-separated text for the clipboard (pastes as a table in spreadsheets). Labels come from the source.
 const TAB = String.fromCharCode(9);

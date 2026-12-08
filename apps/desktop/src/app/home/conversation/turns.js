@@ -16,7 +16,9 @@ export function optimisticUser(turn, now = new Date()) {
       : { v: 1, origin: "user", kind: user.kind === "mirai" ? "mirai" : "text" };
   const files = user.kind === "attachments" ? user.files : [];
   const body = turn.text?.trim() || (files.length === 1 ? `Adjunto: ${files[0].name}` : files.length ? `${files.length} archivos adjuntos` : "");
-  return { id: `pending:${turn.clientKey}`, clientKey: turn.clientKey, role: "user", body, home, createdAt: now.toISOString(), pending: true };
+  // The quote shows at once, as the person picked it; the server's stored (and revalidated) reference replaces it.
+  const ref = turn.replyView ? { messageId: turn.replyView.messageId, author: turn.replyView.author, kind: turn.replyView.kind, excerpt: turn.replyView.excerpt, ...(turn.replyView.part ? { part: turn.replyView.part } : {}) } : null;
+  return { id: `pending:${turn.clientKey}`, clientKey: turn.clientKey, role: "user", body, home: ref ? { ...home, ref } : home, createdAt: now.toISOString(), pending: true };
 }
 
 // Server file kinds of the turn contract (sheet, csv, pdf, word, text, image) from the shared file-type rule.

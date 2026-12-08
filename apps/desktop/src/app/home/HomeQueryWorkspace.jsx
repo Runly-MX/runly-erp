@@ -3,12 +3,12 @@
 // drill-down, exports, the PDF report and a note draft. Loaded on demand. The plan
 // is the only state; every number comes from POST /home/query (server-side
 // permissions and scopes); labels come from the source declaration. No AI.
-import { Suspense, lazy, useEffect, useId, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { motion } from "motion/react";
-import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, ClipboardCopy, Download, ExternalLink, FileText, Loader2, NotebookPen, Package, ShoppingCart, Sparkles, SquareCheck, Truck, Wrench, X } from "lucide-react";
+import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, ClipboardCopy, Copy, CornerUpLeft, Download, ExternalLink, FileText, Image as ImageIcon, Loader2, MoreHorizontal, NotebookPen, Package, ShoppingCart, Sparkles, SquareCheck, Truck, Wrench, X } from "lucide-react";
 import {
   Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
   EmptyState, ErrorState, SegmentedControl, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn,
@@ -23,6 +23,7 @@ import { fadeRise } from "../../lib/motion";
 import { useRuntimeModules } from "../useRuntimeModules";
 import { liveQueries } from "./conversation/turns";
 import { takeFreshAction } from "./conversation/useHomeConversation";
+import { canCopyImages, chartSvg, copyPng, copyText, svgToPng } from "./conversation/clipboard";
 
 const HomeResultChart = lazy(() => import("./HomeResultChart"));
 const fmt = (v) => new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(v ?? 0);
@@ -31,6 +32,27 @@ const OP_LABELS = { count: "Total", group: "Agrupar", list: "Lista" };
 const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const recordPath = (source, id) => source.record.replace("{id}", encodeURIComponent(id));
 const pct = (n, total) => (total ? `${((n / total) * 100).toFixed(1)}%` : "0%");
+// CX8: record links read as links by underline, not by color alone, in the neutral text color (AA on every theme).
+const LINK = "cursor-pointer text-left font-medium text-[hsl(var(--foreground))] underline decoration-[hsl(var(--foreground)/0.3)] underline-offset-[3px] hover:decoration-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] rounded-sm";
+// CX9: in a conversation a list shows its first columns (the source declares them by priority) and the rest on demand.
+const COMPACT_COLUMNS = 4;
+const rowText = (row, columns) => columns.map((c) => row[c.key]).filter((v) => v != null && v !== "").join(" | ");
+
+// CX4: actions of one row: copy it, reply about it, open its record. Only those that apply.
+function RowActions({ label, text, onReference, onOpen }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-[hsl(var(--muted-foreground))]" aria-label={`Acciones de ${label}`}><MoreHorizontal size={15} aria-hidden /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-52">
+        <DropdownMenuItem onSelect={() => copyText(text).then((ok) => (ok ? toast.success("Fila copiada.") : toast.error("El navegador no permitió copiar.")))}><Copy size={14} aria-hidden /> Copiar fila</DropdownMenuItem>
+        {onReference && <DropdownMenuItem onSelect={onReference}><CornerUpLeft size={14} aria-hidden /> Responder sobre esta fila</DropdownMenuItem>}
+        {onOpen && <DropdownMenuItem onSelect={onOpen}><ExternalLink size={14} aria-hidden /> Abrir registro</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 const fetchable = (plan) => {
   const { present: _present, ...rest } = plan;
   return rest;
@@ -44,7 +66,8 @@ function Pill({ active, onClick, children, ...props }) {
       onClick={onClick}
       className={cn(
         "min-h-9 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none",
-        active ? "bg-(--brand-primary) text-white" : "fluid-glass text-[hsl(var(--foreground))] hover:bg-[var(--fluid-glass-bg-strong)]",
+        // CX8: the selected pill is a neutral inversion (AA on any theme), not the accent; aria-pressed carries the state.
+        active ? "bg-[hsl(var(--foreground))] text-[hsl(var(--background))]" : "fluid-glass text-[hsl(var(--foreground))] hover:bg-[var(--fluid-glass-bg-strong)]",
       )}
       {...props}
     >
@@ -87,7 +110,7 @@ export function Clarify({ data, source, onResolve, onMirai }) {
   );
 }
 
-function GroupTable({ result, source, onDrill }) {
+function GroupTable({ result, source, onDrill, onReference }) {
   return (
     <div className="overflow-x-auto">
       <Table>
@@ -97,6 +120,7 @@ function GroupTable({ result, source, onDrill }) {
             <TableHead className="text-right">{capital(source.noun[1])}</TableHead>
             {result.kind !== "series" && <TableHead className="text-right">% del total</TableHead>}
             {result.measure && <TableHead className="text-right">{result.measure.label}</TableHead>}
+            {onReference && <TableHead className="w-10"><span className="sr-only">Acciones</span></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -104,12 +128,17 @@ function GroupTable({ result, source, onDrill }) {
             <TableRow key={String(g.key)}>
               <TableCell>
                 {onDrill(g, true) ? (
-                  <button type="button" className="cursor-pointer text-left font-medium text-(--brand-primary) hover:underline" onClick={() => onDrill(g)}>{g.label}</button>
+                  <button type="button" className={LINK} onClick={() => onDrill(g)}>{g.label}</button>
                 ) : <span className="font-medium">{g.label}</span>}
               </TableCell>
               <TableCell className="text-right tabular-nums">{fmt(g.count)}</TableCell>
               {result.kind !== "series" && <TableCell className="text-right tabular-nums text-[hsl(var(--muted-foreground))]">{pct(g.count, result.total)}</TableCell>}
               {result.measure && <TableCell className="text-right tabular-nums">{fmt(g.value)}</TableCell>}
+              {onReference && (
+                <TableCell className="py-1 text-right">
+                  <RowActions label={g.label} text={`${result.dimensionLabel}: ${g.label} | ${fmt(g.count)}`} onReference={() => onReference({ kind: "group", text: `${result.dimensionLabel}: ${g.label} · ${fmt(g.count)} ${source.noun[g.count === 1 ? 0 : 1]}` })} />
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>
@@ -118,39 +147,107 @@ function GroupTable({ result, source, onDrill }) {
   );
 }
 
-function ListTable({ result, source, onOpen }) {
+function ListTable({ result, source, onOpen, onReference, compact = false }) {
   const Icon = ICONS[source.icon] ?? Package;
+  const [allColumns, setAllColumns] = useState(false);
   if (!result.rows.length) return <EmptyState icon={Icon} title={`Sin ${source.noun[1]}`} description={`Ningún registro que puedas ver cumple estos filtros.`} />;
+  const limited = compact && !allColumns && source.columns.length > COMPACT_COLUMNS;
+  const columns = limited ? source.columns.slice(0, COMPACT_COLUMNS) : source.columns;
+  const value = (r, c) => (c.number && r[c.key] != null ? fmt(r[c.key]) : (r[c.key] ?? "—"));
+  const actions = (r) => (onReference || compact) && (
+    <RowActions label={r[source.columns[0]?.key] ?? "registro"} text={rowText(r, source.columns)} onReference={onReference ? () => onReference({ kind: "row", text: rowText(r, source.columns) }) : null} onOpen={source.record ? () => onOpen(r.id) : null} />
+  );
   return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {source.columns.map((c) => <TableHead key={c.key} className={cn("whitespace-nowrap", c.number && "text-right")}>{c.label}</TableHead>)}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+    <div>
+      {/* Phones in a conversation: one card per record (no sideways scrolling under the composer). */}
+      {compact && (
+        <ul className="space-y-2 sm:hidden" aria-label={capital(source.noun[1])}>
           {result.rows.map((r) => (
-            <TableRow key={r.id}>
-              {source.columns.map((c) => (
-                <TableCell key={c.key} className={cn(c.mono && "font-mono text-xs", c.number && "text-right tabular-nums")}>
-                  {c.link ? (
-                    <button type="button" className="cursor-pointer text-left font-medium text-(--brand-primary) hover:underline" onClick={() => onOpen(r.id)}>{r[c.key] ?? "—"}</button>
-                  ) : c.number && r[c.key] != null ? fmt(r[c.key]) : (r[c.key] ?? "—")}
-                </TableCell>
-              ))}
-            </TableRow>
+            <li key={r.id} className="flex items-start gap-2 rounded-2xl bg-[hsl(var(--foreground)/0.04)] p-3">
+              <dl className="min-w-0 flex-1 space-y-0.5 text-sm">
+                {source.columns.slice(0, COMPACT_COLUMNS).map((c, i) => (
+                  <div key={c.key} className={cn("flex gap-2", i === 0 && "text-[0.9375rem]")}>
+                    <dt className="sr-only">{c.label}</dt>
+                    {i === 0 && c.link ? <dd><button type="button" className={LINK} onClick={() => onOpen(r.id)}>{value(r, c)}</button></dd>
+                      : <dd className={cn("min-w-0", i > 0 && "text-[hsl(var(--muted-foreground))]", c.mono && "font-mono text-xs whitespace-nowrap")}>{i > 0 && <span className="mr-1">{c.label}:</span>}{value(r, c)}</dd>}
+                  </div>
+                ))}
+              </dl>
+              {actions(r)}
+            </li>
           ))}
-        </TableBody>
-      </Table>
+        </ul>
+      )}
+      <div className={cn("overflow-x-auto", compact && "max-sm:hidden")}>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {columns.map((c) => <TableHead key={c.key} className={cn("whitespace-nowrap", c.number && "text-right")}>{c.label}</TableHead>)}
+              {(onReference || compact) && <TableHead className="w-10"><span className="sr-only">Acciones</span></TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {result.rows.map((r) => (
+              <TableRow key={r.id}>
+                {columns.map((c) => (
+                  <TableCell key={c.key} className={cn(c.mono && "whitespace-nowrap font-mono text-xs", c.number && "text-right tabular-nums", c.link && "min-w-40")}>
+                    {c.link ? <button type="button" className={LINK} onClick={() => onOpen(r.id)}>{r[c.key] ?? "—"}</button> : value(r, c)}
+                  </TableCell>
+                ))}
+                {(onReference || compact) && <TableCell className="py-1 text-right">{actions(r)}</TableCell>}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {compact && source.columns.length > COMPACT_COLUMNS && (
+        <Button type="button" variant="ghost" size="sm" className="mt-1 max-sm:hidden" aria-expanded={allColumns} onClick={() => setAllColumns((v) => !v)}>
+          {allColumns ? "Menos columnas" : `Todas las columnas (${source.columns.length})`}
+        </Button>
+      )}
     </div>
+  );
+}
+
+// CX2: the chart as an image (PNG and SVG) with the theme's colors, and copied to the clipboard where the browser allows.
+function ChartActions({ chartRef, title, legend }) {
+  // Pie legends live outside the SVG: written in with each slice's rendered color.
+  const build = () => {
+    const sectors = [...(chartRef.current?.querySelectorAll(".recharts-pie-sector path") ?? [])];
+    return chartSvg(chartRef.current, { title, legend: legend.map((l, i) => ({ ...l, color: sectors[i] ? getComputedStyle(sectors[i]).fill : "#888" })) });
+  };
+  const name = `${title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "grafica"}`;
+  async function png() {
+    const svg = build();
+    if (!svg) { toast.error("No se encontró la gráfica."); return; }
+    try { saveBlob(await svgToPng(svg), `${name}.png`); } catch (err) { toast.error(err?.message ?? "No se pudo generar la imagen."); }
+  }
+  async function copy() {
+    const svg = build();
+    if (!svg) { toast.error("No se encontró la gráfica."); return; }
+    if (await copyPng(svgToPng(svg))) toast.success("Gráfica copiada como imagen.");
+    else toast.error("Este navegador no permite copiar imágenes; usa «Descargar PNG».");
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="gap-1.5"><ImageIcon size={14} aria-hidden /> Gráfica</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-52">
+        {canCopyImages() && <DropdownMenuItem onSelect={copy}>Copiar como imagen</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={png}>Descargar PNG</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => { const svg = build(); if (svg) saveBlob(new Blob([svg.svg], { type: "image/svg+xml" }), `${name}.svg`); else toast.error("No se encontró la gráfica."); }}>Descargar SVG</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 // work: { plan, text, steps, needsDimension }. In a conversation (Home 3) it is one answer among others: onClose is
 // absent, `note` says when the figures were read, and `freshKey` names a reply created in this tab by an explicit
 // "exporta" / "informe": that export runs once, never on a reload, a remount or a re-render.
-export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey = null, note = null }) {
+// onRowReference(part): CX4, reply about one row or group (Home conversation only). compact: inside a conversation.
+export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey = null, note = null, onRowReference = null, compact = false }) {
+  const chartRef = useRef(null);
   const navigate = useNavigate();
   const titleId = useId();
   const queryClient = useQueryClient();
@@ -327,17 +424,19 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey 
                           : `${fmt(result.total)} ${source.noun[1]} en ${fmt(result.groupTotal)}${result.groupTotalCapped ? "+" : ""} ${result.groupTotal === 1 ? "grupo" : "grupos"}${result.measure ? ` · ${result.measure.label.toLowerCase()}: ${fmt(result.value)}` : ""}${result.more ? ` · se muestran ${result.groups.length}, hay más grupos` : ""}`}
                     </p>
                   )}
-                  {result.kind === "list" && <ListTable result={result} source={source} onOpen={(id) => navigate(recordPath(source, id))} />}
+                  {result.kind === "list" && <ListTable result={result} source={source} onOpen={(id) => navigate(recordPath(source, id))} onReference={onRowReference} compact={compact} />}
                   {(result.kind === "groups" || result.kind === "series") && (
                     ["bar", "pie", "line"].includes(presentation.mode) && result.groups.length ? (
                       <>
                         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                          <div ref={chartRef}>
                           <HomeResultChart mode={presentation.mode} groups={result.measure ? result.groups.map((g) => ({ ...g, count: g.value })) : result.groups} series={result.measure?.label ?? capital(source?.noun?.[1] ?? "registros")} decimals={Boolean(result.measure)} onSelect={(g) => drill(g)} label={`${title}. ${result.groups.slice(0, 8).map((g) => `${g.label}: ${result.measure ? g.value : g.count}`).join("; ")}`} />
+                          </div>
                         </Suspense>
                         {presentation.note && <p className="mt-2 text-xs text-[hsl(var(--muted-foreground))]">{presentation.note}</p>}
-                        <div className="sr-only focus-within:not-sr-only focus-within:mt-4"><GroupTable result={result} source={source} onDrill={drill} /></div>
+                        <div className="sr-only focus-within:not-sr-only focus-within:mt-4"><GroupTable result={result} source={source} onDrill={drill} onReference={onRowReference} /></div>
                       </>
-                    ) : result.groups.length ? <GroupTable result={result} source={source} onDrill={drill} />
+                    ) : result.groups.length ? <GroupTable result={result} source={source} onDrill={drill} onReference={onRowReference} />
                       : !result.duplicates && <EmptyState icon={ICONS[source.icon] ?? Package} title={`Sin ${source.noun[1]}`} description="Ningún registro que puedas ver cumple estos filtros." />
                   )}
                   {canPage && (
@@ -375,9 +474,12 @@ export function HomeQueryWorkspace({ work, onChange, onClose, onMirai, freshKey 
           <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={Boolean(busy)} onClick={() => download("pdf", "table")}>
             {busy?.endsWith("pdf") ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <FileText size={14} aria-hidden />} Informe PDF
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => navigator.clipboard?.writeText(resultToTsv(result, source)).then(() => toast.success("Resultado copiado."), () => toast.error("No se pudo copiar."))}>
+          <Button type="button" variant="ghost" size="sm" className="gap-1.5" title="Copia la página visible como tabla (se pega en Excel)" onClick={() => copyText(resultToTsv(result, source)).then((ok) => (ok ? toast.success(result.kind === "list" && result.more ? "Página visible copiada; para todos los registros usa Exportar." : "Resultado copiado.") : toast.error("El navegador no permitió copiar.")))}>
             <ClipboardCopy size={14} aria-hidden /> Copiar
           </Button>
+          {(result.kind === "groups" || result.kind === "series") && ["bar", "pie", "line"].includes(presentation.mode) && result.groups.length > 0 && (
+            <ChartActions chartRef={chartRef} title={title} legend={presentation.mode === "pie" ? result.groups.map((g) => ({ label: g.label, value: fmt(result.measure ? g.value : g.count) })) : []} />
+          )}
           {availableModules.some((m) => m.key === "runly.notes") && (
             <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={Boolean(busy)} onClick={toNote}>
               {busy === "note" ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <NotebookPen size={14} aria-hidden />} Crear nota

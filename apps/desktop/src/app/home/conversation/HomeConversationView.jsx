@@ -2,7 +2,7 @@
 // pinned at the bottom. Results use the full width (tables and charts are not squeezed into a bubble). Older messages
 // load by page on demand; opening a long conversation reads its last page only and re-runs no query by itself.
 import { Fragment, useEffect, useMemo } from "react";
-import { ArrowDown, ArrowLeft, CornerDownRight, History, Loader2, MessageSquarePlus, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, CornerDownRight, CornerUpLeft, History, Loader2, MessageSquarePlus, Sparkles, X } from "lucide-react";
 import { Button, ErrorState, Skeleton } from "@runly/ui";
 import { useStickToBottom } from "../../../lib/useStickToBottom";
 import { HomeComposer } from "../HomeComposer";
@@ -41,12 +41,30 @@ function ContextAsk({ ask, onPick, onCancel }) {
   );
 }
 
-export default function HomeConversationView({ conv, sources, isMobile, composer, continueFrom, onClearContinue, onContinueFrom, ask, askSource, onAskPick, onAskCancel, onMirai, onNew, onHome, onHistory, onDocumentJob }) {
+// CX3: what the next turn replies to: who wrote it, what kind of content, a short fragment; removable.
+const AUTHOR = { user: "Tú", mirai: "MirAI", runly: "Runly" };
+const KIND = { answer: "respuesta", result: "resultado", search: "búsqueda", text: "mensaje", mirai: "pregunta", query: "consulta" };
+const PART = { text: "fragmento", row: "fila", group: "grupo", record: "registro" };
+function ReplyChip({ reply, onClear }) {
+  return (
+    <div className="flex w-full items-center gap-2 rounded-2xl bg-[hsl(var(--foreground)/0.06)] px-3 py-1.5 text-xs" role="status">
+      {reply.askMirai ? <Sparkles size={13} className="shrink-0" aria-hidden /> : <CornerUpLeft size={13} className="shrink-0" aria-hidden />}
+      <span className="min-w-0 flex-1 truncate">
+        <span className="font-medium">{reply.askMirai ? "Preguntar a MirAI sobre" : "Respondiendo a"} {AUTHOR[reply.author] ?? "mensaje"}</span>
+        <span className="text-[hsl(var(--muted-foreground))]"> · {reply.part ? PART[reply.part.kind] : KIND[reply.kind] ?? "mensaje"}: «{reply.part?.text ?? reply.excerpt}»</span>
+      </span>
+      <button type="button" aria-label="Quitar la referencia" onClick={onClear} className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[hsl(var(--foreground)/0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]"><X size={12} aria-hidden /></button>
+    </div>
+  );
+}
+
+export default function HomeConversationView({ conv, sources, isMobile, composer, continueFrom, onClearContinue, onContinueFrom, replyTo, onReply, onClearReply, onRegenerate, ask, askSource, onAskPick, onAskCancel, onMirai, onNew, onHome, onHistory, onDocumentJob }) {
   const pendingByKey = useMemo(() => new Map(conv.pending.map((p) => [p.clientKey, p])), [conv.pending]);
   // The export or report the person asked for in each query turn, for "Regenerar" on its answer.
   const intents = useMemo(() => new Map(conv.items.filter((m) => m.role === "user" && m.home?.kind === "query" && m.home.action && m.clientKey)
     .map((m) => [`${m.clientKey}:r`, { action: m.home.action, format: m.home.format }])), [conv.items]);
-  const context = useMemo(() => ({ onDocumentJob }), [onDocumentJob]);
+  // CX1/CX3: replies and regeneration reach every message through the context (only where the message supports them).
+  const context = useMemo(() => ({ onDocumentJob, onReply, onRegenerate, miraiAvailable: Boolean(onMirai) }), [onDocumentJob, onReply, onRegenerate, onMirai]);
 
   // One scroll container: follows new content only while the reader is at the end; the person's own turn always
   // goes to the end; older pages keep the reading position.
@@ -86,6 +104,7 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
           )}
           {conv.items.map((m) => (
             <Fragment key={m.id}>
+              <span id={`hm-${m.id}`} className="block scroll-mt-24" aria-hidden />
               {m.role === "user" ? (
                 <>
                   <UserMessage message={m} pending={pendingByKey.get(m.clientKey)} onRetry={() => conv.retry(m.clientKey)} onCancel={() => conv.cancel(m.clientKey)} />
@@ -111,9 +130,10 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
         )}
         </div>
 
-        {(continueFrom || !isMobile) && (
+        {(continueFrom || replyTo || !isMobile) && (
           <footer className="mx-auto flex w-full max-w-2xl shrink-0 flex-col gap-2 px-3 pb-4 pt-2 md:px-0">
-            {continueFrom && (
+            {replyTo && <ReplyChip reply={replyTo} onClear={onClearReply} />}
+            {continueFrom && !replyTo?.plan && (
               <div className="flex w-full items-center gap-2 rounded-full bg-(--brand-primary)/10 px-3 py-1.5 text-xs">
                 <CornerDownRight size={13} aria-hidden /> <span className="min-w-0 flex-1 truncate">Continuando desde: {continueFrom.title}</span>
                 <button type="button" aria-label="Seguir desde la última consulta" onClick={onClearContinue} className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full hover:bg-[hsl(var(--foreground)/0.08)]"><X size={12} aria-hidden /></button>

@@ -190,3 +190,9 @@ test("directQuery: a short count or grouping asked to MirAI needs no model", () 
     assert.equal(directQuery(text, SOURCES), null, text);
   }
 });
+
+test("copied tables never paste a formula into Excel", () => {
+  const source = { noun: ["activo", "activos"], columns: [{ key: "name", label: "Activo" }, { key: "n", label: "N" }] };
+  const tsv = resultToTsv({ kind: "list", rows: [{ name: "=HYPERLINK(\"http://x\")", n: -5 }, { name: "-cmd", n: "+1" }, { name: "@SUM(A1)", n: 3 }] }, source);
+  assert.equal(tsv, "Activo\tN\n'=HYPERLINK(\"http://x\")\t-5\n'-cmd\t'+1\n'@SUM(A1)\t3");
+});

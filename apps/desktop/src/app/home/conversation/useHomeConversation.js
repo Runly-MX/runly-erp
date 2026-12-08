@@ -134,8 +134,10 @@ export function useHomeConversation(id, { onCreated } = {}) {
   const send = useCallback((turn) => {
     // The memory version this turn was composed on: the server never lets an older one replace a newer active context.
     const version = idRef.current ? queryClient.getQueryData(convKey(activeCompanyId, idRef.current))?.memory?.version : undefined;
-    const full = { ...turn, text: turn.text ?? "", clientKey: newClientKey(), ...(typeof version === "number" ? { baseVersion: version } : {}) };
-    const entry = { clientKey: full.clientKey, turn: full, message: optimisticUser(full), status: "sending", error: null, controller: null };
+    // replyView (what the quote looks like on screen) never goes to the server: it names the message by replyTo only.
+    const { replyView, ...sent } = turn;
+    const full = { ...sent, text: turn.text ?? "", clientKey: newClientKey(), ...(typeof version === "number" ? { baseVersion: version } : {}) };
+    const entry = { clientKey: full.clientKey, turn: full, message: optimisticUser({ ...full, replyView }), status: "sending", error: null, controller: null };
     setPending((list) => [...list, entry]);
     return run(entry);
   }, [run, queryClient, activeCompanyId]);

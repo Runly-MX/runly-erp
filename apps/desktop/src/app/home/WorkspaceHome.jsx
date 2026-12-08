@@ -204,6 +204,10 @@ export function WorkspaceHome() {
   const ask = ownedAsk?.companyId === activeCompanyId ? ownedAsk : null;
   const [ownedContinue, setContinueFrom] = useState(null);
   const continueFrom = ownedContinue?.companyId === activeCompanyId ? ownedContinue : null;
+  // CX3: the message (or part of it) the next turn replies to, in this company and conversation only. A reply to a
+  // Runly result also continues from its plan, so "solo Dell" refines it without a model.
+  const [ownedReply, setReplyTo] = useState(null);
+  const replyTo = ownedReply?.companyId === activeCompanyId && ownedReply?.conversationId === convId ? ownedReply : null;
   const basePlan = continueFrom?.plan ?? conversation.activePlan;
   const conversing = Boolean(convId) || conversation.items.length > 0 || Boolean(ask);
   const fullHeight = conversing && view === "inicio";
@@ -222,6 +226,7 @@ export function WorkspaceHome() {
     conversation.reset();
     setAsk(null);
     setContinueFrom(null);
+    setReplyTo(null);
   };
   const miraiCompany = useRef(activeCompanyId);
   useEffect(() => {
@@ -235,6 +240,25 @@ export function WorkspaceHome() {
   const { data: miraiStatus } = useMiraiStatus();
   const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
   const stamp = (value) => ({ ...value, companyId: activeCompanyId });
+  // The turn carries the reference by id; the quote on screen (replyView) stays in the browser.
+  function withReply(turn) {
+    if (!replyTo) return turn;
+    setReplyTo(null);
+    return { ...turn, replyTo: { messageId: replyTo.messageId, ...(replyTo.part ? { part: replyTo.part } : {}) }, replyView: replyTo };
+  }
+  function replyToMessage(view) {
+    setReplyTo(stamp({ ...view, conversationId: convId }));
+    if (view.plan) setContinueFrom(stamp({ plan: view.plan, title: view.title ?? "el resultado citado" }));
+  }
+  // "Regenerar": the MirAI question before that answer, asked again as a new turn (explicit, within the budget).
+  function regenerate(messageId) {
+    const i = conversation.items.findIndex((m) => m.id === messageId);
+    const question = conversation.items.slice(0, i).findLast((m) => m.role === "user" && m.home?.kind === "mirai");
+    if (!question) return;
+    const ref = question.home?.ref && !question.home.ref.unavailable ? question.home.ref : null;
+    enterConversation();
+    conversation.send({ text: question.body, user: { kind: "mirai" }, ...(ref ? { replyTo: { messageId: ref.messageId, ...(ref.part ? { part: ref.part } : {}) }, replyView: ref } : {}) });
+  }
   function enterConversation() {
     setSearchMode(false);
     if (view !== "inicio") changeView("inicio");
@@ -244,9 +268,10 @@ export function WorkspaceHome() {
   function sendQuery(q, text, plan = q.plan) {
     setAsk(null);
     setContinueFrom(null);
-    conversation.send({ text, user: { kind: "query", plan, continuation: Boolean(q.continuation), action: q.action ?? null, format: q.action ? q.format ?? null : null } });
+    conversation.send(withReply({ text, user: { kind: "query", plan, continuation: Boolean(q.continuation), action: q.action ?? null, format: q.action ? q.format ?? null : null } }));
   }
   function runQuery(q, text) {
+    if (replyTo?.askMirai) { askMirai(text); return; }
     enterConversation();
     // A continuation after the conversation moved on (a MirAI answer, a document) may fit more than one earlier result:
     // the person picks it (deterministic, no model). "Continuar desde aquí" already chose it.
@@ -268,15 +293,16 @@ export function WorkspaceHome() {
     // stored); MirAI looks at them only if the question needs it.
     const images = await liveImagesOf(conversation.items);
     // "cuántas laptops tenemos" is answered exactly by the query engine: a number, no model, no tokens.
-    const direct = !images.length && words ? directQuery(words, sources ?? queryClient.getQueryData(["home-query-sources", activeCompanyId])?.sources ?? []) : null;
+    const direct = !images.length && words && !replyTo ? directQuery(words, sources ?? queryClient.getQueryData(["home-query-sources", activeCompanyId])?.sources ?? []) : null;
     if (direct) { runQuery(direct, words); return; }
-    conversation.send({ text: words || "Analiza el resultado activo", user: { kind: "mirai", ...(images.length ? { images } : {}) } });
+    conversation.send(withReply({ text: words || (replyTo ? "Explícame esto" : "Analiza el resultado activo"), user: { kind: "mirai", ...(images.length ? { images } : {}) } }));
   }
   // Block E: a deterministic search turn (records + the existing file index). Only the recipe is stored.
   function runSearch(recipe, text) {
+    if (replyTo?.askMirai) { askMirai(text); return; }
     enterConversation();
     setAsk(null);
-    conversation.send({ text: text || `Buscar «${recipe.q}»`, user: { kind: "search", q: recipe.q, scope: recipe.scope, fileKind: recipe.fileKind ?? null, ...(recipe.match ? { match: recipe.match } : {}) } });
+    conversation.send(withReply({ text: text || `Buscar «${recipe.q}»`, user: { kind: "search", q: recipe.q, scope: recipe.scope, fileKind: recipe.fileKind ?? null, ...(recipe.match ? { match: recipe.match } : {}) } }));
   }
   const lastSearch = useMemo(() => {
     const m = conversation.items.findLast((i) => i.role !== "user" && i.home?.kind === "search");
@@ -339,6 +365,10 @@ export function WorkspaceHome() {
         composer={composer}
         continueFrom={continueFrom}
         onClearContinue={() => setContinueFrom(null)}
+        replyTo={replyTo}
+        onReply={replyToMessage}
+        onClearReply={() => { if (replyTo?.plan) setContinueFrom(null); setReplyTo(null); }}
+        onRegenerate={miraiAvailable ? regenerate : null}
         onContinueFrom={(plan, title) => setContinueFrom(stamp({ plan, title }))}
         ask={ask}
         askSource={askSource}

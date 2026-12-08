@@ -1,8 +1,8 @@
 // Renderers of the typed Home messages (Home 3 Block B). Each kind has its own controlled renderer; nothing stored is
 // rendered as HTML. Historical answers never re-run on their own: a result shows what it counted when it was asked
 // (its receipt) and re-reads the figures, with the reader's current permissions, only when the person opens it.
-import { Suspense, lazy, useEffect, useState } from "react";
-import { AlertCircle, ArrowDownToLine, ChevronDown, CornerDownRight, FileWarning, Globe, Loader2, Lock, RotateCcw, ScanText, Sparkles, Square, X, Zap } from "lucide-react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { AlertCircle, ArrowDownToLine, ChevronDown, CornerDownRight, CornerUpLeft, FileWarning, Globe, Loader2, Lock, RotateCcw, ScanText, Sparkles, Square, X, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button, MiraiAvatar, cn } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider";
@@ -17,6 +17,8 @@ import { filesFor, restoreFiles } from "./tabFiles";
 import { isFreshReply } from "./useHomeConversation";
 import { SearchMessage } from "./HomeSearchMessage";
 import { MiraiRichBody } from "../../../modules/runly.chat/components/MiraiRichBody";
+import { useHomeConversationContext } from "./context";
+import { FragmentBar, MessageActions, useSelectedText } from "./MessageActions";
 
 const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
 const HomeAttachmentWorkspace = lazy(() => import("../HomeAttachmentWorkspace"));
@@ -31,7 +33,7 @@ const withoutPresent = ({ present: _p, ...rest }) => rest;
 export function OriginBadge({ origin }) {
   const mirai = origin === "mirai";
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", mirai ? "bg-violet-500/12 text-violet-700 dark:text-violet-300" : "bg-[hsl(var(--foreground)/0.06)] text-[hsl(var(--muted-foreground))]")}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", mirai ? "bg-violet-500/10 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200" : "bg-[hsl(var(--foreground)/0.06)] text-[hsl(var(--muted-foreground))]")}>
       {mirai ? <Sparkles size={11} aria-hidden /> : <Zap size={11} aria-hidden />} {mirai ? "MirAI" : "Runly"}
     </span>
   );
@@ -56,15 +58,49 @@ function FileChips({ files }) {
 }
 
 // The person's own turn, right-aligned. Pending turns show their state; a failed one offers retry with the same key.
+// CX3: the message a turn replied to. Opens it when it is on screen; a deleted or no-longer-visible one says so and
+// shows nothing of it (the server already removed the fragment).
+const REF_AUTHOR = { user: "Tú", mirai: "MirAI", runly: "Runly" };
+function RefQuote({ quote }) {
+  const target = () => document.getElementById(`hm-${quote.messageId}`);
+  const text = quote.unavailable ? "Mensaje no disponible" : quote.part?.text ?? quote.excerpt ?? "Mensaje anterior";
+  return (
+    <button
+      type="button"
+      disabled={quote.unavailable}
+      onClick={() => {
+        const el = target();
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        else toast.info("Ese mensaje está más arriba: usa «Ver mensajes anteriores».");
+      }}
+      className="flex max-w-[min(36rem,92%)] cursor-pointer items-center gap-1.5 rounded-xl border-l-2 border-[hsl(var(--foreground)/0.25)] bg-[hsl(var(--foreground)/0.05)] px-2.5 py-1 text-left text-xs text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:cursor-default"
+    >
+      <CornerUpLeft size={12} className="shrink-0" aria-hidden />
+      <span className="min-w-0 truncate"><span className="font-medium text-[hsl(var(--foreground))]">{REF_AUTHOR[quote.author] ?? "Mensaje"}</span> · {text}</span>
+    </button>
+  );
+}
+
 export function UserMessage({ message, pending, onRetry, onCancel }) {
   const files = message.home?.kind === "attachments" ? message.home.files : [];
+  const conv = useHomeConversationContext();
+  const stored = !pending && !message.pending;
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className={cn("max-w-[min(36rem,92%)] rounded-[1.25rem] rounded-br-md bg-(--brand-primary) px-4 py-2.5 text-sm text-white", pending?.status === "sending" && "opacity-80")}>
+    <div className="group/msg flex flex-col items-end gap-1">
+      {message.home?.ref && <RefQuote quote={message.home.ref} />}
+      <div className={cn("max-w-[min(36rem,92%)] rounded-[1.25rem] rounded-br-md bg-(--brand-primary) px-4 py-2.5 text-sm text-(--brand-primary-foreground)", pending?.status === "sending" && "opacity-80")}>
         <p className="whitespace-pre-wrap break-words">{message.body || (files.length ? "Archivos adjuntos" : "")}</p>
       </div>
       {files.length > 0 && <FileChips files={files} />}
       {message.home?.kind === "mirai" && !pending && <span className="flex items-center gap-1 text-[11px] text-[hsl(var(--muted-foreground))]"><Sparkles size={11} aria-hidden /> Para MirAI</span>}
+      {stored && message.body && (
+        <MessageActions
+          align="end"
+          text={message.body}
+          fileName="mensaje"
+          onReply={conv?.onReply ? () => conv.onReply({ messageId: message.id, author: "user", kind: message.home?.kind ?? "text", excerpt: message.body.slice(0, 140) }) : null}
+        />
+      )}
       {pending?.status === "sending" && message.home?.kind !== "mirai" && (
         <p className="flex items-center gap-1.5 text-xs text-[hsl(var(--muted-foreground))]" role="status">
           <Loader2 size={12} className="animate-spin" aria-hidden /> {message.home?.kind === "query" ? "Consultando..." : message.home?.kind === "search" ? "Buscando..." : message.home?.kind === "mirai" ? "MirAI está pensando..." : "Enviando..."}
@@ -140,8 +176,14 @@ export function AttachmentsBlock({ message }) {
   return <Suspense fallback={<Fallback />}><HomeAttachmentWorkspace work={work} onChange={setWork} /></Suspense>;
 }
 
+// CX4: a row or group of a result the person points at, as the reference part (their own quote of what they see).
+export const rowReference = (message, author, title) => (row) => ({
+  messageId: message.id, author, kind: message.home?.kind, title, excerpt: row.text, part: { kind: row.kind, text: row.text.slice(0, 600) },
+});
+
 function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
   const { session } = useAuth();
+  const conv = useHomeConversationContext();
   const home = message.home;
   const fresh = isFreshReply(message.clientKey);
   const [open, setOpen] = useState(fresh);
@@ -167,8 +209,11 @@ function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
     }
   }
 
+  const reply = conv?.onReply && !home.restricted ? (part) => conv.onReply({ messageId: message.id, author: "runly", kind: "result", title, plan: work.plan, excerpt: message.body.slice(0, 140), ...(part ? { part: part.part, excerpt: part.excerpt } : {}) }) : null;
+  const onRowReference = reply ? (row) => reply(rowReference(message, "runly", title)(row)) : null;
   const actions = (
     <div className="flex flex-wrap items-center gap-1.5">
+      {!home.restricted && <MessageActions className="[@media(hover:hover)]:opacity-100" text={message.body} fileName="resultado" onReply={reply ? () => reply(null) : null} />}
       <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => onContinueFrom(work.plan, title)}><CornerDownRight size={14} aria-hidden /> Continuar desde aquí</Button>
       {intent?.action && !fresh && (
         <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={busy} onClick={regenerate}>
@@ -220,7 +265,7 @@ function ResultMessage({ message, sources, onContinueFrom, onMirai, intent }) {
   return (
     <div className="w-full space-y-2">
       <Suspense fallback={<Fallback />}>
-        <HomeQueryWorkspace work={work} onChange={setWork} freshKey={fresh ? message.clientKey : null} note={note} onMirai={onMirai} />
+        <HomeQueryWorkspace work={work} onChange={setWork} freshKey={fresh ? message.clientKey : null} note={note} onMirai={onMirai} onRowReference={onRowReference} compact />
       </Suspense>
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         {!fresh && <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Contraer</Button>}
@@ -286,7 +331,7 @@ function DocumentMessage({ message }) {
 }
 
 // A result card MirAI showed: its recipe, re-run with the reader's permissions when opened (never stored rows).
-function AnswerResult({ result, sources, open: startOpen, onContinueFrom, onMirai }) {
+function AnswerResult({ result, sources, open: startOpen, onContinueFrom, onMirai, onRowReference }) {
   const [open, setOpen] = useState(startOpen);
   const [work, setWork] = useState(() => ({ plan: result.plan, text: "" }));
   const source = sourceOfPlan(result.plan, sources);
@@ -295,7 +340,7 @@ function AnswerResult({ result, sources, open: startOpen, onContinueFrom, onMira
     return (
       <div className="w-full space-y-2">
         <Suspense fallback={<Fallback />}>
-          <HomeQueryWorkspace work={work} onChange={setWork} note={<span>Tarjeta de MirAI · cifras actuales con tus permisos</span>} onMirai={onMirai} />
+          <HomeQueryWorkspace work={work} onChange={setWork} note={<span>Tarjeta de MirAI · cifras actuales con tus permisos</span>} onMirai={onMirai} onRowReference={onRowReference} compact />
         </Suspense>
         <div className="flex flex-wrap items-center gap-1.5 px-1"><Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>Contraer</Button>{continueBtn}</div>
       </div>
@@ -367,16 +412,41 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
   const home = message.home;
   const fresh = isFreshReply(message.clientKey);
   const [record, setRecord] = useState(null);
+  const conv = useHomeConversationContext();
+  const bodyRef = useRef(null);
+  const [selected, clearSelected] = useSelectedText(bodyRef);
+  const canReply = Boolean(conv?.onReply) && !home.restricted;
+  const reply = (extra = {}) => conv.onReply({ messageId: message.id, author: "mirai", kind: "answer", excerpt: message.body.slice(0, 140), ...extra });
+  const labelOf = (module) => (sources ?? []).find((s) => s.module === module)?.label ?? module;
+  const consulted = [...new Set([...(home.uses ?? []).map((u) => labelOf(u.module)), ...(home.route === "live" ? ["Internet"] : [])])];
   return (
-    <div className="flex w-full flex-col items-start gap-2">
+    <div className="group/msg flex w-full flex-col items-start gap-2">
       <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
         <OriginBadge origin="mirai" />
         {home.route === "live" && <span className="inline-flex items-center gap-1"><Globe size={11} aria-hidden /> Con información de internet</span>}
         {home.restricted && <span className="inline-flex items-center gap-1"><Lock size={11} aria-hidden /> Restringida</span>}
       </div>
-      <Bubble>{home.restricted ? <p className="whitespace-pre-wrap break-words text-[hsl(var(--muted-foreground))]">{message.body}</p> : <div className="min-w-0 break-words"><MiraiRichBody text={message.body} /></div>}</Bubble>
+      <Bubble>{home.restricted ? <p className="whitespace-pre-wrap break-words text-[hsl(var(--muted-foreground))]">{message.body}</p> : <div ref={bodyRef} className="min-w-0 break-words"><MiraiRichBody text={message.body} /></div>}</Bubble>
+      {canReply && (
+        <FragmentBar
+          text={selected}
+          onClear={clearSelected}
+          onReply={() => { reply({ excerpt: selected, part: { kind: "text", text: selected } }); clearSelected(); }}
+          onAskMirai={conv.miraiAvailable ? () => { reply({ excerpt: selected, part: { kind: "text", text: selected }, askMirai: true }); clearSelected(); } : null}
+        />
+      )}
+      {!home.restricted && (
+        <MessageActions
+          text={message.body}
+          markdown
+          fileName="respuesta-mirai"
+          sources={consulted}
+          onReply={canReply ? () => reply() : null}
+          onRegenerate={conv?.onRegenerate ? () => conv.onRegenerate(message.id) : null}
+        />
+      )}
       {(home.vision ?? []).map((card, i) => <VisionCard key={`${message.id}:v${i}`} card={card} />)}
-      {(home.results ?? []).map((r, i) => <AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} />)}
+      {(home.results ?? []).map((r, i) => <AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} onRowReference={canReply ? (row) => reply(rowReference(message, "mirai", r.title)(row)) : null} />)}
       {(home.records ?? []).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {home.records.map((r) => (
