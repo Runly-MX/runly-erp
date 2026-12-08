@@ -104,7 +104,7 @@ export default function LmsReview() {
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" asChild><Link to={resultsPath()}><BarChart3 />Resultados de evaluaciones</Link></Button>
-            <SegmentedControl ariaLabel="Vista" options={VIEWS} value={view} onChange={(next) => { setView(next); setCourseId(null) }} className="w-auto" />
+            <SegmentedControl layout="scroll" ariaLabel="Vista" options={VIEWS} value={view} onChange={(next) => { setView(next); setCourseId(null) }} className="w-auto" />
           </div>
         )}
       />

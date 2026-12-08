@@ -66,10 +66,10 @@ export default function AiSettingsScreen() {
         ) : (
           <>
             {hasInstance && hasCompany && (
-              <SegmentedControl ariaLabel="Ámbito" value={active} onChange={(v) => { setScope(v); setView("simple"); }} variant="subtle" options={[{ value: "instance", label: "Instancia" }, { value: "company", label: "Esta empresa" }]} />
+              <SegmentedControl layout="scroll" ariaLabel="Ámbito" value={active} onChange={(v) => { setScope(v); setView("simple"); }} variant="subtle" options={[{ value: "instance", label: "Instancia" }, { value: "company", label: "Esta empresa" }]} />
             )}
             {active === "company" && <AiCompanyMode data={query.data} token={token} onData={setData} />}
-            <SegmentedControl
+            <SegmentedControl layout="scroll"
               ariaLabel="Sección"
               value={section}
               onChange={setView}

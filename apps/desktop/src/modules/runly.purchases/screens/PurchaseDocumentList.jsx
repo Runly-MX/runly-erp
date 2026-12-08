@@ -134,7 +134,7 @@ export default function PurchaseDocumentList() {
           </MobileFiltersSheet>
         </div>
         {config.views ? (
-          <SegmentedControl ariaLabel="Vista" value={status} onChange={setStatus} className="w-full sm:w-auto"
+          <SegmentedControl layout="scroll" ariaLabel="Vista" value={status} onChange={setStatus} className="w-full sm:w-auto"
             options={config.chips.map((v) => ({ value: v.value, label: counts[v.value] == null ? v.label : `${v.label} · ${counts[v.value]}` }))} />
         ) : null}
         <p className="text-xs text-[hsl(var(--muted-foreground))]">

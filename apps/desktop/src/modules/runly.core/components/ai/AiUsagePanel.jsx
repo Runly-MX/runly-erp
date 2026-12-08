@@ -68,7 +68,7 @@ export function AiUsagePanel({ token, load = (r, t) => runly.aiAdmin.usage(r, t)
   const empty = d && d.spend.operations === 0 && d.runs.requests === 0;
   return (
     <div className="space-y-4">
-      <SegmentedControl ariaLabel="Periodo" value={preset} onChange={setPreset} variant="subtle"
+      <SegmentedControl layout="scroll" ariaLabel="Periodo" value={preset} onChange={setPreset} variant="subtle"
         options={[{ value: "month", label: "Este mes" }, { value: "previous", label: "Mes anterior" }, { value: "last7", label: "7 días" }, { value: "last30", label: "30 días" }]} />
       {!d ? <Skeleton className="h-64 w-full rounded-md" /> : (
         <>

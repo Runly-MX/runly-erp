@@ -86,7 +86,7 @@ export default function BookingsAgenda() {
           <Button type="button" variant="outline" size="icon" className="h-11 w-11" aria-label="Siguiente" onClick={() => step(1)}><ChevronRight /></Button>
           <h2 className="ml-2 text-base font-semibold first-letter:uppercase" aria-live="polite">{title}</h2>
         </div>
-        <SegmentedControl ariaLabel="Vista de la agenda" options={VIEWS} value={view} onChange={setView} className="w-auto" />
+        <SegmentedControl layout="scroll" ariaLabel="Vista de la agenda" options={VIEWS} value={view} onChange={setView} className="w-auto" />
       </div>
       {reservations.isLoading ? <Skeleton className="h-96 w-full" />
         : reservations.isError ? <ErrorState title="No se pudo cargar la agenda" onRetry={() => reservations.refetch()} />

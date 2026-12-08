@@ -240,7 +240,7 @@ export default function NotificationPreferencesPanel({
           aria-label="Buscar notificaciones"
         />
         <div className="grid gap-2 sm:grid-cols-2">
-          <SegmentedControl
+          <SegmentedControl layout="scroll"
             ariaLabel="Agrupar por"
             size="lg"
             variant="subtle"
@@ -251,7 +251,7 @@ export default function NotificationPreferencesPanel({
               { value: "channel", label: "Por canal" },
             ]}
           />
-          <SegmentedControl
+          <SegmentedControl layout="scroll"
             ariaLabel="Filtrar por estado"
             size="lg"
             variant="subtle"

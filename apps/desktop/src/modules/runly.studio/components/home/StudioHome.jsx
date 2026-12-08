@@ -110,7 +110,7 @@ export function StudioHome({ token, scopeKey, creating, onCreate, onOpen, onEdit
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
           <SearchInput value={designQuery} onChange={event => setDesignQuery(event.target.value)} onClear={() => setDesignQuery('')}
             placeholder="Buscar en tus diseños" aria-label="Buscar en tus diseños" maxLength={80} className="w-full sm:max-w-sm" />
-          <SegmentedControl options={SHARED} value={shared} onChange={setShared} ariaLabel="Mostrar diseños" className="w-full sm:ml-auto sm:w-[22rem] sm:shrink-0" />
+          <SegmentedControl layout="scroll" options={SHARED} value={shared} onChange={setShared} ariaLabel="Mostrar diseños" className="w-full sm:ml-auto sm:w-[22rem] sm:shrink-0" />
         </div>
         {list({ q: designQ, shared, onClearSearch: () => setDesignQuery('') })}
       </section>

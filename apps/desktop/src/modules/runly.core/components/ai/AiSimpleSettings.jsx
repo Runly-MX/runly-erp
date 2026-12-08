@@ -114,8 +114,7 @@ export function AiSimpleSettings({ data, token, onData, api = runly.aiAdmin, com
             <TextField id="ai-tz" label="Zona horaria del periodo" value={form.budget.timeZone} onChange={(e) => set("budget.timeZone", e.target.value)} />
           </div>
           {b?.limitUsd && <p className="text-sm text-[hsl(var(--muted-foreground))]">Periodo {b.period}: usado {usd(b.committedUsd)} de {usd(b.limitUsd)}; disponible {usd(b.availableUsd)}.</p>}
-          <SegmentedControl ariaLabel="Perfil" value={form.profile} onChange={(v) => set("profile", v)} options={PROFILES.map(({ value, label }) => ({ value, label }))} />
-          <p className="text-sm text-[hsl(var(--muted-foreground))]">{PROFILES.find((p) => p.value === form.profile)?.help}</p>
+          <SegmentedControl ariaLabel="Perfil" value={form.profile} onChange={(v) => set("profile", v)} options={PROFILES.map(({ value, label, help }) => ({ value, label, description: help }))} />
         </div>
       </SectionCard>
 
@@ -124,7 +123,10 @@ export function AiSimpleSettings({ data, token, onData, api = runly.aiAdmin, com
         <SectionCard title="Empresas de la instancia" icon={Building2} description="Qué puede hacer cada empresa con la IA. Una empresa con configuración propia usa sus claves y su presupuesto; nunca las de la instancia. Estas reglas no se pueden relajar desde una empresa.">
           <div className="space-y-4">
             <SegmentedControl ariaLabel="Modo predeterminado de las empresas" value={form.companies.defaultMode} onChange={(v) => set("companies.defaultMode", v)} variant="subtle"
-              options={[{ value: "inherit", label: "Empresas heredan la configuración compartida" }, { value: "disabled", label: "Empresas sin IA hasta autorizarlas" }]} />
+              options={[
+                { value: "inherit", label: "Heredar configuración", description: "Las empresas heredan la configuración compartida de la instancia." },
+                { value: "disabled", label: "Requerir autorización", description: "Las empresas no usan IA hasta que las autorices." },
+              ]} />
             <SwitchField id="ai-allow-custom" label="Permitir configuración propia" description="Cada empresa puede usar sus claves, presupuesto y modelos, dentro de las reglas de esta pantalla." checked={form.companies.allowCustom} onChange={(v) => set("companies.allowCustom", v)} />
             <SwitchField id="ai-allow-ollama" label="Permitir Ollama a las empresas con configuración propia" description="Usan el servidor local de la instancia; los datos no salen de la instalación." checked={form.companies.allowOllama} onChange={(v) => set("companies.allowOllama", v)} />
             <div className="flex flex-wrap gap-4">

@@ -155,7 +155,7 @@ export function ImagePanel({ selection, imageUrl, tab, onTab, disabled, api }) {
   const props = imageProperties(photo.image)
   return (
     <div className="space-y-4">
-      <SegmentedControl variant="subtle" ariaLabel="Herramientas de imagen" options={TABS} value={tab} onChange={onTab} className="w-full [&_button]:min-w-0 [&_button]:px-1.5 [&_button]:text-xs" />
+      <SegmentedControl layout="scroll" variant="subtle" ariaLabel="Herramientas de imagen" options={TABS} value={tab} onChange={onTab} className="w-full [&_button]:min-w-0 [&_button]:px-1.5 [&_button]:text-xs" />
       {tab === 'crop' ? <CropTab props={props} disabled={disabled} api={api} /> : null}
       {tab === 'filters' ? (
         <>

@@ -233,7 +233,7 @@ export default function NotificationSettingsScreen() {
         description="Controla que eventos reciben notificacion en plataforma, correo y push."
       />
 
-      <SegmentedControl
+      <SegmentedControl layout="scroll"
         ariaLabel="Secciones de notificaciones"
         size="lg"
         variant="subtle"

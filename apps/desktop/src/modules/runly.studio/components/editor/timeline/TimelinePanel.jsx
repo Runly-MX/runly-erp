@@ -69,7 +69,7 @@ export function TimelinePanel({ timeline: t, tool, toolBar, focus, objects, sele
       )}
       {/* One row on phones (scrolls sideways) so the tracks keep their room. */}
       <div className={cn('flex shrink-0 items-center gap-1 border-b border-[hsl(var(--border))] px-2 py-1', phone ? 'flex-nowrap overflow-x-auto overscroll-contain' : 'flex-wrap')}>
-        <SegmentedControl variant="subtle" ariaLabel="Modo de edición" size="sm" options={MODES} value={t.mode} onChange={mode => { t.setMode(mode); if (mode === 'design') t.setPlaying(false) }} className="w-auto shrink-0 flex-nowrap" />
+        <SegmentedControl layout="scroll" variant="subtle" ariaLabel="Modo de edición" size="sm" options={MODES} value={t.mode} onChange={mode => { t.setMode(mode); if (mode === 'design') t.setPlaying(false) }} className="w-auto shrink-0 flex-nowrap" />
         <span aria-hidden className="mx-1 h-6 w-px bg-[hsl(var(--border))]" />
         <ToolButton label="Reproducir desde el inicio" side="top" onClick={() => t.playFrom(0)}><RotateCcw /></ToolButton>
         <ToolButton label="Ir al inicio" shortcut="Inicio" side="top" onClick={() => t.setTime(0)}><SkipBack /></ToolButton>

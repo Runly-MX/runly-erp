@@ -111,7 +111,7 @@ export function LifecycleTab({ project, token, readOnly, flush, draftVersion, on
         <StatusCard icon={diag.icon} label="Diagnósticos" value={diag.value} detail={diag.detail} tone={diag.tone} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <SegmentedControl ariaLabel="Centro de publicación" variant="subtle" options={RELEASE_PANES} value={pane} onChange={(value) => onPane?.(value)} />
+        <SegmentedControl layout="scroll" ariaLabel="Centro de publicación" variant="subtle" options={RELEASE_PANES} value={pane} onChange={(value) => onPane?.(value)} />
         <span className="ml-auto flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" onClick={onValidate}>Validar</Button>
           <Button type="button" size="sm" variant="outline" disabled={plan.isPending} onClick={() => { onPane?.("plan"); plan.mutate(); }}>Preparar plan</Button>

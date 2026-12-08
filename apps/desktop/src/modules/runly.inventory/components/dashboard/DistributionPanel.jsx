@@ -120,7 +120,7 @@ export function DistributionPanel({ data, onOpenList }) {
     <Panel title="Distribución" subtitle={`Activos vigentes por ${dim.label.toLowerCase()}`} icon={Shapes} tone="var(--viz-3)">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="hidden md:block">
-          <SegmentedControl ariaLabel="Agrupar por" value={dimension} onChange={(v) => { setDimension(v); setHover(null) }} className="w-auto"
+          <SegmentedControl layout="scroll" ariaLabel="Agrupar por" value={dimension} onChange={(v) => { setDimension(v); setHover(null) }} className="w-auto"
             options={DIMENSIONS.map(({ value, label }) => ({ value, label }))} />
         </div>
         <div className="w-40 md:hidden"><SelectField value={dimension} onValueChange={(v) => { setDimension(v); setHover(null) }} options={DIMENSIONS} /></div>

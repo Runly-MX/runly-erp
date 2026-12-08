@@ -131,7 +131,7 @@ function ProviderCatalog({tab,token,designId,disabled,onInsert,status,onRefreshS
 export function StudioCreativeResources({token,designId,disabled,onFileInsert,onVectorInsert,uploader}) {
   const [tab,setTab]=useState('files'),[status,refreshStatus]=useCatalogStatus(token)
   return <div className="space-y-4">
-    <SegmentedControl ariaLabel="Tipo de recursos" variant="subtle" value={tab} onChange={setTab} options={[{value:'files',label:'Archivos'},{value:'openverse',label:'Fotos'},{value:'illustrations',label:'Ilustraciones'},{value:'iconify',label:'Iconos'}]}/>
+    <SegmentedControl layout="scroll" ariaLabel="Tipo de recursos" variant="subtle" value={tab} onChange={setTab} options={[{value:'files',label:'Archivos'},{value:'openverse',label:'Fotos'},{value:'illustrations',label:'Ilustraciones'},{value:'iconify',label:'Iconos'}]}/>
     {tab==='files'?<StudioResources token={token} disabled={disabled} uploader={uploader} onInsert={onFileInsert}/>:<ProviderCatalog key={tab} tab={tab} status={status} onRefreshStatus={refreshStatus} token={token} designId={designId} disabled={disabled} onInsert={async result=>{if(result.object)await onVectorInsert(result.object);else await onFileInsert(result.file)}}/>}
   </div>
 }

@@ -41,7 +41,7 @@ export default function PurchaseApprovalsScreen() {
   return (
     <div className="min-h-dvh space-y-5 p-4 pb-24 md:p-6 md:pb-24">
       <PageHeader eyebrow="Compras" title="Aprobaciones" description="Documentos que esperan la decisión de un responsable, según tu política de compras." />
-      <SegmentedControl ariaLabel="Estado" options={FILTERS} value={status} onChange={setStatus} className="w-full sm:w-auto" />
+      <SegmentedControl layout="scroll" ariaLabel="Estado" options={FILTERS} value={status} onChange={setStatus} className="w-full sm:w-auto" />
 
       {query.isError ? <ErrorState title="No se pudieron cargar las aprobaciones" onRetry={() => query.refetch()} /> : query.isLoading ? (
         <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>

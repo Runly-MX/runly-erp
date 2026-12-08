@@ -62,7 +62,7 @@ function MarketplaceContent({ token, userProfile }) {
   return <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
     <PageHeader title="Marketplace" description="Descubre módulos y recursos. Cada importación se revisa y se confirma antes de crear o instalar algo." actions={admin && can('core.modules.manage') && can('core.modules.read') ? <Button variant="outline" onClick={() => setSettings(true)}><Settings2 className="mr-2 h-4 w-4" />Configurar Marketplace</Button> : null} />
     {!selected ? <EmptyState icon={PackageSearch} title="Sin acceso al catálogo" description="Solicita permisos para consultar los módulos o recursos que necesitas." /> : <>
-      <SegmentedControl ariaLabel="Tipos de Marketplace" options={types} value={selected.value} onChange={type => setParams({ type })} />
+      <SegmentedControl layout="scroll" ariaLabel="Tipos de Marketplace" options={types} value={selected.value} onChange={type => setParams({ type })} />
       {selected.value === 'module' ? <MarketplacePanel token={token} canManage={admin && can('core.modules.manage')} /> : <ResourceCatalog key={selected.value} type={selected.value} token={token} can={can} moduleAvailable={moduleAvailable} />}
     </>}
     {settings ? <MarketplaceSourceDialog token={token} onOpenChange={setSettings} /> : null}

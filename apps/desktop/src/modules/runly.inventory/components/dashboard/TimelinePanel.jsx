@@ -65,9 +65,9 @@ export function TimelinePanel({ onOpenList }) {
     <Panel title="Línea de tiempo" icon={CalendarRange} tone="var(--viz-1)"
       subtitle={view === 'growth' ? 'Activos vigentes al cierre de cada periodo' : 'Haz clic en un periodo para ver su detalle; arrastra la barra inferior para acercar'}>
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <SegmentedControl ariaLabel="Vista" value={view} onChange={(v) => { setView(v); setSelected(null) }} className="w-auto"
+        <SegmentedControl layout="scroll" ariaLabel="Vista" value={view} onChange={(v) => { setView(v); setSelected(null) }} className="w-auto"
           options={[{ value: 'movements', label: 'Movimientos' }, { value: 'growth', label: 'Crecimiento' }]} />
-        <SegmentedControl ariaLabel="Agrupar por" value={granularity} onChange={changeGranularity} className="w-auto"
+        <SegmentedControl layout="scroll" ariaLabel="Agrupar por" value={granularity} onChange={changeGranularity} className="w-auto"
           options={[{ value: 'week', label: 'Semanas' }, { value: 'month', label: 'Meses' }]} />
         <div className="w-36"><SelectField value={periods} onValueChange={(v) => { setPeriods(v); setSelected(null) }} options={RANGES[granularity]} /></div>
         {view === 'movements' ? (
