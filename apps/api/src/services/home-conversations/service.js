@@ -21,7 +21,7 @@ const MESSAGES_PAGE = 30;
 // when relevant to the question, by full-text retrieval within the same conversation.
 const RECENT_WINDOW = 12;
 const RETRIEVED_MAX = 3;
-const REFERENCE_RECENT = 4;
+const REFERENCE_RECENT = 2;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class HomeConversationError extends Error {
