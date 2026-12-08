@@ -14,10 +14,11 @@
 // Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-lab.mjs     LAB_KEEP=1 keeps the run dir
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { createServer } from 'node:https'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
@@ -25,12 +26,14 @@ import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-serv
 import { edgeCall, adminLogin, provisionDevice, deviceGet } from '../../api/scripts/edge-device-client.mjs'
 import { createEdgeCa, issueServerCert } from '../../api/src/edge/edge-pki.js'
 
-const RUN = `f03b2-edge-pos-${process.pid}-${randomUUID().slice(0, 8)}`
+const RUN = `f03b3-edge-pos-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`)
+const EVIDENCE = resolve('.artifacts', RUN)
+const checks = []
 const PIN = { cashier: '735204', supervisor: '482913' }
 const EDGE_ADMIN = ['admin@edge.test', 'contrasena-larga-de-lab']
 let failed = false
-const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 320)}` : ''}`) }
+const step = (name, ok, detail = '') => { checks.push({ name, ok, detail: String(detail) }); if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 320)}` : ''}`) }
 const info = (name, detail) => console.log(`INFO ${name} - ${String(detail).slice(0, 600)}`)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
@@ -42,7 +45,7 @@ if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/bui
 function pos(name, cdp) {
   const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
   t.launch = async () => {
-    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
     await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
     t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
     t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -77,8 +80,13 @@ const labAppDirExisted = existsSync(LAB_APP_DIR)
 const metrics = {}
 try {
   mkdirSync(ROOT, { recursive: true })
+  mkdirSync(EVIDENCE, { recursive: true })
+  process.env.RUNLY_LAB_SESSION = RUN
   writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-pos-lab.mjs', run: RUN, pid: process.pid, createdAt: new Date().toISOString() }))
   B = await startRealBackend({ products: 300 })
+  // Prisma's schema diff omits SQL triggers. Install the real ledger projection, as verify-edge-commerce does.
+  const stockSql = readFileSync(resolve('prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8')
+  B.sql(stockSql.match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)[0])
   const A = B.company.id
   const terminals = { t1: await B.uuid(), t2: await B.uuid() }
   for (const [k, n] of [['t1', 'Caja 1'], ['t2', 'Caja 2']]) await B.db.posTerminal.create({ data: { id: terminals[k], companyId: A, outletId: B.outletA, name: n } })
@@ -247,17 +255,86 @@ try {
   step('P11. Edge restarted: the SAME pending operation is delivered and confirmed exactly once (stock 47 -> 46, one more order, same folio)', !!resent && (await orders(BULK)) === 3 && (await stockOf(BULK)) === 46 && resent.v.sale?.folio === c10.v.folio, `${resent?.v?.state} orders=${await orders(BULK)} stock=${await stockOf(BULK)}`)
 
   // ---- P12: a sale from the real UI (scan, F8, cash, Enter) ----
-  await T2.page.evaluate(() => window.runlyPos.clear())
-  const scan = async (code) => { await T2.page.focus('#scan'); await T2.page.fill('#scan', ''); await T2.page.keyboard.type(code, { delay: 0 }); await T2.page.keyboard.press('Enter'); await sleep(120) }
+  await T1.page.evaluate(() => window.runlyPos.clear())
+  const scan = async (code) => { await T1.page.focus('#scan'); await T1.page.fill('#scan', ''); await T1.page.keyboard.type(code, { delay: 0 }); await T1.page.keyboard.press('Enter'); await sleep(120) }
+  await scan(BULK.sku)
   await scan(BULK.sku)
   const t0 = performance.now()
-  await T2.page.keyboard.press('F8')
-  const panel = await until(async () => (await T2.page.locator('#chargebox input.cash').count()) > 0, 10000, 50)
-  await T2.page.type('#chargebox input.cash', '500', { delay: 40 })
-  await T2.page.focus('#chargebox input.cash'); await T2.page.keyboard.press('Enter')
-  const done = await until(async () => { const b = await T2.page.evaluate(() => document.getElementById('chargebox').textContent); return /Venta confirmada por el Edge/.test(b) ? b : null }, 15000, 50)
+  await T1.page.keyboard.press('F8')
+  const panel = await until(async () => (await T1.page.locator('#chargebox input.cash').count()) > 0, 10000, 50)
+  await T1.page.type('#chargebox input.cash', '500', { delay: 40 })
+  await T1.page.focus('#chargebox input.cash'); await T1.page.keyboard.press('Enter')
+  const done = await until(async () => { const b = await T1.page.evaluate(() => document.getElementById('chargebox').textContent); return /Venta confirmada por el Edge/.test(b) ? b : null }, 15000, 50)
   metrics.uiEnterToEdgeConfirmedMs = Math.round(performance.now() - t0)
-  step('P12. from the real UI (scan, F8, cash, Enter) the screen says "Venta confirmada por el Edge" only after the Edge applied it', !!panel && !!done && (await orders(BULK)) === 4 && (await stockOf(BULK)) === 45, `${(done ?? '').slice(0, 120)} orders=${await orders(BULK)}`)
+  step('P12. from the real UI (scan, F8, cash, Enter) the screen says "Venta confirmada por el Edge" only after the Edge applied it', !!panel && !!done && (await orders(BULK)) === 4 && (await stockOf(BULK)) === 44, `${(done ?? '').slice(0, 120)} orders=${await orders(BULK)}`)
+
+  // ---- B3 P0 checkpoint: sale in register 1 UI, partial return in register 2 UI ----
+  const original = await B.db.posOrder.findFirst({ where: { companyId: A, terminalId: terminals.t1 }, orderBy: { paidAt: 'desc' }, include: { lines: true, receipts: true } })
+  const saleFolio = original.receipts.find((r) => r.kind === 'SALE').folioText
+  const beforeCash = [(await till(T1, 'current')).v.summary, (await till(T2, 'current')).v.summary]
+  await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  await T2.inv('identity_status'); await T2.page.evaluate(() => window.runly.refresh())
+  await T2.page.getByRole('button', { name: /Devolver.*F12|Devoluciones/ }).count().then(async (n) => { if (n) await T2.page.locator('#tillRefund').click(); else await T2.page.keyboard.press('F12') })
+  await T2.page.getByLabel('Folio de la venta', { exact: true }).fill(saleFolio)
+  await T2.page.getByLabel('Folio de la venta', { exact: true }).press('Enter')
+  const found = await until(async () => (await T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)
+  if (!found) throw new Error(`Edge refund lookup failed: ${await T2.page.locator('#refundbox').textContent()} / ${await T2.page.locator('#posmsg').textContent().catch(() => '')}`)
+  step('B3-1. register 2 finds register 1 sale through the real refund screen, with historical amounts and origin register', found && (await T2.page.locator('#refundbox').textContent()).includes(terminals.t1), saleFolio)
+  await T2.page.locator('#refundbox input[inputmode=numeric]').first().fill('1')
+  await T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
+  await T2.page.getByLabel('Supervisor', { exact: true }).selectOption(B.users.supervisor)
+  await T2.page.getByLabel('PIN del supervisor', { exact: true }).fill(PIN.supervisor)
+  await T2.page.getByRole('button', { name: 'Autorizar', exact: true }).click()
+  const returned = await until(async () => /confirmada por Edge/.test(await T2.page.locator('#refundbox').textContent()), 20000)
+  if (!returned) throw new Error(`Edge refund UI confirmation failed: ${await T2.page.locator('#refundbox').textContent()} / ${await T2.page.locator('#posmsg').textContent().catch(() => '')}`)
+  const ref = await B.db.posRefund.findFirst({ where: { companyId: A, orderId: original.id } })
+  step('B3-2. partial cross-register refund confirmed only by Edge, exact amount and returning register session', !!ref && ref.sessionId !== original.sessionId && Number(ref.amount) === Number(original.totalAmount) / 2, `${ref?.folioText} amount=${ref?.amount}`)
+  await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click()
+  await until(async () => /Efectivo entregado al cliente/.test(await T2.page.locator('#refundbox').textContent()))
+  const afterCash = [(await till(T1, 'current')).v.summary, (await till(T2, 'current')).v.summary]
+  step('B3-3. cash exits only register 2; original sale capture remains immutable; stock restored exactly once', beforeCash[0].expected === afterCash[0].expected && Math.round((Number(beforeCash[1].expected)-Number(afterCash[1].expected))*100) === Math.round(Number(ref.amount)*100) && await stockOf(BULK) === 45, JSON.stringify({beforeCash,afterCash}))
+  const lookup = await T1.inv('edge_read', { kind: 'sale', arg: original.id })
+  step('B3-4. register 1 can read the related refund; original receipt unchanged', lookup.v?.edge?.sale?.refunds?.some((r) => r.receipt?.refundId === ref.id) && isDeepStrictEqual(lookup.v.edge.sale.receipt, original.receipts.find((r) => r.kind === 'SALE').payload.deviceReceipt), saleFolio)
+  await T1.page.keyboard.press('F12')
+  await T1.page.getByLabel('Folio de la venta', { exact: true }).fill(saleFolio)
+  await T1.page.getByLabel('Folio de la venta', { exact: true }).press('Enter')
+  const relatedUI = await until(async () => (await T1.page.locator('#refundbox').textContent()).includes(ref.folioText), 15000)
+  step('B3-4b. original register consults the cross-register refund from its real refund screen', !!relatedUI, ref.folioText)
+  await T1.page.keyboard.press('Escape')
+  const beforeCount = await B.db.posRefund.count({ where: { companyId: A } })
+  await T2.page.keyboard.press('F12')
+  await T2.page.getByLabel('Folio de la venta', { exact: true }).fill(saleFolio)
+  await T2.page.getByLabel('Folio de la venta', { exact: true }).press('Enter')
+  await T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).waitFor()
+  await T2.page.locator('#refundbox input[inputmode=numeric]').first().fill('2')
+  await T2.page.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
+  await T2.page.getByLabel('Supervisor', { exact: true }).selectOption(B.users.supervisor)
+  await T2.page.getByLabel('PIN del supervisor', { exact: true }).fill(PIN.supervisor)
+  await T2.page.getByRole('button', { name: 'Autorizar', exact: true }).click()
+  const refused = await until(async () => /excede lo pendiente|REFUND_EXCEEDS_QUANTITY/.test(await T2.page.locator('#posmsg').textContent()), 15000)
+  step('B3-5. incompatible refund from the real UI rejected without another financial effect', !!refused && (await B.db.posRefund.count({ where: { companyId: A } })) === beforeCount && await stockOf(BULK) === 45, await T2.page.locator('#posmsg').textContent())
+  await T2.page.getByRole('button', { name: `Ver devoluci\u00f3n ${ref.folioText}`, exact: true }).click()
+  for (const scheme of ['light','dark']) { await T2.page.emulateMedia({ colorScheme: scheme }); await T2.page.screenshot({ path: join(EVIDENCE, `refund-${scheme}.png`) }) }
+  const printers = await T2.inv('pos_print', { action: 'printers' })
+  const pdf = printers.v?.printers?.find((p) => p.virtualPdf)
+  if (!pdf) throw new Error('A Windows virtual PDF printer is required for the refund checkpoint')
+  // Admin configuration uses the real native permission gate; the cashier presses Print in the real UI.
+  await T2.inv('identity_login', { userId: B.users.supervisor, pin: PIN.supervisor })
+  const cfg = (await T2.inv('pos_doc', { action: 'printer' })).v.printer
+  const config = await T2.inv('pos_doc', { action: 'printerSet', args: { ...cfg, printer: pdf.name, paper: 80, columns: 48, marginMm: 0, mode: 'MANUAL' } })
+  if (!config.v?.ok) throw new Error(`Virtual printer setup: ${why(config)}`)
+  await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  await T2.page.getByRole('button', { name: 'Imprimir', exact: true }).click()
+  const printed = await until(async () => readdirSync(EVIDENCE).some((n) => n.endsWith('.pdf')), 20000)
+  const previews = await Promise.all([58,80].map((paper) => T2.inv('pos_doc', { action: 'preview', args: { kind: 'REFUND', id: ref.id, paper } })))
+  step('B3-6. real UI prints refund through Windows virtual printer; 58 and 80 mm previews render', !!printed && previews.every((r) => r.v?.ok), JSON.stringify(previews.map((r) => r.v?.ok)))
+  const beforeJobs = (await T2.inv('pos_doc', { action: 'jobs' })).v.jobs.length
+  await T2.kill(); await T2.launch(); await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  const refOp = await B.db.posCommerceInbox.findFirst({ where: { companyId: A, entityId: ref.id, opType: 'REFUND' } })
+  const recovered = await T2.inv('edge_refund', { action: 'recover', args: { attemptId: refOp.payload.attemptId } })
+  const afterJobs = (await T2.inv('pos_doc', { action: 'jobs' })).v.jobs.length
+  step('B3-7. restart recovers the same refund, folio and handover without another payout or print job', recovered.v?.state === 'CONFIRMED_EDGE' && recovered.v?.refundId === ref.id && recovered.v?.handover === 'DELIVERED' && beforeJobs === afterJobs && (await B.db.posRefund.count({ where: { companyId: A } })) === beforeCount && await stockOf(BULK) === 45, why(recovered))
+  info('B3 checkpoint evidence', EVIDENCE)
 
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
   const closeOf = async (t) => { const z = await till(t, 'count', { counted: '0.00' }); if (!z.ok) console.log('COUNT0', JSON.stringify(z).slice(0, 300)); const c = (await till(t, 'current')).v; const z2 = await till(t, 'count', { counted: c.summary?.expected ?? c.expected }); if (!z2.ok) console.log('COUNT2', JSON.stringify(z2).slice(0, 300), JSON.stringify(c).slice(0, 300)); return till(t, 'close', { opId: randomUUID() }) }
@@ -287,9 +364,16 @@ try {
   const t1ok = await sell(T1, [[BULK.sku, 1]], '500.00')
   step('P16. a revoked register stops (revoked on its next contact) while the other keeps selling through the Edge', rvk.status === 200 && revoked && t1ok.commit?.state === 'CONFIRMED_EDGE', `${rvk.status} ${revoked} ${t1ok.commit?.state}`)
   console.log(`METRICS ${JSON.stringify(metrics)}`)
+  writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
 } catch (err) {
   step('lab aborted', false, err?.stack ?? err)
+  if (B?.db) {
+    const refunds = await B.db.posCommerceInbox.findMany({ where: { opType: 'REFUND' }, select: { state: true, reasonCode: true, reason: true, payload: true } }).catch(() => [])
+    writeFileSync(join(EVIDENCE, 'refund-diagnostic.json'), JSON.stringify(refunds, null, 2))
+    info('refund failure reasons', JSON.stringify(refunds.map(({ state, reasonCode, reason }) => ({ state, reasonCode, reason }))))
+  }
 } finally {
+  if (existsSync(EVIDENCE)) writeFileSync(join(EVIDENCE, 'checks.json'), JSON.stringify(checks, null, 2))
   await T1.kill().catch(() => {}); await T2.kill().catch(() => {})
   impostor?.close()
   await edge?.stop?.().catch(() => {})

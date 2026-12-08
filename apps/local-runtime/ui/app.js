@@ -29,6 +29,7 @@ async function call(cmd, args) {
 async function refresh() {
   try {
     const s = await invoke('identity_status')
+    window.runly.identity = s
     isPos = s.appId === 'runly.pos'
     hide('prep', !isPos)
     hide('devmain', isPos)

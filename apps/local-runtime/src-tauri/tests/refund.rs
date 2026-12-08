@@ -249,7 +249,7 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         assert_eq!(s.schema_version().unwrap(), 7);
     }
     let mut s = open(&d);
-    assert_eq!(s.schema_version().unwrap(), 8);
+    assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().version);
     assert!(d.join("store.pre-v7").exists(), "pre-upgrade snapshot");
     for (t, n) in [("sale", 1), ("print_job", 1), ("journal", 2)] { assert_eq!(count(&s, t), n, "{t}"); }
     let sale = s.sales_list(&who("u1"), &json!({})).unwrap()["sales"][0].clone();

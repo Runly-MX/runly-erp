@@ -161,8 +161,12 @@ pub async fn edge_sale_commit(window: WebviewWindow, rt: Rt<'_>, sale_id: String
 #[tauri::command]
 pub async fn edge_read(window: WebviewWindow, rt: Rt<'_>, kind: String, arg: Option<String>) -> Result<Value, String> {
     guard(&window)?;
+    edge_get(&rt,&kind,arg.as_deref()).await
+}
+
+async fn edge_get(rt: &Rt<'_>, kind: &str, arg: Option<&str>) -> Result<Value,String> {
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
-    let path = match (kind.as_str(), arg.as_deref()) {
+    let path = match (kind, arg) {
         ("inventory", _) => "/offline-devices/sync/inventory".to_string(),
         ("history", Some(scope)) if scope == "terminal" || scope == "outlet" => format!("/offline-devices/sync/history?scope={scope}"),
         ("sale", Some(id)) if !id.is_empty() && id.len() <= 80 => format!("/offline-devices/sync/sales/{}", enc(id)),
@@ -183,4 +187,56 @@ pub async fn edge_read(window: WebviewWindow, rt: Rt<'_>, kind: String, arg: Opt
         Ok(r) => { let s = r.status().as_u16(); let code = r.json::<Value>().await.ok().and_then(|v| v["code"].as_str().map(String::from)); Ok(json!({ "ok": false, "reason": code.unwrap_or_else(|| format!("HTTP_{s}")) })) }
         Err(e) => Ok(json!({ "ok": false, "reason": crate::net::reason(&e) })),
     }
+}
+
+/// Closed refund flow: authoritative sale reads stay inside Rust, retries keep their sealed operation.
+#[tauri::command]
+pub async fn edge_refund(window: WebviewWindow, rt: Rt<'_>, action: String, args: Value) -> Result<Value,String> {
+    guard(&window)?;
+    if !matches!(action.as_str(),"quote"|"confirm"|"recover") { return Err("UNKNOWN_ACTION".into()); }
+    let mut state = json!({ "state": "NOT_REGISTERED" });
+    let mut reused = action == "recover";
+    if action == "confirm" {
+        state = lock(&rt)?.pos_edge_refund("existing",&args,&Value::Null,now())?;
+        if state["ok"] == false { return Ok(state); }
+        reused = state["state"] != "NOT_REGISTERED";
+    }
+    if action == "quote" || (action == "confirm" && state["state"] == "NOT_REGISTERED") {
+        // Authorize before a network read, then re-authorize under the lock after it returns.
+        let check = lock(&rt)?.pos_edge_refund("refundPending",&json!({}),&Value::Null,now())?;
+        if check["ok"] == false { return Ok(check); }
+        let id = args["saleId"].as_str().or_else(||args["folio"].as_str()).ok_or("INVALID_ARG:saleId")?;
+        let got = edge_get(&rt,"sale",Some(id)).await?;
+        if got["ok"] != true { return Ok(got); }
+        state = lock(&rt)?.pos_edge_refund(if action == "quote" { "quote" } else { "prepare" },&args,&got["edge"]["sale"],now())?;
+        if action == "quote" || state["ok"] == false { return Ok(state); }
+    }
+    let attempt = args["attemptId"].as_str().filter(|s| crate::runtime::is_uuid(s)).ok_or("INVALID_ARG:attemptId")?;
+    if reused {
+        let mut r = lock(&rt)?;
+        let st = r.store_mut()?;
+        if let Ok(id) = st.conn.query_row("SELECT refund_id FROM edge_refund_intent WHERE attempt_id=?1",[attempt],|r|r.get::<_,String>(0)) {
+            st.attempts_this_run.retain(|r| *r != id);
+        }
+    }
+    // Resolve any previously stored ack first (also creates the print intent once).
+    let resolved = lock(&rt)?.pos_edge_refund("resolve",&json!({ "attemptId": attempt }),&Value::Null,now())?;
+    if resolved["ok"] == false || resolved["state"] != "PENDING_VERIFICATION" { return Ok(resolved); }
+    let (base,device,instance) = {
+        let r = lock(&rt)?;
+        let link = r.identity()?.edge.ok_or("NOT_EDGE_LINKED")?;
+        let (d,_,i) = r.sync_context()?;
+        (link.base,d,i)
+    };
+    let http = crate::net::client_pinned(15,lock(&rt)?.edge_pin_for(&base)?.as_deref())?;
+    let push = commerce_push(&rt,&http,&base,&device,&instance).await;
+    let sale_id = {
+        let mut r = lock(&rt)?;
+        let st = r.store_mut()?;
+        st.conn.query_row("SELECT sale_id FROM edge_refund_intent WHERE attempt_id=?1",[attempt],|r|r.get::<_,String>(0)).map_err(crate::store::db_err)?
+    };
+    let authoritative = edge_get(&rt,"sale",Some(&sale_id)).await.unwrap_or(Value::Null);
+    let mut out = lock(&rt)?.pos_edge_refund("resolve",&json!({ "attemptId": attempt }),&authoritative["edge"]["sale"],now())?;
+    out["error"] = push["error"].clone();
+    Ok(out)
 }

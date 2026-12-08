@@ -89,8 +89,8 @@ impl Store {
         if op_type == "commerce.refund.commit" {
             // F02-E2: the refund receipt the customer got travels with the refund (checked against receiptHash).
             let id = payload["refundId"].as_str().ok_or("BAD_REFUND")?;
-            let (b, m): (Vec<u8>, String) = self.conn.query_row("SELECT receipt, receipt_mac FROM refund WHERE refund_id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
-            op["attachments"] = json!({ "receipt": self.open_json(&format!("refund|{company}|{id}"), &b, &m)? });
+            let (b, m, edge): (Vec<u8>, String, bool) = self.conn.query_row("SELECT receipt,receipt_mac,0 FROM refund WHERE refund_id=?1 UNION ALL SELECT receipt,receipt_mac,1 FROM edge_refund_intent WHERE refund_id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?,r.get(2)?))).map_err(db_err)?;
+            op["attachments"] = json!({ "receipt": self.open_json(&format!("{}|{company}|{id}",if edge { "edge-refund" } else { "refund" }), &b, &m)? });
         }
         op["hash"] = json!(sha_hex(&op["payload"]));
         Ok(op)

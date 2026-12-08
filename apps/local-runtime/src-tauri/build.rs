@@ -26,6 +26,7 @@ fn main() {
         "commerce_status",
         "edge_sale_commit",
         "edge_read",
+        "edge_refund",
     ])))
     .expect("Tauri build configuration failed");
 }

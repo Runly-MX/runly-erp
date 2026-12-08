@@ -175,7 +175,7 @@ impl Store {
         match kind {
             "SALE" => { self.sale_row(&tx, who, doc.ok_or("INVALID_ARG:saleId")?)?; }
             "CASH_CLOSE" => { self.close_body(&tx, who, doc.ok_or("INVALID_ARG:sessionId")?)?; }
-            "REFUND" => { tx.query_row("SELECT 1 FROM refund WHERE refund_id=?1 AND company_id=?2 AND terminal_id=?3", [doc.ok_or("INVALID_ARG:refundId")?, who.company, who.terminal], |_| Ok(())).optional().map_err(db_err)?.ok_or("REFUND_NOT_FOUND")?; }
+            "REFUND" => { tx.query_row("SELECT 1 FROM refund WHERE refund_id=?1 AND company_id=?2 AND terminal_id=?3 UNION ALL SELECT 1 FROM edge_refund_intent i JOIN edge_refund_result r USING(refund_id) WHERE i.refund_id=?1 AND i.company_id=?2 AND i.terminal_id=?3 AND r.state='CONFIRMED_EDGE'", [doc.ok_or("INVALID_ARG:refundId")?, who.company, who.terminal], |_| Ok(())).optional().map_err(db_err)?.ok_or("REFUND_NOT_FOUND")?; }
             "TEST" => {}
             _ => return Err("INVALID_ARG:kind".into()),
         }
@@ -297,6 +297,10 @@ impl Store {
             }
             "REFUND" => {
                 let id = doc.ok_or("INVALID_ARG:refundId")?;
+                if super::edge_mode() {
+                    let r = self.edge_refund_receipt(conn,who,id,true)?;
+                    return Ok((crate::receipt::layout_refund(&r,&opts(None,None),columns),r["folio"]["text"].as_str().unwrap_or("").to_string()));
+                }
                 let (folio, b, m): (String, Vec<u8>, String) = conn.query_row("SELECT folio_text,receipt,receipt_mac FROM refund WHERE refund_id=?1 AND company_id=?2 AND terminal_id=?3", [id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
                     .optional().map_err(db_err)?.ok_or("REFUND_NOT_FOUND")?;
                 let r = self.open_json(&aad("refund", who.company, id), &b, &m)?;

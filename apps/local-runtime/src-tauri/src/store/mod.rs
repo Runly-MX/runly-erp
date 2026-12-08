@@ -12,6 +12,7 @@ pub mod journal;
 pub mod migrations;
 pub mod projection;
 pub mod refund;
+pub mod edge_refund;
 pub mod sale;
 pub mod sim;
 pub mod sync;

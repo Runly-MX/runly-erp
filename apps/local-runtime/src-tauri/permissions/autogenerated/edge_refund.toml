@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edge-refund"
+description = "Enables the edge_refund command without any pre-configured scope."
+commands.allow = ["edge_refund"]
+
+[[permission]]
+identifier = "deny-edge-refund"
+description = "Denies the edge_refund command without any pre-configured scope."
+commands.deny = ["edge_refund"]

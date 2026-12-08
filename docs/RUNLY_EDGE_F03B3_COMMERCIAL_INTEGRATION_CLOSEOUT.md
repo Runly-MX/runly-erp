@@ -1,0 +1,85 @@
+# F03-B3: integración comercial Edge — ejecución en curso
+
+Fecha: 2026-12-08. SHA de inspección inicial: `0acf6649d`.
+SHA al retomar con autorización de coordinación: `bac46c827` (árbol limpio).
+Limpieza posterior a F03-B2 identificada: `b33b4b700` (OID de certificados y privacidad).
+
+## Checkpoint 1: devolución entre cajas Windows
+
+Verificado con dos procesos independientes de Runly POS LAB, versión
+`0.9.0-rc.1-f03b3`, HTTPS con pinning, Edge real y PostgreSQL 18 desechable.
+Binario SHA-256: `6ce9a989591cf864e9337109f08b761a465466ca81557c9938a6a95a1f9c4b01`.
+Compilado sobre el SHA de reanudación y los cambios propios de este checkpoint.
+Script reproducible: `apps/local-runtime/scripts/edge-pos-lab.mjs`.
+
+Evidencia local sintética: `.artifacts/f03b3-edge-pos-42192-ef57f2c4/`:
+`checks.json`, `result.json`, dos capturas claro/oscuro y un comprobante PDF.
+El recorrido UI B3-1 a B3-7 y B3-4b pasó: venta de dos unidades en Caja 01,
+búsqueda por folio y devolución parcial en Caja 02, supervisor con PIN,
+salida de 22.00 exclusivamente de Caja 02, reposición de una unidad,
+consulta de la devolución en Caja 01, rechazo de cantidad incompatible desde
+la interfaz, impresión virtual Windows, vistas 58/80 mm y recuperación tras
+reinicio sin otro reembolso, folio ni trabajo de impresión. Ambas cajas cierran
+y sus cortes son aceptados por Edge. La instancia central no responde.
+Esto prueba independencia de la instancia central, no aislamiento absoluto de
+internet ni una LAN física: ambos procesos corren en una máquina por loopback.
+
+### Modelo nativo
+
+Migración SQLite 10 aditiva: intención sellada, resultado y entrega física Edge,
+sin FK a la venta local. No se crean ventas autónomas ficticias ni se modifican
+las restricciones existentes. El diario/outbox conserva una sola operación
+`runly.refund/v1`, su intento permanente y el comprobante propuesto sellado.
+La intención reserva un número de la serie, pero no constituye una devolución
+definitiva ni mueve efectivo, inventario o impresión.
+
+Rust consulta la venta y sus cantidades históricas mediante HTTPS firmado y
+pinning al Edge vinculado. Revalida el hash de la consulta, sesión, política,
+cantidades, dinero y supervisor. PostgreSQL vuelve a validar y decide.
+Solo un acuse verificado vinculado al contenido y el comprobante definitivo
+recuperado de Edge permiten proyectar `REFUND_OUT` e intención de impresión
+en una transacción SQLite. Un resultado desconocido bloquea el corte; no hay
+cancelación local que lo oculte. Una conciliación sigue pendiente de resolución
+de Edge. La entrega recuperada requiere supervisor y no ordena pagar de nuevo.
+
+### Verificación dirigida y defectos encontrados
+
+- Nuevas pruebas Rust Edge: 3/3; sincronización comercial: 5/5; devoluciones
+  autónomas: 8/8, incluidas caídas reales antes/después del commit y actualización.
+- La actualización histórica consultaba `sale_void` antes de existir: la consulta
+  ahora respeta la versión. La expectativa de actualización usa la última migración.
+- El laboratorio Windows carecía del trigger SQL real del stock ledger que
+  `verify-edge-commerce` ya instalaba. Se reutilizó esa misma definición de
+  migración; no se relajó conciliación ni se repararon saldos manualmente.
+  Se conservaron los resultados fallidos como diagnóstico.
+- Una comparación JSON dependía del orden de claves de JavaScript/Rust; ahora
+  compara estructuralmente el mismo comprobante histórico.
+- LNK1104 reapareció en el nombre habitual de la integración `refund`; compilar
+  el mismo target con `cargo rustc --test refund -- -C extra-filename=-f03b3-refund`
+  y ejecutar ese binario permitió verificar las ocho pruebas sin parar procesos
+  ajenos ni duplicar dependencias. El propietario del bloqueo no está identificado.
+- Privacidad: 9338 archivos, cero hallazgos en el checkpoint. Sintaxis JS y diff:
+  sin errores. No se ejecutaron aún las regresiones completas solicitadas.
+- Ventas integradas, n=15: p50 83 ms, p95 112 ms; UI del recorrido de venta 331 ms.
+  Medidas de loopback; devolución y demás latencias pendientes.
+
+## Estado restante
+
+La fase continúa: faltan los metadatos y contrato durable para F03-C,
+su segundo checkpoint, completar el espacio de trabajo Edge, endurecer y ampliar
+recuperación e incidencias y ejecutar las regresiones y el laboratorio final.
+Este documento todavía no certifica el cierre completo de F03-B3.
+
+| Dictamen | Estado actual |
+|---|---|
+| Checkpoint UI de devolución entre cajas | APTO CON CONDICIONES: loopback, laboratorio sintético |
+| Cierre completo de F03-B | NO APTO: capacidades y regresiones pendientes |
+| Inicio de F03-C | NO APTO: metadatos y segundo checkpoint pendientes |
+| Edge para laboratorio | APTO CON CONDICIONES: solo el recorrido verificado |
+| Producción | NO APTO |
+
+Sin push, PR, despliegue, publicación, bases compartidas, certificados globales
+ni cambios de firewall. Los procesos, PostgreSQL tmpfs y directorios de ejecución
+de los laboratorios se retiraron; se conserva la evidencia final y el candidato
+local regenerable para las siguientes verificaciones. No se construyeron imágenes
+Docker ni se crearon volúmenes persistentes.

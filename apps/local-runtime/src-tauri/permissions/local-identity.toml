@@ -18,6 +18,7 @@ commands.allow = [
   "pos_till",
   "edge_sale_commit",
   "edge_read",
+  "edge_refund",
   "pos_doc",
   "pos_print",
   "local_pending",

@@ -8,13 +8,13 @@ use std::path::Path;
 
 /// Debug builds only: simulate printer failures and crashes (RUNLY_LR_PRINT_FAULT).
 fn fault() -> Option<String> {
-    if !cfg!(debug_assertions) { return None; }
+    if !crate::net::LAB_OVERRIDES { return None; }
     std::env::var("RUNLY_LR_PRINT_FAULT").ok().filter(|v| !v.is_empty())
 }
 
 /// Debug builds only: the lab sends virtual-PDF jobs to its own folder instead of a dialog.
 pub fn lab_output_dir() -> Option<std::path::PathBuf> {
-    if !cfg!(debug_assertions) { return None; }
+    if !crate::net::LAB_OVERRIDES { return None; }
     std::env::var("RUNLY_LR_PRINT_OUTPUT_DIR").ok().filter(|v| !v.is_empty()).map(std::path::PathBuf::from)
 }
 

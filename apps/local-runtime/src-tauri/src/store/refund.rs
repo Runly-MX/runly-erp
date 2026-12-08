@@ -367,6 +367,10 @@ impl Store {
 
     /// Blocks counting/closing while refund work is unresolved (an attempt with unknown outcome or an unrecorded handover).
     pub(crate) fn refund_blockers(conn: &Connection, company: &str, terminal: &str, session: &str) -> Result<Option<&'static str>, String> {
+        let pending: i64 = conn.query_row("SELECT COUNT(*) FROM edge_refund_intent i LEFT JOIN edge_refund_result r USING(refund_id) WHERE i.company_id=?1 AND i.terminal_id=?2 AND r.refund_id IS NULL",[company,terminal],|r|r.get(0)).map_err(db_err)?;
+        if pending > 0 { return Ok(Some("UNRESOLVED_REFUND")); }
+        let handover: i64 = conn.query_row("SELECT COUNT(*) FROM edge_refund_intent i JOIN edge_refund_result r USING(refund_id) LEFT JOIN edge_refund_handover h USING(refund_id) WHERE i.session_id=?1 AND r.state='CONFIRMED_EDGE' AND h.refund_id IS NULL",[session],|r|r.get(0)).map_err(db_err)?;
+        if handover > 0 { return Ok(Some("UNRESOLVED_REFUND_HANDOVER")); }
         let open: i64 = conn.query_row("SELECT COUNT(*) FROM refund_attempt WHERE company_id=?1 AND terminal_id=?2 AND state='STARTED'", [company, terminal], |r| r.get(0)).map_err(db_err)?;
         if open > 0 { return Ok(Some("UNRESOLVED_REFUND")); }
         let unhanded: i64 = conn.query_row("SELECT COUNT(*) FROM refund r LEFT JOIN refund_handover h ON h.refund_id=r.refund_id WHERE r.session_id=?1 AND h.refund_id IS NULL", [session], |r| r.get(0)).map_err(db_err)?;

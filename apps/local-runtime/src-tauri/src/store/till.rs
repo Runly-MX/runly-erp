@@ -63,7 +63,9 @@ impl Store {
 
     pub(crate) fn summary(&self, conn: &rusqlite::Connection, company: &str, session: &str) -> Result<Summary, String> {
         let mut s = Summary { opening: 0, sales: 0, sales_count: 0, cash_in: 0, cash_out: 0, corr_in: 0, corr_out: 0, refunds: 0, refunds_count: 0, movements: 0 };
-        let mut st = conn.prepare_cached("SELECT m.movement_id,m.kind,m.body,m.body_mac,EXISTS(SELECT 1 FROM sale_void v WHERE v.op_id=m.op_id) FROM cash_movement m WHERE m.session_id=?1").map_err(db_err)?;
+        // Historical-schema upgrade fixtures must be writable before the additive Edge migrations are applied.
+        let voided = if self.schema_version()? >= 9 { "EXISTS(SELECT 1 FROM sale_void v WHERE v.op_id=m.op_id)" } else { "0" };
+        let mut st = conn.prepare_cached(&format!("SELECT m.movement_id,m.kind,m.body,m.body_mac,{voided} FROM cash_movement m WHERE m.session_id=?1")).map_err(db_err)?;
         let rows = st.query_map([session], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)? == 1))).map_err(db_err)?;
         for r in rows {
             let (id, kind, b, m, voided) = r.map_err(db_err)?;

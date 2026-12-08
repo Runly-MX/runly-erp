@@ -73,7 +73,7 @@ impl Runtime {
 
     /// Supervisor approval for one operation: a DIFFERENT enrolled user holding `device.recover` and `capability`
     /// proves their PIN now (same lockout as login). Used once; nothing is cached, so it cannot be reused later.
-    fn approver(&mut self, claims: &Value, user: &str, a: &Value, capability: &str, event: &str, now: i64) -> Result<Result<Option<String>, Value>, String> {
+    pub(crate) fn approver(&mut self, claims: &Value, user: &str, a: &Value, capability: &str, event: &str, now: i64) -> Result<Result<Option<String>, Value>, String> {
         if !a["approver"].is_object() { return Ok(Ok(None)); }
         let (ap, pin) = (s(&a["approver"], "userId")?.to_string(), s(&a["approver"], "pin")?.to_string());
         if ap == user { return Err("SUPERVISOR_MUST_DIFFER".into()); }
@@ -87,6 +87,9 @@ impl Runtime {
     /// F02-C: cash session, cash movements, charge and local history. Closed action set; Rust decides every call.
     pub fn pos_till(&mut self, action: &str, a: &Value, now: i64) -> Result<Value, String> {
         if APP_ID != "runly.pos" { return Err("NOT_POS".into()); }
+        if crate::store::edge_mode() && action.starts_with("refund") {
+            return self.pos_edge_refund(action, a, &Value::Null, now);
+        }
         let (capname, intent) = match action {
             "current" | "movements" | "sales" | "sale" | "sessions" | "incidents" | "attempts" | "chargeStatus" | "edgeResolve" => ("sale.create", "read"),
             "open" => ("session.open", "create"),

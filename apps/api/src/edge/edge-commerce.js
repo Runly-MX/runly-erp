@@ -53,7 +53,11 @@ export function createEdgeCommerceDeviceRouter({ prisma, projection }) {
       const where = UUID.test(id) ? { id } : { receipts: { some: { folioText: id, kind: 'SALE' } } }
       const o = await prisma.posOrder.findFirst({ where: { ...where, companyId: device.companyId, outletId: device.branchId }, include })
       if (!o || (!outletReader(device) && o.terminalId !== device.terminalId)) return c.json({ error: 'Venta no encontrada.', code: 'NOT_FOUND' }, 404)
-      return c.json({ sale: saleView(o), serverTime: Date.now() })
+      const original = await prisma.posReceipt.findFirst({ where: { companyId: device.companyId, orderId: o.id, kind: 'SALE' }, select: { payload: true } })
+      const sale = await prisma.posCommerceInbox.findFirst({ where: { companyId: device.companyId, entityId: o.id, opType: 'SALE', state: 'APPLIED' }, select: { opId: true } })
+      const refunds = await prisma.posReceipt.findMany({ where: { companyId: device.companyId, orderId: o.id, kind: 'REFUND' }, orderBy: { receiptNumber: 'asc' }, select: { folioText: true, payload: true } })
+      return c.json({ sale: { ...saleView(o), saleOpId: sale?.opId, receipt: original?.payload?.deviceReceipt,
+        refunds: refunds.map((r) => ({ folio: r.folioText, receipt: r.payload?.deviceReceipt })) }, serverTime: Date.now() })
     } catch (err) { return fail(c, err) }
   })
   // History: this register's by default; the outlet's only for a register allowed to refund. Paged by paidAt, newest first.

@@ -236,7 +236,7 @@ pub fn layout_refund(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
     }).collect()).unwrap_or_default();
     let reason = opt(&r["reason"]["label"]).or_else(|| opt(&r["reason"]["code"]));
     let approver = opt(&r["approver"]["name"]).or_else(|| opt(&r["approver"]["id"]).map(|x| x.chars().take(8).collect()));
-    let refs = [("Venta original", opt(&r["saleFolio"])), ("Motivo", reason), ("Autorizo", approver)].into_iter()
+    let refs = [("Venta original", opt(&r["saleFolio"])), ("Caja origen", opt(&r["originTerminalId"])), ("Caja devolucion", opt(&r["terminalId"])), ("Motivo", reason), ("Autorizo", approver)].into_iter()
         .filter_map(|(l, v)| v.filter(|x| !x.is_empty()).map(|v| (l.to_string(), v))).collect();
     let m = Model {
         close: false, title: "DEVOLUCION", refs, copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),

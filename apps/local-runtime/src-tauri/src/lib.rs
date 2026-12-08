@@ -63,7 +63,9 @@ pub fn run() {
             commerce_cmd::commerce_status,
             commerce_cmd::edge_sale_commit,
             commerce_cmd::edge_read,
+            commerce_cmd::edge_refund,
         ])
         .run(tauri::generate_context!())
         .expect("runly local runtime failed to start");
 }
+mod edge_refund;
