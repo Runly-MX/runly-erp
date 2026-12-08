@@ -6,7 +6,7 @@ export default [
       "**/node_modules/**",
       "**/dist/**",
       "**/dist-*/**",
-      "apps/desktop/src-tauri/**",
+      "**/src-tauri/**",
       "prisma/migrations/**",
       "docs/**",
       "**/*.min.js",

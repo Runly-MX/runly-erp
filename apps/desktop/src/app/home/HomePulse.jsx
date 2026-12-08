@@ -5,7 +5,7 @@
 // after the Home is idle, so they never compete with its first paint.
 // Nothing to say -> nothing rendered (no empty gap). Swipe, arrows or the buttons change
 // card; nothing rotates on its own. Dismissal lasts the session (sessionStorage).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -120,7 +120,7 @@ function usePulseCards(moduleKeys, modules) {
   );
 }
 
-export function HomePulse({ modules }) {
+export function HomePulse({ modules, onHeight }) {
   const navigate = useNavigate();
   // On a phone the chat bubble floats over this card; keep the dismiss control on the other side.
   const bubbleEdge = useShellLayoutStore((s) => s.floatingEdge);
@@ -133,6 +133,18 @@ export function HomePulse({ modules }) {
   // A swipe must not end as a click on the card (which would open it).
   const dragged = useRef(false);
   const i = Math.min(index, Math.max(cards.length - 1, 0));
+  // Tell the Inicio how much room this block takes (with its margin) so it can keep the centered set above it in place.
+  const sectionRef = useRef(null);
+  const shown = cards.length > 0;
+  useLayoutEffect(() => {
+    const el = sectionRef.current;
+    if (!shown || !el || !onHeight) return undefined;
+    const report = () => onHeight(Math.round(el.offsetHeight + parseFloat(getComputedStyle(el).marginTop || "0")));
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => { ro.disconnect(); onHeight(0); };
+  }, [shown, onHeight]);
   if (cards.length === 0) return null;
   const card = cards[i];
   const Icon = ICONS[card.icon] ?? ListChecks;
@@ -150,6 +162,7 @@ export function HomePulse({ modules }) {
 
   return (
     <motion.section
+      ref={sectionRef}
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: "easeOut" }}

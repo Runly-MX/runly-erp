@@ -2,7 +2,7 @@
 // composer, real shortcuts as soft icon tiles, recents and favorites.
 // The entrance plays once per page load (first Inicio mount); later visits,
 // counters, server data and typing never replay it.
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Clock3, History, LayoutGrid, Plus, SlidersHorizontal, Star } from "lucide-react";
@@ -167,6 +167,25 @@ export function HomeInicioView({ loading = false, modules, launcher, isMobile, s
   const unreadChat = useChatUnreadCount();
   const composerRef = useRef(null);
   useGlide(composerRef, searchMode);
+  // Pulse arrives late and the set is centered, so its height would lift the greeting and composer. A lead spacer, only as
+  // big as the free room really is (never more than Pulse), keeps them where they were; it is 0 when Pulse is absent or the
+  // screen is already full (then Pulse just pushes what is below it).
+  const sectionRef = useRef(null);
+  const [pulseH, setPulseH] = useState(0);
+  const [lead, setLead] = useState(0);
+  useLayoutEffect(() => {
+    const sec = sectionRef.current;
+    const main = sec?.closest("main");
+    const root = sec?.closest(".fluid-home");
+    if (!pulseH || !main || !root) { setLead(0); return; }
+    const kids = [...sec.children].filter((k) => k.dataset.lead === undefined && getComputedStyle(k).position !== "absolute" && getComputedStyle(k).display !== "none");
+    if (kids.length === 0) return;
+    const span = kids[kids.length - 1].getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top;
+    const cs = getComputedStyle(sec);
+    const overflow = Math.max(0, root.offsetHeight - main.clientHeight);
+    const free = sec.offsetHeight - overflow - span - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    setLead(Math.min(pulseH, Math.max(0, Math.round(free))));
+  }, [pulseH, loading, prefsLoading, isMobile]);
   const fade = useFadeIfWasLoading(loading || prefsLoading);
   // Continuar is only reserved when this device remembers recents; Favoritos is always offered once modules exist.
   const hasStoredRecents = useMemo(() => readRecentModuleKeys().length > 0, []);
@@ -194,6 +213,7 @@ export function HomeInicioView({ loading = false, modules, launcher, isMobile, s
         </motion.div>
       ) : (
     <motion.section
+      ref={sectionRef}
       key="inicio"
       exit={{ opacity: 0, transition: { duration: 0.14 } }}
       initial={playEntrance ? "hidden" : false}
@@ -208,6 +228,7 @@ export function HomeInicioView({ loading = false, modules, launcher, isMobile, s
         // above it, like a chat. Sized by the layout, not by a viewport guess, so it never adds a scroll of its own.
       )}
     >
+      {lead > 0 && <div data-lead aria-hidden className="w-full shrink-0" style={{ height: lead }} />}
       {/* Desktop shows this menu next to the view switcher (WorkspaceHome). */}
       {isMobile && (
         <>
@@ -286,7 +307,7 @@ export function HomeInicioView({ loading = false, modules, launcher, isMobile, s
         </motion.div>
       )}
 
-      {!searchMode && <HomePulse modules={modules} />}
+      {!searchMode && <HomePulse modules={modules} onHeight={setPulseH} />}
 
       {/* No empty block (and no margin) when there is nothing to list. */}
       <div className={cn("mt-10 flex w-full flex-col gap-6 empty:hidden md:mt-14", searchMode && "hidden")}>

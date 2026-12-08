@@ -11,3 +11,13 @@ test('other view defaults are unchanged', () => {
   assert.equal(DEFAULTS.viewMode, 'cards');
   assert.deepEqual(DEFAULTS.favorites, []);
 });
+
+import { normalizeAppViewPrefs } from '../appViewPrefsDefaults.js';
+
+test('normalizeAppViewPrefs falls back to defaults for missing or invalid values', () => {
+  for (const bad of [undefined, null, 'x', 5, [], { favorites: 'a', homeLayout: 'zzz', favoritesFirst: 'no' }]) {
+    assert.deepEqual(normalizeAppViewPrefs(bad), DEFAULTS);
+  }
+  assert.deepEqual(normalizeAppViewPrefs({ homeLayout: 'classic', favorites: ['a', 3] }).favorites, ['a']);
+  assert.equal(normalizeAppViewPrefs({ homeLayout: 'classic' }).homeLayout, 'classic');
+});

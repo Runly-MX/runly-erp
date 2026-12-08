@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthProvider";
 import { runly } from "../lib/runly";
-import { DEFAULTS } from "./appViewPrefsDefaults";
+import { DEFAULTS, normalizeAppViewPrefs } from "./appViewPrefsDefaults";
 
 export { DEFAULTS };
 
@@ -22,13 +22,18 @@ export function useAppViewPrefs() {
     queryFn: () => runly.profile.getPreference(PREF_KEY, token),
     enabled: Boolean(token),
     staleTime: 300_000,
+    // The preference is cosmetic: one quick retry, then the Home opens with the last good value or the defaults.
+    retry: 1,
+    retryDelay: 800,
+    // A failed read is not re-fired by every component that mounts (Home blanks while it loads, so that looped); focus/reconnect still recover it.
+    retryOnMount: false,
   });
 
   const mutation = useMutation({
     mutationFn: (value) => runly.profile.setPreference(PREF_KEY, value, token),
   });
 
-  const prefs = data ? { ...DEFAULTS, ...data.value } : DEFAULTS;
+  const prefs = normalizeAppViewPrefs(data?.value);
 
   function saveDebounced(next) {
     if (debounceRef.current) clearTimeout(debounceRef.current);

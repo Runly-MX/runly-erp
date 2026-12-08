@@ -349,5 +349,42 @@ Shared packages (`@runly/core`, `@runly/validators`, `@runly/ui`; `module-compil
 ### Limitations and pending
 - Real iPhone and Android devices not tested (Safari, keyboard, safe areas, copy, downloads, scroll, company switch on a phone).
 - The notification service worker on real Safari not exercised; the Windows WebKit freeze is attributed, not proven.
-- Pulse card still shifts the centered group when it mounts (CLS above); blank Home when the `app.view` read keeps failing (pre-existing).
+- Resolved in the final round (section CX19 below): the Pulse shift and the blank Home on a failing `app.view` read.
 - Future (not blocking, as decided): `--brand-primary-fill` token, retention policy for historical `chat_mirai_run` rows, galleries, location cards and photo actions, strict-contrast beyond catalog/POS.
+
+## CX19: final release decision and residual fixes (2026-12-08)
+
+Scope: only the concrete defects left after CX18. No new phase.
+
+- **Pulse (RF1).** Cause: the idle Inicio is vertically centered (CX16); when Pulse mounts (idle-delayed, needs the module
+  list) its height lifted the greeting and composer by half of it. Fix: Pulse reports its height (`onHeight`, ResizeObserver);
+  `HomeInicioView` inserts a lead spacer of `min(Pulse height, free room)` measured from the real layout, so the set above
+  stays put; it is 0 without Pulse or when the screen is already full (then Pulse only pushes what is below it). No
+  permanent reserved space. Measured with `.e2e/home-cx18-skeleton.mjs` (modules delayed 1.5 s, dev API): desktop 1440x900
+  composer jump 59-73 px -> 28 px, CLS 0.08 -> 0.008; phone 390x780 (CPU 4x) heading jump 50 px -> 0-2 px, CLS 0.17 -> 0.010;
+  WebKit 1440 (service workers blocked) CLS 0. The remaining 28 px (desktop) is the spacer dropping when the room is only
+  28 px (the content then overflows by 24 px); not worth more machinery.
+- **`app.view` failure (RF2).** Two causes: a failed read kept retrying (default 3 with back-off) while `HomeScreen` renders
+  nothing during loading, and every component mounting afterwards re-fired the failed query, so Home mounted and unmounted in
+  a loop (lab: blank for 20 s with the read returning 500). Now: one retry after 0.8 s, `retryOnMount: false`, and the stored
+  value goes through `normalizeAppViewPrefs` (non-object, wrong types, unknown layout fall back to defaults; the last good
+  data of the same user is kept by the query cache on later errors). A failed read never writes: nothing is saved unless the
+  person changes a setting. Lab with the read always 500: the composer is available after the two attempts (~10 s under the
+  lab's 2.5 s-per-response delay) with defaults and the 4 shortcuts; no loop (2 requests). Unit test added for the normalizer.
+  Focus/reconnect still re-read it, so the service recovering is picked up.
+- **Cache isolation (RF3).** Key is `["user-preferences","app.view", userId]`: per user (the preference is user-scoped in the
+  API, `/profile/me/preferences/:key`, not per company). Token refresh keeps the same user, so nothing is dropped; logout or a
+  change of user runs `changeIdentity` in `AuthProvider`, which cancels queries and calls `queryClient.clear()`. A company
+  change does not need a different value (the preference is not company data); company-bound content has its own keys.
+- **WebKit and service workers (RF4).** Static review of `sw-notifications.js` and `lib/webPush.js`: one registration call per
+  session, `install` -> `skipWaiting`, `activate` -> `clients.claim`, no message loop, no re-registration or update cycle. The
+  only unusual piece is a pass-through `fetch` handler for navigations (`respondWith(fetch(request))`). The disposable stack the
+  diagnosis needs was not re-created, so no new experiment was run; the next one (not done) is to serve a build without that
+  handler to Playwright WebKit and see whether the 44/44 probes hold with the service worker allowed. Not changed: removing it
+  could affect installability. Verdict unchanged: test-environment limitation, same in the published build, Safari NOT certified.
+- **Games and Orbit (RF5).** Included. They are client-only (no migration, no API or package change), opt-in from the catalog,
+  their chunk is lazy (Home eager JS unchanged, no game chunk), their data is local per company and person, and the G9 gate
+  (`docs/games/MIRAI_ORBIT.md`) closed with the checks listed there. The isolated candidate `904adce2f4d3` is not used.
+- **Lint.** `eslint.config.js` now ignores `**/src-tauri/**` (it only covered `apps/desktop`); `apps/local-runtime/src-tauri/target*`
+  build output made `pnpm lint` fail locally (never in CI, where it is not checked out). `pnpm lint` is clean.
+- **Checks on the final tree.** Integrated lab `.e2e/home-cx-lab.mjs` 18/18; `useAppViewPrefs` tests 3/3; lint clean.
