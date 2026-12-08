@@ -60,6 +60,48 @@ export function unreadLine(count) {
   return count === 1 ? "Tienes 1 mensaje sin leer." : `Tienes ${count > 99 ? "99+" : count} mensajes sin leer.`;
 }
 
+const BY_PART = {
+  morning: ["Que sea un gran día.", "¿Empezamos por lo pendiente?", "Un café y a darle.", "Si necesitas un dato, solo pregúntame."],
+  afternoon: ["¿En qué te ayudo esta tarde?", "Buen momento para revisar pendientes.", "¿Un respiro? Yo sigo aquí.", "Si necesitas un dato, solo pregúntame."],
+  night: ["¿Algo antes de descansar?", "Deja una nota para mañana y desconecta.", "Mañana seguimos, yo cuido todo."],
+};
+const BY_WEEKDAY = {
+  1: "Arranca la semana, ¿revisamos la agenda?",
+  5: "Ya es viernes, cerremos bien la semana.",
+  6: "Es fin de semana: no olvides descansar.",
+  0: "Es fin de semana: no olvides descansar.",
+};
+// Only for apps the person has; `to` makes the bubble a shortcut.
+const MODULE_TIPS = [
+  ["runly.calendar", "Puedes programar una reunión desde aquí mismo.", "/app/m/runly.calendar"],
+  ["runly.notes", "¿Una idea suelta? Guárdala en una nota rápida.", "/app/m/runly.notes"],
+  ["runly.projects", "Tus tareas te esperan en Mi trabajo.", null],
+  ["runly.inventory", "Pregúntame por existencias o movimientos del inventario.", null],
+];
+const GENERAL_TIPS = ["Adjunta un archivo y te ayudo a entenderlo.","Pulsa Ctrl K para buscar o hacer lo que sea.", "Tócame dos veces y verás.", "Arrástrame si te aburres un poco."];
+
+// Everything MirAI can say right now, most relevant first: unread items, the last app, the day, tips.
+// -> [{ text, to: string|null }]
+export function bubbleLines({ now = new Date(), notifications = 0, chat = 0, lastModule = null, moduleKeys = [] } = {}) {
+  const part = partOfDay(now);
+  const lines = [];
+  if (notifications > 0) lines.push({ text: notifications === 1 ? "Tienes 1 notificación sin leer." : `Tienes ${notifications > 99 ? "99+" : notifications} notificaciones sin leer.`, to: "/app/m/runly.notifications" });
+  if (chat > 0) lines.push({ text: unreadLine(chat), to: "/app/m/runly.chat" });
+  if (part === "night" && (now.getHours() >= 23 || now.getHours() < 5)) lines.push({ text: "Ya es tarde, descansa un poco.", to: null });
+  if (BY_WEEKDAY[now.getDay()]) lines.push({ text: BY_WEEKDAY[now.getDay()], to: null });
+  const has = new Set(moduleKeys);
+  const tips = [
+    ...(lastModule?.name && lastModule.key ? [{ text: `¿Seguimos en ${lastModule.name}?`, to: `/app/m/${lastModule.key}` }] : []),
+    ...BY_PART[part].map((text) => ({ text, to: null })),
+    ...MODULE_TIPS.filter(([k]) => has.has(k)).map(([, text, to]) => ({ text, to })),
+    ...GENERAL_TIPS.map((text) => ({ text, to: null })),
+  ];
+  // Rotate by day so each day opens on a different line.
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+  const start = day % tips.length;
+  return [...lines, ...tips.slice(start), ...tips.slice(0, start)];
+}
+
 // Sparks of a burst: deterministic spread (no Math.random in render), angles in degrees from straight up.
 export function heartBurst(count = 7) {
   return Array.from({ length: count }, (_, i) => ({

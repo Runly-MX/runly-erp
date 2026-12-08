@@ -11,7 +11,11 @@ import { MiraiAvatar, cn } from "@runly/ui";
 import { holidaysForYear } from "../../modules/runly.calendar/lib/holidays";
 import { useCalendarStore } from "../../modules/runly.calendar/stores/useCalendarStore";
 import { useChatUnreadCount } from "../../modules/runly.chat/hooks/useChatConversations";
-import { heartBurst, isBirthday, momentFor, unreadLine } from "../../lib/miraiMoments";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "../../auth/AuthProvider";
+import { runly } from "../../lib/runly";
+import { NOTIFICATION_SUMMARY_KEY } from "../../lib/notificationSync";
+import { bubbleLines, heartBurst, isBirthday, momentFor, unreadLine } from "../../lib/miraiMoments";
 import { setPlaying, useMiraiCostume } from "../../lib/miraiCostume";
 import { useMiraiVisualState } from "../../lib/mirai/useMiraiVisualState.js";
 import { miraiSounds } from "../../lib/mirai/soundsBrowser.js";
@@ -26,7 +30,7 @@ function todayHoliday(countries) {
   return holidaysForYear(now.getFullYear(), countries).find((h) => h.startAt.startsWith(day)) ?? null;
 }
 
-export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, state = "idle", className }) {
+export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, state = "idle", lastModule = null, moduleKeys = [], className }) {
   const navigate = useNavigate();
   const rootRef = useRef(null);
   const countries = useCalendarStore((s) => s.holidayCountries);
@@ -34,7 +38,31 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   const birthday = isBirthday(birthDate);
   const moment = useMemo(() => momentFor({ name: firstName, holiday: todayHoliday(countries ?? []), birthday }), [firstName, countries, birthday]);
 
-  const [bubble, setBubble] = useState(() => (greetedThisLoad ? null : { text: moment.note, kind: "greeting" }));
+  const { session } = useAuth();
+  const token = session?.access_token;
+  // Same key and fetcher as the top bar's NotificationBell: served from its cache.
+  const { data: summary } = useQuery({
+    queryKey: [...NOTIFICATION_SUMMARY_KEY, token],
+    queryFn: () => runly.notifications.summary(token),
+    enabled: Boolean(token),
+    staleTime: 30_000,
+  });
+  const notifications = summary?.unreadByCategory?.general ?? 0;
+  const keysSig = moduleKeys.join(",");
+  const lines = useMemo(
+    () => bubbleLines({ notifications, chat: unread, lastModule, moduleKeys }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keysSig stands for moduleKeys
+    [notifications, unread, lastModule?.key, lastModule?.name, keysSig],
+  );
+  const cursor = useRef(0);
+  // Holidays and birthdays open the day; otherwise the most relevant line of the pool.
+  const special = moment.birthday || moment.mood === "happy";
+  const [bubble, setBubble] = useState(() => {
+    if (greetedThisLoad) return null;
+    if (special || !lines[0]) return { text: moment.note, to: null, kind: "greeting" };
+    cursor.current = 1;
+    return { ...lines[0], kind: "greeting" };
+  });
   const [hearts, setHearts] = useState([]);
   const [wave, setWave] = useState(0);
   const [love, setLove] = useState(false);
@@ -81,7 +109,7 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
   const lastUnread = useRef(unread);
   useEffect(() => {
     if (unread > lastUnread.current && !bubble) {
-      setBubble({ text: unreadLine(unread), kind: "unread" });
+      setBubble({ text: unreadLine(unread), to: "/app/m/runly.chat", kind: "unread" });
       setWave((n) => n + 1);
     }
     lastUnread.current = unread;
@@ -171,7 +199,10 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
     setWave((n) => n + 1);
     flash("greeting");
     miraiSounds.play("tap");
-    if (!bubble) setBubble({ text: moment.note, kind: "greeting" });
+    // Each tap says something else: the next line of the pool, wrapping around.
+    const line = lines[cursor.current % lines.length];
+    cursor.current += 1;
+    if (line) setBubble({ ...line, kind: "tip" });
   }
 
   const awake = state !== "idle" || !moment.sleepy;
@@ -179,29 +210,36 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
 
   return (
     <div ref={rootRef} className={cn("relative inline-flex flex-col items-center", className)}>
-      {/* In the layout flow (not absolute): the slot grows above MirAI so the bubble can never sit under the header,
-          and its width follows the text, not the avatar. */}
-      <AnimatePresence initial={false}>
-        {bubble && (
-          <motion.div
-            key={bubble.kind + bubble.text}
-            initial={reduced ? false : { height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 420, damping: 38 }}
-            className="-mx-4 flex flex-col items-center overflow-hidden px-4"
-          >
-            <button
-              type="button"
-              onClick={() => (bubble.kind === "unread" ? navigate("/app/m/runly.chat") : setBubble(null))}
-              className="fluid-glass mt-1 w-max max-w-[min(20rem,calc(100vw-2.5rem))] cursor-pointer text-balance rounded-2xl px-4 py-2.5 text-center text-sm font-medium leading-snug text-[hsl(var(--foreground))] outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
-            >
-              {bubble.text}
-            </button>
-            <span aria-hidden className="mb-1 mt-px h-2 w-3.5 bg-[var(--fluid-glass-bg-strong)] [clip-path:polygon(0_0,100%_0,50%_100%)]" />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* The slot keeps its one-line height whether or not the bubble shows, so showing/hiding never reflows the page;
+          the bubble animates only opacity/transform (GPU) and a longer line grows upward. Hidden while searching. */}
+      {state === "idle" && (
+        <div className="relative h-14 self-stretch">
+          <div className="absolute inset-x-0 bottom-0 flex justify-center">
+            <AnimatePresence initial={false} mode="wait">
+              {bubble && (
+                <motion.div
+                  key={bubble.text}
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96, transition: { duration: 0.14, ease: "easeIn" } }}
+                  transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                  style={{ transformOrigin: "50% 100%", willChange: "transform, opacity" }}
+                  className="flex flex-col items-center"
+                >
+                  <button
+                    type="button"
+                    onClick={() => { if (bubble.to) navigate(bubble.to); setBubble(null); }}
+                    className="fluid-glass mt-1 w-max max-w-[min(20rem,calc(100vw-2.5rem))] cursor-pointer text-balance rounded-2xl px-4 py-2.5 text-center text-sm font-medium leading-snug text-[hsl(var(--foreground))] outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50"
+                  >
+                    {bubble.text}
+                  </button>
+                  <span aria-hidden className="mb-1 mt-px h-2 w-3.5 bg-[var(--fluid-glass-bg-strong)] [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      )}
 
       <motion.div
         drag={!reduced}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seasonalHat, heartBurst, isBirthday, momentFor, partOfDay, unreadLine } from "../miraiMoments.js";
+import { bubbleLines, seasonalHat, heartBurst, isBirthday, momentFor, partOfDay, unreadLine } from "../miraiMoments.js";
 
 const at = (h) => new Date(2026, 11, 5, h, 0, 0);
 
@@ -48,6 +48,18 @@ test("seasonal hats follow the holiday name or the shared calendar day", () => {
   assert.equal(seasonalHat("Día de Muertos", new Date(2026, 5, 3)), "catrina");
   assert.equal(seasonalHat("Otro feriado", new Date(2026, 5, 3)), "party");
   assert.equal(seasonalHat(null, new Date(2026, 5, 3)), null);
+});
+
+test("bubble lines: unread first with links, app tips only for installed apps, rotation by day", () => {
+  const wed = (d) => new Date(2026, 11, d, 10);
+  const l = bubbleLines({ now: wed(9), notifications: 3, chat: 1, lastModule: { key: "runly.notes", name: "Notas" }, moduleKeys: ["runly.calendar"] });
+  assert.deepEqual(l[0], { text: "Tienes 3 notificaciones sin leer.", to: "/app/m/runly.notifications" });
+  assert.equal(l[1].to, "/app/m/runly.chat");
+  assert.ok(l.some((x) => x.text === "¿Seguimos en Notas?" && x.to === "/app/m/runly.notes"));
+  assert.ok(l.some((x) => x.to === "/app/m/runly.calendar"));
+  assert.ok(!l.some((x) => /inventario/.test(x.text)));
+  assert.equal(new Set(l.map((x) => x.text)).size, l.length);
+  assert.notEqual(bubbleLines({ now: wed(9) })[0].text, bubbleLines({ now: wed(10) })[0].text);
 });
 
 test("the bubble note never repeats the greeting the page already shows", () => {
