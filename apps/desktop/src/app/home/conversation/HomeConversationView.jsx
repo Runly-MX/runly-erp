@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
 import { ArrowDown, ArrowLeft, CornerDownRight, CornerUpLeft, History, Loader2, MessageSquarePlus, Sparkles, X } from "lucide-react";
 import { Button, ErrorState, Skeleton } from "@runly/ui";
-import { DURATION, EASE, LAYOUT_GLIDE } from "../../../lib/motion";
+import { DURATION, EASE } from "../../../lib/motion";
 import { useStickToBottom } from "../../../lib/useStickToBottom";
 import { HomeComposer } from "../HomeComposer";
 import { HomeConversationContext } from "./context";
@@ -142,9 +142,9 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
               </div>
             )}
             {!isMobile && (
-              <motion.div layout="position" layoutId="home-composer" transition={{ layout: LAYOUT_GLIDE }} className="w-full">
+              <div className="w-full">
                 <HomeComposer variant="hero" opensUp focusOnMount {...composer} />
-              </motion.div>
+              </div>
             )}
           </footer>
         )}

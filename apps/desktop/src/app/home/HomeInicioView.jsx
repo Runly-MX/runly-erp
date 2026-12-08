@@ -195,7 +195,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
 
       {!isMobile && (
         // layout="position": when searching starts the composer glides down to the bottom instead of jumping.
-        <motion.div variants={fadeRise} layout="position" layoutId="home-composer" transition={{ layout: LAYOUT_GLIDE }} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
+        <motion.div variants={fadeRise} className={cn("w-full max-w-2xl text-left", searchMode ? "sticky bottom-4 z-20 mt-auto" : "mt-10")}>
           <HomeComposer variant="hero" opensUp={searchMode} onActiveChange={onSearchMode} onMiraiSend={onMiraiSend} onQuery={onQuery} onAttach={onAttach} onRecord={onRecord} onSearch={onSearch} />
         </motion.div>
       )}
