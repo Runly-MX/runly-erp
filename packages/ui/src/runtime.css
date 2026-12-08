@@ -1559,8 +1559,10 @@ body,
   list-style-type: square;
 }
 
+/* Link text uses the contrast-checked accent (--brand-primary-text on light, --brand-primary-on-dark on dark);
+   the raw brand color stays for the underline. Fallbacks keep hosts without those tokens unchanged. */
 .mdx-prose a {
-  color: var(--brand-primary);
+  color: var(--brand-primary-text, var(--brand-primary));
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1570,6 +1572,9 @@ body,
   transition:
     background 0.12s,
     text-decoration-color 0.12s;
+}
+.dark .mdx-prose a {
+  color: var(--brand-primary-on-dark, var(--brand-primary));
 }
 .mdx-prose a:hover {
   text-decoration-color: var(--brand-primary);

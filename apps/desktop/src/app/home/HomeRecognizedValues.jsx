@@ -23,7 +23,7 @@ export function HomeRecognizedValues({ pages }) {
           <div className="flex flex-wrap gap-2">
             {candidates.map((c) => (
               <button key={c} type="button" aria-pressed={lines.includes(c)} onClick={() => toggle(c)}
-                className={cn("cursor-pointer rounded-full px-3 py-1 font-mono text-xs", lines.includes(c) ? "bg-(--brand-primary)/15 text-(--brand-primary)" : "fluid-glass")}>
+                className={cn("cursor-pointer rounded-full px-3 py-1 font-mono text-xs", lines.includes(c) ? "bg-(--brand-primary)/15 text-(--brand-primary-text) dark:text-(--brand-primary-on-dark)" : "fluid-glass")}>
                 {c}
               </button>
             ))}

@@ -143,7 +143,7 @@ export function HomeSerialCompare({ values, sourceLabel, rowLabel = "Fila" }) {
                 <TableCell>
                   <div className="flex flex-col gap-1">
                     {(r.items ?? []).map((it) => (
-                      <button key={it.id} type="button" onClick={() => navigate(ITEM_PATH(it.id))} className="flex cursor-pointer items-center gap-1 text-left font-medium text-(--brand-primary) hover:underline">
+                      <button key={it.id} type="button" onClick={() => navigate(ITEM_PATH(it.id))} className="flex cursor-pointer items-center gap-1 text-left font-medium text-[hsl(var(--foreground))] underline decoration-[hsl(var(--foreground)/0.3)] underline-offset-[3px] hover:decoration-[hsl(var(--foreground))]">
                         {it.name}{it.assetTag ? ` · ${it.assetTag}` : ""} <ExternalLink size={12} aria-hidden />
                       </button>
                     ))}

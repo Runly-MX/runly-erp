@@ -95,7 +95,7 @@ function SheetDetail({ data, others }) {
           <TableHeader>
             <TableRow>
               <TableHead className="w-14">Fila</TableHead>
-              {sheet.headers.slice(0, 8).map((h, i) => <TableHead key={i} className={cn(i === col && "text-(--brand-primary)")}>{h}</TableHead>)}
+              {sheet.headers.slice(0, 8).map((h, i) => <TableHead key={i} className={cn(i === col && "text-(--brand-primary-text) dark:text-(--brand-primary-on-dark)")}>{h}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>

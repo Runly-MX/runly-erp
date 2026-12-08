@@ -407,7 +407,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
           </div>
         )}
         <div className={cn("flex items-center gap-3", dock ? "pl-4 pr-1.5" : "pl-5 pr-2.5")}>
-          <span className={cn("relative flex h-5 w-5 shrink-0 items-center justify-center transition-colors duration-150", mirai && dock && "hidden", mirai ? "text-(--fluid-tint)" : "text-[hsl(var(--muted-foreground))] group-focus-within/composer:text-(--brand-primary)")} aria-hidden>
+          <span className={cn("relative flex h-5 w-5 shrink-0 items-center justify-center transition-colors duration-150", mirai && dock && "hidden", mirai ? "text-(--fluid-tint-text)" : "text-[hsl(var(--muted-foreground))] group-focus-within/composer:text-(--brand-primary-text) dark:group-focus-within/composer:text-(--brand-primary-on-dark)")} aria-hidden>
             <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching || mirai ? "scale-75 opacity-0" : "opacity-100")} />
             <span className={cn("absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-150", mirai ? "opacity-100" : "scale-75 opacity-0")}>
               <MiraiAvatar size={dock ? 22 : 26} animated state={mirai && hasText ? "listening" : "idle"} title="MirAI" />
@@ -415,7 +415,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             <Loader2 size={dock ? 17 : 19} className={cn("absolute animate-spin transition-opacity duration-150", searching && !mirai ? "opacity-100" : "opacity-0")} />
           </span>
           {mirai ? (
-            <span className="fluid-pill flex h-7 shrink-0 items-center gap-1 rounded-full pl-2.5 pr-1 text-xs font-semibold text-(--fluid-tint)">
+            <span className="fluid-pill flex h-7 shrink-0 items-center gap-1 rounded-full pl-2.5 pr-1 text-xs font-semibold text-(--fluid-tint-text)">
               MirAI
               <button type="button" aria-label="Salir del modo MirAI" onClick={leaveMirai} className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-[hsl(var(--foreground)/0.08)]">
                 <X size={12} aria-hidden />
@@ -501,7 +501,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
               title="Enviar a MirAI"
               disabled={!query.trim()}
               onClick={sendMirai}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-(--fluid-tint) text-white transition-[opacity,transform] duration-150 active:scale-[0.94] disabled:cursor-default disabled:opacity-35"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-(--fluid-tint-text) text-[hsl(var(--background))] transition-[opacity,transform] duration-150 active:scale-[0.94] disabled:cursor-default disabled:opacity-35"
             >
               <ArrowUp size={18} aria-hidden />
             </button>
@@ -512,7 +512,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
               title="Preguntar a MirAI"
               onClick={() => enterMirai(query)}
               className={cn(
-                "flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-(--brand-primary) transition-[background-color,transform] duration-150 hover:bg-(--brand-primary)/10 active:scale-[0.96]",
+                "flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-(--brand-primary-text) dark:text-(--brand-primary-on-dark) transition-[background-color,transform] duration-150 hover:bg-(--brand-primary)/10 active:scale-[0.96]",
                 dock ? "h-10 w-10" : "h-10 px-3.5 text-sm font-medium",
               )}
             >

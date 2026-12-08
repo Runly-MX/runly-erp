@@ -8,6 +8,9 @@
 
 .fluid-home {
   --fluid-tint: color-mix(in srgb, var(--brand-primary) 55%, #6d7cff);
+  /* CX8: the tint as text, or as a fill under light text. The raw tint is decoration only: a purple or a light brand
+     color fell below 4.5:1 as the MirAI label and the send button. Darkened here, lightened in dark mode. */
+  --fluid-tint-text: color-mix(in srgb, var(--fluid-tint) 60%, #0b1020);
   --fluid-glass-bg: rgb(255 255 255 / 0.62);
   --fluid-glass-bg-strong: rgb(255 255 255 / 0.8);
   --fluid-glass-edge: rgb(255 255 255 / 0.7);
@@ -24,6 +27,7 @@
 }
 
 .dark .fluid-home {
+  --fluid-tint-text: color-mix(in srgb, var(--fluid-tint) 45%, #ffffff);
   --fluid-glass-bg: rgb(255 255 255 / 0.07);
   --fluid-glass-bg-strong: rgb(30 36 52 / 0.72);
   --fluid-glass-edge: rgb(255 255 255 / 0.1);

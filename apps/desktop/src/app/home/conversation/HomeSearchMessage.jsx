@@ -109,7 +109,7 @@ function RecordGroup({ group, q, match }) {
           </li>
         ))}
       </ul>
-      {group.seeAllTarget && group.total > group.items.length && <Link to={group.seeAllTarget} className="px-2.5 text-xs font-medium text-(--brand-primary) hover:underline">Ver todos</Link>}
+      {group.seeAllTarget && group.total > group.items.length && <Link to={group.seeAllTarget} className="px-2.5 text-xs font-medium text-[hsl(var(--foreground))] underline decoration-[hsl(var(--foreground)/0.3)] underline-offset-[3px] hover:decoration-[hsl(var(--foreground))]">Ver todos</Link>}
     </div>
   );
 }

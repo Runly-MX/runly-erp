@@ -57,7 +57,7 @@ export function HomeViewTabs({ view, onChange, bar = false, className }) {
               size={bar ? 20 : 15}
               strokeWidth={active ? 2.2 : 1.8}
               aria-hidden
-              className={cn("transition-[stroke-width,color] duration-200", active && bar && "text-(--brand-primary)")}
+              className={cn("transition-[stroke-width,color] duration-200", active && bar && "text-(--brand-primary-text) dark:text-(--brand-primary-on-dark)")}
             />
             {/* Under 360 px the dock keeps icons only; the label stays for screen readers. */}
             <span className={bar ? "max-[359px]:sr-only" : undefined}>{bar ? shortLabel ?? label : label}</span>
