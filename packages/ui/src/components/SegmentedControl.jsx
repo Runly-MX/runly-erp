@@ -72,11 +72,12 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
     if (next !== activeIndex) onChange?.(options[next].value);
   };
 
-  const track = "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))]/40 p-1";
+  // Full muted track + a raised selected option: the selection must read at a glance in light and dark.
+  const track = "rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))] p-1";
   const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]";
   const activeTone = variant === "subtle"
-    ? "bg-[hsl(var(--card))] text-[hsl(var(--foreground))] shadow-sm ring-1 ring-[hsl(var(--border))]"
-    : "bg-[var(--brand-primary)] text-[var(--brand-primary-foreground)]";
+    ? "bg-[hsl(var(--card))] font-semibold text-[hsl(var(--foreground))] shadow-sm ring-1 ring-[hsl(var(--foreground)/0.1)] dark:bg-[hsl(var(--foreground)/0.2)] dark:ring-[hsl(var(--foreground)/0.14)]"
+    : "bg-[var(--brand-primary)] font-semibold text-[var(--brand-primary-foreground)] shadow-sm";
 
   let body;
   if (presentation === "dropdown") {
@@ -90,7 +91,7 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
             className={cn(
               "group flex w-full items-center gap-2 text-left text-sm font-medium text-[hsl(var(--foreground))] transition-colors motion-reduce:transition-none",
               track, "px-3", lg ? "min-h-11 py-2.5" : "min-h-9 py-1.5",
-              "hover:bg-[hsl(var(--muted))]/70 data-[state=open]:bg-[hsl(var(--muted))]/70",
+              "hover:bg-[hsl(var(--foreground)/0.06)] data-[state=open]:bg-[hsl(var(--foreground)/0.06)]",
               focusRing, "disabled:cursor-not-allowed disabled:opacity-50",
             )}
           >
@@ -148,7 +149,7 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
                 // scroll: fill the row while the options fit, never shrink below their label (then the row scrolls)
                 scroll ? "flex-auto shrink-0 snap-start whitespace-nowrap" : layout === "row" ? "" : "flex-auto",
                 focusRing, "disabled:cursor-not-allowed disabled:opacity-50",
-                active ? activeTone : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--card))]/60 hover:text-[hsl(var(--foreground))]",
+                active ? activeTone : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.06)] hover:text-[hsl(var(--foreground))]",
               )}
             >
               {option.icon && <option.icon className="mr-1.5 inline h-4 w-4 align-[-3px]" aria-hidden="true" />}
@@ -176,7 +177,7 @@ export function SegmentedControl({ options = [], value, onChange, disabled = fal
                 type="button"
                 tabIndex={-1}
                 data-label={text ? String(option.label) : undefined}
-                className={cn("flex-none text-sm font-medium leading-snug", optionPad, text && "before:content-[attr(data-label)]")}
+                className={cn("flex-none text-sm font-semibold leading-snug", optionPad, text && "before:content-[attr(data-label)]")}
               >
                 {option.icon && <option.icon className="mr-1.5 inline h-4 w-4 align-[-3px]" aria-hidden="true" />}
                 {text ? null : option.label}

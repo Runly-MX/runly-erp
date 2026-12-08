@@ -151,6 +151,12 @@ without API or login.
 - Dropdown: Radix menu button (`aria-haspopup="menu"`, `aria-expanded`), accessible name "<ariaLabel>: <selected>",
   `menuitemradio` items with `aria-checked` and `aria-disabled`, Escape, typeahead, focus return, touch.
 - The measuring copy is `aria-hidden` and `inert`: not focusable, not announced.
+- Selected state contrast (review 2026-12-07): the track is full `muted` (was 40%) and the selected option is
+  semibold. `subtle`: card with a `foreground`-based ring and shadow in light, `foreground` at 20% in dark (before,
+  the dark selected option was darker than its track). Fill contrast selected/track, measured by the test in all
+  three engines: solid 2.6 light / 5.72 dark; subtle 1.18 light (plus ring and shadow) / 1.8 dark, was about 1.03 /
+  below 1. The test fails under 2 (solid), 1.15 / 1.7 (subtle). The measuring copy uses semibold so the wider
+  selected label still fits.
 - Focus ring tokens unchanged; `motion-reduce` disables the chevron and color transitions; the menu keeps the
   existing Radix animation classes.
 

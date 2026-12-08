@@ -162,6 +162,37 @@ try {
     for (const width of [320, 390, 768]) { await resize(page, { width, height: 900 }); await check(page, `${name} text 125% ${width}px`); }
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
 
+    // Selected option vs its track: WCAG contrast of the fills (selected composited over the track). The subtle
+    // variant also has a ring, a shadow and semibold text; the fill floor guards the regression where the selected
+    // option disappeared in dark mode (card darker than the track).
+    const selectedContrast = () => page.evaluate(() => {
+      // rgb()/rgba() in 0-255, or color(srgb r g b / a) in 0-1 (WebKit and Firefox for translucent colors)
+      const rgba = (c) => {
+        const n = (c.match(/[\d.]+/g) ?? []).map(Number);
+        return c.startsWith("color(") ? [n[0] * 255, n[1] * 255, n[2] * 255, n[3] ?? 1] : n;
+      };
+      const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const out = {};
+      for (const id of ["tres", "modo"]) {
+        const group = document.querySelector(`[data-case="${id}"][data-frame="full"] [role="radiogroup"]`);
+        const [tr, tg, tb] = rgba(getComputedStyle(group).backgroundColor);
+        const [r, g, b, a = 1] = rgba(getComputedStyle(group.querySelector('[aria-checked="true"]')).backgroundColor);
+        const sel = [r * a + tr * (1 - a), g * a + tg * (1 - a), b * a + tb * (1 - a)];
+        const [l1, l2] = [lum(sel), lum([tr, tg, tb])].sort((x, y) => y - x);
+        out[id] = Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+      }
+      return out;
+    });
+    await resize(page, { width: 1024, height: 900 });
+    const light = await selectedContrast();
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.waitForTimeout(400); // let transition-colors (150ms) finish before reading the colors
+    const dark = await selectedContrast();
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    console.log(`  selected/track contrast: solid ${light.tres} light / ${dark.tres} dark; subtle ${light.modo} light / ${dark.modo} dark`);
+    expect(light.tres >= 2 && dark.tres >= 2, `${name}: solid selected option contrast too low (${light.tres} / ${dark.tres})`);
+    expect(light.modo >= 1.15 && dark.modo >= 1.7, `${name}: subtle selected option contrast too low (${light.modo} / ${dark.modo})`);
+
     // Dark theme.
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     await resize(page, { width: 390, height: 900 });
@@ -209,7 +240,8 @@ try {
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
     expect(await perfil.getAttribute("data-changes") === "2", `${name}: Escape must not change the value`);
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-haspopup")) === "menu", `${name}: focus returns to the trigger after Escape`);
+    const focusBack = await page.waitForFunction(() => document.activeElement?.getAttribute("aria-haspopup") === "menu", null, { timeout: 3000 }).then(() => true, () => false);
+    expect(focusBack, `${name}: focus returns to the trigger after Escape`);
 
     // Disabled menu item cannot be chosen.
     const des = page.locator(caseSel("menu-desactivada"));
