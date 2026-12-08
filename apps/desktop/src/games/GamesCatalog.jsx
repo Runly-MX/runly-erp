@@ -1,0 +1,51 @@
+// The Runly Games catalog dialog (/jugar, five taps on MirAI). Lazy: its code and the Orbit cover load only when it opens.
+import { Gamepad2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, MiraiAvatar } from "@runly/ui";
+import { useMiraiCostume } from "../lib/miraiCostume";
+import orbitCover from "../assets/games/orbit/branding/catalog.webp";
+import { GAMES } from "./catalog.js";
+
+function Cover({ id, costume }) {
+  if (id === "orbit") return <img src={orbitCover} alt="" className="h-full w-full object-cover" draggable={false} />;
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-[#0f1226]">
+      <MiraiAvatar size={72} color={costume.color} hat={costume.hat} glasses={costume.glasses} extra={costume.extra} />
+    </div>
+  );
+}
+
+export default function GamesCatalog({ onPick, onClose }) {
+  const costume = useMiraiCostume();
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent size="lg">
+        <DialogHeader icon={Gamepad2}>
+          <DialogTitle>Juegos de MirAI</DialogTitle>
+          <DialogDescription>Un respiro entre tareas. Tus récords se guardan en este dispositivo, por empresa y por persona.</DialogDescription>
+        </DialogHeader>
+        <ul className="grid gap-3 sm:grid-cols-2" data-testid="games-catalog">
+          {GAMES.map((g) => (
+            <li key={g.id}>
+              <button
+                type="button"
+                onClick={() => onPick(g.id)}
+                data-testid={`game-${g.id}`}
+                className="group flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] text-left transition-colors hover:border-(--brand-primary)/60 focus-visible:ring-2 focus-visible:ring-(--brand-primary)/45 focus-visible:outline-none"
+              >
+                <span className="relative block aspect-[16/10] w-full overflow-hidden">
+                  <Cover id={g.id} costume={costume} />
+                  {g.tag && <span className="absolute top-2 left-2 rounded-md bg-black/55 px-2 py-0.5 text-xs font-semibold text-white">{g.tag}</span>}
+                </span>
+                <span className="flex flex-col gap-1 p-3">
+                  <span className="font-semibold">{g.title}</span>
+                  <span className="text-sm text-[hsl(var(--muted-foreground))]">{g.tagline}</span>
+                  <span className="text-xs text-[hsl(var(--muted-foreground))]">{g.controls}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}

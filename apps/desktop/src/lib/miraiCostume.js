@@ -31,10 +31,11 @@ export function useMiraiCostume() {
   return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb); }, getCostume, () => EMPTY);
 }
 
-// The mini game opens from anywhere (the /jugar command, five taps on MirAI).
+// The games open from anywhere (the /jugar command, five taps on MirAI): true opens the Runly Games catalog, a game id
+// ("saltos", "orbit") opens that game, false closes.
 let playing = false;
 const playListeners = new Set();
-export function setPlaying(value) { playing = Boolean(value); playListeners.forEach((l) => l()); }
+export function setPlaying(value) { playing = value === true ? "catalog" : value || false; playListeners.forEach((l) => l()); }
 // The color picker dialog, opened by /color.
 let coloring = false;
 const colorListeners = new Set();

@@ -12,9 +12,10 @@ export function createFrameStats({ window = 120, budgetMs = 22, minSamples = 90 
   let samples = [];
   let tier = 0;
   return {
-    // `ms` = interval since the previous frame. Ignores gaps over 250 ms (tab switch). -> the tier name now in force.
+    // `ms` = interval since the previous frame. Ignores gaps of 100 ms or more (tab switch, a one-off stall such as image
+    // decoding): only sustained slowness degrades. -> the tier name now in force.
     push(ms) {
-      if (ms > 0 && ms < 250) { samples.push(ms); if (samples.length > window) samples.shift(); }
+      if (ms > 0 && ms < 100) { samples.push(ms); if (samples.length > window) samples.shift(); }
       if (samples.length >= minSamples && percentile(samples, 95) > budgetMs && tier < TIERS.length - 1) { tier += 1; samples = []; }
       return TIERS[tier];
     },
