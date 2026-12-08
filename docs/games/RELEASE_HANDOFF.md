@@ -70,3 +70,21 @@ To `2406a4dcabca` (before Games and CX), then `./update-local.sh` on the affecte
 docker buildx imagetools create -t raulbellosom/runlyerp:api-latest raulbellosom/runlyerp@sha256:14e7a9913b5c3514dc4dcb8df31b6ebb7bdd59ce7347a9395f4cdc43bd0dd58d
 docker buildx imagetools create -t raulbellosom/runlyerp:web-latest raulbellosom/runlyerp@sha256:0394ab9abdc8834df3d799b2cff9137ad4aa7f990bc2fc9cf4db005ce376233a
 ```
+
+## Final validation of the active candidate (2026-12-08)
+
+Verdict: **fit for a pilot instance**. This section supersedes "Pending for the definitive candidate" except the physical tests.
+
+- Active: SHA `96d9e5dc175360919ce5db1903263ecafa178fa0` (both images carry it as revision label);
+  `api-latest` = `sha256:ad4f521759d24013cc2175c24428538d12eb01262eb1b73e46ed45267903406a`,
+  `web-latest` = `sha256:5f7cd4e8e093e78d4ed72a6446232e110985c7e42fb1245dce221a9ace244a29`. CI green on that SHA.
+- Shared packages `0.1.0-source.96d9e5dc1753` (run 48021981882).
+- Both images run together on a private Docker network (real nginx, `RUNLY_SKIP_DB_INIT=1`, test database): no nginx errors or 5xx.
+- `verify-mirai-orbit` 25/25 (no Games file at Home startup), `verify-mirai-orbit-mobile` 12/12 Chromium and WebKit.
+- `verify-mirai-game-u6` (Saltos), three runs: one all pass, two failed only to reach the crumbling platform (the autoplay
+  took the wrong lane). Game code identical to `4fac9a828`. Treated as test flakiness, not a blocker.
+- High vulnerabilities, none blocking: cross-spawn CVE-2026-137197 is Windows-only (images are Linux); DOMPurify
+  CVE-2026-144292 needs `SAFE_FOR_TEMPLATES` (not set) and a template engine; busybox CVE-2026-140044 is in the OpenRC
+  httpd service (not installed); musl CVE-2026-107891 needs `regcomp` on an untrusted pattern (Node and nginx do not use
+  it for user input; reasoned, not proven). Fix with the next routine base image rebuild.
+- Still pending: physical tests on the HTTPS pilot. Safari and Android are not certified.
