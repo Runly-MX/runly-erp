@@ -6,7 +6,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Briefcase, History, Search } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input, Sheet, SheetContent, SheetDescription, SheetTitle, cn, useIsMobile } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useRuntimeModules } from "../useRuntimeModules";
@@ -19,7 +19,7 @@ import { filterModulesByQuery } from "../../lib/recentModules";
 import { isTypingTarget, resolveHomeView } from "../../lib/homeViews";
 import { admitFiles, pastedFiles } from "../../lib/universal/query/attachments";
 import { viewSlide } from "../../lib/motion";
-import { continueQuery, describePlan, sourceOfPlan } from "../../lib/universal/query/grammar";
+import { continueQuery, describePlan, directQuery, sourceOfPlan } from "../../lib/universal/query/grammar";
 import { runly } from "../../lib/runly";
 import { ENTITY_TYPE_BY_VALUE } from "../../modules/runly.chat/lib/entityReferenceTypes";
 import { useHomeConversation } from "./conversation/useHomeConversation";
@@ -210,6 +210,7 @@ export function WorkspaceHome() {
   const [historyPinned, setHistoryPinned] = useState(readHistoryPref);
   const [historySheet, setHistorySheet] = useState(false);
   const { session } = useAuth();
+  const queryClient = useQueryClient();
   const { data: sources } = useQuery({
     queryKey: ["home-query-sources", activeCompanyId],
     queryFn: ({ signal }) => runly.home.sources(session?.access_token, signal),
@@ -266,6 +267,9 @@ export function WorkspaceHome() {
     // Block E2: photos attached in this conversation and still in this tab go with the turn (downscaled, never
     // stored); MirAI looks at them only if the question needs it.
     const images = await liveImagesOf(conversation.items);
+    // "cuántas laptops tenemos" is answered exactly by the query engine: a number, no model, no tokens.
+    const direct = !images.length && words ? directQuery(words, sources ?? queryClient.getQueryData(["home-query-sources", activeCompanyId])?.sources ?? []) : null;
+    if (direct) { runQuery(direct, words); return; }
     conversation.send({ text: words || "Analiza el resultado activo", user: { kind: "mirai", ...(images.length ? { images } : {}) } });
   }
   // Block E: a deterministic search turn (records + the existing file index). Only the recipe is stored.

@@ -209,6 +209,16 @@ export function parseQueries(text, sources) {
 
 export const parseQuery = (text, sources) => parseQueries(text, sources)[0] ?? null;
 
+// A question asked to MirAI that the query engine answers exactly ("cuántas laptops tenemos", "equipos por marca"):
+// a total or a grouping of one source, short, nothing to explain or combine. Answered without a model (0 tokens).
+const NEEDS_MODEL = new Set(["y", "porque", "explica", "explicame", "analiza", "resume", "resumen", "recomienda", "sugiere", "compara", "cuando", "quien", "donde"]);
+export function directQuery(text, sources) {
+  const tokens = tokenize(text);
+  if (!tokens.length || tokens.length > 8 || tokens.some((t) => NEEDS_MODEL.has(t)) || /\bpor\s+qu[eé]\b/i.test(text)) return null;
+  const q = parseQuery(text, sources);
+  return q && !q.needsDimension && !q.action && ["count", "group"].includes(q.plan.op) && (q.plan.terms?.length ?? 0) <= 2 ? q : null;
+}
+
 // Composer suggestions for a phrase: the query itself plus useful variants (and the other applications it may mean).
 export function querySuggestions(text, sources, { limit = 4 } = {}) {
   const all = parseQueries(text, sources);

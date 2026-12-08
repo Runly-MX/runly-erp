@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { continueQuery as cont, describePlan, parseQuery as parse, querySuggestions as suggest } from "../universal/query/grammar.js";
+import { continueQuery as cont, describePlan, directQuery, parseQuery as parse, querySuggestions as suggest } from "../universal/query/grammar.js";
 // The real server declarations (what GET /home/query/sources returns to someone who may query everything).
 import { vocabularyOf } from "../../../../api/src/services/home-query/index.js";
 import { createHomeSources } from "../../../../api/src/services/home-query/sources/index.js";
@@ -179,4 +179,14 @@ test("a property word before its value is a label, whatever it is called", () =>
   assert.equal(plan("equipos tipo cámara").op, "list");
   assert.deepEqual(plan("equipos tipo cámara").terms, ["camara"]);
   assert.equal(plan("equipos por estado").groupBy, "status");
+});
+
+test("directQuery: a short count or grouping asked to MirAI needs no model", () => {
+  const count = directQuery("cuántas laptops tenemos", SOURCES);
+  assert.equal(count.plan.op, "count");
+  assert.deepEqual(count.plan.terms, ["laptops"]);
+  assert.equal(directQuery("equipos por marca", SOURCES).plan.op, "group");
+  for (const text of ["cuántas laptops tenemos y cuál es la más vieja", "por qué hay tantas laptops", "explícame cuántas laptops hay", "dónde están las laptops", "hola", "cuáles laptops tenemos"]) {
+    assert.equal(directQuery(text, SOURCES), null, text);
+  }
 });

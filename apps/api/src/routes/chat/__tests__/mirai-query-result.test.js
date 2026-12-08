@@ -33,3 +33,14 @@ test("engine errors and clarifications never become cards", async () => {
   assert.equal((await ask.run({ module: "runly.inventory", entity: "item", op: "list", terms: ["zzz"] }, c)).necesita_aclarar, true);
   assert.equal(c.resultBlocks, undefined);
 });
+
+test("a 'cuántos' question becomes a total even when the model asked for a list", async () => {
+  const seen = [];
+  const tool = createShowQueryResultTool({ getService: async () => ({ run: async (plan) => { seen.push(plan.op); return { status: "ok", plan, chips: [], source, result: { kind: plan.op === "count" ? "number" : "list", total: 118, rows } }; } }) });
+  const count = { ...ctx(), userText: "cuántas laptops tenemos" };
+  await tool.run({ module: "runly.inventory", entity: "item", op: "list", terms: ["laptops"] }, count);
+  assert.equal(count.resultBlocks[0].plan.op, "count");
+  await tool.run({ module: "runly.inventory", entity: "item", op: "list", terms: ["laptops"] }, { ...ctx(), userText: "cuáles laptops tenemos" });
+  await tool.run({ module: "runly.inventory", entity: "item", op: "list", groupBy: "brand" }, { ...ctx(), userText: "cuántas laptops por marca" });
+  assert.deepEqual(seen, ["count", "list", "list"]);
+});

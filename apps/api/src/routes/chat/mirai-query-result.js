@@ -4,6 +4,8 @@
 // input uses (declared sources only, module permission, area scope and company checked by
 // the engine), so the model can never read more than the person could query. The card is
 // stored in the reply's `metadata.resultBlocks` as its plan (v2, see blockOf); the model only gets a short summary.
+import { answerIntent } from "@runly/core";
+
 const MAX_BLOCKS = 2;
 const MAX_ROWS = 8;
 const MAX_COLUMNS = 4;
@@ -55,7 +57,10 @@ function digestOf(result, columns) {
 export function createShowQueryResultTool({ getService }) {
   async function run(args, ctx) {
     if ((ctx.resultBlocks ?? []).length >= MAX_BLOCKS) return { error: `Ya hay ${MAX_BLOCKS} tarjetas en esta respuesta.` };
-    const plan = { v: 1, module: String(args?.module ?? ""), entity: String(args?.entity ?? ""), op: args?.op, filters: args?.filters ?? {}, limit: MAX_ROWS };
+    // "cuántas laptops tenemos" asks for a number: a model that picked a list gets the total (the card still offers the
+    // list). Read from the person's own words, never from the model.
+    const op = args?.op === "list" && !args?.groupBy && answerIntent(ctx.userText) === "count" ? "count" : args?.op;
+    const plan = { v: 1, module: String(args?.module ?? ""), entity: String(args?.entity ?? ""), op, filters: args?.filters ?? {}, limit: MAX_ROWS };
     if (Array.isArray(args?.terms) && args.terms.length) plan.terms = args.terms.map(String).slice(0, 6);
     if (args?.groupBy) plan.groupBy = String(args.groupBy);
     if (args?.period) plan.period = args.period;
