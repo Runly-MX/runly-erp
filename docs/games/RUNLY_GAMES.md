@@ -55,3 +55,7 @@ session edits files): Home makes no game request, catalog, each viewport, input,
 (no rAF left, heap stable), a missing asset, and the other games still working. Run frame-rate-sensitive checks also
 with `E2E_GPU=1` (hardware GPU instead of SwiftShader; thresholds unchanged): software compositing of the blurred app
 dialog alone holds Saltos at 12-14 fps. Phones: `scripts/verify-mirai-orbit-mobile.mjs --engine=webkit|chromium`.
+Build with `pnpm build:web` (it forces `NODE_ENV=production`; a plain `vite build` from a shell with
+`NODE_ENV=development` ships a larger dev bundle). Compare assets by name without the build hash. In Playwright WebKit
+on Windows block service workers after login (it hangs on the notifications worker) and expect no Web Audio there.
+Real devices: `PHYSICAL_TEST_GUIDE.md`.

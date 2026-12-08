@@ -143,14 +143,53 @@ person, which was not true for Saltos: now "Tus récords se guardan solo en este
 - `verify-mirai-game-u6.mjs` (Saltos): with GPU 12/12 at 60 fps. Software compositing: 9/11 on this build and 8/11 on the
   pre-G8 build in the same conditions (blurred dialog composites at 12-14 fps there): environment, not a regression.
 - `verify-home-a11y-u6.mjs`: 19/19 with axe-core (`AXE_PATH`).
-- `verify-mirai-sounds-u6.mjs` and `verify-mirai-v2.mjs`: blocked before reaching any game, at a `radio` selector of MirAI
-  settings/wardrobe tabs ("Sonidos", "Lentes"); those tabs changed with the SegmentedControl V2 work of another session
-  (compact dropdown). Not a games regression; the selectors belong to that work.
+- `verify-mirai-sounds-u6.mjs` and `verify-mirai-v2.mjs`: blocked at wardrobe `radio` selectors; fixed in G9 (below).
 - Screenshots: `.e2e/shots/mirai-orbit-final/` (git-ignored).
+
+## G9: final release gate (2026-12-08)
+
+No new game scope. Closed the open regressions, reviewed the shared change, prepared the device pass.
+
+- **Wardrobe selectors.** The wardrobe's section control (`SegmentedControl` `auto`) needs 345 px for its five labels and
+  gets a 330-340 px column at every width, so it renders its accessible dropdown form ("Qué cambiar: <section>" button,
+  `menuitemradio` items). That is the component working as designed, not a defect. The checks now choose a section
+  through the real roles (`radio` when the row fits, otherwise the menu), and compare build assets by name without the
+  hash (`greeting-<hash>.wav`) and recognize `?raw` SVG chunks by content, which also makes "nothing fetched on load"
+  meaningful against a production build. Accessories, color, expressions, sounds and Saltos all pass (v2 27/27).
+- **`overlayHistory`.** Consumers: `Dialog` and `Sheet` (both are `BackDismissRoot`, so every modal, sheet, side panel and
+  viewer) and `OrbitGame`, the only user of `rearm`. Without `rearm` the effect dependencies are `[open, undefined]`, as
+  before. Four tests added (nested overlays, close by Escape, re-registration after a handled Back, close after a
+  navigation on top); they pass on the pre-G8 code too, so the G8 change kept those behaviours. 6/6.
+- **Playwright WebKit (Windows) lab.** After login the page hangs when the notifications service worker registers (same
+  in the published build, see `docs/RUNLY_HOME_CONVERSATIONAL_EXPERIENCE.md` CX17); the sounds check blocks service
+  workers in WebKit. That WebKit build has no Web Audio (`AudioContext` undefined), so its 5 audio-graph checks fail by
+  construction and one more fails on WebKit's `interactive-widget` viewport warning; the non-audio checks pass. Audio on
+  Safari is covered by the device pass.
+- **Phone access.** Plain HTTP on a LAN address is not a secure context: `crypto.randomUUID` is missing and the app stops
+  at login (verified). Private routes: `adb reverse` (Android) and `tailscale serve` HTTPS (iPhone, needs approval).
+  Guide: `PHYSICAL_TEST_GUIDE.md`.
+- **Visual review.** Screenshots from G8 reused (game code unchanged since `6ab1ec396`): contact sheet
+  `.e2e/shots/mirai-orbit-final/contact-sheet.jpg` (129 KB, 12 screens: catalog, menu desktop/mobile, wardrobe, tutorial,
+  play desktop/tablet, flight, advanced region, pause, defeat with record, Saltos). No layout defect found.
+
+Results (production build via `build:web` at `7b9978d49`, private API, sequential):
+
+| Check | Result |
+|---|---|
+| Unit (games + `overlayHistory`) | 27/27 |
+| Home eager JS/CSS | 16 files, 795.1 KB / 220.0 KB gzip; no game chunk |
+| `verify-mirai-orbit` software / GPU | 25/25 / 25/25 |
+| `verify-mirai-orbit-mobile` Chromium / WebKit | 12/12 / 12/12 |
+| `verify-mirai-game-u6` (Saltos, GPU) | 12/12 |
+| `verify-home-a11y-u6` (axe-core) | 19/19 |
+| `verify-mirai-v2` | 27/27 |
+| `verify-mirai-sounds-u6` Chromium / WebKit | 12/12 / 6/12 (no Web Audio in that WebKit, see above) |
 
 ## Limitations and pending
 
-- No physical iPhone/Android test. MP3 on Safari and Ogg on recent Safari are unverified; WebKit emulation only.
+- No physical iPhone/Android test yet (guide ready). MP3 on Safari and Ogg on recent Safari are unverified; the
+  Windows WebKit lab has no Web Audio, so audio on WebKit is untested.
+- Phone access needs a secure origin: `adb reverse` or `tailscale serve` (owner approval); plain LAN HTTP does not work.
 - In Playwright WebKit (Windows) one spark drew dark; additive drawing should make that impossible, check on a real iPhone.
 - The low tier (DPR 0.75) looks soft on DPR 3 screens; it only engages after three slower tiers failed.
 - V2 hats/glasses are not shown in Orbit; chest pins are hidden in the side flight pose (decision, see suit.js).
@@ -162,5 +201,7 @@ person, which was not true for Saltos: now "Tus récords se guardan solo en este
 - [x] Saltos U6 regression with hardware GPU 12/12. Verified: 2026-12-07 (E2E_GPU=1, private API + preview build).
 - [x] Home eager size unchanged after `build:web`. Verified: 2026-12-07 (16 files, 795.1 KB / 219.9 KB gzip).
 - [x] Back gesture never exits a run in emulation. Verified: 2026-12-07 (verify-mirai-orbit-mobile, both engines).
-- [ ] Phone QA on devices: iPhone Safari (audio format, safe areas, Back), Android Chrome (touch, Back), one low-end device.
-- [ ] Owner authorizes push and image publication; deploy per the usual flow.
+- [x] Wardrobe and sounds regressions closed. Verified: 2026-12-08 (v2 27/27, sounds Chromium 12/12, production build).
+- [x] `overlayHistory` consumers reviewed, `rearm` optional. Verified: 2026-12-08 (6/6 unit, 4 new pass on pre-G8 code too).
+- [ ] Phone QA on devices (`PHYSICAL_TEST_GUIDE.md`): iPhone Safari (audio format, safe areas, Back), Android Chrome (touch, Back), one low-end device.
+- [ ] Owner decides on publishing Games with `main` (see CX17/INT2 in the Home record) and authorizes images; deploy per the usual flow.
