@@ -121,6 +121,22 @@ Interruptor en forma de píldora para filtros de sí/no.
 | `checked` | boolean | Estado |
 | `onChange` | `(checked) => void` | Cambio |
 
+### SegmentedControl
+
+Selección única entre pocas opciones fijas (de 2 a 5, etiquetas cortas). Se adapta al ancho que realmente recibe, también dentro de modales, tarjetas o paneles laterales: las opciones comparten una fila cuando sus etiquetas caben y se apilan una por línea cuando no, nunca con una opción sola en una segunda fila. Es CSS puro, el valor no cambia al redimensionar y el teclado sigue el patrón de radio (una sola parada de Tab; flechas, Inicio y Fin mueven y seleccionan).
+
+| Prop | Tipo | Qué hace |
+|---|---|---|
+| `options` | `[{ value, label, disabled? }]` | Opciones; `label` puede ser texto o un nodo (icono + texto) |
+| `value` / `onChange` | valor / `(value) => void` | Controlado |
+| `ariaLabel` | string | Nombre accesible del grupo |
+| `layout` | `'auto'` · `'row'` · `'stack'` | `auto` (predeterminado) elige fila o lista según el espacio; `row` fuerza una fila (las etiquetas se parten dentro de su opción); `stack` fuerza una opción por línea |
+| `size` | `'md'` · `'lg'` | `lg` da 44 px de alto para pantallas táctiles |
+| `variant` | `'solid'` · `'subtle'` | `subtle` resalta la opción activa en neutro, para paneles densos |
+| `disabled` | boolean | Desactiva todo el control |
+
+Cuándo usar otro componente: más de 5 opciones o una lista que crece, `SelectField`; opciones que necesitan descripción, `RadioGroupField` o `ChoiceCardGroup`; cambiar de sección o de vista, `Tabs` o `ChipTabs` (navegación, se desplazan en horizontal); filtros de sí/no, `ToggleFilter`.
+
 ### DateRangeFilter
 
 Selector de rango de fechas en forma de chip: atajos (Hoy, Últimos 7 días, Este mes...), calendario con vista previa del rango y botón "Quitar rango". Es el mismo que usa `FilterBar` cuando un filtro es `type: 'daterange'`; úsalo suelto cuando solo necesitas el rango (por ejemplo junto a un buscador).
