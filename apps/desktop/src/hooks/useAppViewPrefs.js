@@ -14,7 +14,8 @@ export function useAppViewPrefs() {
   const queryClient = useQueryClient();
   const debounceRef = useRef(null);
 
-  const queryKey = ["user-preferences", PREF_KEY, token];
+  // Keyed by user (not token): a token refresh must not drop the cached favorites for a moment. Still per user.
+  const queryKey = ["user-preferences", PREF_KEY, session?.user?.id ?? "anonymous"];
 
   const { data, isLoading } = useQuery({
     queryKey,

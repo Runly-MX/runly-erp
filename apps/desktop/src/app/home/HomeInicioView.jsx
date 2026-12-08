@@ -26,6 +26,46 @@ import { HomePulse } from "./HomePulse";
 const HomeMiraiConversation = lazy(() => import("./HomeMiraiConversation").then((m) => ({ default: m.HomeMiraiConversation })));
 
 const ROW_LIMIT = 6;
+
+// CX18: placeholders with the final size of each piece, so Home does not jump when the data arrives.
+// Static under reduced motion; only opacity pulses (cheap), no blur or shimmer.
+const SK = "animate-pulse rounded-full bg-[hsl(var(--muted))] motion-reduce:animate-none";
+const SHORTCUT_SLOTS = 4;
+// Fills the shortcut slots that depend on the modules still loading (the ones that do not are already real).
+function ShortcutPlaceholders({ isMobile, count }) {
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => i).map((i) =>
+        isMobile ? (
+          <div key={i} aria-hidden className="flex flex-col items-center gap-2 py-1.5">
+            <div className={cn(SK, "h-14 w-14 !rounded-[1.15rem] max-[339px]:h-12 max-[339px]:w-12")} />
+            <div className={cn(SK, "h-3 w-12")} />
+          </div>
+        ) : (
+          <div key={i} aria-hidden className={cn(SK, "h-11 w-32")} />
+        ),
+      )}
+    </>
+  );
+}
+function RowSkeleton({ title, icon: Icon, carousel }) {
+  return (
+    <div className="w-full" aria-hidden>
+      <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">
+        <Icon size={13} /> {title}
+      </p>
+      <div className={cn("flex gap-2 py-1", carousel ? "-mx-5 overflow-hidden px-5" : "-mx-1 flex-wrap justify-center px-1")}>
+        {[0, 1, 2].map((i) => <div key={i} className={cn(SK, "h-10 w-32 shrink-0")} />)}
+      </div>
+    </div>
+  );
+}
+// Content that replaces a placeholder fades in (opacity only); content present from the first paint just shows.
+function useFadeIfWasLoading(loading) {
+  const was = useRef(loading);
+  if (loading) was.current = true;
+  return was.current && !loading ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.18 } } : {};
+}
 let entranceDone = false;
 
 // Shared press feel of Home tiles: settle on press, ring on keyboard focus. No hover lift on touch.
@@ -33,10 +73,10 @@ const TILE =
   "cursor-pointer outline-none transition-[transform,background-color,box-shadow] duration-150 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50 motion-reduce:transform-none";
 
 // Rows of pill chips (the same chip the classic Home uses) with a remove "x" that stays visible on touch.
-function AppRow({ title, icon: Icon, modules, launcher, onRemove, removeLabel, action, oneLine = false, carousel = false }) {
+function AppRow({ title, icon: Icon, modules, launcher, onRemove, removeLabel, action, oneLine = false, carousel = false, fade }) {
   if (modules.length === 0 && !action) return null;
   return (
-    <motion.div variants={fadeRise} className="w-full">
+    <motion.div variants={fadeRise} {...fade} className="w-full">
       <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-[hsl(var(--muted-foreground))]">
         <Icon size={13} aria-hidden /> {title}
       </p>
@@ -110,10 +150,10 @@ export function HomePrefsMenu({ appCount, onShowApps, onClassic }) {
 }
 
 // conversation (Home 3): the open conversation view, built by WorkspaceHome; it takes the Inicio like a MirAI chat does.
-export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, conversation, onHistory, onQuery, miraiAvailable, onAttach, onRecord, onSearch }) {
+export function HomeInicioView({ loading = false, modules, launcher, isMobile, searchMode, onSearchMode, onShowApps, onClassic, onMiraiSend, mirai, onMiraiClose, onMiraiSent, conversation, onHistory, onQuery, miraiAvailable, onAttach, onRecord, onSearch }) {
   const navigate = useNavigate();
   const { userProfile } = useAuth();
-  const { favorites, toggleFavorite } = useAppViewPrefs();
+  const { favorites, toggleFavorite, isLoading: prefsLoading } = useAppViewPrefs();
   const [playEntrance] = useState(() => !entranceDone);
   useEffect(() => {
     entranceDone = true;
@@ -127,6 +167,9 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
   const unreadChat = useChatUnreadCount();
   const composerRef = useRef(null);
   useGlide(composerRef, searchMode);
+  const fade = useFadeIfWasLoading(loading || prefsLoading);
+  // Continuar is only reserved when this device remembers recents; Favoritos is always offered once modules exist.
+  const hasStoredRecents = useMemo(() => readRecentModuleKeys().length > 0, []);
   const shortcuts = useMemo(() => buildHomeShortcuts(modules.map((m) => m.key), QUICK_ACTIONS), [modules]);
 
   // A MirAI conversation takes the Inicio: the greeting and shortcuts cede their place.
@@ -205,9 +248,10 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
         </motion.div>
       )}
 
-      {!searchMode && shortcuts.length > 0 && (
+      {!searchMode && (shortcuts.length > 0 || loading) && (
         <motion.div
           variants={fadeRise}
+          {...(loading ? {} : fade)}
           className={cn("w-full", isMobile ? "mt-10 grid grid-cols-4 gap-1 max-[339px]:gap-0" : "mt-6 flex flex-wrap justify-center gap-2")}
         >
           {shortcuts.map((s) => (
@@ -238,6 +282,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
               <span className={isMobile ? "line-clamp-2 w-full" : "truncate"}>{s.label}</span>
             </button>
           ))}
+          {loading && <ShortcutPlaceholders isMobile={isMobile} count={SHORTCUT_SLOTS - shortcuts.length} />}
         </motion.div>
       )}
 
@@ -245,8 +290,10 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
 
       {/* No empty block (and no margin) when there is nothing to list. */}
       <div className={cn("mt-10 flex w-full flex-col gap-6 empty:hidden md:mt-14", searchMode && "hidden")}>
-        <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" oneLine={!isMobile} carousel={isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} />
-        <AppRow
+        {loading && hasStoredRecents && <RowSkeleton title="Continuar" icon={Clock3} carousel={isMobile} />}
+        {(loading || prefsLoading) && <RowSkeleton title="Favoritos" icon={Star} carousel={isMobile} />}
+        {!loading && <AppRow title="Continuar" icon={Clock3} modules={recent} launcher={launcher} removeLabel="de la lista" oneLine={!isMobile} carousel={isMobile} onRemove={(key) => { removeRecentModule(key); setRecentVersion((v) => v + 1); }} fade={fade} />}
+        {!loading && !prefsLoading && <AppRow fade={fade}
           title="Favoritos"
           icon={Star}
           modules={favoriteModules}
@@ -255,7 +302,7 @@ export function HomeInicioView({ modules, launcher, isMobile, searchMode, onSear
           onRemove={toggleFavorite}
           carousel={isMobile}
           action={<AddFavorite candidates={modules.filter((m) => !favorites.includes(m.key))} onAdd={toggleFavorite} />}
-        />
+        />}
       </div>
     </motion.section>
       )}

@@ -499,6 +499,7 @@ export function WorkspaceHome() {
             <motion.div key={view} custom={direction} variants={viewSlide} initial={firstView.current ? false : "enter"} animate="center" exit="exit" className={cn("relative w-full", view === "inicio" && "flex flex-1 flex-col", fullHeight && "min-h-0")}>
               {view === "inicio" && (
                 <HomeInicioView
+                  loading={isLoading && availableModules.length === 0}
                   modules={availableModules}
                   launcher={launcher}
                   isMobile={isMobile}
