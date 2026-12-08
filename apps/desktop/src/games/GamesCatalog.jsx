@@ -1,7 +1,10 @@
 // The Runly Games catalog dialog (/jugar, five taps on MirAI). Lazy: its code and the Orbit cover load only when it opens.
-import { Gamepad2 } from "lucide-react";
+import { useMemo } from "react";
+import { Gamepad2, Trophy } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, MiraiAvatar } from "@runly/ui";
 import { useMiraiCostume } from "../lib/miraiCostume";
+import { useAuth } from "../auth/AuthProvider";
+import { useActiveCompany } from "../company/ActiveCompanyProvider";
 import orbitCover from "../assets/games/orbit/branding/catalog.webp";
 import { GAMES } from "./catalog.js";
 
@@ -16,12 +19,15 @@ function Cover({ id, costume }) {
 
 export default function GamesCatalog({ onPick, onClose }) {
   const costume = useMiraiCostume();
+  const { userProfile } = useAuth();
+  const { activeCompanyId } = useActiveCompany();
+  const bests = useMemo(() => Object.fromEntries(GAMES.map((g) => [g.id, g.best({ companyId: activeCompanyId, userId: userProfile?.id })])), [activeCompanyId, userProfile?.id]);
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent size="lg">
         <DialogHeader icon={Gamepad2}>
           <DialogTitle>Juegos de MirAI</DialogTitle>
-          <DialogDescription>Un respiro entre tareas. Tus récords se guardan en este dispositivo, por empresa y por persona.</DialogDescription>
+          <DialogDescription>Un respiro entre tareas. Tus récords se guardan solo en este dispositivo.</DialogDescription>
         </DialogHeader>
         <ul className="grid gap-3 sm:grid-cols-2" data-testid="games-catalog">
           {GAMES.map((g) => (
@@ -40,6 +46,10 @@ export default function GamesCatalog({ onPick, onClose }) {
                   <span className="font-semibold">{g.title}</span>
                   <span className="text-sm text-[hsl(var(--muted-foreground))]">{g.tagline}</span>
                   <span className="text-xs text-[hsl(var(--muted-foreground))]">{g.controls}</span>
+                  <span className="mt-1 flex items-center gap-1.5 text-xs" data-testid={`best-${g.id}`}>
+                    <Trophy size={13} aria-hidden className="text-[hsl(var(--muted-foreground))]" />
+                    {bests[g.id] > 0 ? <>Tu récord: <span className="font-semibold tabular-nums">{bests[g.id].toLocaleString("es-MX")}</span></> : <span className="text-[hsl(var(--muted-foreground))]">Sin récord todavía</span>}
+                  </span>
                 </span>
               </button>
             </li>

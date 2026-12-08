@@ -16,7 +16,7 @@ import { createFixedStep } from "../shared/fixedStep.js";
 import { createFrameStats } from "../shared/frameStats.js";
 import { DT, ENERGY, MAGNET_FLIGHTS, PRACTICE, REGIONS, aim, create, launch, step, takeEvents } from "./engine.js";
 import { ACCESSORY_ART, CORE_ART, REGION_ART, SUIT_ART, assetUrl, createImageCache } from "./assets.js";
-import { createView, qualityOf, render, stepView, viewEvents } from "./render.js";
+import { createView, qualityOf, releaseRenderCaches, render, stepView, viewEvents } from "./render.js";
 import { flightSprite } from "./character.js";
 import { SUITS, resolveLook } from "./suit.js";
 import { createOrbitAudio } from "./audio.js";
@@ -64,6 +64,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
   const [hud, setHud] = useState({ score: 0, energy: 100, combo: 0, region: 0, shield: false, magnet: 0, warp: 0, coach: null });
   const [notice, setNotice] = useState(null);
   const [result, setResult] = useState(null);
+  const [backArm, setBackArm] = useState(0);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
@@ -147,7 +148,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
     const ctx = canvas.getContext("2d", { alpha: false });
     let raf = 0, last = performance.now(), hudAt = 0, stillDrawn = false;
     let frameN = 0;
-    const cost = createFrameStats({ budgetMs: Infinity }); // the loop's own work per frame (JS + canvas commands), reported only
+    const cost = createFrameStats({ budgetMs: Infinity, warmupMs: 0 }); // the loop's own work per frame (JS + canvas commands), reported only
     if (!run.current) { const s = create(2026, { practice: 1e9 }); run.current = { s, view: { ...createView({ reduced }), anchor: 0.56 }, fixed: createFixedStep({ dt: DT }), stats: createFrameStats(), demo: true }; run.current.view.look = { ...run.current.view.look, suit: look.suit, accessory: look.accessory }; }
     const fit = () => {
       const r = run.current;
@@ -206,7 +207,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
       }
       const still = ph === "pause" || ph === "over";
       const art = artRef.current;
-      if ((!still || !stillDrawn) && canvas.width) render(ctx, r.view, art, r.s, { cw: canvas.width, ch: canvas.height, flight: art.get(`flight:${r.view.look.suit}`) ?? art.get("character/flight.webp") });
+      if ((!still || !stillDrawn) && canvas.width) render(ctx, r.view, art, r.s, { cw: canvas.width, ch: canvas.height, ratio: canvas.width / Math.max(1, canvas.clientWidth), flight: art.get(`flight:${r.view.look.suit}`) ?? art.get("character/flight.webp") });
       stillDrawn = still;
       // Read-only state for assistive tools and browser tests (no global debug handle).
       const a = r.s.mode === "orbit" ? aim(r.s) : null;
@@ -223,11 +224,14 @@ export default function OrbitGame({ open, onExit, onClose }) {
     const onPageHide = () => { pause(); audioRef.current.suspend(); };
     document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("pagehide", onPageHide);
+    // Focus lost without hiding the page (iOS notification center, alt-tab): a timing game pauses too.
+    window.addEventListener("blur", pause);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("blur", pause);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, canvasEl, pause, store, reduced]);
@@ -236,6 +240,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
   useEffect(() => () => {
     audioRef.current?.dispose();
     artRef.current?.dispose();
+    releaseRenderCaches();
     run.current = null;
     const c = canvasRef.current;
     if (c) { c.width = 0; c.height = 0; }
@@ -265,8 +270,9 @@ export default function OrbitGame({ open, onExit, onClose }) {
   const showMenu = phase === "menu" || phase === "loading";
 
   return (
-    // The Back gesture (BackDismissRoot) pauses a run in progress instead of closing it.
-    <Dialog open={open} onOpenChange={(v) => { if (v) return; if (phaseRef.current === "play") pause(); else onClose(); }}>
+    // The Back gesture (BackDismissRoot) pauses a run in progress instead of closing it, and keeps catching Back while
+    // the run is paused (re-armed history entry): leaving a run takes a button, never an accidental gesture.
+    <Dialog open={open} rearm={backArm} onOpenChange={(v) => { if (v) return; const ph = phaseRef.current; if (wardrobe) { setWardrobe(false); setBackArm((n) => n + 1); } else if (ph === "play" || ph === "pause") { pause(); setBackArm((n) => n + 1); } else onClose(); }}>
       <DialogPortal>
         <DialogPrimitive.Content
           aria-describedby="orbit-desc"
@@ -279,6 +285,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
           <p id="orbit-desc" className="sr-only">Juego: MirAI orbita planetas. Toca la pantalla o pulsa Espacio cuando MirAI esté en el arco turquesa para impulsarlo al siguiente planeta. P o Escape pausan.</p>
           <div ref={stageRef} tabIndex={-1} onKeyDown={onKeyDown} onPointerDown={onStagePointer} onContextMenu={(e) => e.preventDefault()} className="orbit-stage absolute inset-0 outline-none">
             <canvas ref={bindCanvas} className="absolute inset-0 h-full w-full" data-flight={flightReady} role="img" aria-label="Partida de MirAI Orbit" />
+            <div className="orbit-vignette pointer-events-none absolute inset-0" aria-hidden />
 
             {/* HUD */}
             {(phase === "play" || phase === "pause") && (
@@ -369,7 +376,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
               </div>
             )}
 
-            {phase !== "play" && phase !== "pause" && (
+            {phase !== "play" && phase !== "pause" && !wardrobe && (
               <button type="button" onClick={onClose} aria-label="Cerrar MirAI Orbit" className="orbit-icon-btn orbit-close absolute right-3">
                 <X size={18} aria-hidden />
               </button>

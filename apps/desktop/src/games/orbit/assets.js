@@ -1,6 +1,6 @@
 // Orbit art and sound URLs. This module is only imported by the lazy Orbit chunk, so Home never sees these URLs; the files
 // are fetched when an image or sound is first requested. Vite hashes every file (long cache, no stale art after an update).
-const files = import.meta.glob("../../assets/games/orbit/**/*.{webp,svg,ogg}", { eager: true, query: "?no-inline", import: "default" });
+const files = import.meta.glob("../../assets/games/orbit/**/*.{webp,svg,ogg,mp3}", { eager: true, query: "?no-inline", import: "default" });
 const URLS = Object.fromEntries(Object.entries(files).map(([p, url]) => [p.replace(/^.*assets\/games\/orbit\//, ""), url]));
 
 export const assetUrl = (path) => URLS[path] ?? null;

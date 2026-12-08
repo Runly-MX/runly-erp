@@ -5,22 +5,28 @@ import { assetUrl } from "./assets.js";
 
 const EFFECTS = { launch: "launch", capture: "capture", perfect: "perfect", star: "star", crystal: "crystal", shield: "shield", shieldHit: "shield", magnet: "magnet", warp: "time-warp", impact: "impact", defeat: "defeat", record: "record", region: "region", lowEnergy: "low-energy", pause: "pause", resume: "resume" };
 const AMBIENT_GAIN = 0.28;
+// Ogg Vorbis where the browser plays it (Chromium, Firefox); MP3 elsewhere (older Safari/iOS). Only one set is fetched.
+const canOgg = () => { try { return Boolean(globalThis.Audio && new Audio().canPlayType('audio/ogg; codecs="vorbis"')); } catch { return false; } };
+// Length of the WAV masters of the loops: an MP3 decoder that keeps the encoder delay gets explicit loop points.
+const LOOP_S = 16;
+const MP3_DELAY_S = 1105 / 22050; // LAME delay at the masters 22.05 kHz
 const FADE_S = 1.5;
 
 export function createOrbitAudio(prefsSource, { createContext = () => { const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; return AC ? new AC() : null; } } = {}) {
-  let ctx = null, master = null, ambient = null, disposed = false;
+  let ctx = null, master = null, ambient = null, disposed = false, ext = null;
   const buffers = new Map(), lastAt = new Map(), voices = new Set();
   const on = () => { const p = prefsSource.getPrefs(); return p.enabled && p.channels?.game !== false; };
 
   function context() {
     if (disposed) return null;
     if (!ctx) { ctx = createContext(); if (!ctx) return null; master = ctx.createGain(); master.gain.value = prefsSource.getPrefs().volume ?? 0.35; master.connect(ctx.destination); }
-    if (ctx.state === "suspended") ctx.resume?.().catch?.(() => {});
+    if (ctx.state !== "running") ctx.resume?.().catch?.(() => {}); // "suspended", or iOS "interrupted" after a call
     return ctx;
   }
   function buffer(file) {
     if (!buffers.has(file)) {
-      const url = assetUrl(`audio/${file}.ogg`);
+      ext ??= canOgg() ? "ogg" : "mp3";
+      const url = assetUrl(`audio/${file}.${ext}`);
       const p = (url ? fetch(url).then((r) => r.arrayBuffer()) : Promise.reject(new Error("missing")))
         .then((bytes) => new Promise((resolve, reject) => { const d = ctx.decodeAudioData(bytes, resolve, reject); d?.then?.(resolve, reject); }))
         .catch(() => { buffers.delete(file); return null; }); // undecodable (e.g. no Ogg support): silent, retried later
@@ -64,7 +70,9 @@ export function createOrbitAudio(prefsSource, { createContext = () => { const AC
     gain.gain.linearRampToValueAtTime(AMBIENT_GAIN, ctx.currentTime + FADE_S);
     gain.connect(master);
     const src = ctx.createBufferSource();
-    src.buffer = buf; src.loop = true; src.connect(gain); src.start();
+    src.buffer = buf; src.loop = true;
+    if (buf.duration - LOOP_S > 0.02) { src.loopStart = MP3_DELAY_S; src.loopEnd = MP3_DELAY_S + LOOP_S; } // no click at the seam
+    src.connect(gain); src.start();
     mine.src = src; mine.gain = gain;
     fadeOut(prev, FADE_S);
   }

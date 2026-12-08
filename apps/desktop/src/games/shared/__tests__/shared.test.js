@@ -53,15 +53,23 @@ test("game store survives corrupt or hostile values", () => {
 
 test("frame stats step the tier down on slow frames only", () => {
   assert.equal(percentile([1, 2, 3, 4, 100], 95), 100);
-  const f = createFrameStats({ minSamples: 40, window: 40, warmup: 20 });
-  for (let i = 0; i < 20; i++) f.push(60); // warm-up frames do not count
+  const f = createFrameStats({ minSamples: 40, window: 40, warmupMs: 1000 });
+  for (let i = 0; i < 20; i++) f.push(50); // the first second does not count
   for (let i = 0; i < 60; i++) f.push(16.7);
   f.push(40); // one spike is not a slow device
-  assert.equal(f.tier(), "high");
+  assert.equal(f.tier(), "ultra");
   let n = 0;
-  while (f.tier() === "high" && n < 40) { f.push(40); n++; }
-  assert.equal(f.tier(), "medium");
+  while (f.tier() === "ultra" && n < 40) { f.push(40); n++; }
+  assert.equal(f.tier(), "high");
   assert.ok(n <= 4, `degraded after ${n} slow frames`);
-  for (let i = 0; i < 5; i++) f.push(1000); // tab switches are ignored
-  assert.equal(f.tier(), "medium");
+  for (let i = 0; i < 5; i++) f.push(5000); // tab switches are ignored
+  assert.equal(f.tier(), "high");
+});
+
+test("frame stats degrade a 5 fps device within seconds, not after a sample count", () => {
+  const f = createFrameStats();
+  let ms = 0;
+  while (f.tier() === "ultra" && ms < 10000) { f.push(190); ms += 190; }
+  assert.equal(f.tier(), "high");
+  assert.ok(ms <= 4000, `degraded after ${ms} ms`);
 });

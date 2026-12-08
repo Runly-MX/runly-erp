@@ -11,6 +11,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 .orbit-stage { touch-action: none; }
+/* Static layer: painted once by the compositor instead of stretched over the canvas every frame. */
+.orbit-vignette { background: radial-gradient(ellipse 75% 70% at 50% 55%, rgba(5, 8, 30, 0) 40%, rgba(5, 8, 30, 0.55) 100%); }
 .orbit-panel {
   background: linear-gradient(160deg, rgba(41, 60, 135, 0.78) 0%, rgba(21, 35, 67, 0.86) 55%, rgba(12, 22, 64, 0.9) 100%);
   border: 1px solid rgba(194, 162, 255, 0.28);
