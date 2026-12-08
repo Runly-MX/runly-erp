@@ -1,155 +1,188 @@
 # Runly UI: adaptive controls
 
-Status: implemented 2026-12-07 (local, unpushed). Scope: `SegmentedControl` in `@runly/ui` and every consumer of it.
+Status: V2 implemented 2026-12-07 (local, unpushed). Scope: `SegmentedControl` in `@runly/ui` and its 77 usages.
 
-## 1. Root cause
+## 1. History and root cause
 
-`SegmentedControl` is the shared control behind every reported case (MirAI e IA, Perfil, Empresas, Heredar/Propia/
-Desactivada). Two generations of the same defect:
+| Version | Behavior when the options do not fit | Problem |
+|---|---|---|
+| Original (before 8f0507cf1) | `nowrap` options with an 88px minimum in a wrapping row | labels overprinted each other and left the control; 3 + 1 orphan rows |
+| IQ13 (8f0507cf1) | grid chosen from label lengths, switched at the viewport `sm` (640px) | ignored the width the control really gets: modals, cards and sidebars on desktop kept a row that did not fit; icon labels clipped |
+| V1 (56c243215) | pure CSS "all-or-nothing wrap": one row or one option per line | no overflow, but every narrow settings control became a tall vertical list (MirAI Perfil: 4 stacked rows, 150px) |
+| V2 (this work) | measured fit; settings collapse to a compact dropdown, navigation and filters scroll | - |
 
-- Original (before 8f0507cf1): options were `nowrap` buttons with an 88px minimum in a wrapping flex row. Long labels
-  overprinted each other and left the control; four medium labels wrapped into 3 + 1 (orphan row).
-- IQ13 (8f0507cf1, Intelligence Quality session): a grid chosen from label lengths, but switched at the viewport
-  breakpoint `sm` (640px). The decision ignored the width the control actually gets, so a modal, a card or a sidebar
-  on desktop kept a single row that did not fit, icon labels clipped, and four options became a 2x2 grid. The IQ
-  record lists this as an open limitation (§11 of `docs/RUNLY_MIRAI_INTELLIGENCE_QUALITY.md`).
+V1 fixed the overflow but answered "does not fit" with a vertical list everywhere. V2 keeps V1's files, keyboard model,
+disabled options, value/callback contract and tests, and replaces that fallback.
 
-This work reuses the IQ13 entry points (`lib/segmented-layout.js`, its unit test) and replaces the breakpoint logic.
-
-## 2. Components identified
+## 2. Components and semantics
 
 | Component | Semantics | Adaptive behavior | Changed |
 |---|---|---|---|
-| `SegmentedControl` | single choice, settings and view filters (radiogroup) | this work | yes |
-| `Tabs` / `TabsList` | navigation between panels (tablist) | horizontal scroll + sliding indicator, correct for navigation | no |
+| `SegmentedControl` | single choice; navigation, view and filter use via `layout="scroll"` | this work | yes |
+| `Tabs` / `TabsList` | navigation between panels (tablist) | horizontal scroll + sliding indicator | no |
 | `ChipTabs` | navigation with descriptions (tablist) | equal columns up to 4 on phones, scroll beyond | no |
-| `RadioGroupField` | form single choice with descriptions | vertical list | no |
-| `ChoiceCardGroup` | single choice as cards | grid of cards | no |
-| `ToggleFilter`, `ActiveFilterChips`, `FilterBar` | filters | wrap as chips (independent items, wrapping is correct) | no |
-| `SelectField` | single choice, long or growing lists | dropdown | no |
+| `RadioGroupField`, `ChoiceCardGroup` | form choice with descriptions / cards | vertical list / card grid | no |
+| `ToggleFilter`, `ActiveFilterChips`, `FilterBar` | filters | wrapping chips | no |
+| `SelectField` | long or growing lists | dropdown | no |
+| `DropdownMenu` (Radix) | menus | reused by the compact presentation | no |
 
-No separate Toggle Group exists. `DropdownMenuRadioGroup` / `ContextMenuRadioGroup` live inside menus and are not
-affected.
+## 3. Contract (V2)
 
-## 3. Consumer inventory
+All previous props keep their meaning; additions are optional.
 
-77 `SegmentedControl` usages in 62 files (scan: every `<SegmentedControl` element, its className, size, variant and
-literal labels). By area: Home (4), MirAI / IA settings (7), Builder (3), Marketplace (2), Attendance (2), Bookings
-(3), Calendar (1), Catalog (5), Contacts (1), Growth (1), Identity receipts (1), Inventory (4), LMS (2), Notifications
-(3), POS (4), Purchases (6), Studio (23), Ticketing (1), `@runly/ui` internals (4). Chat, Files, Tasks/Projects and
-Canvas do not use it.
+| Prop | Values |
+|---|---|
+| `options` | `{ value, label, description?, icon?, disabled? }` (`description` and `icon` new in V2) |
+| `layout` | `"auto"` (default), `"scroll"`, `"dropdown"`, `"stack"`, `"row"` |
 
-Width overrides found: `w-auto` (7, toolbars sized by content), `w-max` (1), `w-full sm:w-auto` (3), fixed widths
-(`w-48`, `sm:w-64`, `sm:w-[22rem]`), Studio dense panels `[&_button]:text-xs` / `text-[11px]`, `flex-nowrap` (1).
-These shaped the design: a CSS container query (`container-type: inline-size`) collapses any element sized by its
-content, so it would have broken 11 consumers.
-
-About 60 other files declare their own `role="radiogroup"` / `role="tablist"` (swatch and color pickers, card
-choices, call layout switchers, wizard steps, kiosk keypads). They were not audited one by one; none was reported
-and none is a copy of the segmented pill. Candidates to migrate when touched: `calendar/CalendarToolbar.jsx`,
-`chat/components/ChatSubviewBar.jsx`, `inventory/components/labels/LabelTemplateBar.jsx`.
-
-## 4. Design decisions
-
-- One mechanism, CSS only. Each option gets `flex-basis: calc((threshold - 100%) * 999)` in a wrapping flex row
-  (the "Holy Albatross"): above the threshold the basis clamps to 0 and the options share one row; below it every
-  option takes a full line. There is never a partial second row, no JavaScript measurement, no observer, no state.
-- The threshold is per instance, estimated from the labels (`segmentedFit`): `chars x 0.44em + 1.1em` per option
-  plus gaps, `+1.7em` for node labels (icon + text). It is in em of the option's font, so it follows browser zoom,
-  larger text and the dense consumers' `text-xs`.
-- It is deliberately a little under the real width, so a control sized by its content (`w-auto` toolbar) keeps its
-  natural single row. In the narrow band where it underestimates, a label wraps inside its option at the same size.
-- Segment widths are proportional to label length in the row (flex-grow = estimate), so a long label does not wrap
-  while a short neighbour has spare room.
-- The stacked form is a vertical radio list with the same tokens; for more than 5 options or growing lists the
-  documented choice is `SelectField` (a select is not forced automatically: it changes interaction and was not
-  needed by any consumer).
-- Visual language unchanged (Runly radius identity: `rounded-md`, flat selected fill). Added: hover tint on inactive
-  options, `motion-reduce:transition-none`, disabled styling.
-
-## 5. Contract
-
-All previous props keep their meaning. New, optional:
-
-| Prop | Values | Default |
+| Presentation | When | Looks |
 |---|---|---|
-| `layout` | `"auto"` (fit), `"row"` (always one row), `"stack"` (always one per line) | `"auto"` |
-| `option.disabled` | disables one option | `false` |
+| Segmented | `auto` while the options fit; `row`; `scroll` | all options in one row (scroll: the row scrolls horizontally, snap, hidden scrollbar) |
+| Dropdown / menu | `auto` when they do not fit; `dropdown` | one select-height trigger with the selected label (icon optional) and a chevron; the menu lists every option with icon, label, description, selected dot and disabled state (existing `glass-floating` menu) |
+| Stack | `stack` only | every option with its description, one per line, for decisions where alternatives must be compared |
 
-No consumer had to change. Clicking still calls `onChange` (also on the active option, as before).
+When options carry a `description`, the selected one is shown under the control in segmented and dropdown
+presentations (the stack shows all of them inside the options). That replaced the separate help paragraph in MirAI.
 
-## 6. Accessibility
+## 4. Adaptive behavior
 
-- `role="radiogroup"` with `role="radio"` / `aria-checked` buttons, now with the WAI-ARIA radio keyboard pattern:
-  one tab stop (the checked option, else the first enabled), Arrow keys / Home / End move focus and select, disabled
-  options are skipped. Previously every option was a Tab stop with no arrows.
-- Focus ring unchanged (`ring-[hsl(var(--ring))]`). Labels are never hidden or truncated; text keeps its size.
-- The layout switch is pure CSS: no re-render, no focus change, no value change when the width changes.
+- Fit is measured, not estimated: an inert, invisible copy of the row (`h-0`, `aria-hidden`, `inert`) stays in layout
+  inside the control. Its box gives the width the control really gets; its inner `w-max` row gives the natural width
+  with the real fonts, icons, text size and consumer overrides (`[&_button]:text-xs` applies to it too). Text labels
+  are drawn with `::before`, so the copy adds no text nodes (E2E `getByText` stays unique).
+- Because the copy stays in the flow, a control sized by its content (`w-auto` toolbars) keeps its natural width as
+  its preferred size: it is segmented while the toolbar has room and collapses only when the toolbar squeezes it.
+  The decision does not depend on the presentation shown, so it cannot oscillate. Container queries were rejected
+  because `container-type` collapses those 11 content-sized consumers.
+- One `ResizeObserver` for the whole page (`observeWidth` in `lib/segmented-layout.js`) watches two elements per
+  `auto` control; `scroll`, `row`, `stack` and `dropdown` controls observe nothing. The measurement runs in a layout
+  effect, so the first paint already has the final presentation (no CLS). After a later resize, WebKit may deliver
+  the observer a frame or two late: during a live resize at most one transitional frame is drawn.
+- Switching presentation never calls `onChange`, keeps the value and, if focus was inside, moves it to the new
+  primary element (the checked radio or the trigger).
 
-## 7. Gallery
+## 5. Consumers
 
-`/app/ui-lab` (dev builds only, same pattern as `/app/mirai-lab`): 12 scenarios x 3 frames (full column, modal
-`max-w-md`, sidebar `16rem`) plus a `w-auto` toolbar: 2 short, 3, 4 (MirAI Perfil), 6, long sentences (MirAI
-Empresas), Heredar/Propia/Desactivada, English labels, icons, a disabled option, dense Studio panel, POS `size="lg"`.
-Theme toggle and a container-width slider. `apps/desktop/src/app/ui-lab/harness.html` mounts it without API or login.
+77 usages in 62 files (inventory in V1 commit e4d177718). Classified by function:
 
-## 8. Tests
+| Function | Count | Layout now | Files |
+|---|---|---|---|
+| Navigation between sections | 8 | `scroll` (migrated) | MarketplaceScreen, AiSettingsScreen (Básico/Avanzado/Consumo), LifecycleTab, NotificationSettingsScreen, StudioCreativeResources, StudioResources, ImagePanel tools, Studio TimelinePanel mode |
+| View switch | 6 | `scroll` (migrated) | AiSettingsScreen scope, NotificationPreferencesPanel (por módulo/canal), Inventory DistributionPanel, Inventory TimelinePanel (2), BookingsAgenda |
+| Filter | 6 | `scroll` (migrated) | AiUsagePanel period, NotificationPreferencesPanel (Todas/Activas/Silenciadas), LmsReview, PurchaseApprovalsScreen, PurchaseDocumentList, StudioHome |
+| Selection / configuration | 49 | `auto` (unchanged code) | MirAI (4), Builder (2), Marketplace source (1), Catalog (5), Contacts (1), Purchases editors and settings (4), Studio editors (18), Attendance (2), Bookings forms (2), Inventory import (1), LMS quiz editor (1), Ticketing (1), Growth (1), Identity (1), Calendar appearance (1), `@runly/ui` internals (4) |
+| Owned by other active sessions | 8 | `auto` (not edited) | Home: HomeHistory (filter), HomeQueryWorkspace (2, view), MiraiColorDialog (sections); POS: RestaurantTablesScreen (filter), RestaurantKitchenScreen (filter), AccountCheckout (selection), RetailCajaScreen (view) |
 
-- Unit: `node --test packages/ui/src/components/__tests__/segmented-layout.test.js` (thresholds, proportional widths,
-  node labels, basis per layout). 3/3 pass.
-- Layout: `pnpm test:ui:adaptive [--engines=chromium,webkit,firefox] [--shots=<dir>]`. Boots Vite with the desktop
-  config on its own port (5391+, never the dev servers), and per engine checks every case at 280, 320, 360, 390, 430,
-  768, 1024, 1440, landscape 844x390, a sweep every 6px from 280 to 1440, root font 20px (larger text) at 320/390/768,
-  and dark theme: no page overflow, no control wider than its container or the viewport, no clipped label, no option
-  outside its control, no overlapping options, font >= 11px, one row or one option per line. Behaviour: selection
-  and `aria-checked` survive resizing with zero `onChange` calls; one tab stop; ArrowRight/End/Home select; disabled
-  options are skipped; no page errors.
-  Verified 2026-12-07: Chromium, WebKit and Firefox (Playwright 1.63), all checks passed.
-- Same test against the previous versions (Chromium + WebKit): original component 11 449 failures (overlapping
-  labels, overflow, orphan rows, reproducing both reported MirAI cases at 390px); IQ13 3 977, of which 2 345 are not
-  its intentional 2x2 grid (clipped icon labels, modal and sidebar frames, larger text).
-- Only emulation was used: no physical iPhone or Android device was tested.
+Recommended for the owners of the last row: `layout="scroll"` on HomeHistory, HomeQueryWorkspace, MiraiColorDialog,
+RestaurantTablesScreen, RestaurantKitchenScreen and RetailCajaScreen (one prop each). Until then they collapse to a
+dropdown when they do not fit, which is usable but hides filter alternatives.
+
+MirAI e IA (acceptance case), data only, same values and business logic:
+- Perfil: options carry the product's own `help` texts as `description`; the separate paragraph was removed.
+- Empresas de la instancia: labels "Heredar configuración" / "Requerir autorización" with descriptions "Las empresas
+  heredan la configuración compartida de la instancia." / "Las empresas no usan IA hasta que las autorices."
+- Heredar / Propia / Desactivada (AiCompanyMode): untouched; segmented from about 240px of control, compact below.
+
+Hand-rolled radiogroups/tablists (about 60, listed in V1): the three candidates were reviewed. `CalendarToolbar` and
+`ChatSubviewBar` are correct tablists with short labels in a fixed grid/bar; `LabelTemplateBar` is a wrapping set of
+radio cards, appropriate for picking templates. None has the stacking problem; none was migrated.
+
+## 6. Density
+
+Same gallery, 390px viewport, Chromium and WebKit identical (`pnpm test:ui:adaptive --metrics-only`, swapping the
+component version):
+
+| Measure | Original | V1 stack | V2 |
+|---|---|---|---|
+| MirAI Perfil, closed control | 78px (3 + 1 orphan row, overlapping) | 150px (4 rows) | 36px (one row) |
+| Long sentences (stress case), closed control | 42px (labels overprinted) | 78px | 54px (trigger, label on 2 lines) |
+| Heredar/Propia/Desactivada | 42px | 42px | 42px (segmented) |
+| Perfil section (3 frames, V2 includes the description) | 364px | 580px | 382px |
+| Whole gallery column (scroll length) | 5928px | 8012px | 5591px |
+| Layout problems found at 390px | 89 | 28 | 0 |
+
+Perfil closes to one row (-76% against V1). Selecting takes 1 tap in the segmented presentation and 2 taps (open,
+choose) in the dropdown, the same as any select; the dropdown shows the descriptions the row could not.
 
 Before and after at 390px (WebKit):
 
-| | Before | After |
+| | Original | V1 | V2 |
+|---|---|---|---|
+| Perfil | ![](assets/adaptive-controls/original-390-perfil.png) | ![](assets/adaptive-controls/v1-stack-390-perfil.png) | ![](assets/adaptive-controls/v2-390-perfil.png) |
+| Empresas | ![](assets/adaptive-controls/original-390-empresas.png) | ![](assets/adaptive-controls/v1-stack-390-empresas.png) | ![](assets/adaptive-controls/v2-390-empresas.png) |
+
+V2 extras: open menu in dark mode ![](assets/adaptive-controls/v2-390-dark-menu.png), Heredar/Propia/Desactivada
+![](assets/adaptive-controls/v2-390-modo.png).
+
+## 7. Gallery
+
+`/app/ui-lab` (dev builds only; not present in the production build): 15 scenarios x 3 frames (full column, modal
+`max-w-md`, sidebar `16rem`), the five layouts side by side on the real MirAI Perfil, two content-sized toolbars
+(`scroll` and `auto`), a control inside a `<form>`, a menu with a disabled option, real MirAI options and
+descriptions, theme toggle and a container-width slider. `apps/desktop/src/app/ui-lab/harness.html` mounts it
+without API or login.
+
+## 8. Tests
+
+- Unit: `node --test packages/ui/src/components/__tests__/segmented-layout.test.js`, 3/3 (estimate, node labels,
+  presentation per layout).
+- `pnpm test:ui:adaptive` (Vite on its own port, never the dev servers). Per engine, at 280-1440px plus a 6px sweep,
+  landscape 844x390, root font 20px, dark theme: no page overflow, nothing outside its container or the viewport, no
+  clipped label or trigger, no overlap, no orphan row, segmented always one row; Perfil and the long-sentence case
+  are dropdowns at 390px and segmented at 1440px; Heredar/Propia/Desactivada compact at 280px, segmented at 360px;
+  navigation keeps its options visible; content-sized toolbars stay one row at 1440px; menu by touch (tap opens, 4
+  options with descriptions, no horizontal scroll, tap selects and closes); menu by keyboard (Enter opens, arrows,
+  Enter selects; Escape closes without change and returns focus); disabled menu item not selectable; presentation
+  switch keeps value, `aria-checked`, onChange count and focus; segmented keyboard (one tab stop, arrows, Home, End,
+  disabled skipped); a form is never submitted; resizing alone calls no onChange anywhere; no page errors.
+  Verified 2026-12-07: Chromium, WebKit and Firefox (Playwright 1.63), all checks passed.
+- Docs: `developer-docs.test.js` and `installer-devkit-snapshot.test.js` pass after regeneration.
+- Lint: `eslint` on every changed file, clean.
+- Emulation only: no physical phone was tested. Browser zoom is covered by the width sweep (200% zoom on 640px is
+  320 CSS px); larger text by the 20px root font.
+
+## 9. Accessibility
+
+- Segmented: `radiogroup` / `radio` with `aria-checked`, one tab stop, arrows/Home/End select, disabled skipped.
+- Dropdown: Radix menu button (`aria-haspopup="menu"`, `aria-expanded`), accessible name "<ariaLabel>: <selected>",
+  `menuitemradio` items with `aria-checked` and `aria-disabled`, Escape, typeahead, focus return, touch.
+- The measuring copy is `aria-hidden` and `inert`: not focusable, not announced.
+- Focus ring tokens unchanged; `motion-reduce` disables the chevron and color transitions; the menu keeps the
+  existing Radix animation classes.
+
+## 10. Performance and build
+
+- `SegmentedControl` + `segmented-layout.js`: 586 B (original), 1 408 B (V1), 2 902 B (V2) min+gzip. `DropdownMenu`
+  (Radix) and `ChevronDown` were already in the shared bundle.
+- Production build (`node apps/desktop/scripts/build-web.mjs --outDir <scratch>`): exit 0, 10 886 modules, built in
+  16s; `SegmentedControl` chunk 6.46 kB (2.64 kB gzip); no reference to the dev gallery in the output.
+- One shared ResizeObserver; two observed nodes per `auto` control, none for the other layouts; work per callback is
+  two `getBoundingClientRect` reads and a state update only when the fit flips. Home's initial load is unaffected.
+
+## 11. Compatibility and publication
+
+- Public exports unchanged (`SegmentedControl` from `@runly/ui`); no types in the repo (JavaScript only).
+- RME3 modules: `@runly/ui` is a runtime external (`packages/preview-runtime/src/externals.js`); compiled bundles
+  import it and get V2 with the web image, without rebuilding.
+- Docs updated: `docs/developers/componentes.md` (contract, layouts, when to use each), the ZIP snapshot
+  `packages/module-compiler/src/developer-docs.json`, `docs/ai-context/rme3-runtime-capabilities.md`, the installer
+  devkit snapshot `infra/installer/devkit-export/`.
+
+| Target | Needs publishing | Why |
 |---|---|---|
-| Perfil (A) | ![](assets/adaptive-controls/before-390-perfil.png) | ![](assets/adaptive-controls/after-390-perfil.png) |
-| Empresas (B) | ![](assets/adaptive-controls/before-390-empresas.png) | ![](assets/adaptive-controls/after-390-empresas.png) |
-
-Heredar/Propia/Desactivada (C) fits one row from 280px and stacks only in a sidebar under about 200px.
-
-## 9. Performance
-
-- `SegmentedControl` + `segmented-layout.js`: 879 B min+gzip at HEAD, 1 408 B now (+529 B, mostly the keyboard
-  handler). No dependency added.
-- Zero observers, effects or state; layout is resolved by the browser in the same pass. One `useRef` and an O(n)
-  estimate per render. No CLS: the first paint already has the final layout. Home initial load is unaffected (no new
-  code on its path; the gallery is a dev-only lazy route).
-
-## 10. RME3 and external consumers
-
-`@runly/ui` is a runtime external of module bundles (`packages/preview-runtime/src/externals.js`); compiled
-modules (for example `apps/api/bundles/custom.compras.js`) import it, so custom modules receive the fix with the web
-image, without being rebuilt. The public contract only gained optional props. Documentation updated:
-`docs/developers/componentes.md` (new SegmentedControl section, with when to use another component),
-`packages/module-compiler/src/developer-docs.json` (regenerated ZIP snapshot), `docs/ai-context/rme3-runtime-capabilities.md`
-and the installer devkit snapshot (`infra/installer/devkit-export`, regenerated).
-
-## 11. Affected packages and publication
-
-| Package | Needs publishing | Why |
-|---|---|---|
-| Web ERP image | yes | ships `@runly/ui` from source; fixes all 77 usages and RME3 modules |
-| `@runly/ui` (Hub adoption) | on the next Hub refresh | Hub/plugins read `docs/developers` through the Hub; sync then `node scripts/sync-help-content.mjs` in runly-web and `node scripts/sync-mcp-docs.mjs ../runly-web` in the Hub |
-| API image | no | only the devkit snapshot copy changed (installer asset) |
-| `@runly/sdk`, validators | no | untouched |
+| Web ERP image | yes | ships `@runly/ui` from source, the MirAI and 20 consumer changes |
+| API image | yes, low priority | it carries the installer devkit snapshot (`infra/installer/devkit-export`); no runtime change |
+| Developer Hub / runly-web | on the next docs sync | `docs/developers/componentes.md` changed: `node scripts/sync-help-content.mjs` in runly-web, then `node scripts/sync-mcp-docs.mjs ../runly-web` in the Hub |
+| `@runly/sdk`, `@runly/validators`, worker | no | untouched |
 
 Nothing was pushed, published or deployed.
 
 ## 12. Limitations
 
-- The threshold is an estimate from character counts; very wide glyphs (all caps, CJK) may wrap inside an option in
-  the band just above the switch point. Nothing overflows; `layout="stack"` is the escape hatch.
-- Stacked lists of 6 options are tall on phones; `SelectField` is the better choice there and is left to the screen.
-- The local radiogroups listed in section 3 were inventoried, not migrated.
+- The 8 consumers owned by Home/MirAI and POS sessions were not edited (section 5).
+- With `auto`, a filter or navigation control that nobody marked `scroll` becomes a dropdown when it does not fit.
+- During a live resize WebKit can draw one transitional frame before switching presentation.
+- The trigger shows the full selected label, wrapping to a second line when a label is very long (54px); short labels
+  plus a description, as in MirAI Empresas, are the recommended pattern.
+- No bottom sheet: the existing menu is used on phones too (it handles touch, dialogs and viewport collision). A
+  native `<select>` was not used because it cannot show descriptions or icons and breaks the design system.
