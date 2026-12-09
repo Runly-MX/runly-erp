@@ -156,7 +156,8 @@ async function run(c, state, browsers, n) {
   await shot('results')
   const btns = await page.evaluate(() => ['bump-rematch', 'bump-to-setup'].map((t) => { const r = document.querySelector(`[data-testid="${t}"]`).getBoundingClientRect(); return { t, top: Math.round(r.top), b: Math.round(r.bottom), h: innerHeight } }))
   check(`${id}: results buttons inside the viewport`, btns.every((r) => r.top >= 0 && r.b <= r.h), btns)
-  check(`${id}: results focus Revancha`, await page.evaluate(() => document.activeElement?.dataset?.testid === 'bump-rematch'))
+  // Buttons arm 0.9 s after the results appear (so a held key cannot press them), then Revancha takes focus.
+  check(`${id}: results focus Revancha`, await page.waitForFunction(() => document.activeElement?.dataset?.testid === 'bump-rematch', null, { timeout: 4000 }).then(() => true, () => false))
   const rows = await page.getByRole('list', { name: 'Clasificación final' }).getByRole('listitem').count()
   check(`${id}: standings list every participant`, rows === c.bots + 1, rows)
 
