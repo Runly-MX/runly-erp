@@ -8,7 +8,8 @@ import { buildTiles, collapseRing, crystalActive, isSupported, restoreArena, rin
 import { capSpeed, collidable, resolveContacts, resolveObstacle, steer } from "./physics.js";
 
 export { collapseRing, restoreArena, toggleTile, suddenMultiplier };
-export const STATE_VERSION = 1;
+// 2: st.mode (match rules, F03) and config.frozen join the state.
+export const STATE_VERSION = 2;
 
 export function rand(st) {
   let x = st.rng >>> 0 || 1;
@@ -159,6 +160,8 @@ export function step(st) {
   }
   if (crystalActive(st.arena)) for (const p of st.players) if (collidable(p)) resolveObstacle(p, 0, 0, st.arena.crystalRadius);
   resolveContacts(st, mul);
+  // Frozen (between rounds of a mode): bodies settle and falls finish, but terrain and new falls stop.
+  if (st.config.frozen) return;
   if (st.config.autoCollapseTicks > 0 && st.collapse.next > 0 && st.tick >= st.collapse.next) {
     if (collapseRing(st)) st.collapse.next = st.tick + st.config.autoCollapseTicks;
   }
