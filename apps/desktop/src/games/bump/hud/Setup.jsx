@@ -61,7 +61,7 @@ export default function Setup({ setup, set, portraits, reducedAuto, onPlay, onLa
           <SegmentedControl ariaLabel="Bots rivales" size="lg" options={BOTS} value={String(setup.bots)} onChange={(v) => set({ bots: Number(v) })} />
         </Field>
 
-        <Field label="Dificultad" hint={LEVEL_HINT[setup.level]}>
+        <Field label="Dificultad">
           <SegmentedControl ariaLabel="Dificultad" size="lg" options={Object.entries(BOT_LEVELS).map(([value, l]) => ({ value, label: l.label, description: LEVEL_HINT[value] }))} value={setup.level} onChange={(v) => set({ level: v })} />
         </Field>
 

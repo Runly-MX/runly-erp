@@ -24,7 +24,7 @@ export const BOT_LEVELS = Object.freeze({
     thinkTicks: 16,
     aimNoise: 0.16,
     bumpRange: 1.9,
-    bumpRate: 0.22,
+    bumpRate: 0.35,
     aimDot: 0.85,
     braceChance: 0.3,
     engage: 0.85,

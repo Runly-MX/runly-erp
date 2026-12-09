@@ -66,8 +66,11 @@ async function run(prof, state, browsers) {
   const box = () => page.getByLabel('Buscar o ir a cualquier parte de Runly')
   await box().click(); await box().fill('/jugar'); await page.waitForTimeout(500); await page.keyboard.press('Enter')
   await page.getByTestId('games-catalog').waitFor({ timeout: 30000 })
-  requests.length = 0
   await page.getByTestId('game-bump').click()
+  // F03: the lab is a developer option of the game's setup; the setup's light portraits load before it.
+  await page.getByTestId('bump-setup').waitFor({ timeout: 30000 }); await page.waitForTimeout(1500)
+  requests.length = 0
+  await page.getByTestId('bump-open-lab').click()
   const canvas = page.getByTestId('bump-canvas')
   await canvas.waitFor({ timeout: 30000 })
   await page.waitForFunction(() => document.querySelector('[data-testid="bump-canvas"]')?.dataset.ready === '1', null, { timeout: 60000 })
@@ -82,7 +85,9 @@ async function run(prof, state, browsers) {
   const art = [...new Set(requests.filter((u) => BUMP_ART.test(u)).map((u) => u.match(BUMP_ART)[0].slice(1).replace(/-[\w-]{8}\.webp$/, '')))]
   const want = prof.quality === 'standard' ? '256' : '128'
   out.art = art
-  check(`${id}: loads ${prof.quality} art only (5 characters + arena + sky)`, art.length === 7 && art.filter((a) => /^(splash|berry|mint|grape|sunny|arena)-/.test(a)).every((a) => a.endsWith(want)), art.join(' '))
+  // Light: the setup screen already fetched the five 128 atlases (its portraits), so only arena + sky are new requests.
+  const expected = prof.quality === 'standard' ? 7 : 2
+  check(`${id}: loads ${prof.quality} art only (5 characters + arena + sky)`, art.length === expected && art.filter((a) => /^(splash|berry|mint|grape|sunny|arena)-/.test(a)).every((a) => a.endsWith(want)), art.join(' '))
   check(`${id}: quality data`, (await ds('quality')) === prof.quality, await ds('quality'))
 
   // Viewport fit and no page scroll (L3).

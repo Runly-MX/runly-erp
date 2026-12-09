@@ -22,7 +22,9 @@ Also reused, not owned by games: the sound preference of `lib/mirai/sounds.js` (
 - `games/GamesCatalog.jsx`: the catalog dialog; a cover image is imported there (it loads only when the catalog opens).
 - Unfinished games are entries with `lab: true`: `visibleGames()` shows them only in development builds or with
   `localStorage["runly.games.labs"] = "1"`, so publishing `main` never exposes them (Runly Bump F02,
-  `docs/games/RUNLY_BUMP_F02.md`, verified by `scripts/verify-runly-bump-lab.mjs`).
+  `docs/games/RUNLY_BUMP_F02.md`, verified by `scripts/verify-runly-bump-lab.mjs`; F03 "Último en pie" with bots,
+  `docs/games/RUNLY_BUMP_F03.md`, verified by `scripts/verify-runly-bump-f03.mjs`).
+- `bestLabel` (optional) shows the record of a lab entry with its own wording (Runly Bump: "Partidas ganadas").
 - A game whose simulation must also run on the server keeps it in `apps/shared/games/<game>/` (pure, imported by
   desktop and API), like Runly Bump.
 

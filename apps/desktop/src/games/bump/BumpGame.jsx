@@ -180,6 +180,8 @@ export default function BumpGame({ open, onExit, onClose }) {
       const setD = (n, v) => { if (ds[n] !== v) ds[n] = v; };
       setD("phase", r.st.mode.phase); setD("round", String(r.st.mode.round)); setD("standing", String(h.standing)); setD("players", String(h.total));
       setD("tick", String(r.st.mode.tick)); setD("paused", pausedRef.current ? "1" : "0"); setD("ready", readyRef.current ? "1" : "0");
+      const p0 = r.st.players[0];
+      setD("p0", `${p0.x.toFixed(3)},${p0.y.toFixed(3)},${p0.state}`);
       setD("quality", art.current.quality ?? ""); setD("ratio", (r.realMs ? (r.st.mode.tick * 1000) / 60 / r.realMs : 1).toFixed(3));
       if (now - fpsAt >= 1000) { setD("fps", String(Math.round((frames * 1000) / (now - fpsAt)))); setD("p95", String(statsRef.current.summary().p95)); frames = 0; fpsAt = now; }
     };
@@ -200,13 +202,14 @@ export default function BumpGame({ open, onExit, onClose }) {
   }, [open, canvasEl, pause, onMatchEnd]);
 
   // The app behind the full-viewport game is not painted while it is open (software compositing cost, see BumpLab).
+  // The lab hides it on its own: two owners would restore each other's value in the wrong order on close.
   useEffect(() => {
     const root = document.getElementById("root");
-    if (!root) return undefined;
+    if (!root || screen === "lab") return undefined;
     const prev = root.style.visibility;
     root.style.visibility = "hidden";
     return () => { root.style.visibility = prev; };
-  }, []);
+  }, [screen === "lab"]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => {
     cacheRef.current?.dispose();

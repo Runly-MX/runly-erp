@@ -85,3 +85,5 @@
 .bump-pop { animation: bump-pop 260ms ease-out both; }
 @keyframes bump-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .bump-pop { animation: none; } }
+/* Results and pause cards stay inside the viewport (short landscape phones): the card caps at the padded height. */
+.bump-safe { padding-top: max(env(safe-area-inset-top), 12px); padding-bottom: max(env(safe-area-inset-bottom), 12px); }
