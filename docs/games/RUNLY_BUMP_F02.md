@@ -116,9 +116,9 @@ Decoded art equals the F01 §11.5 estimate (8.2 / 28.9 MiB), measured from the l
 | Renderer: projection, depth, procedural animation, interpolation, anchors, layers, Brace indicator, 8 identities, two qualities | Met (visual review of screenshots, not pixel tests) |
 | Controls ≥ 44 px, framing portrait/landscape, focus/pause/input clearing, no page scroll (L2, L3, L5) | Met in emulation |
 | Chromium, Firefox, WebKit, desktop and phone profiles | Met in emulation |
-| 60 FPS with adaptive degradation | Desktop emulation yes; phones **not demonstrated** (software raster), tiers degrade as designed |
-| Saltos, Orbit, Home, MirAI regression | Orbit/Saltos open; Home loads no Bump file; MirAI not exercised beyond the `/jugar` path |
-| Physical devices | **Not done** |
+| 60 FPS with adaptive degradation | Desktop emulation yes; tiers degrade as designed. Phone budget (F01 §6: p95 ≤ 22 ms on a mid-range phone) **moved to F03 exit** (roadmap: "budgets of section 6 measured; physical phone check") |
+| Saltos, Orbit, Home, MirAI regression | Met 2026-12-08 (section 9): Orbit 25/25 + mobile 12/12, Saltos (MirAI Play U6) 12/12, games unit tests 21/21; Home loads no Bump file |
+| Physical devices | **Not done**; an F03 exit criterion by the F01 roadmap, not an F02 blocker |
 
 ## 8. Art Pack RC2 integration (2026-12-08)
 
@@ -159,7 +159,7 @@ victory state yet, so in game the policy first shows with F03; it is visible tod
 | D4 Berry `front_left` | Mirror removed and wink on the correct eye, **but identity drifts**: more magenta/saturated than the other 15 Berry regions, smooth glossy body instead of drupelet texture, much smaller crown, longer separate limbs, nearly frontal angle. Walking from `front_right` to `front_left` visibly swaps the character's look. **Defect reported; not certified.** |
 | D7 Berry `stunned` | Consistent with D4 (same sheet) and no longer matte, but same identity drift; reads as frontal/standing rather than dizzy-tilted. **Not certified.** |
 | D5 Berry/Mint `defeat` | Blue puddle replaced by own-colour puddle; shape and alpha unchanged. Looks correct. |
-| D6 victory | Grape/Sunny no longer double. **Berry's `pose_cheer_big` also has a baked pink splash** (F01 listed Berry under D6) and the policy keeps its separate effect: possible double splash remains for Berry. Grape and Sunny cheer poses float above the shadow (F01 D6 note): art/pose intent, not a renderer offset. |
+| D6 victory | Grape/Sunny no longer double. The note that Berry also doubles was **wrong** (corrected in section 9 with the region crops): the pink ground splash seen in the lab is Berry's separate effect, not part of the pose. Grape and Sunny cheer poses float above the shadow (F01 D6 note): art/pose intent, not a renderer offset. |
 
 **Rollback to RC1 (verifiable):** the RC1 files are in commit `5e4497cf6`
 (`git checkout 5e4497cf6 -- apps/desktop/src/assets/games/bump/characters/berry`), whose `SOURCE.sha256` pins them
@@ -179,4 +179,58 @@ not change effect regions, so this stays as is.
 | D9 manifest `atlas`/`source` paths not resolvable | Integration (renderer/catalog) | Closed: `catalog.js` owns the paths; manifest paths are never read. |
 | D10 Sunny looks wider than the collision body | Renderer | Closed: the identity-coloured collision ring under each body shows the real hitbox. |
 
-Open: art decision on D4/D7 (keep RC2 Berry or roll back) and on Berry's victory splash; physical devices.
+Superseded for Berry by Art RC2.1 (section 9).
+
+## 9. Art RC2.1 Berry patch and F02 closure (2026-12-08)
+
+**Patch:** `runly-bump-art-rc2.1-berry-patch.zip` (sha256 `3d405069…e19f`), CRC clean, its `checksums.sha256` verified
+(7/7). Only the four Berry files were imported; `README.md`, `validation.json` and `reference/` stay outside the repo.
+Mint RC2 and every other file are unchanged.
+
+**Independent check (sharp, decoded RGBA, every region of both manifests):** at 128 and 256, 16 of 17 Berry regions
+are pixel-exact RC1 and `berry_expr_flattened_sad` is pixel-exact RC2 (472 / 1868 RGB pixels differ from RC1, alpha
+identical). Both manifests are byte-identical to RC1 (this is the restored geometry, not a versioning error); their
+hashes equal the original F02-C pins.
+
+**Art decisions recorded (owner, 2026-12-08):** D4 mirrored `front_left` accepted for now; D5 approved (Berry and
+Mint); D7 original dizzy pose restored, replacement deferred; D8 accepted; D1-D3 and D9-D10 keep the F02 renderer
+solutions. No character was regenerated. D4/D7/D8 do not block development.
+
+**D6, Berry victory (evidence):** the renderer draws `victory` in exactly one place, `drawActor` in
+`render/renderer.js`: one `drawImage` of the body region `berry_pose_cheer_big` (from the manifest `clips.victory.body`)
+and one `drawEffect` of `berry_fx_splash_center_small` (layer `front`, anchor `body-centre`, alpha `fxOpacity` 0 → 0.99
+→ 0 over 1400 ms). The 256 crop of `berry_pose_cheer_big` holds the body and yellow celebration strokes only, no
+ground splash; the pink splash ring is the separate effect region. **No duplicate: Berry keeps its separate effect**;
+the policy still suppresses only Grape and Sunny. The F02 sim never selects `victory` (no match end yet), so in game
+this path first runs in F03.
+
+**Provenance of the runtime files in `assets/games/bump/`** (pinned in `SOURCE.sha256`, 28 entries, now one canonical
+`<hash> *./path` format):
+
+| Files | Art version |
+|---|---|
+| Berry atlases 128/256 | Art RC2.1 (RC1 pixels + RC2 defeat region) |
+| Berry manifests 128/256 | RC1 bytes (geometry of RC2.1) |
+| Mint atlases + manifests | Art RC2 (D5) |
+| `art-render-policy.json` | Art RC2 |
+| Splash, Grape, Sunny, arena, sky, arena contract | Founder E09 RC1 (byte-identical in RC2) |
+
+Rollback of the patch: restore the four Berry files and their hashes from `745be5e3e`.
+
+**Validation (emulation on this machine; no physical device)**
+- Founder Family Lab with RC2.1 Berry swapped in (atlases + embedded RC1 Berry data), Chromium/Firefox/WebKit, 128
+  and 256: Berry idle in all 8 directions, walk `front_left`, run `left`, `stunned`, Berry/Mint `defeat`, victory of
+  all five (84 captures, zero page errors, zero failed requests). Berry reads as one character in every direction and
+  in motion; the dizzy pose is the RC1 one; defeat puddles are the character's own colour; victory shows one splash
+  per character.
+- Cache invalidation: rebuilt Berry atlases got new content-hashed URLs (`berry-128-D0kYx4Y-`, `berry-256-gR4gvTLM`
+  vs RC2 `C5egYDbi`/`D_qnCaiz`); Mint URLs unchanged (same bytes), so browsers keep them.
+- `bump.test.js` 9/9, sim 14/14, Orbit/shared games unit tests 21/21.
+- `verify-runly-bump-lab.mjs` 139/139 (7 profiles), `verify-mirai-orbit.mjs` 25/25, `verify-mirai-orbit-mobile.mjs`
+  12/12 (WebKit iPhone 13), `verify-mirai-game-u6.mjs` (Saltos) 12/12; private API 4090 + preview 5290, both stopped
+  afterwards.
+
+**F02 status: closed.** Every F02 exit criterion owned by this phase is met (section 7). Carried forward, by the F01
+roadmap, to F03 exit: phone frame budget on a real mid-range phone and the physical phone check. Carried to F06: art
+certification (D4/D7 replacements). Next milestone: F03 Last Bump Standing + bots
+(`docs/superpowers/specs/2026-12-08-runly-bump-f03-last-bump-standing-design.md`).
