@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { optInKey } from "../apps/api/src/games/stats.js";
 import { attributable } from "./lib/bump-e2e-attribution.mjs";
+import { toLocalIso } from "../packages/core/src/time.js";
 
 const req = createRequire(new URL("../apps/api/package.json", import.meta.url));
 const { PrismaClient } = req("@prisma/client"), { PrismaPg } = req("@prisma/adapter-pg");
@@ -48,7 +49,7 @@ async function main() {
   console.log(`  game_company_settings: ${settings} (configuración de empresa, se conserva)`);
 
   mkdirSync(".e2e", { recursive: true });
-  const log = `.e2e/bump-e2e-cleanup-${new Date().toISOString().slice(0, 10)}${apply ? "" : "-dry"}.json`;
+  const log = `.e2e/bump-e2e-cleanup-${toLocalIso()}${apply ? "" : "-dry"}.json`;
   writeFileSync(log, JSON.stringify({ when: new Date().toISOString(), apply, companyId, ids: Object.fromEntries(Object.entries(hit).map(([k, v]) => [k, v.map((r) => r.id)])) }, null, 2));
   console.log(`  ids: ${log}`);
   if (!apply) { console.log("Nada se borró. Repite con --apply para borrar."); return; }
