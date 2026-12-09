@@ -4,9 +4,8 @@
 //   node scripts/bump-f06p-compare.mjs [--before=.e2e/shots/runly-bump-f06/captures] [--after=.e2e/shots/runly-bump-f06p/after]
 import { chromium } from 'playwright'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const BEFORE = resolve(arg('before', '.e2e/shots/runly-bump-f06/captures'))
@@ -20,7 +19,8 @@ rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
 for (const f of names) {
-  const img = (dir) => pathToFileURL(join(dir, f)).href
+  // Inline data URIs: a page set with setContent cannot load file:// images.
+  const img = (dir) => `data:image/png;base64,${readFileSync(join(dir, f)).toString('base64')}`
   await page.setContent(`<body style="margin:0;background:#0b1020;color:#edf6ff;font:600 16px system-ui">
     <div style="display:flex;gap:16px;padding:16px;align-items:flex-start">
       <figure style="margin:0;flex:1"><figcaption>Antes (F06)</figcaption><img src="${img(BEFORE)}" style="width:100%"></figure>

@@ -4,6 +4,10 @@ For the F06-Art team producing the official bundle. It lists exactly what the ga
 file, so every delivered file drops into place without code changes. It comes from the F06 visual audit
 (`RUNLY_BUMP_F06_VISUAL_AUDIT.md`) and its 118 real captures.
 
+When shared on its own (the inventory ZIP), this file travels with a `references/` folder: twelve F06-P captures of the
+current game (catalog card, menu, desktop, portrait and landscape matches, collapse, round end, results, lobby). They
+show placement and scale only; they are browser-emulation captures, not art direction.
+
 **Do not produce:** new characters, new logos, or redesigned characters. Art Pack RC2.1 remains the source of the five
 characters, and the logo is the approved one. Crystal Islands is only the first arena; brand pieces must not be built
 around it.
@@ -107,10 +111,10 @@ at Runly start, and that must stay true.
 
 | Id | Change | Screen | Dimensions / layout rule | Status | Code |
 |---|---|---|---|---|---|
-| U1 | Adaptive camera: frames the people still playing inside the live island, eases between framings, respects the HUD and the touch controls | match | scale between "whole island" and 1.7x | done in F06-P | `games/bump/render/framing.js` |
-| U2 | Sticky action row in the lobby | lobby | footer at least 64 px plus the bottom safe area; content scrolls | done in F06-P | `online/OnlineLobby.jsx` |
+| U1 | Adaptive camera: frames the people still playing (the live tiles with reduced motion), eases between framings, respects the HUD and, in portrait, the touch controls | match | scale between "whole island" and 1.7x, capped at about 75 CSS px characters so large screens keep the whole island | done in F06-P | `games/bump/render/framing.js` |
+| U2 | Sticky action row in the lobby | lobby | docked footer: 48 px buttons, padding and the bottom safe area; the rest scrolls | done in F06-P | `online/OnlineLobby.jsx` |
 | U3 | Player labels anchored to their Bumpy, with de-collision | match | stem from badge to head; badges pushed apart vertically | done in F06-P | `render/identity.js`, `render/renderer.js` |
-| U4 | Dimmed arena while reconnecting | match (online) | 35 % navy veil | done in F06-P | `BumpGame.jsx` |
+| U4 | Dimmed arena while reconnecting | match (online) | 45 % navy veil with a status chip | done in F06-P | `BumpGame.jsx` |
 | U5 | Shared volume for Runly Games (general, effects, music) | Bump settings, Runly Games catalog | — | done in F06-P | `games/shared/GameSoundControls.jsx` |
 
 ## 5. Acceptance checks for each delivered file
