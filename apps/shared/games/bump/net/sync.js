@@ -19,7 +19,7 @@ export function createSync({ slot = null } = {}) {
   const history = []; // [{ tick, at, players }]
   let clockOffset = null; // local ms - server tick * TICK_MS, lowest seen (least delayed sample)
   let ox = 0, oy = 0, lastDecay = null;
-  const stats = { snapshots: 0, corrections: 0, correctionSum: 0, correctionMax: 0, snaps: 0, replayed: 0, replayMax: 0 };
+  const stats = { snapshots: 0, corrections: 0, correctionSum: 0, correctionMax: 0, snaps: 0, replayed: 0, replayMax: 0, acks: 0, ackMsSum: 0, ackMsMax: 0 };
 
   const own = () => (slot !== null && world ? world.players[slot] : null);
 
@@ -36,6 +36,9 @@ export function createSync({ slot = null } = {}) {
     world = restore(serverState);
     if (slot === null || !world.players[slot]) return;
     const ack = world.players[slot].lastSeq;
+    // Input-to-confirmation: how long an own input waits for the server to include it (the prediction shows it at once).
+    const t = performance.now();
+    for (const f of pending) if (f.seq <= ack) { const d = t - f.at; stats.acks++; stats.ackMsSum += d; stats.ackMsMax = Math.max(stats.ackMsMax, d); }
     pending = pending.filter((f) => f.seq > ack);
     for (const f of pending) { setInput(world, slot, f); stepMatch(world); }
     takeEvents(world);
@@ -54,7 +57,7 @@ export function createSync({ slot = null } = {}) {
   // One local 60 Hz tick with the own frame. -> local events (prediction only, for immediate feedback).
   function localTick(frame) {
     if (!world || slot === null || !world.players[slot]) return [];
-    pending.push(frame);
+    pending.push({ ...frame, at: performance.now() });
     if (pending.length > MAX_PENDING) pending.shift();
     setInput(world, slot, frame);
     stepMatch(world);

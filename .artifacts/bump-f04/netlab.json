@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-09T16:16:44.120Z",
+  "when": "2026-12-09T19:26:57.102Z",
   "node": "v22.23.3",
   "platform": "win32 x64",
   "quick": false,
@@ -14,20 +14,20 @@
         "jitterMs": 2
       },
       "tick": {
-        "p50": 0.05,
-        "p99": 0.445,
-        "max": 0.555,
-        "late": 87,
+        "p50": 0.047,
+        "p99": 0.458,
+        "max": 0.681,
+        "late": 34,
         "maxLateMs": 16.7,
         "skipped": 0
       },
-      "simClockRatio": 0.999,
-      "cpuMsPerSecond": 65.6,
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 74.2,
       "downKBps": [
-        3.2,
-        3.2,
-        3.2,
-        3.2
+        3.3,
+        3.3,
+        3.3,
+        3.3
       ],
       "upKBps": [
         0.4,
@@ -36,23 +36,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 429,
-        "maxDeltaBytes": 1153,
+        "meanDeltaBytes": 436,
+        "maxDeltaBytes": 1143,
         "keyframes": 4,
-        "meanKeyBytes": 3572
+        "meanKeyBytes": 3570
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 7,
+        "starvedTicks": 4,
         "staleZeroed": 0
       },
       "reconciliation": {
         "meanReplayTicks": 5.4,
-        "maxReplayTicks": 9,
-        "correctionsPerSecond": 0.4,
-        "meanCorrection": 0.031,
-        "maxCorrection": 0.362,
+        "maxReplayTicks": 7,
+        "correctionsPerSecond": 0.2,
+        "meanCorrection": 0.027,
+        "maxCorrection": 0.11,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 107.9,
+        "max": 152.4
       },
       "reconnects": [
         0,
@@ -85,20 +89,20 @@
         "jitterMs": 5
       },
       "tick": {
-        "p50": 0.042,
-        "p99": 0.421,
-        "max": 0.709,
-        "late": 47,
+        "p50": 0.038,
+        "p99": 0.394,
+        "max": 0.433,
+        "late": 34,
         "maxLateMs": 16.7,
         "skipped": 0
       },
       "simClockRatio": 0.999,
-      "cpuMsPerSecond": 60.1,
+      "cpuMsPerSecond": 74.9,
       "downKBps": [
-        3.4,
-        3.4,
-        3.4,
-        3.4
+        3.6,
+        3.6,
+        3.6,
+        3.6
       ],
       "upKBps": [
         0.4,
@@ -107,23 +111,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 457,
-        "maxDeltaBytes": 1167,
+        "meanDeltaBytes": 472,
+        "maxDeltaBytes": 1123,
         "keyframes": 4,
-        "meanKeyBytes": 3573
+        "meanKeyBytes": 3568
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 4,
+        "starvedTicks": 10,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 7.2,
-        "maxReplayTicks": 9,
-        "correctionsPerSecond": 0.6,
-        "meanCorrection": 0.04,
-        "maxCorrection": 0.431,
+        "meanReplayTicks": 7.9,
+        "maxReplayTicks": 14,
+        "correctionsPerSecond": 0.1,
+        "meanCorrection": 0.027,
+        "maxCorrection": 0.163,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 150.4,
+        "max": 238.8
       },
       "reconnects": [
         0,
@@ -156,20 +164,20 @@
         "jitterMs": 10
       },
       "tick": {
-        "p50": 0.036,
-        "p99": 0.468,
-        "max": 0.704,
-        "late": 90,
+        "p50": 0.038,
+        "p99": 0.429,
+        "max": 0.617,
+        "late": 42,
         "maxLateMs": 16.7,
         "skipped": 0
       },
-      "simClockRatio": 1.001,
-      "cpuMsPerSecond": 70.2,
+      "simClockRatio": 0.999,
+      "cpuMsPerSecond": 80.4,
       "downKBps": [
-        3.2,
-        3.2,
-        3.2,
-        3.2
+        3.5,
+        3.5,
+        3.5,
+        3.5
       ],
       "upKBps": [
         0.4,
@@ -178,23 +186,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 426,
-        "maxDeltaBytes": 1201,
+        "meanDeltaBytes": 459,
+        "maxDeltaBytes": 1133,
         "keyframes": 4,
-        "meanKeyBytes": 3624
+        "meanKeyBytes": 3577
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 8,
+        "starvedTicks": 6,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 11.3,
-        "maxReplayTicks": 13,
-        "correctionsPerSecond": 0.2,
-        "meanCorrection": 0.101,
-        "maxCorrection": 0.858,
+        "meanReplayTicks": 11,
+        "maxReplayTicks": 14,
+        "correctionsPerSecond": 0.5,
+        "meanCorrection": 0.079,
+        "maxCorrection": 0.748,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 202.2,
+        "max": 263.1
       },
       "reconnects": [
         0,
@@ -227,20 +239,20 @@
         "jitterMs": 15
       },
       "tick": {
-        "p50": 0.036,
-        "p99": 0.399,
-        "max": 0.535,
-        "late": 152,
+        "p50": 0.035,
+        "p99": 0.393,
+        "max": 0.473,
+        "late": 68,
         "maxLateMs": 16.7,
         "skipped": 0
       },
       "simClockRatio": 0.999,
-      "cpuMsPerSecond": 43,
+      "cpuMsPerSecond": 57.8,
       "downKBps": [
-        3.3,
-        3.3,
-        3.3,
-        3.3
+        3.5,
+        3.5,
+        3.5,
+        3.5
       ],
       "upKBps": [
         0.4,
@@ -249,23 +261,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 441,
-        "maxDeltaBytes": 1209,
+        "meanDeltaBytes": 469,
+        "maxDeltaBytes": 1282,
         "keyframes": 4,
-        "meanKeyBytes": 3577
+        "meanKeyBytes": 3581
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 8,
+        "starvedTicks": 5,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 13.7,
-        "maxReplayTicks": 15,
+        "meanReplayTicks": 14.1,
+        "maxReplayTicks": 18,
         "correctionsPerSecond": 0.6,
-        "meanCorrection": 0.108,
-        "maxCorrection": 1.179,
+        "meanCorrection": 0.09,
+        "maxCorrection": 1.099,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 255,
+        "max": 339.3
       },
       "reconnects": [
         0,
@@ -298,15 +314,15 @@
         "jitterMs": 25
       },
       "tick": {
-        "p50": 0.051,
-        "p99": 0.426,
-        "max": 0.542,
-        "late": 87,
+        "p50": 0.042,
+        "p99": 0.328,
+        "max": 0.374,
+        "late": 25,
         "maxLateMs": 16.7,
         "skipped": 0
       },
-      "simClockRatio": 0.999,
-      "cpuMsPerSecond": 45.3,
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 46.9,
       "downKBps": [
         3.3,
         3.3,
@@ -320,23 +336,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 443,
-        "maxDeltaBytes": 1096,
+        "meanDeltaBytes": 437,
+        "maxDeltaBytes": 1060,
         "keyframes": 4,
-        "meanKeyBytes": 3579
+        "meanKeyBytes": 3580
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 7,
+        "starvedTicks": 4,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 20.8,
-        "maxReplayTicks": 25,
-        "correctionsPerSecond": 0.3,
-        "meanCorrection": 0.161,
-        "maxCorrection": 0.862,
-        "snaps": 0
+        "meanReplayTicks": 20.7,
+        "maxReplayTicks": 23,
+        "correctionsPerSecond": 0.2,
+        "meanCorrection": 0.283,
+        "maxCorrection": 1.535,
+        "snaps": 1
+      },
+      "inputConfirmMs": {
+        "mean": 366.1,
+        "max": 413.9
       },
       "reconnects": [
         0,
@@ -370,40 +390,44 @@
       },
       "tick": {
         "p50": 0.021,
-        "p99": 0.255,
-        "max": 0.51,
-        "late": 166,
+        "p99": 0.325,
+        "max": 0.403,
+        "late": 25,
         "maxLateMs": 16.7,
         "skipped": 0
       },
       "simClockRatio": 1,
-      "cpuMsPerSecond": 18.7,
+      "cpuMsPerSecond": 34.3,
       "downKBps": [
-        1,
-        1
+        1.1,
+        1.1
       ],
       "upKBps": [
         0.4,
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 119,
-        "maxDeltaBytes": 694,
+        "meanDeltaBytes": 126,
+        "maxDeltaBytes": 612,
         "keyframes": 2,
-        "meanKeyBytes": 1550
+        "meanKeyBytes": 1551
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 4,
+        "starvedTicks": 3,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 10.6,
-        "maxReplayTicks": 14,
+        "meanReplayTicks": 10.5,
+        "maxReplayTicks": 15,
         "correctionsPerSecond": 0,
-        "meanCorrection": 0.006,
-        "maxCorrection": 0.006,
+        "meanCorrection": 0,
+        "maxCorrection": 0,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 193.3,
+        "max": 274.2
       },
       "reconnects": [
         0,
@@ -431,40 +455,44 @@
       },
       "tick": {
         "p50": 0.034,
-        "p99": 0.402,
-        "max": 0.481,
-        "late": 173,
-        "maxLateMs": 16.7,
+        "p99": 0.354,
+        "max": 0.601,
+        "late": 21,
+        "maxLateMs": 66.7,
         "skipped": 0
       },
-      "simClockRatio": 1,
-      "cpuMsPerSecond": 33.6,
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 49.2,
       "downKBps": [
-        3.4,
-        3.4
+        3.5,
+        3.5
       ],
       "upKBps": [
         0.4,
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 454,
-        "maxDeltaBytes": 1193,
+        "meanDeltaBytes": 473,
+        "maxDeltaBytes": 1320,
         "keyframes": 2,
-        "meanKeyBytes": 3600
+        "meanKeyBytes": 3601
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 4,
+        "starvedTicks": 7,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 11.1,
-        "maxReplayTicks": 13,
-        "correctionsPerSecond": 0.3,
-        "meanCorrection": 0.033,
-        "maxCorrection": 0.115,
+        "meanReplayTicks": 12.7,
+        "maxReplayTicks": 15,
+        "correctionsPerSecond": 1.2,
+        "meanCorrection": 0.112,
+        "maxCorrection": 1.082,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 231.3,
+        "max": 287.3
       },
       "reconnects": [
         0,
@@ -491,15 +519,15 @@
         "jitterMs": 10
       },
       "tick": {
-        "p50": 0.025,
-        "p99": 0.415,
-        "max": 0.49,
-        "late": 134,
+        "p50": 0.02,
+        "p99": 0.41,
+        "max": 0.636,
+        "late": 26,
         "maxLateMs": 16.7,
         "skipped": 0
       },
-      "simClockRatio": 1,
-      "cpuMsPerSecond": 61.7,
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 100,
       "downKBps": [
         2.8,
         2.8,
@@ -507,8 +535,8 @@
         2.8,
         2.8,
         2.8,
-        2.7,
-        2.7
+        2.8,
+        2.8
       ],
       "upKBps": [
         0.4,
@@ -521,23 +549,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 367,
-        "maxDeltaBytes": 1248,
+        "meanDeltaBytes": 373,
+        "maxDeltaBytes": 1171,
         "keyframes": 8,
-        "meanKeyBytes": 3600
+        "meanKeyBytes": 3642
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 2,
+        "starvedTicks": 10,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 10.3,
-        "maxReplayTicks": 15,
+        "meanReplayTicks": 10.8,
+        "maxReplayTicks": 12,
         "correctionsPerSecond": 0.2,
-        "meanCorrection": 0.125,
-        "maxCorrection": 0.948,
+        "meanCorrection": 0.171,
+        "maxCorrection": 0.933,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 199.9,
+        "max": 246
       },
       "reconnects": [
         0,
@@ -582,20 +614,20 @@
         "jitterMs": 10
       },
       "tick": {
-        "p50": 0.034,
-        "p99": 0.373,
-        "max": 0.426,
-        "late": 114,
-        "maxLateMs": 16.7,
+        "p50": 0.03,
+        "p99": 0.388,
+        "max": 0.428,
+        "late": 16,
+        "maxLateMs": 33.3,
         "skipped": 0
       },
-      "simClockRatio": 0.999,
-      "cpuMsPerSecond": 35.1,
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 59.4,
       "downKBps": [
-        2.6,
-        2.6,
-        2.6,
-        2.6
+        2.7,
+        2.7,
+        2.7,
+        2.7
       ],
       "upKBps": [
         0.4,
@@ -604,23 +636,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 325,
-        "maxDeltaBytes": 850,
+        "meanDeltaBytes": 342,
+        "maxDeltaBytes": 889,
         "keyframes": 4,
-        "meanKeyBytes": 2943
+        "meanKeyBytes": 2950
       },
       "inputs": {
-        "dropped": 73,
-        "starvedTicks": 38,
+        "dropped": 72,
+        "starvedTicks": 40,
         "staleZeroed": 3
       },
       "reconciliation": {
-        "meanReplayTicks": 12.1,
-        "maxReplayTicks": 40,
-        "correctionsPerSecond": 0.4,
-        "meanCorrection": 0.105,
-        "maxCorrection": 0.86,
+        "meanReplayTicks": 12.6,
+        "maxReplayTicks": 38,
+        "correctionsPerSecond": 0.2,
+        "meanCorrection": 0.043,
+        "maxCorrection": 0.128,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 228,
+        "max": 671.7
       },
       "reconnects": [
         0,
@@ -653,19 +689,19 @@
         "jitterMs": 5
       },
       "tick": {
-        "p50": 0.026,
-        "p99": 0.283,
-        "max": 0.334,
-        "late": 7,
+        "p50": 0.036,
+        "p99": 0.309,
+        "max": 0.351,
+        "late": 40,
         "maxLateMs": 16.7,
         "skipped": 0
       },
-      "simClockRatio": 1.001,
-      "cpuMsPerSecond": 43,
+      "simClockRatio": 0.999,
+      "cpuMsPerSecond": 38.3,
       "downKBps": [
-        2.9,
-        2.9,
-        2.9
+        2.8,
+        2.8,
+        2.8
       ],
       "upKBps": [
         0.4,
@@ -673,23 +709,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 367,
-        "maxDeltaBytes": 1182,
+        "meanDeltaBytes": 354,
+        "maxDeltaBytes": 1095,
         "keyframes": 3,
-        "meanKeyBytes": 3020
+        "meanKeyBytes": 3016
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 3,
+        "starvedTicks": 6,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 7.2,
-        "maxReplayTicks": 11,
+        "meanReplayTicks": 7,
+        "maxReplayTicks": 9,
         "correctionsPerSecond": 0.5,
-        "meanCorrection": 0.044,
-        "maxCorrection": 0.627,
+        "meanCorrection": 0.032,
+        "maxCorrection": 0.204,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 134.4,
+        "max": 179.4
       },
       "reconnects": [
         0,
@@ -719,19 +759,19 @@
         "jitterMs": 10
       },
       "tick": {
-        "p50": 0.024,
-        "p99": 0.35,
-        "max": 0.52,
-        "late": 138,
+        "p50": 0.032,
+        "p99": 0.3,
+        "max": 0.338,
+        "late": 23,
         "maxLateMs": 16.7,
         "skipped": 0
       },
-      "simClockRatio": 1,
-      "cpuMsPerSecond": 29,
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 49.2,
       "downKBps": [
-        2.5,
-        2.5,
-        2.4
+        2.3,
+        2.3,
+        2.2
       ],
       "upKBps": [
         0.4,
@@ -739,23 +779,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 306,
-        "maxDeltaBytes": 808,
+        "meanDeltaBytes": 279,
+        "maxDeltaBytes": 797,
         "keyframes": 4,
-        "meanKeyBytes": 2626
+        "meanKeyBytes": 2616
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 16,
+        "starvedTicks": 11,
         "staleZeroed": 1
       },
       "reconciliation": {
         "meanReplayTicks": 10.9,
-        "maxReplayTicks": 15,
-        "correctionsPerSecond": 0.4,
-        "meanCorrection": 0.137,
-        "maxCorrection": 0.807,
+        "maxReplayTicks": 12,
+        "correctionsPerSecond": 0.1,
+        "meanCorrection": 0.153,
+        "maxCorrection": 0.559,
         "snaps": 0
+      },
+      "inputConfirmMs": {
+        "mean": 201.6,
+        "max": 240.5
       },
       "reconnects": [
         0,
@@ -773,10 +817,10 @@
         null
       ],
       "sameServerStateOnClients": true,
-      "comparedClients": 2,
+      "comparedClients": 3,
       "resumed": {
-        "slotBefore": 1,
-        "slotAfter": 1,
+        "slotBefore": 2,
+        "slotAfter": 2,
         "status": "open"
       },
       "resumedOk": true
@@ -799,19 +843,19 @@
         }
       ],
       "tick": {
-        "p50": 0.033,
-        "p99": 0.368,
-        "max": 0.597,
-        "late": 23,
+        "p50": 0.042,
+        "p99": 0.332,
+        "max": 0.402,
+        "late": 33,
         "maxLateMs": 16.7,
         "skipped": 0
       },
       "simClockRatio": 1,
-      "cpuMsPerSecond": 42.1,
+      "cpuMsPerSecond": 46,
       "downKBps": [
-        2.6,
-        2.6,
-        2.6
+        2.7,
+        2.7,
+        2.7
       ],
       "upKBps": [
         0.4,
@@ -819,23 +863,27 @@
         0.4
       ],
       "snapshot": {
-        "meanDeltaBytes": 332,
-        "maxDeltaBytes": 1069,
+        "meanDeltaBytes": 344,
+        "maxDeltaBytes": 859,
         "keyframes": 3,
-        "meanKeyBytes": 2979
+        "meanKeyBytes": 2976
       },
       "inputs": {
         "dropped": 0,
-        "starvedTicks": 6,
+        "starvedTicks": 3,
         "staleZeroed": 0
       },
       "reconciliation": {
-        "meanReplayTicks": 26,
-        "maxReplayTicks": 112,
-        "correctionsPerSecond": 0,
-        "meanCorrection": 0.251,
-        "maxCorrection": 0.706,
-        "snaps": 0
+        "meanReplayTicks": 23.6,
+        "maxReplayTicks": 120,
+        "correctionsPerSecond": 0.8,
+        "meanCorrection": 0.397,
+        "maxCorrection": 3.317,
+        "snaps": 4
+      },
+      "inputConfirmMs": {
+        "mean": 341.3,
+        "max": 1996.8
       },
       "reconnects": [
         0,
@@ -853,27 +901,27 @@
         null
       ],
       "sameServerStateOnClients": true,
-      "comparedClients": 3,
-      "othersUnaffected": true
+      "comparedClients": 2,
+      "othersUnaffected": false
     },
     {
       "name": "concurrent-10-rooms",
       "rooms": 10,
       "participantsPerRoom": 8,
       "tick": {
-        "p99": 0.213,
-        "worstP99": 0.34,
+        "p99": 0.194,
+        "worstP99": 0.328,
         "worstLateMs": 16.7
       },
-      "simClockRatio": 1.001,
-      "cpuMsPerSecond": 188.7,
-      "heapPerRoomKB": 312,
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 231.6,
+      "heapPerRoomKB": 316,
       "downKBps": [
-        4.1
+        4.2
       ],
       "reconciliation": {
-        "maxCorrection": 0.716,
-        "correctionsPerSecond": 0.5
+        "maxCorrection": 0.456,
+        "correctionsPerSecond": 0.6
       },
       "sameServerStateOnClients": true
     },
@@ -883,17 +931,17 @@
       "participantsPerRoom": 8,
       "tick": {
         "p99": 0.169,
-        "worstP99": 0.304,
+        "worstP99": 0.273,
         "worstLateMs": 16.7
       },
-      "simClockRatio": 1.001,
-      "cpuMsPerSecond": 378.8,
-      "heapPerRoomKB": 203,
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 477.3,
+      "heapPerRoomKB": 205,
       "downKBps": [
-        4.3
+        4
       ],
       "reconciliation": {
-        "maxCorrection": 0.848,
+        "maxCorrection": 0.627,
         "correctionsPerSecond": 0.7
       },
       "sameServerStateOnClients": true
@@ -903,40 +951,40 @@
       "rooms": 50,
       "participantsPerRoom": 8,
       "tick": {
-        "p99": 0.126,
-        "worstP99": 0.224,
+        "p99": 0.136,
+        "worstP99": 0.239,
         "worstLateMs": 16.7
       },
-      "simClockRatio": 0.998,
-      "cpuMsPerSecond": 821.7,
-      "heapPerRoomKB": 168,
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 848.8,
+      "heapPerRoomKB": 170,
       "downKBps": [
-        4.1
+        4.2
       ],
       "reconciliation": {
-        "maxCorrection": 0.969,
-        "correctionsPerSecond": 0.6
+        "maxCorrection": 1.161,
+        "correctionsPerSecond": 0.8
       },
       "sameServerStateOnClients": true
     },
     {
       "name": "erp-load-10-rooms",
       "tick": {
-        "p99": 0.23,
-        "worstLateMs": 0,
+        "p99": 0.279,
+        "worstLateMs": 66.7,
         "skipped": 0
       },
       "simClockRatio": 1,
       "downKBps": [],
       "erpMs": {
         "withGames": {
-          "p50": 1.4,
-          "p99": 2.8,
-          "n": 8279
+          "p50": 1.6,
+          "p99": 4,
+          "n": 7054
         },
         "alone": {
-          "p50": 1.2,
-          "p99": 2.2
+          "p50": 1.4,
+          "p99": 2.3
         }
       },
       "reconciliation": {}
@@ -946,7 +994,7 @@
   "afterClose": {
     "rooms": 0,
     "connections": 0,
-    "heapDeltaKB": 23026,
+    "heapDeltaKB": 23516,
     "resultsStored": 0
   }
 }

@@ -131,6 +131,13 @@ certbot --nginx -d <SUBDOMINIO>
 Crea `/etc/nginx/sites-available/<SUBDOMINIO>.conf`:
 
 ```nginx
+# WebSocket upgrade (Runly Bump /api/games/ws). Una sola vez por servidor nginx:
+# si otro sitio ya define este map, no lo repitas.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
 server {
     listen 80;
     server_name <SUBDOMINIO>;
@@ -151,6 +158,22 @@ server {
     add_header Referrer-Policy          strict-origin-when-cross-origin;
 
     client_max_body_size 50M;
+
+    # Runly Bump en línea: WebSocket del servidor de juegos. Debe ir antes de /api/.
+    # El servidor envía ping cada 10 s; 120 s cubre de sobra el silencio máximo.
+    location /api/games/ws {
+        proxy_pass         http://127.0.0.1:4010/games/ws;
+        proxy_http_version 1.1;
+        proxy_set_header   Upgrade           $http_upgrade;
+        proxy_set_header   Connection        $connection_upgrade;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_buffering    off;
+    }
 
     location /api/ {
         proxy_pass         http://127.0.0.1:4010/;
@@ -188,6 +211,15 @@ curl https://<SUBDOMINIO>/api/health
 ```
 
 Abre `https://<SUBDOMINIO>` en el browser.
+
+Runly Bump en línea (solo si `RUNLY_GAMES_REALTIME` no está desactivado). Desde cualquier equipo con el repositorio:
+
+```bash
+node scripts/diagnose-games-ws.mjs --api https://<SUBDOMINIO>/api
+```
+
+`[ok]` confirma upgrade, TLS (wss), origen permitido y servidor de juegos activo. Configuración, modos de acceso y
+rollback: `docs/games/RUNLY_BUMP_F04.md` y `docs/games/RUNLY_BUMP_F05.md`.
 
 ---
 

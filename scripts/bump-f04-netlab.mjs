@@ -167,6 +167,8 @@ async function runRoom({ name, humans = 2, bots = 2, link = {}, links = null, se
       maxCorrection: r3(Math.max(0, ...syncs.map((x) => x.correctionMax))),
       snaps: syncs.reduce((s, x) => s + x.snaps, 0),
     },
+    // Own input: drawn on the next frame by prediction (<= 1 frame at 60 Hz whatever the RTT); confirmed when a snapshot includes it.
+    inputConfirmMs: { mean: r1(syncs.reduce((s, x) => s + x.ackMsSum, 0) / Math.max(1, syncs.reduce((s, x) => s + x.acks, 0))), max: r1(Math.max(0, ...syncs.map((x) => x.ackMsMax))) },
     reconnects: clients.map((c) => c.session.conn.stats.reconnects),
     statuses: clients.map((c) => c.session.state.status),
     closeReasons: clients.map((c) => c.session.conn.reason ?? null),
@@ -194,6 +196,7 @@ const record = (o) => {
   if (o.upKBps) parts.push(`up ${o.upKBps.join('/')} KB/s`)
   if (rc.maxCorrection !== undefined) parts.push(`corr/s ${rc.correctionsPerSecond} max ${rc.maxCorrection}`)
   if (rc.maxReplayTicks !== undefined) parts.push(`replay max ${rc.maxReplayTicks}`)
+  if (o.inputConfirmMs) parts.push(`input confirm ${o.inputConfirmMs.mean}/${o.inputConfirmMs.max} ms`)
   if (o.erpMs) parts.push(`erp p99 ${o.erpMs.withGames.p99} ms (alone ${o.erpMs.alone.p99})`)
   console.log(`${o.name}: ${parts.join(', ')}`)
 }
