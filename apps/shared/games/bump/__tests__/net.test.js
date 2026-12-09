@@ -59,7 +59,7 @@ test("codec: keyframe + deltas reproduce the wire state of a whole bot match exa
   const client = createWireState(JSON.parse(JSON.stringify(prev)));
   let bytes = 0, deltas = 0, replaced = 0;
   for (let t = 0; t < 40000 && st.mode.phase !== "matchEnd"; t++) {
-    squad.drive(st, (slot, f) => setInput(st, slot, f));
+    squad.drive(st, setInput);
     stepMatch(st); takeEvents(st);
     if (t % 3) continue;
     forfeitOnce(st, t);
@@ -85,7 +85,7 @@ test("sync: with no latency the prediction equals the server and nothing is corr
     const frame = { seq: ++seq, mx: Math.round(Math.sin(t / 30) * 100), my: 60, buttons: t % 90 === 0 ? 1 : 0 };
     sync.localTick(frame);
     setInput(server, 0, frame);
-    squad.drive(server, (slot, f) => setInput(server, slot, f));
+    squad.drive(server, setInput);
     stepMatch(server); takeEvents(server);
     if (t % 3 === 0) {
       sync.onServer(toWire(snapshot(server)), t * 1000 / 60);
