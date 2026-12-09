@@ -1,0 +1,125 @@
+# Runly Bump Jelly World: technical asset inventory for the Premium Master Bundle
+
+For the F06-Art team producing the official bundle. It lists exactly what the game needs, at which size and in which
+file, so every delivered file drops into place without code changes. It comes from the F06 visual audit
+(`RUNLY_BUMP_F06_VISUAL_AUDIT.md`) and its 118 real captures.
+
+**Do not produce:** new characters, new logos, or redesigned characters. Art Pack RC2.1 remains the source of the five
+characters, and the logo is the approved one. Crystal Islands is only the first arena; brand pieces must not be built
+around it.
+
+## 1. Brand reference
+
+- **Name:** Runly Bump Jelly World.
+- **Personality:** multicolored, jelly, playful, competitive.
+- **Character colors:**
+
+  | Character | Color |
+  |---|---|
+  | Splash | `#20B8FF` |
+  | Berry | `#F238A0` |
+  | Mint | `#46DCAB` |
+  | Grape | `#9B59EF` |
+  | Sunny | `#FFD333` |
+
+- **Logo (approved):**
+  - "RUNLY" in pearly white;
+  - "BUMP" with letters in blue, pink, mint green and yellow;
+  - a violet outline.
+- **Game surfaces:**
+  - deep navy (`#0f1730` to `#1c2d5c`) under glossy jelly panels;
+  - text white at 86-100 % for body copy, 62 % minimum for secondary text;
+  - every pairing checked against WCAG AA.
+- **Text in images:** never bake Spanish UI text into images. The game sets all text live, except the logo.
+
+## 2. Delivery conventions
+
+- **Color:** sRGB, 8 bits per channel.
+- **Raster:** WebP.
+  - Opaque art at quality 82-86.
+  - Alpha art as lossless or quality-90 WebP with straight alpha. No halo: bleed edge colors 2 px into transparency.
+- **Vector:** SVG.
+  - Outlines converted to paths; no fonts, scripts, external references or filters that need a browser feature flag.
+  - viewBox set; no fixed width/height.
+- **Audio:** OGG (Vorbis 96-128 kb/s or Opus 64-96 kb/s) plus an M4A (AAC-LC 96-128 kb/s) copy of each file.
+  - 48 kHz, peak -1 dBFS, loudness about -16 LUFS for music and -14 LUFS short-term for effects.
+  - Music loops must loop sample-accurately (no click at the seam).
+- **Two quality tiers**, like the existing atlases:
+
+  | Tier | Used by | Comparable to |
+  |---|---|---|
+  | `high` | "Estándar" quality (DPR up to 2) | `sky-1600.webp`, 256 px atlases |
+  | `low` | "Ligera" quality and small phones (DPR up to 1.25) | `sky-840.webp`, 128 px atlases |
+
+- **Bundle layout:** mirror the paths in the table below, relative to `apps/desktop/src/assets/games/bump/`. A file at
+  its path is picked up at build time by `apps/desktop/src/games/bump/brand.js`; a missing file keeps the current CSS
+  fallback.
+- **Provenance:** keep a `SOURCE.sha256` line per file, as RC2.1 does.
+
+Current reference sizes:
+
+| File | Dimensions | Weight |
+|---|---|---|
+| sky | 1672x941 / 840x473 | 87 / 31 KB |
+| arena atlas | 2048x1294 / 1024x871 | 1.6 MB / 638 KB |
+| character atlases | 1024 / 512 px wide | 515-666 KB / 156-210 KB |
+| Orbit catalog cover | 512x512 | 20 KB |
+
+## 3. Assets (8 from the audit, plus the logo slot)
+
+Transfer budgets are per file, after compression. "Loads" says when the file is requested. Nothing in Bump is requested
+at Runly start, and that must stay true.
+
+| Id | Asset | Screen | Dimensions high / low | Aspect | Format | Transparency | Budget high / low | Loads | Path (`assets/games/bump/…`) |
+|---|---|---|---|---|---|---|---|---|---|
+| A1 | Catalog cover: the five Bumpys in Jelly World, not centered on Crystal Islands. Keep a safe center 80 % wide x 70 % tall: the card crops with `object-cover` and a "Labs" tag sits top-left (keep the top-left 25 % x 18 % free of faces) | Runly Games catalog card (16:10, up to 420 CSS px wide) | 1280x800 / 640x400 | 16:10 | WebP | no | 140 KB / 50 KB | when the catalog opens | `brand/catalog-cover-high.webp`, `brand/catalog-cover-low.webp` |
+| A2 | Menu backdrop: Jelly World scenery behind the menu, setup, lobby and statistics. Low detail in the center column where panels sit (desktop center 720 px; phone full width), richer at the edges and bottom | menu, solo setup, together, lobby, statistics, settings | landscape 1920x1080 / 1280x720; portrait 1080x2340 / 720x1560 | 16:9 and 9:19.5 | WebP | no | 220 KB / 90 KB each | when Bump opens (menu) | `brand/menu-backdrop-landscape-high.webp`, `…-landscape-low.webp`, `…-portrait-high.webp`, `…-portrait-low.webp` |
+| A2b | Optional parallax front layer (bubbles, crystals, soft clouds) moving at most 12 px; skipped with reduced motion | same as A2 | same as A2 | same as A2 | WebP | yes | 120 KB / 45 KB each | with A2 | `brand/menu-backdrop-front-{landscape,portrait}-{high,low}.webp` |
+| L1 | Approved logo (no new logo): "RUNLY" pearly white, "BUMP" multicolor, violet outline. The SVG is preferred; the raster is only a fallback | menu header, catalog cover overlay if wanted | SVG; raster 1024x384 / 512x192 | 8:3 | SVG + WebP | yes | 40 KB SVG; 60 / 20 KB | when Bump opens | `brand/logo.svg`, `brand/logo-high.webp`, `brand/logo-low.webp` |
+| A3 | Contact shadow: soft ellipse under each Bumpy, darkest center about 45 % alpha, fading to 0 | match (every Bumpy) | 256x128 / 128x64 | 2:1 | WebP | yes | 8 KB / 4 KB | with the match art | `fx/contact-shadow-high.webp`, `fx/contact-shadow-low.webp` |
+| A4 | Bump impact burst: 6 frames in one horizontal strip, centered, at 60 fps playback over 100 ms (frames shown 16-17 ms each, last frame fades) | match: a Bump connecting | 6 x 256x256 = 1536x256 / 6 x 128x128 = 768x128 | 6:1 strip | WebP | yes | 90 KB / 35 KB | with the match art | `fx/impact-burst-high.webp`, `fx/impact-burst-low.webp` |
+| A4b | Brace shimmer: 6-frame loop, a shield arc read from above (fits the 2.5D ground ellipse, 0.57 vertical compression) | match: a Bumpy holding Brace | 6 x 256x256 / 6 x 128x128 | 6:1 strip | WebP | yes | 90 KB / 35 KB | with the match art | `fx/brace-shimmer-high.webp`, `fx/brace-shimmer-low.webp` |
+| A5 | Player marker set: 8 shapes (circle, square, triangle, diamond, pentagon, hexagon, star, cross) in the jelly style, white inner area for the number (the game writes the digit). Must work on top of any Bumpy and on the floor | match: badge above each Bumpy and the ground plate | SVG, 8 symbols with ids `marker-circle` … `marker-cross`, each in a 64x64 viewBox | 1:1 | SVG | yes | 20 KB | with the match art | `brand/markers.svg` |
+| A6 | Winner celebration: 8-frame burst (jelly confetti or crystal sparkle), not character-specific. Skipped with reduced motion | match end and round end, winner only | 8 x 384x384 = 3072x384 / 8 x 192x192 = 1536x192 | 8:1 strip | WebP | yes | 150 KB / 55 KB | on the first round end | `fx/celebration-high.webp`, `fx/celebration-low.webp` |
+| A7 | Jelly panel material (optional): tileable 256x256 highlight/noise texture overlaid at low opacity on panels and buttons. The look already exists as CSS tokens; this only adds texture | menus, lobby, results, cards | 256x256 (single tier) | 1:1, tileable | WebP | yes | 12 KB | when Bump opens | `brand/jelly-texture.webp` |
+| A8 | Audio: three music loops plus replacements for the 14 synthesized effects | whole game | music: 60-90 s loops; effects: 0.05-0.8 s | n/a | OGG + M4A | n/a | music 900 KB per loop (OGG); effects 15 KB each, 120 KB total | music: on the first user gesture in the menu (autoplay rule); effects: with the match | `audio/menu-loop.{ogg,m4a}`, `audio/lobby-loop.{ogg,m4a}`, `audio/match-loop.{ogg,m4a}`, `audio/sfx/<cue>.{ogg,m4a}` |
+
+### A8 effect cues (names are fixed by `games/bump/audio.js`)
+
+| Cue | When it plays |
+|---|---|
+| `tick` | countdown |
+| `go` | round start |
+| `bump` | your Bump |
+| `hit` | a hit you gave or took |
+| `hitFar` | a hit between others, quieter |
+| `blocked` | a Brace blocks |
+| `fall` | someone falls |
+| `fallMe` | you fall |
+| `warning` | a ring is about to collapse |
+| `sudden` | late round |
+| `win` | you win the round |
+| `roundEnd` | someone else wins the round |
+| `matchWin` | you win the match |
+| `matchEnd` | the match ends |
+
+## 4. Interface changes (no asset needed; done in code, F06-P)
+
+| Id | Change | Screen | Dimensions / layout rule | Status | Code |
+|---|---|---|---|---|---|
+| U1 | Adaptive camera: frames the people still playing inside the live island, eases between framings, respects the HUD and the touch controls | match | scale between "whole island" and 1.7x | done in F06-P | `games/bump/render/framing.js` |
+| U2 | Sticky action row in the lobby | lobby | footer at least 64 px plus the bottom safe area; content scrolls | done in F06-P | `online/OnlineLobby.jsx` |
+| U3 | Player labels anchored to their Bumpy, with de-collision | match | stem from badge to head; badges pushed apart vertically | done in F06-P | `render/identity.js`, `render/renderer.js` |
+| U4 | Dimmed arena while reconnecting | match (online) | 35 % navy veil | done in F06-P | `BumpGame.jsx` |
+| U5 | Shared volume for Runly Games (general, effects, music) | Bump settings, Runly Games catalog | — | done in F06-P | `games/shared/GameSoundControls.jsx` |
+
+## 5. Acceptance checks for each delivered file
+
+1. The path and name match the table. Both tiers are present when two are listed.
+2. Dimensions are exact and the weight is within budget.
+3. sRGB; no embedded ICC other than sRGB; no metadata with personal data.
+4. Alpha files have no halo on the navy game background or on the island.
+5. No UI text, numbers or names baked in (logo excepted).
+6. Strips: equal frames, left to right, no padding between frames.
+7. Audio loops are seamless, -1 dBFS peak, within loudness targets, with both OGG and M4A.
+8. A `SOURCE.sha256` entry for every file.
