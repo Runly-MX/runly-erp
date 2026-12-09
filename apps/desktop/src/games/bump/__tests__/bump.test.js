@@ -16,7 +16,7 @@ const ASSETS = fileURLToPath(new URL("../../../assets/games/bump/", import.meta.
 const json = (p) => JSON.parse(readFileSync(join(ASSETS, p), "utf8"));
 
 test("imported assets are byte-identical to the pinned Founder E09 hashes, and nothing else is there", () => {
-  const pinned = readFileSync(join(ASSETS, "SOURCE.sha256"), "utf8").trim().split("\n").map((l) => l.split(/\s+\*?/));
+  const pinned = readFileSync(join(ASSETS, "SOURCE.sha256"), "utf8").trim().split(/\r?\n/).map((l) => l.split(/\s+\*?/));
   for (const [hash, path] of pinned) assert.equal(createHash("sha256").update(readFileSync(join(ASSETS, path.replace(/^\.\//, "")))).digest("hex"), hash, path);
   const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
   const files = walk(ASSETS).filter((f) => !f.endsWith("SOURCE.sha256"));
