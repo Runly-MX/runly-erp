@@ -945,3 +945,22 @@ Detalle en `docs/RUNLY_EDGE_F03B_SHARED_COMMERCIAL_AUTHORITY.md`.
   - Runtime Rust en modo Edge (confirmar al acuse, sin cupos locales, devolución desde otra caja, estado, caída del Edge), impresión y administración bajo Edge, reverificación de los laboratorios Windows.
   - El criterio de dos cajas Windows reales **no se cumple**; F03-C no debe iniciarse hasta cerrarlo (F03-B2).
 
+
+## 35. Anexo F03-B3 (2026-12-08): devoluciones entre cajas, espacio Edge y cierre comercial
+
+Detalle en `docs/RUNLY_EDGE_F03B3_COMMERCIAL_INTEGRATION_CLOSEOUT.md` y la decisión
+en `docs/ADR_F03B3_DURABLE_COMMERCIAL_EVENTS.md`.
+
+- **Hecho.**
+  - Devolución entre cajas nativa (migración SQLite 10 aditiva de intención y resultado, sin ventas autónomas ficticias), confirmada solo por el acuse firmado del Edge, desde la UI real y con comprobante.
+  - Eventos duraderos `pos_commerce_event` con origen y generación de autoridad en la misma transacción.
+  - Historial, inventario compartido, panel de confirmaciones con incidencias supervisadas y administración local en navegador.
+  - Dos binarios Windows por loopback: 44/45 escenarios. Regresiones y migraciones completas en verde.
+- **Abierto.**
+  - B3-19: conexión TLS exterior de WebView2 no atribuida.
+  - Devolución con Edge detenido y revocación durante una devolución pendiente.
+  - Red física.
+- **Dictámenes.**
+  - Cierre de F03-B: APTO CON CONDICIONES.
+  - Inicio de F03-C: APTO CON CONDICIONES, solo con autorización.
+  - Producción: NO APTO.

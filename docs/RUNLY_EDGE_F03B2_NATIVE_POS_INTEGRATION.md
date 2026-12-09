@@ -50,3 +50,14 @@ edge-pos-lab, cargo `--lib`, eslint on touched files. Not clean:
 - Native sell through Edge (ack-gated, race, recovery, Edge down): APTO CON CONDICIONES (loopback only).
 - Cross-register refunds native, Edge history/admin UI, F03-C event metadata: NO APTO (not built).
 - Cierre completo de F03-B: NO APTO. Inicio de F03-C: NO APTO until cross-register refunds and event metadata exist.
+
+## F03-B3 follow-up (2026-12-08)
+
+The cross-register refund, Edge history/admin UI and F03-C event metadata were
+built in F03-B3 (`docs/RUNLY_EDGE_F03B3_COMMERCIAL_INTEGRATION_CLOSEOUT.md`).
+
+Regressions listed above:
+- `pos-lab` E3: the stable `REVOKED` code is the legitimate contract since F02-F. The expectation was updated; revocation behaviour is unchanged.
+- Lint: only the `src-tauri` target dirs are excluded now.
+- Pending suites: run, all PASS (including the full migration upgrade, M1–M9).
+- `edge-lab` S8 / `edge-pos-lab` B3-19: still open. The WebView2 external TLS connection is not attributed. Commercial operation completes without internet.

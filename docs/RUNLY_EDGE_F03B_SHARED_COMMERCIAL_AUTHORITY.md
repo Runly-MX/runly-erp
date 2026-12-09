@@ -97,3 +97,15 @@ Edge en reposo: 0 % CPU, 190 MB RSS. Objetivo preliminar p95 < 300 ms: cumplido 
 F03-B2 (antes de F03-C): modo Edge en el runtime Rust (punto 1 de la sección 8), actualización de `edge-lab` para dos procesos Windows reales vendiendo la última unidad y devolviendo entre cajas, interfaz de administración y reverificación de impresión. Después F03-C: delegaciones reales del híbrido, Edge de origen y generación en los eventos, reenvío al central.
 
 No se hizo push, despliegue ni cambios fuera de la base desechable.
+
+## 11. Actualización F03-B3 (2026-12-08)
+
+Lo pendiente de la sección 8 se cerró en F03-B3 (ver
+`docs/RUNLY_EDGE_F03B3_COMMERCIAL_INTEGRATION_CLOSEOUT.md`). Hay dos cajas
+Windows que venden y devuelven entre sí mediante el mismo Edge, y eventos con
+Edge de origen y generación. `verify-edge-commerce` sube a 20/20.
+
+Dictámenes actualizados:
+- Dos cajas Windows vendiendo y devolviendo: APTO CON CONDICIONES (loopback).
+- Cierre de F03-B: APTO CON CONDICIONES.
+- Inicio de F03-C: APTO CON CONDICIONES, sujeto a autorización.
