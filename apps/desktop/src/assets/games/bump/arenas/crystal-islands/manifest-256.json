@@ -1,0 +1,606 @@
+{
+  "version": "0.1-e07",
+  "texture": "arena-256.webp",
+  "size": [
+    2048,
+    1294
+  ],
+  "frameFormat": "x,y,width,height",
+  "frames": {
+    "island-base-large": {
+      "rect": [
+        4,
+        4,
+        414,
+        205
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        414,
+        205
+      ]
+    },
+    "island-base-medium": {
+      "rect": [
+        426,
+        4,
+        226,
+        145
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        226,
+        145
+      ]
+    },
+    "border-straight-cyan": {
+      "rect": [
+        660,
+        4,
+        256,
+        52
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        436,
+        89
+      ]
+    },
+    "border-straight-violet": {
+      "rect": [
+        924,
+        4,
+        256,
+        52
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        436,
+        89
+      ]
+    },
+    "border-curve-cyan": {
+      "rect": [
+        1188,
+        4,
+        256,
+        80
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        417,
+        131
+      ]
+    },
+    "border-curve-violet": {
+      "rect": [
+        1452,
+        4,
+        256,
+        78
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        435,
+        132
+      ]
+    },
+    "border-corner-cyan": {
+      "rect": [
+        1716,
+        4,
+        201,
+        159
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        201,
+        159
+      ]
+    },
+    "bumper-wide": {
+      "rect": [
+        4,
+        217,
+        256,
+        109
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        320,
+        136
+      ]
+    },
+    "bumper-curved": {
+      "rect": [
+        268,
+        217,
+        256,
+        112
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        282,
+        123
+      ]
+    },
+    "tile-hex-cyan": {
+      "rect": [
+        532,
+        217,
+        205,
+        159
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        205,
+        159
+      ]
+    },
+    "tile-hex-violet": {
+      "rect": [
+        745,
+        217,
+        176,
+        143
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        176,
+        143
+      ]
+    },
+    "tile-hex-pink": {
+      "rect": [
+        929,
+        217,
+        151,
+        122
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        151,
+        122
+      ]
+    },
+    "collapse-square-intact": {
+      "rect": [
+        1088,
+        217,
+        256,
+        198
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        289,
+        223
+      ]
+    },
+    "collapse-square-crack": {
+      "rect": [
+        1352,
+        217,
+        256,
+        200
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        286,
+        223
+      ]
+    },
+    "collapse-square-warning": {
+      "rect": [
+        1616,
+        217,
+        256,
+        211
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        272,
+        224
+      ]
+    },
+    "collapse-square-breaking": {
+      "rect": [
+        4,
+        436,
+        256,
+        206
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        277,
+        223
+      ]
+    },
+    "collapse-square-broken": {
+      "rect": [
+        268,
+        436,
+        256,
+        202
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        285,
+        225
+      ]
+    },
+    "crystal-center": {
+      "rect": [
+        532,
+        436,
+        512,
+        381
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        585,
+        435
+      ]
+    },
+    "crystal-cluster-cyan": {
+      "rect": [
+        1052,
+        436,
+        256,
+        256
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        257,
+        257
+      ]
+    },
+    "crystal-cluster-pink": {
+      "rect": [
+        1316,
+        436,
+        204,
+        231
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        204,
+        231
+      ]
+    },
+    "rock-flat": {
+      "rect": [
+        1528,
+        436,
+        229,
+        138
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        229,
+        138
+      ]
+    },
+    "arch-wide": {
+      "rect": [
+        1765,
+        436,
+        256,
+        153
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        410,
+        245
+      ]
+    },
+    "pillar-short": {
+      "rect": [
+        4,
+        825,
+        117,
+        187
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        117,
+        187
+      ]
+    },
+    "pad-bumper-small": {
+      "rect": [
+        129,
+        825,
+        160,
+        138
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        160,
+        138
+      ]
+    },
+    "pad-boost-idle": {
+      "rect": [
+        297,
+        825,
+        202,
+        122
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        202,
+        122
+      ]
+    },
+    "barrier-medium": {
+      "rect": [
+        507,
+        825,
+        235,
+        112
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        235,
+        112
+      ]
+    },
+    "rotor-six": {
+      "rect": [
+        750,
+        825,
+        256,
+        135
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        330,
+        174
+      ]
+    },
+    "destructible-intact": {
+      "rect": [
+        1014,
+        825,
+        203,
+        201
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        203,
+        201
+      ]
+    },
+    "destructible-cracked": {
+      "rect": [
+        1225,
+        825,
+        197,
+        199
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        197,
+        199
+      ]
+    },
+    "respawn-idle": {
+      "rect": [
+        1430,
+        825,
+        256,
+        153
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        276,
+        165
+      ]
+    },
+    "fx-crystal-burst-medium": {
+      "rect": [
+        1694,
+        825,
+        256,
+        191
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        281,
+        210
+      ]
+    },
+    "fx-shards-medium": {
+      "rect": [
+        4,
+        1034,
+        256,
+        136
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        261,
+        139
+      ]
+    },
+    "fx-crack-pink": {
+      "rect": [
+        268,
+        1034,
+        256,
+        123
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        303,
+        146
+      ]
+    },
+    "fx-ripple-medium": {
+      "rect": [
+        532,
+        1034,
+        167,
+        68
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        167,
+        68
+      ]
+    },
+    "fx-splash-medium": {
+      "rect": [
+        707,
+        1034,
+        126,
+        77
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.5
+      ],
+      "originalSize": [
+        126,
+        77
+      ]
+    },
+    "fx-fall-cyan": {
+      "rect": [
+        841,
+        1034,
+        125,
+        256
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        126,
+        259
+      ]
+    },
+    "ambient-mist-pink": {
+      "rect": [
+        974,
+        1034,
+        226,
+        122
+      ],
+      "pivotNormalized": [
+        0.5,
+        0.9
+      ],
+      "originalSize": [
+        226,
+        122
+      ]
+    }
+  },
+  "quality": 256,
+  "paddingPx": 4,
+  "status": "candidate"
+}

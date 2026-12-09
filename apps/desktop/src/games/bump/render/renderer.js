@@ -1,0 +1,274 @@
+// Runly Bump Canvas 2D renderer (2.5D). Reads sim state, never writes it: no physics here. Draw order from the E09 arena
+// contract: sky, falling actors behind the terrain, tiles by depth, inspector ground layer, actors + crystal by depth,
+// markers on top. Stable/warning tiles and the sky are cached in layers (one 1:1 copy per frame instead of 37 scaled
+// draws, the cost that matters on software raster); only collapsing tiles and actors are drawn live.
+import { BODY, FALL, TILE } from "../../../../../shared/games/bump/constants.js";
+import { crystalActive } from "../../../../../shared/games/bump/arena.js";
+import { ARENA_ART, EFFECT_ANCHORS, IDENTITY, effectKind } from "../catalog.js";
+import { createCamera } from "./projection.js";
+import { bodyRegion, clipFor, clipTimeMs, directionOf, keyframeAt } from "./animation.js";
+import { shapePath, textOn } from "./identity.js";
+
+const SQRT3 = Math.sqrt(3);
+const newCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+
+function drawFrame(ctx, img, frame, x, y, w, anchor = [0.5, 0.5]) {
+  const [fx, fy, fw, fh] = frame.rect;
+  const h = (w * fh) / fw;
+  ctx.drawImage(img, fx, fy, fw, fh, x - w * anchor[0], y - h * anchor[1], w, h);
+}
+
+export function createRenderer() {
+  let sky = null, skyKey = "", tiles = null, tilesKey = "";
+
+  function skyLayer(w, h, img) {
+    const key = `${w}x${h}:${img?.src ?? ""}`;
+    if (key === skyKey && sky) return sky;
+    sky ??= newCanvas(w, h);
+    sky.width = w; sky.height = h;
+    const c = sky.getContext("2d");
+    c.fillStyle = "#3a5fb0"; c.fillRect(0, 0, w, h);
+    if (img) { const k = Math.max(w / img.naturalWidth, h / img.naturalHeight); const iw = img.naturalWidth * k, ih = img.naturalHeight * k; c.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih); }
+    skyKey = key;
+    return sky;
+  }
+
+  function tileFrameName(t, R, def) {
+    if (t.state === "warning" || t.state === "breaking") return def.tile.warning;
+    return t.ring === R ? def.tile.outer : def.tile.inner;
+  }
+
+  function tileLayer(w, h, st, cam, arena, def) {
+    const a = st.arena;
+    const key = `${w}x${h}:${arena.img ? 1 : 0}:${a.tiles.map((t) => (t.state === "breaking" || t.state === "gone" ? "g" : t.state[0])).join("")}`;
+    if (key === tilesKey && tiles) return tiles;
+    tiles ??= newCanvas(w, h);
+    tiles.width = w; tiles.height = h;
+    const c = tiles.getContext("2d");
+    const order = a.tiles.filter((t) => t.state === "stable" || t.state === "warning").sort((p, q) => p.y - q.y || p.x - q.x);
+    const tw = def.tile.widthWorld * cam.scale;
+    for (const t of order) {
+      const [sx, sy] = cam.toScreen(t.x, t.y);
+      const frame = arena.img && arena.man?.frames[tileFrameName(t, a.radius, def)];
+      if (frame) drawFrame(c, arena.img, frame, sx, sy, tw, def.tile.anchor);
+      else { hexPath(c, cam, t.x, t.y); c.fillStyle = t.ring === a.radius ? "#8b6fd6" : "#4cc9f0"; c.fill(); }
+    }
+    tilesKey = key;
+    return tiles;
+  }
+
+  function hexPath(c, cam, x, y) {
+    c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const vx = [1, 0.5, -0.5, -1, -0.5, 0.5][i], vy = [0, SQRT3 / 2, SQRT3 / 2, 0, -SQRT3 / 2, -SQRT3 / 2][i];
+      const [sx, sy] = cam.toScreen(x + vx, y + vy);
+      if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy);
+    }
+    c.closePath();
+  }
+
+  function drawEffect(ctx, img, man, regionName, sx, sy, size, cam, p, alpha) {
+    const kind = effectKind(regionName);
+    const def = EFFECT_ANCHORS[kind];
+    const region = man.regions[regionName];
+    if (!def || !region || alpha <= 0) return;
+    const [rx, ry, rw, rh] = region.rect;
+    const w = def.width * cam.scale, h = (w * rh) / rw;
+    let x = sx, y = sy;
+    if (def.anchor === "body-centre") y -= size * 0.42;
+    if (def.anchor === "trail-back") { x -= p.fx * size * 0.45; y -= size * 0.3 + p.fy * size * 0.45 * cam.yc; }
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, rx, ry, rw, rh, x - w / 2, y - h / 2, w, h);
+    ctx.globalAlpha = 1;
+  }
+
+  function braceIndicator(ctx, cam, p, sx, sy, ratio) {
+    const rx = (BODY.radius + 0.14) * cam.scale, ry = rx * cam.yc;
+    ctx.fillStyle = "rgba(150, 235, 255, 0.18)";
+    ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = Math.max(2 * ratio, cam.scale * 0.05);
+    ctx.strokeStyle = "#e6fbff";
+    ctx.stroke();
+    const th = Math.atan2(p.fy, p.fx);
+    ctx.lineWidth = Math.max(4 * ratio, cam.scale * 0.11);
+    ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, th - 0.9, th + 0.9); ctx.stroke();
+  }
+
+  function drawActor(ctx, frame, p, x, y, drop, fade) {
+    const { cam, art, opts, view } = frame;
+    const c = art.chars[p.characterId];
+    const [sx, sy0] = cam.toScreen(x, y);
+    const sy = sy0 + drop;
+    const size = frame.def.characterWidthWorld * cam.scale;
+    const id = IDENTITY[p.slot % IDENTITY.length];
+    const supported = p.state !== "falling";
+    if (supported) {
+      ctx.fillStyle = "rgba(15, 30, 70, 0.32)";
+      ctx.beginPath(); ctx.ellipse(sx, sy, size * 0.3, size * 0.3 * cam.yc, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = Math.max(2 * frame.ratio, cam.scale * 0.035);
+      ctx.strokeStyle = id.color;
+      ctx.beginPath(); ctx.ellipse(sx, sy, BODY.radius * cam.scale, BODY.radius * cam.scale * cam.yc, 0, 0, Math.PI * 2); ctx.stroke();
+      if (p.state === "brace") braceIndicator(ctx, cam, p, sx, sy, frame.ratio);
+    }
+    if (!c?.img || !c.man) {
+      ctx.fillStyle = id.color; ctx.globalAlpha = fade;
+      ctx.beginPath(); ctx.arc(sx, sy - size * 0.3, size * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      return;
+    }
+    const hit = view.hits.get(p.slot);
+    const hitInfo = hit ? { kind: hit.kind, ageMs: opts.nowMs - hit.at } : null;
+    const clipName = clipFor(p, hitInfo);
+    const clip = c.man.clips[clipName] ?? c.man.clips.idle;
+    const kf = keyframeAt(clip, clipTimeMs(clipName, p, opts.worldMs, frame.alpha, hitInfo));
+    const reduced = opts.reduced;
+    const dir = directionOf(p.fx, p.fy);
+    const region = c.man.regions[bodyRegion(p.characterId, clip, dir)] ?? c.man.regions[`${p.characterId}_direction_front`];
+    const effect = clip.effect && opts.effects ? clip.effect : null;
+    const layer = effect ? EFFECT_ANCHORS[effectKind(effect)]?.layer : null;
+    const fxAlpha = fade * (kf.fxOpacity ?? 0);
+    if (effect && (layer === "ground" || layer === "back")) drawEffect(ctx, c.img, c.man, effect, sx, sy, size, cam, p, fxAlpha);
+    if (region) {
+      const [rx, ry, rw, rh] = region.rect, [l, t] = region.trim, [pvx, pvy] = region.pivot, [srcW, srcH] = region.sourceSize;
+      const k = size / srcW;
+      ctx.save();
+      ctx.translate(sx, sy + (reduced ? 0 : (kf.dy * size) / 200));
+      ctx.globalAlpha = fade * kf.opacity;
+      if (!reduced) { ctx.rotate(kf.rotation); ctx.scale(kf.sx, kf.sy); }
+      ctx.drawImage(c.img, rx, ry, rw, rh, (l - pvx * srcW) * k, (t - pvy * srcH) * k, rw * k, rh * k);
+      ctx.restore();
+    }
+    if (effect && layer === "front") drawEffect(ctx, c.img, c.man, effect, sx, sy, size, cam, p, fxAlpha);
+  }
+
+  function marker(ctx, frame, p, x, y) {
+    const { cam, ratio } = frame;
+    const id = IDENTITY[p.slot % IDENTITY.length];
+    const [sx, sy] = cam.toScreen(x, y);
+    const size = frame.def.characterWidthWorld * cam.scale;
+    const r = Math.max(9 * ratio, cam.scale * 0.15);
+    const by = sy - size * 0.98 - r;
+    shapePath(ctx, id.shape, sx, by, r);
+    ctx.fillStyle = id.color; ctx.fill();
+    ctx.lineWidth = 1.5 * ratio; ctx.strokeStyle = "rgba(8, 14, 40, 0.85)"; ctx.stroke();
+    ctx.fillStyle = textOn(id.color);
+    ctx.font = `700 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(p.slot + 1), sx, by + r * 0.06);
+    // Names only when they fit: with more than 4 participants the number + shape + colour badge identifies everyone and
+    // only your own name is written (tags of a cluster would cover each other).
+    if (frame.st.players.length > 4 && p.slot !== 0) return;
+    const label = p.name;
+    ctx.font = `650 ${Math.round(Math.max(11 * ratio, r * 0.9))}px system-ui, sans-serif`;
+    const tw = ctx.measureText(label).width + 10 * ratio, th = Math.max(16 * ratio, r * 1.3);
+    const ly = by - r - th / 2 - 3 * ratio;
+    ctx.fillStyle = "rgba(8, 14, 40, 0.72)";
+    ctx.beginPath(); ctx.roundRect(sx - tw / 2, ly - th / 2, tw, th, 4 * ratio); ctx.fill();
+    ctx.fillStyle = "#ffffff"; ctx.fillText(label, sx, ly + ratio);
+  }
+
+  function arrow(ctx, x0, y0, x1, y1, color, width) {
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const a = Math.atan2(y1 - y0, x1 - x0), s = width * 3.5;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(a - 0.45) * s, y1 - Math.sin(a - 0.45) * s); ctx.lineTo(x1 - Math.cos(a + 0.45) * s, y1 - Math.sin(a + 0.45) * s); ctx.fill();
+  }
+
+  // frame: { st, prev (Map slot -> {x, y}), alpha, art, view, opts, width, height, ratio }
+  function render(ctx, frame) {
+    const { st, width: w, height: h, art, opts, view } = frame;
+    const def = ARENA_ART[st.arenaId];
+    const cam = createCamera(w, h, st.arena.radius, def.projection);
+    Object.assign(frame, { cam, def });
+    const pos = (p) => { const q = frame.prev.get(p.slot); return q ? [q.x + (p.x - q.x) * frame.alpha, q.y + (p.y - q.y) * frame.alpha] : [p.x, p.y]; };
+
+    ctx.drawImage(skyLayer(w, h, art.sky), 0, 0);
+    // Falling actors sink behind the terrain.
+    for (const p of st.players) {
+      if (p.state !== "falling") continue;
+      const k = Math.min(1, (p.stateTicks + frame.alpha) / FALL.ticks);
+      const [x, y] = pos(p);
+      drawActor(ctx, frame, p, x, y, k * k * cam.scale * 2.2, 1 - k);
+    }
+    ctx.drawImage(tileLayer(w, h, st, cam, art.arena, def), 0, 0);
+    const tw = def.tile.widthWorld * cam.scale;
+    for (const t of st.arena.tiles) {
+      const [sx, sy] = cam.toScreen(t.x, t.y);
+      if (t.state === "warning" && art.arena.img) {
+        const crack = art.arena.man.frames[def.tile.crack];
+        const pulse = opts.reduced ? 1 : 0.65 + 0.35 * Math.sin((t.t / TILE.warningTicks) * Math.PI * 6);
+        ctx.globalAlpha = pulse;
+        if (crack) drawFrame(ctx, art.arena.img, crack, sx, sy, tw * 0.8, [0.5, 0.5]);
+        ctx.globalAlpha = 1;
+      } else if (t.state === "breaking" && art.arena.img) {
+        const k = (t.t + frame.alpha) / TILE.breakingTicks;
+        const tile = art.arena.man.frames[def.tile.warning], shards = art.arena.man.frames[def.tile.shards];
+        ctx.globalAlpha = Math.max(0, 1 - k);
+        if (tile) drawFrame(ctx, art.arena.img, tile, sx, sy + k * cam.scale * 0.9, tw, def.tile.anchor);
+        ctx.globalAlpha = Math.min(1, 1.4 - k);
+        if (shards && opts.effects) drawFrame(ctx, art.arena.img, shards, sx, sy - cam.scale * 0.1, tw * 0.9, [0.5, 0.5]);
+        ctx.globalAlpha = 1;
+      }
+    }
+    const insp = opts.inspector;
+    if (insp.tiles) {
+      ctx.font = `${Math.round(10 * frame.ratio)}px ui-monospace, monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (const t of st.arena.tiles) {
+        hexPath(ctx, cam, t.x, t.y);
+        ctx.lineWidth = frame.ratio; ctx.strokeStyle = { stable: "rgba(255,255,255,0.55)", warning: "#ffd166", breaking: "#ff5d73", gone: "rgba(255,93,115,0.35)" }[t.state]; ctx.stroke();
+        const [sx, sy] = cam.toScreen(t.x, t.y);
+        ctx.fillStyle = "#ffffff"; ctx.fillText(`${t.q},${t.r}`, sx, sy);
+      }
+    }
+
+    // Actors and the crystal, by depth.
+    const items = st.players.filter((p) => p.state !== "falling" && p.state !== "out").map((p) => { const [x, y] = pos(p); return { y, draw: () => drawActor(ctx, frame, p, x, y, 0, 1) }; });
+    const crystalOn = crystalActive(st.arena);
+    if (crystalOn && art.arena.img) {
+      const frameC = art.arena.man.frames[def.crystal.frame];
+      const c = st.arena.crystal;
+      const fade = c.state === "retiring" ? Math.max(0, 1 - c.t / (TILE.warningTicks + TILE.breakingTicks)) : 1;
+      items.push({ y: 0, draw: () => { const [sx, sy] = cam.toScreen(0, 0); ctx.globalAlpha = 0.25 + 0.75 * fade; if (frameC) drawFrame(ctx, art.arena.img, frameC, sx, sy, def.crystal.widthWorld * cam.scale, def.crystal.anchor); ctx.globalAlpha = 1; } });
+    }
+    items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+
+    if (insp.collisions || insp.pivots || insp.vectors) {
+      const lw = Math.max(1.5 * frame.ratio, 1);
+      for (const p of st.players) {
+        if (p.state === "out") continue;
+        const [x, y] = pos(p);
+        const [sx, sy] = cam.toScreen(x, y);
+        if (insp.collisions) {
+          ctx.lineWidth = lw; ctx.strokeStyle = p.state === "falling" ? "rgba(255,93,115,0.7)" : "#7CFFB2";
+          ctx.beginPath(); ctx.ellipse(sx, sy, BODY.radius * cam.scale, BODY.radius * cam.scale * cam.yc, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (insp.pivots) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(sx - 6 * frame.ratio, sy); ctx.lineTo(sx + 6 * frame.ratio, sy); ctx.moveTo(sx, sy - 6 * frame.ratio); ctx.lineTo(sx, sy + 6 * frame.ratio); ctx.stroke(); }
+        if (insp.vectors && (p.vx || p.vy)) { const [ex, ey] = cam.toScreen(x + p.vx * 0.3, y + p.vy * 0.3); arrow(ctx, sx, sy, ex, ey, "#ffd166", lw); }
+      }
+      if (insp.collisions && crystalOn) { const [sx, sy] = cam.toScreen(0, 0); ctx.strokeStyle = "#ff9ff3"; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(sx, sy, st.arena.crystalRadius * cam.scale, st.arena.crystalRadius * cam.scale * cam.yc, 0, 0, Math.PI * 2); ctx.stroke(); }
+      if (insp.vectors) for (const im of view.impulses) {
+        const age = opts.nowMs - im.at;
+        if (age > 700) continue;
+        const p = st.players[im.target];
+        if (!p) continue;
+        const [x, y] = pos(p);
+        const [sx, sy] = cam.toScreen(x, y), [ex, ey] = cam.toScreen(x + im.nx * im.impulse * 0.12, y + im.ny * im.impulse * 0.12);
+        ctx.globalAlpha = 1 - age / 700; arrow(ctx, sx, sy, ex, ey, "#ff5d73", lw * 1.6); ctx.globalAlpha = 1;
+      }
+    }
+
+    for (const p of st.players) {
+      if (p.state === "out" || p.state === "falling") continue;
+      const [x, y] = pos(p);
+      marker(ctx, frame, p, x, y);
+    }
+    return cam;
+  }
+
+  function release() {
+    for (const c of [sky, tiles]) if (c) { c.width = 0; c.height = 0; }
+    sky = null; tiles = null; skyKey = ""; tilesKey = "";
+  }
+
+  return { render, release };
+}
+

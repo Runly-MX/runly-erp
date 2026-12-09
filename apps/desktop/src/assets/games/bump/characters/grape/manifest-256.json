@@ -1,0 +1,1442 @@
+{
+  "version": "1.0.0-rc.1",
+  "method": "Original approved crop; provisional orientation mapping and shared procedural keyframes",
+  "atlas": "character-v1/grape-256.webp",
+  "regions": {
+    "grape_direction_front": {
+      "rect": [
+        2,
+        2,
+        173,
+        184
+      ],
+      "trim": [
+        41,
+        41,
+        214,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_front-256.png"
+    },
+    "grape_direction_front_right": {
+      "rect": [
+        179,
+        2,
+        149,
+        184
+      ],
+      "trim": [
+        53,
+        41,
+        202,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_front_right-256.png"
+    },
+    "grape_direction_right": {
+      "rect": [
+        332,
+        2,
+        133,
+        184
+      ],
+      "trim": [
+        61,
+        41,
+        194,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_right-256.png"
+    },
+    "grape_direction_back_right": {
+      "rect": [
+        469,
+        2,
+        131,
+        184
+      ],
+      "trim": [
+        62,
+        41,
+        193,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_back_right-256.png"
+    },
+    "grape_direction_back": {
+      "rect": [
+        604,
+        2,
+        169,
+        184
+      ],
+      "trim": [
+        43,
+        41,
+        212,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_back-256.png"
+    },
+    "grape_direction_back_left": {
+      "rect": [
+        777,
+        2,
+        140,
+        184
+      ],
+      "trim": [
+        58,
+        41,
+        198,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_back_left-256.png"
+    },
+    "grape_direction_left": {
+      "rect": [
+        2,
+        190,
+        132,
+        184
+      ],
+      "trim": [
+        62,
+        41,
+        194,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_left-256.png"
+    },
+    "grape_direction_front_left": {
+      "rect": [
+        138,
+        190,
+        149,
+        184
+      ],
+      "trim": [
+        53,
+        41,
+        202,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_direction_front_left-256.png"
+    },
+    "grape_pose_dizzy_stars": {
+      "rect": [
+        291,
+        190,
+        175,
+        184
+      ],
+      "trim": [
+        40,
+        41,
+        215,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_pose_dizzy_stars-256.png"
+    },
+    "grape_pose_cheer_big": {
+      "rect": [
+        470,
+        190,
+        148,
+        184
+      ],
+      "trim": [
+        54,
+        41,
+        202,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_pose_cheer_big-256.png"
+    },
+    "grape_expr_flattened_sad": {
+      "rect": [
+        622,
+        190,
+        215,
+        152
+      ],
+      "trim": [
+        20,
+        73,
+        235,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_expr_flattened_sad-256.png"
+    },
+    "grape_fx_splash_burst_ground_large": {
+      "rect": [
+        2,
+        378,
+        215,
+        144
+      ],
+      "trim": [
+        20,
+        81,
+        235,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_fx_splash_burst_ground_large-256.png"
+    },
+    "grape_fx_bump_trail_long": {
+      "rect": [
+        221,
+        378,
+        215,
+        100
+      ],
+      "trim": [
+        20,
+        125,
+        235,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_fx_bump_trail_long-256.png"
+    },
+    "grape_fx_shield_ring_horizontal": {
+      "rect": [
+        440,
+        378,
+        215,
+        135
+      ],
+      "trim": [
+        20,
+        90,
+        235,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_fx_shield_ring_horizontal-256.png"
+    },
+    "grape_fx_bubble_rescue_large": {
+      "rect": [
+        659,
+        378,
+        215,
+        169
+      ],
+      "trim": [
+        20,
+        56,
+        235,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_fx_bubble_rescue_large-256.png"
+    },
+    "grape_fx_respawn_circle_glow": {
+      "rect": [
+        2,
+        551,
+        215,
+        98
+      ],
+      "trim": [
+        20,
+        127,
+        235,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_fx_respawn_circle_glow-256.png"
+    },
+    "grape_fx_splash_center_small": {
+      "rect": [
+        221,
+        551,
+        215,
+        126
+      ],
+      "trim": [
+        20,
+        99,
+        235,
+        225
+      ],
+      "sourceSize": [
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.87890625
+      ],
+      "source": "character-v1/clean/grape_fx_splash_center_small-256.png"
+    }
+  },
+  "directions": [
+    "front",
+    "front_right",
+    "right",
+    "back_right",
+    "back",
+    "back_left",
+    "left",
+    "front_left"
+  ],
+  "clips": {
+    "idle": {
+      "durationMs": 1800,
+      "loop": true,
+      "body": "directional",
+      "effect": null,
+      "frames": [
+        {
+          "durationMs": 225.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 225.0,
+          "sx": 0.9758,
+          "sy": 1.0247,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 225.0,
+          "sx": 0.9662,
+          "sy": 1.035,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 225.0,
+          "sx": 0.9758,
+          "sy": 1.0247,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 225.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 225.0,
+          "sx": 1.0254,
+          "sy": 0.9753,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 225.0,
+          "sx": 1.0363,
+          "sy": 0.965,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 225.0,
+          "sx": 1.0254,
+          "sy": 0.9753,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        }
+      ]
+    },
+    "walk": {
+      "durationMs": 450,
+      "loop": true,
+      "body": "directional",
+      "effect": null,
+      "frames": [
+        {
+          "durationMs": 56.25,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": -0.0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 56.25,
+          "sx": 0.9528,
+          "sy": 1.0495,
+          "dy": -5.657,
+          "rotation": 0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 56.25,
+          "sx": 0.9346,
+          "sy": 1.07,
+          "dy": -8.0,
+          "rotation": 0.045,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 56.25,
+          "sx": 0.9528,
+          "sy": 1.0495,
+          "dy": -5.657,
+          "rotation": 0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 56.25,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": -0.0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 56.25,
+          "sx": 1.0521,
+          "sy": 0.9505,
+          "dy": -5.657,
+          "rotation": -0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 56.25,
+          "sx": 1.0753,
+          "sy": 0.93,
+          "dy": -8.0,
+          "rotation": -0.045,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 56.25,
+          "sx": 1.0521,
+          "sy": 0.9505,
+          "dy": -5.657,
+          "rotation": -0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        }
+      ]
+    },
+    "run": {
+      "durationMs": 280,
+      "loop": true,
+      "body": "directional",
+      "effect": null,
+      "frames": [
+        {
+          "durationMs": 35.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": -0.0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 35.0,
+          "sx": 0.9528,
+          "sy": 1.0495,
+          "dy": -9.192,
+          "rotation": 0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 35.0,
+          "sx": 0.9346,
+          "sy": 1.07,
+          "dy": -13.0,
+          "rotation": 0.045,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 35.0,
+          "sx": 0.9528,
+          "sy": 1.0495,
+          "dy": -9.192,
+          "rotation": 0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 35.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": -0.0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 35.0,
+          "sx": 1.0521,
+          "sy": 0.9505,
+          "dy": -9.192,
+          "rotation": -0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 35.0,
+          "sx": 1.0753,
+          "sy": 0.93,
+          "dy": -13.0,
+          "rotation": -0.045,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 35.0,
+          "sx": 1.0521,
+          "sy": 0.9505,
+          "dy": -9.192,
+          "rotation": -0.0318,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        }
+      ]
+    },
+    "bump_charge": {
+      "durationMs": 80,
+      "loop": false,
+      "body": "directional",
+      "effect": null,
+      "frames": [
+        {
+          "durationMs": 20.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 20.0,
+          "sx": 1.0733,
+          "sy": 0.9317,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.866
+        },
+        {
+          "durationMs": 20.0,
+          "sx": 1.1467,
+          "sy": 0.8721,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.866
+        },
+        {
+          "durationMs": 20.0,
+          "sx": 1.22,
+          "sy": 0.8197,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "bump_dash": {
+      "durationMs": 180,
+      "loop": false,
+      "body": "directional",
+      "effect": "grape_fx_bump_trail_long",
+      "frames": [
+        {
+          "durationMs": 30.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 30.0,
+          "sx": 1.1646,
+          "sy": 0.8587,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.5878
+        },
+        {
+          "durationMs": 30.0,
+          "sx": 1.2663,
+          "sy": 0.7897,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9511
+        },
+        {
+          "durationMs": 30.0,
+          "sx": 1.2663,
+          "sy": 0.7897,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9511
+        },
+        {
+          "durationMs": 30.0,
+          "sx": 1.1646,
+          "sy": 0.8587,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.5878
+        },
+        {
+          "durationMs": 30.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "brace": {
+      "durationMs": 650,
+      "loop": false,
+      "body": "directional",
+      "effect": "grape_fx_shield_ring_horizontal",
+      "frames": [
+        {
+          "durationMs": 81.25,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 81.25,
+          "sx": 1.1041,
+          "sy": 0.9057,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 81.25,
+          "sx": 1.1876,
+          "sy": 0.842,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 81.25,
+          "sx": 1.234,
+          "sy": 0.8104,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 81.25,
+          "sx": 1.234,
+          "sy": 0.8104,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 81.25,
+          "sx": 1.1876,
+          "sy": 0.842,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 81.25,
+          "sx": 1.1041,
+          "sy": 0.9057,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 81.25,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "light_hit": {
+      "durationMs": 180,
+      "loop": false,
+      "body": "directional",
+      "effect": "grape_fx_splash_center_small",
+      "frames": [
+        {
+          "durationMs": 45.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 45.0,
+          "sx": 1.1992,
+          "sy": 0.8339,
+          "dy": 0,
+          "rotation": 0.1386,
+          "opacity": 1,
+          "fxOpacity": 0.866
+        },
+        {
+          "durationMs": 45.0,
+          "sx": 1.1992,
+          "sy": 0.8339,
+          "dy": 0,
+          "rotation": 0.1386,
+          "opacity": 1,
+          "fxOpacity": 0.866
+        },
+        {
+          "durationMs": 45.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "heavy_hit": {
+      "durationMs": 350,
+      "loop": false,
+      "body": "directional",
+      "effect": "grape_fx_splash_burst_ground_large",
+      "frames": [
+        {
+          "durationMs": 58.333333333333336,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 58.333333333333336,
+          "sx": 1.1352,
+          "sy": 0.8809,
+          "dy": 0,
+          "rotation": 0.1881,
+          "opacity": 1,
+          "fxOpacity": 0.5878
+        },
+        {
+          "durationMs": 58.333333333333336,
+          "sx": 1.2187,
+          "sy": 0.8205,
+          "dy": 0,
+          "rotation": 0.3043,
+          "opacity": 1,
+          "fxOpacity": 0.9511
+        },
+        {
+          "durationMs": 58.333333333333336,
+          "sx": 1.2187,
+          "sy": 0.8205,
+          "dy": 0,
+          "rotation": 0.3043,
+          "opacity": 1,
+          "fxOpacity": 0.9511
+        },
+        {
+          "durationMs": 58.333333333333336,
+          "sx": 1.1352,
+          "sy": 0.8809,
+          "dy": 0,
+          "rotation": 0.1881,
+          "opacity": 1,
+          "fxOpacity": 0.5878
+        },
+        {
+          "durationMs": 58.333333333333336,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "stunned": {
+      "durationMs": 600,
+      "loop": true,
+      "body": "grape_pose_dizzy_stars",
+      "effect": null,
+      "frames": [
+        {
+          "durationMs": 100.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": 0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 100.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": 0,
+          "rotation": 0.1039,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 100.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": 0,
+          "rotation": 0.1039,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 100.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": 0,
+          "rotation": 0.0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 100.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": 0,
+          "rotation": -0.1039,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 100.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": 0,
+          "rotation": -0.1039,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        }
+      ]
+    },
+    "falling": {
+      "durationMs": 600,
+      "loop": false,
+      "body": "directional",
+      "effect": null,
+      "frames": [
+        {
+          "durationMs": 75.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0.0,
+          "rotation": 0.0,
+          "opacity": 1.0,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 75.0,
+          "sx": 0.9071,
+          "sy": 0.9071,
+          "dy": 7.143,
+          "rotation": 0.2857,
+          "opacity": 0.8571,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 75.0,
+          "sx": 0.8143,
+          "sy": 0.8143,
+          "dy": 14.286,
+          "rotation": 0.5714,
+          "opacity": 0.7143,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 75.0,
+          "sx": 0.7214,
+          "sy": 0.7214,
+          "dy": 21.429,
+          "rotation": 0.8571,
+          "opacity": 0.5714,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 75.0,
+          "sx": 0.6286,
+          "sy": 0.6286,
+          "dy": 28.571,
+          "rotation": 1.1429,
+          "opacity": 0.4286,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 75.0,
+          "sx": 0.5357,
+          "sy": 0.5357,
+          "dy": 35.714,
+          "rotation": 1.4286,
+          "opacity": 0.2857,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 75.0,
+          "sx": 0.4429,
+          "sy": 0.4429,
+          "dy": 42.857,
+          "rotation": 1.7143,
+          "opacity": 0.1429,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 75.0,
+          "sx": 0.35,
+          "sy": 0.35,
+          "dy": 50.0,
+          "rotation": 2.0,
+          "opacity": 0.0,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "rescue": {
+      "durationMs": 1000,
+      "loop": true,
+      "body": "directional",
+      "effect": "grape_fx_bubble_rescue_large",
+      "frames": [
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -12.0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -8.464,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -7.0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -8.464,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -12.0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -15.536,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -17.0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        },
+        {
+          "durationMs": 125.0,
+          "sx": 1,
+          "sy": 1,
+          "dy": -15.536,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7
+        }
+      ]
+    },
+    "respawn": {
+      "durationMs": 400,
+      "loop": false,
+      "body": "directional",
+      "effect": "grape_fx_respawn_circle_glow",
+      "frames": [
+        {
+          "durationMs": 50.0,
+          "sx": 0.7,
+          "sy": 0.7,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 0.0,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 50.0,
+          "sx": 0.7429,
+          "sy": 0.7429,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 0.1429,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 50.0,
+          "sx": 0.7857,
+          "sy": 0.7857,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 0.2857,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 50.0,
+          "sx": 0.8286,
+          "sy": 0.8286,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 0.4286,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 50.0,
+          "sx": 0.8714,
+          "sy": 0.8714,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 0.5714,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 50.0,
+          "sx": 0.9143,
+          "sy": 0.9143,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 0.7143,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 50.0,
+          "sx": 0.9571,
+          "sy": 0.9571,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 0.8571,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 50.0,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1.0,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "victory": {
+      "durationMs": 1400,
+      "loop": false,
+      "body": "grape_pose_cheer_big",
+      "effect": "grape_fx_splash_center_small",
+      "frames": [
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -0.0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -9.861,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.2817
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -18.922,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.5406
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -26.451,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7557
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -31.837,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9096
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -34.644,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9898
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -34.644,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9898
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -31.837,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9096
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -26.451,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7557
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -18.922,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.5406
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -9.861,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.2817
+        },
+        {
+          "durationMs": 116.66666666666667,
+          "sx": 1,
+          "sy": 1,
+          "dy": -0.0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        }
+      ]
+    },
+    "defeat": {
+      "durationMs": 900,
+      "loop": false,
+      "body": "grape_expr_flattened_sad",
+      "effect": null,
+      "frames": [
+        {
+          "durationMs": 112.5,
+          "sx": 1.0,
+          "sy": 1.0,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        },
+        {
+          "durationMs": 112.5,
+          "sx": 1.0171,
+          "sy": 0.9829,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 112.5,
+          "sx": 1.0343,
+          "sy": 0.9657,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 112.5,
+          "sx": 1.0514,
+          "sy": 0.9486,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 112.5,
+          "sx": 1.0686,
+          "sy": 0.9314,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.9749
+        },
+        {
+          "durationMs": 112.5,
+          "sx": 1.0857,
+          "sy": 0.9143,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.7818
+        },
+        {
+          "durationMs": 112.5,
+          "sx": 1.1029,
+          "sy": 0.8971,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.4339
+        },
+        {
+          "durationMs": 112.5,
+          "sx": 1.12,
+          "sy": 0.88,
+          "dy": 0,
+          "rotation": 0,
+          "opacity": 1,
+          "fxOpacity": 0.0
+        }
+      ]
+    }
+  },
+  "quality": 256,
+  "coordinateContract": "trim=[left,top,right,bottom] exclusive; rect=[x,y,w,h]; pivot normalized against sourceSize; rotation radians; dy in reference pixels at 200 px display size"
+}

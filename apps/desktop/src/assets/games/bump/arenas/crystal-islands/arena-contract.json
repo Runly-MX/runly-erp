@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "1.0",
+  "arenaId": "crystal-islands",
+  "version": "1.0.0-rc.1",
+  "status": "integration-candidate-not-game-certified",
+  "source": "Founder E08 RC1; existing E07 atlases unchanged",
+  "maxPlayers": 8,
+  "characterCatalog": "../../character-catalog.json",
+  "qualities": {
+    "128": {
+      "manifest": "manifest-128.json",
+      "atlas": "arena-128.webp",
+      "background": "sky-840.webp",
+      "dprCap": 1.25
+    },
+    "256": {
+      "manifest": "manifest-256.json",
+      "atlas": "arena-256.webp",
+      "background": "sky-1600.webp",
+      "dprCap": 2
+    }
+  },
+  "geometry": {
+    "type": "flat-top-axial-hex",
+    "radiusOptions": [
+      2,
+      3,
+      4
+    ],
+    "defaultRadius": 3,
+    "tileCounts": {
+      "2": 19,
+      "3": 37,
+      "4": 61
+    },
+    "tileCircumradius": 1,
+    "worldCenter": "x=1.5*q; y=sqrt(3)*(r+q/2)",
+    "ring": "max(abs(q),abs(r),abs(q+r))",
+    "support": "center sample; on shared edge prefer any supported tile",
+    "collisionAuthority": "independent of alpha/bitmap; final server authoritative",
+    "projection": {
+      "type": "orthographic-2.5d",
+      "yCompression": 0.57,
+      "screenCenter": [
+        0.5,
+        0.49
+      ],
+      "scale": "min(width/(3*radius+3.6),height/(2*sqrt(3)*radius*0.57+3.8))"
+    },
+    "character": {
+      "visualWidthWorld": 1.25,
+      "previewCollisionRadius": 0.275,
+      "spawnSingleWithCenterObstacle": [
+        0,
+        -1.15
+      ],
+      "note": "visual scale and center-sample support are provisional; not competitive collision contract"
+    }
+  },
+  "tileRender": {
+    "widthWorld": 2.03,
+    "heightOverWidth": 0.78,
+    "anchor": [
+      0.5,
+      0.34
+    ],
+    "states": {
+      "stableInterior": "tile-hex-cyan",
+      "stableOuter": "tile-hex-violet",
+      "warning": "tile-hex-pink",
+      "breaking": "tile-hex-pink",
+      "gone": null
+    },
+    "warningOverlay": "fx-crack-pink",
+    "breakingEffect": "fx-shards-medium",
+    "warningSeconds": 1.2,
+    "breakingSeconds": 0.45,
+    "supportByState": {
+      "stable": true,
+      "warning": true,
+      "breaking": false,
+      "gone": false
+    },
+    "ringPolicy": "outermost non-gone ring only; manual individual collapse allowed in lab; center not auto-collapsed",
+    "autoIntervalSecondsLab": 8
+  },
+  "props": {
+    "center": {
+      "frame": "crystal-center",
+      "tile": [
+        0,
+        0
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "widthWorld": 1.7,
+      "previewCollisionRadius": 0.65,
+      "activeOnlyWhileSupported": true
+    },
+    "reserved": [
+      "border-straight-cyan",
+      "border-straight-violet",
+      "border-curve-cyan",
+      "border-curve-violet",
+      "border-corner-cyan",
+      "bumper-wide",
+      "bumper-curved",
+      "pad-bumper-small",
+      "pad-boost-idle",
+      "barrier-medium",
+      "rotor-six",
+      "destructible-intact",
+      "destructible-cracked",
+      "respawn-idle"
+    ]
+  },
+  "drawOrder": [
+    "background",
+    "ambient mist",
+    "falling actors behind terrain",
+    "tiles sorted by world y",
+    "debug overlay",
+    "supported actors and active props sorted by world y",
+    "particles"
+  ],
+  "network": {
+    "status": "not implemented",
+    "authority": "server for outcomes, collisions, collapse ticks and identities",
+    "proposedStateFields": [
+      "arenaId",
+      "contractVersion",
+      "matchId",
+      "serverTick",
+      "tile axial coordinates and state",
+      "player positions and state"
+    ],
+    "note": "proposed integration fields, not an existing wire protocol"
+  },
+  "excluded": [
+    "RGB checkerboard cloud and waterfall sheets",
+    "square collapse art for hex geometry",
+    "solid island under holes",
+    "unverified prop collisions"
+  ],
+  "pending": [
+    "browser visual and device certification",
+    "anatomical pivots and mirrored directions",
+    "calibration of projection and seams on real canvas",
+    "production physics, bots, networking and game mode rules",
+    "ambient alpha reconstruction or regeneration optional later"
+  ]
+}
