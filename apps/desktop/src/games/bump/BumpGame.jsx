@@ -5,10 +5,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Button, Dialog, DialogPortal } from "@runly/ui";
-import { LayoutGrid, Pause, Play, X } from "lucide-react";
+import { LayoutGrid, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import "./bump.css";
 import { useAuth } from "../../auth/AuthProvider";
 import { useActiveCompany } from "../../company/ActiveCompanyProvider";
+import { miraiSounds, useMiraiSoundPrefs } from "../../lib/mirai/soundsBrowser";
 import { createGameStore } from "../shared/gameStore.js";
 import { createFrameStats } from "../shared/frameStats.js";
 import { createImageCache } from "../shared/imageCache.js";
@@ -16,6 +17,7 @@ import { CHARACTERS, QUALITIES } from "./catalog.js";
 import { artPaths, imageUrl, loadManifest, releaseManifests } from "./assets.js";
 import { createRenderer } from "./render/renderer.js";
 import { clearControls, createControls, frameOf, isGameKey, keyDown, keyUp } from "./controls.js";
+import { createBumpAudio } from "./audio.js";
 import { cleanSetup, createRun, hudKey, hudOf, tickRun } from "./match.js";
 import TouchControls from "./TouchControls.jsx";
 import Setup from "./hud/Setup.jsx";
@@ -35,6 +37,9 @@ export default function BumpGame({ open, onExit, onClose }) {
   const { activeCompanyId } = useActiveCompany();
   const store = useMemo(() => createGameStore("bump", { companyId: activeCompanyId, userId: userProfile?.id }), [activeCompanyId, userProfile?.id]);
   const reducedAuto = useMemo(prefersReduced, []);
+  const prefs = useMiraiSoundPrefs();
+  const audible = prefs.enabled && prefs.channels.game;
+  const audioRef = useRef(null); if (!audioRef.current) audioRef.current = createBumpAudio(miraiSounds);
   const [setup, setSetup] = useState(() => cleanSetup(store.prefs().setup));
   const set = useCallback((patch) => setSetup((s) => { const next = cleanSetup({ ...s, ...patch }); store.savePrefs({ setup: next }); return next; }), [store]);
   const reduced = setup.reduced ?? reducedAuto;
@@ -111,6 +116,7 @@ export default function BumpGame({ open, onExit, onClose }) {
   const pause = useCallback(() => {
     if (screenRef.current !== "match" || pausedRef.current || run.current?.st.mode.phase === "matchEnd") return;
     clearControls(controlsRef.current);
+    audioRef.current.suspend();
     setPaused(true);
   }, []);
   const resume = useCallback(() => { run.current?.fixed.reset(); setPaused(false); stageRef.current?.focus(); }, []);
@@ -133,7 +139,7 @@ export default function BumpGame({ open, onExit, onClose }) {
     if (!open || !canvasEl) return undefined;
     const canvas = canvasEl;
     const ctx = canvas.getContext("2d", { alpha: false });
-    let raf = 0, last = performance.now(), key = "", frames = 0, fpsAt = last;
+    let raf = 0, last = performance.now(), key = "", cd = 0, frames = 0, fpsAt = last;
     const fit = () => {
       const q = art.current.quality ?? "standard";
       const dpr = Math.min(globalThis.devicePixelRatio || 1, QUALITIES[q].dprCap) * TIER_DPR[statsRef.current.tier()];
@@ -153,7 +159,7 @@ export default function BumpGame({ open, onExit, onClose }) {
       const live = readyRef.current && !pausedRef.current;
       if (live) {
         r.fixed.advance(elapsed, () => {
-          for (const e of tickRun(r, frameOf(controlsRef.current), now)) if (e.type === "matchEnd") onMatchEnd(e);
+          for (const e of tickRun(r, frameOf(controlsRef.current), now)) { audioRef.current.event(e); if (e.type === "matchEnd") onMatchEnd(e); }
         });
         r.realMs += Math.min(elapsed, 0.25) * 1000;
         r.worldMs += elapsed * 1000;
@@ -168,7 +174,7 @@ export default function BumpGame({ open, onExit, onClose }) {
       }
       const h = hudOf(r.st);
       const k = hudKey(h);
-      if (k !== key) { key = k; setHud(h); }
+      if (k !== key) { if (live && h.phase === "countdown" && h.countdown !== cd) audioRef.current.play("tick"); cd = h.countdown; key = k; setHud(h); }
       frames++;
       const ds = canvas.dataset;
       const setD = (n, v) => { if (ds[n] !== v) ds[n] = v; };
@@ -204,6 +210,7 @@ export default function BumpGame({ open, onExit, onClose }) {
 
   useEffect(() => () => {
     cacheRef.current?.dispose();
+    audioRef.current?.dispose();
     rendererRef.current?.release();
     releaseManifests();
     run.current = null;
@@ -219,6 +226,11 @@ export default function BumpGame({ open, onExit, onClose }) {
     if (!e.repeat && !paused) keyDown(controlsRef.current, e.code);
   };
   const onKeyUp = (e) => { if (isGameKey(e.code)) keyUp(controlsRef.current, e.code); };
+
+  const toggleSound = () => {
+    if (audible) { miraiSounds.setEnabled(false); audioRef.current.stopAll(); return; }
+    miraiSounds.setEnabled(true); miraiSounds.setChannel("game", true);
+  };
 
   if (screen === "lab") return <BumpLab open onExit={() => setScreen("setup")} onClose={onClose} />;
 
@@ -255,6 +267,7 @@ export default function BumpGame({ open, onExit, onClose }) {
               )}
               <div className="pointer-events-auto flex items-center gap-2">
                 {inMatch && !matchEnd && <button type="button" className="bump-icon-btn" onClick={paused ? resume : pause} disabled={!ready} aria-label={paused ? "Reanudar" : "Pausar"} data-testid="bump-pause">{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}</button>}
+                <button type="button" className="bump-icon-btn" onClick={toggleSound} aria-label={audible ? "Silenciar" : "Activar sonido"} aria-pressed={!audible} data-testid="bump-sound">{audible ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}</button>
                 <button type="button" className="bump-icon-btn" onClick={onExit} aria-label="Volver a los juegos"><LayoutGrid size={18} aria-hidden /></button>
                 <button type="button" className="bump-icon-btn" onClick={onClose} aria-label="Cerrar Runly Bump" data-testid="bump-close"><X size={18} aria-hidden /></button>
               </div>
