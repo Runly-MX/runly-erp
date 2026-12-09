@@ -39,23 +39,33 @@ export function createRenderer() {
     return t.ring === R ? def.tile.outer : def.tile.inner;
   }
 
-  function tileLayer(w, h, st, cam, arena, def) {
+  // Stable/warning tiles in a cached layer with a margin around the canvas. While the framing camera moves, the layer is
+  // drawn scaled and shifted (one drawImage) and re-rasterised at most every TILE_REDRAW_MS, or at once when tiles change
+  // or the camera settles: 37 tile draws per frame is the cost that matters on software raster.
+  const TILE_REDRAW_MS = 120;
+  let tilesCam = null, tilesAt = -1e9, tilesPad = 0;
+  function drawTiles(ctx, w, h, st, cam, arena, def, nowMs) {
     const a = st.arena;
-    const key = `${w}x${h}:${cam.scale.toFixed(3)}:${cam.cx.toFixed(1)}:${cam.cy.toFixed(1)}:${arena.img ? 1 : 0}:${a.tiles.map((t) => (t.state === "breaking" || t.state === "gone" ? "g" : t.state[0])).join("")}`;
-    if (key === tilesKey && tiles) return tiles;
-    tiles ??= newCanvas(w, h);
-    tiles.width = w; tiles.height = h;
-    const c = tiles.getContext("2d");
-    const order = a.tiles.filter((t) => t.state === "stable" || t.state === "warning").sort((p, q) => p.y - q.y || p.x - q.x);
-    const tw = def.tile.widthWorld * cam.scale;
-    for (const t of order) {
-      const [sx, sy] = cam.toScreen(t.x, t.y);
-      const frame = arena.img && arena.man?.frames[tileFrameName(t, a.radius, def)];
-      if (frame) drawFrame(c, arena.img, frame, sx, sy, tw, def.tile.anchor);
-      else { hexPath(c, cam, t.x, t.y); c.fillStyle = t.ring === a.radius ? "#8b6fd6" : "#4cc9f0"; c.fill(); }
+    const key = `${w}x${h}:${arena.img ? 1 : 0}:${a.tiles.map((t) => (t.state === "breaking" || t.state === "gone" ? "g" : t.state[0])).join("")}`;
+    const still = tilesCam && Math.abs(cam.scale / tilesCam.scale - 1) < 1e-4 && Math.abs(cam.cx - tilesCam.cx) < 0.05 && Math.abs(cam.cy - tilesCam.cy) < 0.05;
+    if (!(key === tilesKey && tiles && (still || (!cam.settled && nowMs - tilesAt < TILE_REDRAW_MS)))) {
+      tilesPad = Math.round(Math.max(w, h) * 0.15);
+      tiles ??= newCanvas(1, 1);
+      tiles.width = w + 2 * tilesPad; tiles.height = h + 2 * tilesPad;
+      const c = tiles.getContext("2d");
+      c.translate(tilesPad, tilesPad);
+      const order = a.tiles.filter((t) => t.state === "stable" || t.state === "warning").sort((p, q) => p.y - q.y || p.x - q.x);
+      const tw = def.tile.widthWorld * cam.scale;
+      for (const t of order) {
+        const [sx, sy] = cam.toScreen(t.x, t.y);
+        const frame = arena.img && arena.man?.frames[tileFrameName(t, a.radius, def)];
+        if (frame) drawFrame(c, arena.img, frame, sx, sy, tw, def.tile.anchor);
+        else { hexPath(c, cam, t.x, t.y); c.fillStyle = t.ring === a.radius ? "#8b6fd6" : "#4cc9f0"; c.fill(); }
+      }
+      tilesKey = key; tilesCam = { scale: cam.scale, cx: cam.cx, cy: cam.cy }; tilesAt = nowMs;
     }
-    tilesKey = key;
-    return tiles;
+    const k = cam.scale / tilesCam.scale;
+    ctx.drawImage(tiles, cam.cx - (tilesCam.cx + tilesPad) * k, cam.cy - (tilesCam.cy + tilesPad) * k, tiles.width * k, tiles.height * k);
   }
 
   function hexPath(c, cam, x, y) {
@@ -197,7 +207,7 @@ export function createRenderer() {
   let view = null, viewAt = 0;
   function cameraFor(frame, def) {
     const { st, width: w, height: h, opts } = frame;
-    if (!opts.frame) { view = null; return createCamera(w, h, st.arena.radius, def.projection); }
+    if (!opts.frame) { view = null; return Object.assign(createCamera(w, h, st.arena.radius, def.projection), { settled: true }); }
     const yc = def.projection.yCompression;
     const points = opts.reduced
       ? st.arena.tiles.filter((t) => t.state !== "gone").map((t) => [t.x, t.y])
@@ -205,7 +215,7 @@ export function createRenderer() {
     const target = frameTarget({ width: w, height: h, radius: st.arena.radius, yc, insets: opts.frame.insets, points, maxScale: maxScaleFor(frame.ratio) });
     view = easeView(view, target, (opts.nowMs - viewAt) / 1000, { snap: opts.reduced || !viewAt || opts.nowMs - viewAt > 500 });
     viewAt = opts.nowMs;
-    return createCamera(w, h, st.arena.radius, def.projection, view);
+    return Object.assign(createCamera(w, h, st.arena.radius, def.projection, view), { settled: view === target });
   }
 
   function arrow(ctx, x0, y0, x1, y1, color, width) {
@@ -231,7 +241,7 @@ export function createRenderer() {
       const [x, y] = pos(p);
       drawActor(ctx, frame, p, x, y, k * k * cam.scale * 2.2, 1 - k);
     }
-    ctx.drawImage(tileLayer(w, h, st, cam, art.arena, def), 0, 0);
+    drawTiles(ctx, w, h, st, cam, art.arena, def, opts.nowMs ?? 0);
     const tw = def.tile.widthWorld * cam.scale;
     for (const t of st.arena.tiles) {
       const [sx, sy] = cam.toScreen(t.x, t.y);
@@ -304,7 +314,7 @@ export function createRenderer() {
 
   function release() {
     for (const c of [sky, tiles]) if (c) { c.width = 0; c.height = 0; }
-    sky = null; tiles = null; skyKey = ""; tilesKey = ""; view = null; viewAt = 0;
+    sky = null; tiles = null; skyKey = ""; tilesKey = ""; tilesCam = null; view = null; viewAt = 0;
   }
 
   return { render, release };
