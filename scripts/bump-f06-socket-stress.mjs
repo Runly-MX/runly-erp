@@ -1,0 +1,100 @@
+// F06-B browser stress of the games socket races on the PRIVATE pair (API 4090, web 5290; see verify-runly-bump-f04.mjs).
+// One E2E user per engine sits in a lobby while the test forces, through a WebSocket route, the orderings that produced
+// the F05 "WebSocket is already in CLOSING or CLOSED state" error: the socket closed before it opens, closed right
+// after it opens (during login), and plain drops. Then rooms are created and left in quick succession. Pass = the lobby
+// comes back every time, never more than one live socket, and no console or page errors.
+//   node --env-file=.env scripts/bump-f06-socket-stress.mjs [--cycles=30]
+import { chromium, webkit, devices } from 'playwright'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+
+const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
+const CYCLES = Number(arg('cycles', '30'))
+const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+const COMPANY = '01a104ec-6405-7281-87f3-5f80cef7a306'
+const USERS = [{ identifier: process.env.E2E_USER_EMAIL, password: process.env.E2E_USER_PASSWORD }, ...JSON.parse(readFileSync('.e2e/bump-f04-users.json', 'utf8')).users]
+let checks = 0; const failures = []; const out = {}
+const check = (name, ok, detail = '') => { checks++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail !== '' ? ` (${JSON.stringify(detail)})` : ''}`); if (!ok) failures.push(name) }
+
+async function run(label, engine, ctxOpts, user) {
+  const b = await engine.launch()
+  const ctx = await b.newContext({ ...ctxOpts, locale: 'es-MX', ...(engine === webkit ? { serviceWorkers: 'block' } : {}) })
+  const page = await ctx.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message.slice(0, 160)))
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|realtime|interactive-widget|LockManager|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection to/i.test(m.text())) errors.push(m.text().slice(0, 160)) })
+  await page.addInitScript((c) => { localStorage.setItem('runly.games.labs', '1'); localStorage.setItem('runly-active-company', c) }, COMPANY)
+  await page.goto(WEB + '/')
+  await page.locator('#identifier').fill(user.identifier); await page.locator('input[type="password"]').fill(user.password); await page.locator('button[type="submit"]').click()
+  await page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 })
+
+  // Route: mode decides what happens to the NEXT connection the page opens.
+  const route = { mode: 'pass', live: new Set(), opened: 0 }
+  await page.routeWebSocket(/\/games\/ws/, (ws) => {
+    route.opened++
+    const mode = route.mode; route.mode = 'pass'
+    if (mode === 'before-open') { ws.close({ code: 4000, reason: 'before-open' }); return }
+    const server = ws.connectToServer()
+    route.live.add(ws)
+    ws.onClose(() => route.live.delete(ws))
+    if (mode === 'during-auth') {
+      ws.onMessage((m) => { server.send(m); if (String(m).includes('"auth"')) { ws.close({ code: 4000, reason: 'during-auth' }); server.close() } })
+    }
+  })
+  const status = () => page.getByTestId('bump-net').first().getAttribute('data-status').catch(() => null)
+  const backOpen = () => page.waitForFunction(() => document.querySelector('[data-testid="bump-net"]')?.dataset.status === 'open', null, { timeout: 30000 }).then(() => true, () => false)
+
+  // A link to a room opens Bump without MirAI permissions; create a room from the together screen.
+  await page.goto(`${WEB}/app/home?juego=bump&sala=ZZZZZZZZ`)
+  await page.getByTestId('bump-online-entry').waitFor({ timeout: 60000 })
+  await page.getByTestId('bump-room-create').click()
+  await page.getByTestId('bump-lobby').waitFor({ timeout: 20000 })
+  check(`${label}: lobby open`, await backOpen())
+
+  const modes = ['before-open', 'during-auth', 'drop']
+  let recovered = 0, maxLive = 0
+  for (let i = 0; i < CYCLES; i++) {
+    const mode = modes[i % modes.length]
+    route.mode = mode === 'drop' ? 'pass' : mode
+    for (const ws of [...route.live]) ws.close({ code: 4000, reason: 'drop' }) // drop the current link
+    await page.waitForTimeout(150)
+    if (mode !== 'drop') { await page.waitForTimeout(400) } // the next attempt meets the forced close; then it retries clean
+    await page.waitForTimeout(1200) // a drop every ~2 s: a bad mobile network, within the 60 tickets/min limit
+    if (await backOpen()) recovered++
+    else {
+      const why = await page.getByTestId('bump-online-error').innerText().catch(() => null)
+      out[`${label}-stuck`] = { cycle: i, mode, status: await status(), error: why, lobby: await page.getByTestId('bump-lobby').isVisible().catch(() => false) }
+      console.log('  stuck', JSON.stringify(out[`${label}-stuck`]))
+      break
+    }
+    maxLive = Math.max(maxLive, route.live.size)
+  }
+  check(`${label}: lobby recovered after ${CYCLES} forced closes`, recovered === CYCLES, { recovered, sockets: route.opened })
+  check(`${label}: never more than one live socket`, maxLive <= 1, maxLive)
+  check(`${label}: still one member in the lobby`, (await page.locator('[data-testid="bump-member"]').count()) === 1)
+
+  // Fast screen changes: leave and create again, quickly.
+  let rooms = 0
+  for (let i = 0; i < 5; i++) { // 6 rooms per minute per person is a product limit
+    await page.getByTestId('bump-room-leave').click()
+    await page.getByTestId('bump-room-create').click()
+    if (await page.getByTestId('bump-lobby').waitFor({ timeout: 20000 }).then(() => true, () => false)) rooms++
+  }
+  await page.waitForTimeout(1000)
+  check(`${label}: 5 fast leave/create cycles`, rooms === 5 && route.live.size <= 1, { rooms, live: route.live.size })
+  // Close the game while a connection is pending.
+  route.mode = 'before-open'
+  await page.getByTestId('bump-room-leave').click(); await page.getByTestId('bump-room-create').click()
+  await page.getByTestId('bump-close').click()
+  await page.waitForTimeout(3000)
+  check(`${label}: closing the game leaves no live socket`, route.live.size === 0, route.live.size)
+  check(`${label}: no console or page errors`, errors.length === 0, errors.slice(0, 3))
+  out[label] = { sockets: route.opened, recovered, errors: errors.length, status: await status() }
+  await b.close()
+}
+
+await run('chromium-desktop', chromium, { viewport: { width: 1280, height: 800 } }, USERS[0])
+await run('webkit-phone', webkit, { ...devices['iPhone 13'] }, USERS[1])
+mkdirSync('.e2e/shots/runly-bump-f06', { recursive: true })
+writeFileSync('.e2e/shots/runly-bump-f06/socket-stress.json', JSON.stringify({ when: new Date().toISOString(), cycles: CYCLES, out, checks, failures }, null, 2))
+console.log(`\n${checks - failures.length}/${checks} checks passed`)
+process.exit(failures.length ? 1 : 0)

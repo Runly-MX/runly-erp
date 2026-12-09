@@ -40,7 +40,7 @@ async function player(engine, ctxOpts, state, label) {
   const page = await ctx.newPage()
   const errors = [], requests = []
   page.on('pageerror', (e) => { if (!/LockManager lock/.test(e.message)) errors.push(e.message.slice(0, 200)) })
-  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|ERR_ABORTED|realtime|interactive-widget|LockManager lock|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection/i.test(m.text())) errors.push(m.text().slice(0, 200)) })
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|ERR_ABORTED|realtime|interactive-widget|LockManager lock|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection/i.test(m.text())) errors.push(`${m.text().slice(0, 200)} @${(m.location()?.url ?? '').split('/').pop()}:${m.location()?.lineNumber ?? ''}:${m.location()?.columnNumber ?? ''}`) })
   page.on('request', (r) => requests.push(r.url()))
   await page.addInitScript((c) => { localStorage.setItem('runly.games.labs', '1'); localStorage.setItem('runly-active-company', c) }, COMPANY)
   const ds = (k) => page.getByTestId('bump-canvas').evaluate((el, key) => el.dataset[key], k)

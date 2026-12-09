@@ -30,14 +30,19 @@ export function createBumpConnection({ getTicket, socketUrl, WebSocketImpl = glo
     if (disposed) return;
     let t;
     try { t = await getTicket(); } catch (err) {
-      if (err?.status && err.status < 500 && err.status !== 429) return setStatus("closed", err.message ?? "No se pudo entrar a la sala.");
+      if (disposed) return;
+      if (err?.status && err.status < 500 && err.status !== 429) return finish(err.message ?? "No se pudo entrar a la sala.");
       return retry();
     }
     if (disposed) return;
     const sock = socketOptions ? new WebSocketImpl(socketUrl(t.wsPath), socketOptions) : new WebSocketImpl(socketUrl(t.wsPath));
     ws = sock;
-    sock.onopen = () => { if (sock.readyState !== 1) return; const text = authMessage(t.ticket); sock.send(text); stats.bytesOut += text.length; };
+    // A socket that was replaced, disposed or already closing (its open event was queued before the close) never speaks
+    // and is never heard: only the current one can change the state.
+    const current = () => ws === sock && !disposed;
+    sock.onopen = () => { if (!current() || sock.readyState !== 1) return; const text = authMessage(t.ticket); sock.send(text); stats.bytesOut += text.length; };
     sock.onmessage = (ev) => {
+      if (!current()) return;
       const text = typeof ev.data === "string" ? ev.data : String(ev.data);
       stats.bytesIn += text.length; lastIn = now();
       let msg; try { msg = JSON.parse(text); } catch { return; }
@@ -49,16 +54,22 @@ export function createBumpConnection({ getTicket, socketUrl, WebSocketImpl = glo
       if (ws !== sock) return;
       ws = null;
       if (disposed) return;
-      if (FINAL.has(ev.code)) return setStatus("closed", CLOSE_TEXT[ev.code] ?? "La sala se cerró.");
+      if (FINAL.has(ev.code)) return finish(CLOSE_TEXT[ev.code] ?? "La sala se cerró.");
       retry();
     };
     sock.onerror = () => {};
   }
 
+  // Terminal: no more attempts, pings or timers; only dispose() is left to call.
+  function finish(why) {
+    clearTimeout(timer); clearInterval(pingTimer);
+    setStatus("closed", why);
+  }
+
   function retry() {
     if (disposed) return;
     droppedAt ??= now();
-    if (now() - droppedAt > RETRY_WINDOW_MS) return setStatus("closed", "Se perdió la conexión con la sala.");
+    if (now() - droppedAt > RETRY_WINDOW_MS) return finish("Se perdió la conexión con la sala.");
     setStatus(globalThis.navigator?.onLine === false ? "offline" : "reconnecting");
     stats.reconnects++;
     clearTimeout(timer);

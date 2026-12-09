@@ -6,7 +6,7 @@ import { isRoomCode } from "../games/core/rooms.js";
 import { GAMES_WS_PATH } from "../games/index.js";
 import { LEADERBOARD_PERIODS, leaderboard, optInKey, personalStats } from "../games/stats.js";
 
-const TICKETS_PER_MINUTE = 20;
+const TICKETS_PER_MINUTE = 60; // F06-B: a phone on a bad network reconnects often; 20 locked a player out after ~20 drops in a minute
 const ROOMS_PER_MINUTE = 6;
 const INVITE_CALLS_PER_MINUTE = 12;
 const MAX_INVITES = 7;

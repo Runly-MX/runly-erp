@@ -29,6 +29,7 @@ export function useBumpOnline({ token, companyId }) {
   useEffect(() => {
     if (!token) return undefined;
     let alive = true;
+    setInvitations([]); setIncoming(null);
     runly.games.access(token).then((a) => { if (alive) setAccess(a); }).catch(() => { if (alive) setAccess({ online: false, reason: "off" }); });
     refreshInvitations();
     return () => { alive = false; };
@@ -43,7 +44,9 @@ export function useBumpOnline({ token, companyId }) {
   }), [on, refreshInvitations]);
   useEffect(() => subscribePendingInvite((code) => { setHighlight(code); refreshInvitations(); }), [refreshInvitations]);
 
+  const alive = useRef(true);
   const enterRoom = useCallback((code) => {
+    if (!alive.current) return; // a room created after the game closed: never open a socket for it
     sessionRef.current?.dispose();
     setError(null);
     const games = runly.games;
@@ -87,7 +90,7 @@ export function useBumpOnline({ token, companyId }) {
     try { return await runly.games.invite(code, userIds, token); } catch (err) { return { error: apiError(err, "No se pudo enviar la invitación.") }; }
   }, [token]);
 
-  useEffect(() => () => sessionRef.current?.leave(), []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; sessionRef.current?.leave(); sessionRef.current = null; }; }, []);
 
   return {
     session: sessionRef, net, busy, error, setError, access, invitations, highlight, incoming,

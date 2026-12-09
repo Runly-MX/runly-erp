@@ -147,6 +147,13 @@ export default function BumpGame({ open, onExit, onClose }) {
     setHud(null); setScreen(toScreen);
   }, [leaveSession]);
   const enterRoom = useCallback((code) => { joinSession(code); setScreen("together"); }, [joinSession]);
+  // Rooms belong to one company: switching company leaves the room instead of playing on under the other one.
+  const companyRef = useRef(activeCompanyId);
+  useEffect(() => {
+    if (companyRef.current === activeCompanyId) return;
+    companyRef.current = activeCompanyId;
+    if (onlineRef.current) { leaveRoom("together"); online.setError("Cambiaste de empresa: saliste de la sala."); }
+  }, [activeCompanyId, leaveRoom, onlineRef, online]);
   // A notification link clicked while the game is open: show that invitation (outside a room and a match).
   useEffect(() => { if (highlight && MENU_SCREENS.has(screenRef.current)) setScreen("together"); }, [highlight]);
   const phase = net?.room?.phase;
