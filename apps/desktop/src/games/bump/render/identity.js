@@ -38,3 +38,17 @@ export function textOn(hex) {
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.4 ? "#0b1020" : "#ffffff";
 }
+
+// The same shape as an SVG path (HUD badges), recorded from shapePath so canvas and DOM never drift apart.
+export function shapeSvgPath(shape, r = 10) {
+  let d = "";
+  const n = (v) => Math.round(v * 100) / 100;
+  const rec = {
+    beginPath() {}, closePath() { d += "Z"; },
+    moveTo(x, y) { d += `M${n(x)} ${n(y)}`; }, lineTo(x, y) { d += `L${n(x)} ${n(y)}`; },
+    rect(x, y, w, h) { d += `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}Z`; },
+    arc(x, y, rr) { d += `M${n(x - rr)} ${n(y)}a${n(rr)} ${n(rr)} 0 1 0 ${n(2 * rr)} 0a${n(rr)} ${n(rr)} 0 1 0 ${n(-2 * rr)} 0Z`; },
+  };
+  shapePath(rec, shape, 0, 0, r);
+  return d;
+}

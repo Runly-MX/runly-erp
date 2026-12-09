@@ -53,3 +53,14 @@ export function bodyRegion(id, clip, dir) {
 }
 
 export const NEUTRAL_FRAME = Object.freeze({ sx: 1, sy: 1, dy: 0, rotation: 0, opacity: 1, fxOpacity: 0 });
+
+// F03: the pose a participant shows from the mode phase (never the reverse). At a round end the winner cheers and the
+// eliminated ones look defeated; at the match end the match winner cheers and the rest are defeated. null = play the
+// clip of the sim state. A draw (no winner) cheers nobody.
+export function matchPose(mode, slot) {
+  if (!mode || (mode.phase !== "roundEnd" && mode.phase !== "matchEnd")) return null;
+  if (mode.phase === "matchEnd") return mode.result?.winner === slot ? "victory" : "defeat";
+  const last = mode.rounds[mode.rounds.length - 1];
+  if (last?.winner === slot) return "victory";
+  return mode.outAt[slot] >= 0 ? "defeat" : null;
+}

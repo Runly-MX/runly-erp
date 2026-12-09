@@ -7,7 +7,7 @@ import { readBest } from "../lib/miraiGame.js";
 export const GAMES = Object.freeze([
   { id: "orbit", title: "MirAI Orbit", tagline: "Orbita planetas e impulsa a MirAI de mundo en mundo. Toca en el momento justo.", tag: "Nuevo", controls: "Toque, clic o Espacio", best: (scope) => createGameStore("orbit", scope).best() },
   { id: "saltos", title: "Saltos", tagline: "Salta de plataforma en plataforma con MirAI. Las naranjas se rompen.", controls: "Toque, clic o teclas 1-4", best: (scope) => readBest(scope.userId) },
-  { id: "bump", title: "Runly Bump", tagline: "Laboratorio del motor: empuja, protégete y no caigas de la isla.", tag: "Laboratorio", lab: true, controls: "WASD o flechas, Espacio y E; joystick en táctil", best: () => 0 },
+  { id: "bump", title: "Runly Bump", tagline: "Último en pie: empuja a los demás fuera de la isla antes de que se desmorone.", tag: "Labs", lab: true, controls: "WASD o flechas, Espacio y E; joystick en táctil", bestLabel: "Partidas ganadas", best: (scope) => createGameStore("bump", scope).best() },
 ]);
 
 // Labs (unfinished games) show only in development builds or with the local flag runly.games.labs = "1", so publishing

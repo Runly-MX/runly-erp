@@ -56,3 +56,32 @@
 @media (prefers-reduced-motion: reduce) { .bump-action-held { transform: none; } }
 /* The lab panel sits on a dark surface whatever the app theme: field labels follow it. */
 .bump-panel label, .bump-panel label span { color: rgba(237, 246, 255, 0.86); }
+
+/* F03 match shell: setup, HUD, banners, results. Same rule 7 (no backdrop-filter over the canvas). */
+.bump-setup { background: radial-gradient(120% 80% at 50% 0%, #22407e 0%, #101a30 70%); z-index: 5; }
+.bump-pick { min-height: 44px; border: 2px solid transparent; background: rgba(36, 58, 112, 0.55); color: #edf6ff; }
+.bump-pick:focus-visible { outline: 2px solid #8de7ff; outline-offset: 2px; }
+.bump-pick-on { border-color: #8de7ff; background: rgba(60, 100, 180, 0.75); }
+.bump-score { max-width: min(92vw, 560px); }
+.bump-score-item {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; border-radius: 9999px;
+  background: rgba(16, 28, 58, 0.78); border: 1px solid rgba(160, 203, 255, 0.22);
+}
+.bump-score-out { opacity: 0.55; }
+.bump-pip { width: 7px; height: 7px; border-radius: 9999px; border: 1.5px solid rgba(255, 255, 255, 0.6); }
+.bump-pip-on { background: #ffd166; border-color: #ffd166; }
+.bump-sudden { padding: 2px 8px; border-radius: 9999px; background: #e5486b; color: #fff; font-weight: 700; font-size: 12px; }
+.bump-card {
+  padding: 14px 16px; border-radius: 16px; color: #edf6ff;
+  background: linear-gradient(160deg, rgba(36, 58, 112, 0.95), rgba(16, 28, 58, 0.97)); border: 1px solid rgba(160, 203, 255, 0.3);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.bump-banner { top: calc(max(env(safe-area-inset-top), 10px) + 96px); z-index: 6; }
+.bump-overlay { background: rgba(8, 14, 32, 0.55); }
+.bump-round-label { font-size: 18px; font-weight: 700; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+.bump-count { font-size: 88px; line-height: 1; font-weight: 800; color: #fff; text-shadow: 0 4px 18px rgba(8, 14, 40, 0.7); }
+.bump-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 14px; }
+.bump-row-me { background: rgba(141, 231, 255, 0.14); }
+.bump-pop { animation: bump-pop 260ms ease-out both; }
+@keyframes bump-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .bump-pop { animation: none; } }

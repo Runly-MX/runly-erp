@@ -36,6 +36,8 @@ export function createGameStore(gameId, scope, storage = globalThis.localStorage
       write({ best: s, bestAt: new Date().toISOString() });
       return true;
     },
+    // Shallow merge of top-level fields (e.g. a game's own stats).
+    merge: (patch) => write(patch),
     prefs: () => { const p = read().prefs; return p && typeof p === "object" && !Array.isArray(p) ? p : {}; },
     savePrefs: (patch) => write({ prefs: { ...(read().prefs ?? {}), ...patch } }).prefs,
     flag: (name) => read().flags?.[name] === true,

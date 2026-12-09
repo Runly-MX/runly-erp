@@ -7,12 +7,12 @@ const MiraiColorDialog = lazy(() => import("../app/home/MiraiColorDialog"));
 const MiraiGame = lazy(() => import("../app/home/MiraiGame"));
 const GamesCatalog = lazy(() => import("../games/GamesCatalog.jsx"));
 const OrbitGame = lazy(() => import("../games/orbit/OrbitGame.jsx"));
-const BumpLab = lazy(() => import("../games/bump/BumpLab.jsx"));
+const BumpGame = lazy(() => import("../games/bump/BumpGame.jsx"));
 
 function Game({ id }) {
   if (id === "saltos") return <MiraiGame open />;
   if (id === "orbit") return <OrbitGame open onExit={() => setPlaying("catalog")} onClose={() => setPlaying(false)} />;
-  if (id === "bump") return <BumpLab open onExit={() => setPlaying("catalog")} onClose={() => setPlaying(false)} />;
+  if (id === "bump") return <BumpGame open onExit={() => setPlaying("catalog")} onClose={() => setPlaying(false)} />;
   return <GamesCatalog onPick={(g) => setPlaying(g)} onClose={() => setPlaying(false)} />;
 }
 

@@ -47,9 +47,9 @@ export default function GamesCatalog({ onPick, onClose }) {
                   <span className="font-semibold">{g.title}</span>
                   <span className="text-sm text-[hsl(var(--muted-foreground))]">{g.tagline}</span>
                   <span className="text-xs text-[hsl(var(--muted-foreground))]">{g.controls}</span>
-                  {!g.lab && <span className="mt-1 flex items-center gap-1.5 text-xs" data-testid={`best-${g.id}`}>
+                  {(!g.lab || g.bestLabel) && <span className="mt-1 flex items-center gap-1.5 text-xs" data-testid={`best-${g.id}`}>
                     <Trophy size={13} aria-hidden className="text-[hsl(var(--muted-foreground))]" />
-                    {bests[g.id] > 0 ? <>Tu récord: <span className="font-semibold tabular-nums">{bests[g.id].toLocaleString("es-MX")}</span></> : <span className="text-[hsl(var(--muted-foreground))]">Sin récord todavía</span>}
+                    {bests[g.id] > 0 ? <>{g.bestLabel ?? "Tu récord"}: <span className="font-semibold tabular-nums">{bests[g.id].toLocaleString("es-MX")}</span></> : <span className="text-[hsl(var(--muted-foreground))]">Sin récord todavía</span>}
                   </span>}
                 </span>
               </button>

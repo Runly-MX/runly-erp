@@ -1,0 +1,286 @@
+// Runly Bump: Último en pie (F03). Setup -> match -> results over the pure mode in apps/shared (the F04 server runs the same
+// rules). Full viewport on the Radix Dialog primitive like Orbit and the lab: a swipe never closes it, Escape/P/Back
+// pause. The sim advances in fixed 60 Hz ticks whatever the display rate; the renderer and the HUD only read it. One
+// loop, one set of listeners and one image cache live as long as the dialog: a rematch swaps the match object only.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Button, Dialog, DialogPortal } from "@runly/ui";
+import { LayoutGrid, Pause, Play, X } from "lucide-react";
+import "./bump.css";
+import { useAuth } from "../../auth/AuthProvider";
+import { useActiveCompany } from "../../company/ActiveCompanyProvider";
+import { createGameStore } from "../shared/gameStore.js";
+import { createFrameStats } from "../shared/frameStats.js";
+import { createImageCache } from "../shared/imageCache.js";
+import { CHARACTERS, QUALITIES } from "./catalog.js";
+import { artPaths, imageUrl, loadManifest, releaseManifests } from "./assets.js";
+import { createRenderer } from "./render/renderer.js";
+import { clearControls, createControls, frameOf, isGameKey, keyDown, keyUp } from "./controls.js";
+import { cleanSetup, createRun, hudKey, hudOf, tickRun } from "./match.js";
+import TouchControls from "./TouchControls.jsx";
+import Setup from "./hud/Setup.jsx";
+import Results from "./hud/Results.jsx";
+import { Countdown, RoundBanner, Scoreboard, StatusChip } from "./hud/MatchHud.jsx";
+import BumpLab from "./BumpLab.jsx";
+
+const TIER_DPR = { ultra: 1, high: 1, balanced: 0.85, low: 0.7 };
+const prefersReduced = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+const coarse = () => globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
+const labsOn = () => { if (import.meta.env?.DEV) return true; try { return globalThis.localStorage?.getItem("runly.games.labs") === "1"; } catch { return false; } };
+const PORTRAIT_QUALITY = "light";
+const IDS = CHARACTERS.map((c) => c.id);
+
+export default function BumpGame({ open, onExit, onClose }) {
+  const { userProfile } = useAuth();
+  const { activeCompanyId } = useActiveCompany();
+  const store = useMemo(() => createGameStore("bump", { companyId: activeCompanyId, userId: userProfile?.id }), [activeCompanyId, userProfile?.id]);
+  const reducedAuto = useMemo(prefersReduced, []);
+  const [setup, setSetup] = useState(() => cleanSetup(store.prefs().setup));
+  const set = useCallback((patch) => setSetup((s) => { const next = cleanSetup({ ...s, ...patch }); store.savePrefs({ setup: next }); return next; }), [store]);
+  const reduced = setup.reduced ?? reducedAuto;
+  const reducedRef = useRef(reduced); reducedRef.current = reduced;
+
+  const [screen, setScreen] = useState("setup"); // setup | match | lab
+  const [paused, setPaused] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [hud, setHud] = useState(null);
+  const [backArm, setBackArm] = useState(0);
+  const [portraits, setPortraits] = useState({});
+  const pausedRef = useRef(paused); pausedRef.current = paused;
+  const readyRef = useRef(false); readyRef.current = ready;
+  const screenRef = useRef(screen); screenRef.current = screen;
+
+  const stageRef = useRef(null);
+  const canvasRef = useRef(null);
+  const resumeRef = useRef(null);
+  const [canvasEl, setCanvasEl] = useState(null);
+  const bindCanvas = useCallback((el) => { canvasRef.current = el; setCanvasEl(el); }, []);
+  const cacheRef = useRef(null); if (!cacheRef.current) cacheRef.current = createImageCache(imageUrl);
+  const rendererRef = useRef(null); if (!rendererRef.current) rendererRef.current = createRenderer();
+  const controlsRef = useRef(null); if (!controlsRef.current) controlsRef.current = createControls();
+  const statsRef = useRef(createFrameStats());
+  const art = useRef({ arena: { img: null, man: null }, sky: null, chars: {}, quality: null });
+  const run = useRef(null);
+  const recorded = useRef(false);
+  const [tierNow, setTierNow] = useState("ultra");
+  const tierRef = useRef("ultra");
+
+  const quality = setup.quality !== "auto" ? setup.quality
+    : Math.min(globalThis.innerWidth ?? 1000, globalThis.innerHeight ?? 1000) < 540 || tierNow === "balanced" || tierNow === "low" ? "light" : "standard";
+
+  // Portraits for setup and results: the light atlas of every character (small), kept while the game is open.
+  const portraitPaths = useMemo(() => artPaths(IDS, PORTRAIT_QUALITY), []);
+  useEffect(() => {
+    let alive = true;
+    const cache = cacheRef.current;
+    const chars = portraitPaths.images.slice(2);
+    Promise.all([Promise.all(chars.map((p) => cache.load(p))), Promise.all(portraitPaths.manifests.slice(1).map(loadManifest))]).then(([imgs, mans]) => {
+      if (alive) setPortraits(Object.fromEntries(IDS.map((id, i) => [id, { img: imgs[i], man: mans[i] }])));
+    });
+    return () => { alive = false; };
+  }, [portraitPaths]);
+
+  // Match art at the effective quality; swapped in only once loaded, so a quality change never blanks the arena.
+  const ids = run.current?.st.mode.participants.map((p) => p.characterId).join(",") ?? "";
+  useEffect(() => {
+    if (screen !== "match" || !run.current) return undefined;
+    let alive = true;
+    const chars = run.current.st.mode.participants.map((p) => p.characterId);
+    const paths = artPaths(chars, quality);
+    const cache = cacheRef.current;
+    Promise.all([Promise.all(paths.images.map((p) => cache.load(p))), Promise.all(paths.manifests.map(loadManifest))]).then(([imgs, mans]) => {
+      if (!alive) return;
+      cache.retain(new Set([...paths.images, ...portraitPaths.images.slice(2)]));
+      const uniq = [...new Set(chars)];
+      art.current = { arena: { img: imgs[0], man: mans[0] }, sky: imgs[1], chars: Object.fromEntries(uniq.map((id, i) => [id, { img: imgs[2 + i], man: mans[1 + i] }])), quality };
+      setReady(true);
+    });
+    return () => { alive = false; };
+  }, [screen, quality, ids, portraitPaths]);
+
+  const start = useCallback(() => {
+    run.current = createRun(setup);
+    recorded.current = false;
+    clearControls(controlsRef.current);
+    setReady(art.current.quality !== null && run.current.st.mode.participants.every((p) => art.current.chars[p.characterId]));
+    setHud(hudOf(run.current.st));
+    setPaused(false);
+    setScreen("match");
+  }, [setup]);
+
+  const pause = useCallback(() => {
+    if (screenRef.current !== "match" || pausedRef.current || run.current?.st.mode.phase === "matchEnd") return;
+    clearControls(controlsRef.current);
+    setPaused(true);
+  }, []);
+  const resume = useCallback(() => { run.current?.fixed.reset(); setPaused(false); stageRef.current?.focus(); }, []);
+  const toSetup = useCallback(() => { run.current = null; setPaused(false); setHud(null); setScreen("setup"); }, []);
+
+  useEffect(() => { if (paused) resumeRef.current?.focus(); }, [paused]);
+  useEffect(() => { if (screen === "match" && ready && !paused) stageRef.current?.focus(); }, [screen, ready, paused]);
+
+  const onMatchEnd = useCallback((e) => {
+    if (recorded.current) return;
+    recorded.current = true;
+    const prev = store.read().stats ?? {};
+    const wins = (prev.wins | 0) + (e.winner === 0 ? 1 : 0);
+    store.merge({ stats: { played: (prev.played | 0) + 1, wins } });
+    store.saveBest(wins);
+  }, [store]);
+
+  // The loop: one per open dialog and canvas. Pause, results and setup only stop the ticks.
+  useEffect(() => {
+    if (!open || !canvasEl) return undefined;
+    const canvas = canvasEl;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    let raf = 0, last = performance.now(), key = "", frames = 0, fpsAt = last;
+    const fit = () => {
+      const q = art.current.quality ?? "standard";
+      const dpr = Math.min(globalThis.devicePixelRatio || 1, QUALITIES[q].dprCap) * TIER_DPR[statsRef.current.tier()];
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(canvas);
+    const loop = (now) => {
+      raf = requestAnimationFrame(loop);
+      const elapsed = (now - last) / 1000;
+      last = now;
+      const r = run.current;
+      if (!r || screenRef.current !== "match") return;
+      const tier = statsRef.current.push(elapsed * 1000);
+      if (tier !== tierRef.current) { tierRef.current = tier; setTierNow(tier); }
+      const live = readyRef.current && !pausedRef.current;
+      if (live) {
+        r.fixed.advance(elapsed, () => {
+          for (const e of tickRun(r, frameOf(controlsRef.current), now)) if (e.type === "matchEnd") onMatchEnd(e);
+        });
+        r.realMs += Math.min(elapsed, 0.25) * 1000;
+        r.worldMs += elapsed * 1000;
+      }
+      fit();
+      if (canvas.width > 1) {
+        rendererRef.current.render(ctx, {
+          st: r.st, prev: r.prev, alpha: live ? Math.min(1, r.fixed.alpha()) : 1, art: art.current, view: r.view,
+          opts: { reduced: reducedRef.current, effects: statsRef.current.tier() !== "low", inspector: {}, nowMs: now, worldMs: r.worldMs },
+          width: canvas.width, height: canvas.height, ratio: canvas.width / Math.max(1, canvas.clientWidth),
+        });
+      }
+      const h = hudOf(r.st);
+      const k = hudKey(h);
+      if (k !== key) { key = k; setHud(h); }
+      frames++;
+      const ds = canvas.dataset;
+      const setD = (n, v) => { if (ds[n] !== v) ds[n] = v; };
+      setD("phase", r.st.mode.phase); setD("round", String(r.st.mode.round)); setD("standing", String(h.standing)); setD("players", String(h.total));
+      setD("tick", String(r.st.mode.tick)); setD("paused", pausedRef.current ? "1" : "0"); setD("ready", readyRef.current ? "1" : "0");
+      setD("quality", art.current.quality ?? ""); setD("ratio", (r.realMs ? (r.st.mode.tick * 1000) / 60 / r.realMs : 1).toFixed(3));
+      if (now - fpsAt >= 1000) { setD("fps", String(Math.round((frames * 1000) / (now - fpsAt)))); setD("p95", String(statsRef.current.summary().p95)); frames = 0; fpsAt = now; }
+    };
+    raf = requestAnimationFrame(loop);
+    const onHidden = () => { if (document.hidden) pause(); };
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", pause);
+    window.addEventListener("blur", pause);
+    globalThis.__bumpLoops = (globalThis.__bumpLoops ?? 0) + 1; // verification: live loops, must stay 1 across rematches
+    return () => {
+      globalThis.__bumpLoops -= 1;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", pause);
+      window.removeEventListener("blur", pause);
+    };
+  }, [open, canvasEl, pause, onMatchEnd]);
+
+  // The app behind the full-viewport game is not painted while it is open (software compositing cost, see BumpLab).
+  useEffect(() => {
+    const root = document.getElementById("root");
+    if (!root) return undefined;
+    const prev = root.style.visibility;
+    root.style.visibility = "hidden";
+    return () => { root.style.visibility = prev; };
+  }, []);
+
+  useEffect(() => () => {
+    cacheRef.current?.dispose();
+    rendererRef.current?.release();
+    releaseManifests();
+    run.current = null;
+    const c = canvasRef.current;
+    if (c) { c.width = 0; c.height = 0; }
+  }, []);
+
+  const onKeyDown = (e) => {
+    if (screen !== "match" || e.target.closest?.("[data-bump-overlay]")) return;
+    if ((e.key === "p" || e.key === "P") && !e.repeat) { e.preventDefault(); if (paused) resume(); else pause(); return; }
+    if (!isGameKey(e.code)) return;
+    e.preventDefault();
+    if (!e.repeat && !paused) keyDown(controlsRef.current, e.code);
+  };
+  const onKeyUp = (e) => { if (isGameKey(e.code)) keyUp(controlsRef.current, e.code); };
+
+  if (screen === "lab") return <BumpLab open onExit={() => setScreen("setup")} onClose={onClose} />;
+
+  const st = run.current?.st;
+  const participants = st?.mode.participants ?? [];
+  const matchEnd = st?.mode.phase === "matchEnd";
+  const inMatch = screen === "match" && st;
+  const showTouch = inMatch && ready && coarse() && !matchEnd;
+
+  return (
+    <Dialog open={open} rearm={backArm} onOpenChange={(v) => { if (v) return; if (inMatch && !paused && !matchEnd) { pause(); setBackArm((n) => n + 1); } else onClose(); }}>
+      <DialogPortal>
+        <DialogPrimitive.Content
+          aria-describedby="bump-desc"
+          onEscapeKeyDown={(e) => { if (!inMatch || matchEnd) return; e.preventDefault(); if (paused) resume(); else pause(); }}
+          onPointerDownOutside={(e) => e.preventDefault()}
+          onInteractOutside={(e) => e.preventDefault()}
+          className="bump-root fixed inset-0 z-50 flex outline-none"
+          data-screen={screen}
+        >
+          <DialogPrimitive.Title className="sr-only">Runly Bump, último en pie</DialogPrimitive.Title>
+          <p id="bump-desc" className="sr-only">Empuja a los demás Bumpies fuera de la isla. Muévete con WASD o las flechas, Espacio embiste (Bump), E o Mayús se protege (Brace). P o Escape pausan.</p>
+          <div ref={stageRef} tabIndex={-1} onKeyDown={onKeyDown} onKeyUp={onKeyUp} onContextMenu={(e) => e.preventDefault()} className="bump-stage relative min-h-0 min-w-0 flex-1 outline-none">
+            <canvas ref={bindCanvas} onPointerDown={() => stageRef.current?.focus()} className="absolute inset-0 h-full w-full" role="img" aria-label="Arena Crystal Islands" data-testid="bump-canvas" />
+            {screen === "setup" && <Setup setup={setup} set={set} portraits={portraits} reducedAuto={reducedAuto} onPlay={start} onLab={() => setScreen("lab")} showLab={labsOn()} />}
+            <div className="bump-hud pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2">
+              {inMatch && hud ? (
+                <div className="flex min-w-0 flex-col items-start gap-1.5">
+                  <StatusChip hud={hud} />
+                  <Scoreboard hud={hud} participants={participants} />
+                </div>
+              ) : (
+                <div className="bump-chip whitespace-nowrap"><span className="font-semibold">Runly Bump</span><span className="text-white/65 max-[440px]:hidden">Labs</span></div>
+              )}
+              <div className="pointer-events-auto flex items-center gap-2">
+                {inMatch && !matchEnd && <button type="button" className="bump-icon-btn" onClick={paused ? resume : pause} disabled={!ready} aria-label={paused ? "Reanudar" : "Pausar"} data-testid="bump-pause">{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}</button>}
+                <button type="button" className="bump-icon-btn" onClick={onExit} aria-label="Volver a los juegos"><LayoutGrid size={18} aria-hidden /></button>
+                <button type="button" className="bump-icon-btn" onClick={onClose} aria-label="Cerrar Runly Bump" data-testid="bump-close"><X size={18} aria-hidden /></button>
+              </div>
+            </div>
+            {inMatch && !ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80" role="status">Cargando Bumpies…</p>}
+            {inMatch && ready && hud && !paused && <Countdown hud={hud} reduced={reduced} />}
+            {inMatch && ready && hud && <RoundBanner hud={hud} participants={participants} art={art.current} reduced={reduced} />}
+            {showTouch && <TouchControls controls={controlsRef.current} disabled={paused || hud?.phase !== "playing"} />}
+            {inMatch && paused && (
+              <section data-bump-overlay className="bump-overlay absolute inset-0 z-20 flex items-center justify-center p-3" aria-labelledby="bump-paused-title" data-testid="bump-paused">
+                <div className="bump-card dark flex w-full max-w-xs flex-col gap-2">
+                  <h2 id="bump-paused-title" className="text-lg font-bold">En pausa</h2>
+                  <Button ref={resumeRef} type="button" className="min-h-11" onClick={resume} data-testid="bump-resume"><Play size={16} aria-hidden /> Seguir</Button>
+                  <Button type="button" variant="secondary" className="min-h-11" onClick={start}>Reiniciar partida</Button>
+                  <Button type="button" variant="secondary" className="min-h-11" onClick={toSetup}>Configurar</Button>
+                </div>
+              </section>
+            )}
+            {inMatch && matchEnd && st.mode.result && (
+              <div data-bump-overlay className="absolute inset-0 z-20">
+                <Results result={st.mode.result} participants={participants} art={art.current} reduced={reduced} onRematch={start} onSetup={toSetup} onExit={onExit} />
+              </div>
+            )}
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    </Dialog>
+  );
+}

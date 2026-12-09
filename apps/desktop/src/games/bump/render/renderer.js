@@ -2,11 +2,11 @@
 // contract: sky, falling actors behind the terrain, tiles by depth, inspector ground layer, actors + crystal by depth,
 // markers on top. Stable/warning tiles and the sky are cached in layers (one 1:1 copy per frame instead of 37 scaled
 // draws, the cost that matters on software raster); only collapsing tiles and actors are drawn live.
-import { BODY, FALL, TILE } from "../../../../../shared/games/bump/constants.js";
+import { BODY, DT, FALL, TILE } from "../../../../../shared/games/bump/constants.js";
 import { crystalActive } from "../../../../../shared/games/bump/arena.js";
 import { ARENA_ART, EFFECT_ANCHORS, IDENTITY, clipEffect, effectKind } from "../catalog.js";
 import { createCamera } from "./projection.js";
-import { bodyRegion, clipFor, clipTimeMs, directionOf, keyframeAt } from "./animation.js";
+import { bodyRegion, clipFor, clipTimeMs, directionOf, keyframeAt, matchPose } from "./animation.js";
 import { shapePath, textOn } from "./identity.js";
 
 const SQRT3 = Math.sqrt(3);
@@ -117,9 +117,12 @@ export function createRenderer() {
     }
     const hit = view.hits.get(p.slot);
     const hitInfo = hit ? { kind: hit.kind, ageMs: opts.nowMs - hit.at } : null;
-    const clipName = clipFor(p, hitInfo);
+    // A mode pose (victory at a round end) replaces the state clip; its time runs from the phase start.
+    const pose = supported ? matchPose(frame.st.mode, p.slot) : null;
+    const clipName = pose ?? clipFor(p, hitInfo);
     const clip = c.man.clips[clipName] ?? c.man.clips.idle;
-    const kf = keyframeAt(clip, clipTimeMs(clipName, p, opts.worldMs, frame.alpha, hitInfo));
+    const ms = pose ? (frame.st.mode.phaseTicks + frame.alpha) * DT * 1000 : clipTimeMs(clipName, p, opts.worldMs, frame.alpha, hitInfo);
+    const kf = keyframeAt(clip, ms);
     const reduced = opts.reduced;
     const dir = directionOf(p.fx, p.fy);
     const region = c.man.regions[bodyRegion(p.characterId, clip, dir)] ?? c.man.regions[`${p.characterId}_direction_front`];
