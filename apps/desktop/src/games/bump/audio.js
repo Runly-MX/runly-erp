@@ -2,6 +2,7 @@
 // Gated by the shared MirAI game sound preference like Orbit and Saltos, so one switch rules every game and nothing
 // sounds until the person turns it on. suspend() on pause/background, dispose() on close (closes the AudioContext).
 // The cue table is pure data (tested); play() only schedules oscillators and noise.
+import { mixGain } from "../../lib/mirai/sounds.js";
 
 // Event of the mode or the sim -> cue. Only the person's own falls and wins get the heavier cues.
 export function cueFor(e, me = 0) {
@@ -45,10 +46,12 @@ export function createBumpAudio(prefsSource, { createContext = () => { const AC 
   let ctx = null, master = null, noise = null, disposed = false;
   const voices = new Set(), lastAt = new Map();
   const on = () => { const p = prefsSource.getPrefs(); return p.enabled && p.channels?.game !== false; };
+  // Bump has effects only (no music yet): general volume x effects level, followed live (applyVolume).
+  const level = () => mixGain(prefsSource.getPrefs(), "effects");
 
   function context() {
     if (disposed) return null;
-    if (!ctx) { ctx = createContext(); if (!ctx) return null; master = ctx.createGain(); master.gain.value = prefsSource.getPrefs().volume ?? 0.35; master.connect(ctx.destination); }
+    if (!ctx) { ctx = createContext(); if (!ctx) return null; master = ctx.createGain(); master.gain.value = level(); master.connect(ctx.destination); }
     if (ctx.state !== "running") ctx.resume?.().catch?.(() => {});
     return ctx;
   }
@@ -99,6 +102,7 @@ export function createBumpAudio(prefsSource, { createContext = () => { const AC 
     play,
     event(e, me = 0) { const c = cueFor(e, me); return c ? play(c) : false; },
     stopAll,
+    applyVolume() { if (master) master.gain.value = level(); },
     suspend() { stopAll(); ctx?.suspend?.().catch?.(() => {}); },
     dispose() { disposed = true; stopAll(); const c = ctx; ctx = null; master = null; noise = null; c?.close?.().catch?.(() => {}); },
     stats: () => ({ hasContext: Boolean(ctx), voices: voices.size }),

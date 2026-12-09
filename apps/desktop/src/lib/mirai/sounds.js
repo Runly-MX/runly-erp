@@ -13,8 +13,12 @@ export const SOUNDS = Object.freeze({
   defeat: { channel: "game", label: "Derrota" }, record: { channel: "game", label: "Récord" },
 });
 
-const DEFAULTS = Object.freeze({ enabled: false, volume: 0.35, channels: { character: true, game: true } });
-const clamp01 = (n) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : DEFAULTS.volume);
+// mix: per-kind levels inside the game channel (Runly Games, F06-P): music loops and effects. Games without music ignore it.
+export const MIX_KINDS = Object.freeze(["music", "effects"]);
+const DEFAULTS = Object.freeze({ enabled: false, volume: 0.35, channels: { character: true, game: true }, mix: { music: 1, effects: 1 } });
+const clamp01 = (n, d = DEFAULTS.volume) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : d);
+// Gain a game applies for one kind: the general volume times that kind's level.
+export const mixGain = (prefs, kind) => (prefs?.volume ?? DEFAULTS.volume) * (prefs?.mix?.[kind] ?? 1);
 
 export function createMiraiSounds({ storage = globalThis.localStorage, createContext, fetchSound, maxVoices = 3, minGapMs = 70, now = () => Date.now() }) {
   let prefs = readPrefs();
@@ -25,8 +29,8 @@ export function createMiraiSounds({ storage = globalThis.localStorage, createCon
   function readPrefs() {
     try {
       const p = JSON.parse(storage?.getItem(PREF_KEY) ?? "null") ?? {};
-      return { enabled: p.enabled === true, volume: clamp01(p.volume ?? DEFAULTS.volume), channels: { character: p.channels?.character !== false, game: p.channels?.game !== false } };
-    } catch { return { ...DEFAULTS, channels: { ...DEFAULTS.channels } }; }
+      return { enabled: p.enabled === true, volume: clamp01(p.volume ?? DEFAULTS.volume), channels: { character: p.channels?.character !== false, game: p.channels?.game !== false }, mix: { music: clamp01(p.mix?.music, 1), effects: clamp01(p.mix?.effects, 1) } };
+    } catch { return { ...DEFAULTS, channels: { ...DEFAULTS.channels }, mix: { ...DEFAULTS.mix } }; }
   }
   function save() { try { storage?.setItem(PREF_KEY, JSON.stringify(prefs)); } catch { /* storage unavailable: the choice lasts this session */ } }
   const legacyMuted = () => { try { return storage?.getItem(LEGACY_MUTE_KEY) === "1"; } catch { return false; } };
@@ -71,9 +75,11 @@ export function createMiraiSounds({ storage = globalThis.localStorage, createCon
     if (!ctx) return false; // disposed while decoding
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(master);
+    // Game sounds (Saltos) are effects: their level rides on top of the general volume.
+    const fx = SOUNDS[id].channel === "game" && prefs.mix.effects < 1 ? ctx.createGain() : null;
+    if (fx) { fx.gain.value = prefs.mix.effects; fx.connect(master); src.connect(fx); } else src.connect(master);
     voices.add(src);
-    src.onended = () => { voices.delete(src); try { src.disconnect(); } catch { /* already gone */ } };
+    src.onended = () => { voices.delete(src); try { src.disconnect(); fx?.disconnect(); } catch { /* already gone */ } };
     src.start();
     return true;
   }
@@ -95,6 +101,7 @@ export function createMiraiSounds({ storage = globalThis.localStorage, createCon
     isAudible: audible,
     setEnabled(v) { prefs = { ...prefs, enabled: Boolean(v) }; if (!prefs.enabled) stopAll(); save(); emit(); },
     setVolume(v) { prefs = { ...prefs, volume: clamp01(v) }; if (master) master.gain.value = prefs.volume; save(); emit(); },
+    setMix(kind, v) { if (!MIX_KINDS.includes(kind)) return; prefs = { ...prefs, mix: { ...prefs.mix, [kind]: clamp01(v, 1) } }; save(); emit(); },
     setChannel(channel, v) { if (!CHANNELS.includes(channel)) return; if (v && channel === "game") { try { storage?.removeItem?.(LEGACY_MUTE_KEY); } catch { /* ignore */ } } prefs = { ...prefs, channels: { ...prefs.channels, [channel]: Boolean(v) } }; if (!v) stopAll(); save(); emit(); },
     subscribe(l) { listeners.add(l); return () => listeners.delete(l); },
     stats: () => ({ voices: voices.size, buffers: buffers.size, hasContext: Boolean(ctx) }),

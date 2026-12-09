@@ -7,9 +7,15 @@ import { useAuth } from "../auth/AuthProvider";
 import { useActiveCompany } from "../company/ActiveCompanyProvider";
 import orbitCover from "../assets/games/orbit/branding/catalog.webp";
 import { serverAccessGames, visibleGames } from "./catalog.js";
+import GameSoundControls from "./shared/GameSoundControls.jsx";
+
+// Runly Bump cover (Premium Master Bundle slot A1, docs/games/RUNLY_BUMP_ART_INVENTORY.md): a one-file glob, so only URLs
+// enter this chunk and the image is fetched when the card shows; with no file the MirAI avatar stays.
+const bumpCovers = Object.fromEntries(Object.entries(import.meta.glob("../assets/games/bump/brand/catalog-cover-*.webp", { eager: true, query: "?no-inline", import: "default" })).map(([p, u]) => [p.includes("-low") ? "low" : "high", u]));
 
 function Cover({ id, costume }) {
   if (id === "orbit") return <img src={orbitCover} alt="" className="h-full w-full object-cover" draggable={false} />;
+  if (id === "bump" && bumpCovers.high) return <img src={bumpCovers.high} srcSet={bumpCovers.low ? `${bumpCovers.low} 640w, ${bumpCovers.high} 1280w` : undefined} sizes="(min-width: 640px) 360px, 92vw" alt="" className="h-full w-full object-cover" draggable={false} decoding="async" />;
   return (
     <div className="flex h-full w-full items-center justify-center bg-[#0f1226]">
       <MiraiAvatar size={72} color={costume.color} hat={costume.hat} glasses={costume.glasses} extra={costume.extra} />
@@ -59,6 +65,9 @@ export default function GamesCatalog({ onPick, onClose }) {
             </li>
           ))}
         </ul>
+        <section className="rounded-xl border border-[hsl(var(--border))] p-3" aria-label="Sonido de los juegos">
+          <GameSoundControls id="games-sound" kinds={["music", "effects"]} />
+        </section>
       </DialogContent>
     </Dialog>
   );

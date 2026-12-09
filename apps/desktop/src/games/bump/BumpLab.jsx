@@ -154,7 +154,7 @@ export default function BumpLab({ open, onExit, onClose }) {
         const ratio = canvas.width / Math.max(1, canvas.clientWidth);
         camRef.current = rendererRef.current.render(ctx, {
           st: r.st, prev: r.prev, alpha: phaseRef.current === "play" ? Math.min(1, r.fixed.alpha()) : 1, art: art.current, view: r.view,
-          opts: { reduced, effects: !reduced && statsRef.current.tier() !== "low", inspector: settingsRef.current.inspector, nowMs: now, worldMs: r.worldMs },
+          opts: { reduced, effects: !reduced && statsRef.current.tier() !== "low", inspector: settingsRef.current.inspector, me: 0, nowMs: now, worldMs: r.worldMs },
           width: canvas.width, height: canvas.height, ratio,
         });
       }

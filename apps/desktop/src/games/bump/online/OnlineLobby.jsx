@@ -90,7 +90,7 @@ function MemberCard({ m, host, me, portraits, reduced }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1 truncate font-semibold">
           {host && <Crown size={14} className="shrink-0 text-amber-300" aria-label="Anfitrión" />}
-          <span className="truncate">{m.name}{me ? " (tú)" : ""}</span>
+          <span className="truncate" title={m.name}>{m.name}{me ? " (tú)" : ""}</span>
         </p>
         <p className="truncate text-xs text-white/65">
           {name}{host ? " · anfitrión" : ""} · <span className={`font-semibold ${state[1]}`}>{state[0]}</span>
@@ -115,8 +115,9 @@ export function OnlineLobby({ room, me, portraits, reduced, notice, send, onLeav
   const copy = async () => { try { await navigator.clipboard.writeText(room.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* no clipboard */ } };
   const hostCfg = (patch) => send({ t: "bots", count: room.bots, level: room.level, rounds: room.rounds, ...patch });
   return (
-    <div className="bump-setup dark absolute inset-0 overflow-y-auto" data-testid="bump-lobby" data-room={room.code}>
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pb-8 pt-20">
+    <div className="bump-setup dark absolute inset-0 flex flex-col" data-testid="bump-lobby" data-room={room.code}>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pb-6 pt-20">
         <header className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-2xl font-bold">Sala privada</h2>
@@ -181,16 +182,22 @@ export function OnlineLobby({ room, me, portraits, reduced, notice, send, onLeav
         <Button type="button" variant="secondary" className="min-h-11" onClick={() => setInviting((v) => !v)} aria-expanded={inviting} data-testid="bump-invite-toggle"><UserPlus size={16} aria-hidden /> Invitar</Button>
         {inviting && <InvitePanel code={room.code} members={room.members} invites={invites} onInvite={onInvite} />}
 
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" className="min-h-12" variant={mine?.ready ? "secondary" : "default"} onClick={() => send({ t: "ready", on: !mine?.ready })} data-testid="bump-ready">{mine?.ready ? "Ya no estoy listo" : "Estoy listo"}</Button>
-          {host ? (
-            <Button type="button" className="min-h-12" disabled={!allReady || total < 2 || !!blocked} onClick={() => send({ t: "start" })} data-testid="bump-start"><Play size={18} aria-hidden /> Iniciar</Button>
-          ) : (
-            <Button type="button" variant="ghost" className="min-h-12" disabled>Esperando al anfitrión</Button>
-          )}
-        </div>
-        {host && !blocked && (!allReady || total < 2) && <p className="text-xs text-white/60">{total < 2 ? "Se necesitan al menos 2 participantes: agrega un bot o espera a alguien." : "Todos deben estar listos y conectados."}</p>}
         <Button type="button" variant="ghost" className="min-h-11" onClick={onLeave} data-testid="bump-room-leave"><LogOut size={16} aria-hidden /> Salir de la sala</Button>
+      </div>
+      </div>
+      {/* F06-P U2: the decisive actions stay docked and reachable whatever the height, orientation or list length. */}
+      <div className="bump-dock shrink-0" data-testid="bump-lobby-actions">
+        <div className="mx-auto flex w-full max-w-xl flex-col gap-1.5 px-4 pt-3">
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" className="bump-jelly-btn min-h-12" variant={mine?.ready ? "secondary" : "default"} onClick={() => send({ t: "ready", on: !mine?.ready })} data-testid="bump-ready">{mine?.ready ? "Ya no estoy listo" : "Estoy listo"}</Button>
+            {host ? (
+              <Button type="button" className="bump-jelly-btn min-h-12" disabled={!allReady || total < 2 || !!blocked} onClick={() => send({ t: "start" })} aria-describedby={!blocked && (!allReady || total < 2) ? "bump-start-hint" : undefined} data-testid="bump-start"><Play size={18} aria-hidden /> Iniciar</Button>
+            ) : (
+              <Button type="button" variant="ghost" className="min-h-12" disabled>Esperando al anfitrión</Button>
+            )}
+          </div>
+          {host && !blocked && (!allReady || total < 2) && <p id="bump-start-hint" className="text-xs text-white/70">{total < 2 ? "Se necesitan al menos 2 participantes: agrega un bot o espera a alguien." : "Todos deben estar listos y conectados."}</p>}
+        </div>
       </div>
     </div>
   );

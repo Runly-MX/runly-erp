@@ -108,3 +108,15 @@ test("sounds: a hidden tab silences the voices and suspends the single context; 
   assert.equal(await s.play("land"), true);
   assert.equal(f.made.ctx, 1, "never a second AudioContext");
 });
+
+test("sound prefs: music/effects mix persists in the same preference, defaults to full and clamps", async () => {
+  const { mixGain } = await import("../mirai/sounds.js");
+  const storage = mem({ [PREF_KEY]: JSON.stringify({ enabled: true, volume: 0.5 }) });
+  const s = createMiraiSounds({ storage, createContext: () => null, fetchSound: async () => new ArrayBuffer(8) });
+  assert.deepEqual(s.getPrefs().mix, { music: 1, effects: 1 }, "older saved prefs read as full mix");
+  s.setMix("music", 0.4); s.setMix("effects", 7); s.setMix("bogus", 0);
+  assert.deepEqual(JSON.parse(storage.getItem(PREF_KEY)).mix, { music: 0.4, effects: 1 });
+  assert.equal(mixGain(s.getPrefs(), "music"), 0.2);
+  const again = createMiraiSounds({ storage, createContext: () => null, fetchSound: async () => new ArrayBuffer(8) });
+  assert.equal(again.getPrefs().mix.music, 0.4);
+});

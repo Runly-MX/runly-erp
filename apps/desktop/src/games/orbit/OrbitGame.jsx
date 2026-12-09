@@ -53,6 +53,7 @@ export default function OrbitGame({ open, onExit, onClose }) {
   if (!artRef.current) artRef.current = createImageCache();
   const audioRef = useRef(null);
   if (!audioRef.current) audioRef.current = createOrbitAudio(miraiSounds);
+  useEffect(() => { audioRef.current?.applyVolume(); }, [prefs.volume, prefs.mix?.effects, prefs.mix?.music]);
   const run = useRef(null);
 
   const [phase, setPhase] = useState("loading"); // loading | menu | play | pause | over

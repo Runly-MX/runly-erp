@@ -91,9 +91,9 @@
 .bump-safe { padding-top: max(env(safe-area-inset-top), 12px); padding-bottom: max(env(safe-area-inset-bottom), 12px); }
 
 /* F04 online: connection chip states and the room code. */
-.bump-net-ok { border-color: rgba(110, 231, 183, 0.45); }
-.bump-net-wait { border-color: rgba(253, 224, 71, 0.5); }
-.bump-net-bad { border-color: rgba(252, 165, 165, 0.6); background: linear-gradient(160deg, rgba(110, 32, 48, 0.9), rgba(58, 16, 28, 0.92)); }
+.bump-chip.bump-net-ok { border-color: rgba(110, 231, 183, 0.45); }
+.bump-chip.bump-net-wait { border-color: rgba(253, 224, 71, 0.5); }
+.bump-chip.bump-net-bad { border-color: rgba(252, 165, 165, 0.6); background: linear-gradient(160deg, rgba(110, 32, 48, 0.9), rgba(58, 16, 28, 0.92)); }
 .bump-code { background: rgba(141, 231, 255, 0.12); border: 1px solid rgba(141, 231, 255, 0.35); }
 .bump-code:focus-visible { outline: 2px solid #8de7ff; outline-offset: 2px; }
 
@@ -105,4 +105,58 @@
 .bump-count-badge {
   display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px;
   border-radius: 9999px; background: #ff8a5c; color: #1a0d05; font-size: 12px; font-weight: 800;
+}
+
+/* F06-P Runly Bump Jelly World foundation. Palette from the brand reference (docs/games/RUNLY_BUMP_ART_INVENTORY.md);
+   surfaces are CSS (gloss highlight + inner shade + soft drop), never static images, so text stays live and themable.
+   In-game surfaces stay dark over the arena; data-bump-theme="light" serves surfaces shown on light app chrome. */
+.bump-root, .bump-jelly-scope {
+  --jelly-splash: #20b8ff; --jelly-berry: #f238a0; --jelly-mint: #46dcab; --jelly-grape: #9b59ef; --jelly-sunny: #ffd333;
+  --jelly-hi: rgba(54, 82, 156, 0.94); --jelly-lo: rgba(20, 30, 66, 0.96); --jelly-edge: rgba(170, 214, 255, 0.34);
+  --jelly-ink: #edf6ff; --jelly-gloss: rgba(255, 255, 255, 0.2); --jelly-shade: rgba(4, 8, 24, 0.35);
+}
+[data-bump-theme="light"] {
+  --jelly-hi: #ffffff; --jelly-lo: #e9f3ff; --jelly-edge: rgba(32, 96, 184, 0.24);
+  --jelly-ink: #0d1a33; --jelly-gloss: rgba(255, 255, 255, 0.85); --jelly-shade: rgba(32, 64, 128, 0.14);
+}
+.bump-jelly, .bump-card, .bump-chip, .bump-icon-btn {
+  color: var(--jelly-ink);
+  background: linear-gradient(180deg, var(--jelly-gloss), rgba(255, 255, 255, 0) 46%), linear-gradient(160deg, var(--jelly-hi), var(--jelly-lo));
+  border: 1px solid var(--jelly-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 var(--jelly-shade), 0 6px 18px rgba(4, 8, 24, 0.28);
+}
+.bump-jelly { border-radius: 16px; }
+.bump-icon-btn { transition: transform 120ms ease-out, filter 120ms ease-out; }
+.bump-icon-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.bump-icon-btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+/* Buttons with volume: a gloss layer over the variant colour, a lip below, a press that sinks into it. */
+.bump-jelly-btn {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.2), 0 3px 0 rgba(4, 8, 24, 0.35);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, filter 120ms ease-out;
+}
+.bump-jelly-btn:hover:not(:disabled) { filter: brightness(1.06); }
+.bump-jelly-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 1px 0 rgba(4, 8, 24, 0.35); }
+.bump-jelly-btn:focus-visible { outline: 2px solid #8de7ff; outline-offset: 2px; }
+.bump-pick { transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out; }
+.bump-pick:active:not(:disabled) { transform: scale(0.97); }
+.bump-badge-jelly {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; font-size: 12px; font-weight: 700;
+  color: #0d1a33; background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 60%), var(--jelly-sunny);
+}
+.bump-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 12px; text-align: center; border-radius: 16px; border: 1px dashed var(--jelly-edge); color: rgba(237, 246, 255, 0.78); }
+/* Lobby action dock (U2) and the reconnecting veil over the arena (U4). */
+.bump-dock {
+  background: linear-gradient(180deg, rgba(16, 26, 48, 0.82), rgba(16, 26, 48, 0.98));
+  border-top: 1px solid rgba(160, 203, 255, 0.22);
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+  padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+}
+.bump-dim { background: rgba(8, 14, 32, 0.45); z-index: 4; }
+/* A2 menu backdrop slot: set only when the bundle file exists (Menu.jsx); the gradient below it is the fallback. */
+.bump-art-backdrop { background-image: var(--bump-art-backdrop-l, none), radial-gradient(120% 80% at 50% 0%, #22407e 0%, #101a30 70%); background-size: cover, auto; background-position: center; }
+@media (orientation: portrait) { .bump-art-backdrop { background-image: var(--bump-art-backdrop-p, var(--bump-art-backdrop-l, none)), radial-gradient(120% 80% at 50% 0%, #22407e 0%, #101a30 70%); } }
+@media (prefers-reduced-motion: reduce) {
+  .bump-icon-btn, .bump-jelly-btn, .bump-pick { transition: none; }
+  .bump-icon-btn:active:not(:disabled), .bump-jelly-btn:active:not(:disabled), .bump-pick:active:not(:disabled) { transform: none; }
 }

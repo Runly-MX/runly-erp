@@ -39,7 +39,17 @@ const labsOn = () => { if (import.meta.env?.DEV) return true; try { return globa
 const PORTRAIT_QUALITY = "light";
 const IDS = CHARACTERS.map((c) => c.id);
 
-const MENU_SCREENS = new Set(["menu", "setup", "stats", "settings"]);
+// Canvas space covered by the HUD (top) and, in portrait, by the touch controls (bottom), in device px, so the framing camera
+// keeps players out from under them. In landscape the stick and buttons sit at the sides and the island stays centred.
+function measureInsets(canvas, ratio) {
+  const stage = canvas.getBoundingClientRect(), host = canvas.parentElement;
+  const hud = host?.querySelector(".bump-hud"), touch = host?.querySelector(".bump-touch");
+  const top = hud ? Math.max(0, hud.getBoundingClientRect().bottom - stage.top) : 0;
+  const bottom = touch && stage.height > stage.width ? Math.max(0, stage.bottom - touch.getBoundingClientRect().top) : 0;
+  return { top: top * ratio, bottom: bottom * ratio };
+}
+
+const MENU_SCREENS =new Set(["menu", "setup", "stats", "settings"]);
 
 export default function BumpGame({ open, onExit, onClose }) {
   const { userProfile, session } = useAuth();
@@ -50,6 +60,7 @@ export default function BumpGame({ open, onExit, onClose }) {
   const prefs = useMiraiSoundPrefs();
   const audible = prefs.enabled && prefs.channels.game;
   const audioRef = useRef(null); if (!audioRef.current) audioRef.current = createBumpAudio(miraiSounds);
+  useEffect(() => { audioRef.current?.applyVolume(); }, [prefs.volume, prefs.mix?.effects]);
   const [setup, setSetup] = useState(() => cleanSetup(store.prefs().setup));
   const set = useCallback((patch) => setSetup((s) => { const next = cleanSetup({ ...s, ...patch }); store.savePrefs({ setup: next }); return next; }), [store]);
   const reduced = setup.reduced ?? reducedAuto;
@@ -184,7 +195,7 @@ export default function BumpGame({ open, onExit, onClose }) {
     if (!open || !canvasEl) return undefined;
     const canvas = canvasEl;
     const ctx = canvas.getContext("2d", { alpha: false });
-    let raf = 0, last = performance.now(), key = "", cd = 0, frames = 0, fpsAt = last;
+    let raf = 0, last = performance.now(), key = "", cd = 0, frames = 0, fpsAt = last, insets = {}, insetAt = 0;
     const fit = () => {
       const q = art.current.quality ?? "standard";
       const dpr = Math.min(globalThis.devicePixelRatio || 1, QUALITIES[q].dprCap) * TIER_DPR[statsRef.current.tier()];
@@ -216,10 +227,12 @@ export default function BumpGame({ open, onExit, onClose }) {
       }
       fit();
       if (canvas.width > 1) {
+        const ratio = canvas.width / Math.max(1, canvas.clientWidth);
+        if (now - insetAt > 250) { insetAt = now; insets = measureInsets(canvas, ratio); }
         rendererRef.current.render(ctx, {
           st: r.st, prev: r.prev, alpha: live && !r.online ? Math.min(1, r.fixed.alpha()) : 1, art: art.current, view: r.view,
-          opts: { reduced: reducedRef.current, effects: statsRef.current.tier() !== "low", inspector: {}, nowMs: now, worldMs: r.worldMs },
-          width: canvas.width, height: canvas.height, ratio: canvas.width / Math.max(1, canvas.clientWidth),
+          opts: { reduced: reducedRef.current, effects: statsRef.current.tier() !== "low", inspector: {}, nowMs: now, worldMs: r.worldMs, frame: { insets }, me: r.online ? (r.slot ?? -1) : 0 },
+          width: canvas.width, height: canvas.height, ratio,
         });
       }
       const h = hudOf(r.st);
@@ -315,7 +328,7 @@ export default function BumpGame({ open, onExit, onClose }) {
           <p id="bump-desc" className="sr-only">Empuja a los demás Bumpies fuera de la isla. Muévete con WASD o las flechas, Espacio embiste (Bump), E o Mayús se protege (Brace). P o Escape pausan.</p>
           <div ref={stageRef} tabIndex={-1} onKeyDown={onKeyDown} onKeyUp={onKeyUp} onContextMenu={(e) => e.preventDefault()} className="bump-stage relative min-h-0 min-w-0 flex-1 outline-none">
             <canvas ref={bindCanvas} onPointerDown={() => stageRef.current?.focus()} className="absolute inset-0 h-full w-full" role="img" aria-label="Arena Crystal Islands" data-testid="bump-canvas" />
-            {screen === "menu" && <Menu portraits={portraits} reduced={reduced} access={online.access} invitations={online.invitations} onSolo={() => setScreen("setup")} onTogether={() => { online.setError(null); online.refreshInvitations(); setScreen("together"); }} onStats={() => setScreen("stats")} onSettings={() => setScreen("settings")} onExit={exit} />}
+            {screen === "menu" && <Menu portraits={portraits} reduced={reduced} quality={quality} access={online.access} invitations={online.invitations} onSolo={() => setScreen("setup")} onTogether={() => { online.setError(null); online.refreshInvitations(); setScreen("together"); }} onStats={() => setScreen("stats")} onSettings={() => setScreen("settings")} onExit={exit} />}
             {screen === "setup" && <Setup setup={setup} set={set} portraits={portraits} onPlay={start} onBack={() => setScreen("menu")} />}
             {screen === "stats" && <Stats token={token} device={store.read().stats ?? {}} onBack={() => setScreen("menu")} />}
             {screen === "settings" && <Settings setup={setup} set={set} reducedAuto={reducedAuto} audible={audible} onToggleSound={toggleSound} token={token} access={online.access} showLab={labsOn()} onLab={() => setScreen("lab")} onBack={() => setScreen("menu")} />}
@@ -341,6 +354,11 @@ export default function BumpGame({ open, onExit, onClose }) {
                 <button type="button" className="bump-icon-btn" onClick={close} aria-label={isOnline || net ? "Salir de la sala y cerrar Runly Bump" : "Cerrar Runly Bump"} data-testid="bump-close"><X size={18} aria-hidden /></button>
               </div>
             </div>
+            {inMatch && isOnline && net?.status && net.status !== "open" && (
+              <div className="bump-dim pointer-events-none absolute inset-0 flex items-center justify-center" data-testid="bump-reconnecting">
+                <p className="bump-chip">{net.status === "reconnecting" ? "Reconectando, la partida sigue…" : "Sin conexión con la sala"}</p>
+              </div>
+            )}
             {inMatch && !ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80" role="status">Cargando Bumpies…</p>}
             {inMatch && ready && hud && !paused && <Countdown hud={hud} reduced={reduced} />}
             {inMatch && ready && hud && <RoundBanner hud={hud} participants={participants} art={art.current} reduced={reduced} me={me} />}

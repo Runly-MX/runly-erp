@@ -2,6 +2,7 @@
 // default, the same "game" channel Saltos uses), so one switch rules every game. Nothing is fetched until sound is on and a
 // sound is played after a gesture. suspend() on pause/background, dispose() on close (closes the AudioContext).
 import { assetUrl } from "./assets.js";
+import { mixGain } from "../../lib/mirai/sounds.js";
 
 const EFFECTS = { launch: "launch", capture: "capture", perfect: "perfect", star: "star", crystal: "crystal", shield: "shield", shieldHit: "shield", magnet: "magnet", warp: "time-warp", impact: "impact", defeat: "defeat", record: "record", region: "region", lowEnergy: "low-energy", pause: "pause", resume: "resume" };
 const AMBIENT_GAIN = 0.28;
@@ -13,13 +14,14 @@ const MP3_DELAY_S = 1105 / 22050; // LAME delay at the masters 22.05 kHz
 const FADE_S = 1.5;
 
 export function createOrbitAudio(prefsSource, { createContext = () => { const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; return AC ? new AC() : null; } } = {}) {
-  let ctx = null, master = null, ambient = null, disposed = false, ext = null;
+  // Two buses under the destination: effects and the ambient music, each at general volume x its mix level.
+  let ctx = null, master = null, music = null, ambient = null, disposed = false, ext = null;
   const buffers = new Map(), lastAt = new Map(), voices = new Set();
   const on = () => { const p = prefsSource.getPrefs(); return p.enabled && p.channels?.game !== false; };
 
   function context() {
     if (disposed) return null;
-    if (!ctx) { ctx = createContext(); if (!ctx) return null; master = ctx.createGain(); master.gain.value = prefsSource.getPrefs().volume ?? 0.35; master.connect(ctx.destination); }
+    if (!ctx) { ctx = createContext(); if (!ctx) return null; master = ctx.createGain(); music = ctx.createGain(); master.connect(ctx.destination); music.connect(ctx.destination); applyVolume(); }
     if (ctx.state !== "running") ctx.resume?.().catch?.(() => {}); // "suspended", or iOS "interrupted" after a call
     return ctx;
   }
@@ -68,7 +70,7 @@ export function createOrbitAudio(prefsSource, { createContext = () => { const AC
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(AMBIENT_GAIN, ctx.currentTime + FADE_S);
-    gain.connect(master);
+    gain.connect(music);
     const src = ctx.createBufferSource();
     src.buffer = buf; src.loop = true;
     if (buf.duration - LOOP_S > 0.02) { src.loopStart = MP3_DELAY_S; src.loopEnd = MP3_DELAY_S + LOOP_S; } // no click at the seam
@@ -76,6 +78,8 @@ export function createOrbitAudio(prefsSource, { createContext = () => { const AC
     mine.src = src; mine.gain = gain;
     fadeOut(prev, FADE_S);
   }
+
+  function applyVolume() { const p = prefsSource.getPrefs(); if (master) master.gain.value = mixGain(p, "effects"); if (music) music.gain.value = mixGain(p, "music"); }
 
   function stopAll() {
     for (const v of voices) { try { v.stop(); } catch { /* not started */ } }
@@ -87,9 +91,9 @@ export function createOrbitAudio(prefsSource, { createContext = () => { const AC
     play,
     setAmbient,
     stopAll,
-    applyVolume() { if (master) master.gain.value = prefsSource.getPrefs().volume ?? 0.35; },
+    applyVolume,
     suspend() { stopAll(); ctx?.suspend?.().catch?.(() => {}); },
-    dispose() { disposed = true; stopAll(); buffers.clear(); const c = ctx; ctx = null; master = null; c?.close?.().catch?.(() => {}); },
+    dispose() { disposed = true; stopAll(); buffers.clear(); const c = ctx; ctx = null; master = null; music = null; c?.close?.().catch?.(() => {}); },
     stats: () => ({ hasContext: Boolean(ctx), voices: voices.size, ambient: ambient?.region ?? null, buffers: buffers.size }),
   };
 }

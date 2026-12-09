@@ -39,6 +39,29 @@ export function textOn(hex) {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.4 ? "#0b1020" : "#ffffff";
 }
 
+// De-collides over-head badges (F06-P U3). items [{ x, y, w, h }]: x the centre, y the bottom of the badge stack, w its
+// width, h its height. Items lower on screen keep their place; one that would overlap an already placed item is lifted just
+// above it, so a cluster becomes a readable column (the renderer draws a stem back to the head). Returns the new bottoms.
+export function stackBadges(items, gap = 2) {
+  const order = items.map((it, i) => i).sort((a, b) => items[b].y - items[a].y || items[a].x - items[b].x);
+  const placed = [], out = items.map((it) => it.y);
+  for (const i of order) {
+    const it = items[i];
+    let y = it.y;
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const j of placed) {
+        const q = items[j];
+        if (Math.abs(it.x - q.x) >= (it.w + q.w) / 2 + gap) continue;
+        if (y <= out[j] - q.h - gap || y - it.h >= out[j] + gap) continue;
+        y = out[j] - q.h - gap; moved = true;
+      }
+    }
+    out[i] = y; placed.push(i);
+  }
+  return out;
+}
+
 // The same shape as an SVG path (HUD badges), recorded from shapePath so canvas and DOM never drift apart.
 export function shapeSvgPath(shape, r = 10) {
   let d = "";

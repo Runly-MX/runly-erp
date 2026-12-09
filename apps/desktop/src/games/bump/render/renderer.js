@@ -7,7 +7,8 @@ import { crystalActive } from "../../../../../shared/games/bump/arena.js";
 import { ARENA_ART, EFFECT_ANCHORS, IDENTITY, clipEffect, effectKind } from "../catalog.js";
 import { createCamera } from "./projection.js";
 import { bodyRegion, clipFor, clipTimeMs, directionOf, keyframeAt, matchPose } from "./animation.js";
-import { shapePath, textOn } from "./identity.js";
+import { shapePath, stackBadges, textOn } from "./identity.js";
+import { easeView, frameTarget, maxScaleFor } from "./framing.js";
 
 const SQRT3 = Math.sqrt(3);
 const newCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -40,7 +41,7 @@ export function createRenderer() {
 
   function tileLayer(w, h, st, cam, arena, def) {
     const a = st.arena;
-    const key = `${w}x${h}:${arena.img ? 1 : 0}:${a.tiles.map((t) => (t.state === "breaking" || t.state === "gone" ? "g" : t.state[0])).join("")}`;
+    const key = `${w}x${h}:${cam.scale.toFixed(3)}:${cam.cx.toFixed(1)}:${cam.cy.toFixed(1)}:${arena.img ? 1 : 0}:${a.tiles.map((t) => (t.state === "breaking" || t.state === "gone" ? "g" : t.state[0])).join("")}`;
     if (key === tilesKey && tiles) return tiles;
     tiles ??= newCanvas(w, h);
     tiles.width = w; tiles.height = h;
@@ -105,9 +106,18 @@ export function createRenderer() {
     if (supported) {
       ctx.fillStyle = "rgba(15, 30, 70, 0.32)";
       ctx.beginPath(); ctx.ellipse(sx, sy, size * 0.3, size * 0.3 * cam.yc, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.lineWidth = Math.max(2 * frame.ratio, cam.scale * 0.035);
-      ctx.strokeStyle = id.color;
-      ctx.beginPath(); ctx.ellipse(sx, sy, BODY.radius * cam.scale, BODY.radius * cam.scale * cam.yc, 0, 0, Math.PI * 2); ctx.stroke();
+      // Ground identity (F06-P U3): a thick slot-colour ring, the slot shape flat on the ground in front of the feet, and a
+      // second white ring for the local player. Readable in clusters, where over-head badges have to move away.
+      const rx = BODY.radius * cam.scale, ry = rx * cam.yc, lw = Math.max(3 * frame.ratio, cam.scale * 0.06);
+      const mine = p.slot === opts.me;
+      if (mine) { ctx.lineWidth = lw * 0.7; ctx.strokeStyle = "#ffffff"; ctx.beginPath(); ctx.ellipse(sx, sy, rx + lw * 1.1, ry + lw * 1.1 * cam.yc, 0, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.lineWidth = lw; ctx.strokeStyle = id.color;
+      ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      const pr = Math.max(6 * frame.ratio, cam.scale * 0.15);
+      ctx.save(); ctx.translate(sx, sy + ry); ctx.scale(1, cam.yc);
+      shapePath(ctx, id.shape, 0, 0, pr); ctx.fillStyle = id.color; ctx.fill();
+      ctx.lineWidth = Math.max(1.5 * frame.ratio, pr * 0.18); ctx.strokeStyle = mine ? "#ffffff" : "rgba(8, 14, 40, 0.85)"; ctx.stroke();
+      ctx.restore();
       if (p.state === "brace") braceIndicator(ctx, cam, p, sx, sy, frame.ratio);
     }
     if (!c?.img || !c.man) {
@@ -143,30 +153,59 @@ export function createRenderer() {
     if (effect && layer === "front") drawEffect(ctx, c.img, c.man, effect, sx, sy, size, cam, p, fxAlpha);
   }
 
-  function marker(ctx, frame, p, x, y) {
-    const { cam, ratio } = frame;
-    const id = IDENTITY[p.slot % IDENTITY.length];
-    const [sx, sy] = cam.toScreen(x, y);
+  // Over-head badges: shape + number + colour, plus a name tag when it fits. Names only with up to 4 participants; with more,
+  // only the local player gets a tag ("Tú"). Badges of a cluster are stacked (stackBadges) with a stem back to the head.
+  function markers(ctx, frame, list) {
+    const { cam, ratio, opts } = frame;
     const size = frame.def.characterWidthWorld * cam.scale;
     const r = Math.max(9 * ratio, cam.scale * 0.15);
-    const by = sy - size * 0.98 - r;
-    shapePath(ctx, id.shape, sx, by, r);
-    ctx.fillStyle = id.color; ctx.fill();
-    ctx.lineWidth = 1.5 * ratio; ctx.strokeStyle = "rgba(8, 14, 40, 0.85)"; ctx.stroke();
-    ctx.fillStyle = textOn(id.color);
-    ctx.font = `700 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+    const nameFont = `650 ${Math.round(Math.max(11 * ratio, r * 0.9))}px system-ui, sans-serif`;
+    ctx.font = nameFont;
+    const items = list.map(({ p, x, y }) => {
+      const [sx, sy] = cam.toScreen(x, y);
+      const mine = p.slot === opts.me;
+      const label = mine && frame.st.players.length > 1 ? "Tú" : frame.st.players.length <= 4 ? p.name : null;
+      const tw = label ? ctx.measureText(label).width + 10 * ratio : 0, th = label ? Math.max(16 * ratio, r * 1.3) : 0;
+      return { p, mine, label, tw, th, x: sx, head: sy - size * 0.98, y: sy - size * 0.98, w: Math.max(2.2 * r, tw), h: 2 * r + (label ? th + 3 * ratio : 0) };
+    });
+    const bottoms = stackBadges(items, 2 * ratio);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(String(p.slot + 1), sx, by + r * 0.06);
-    // Names only when they fit: with more than 4 participants the number + shape + colour badge identifies everyone and
-    // only your own name is written (tags of a cluster would cover each other).
-    if (frame.st.players.length > 4 && p.slot !== 0) return;
-    const label = p.name;
-    ctx.font = `650 ${Math.round(Math.max(11 * ratio, r * 0.9))}px system-ui, sans-serif`;
-    const tw = ctx.measureText(label).width + 10 * ratio, th = Math.max(16 * ratio, r * 1.3);
-    const ly = by - r - th / 2 - 3 * ratio;
-    ctx.fillStyle = "rgba(8, 14, 40, 0.72)";
-    ctx.beginPath(); ctx.roundRect(sx - tw / 2, ly - th / 2, tw, th, 4 * ratio); ctx.fill();
-    ctx.fillStyle = "#ffffff"; ctx.fillText(label, sx, ly + ratio);
+    items.forEach((it, i) => {
+      const id = IDENTITY[it.p.slot % IDENTITY.length];
+      const bottom = bottoms[i], by = bottom - r, sx = it.x;
+      if (it.head - bottom > r * 0.5) {
+        ctx.strokeStyle = "rgba(8, 14, 40, 0.7)"; ctx.lineWidth = Math.max(2 * ratio, r * 0.18);
+        ctx.beginPath(); ctx.moveTo(sx, it.head); ctx.lineTo(sx, bottom); ctx.stroke();
+      }
+      shapePath(ctx, id.shape, sx, by, r);
+      ctx.fillStyle = id.color; ctx.fill();
+      ctx.lineWidth = (it.mine ? 3 : 1.5) * ratio; ctx.strokeStyle = it.mine ? "#ffffff" : "rgba(8, 14, 40, 0.85)"; ctx.stroke();
+      ctx.fillStyle = textOn(id.color);
+      ctx.font = `700 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+      ctx.fillText(String(it.p.slot + 1), sx, by + r * 0.06);
+      if (!it.label) return;
+      ctx.font = nameFont;
+      const ly = by - r - it.th / 2 - 3 * ratio;
+      ctx.fillStyle = it.mine ? "rgba(255, 255, 255, 0.94)" : "rgba(8, 14, 40, 0.72)";
+      ctx.beginPath(); ctx.roundRect(sx - it.tw / 2, ly - it.th / 2, it.tw, it.th, 4 * ratio); ctx.fill();
+      ctx.fillStyle = it.mine ? "#0b1020" : "#ffffff"; ctx.fillText(it.label, sx, ly + ratio);
+    });
+  }
+
+  // The camera: the fixed whole-island fit unless the caller asks for framing (opts.frame = { insets }), then the view
+  // eases toward the box around the standing players. Reduced motion frames the live tiles instead and never eases.
+  let view = null, viewAt = 0;
+  function cameraFor(frame, def) {
+    const { st, width: w, height: h, opts } = frame;
+    if (!opts.frame) { view = null; return createCamera(w, h, st.arena.radius, def.projection); }
+    const yc = def.projection.yCompression;
+    const points = opts.reduced
+      ? st.arena.tiles.filter((t) => t.state !== "gone").map((t) => [t.x, t.y])
+      : st.players.filter((p) => p.state !== "out" && p.state !== "falling").map((p) => [p.x, p.y]);
+    const target = frameTarget({ width: w, height: h, radius: st.arena.radius, yc, insets: opts.frame.insets, points, maxScale: maxScaleFor(frame.ratio) });
+    view = easeView(view, target, (opts.nowMs - viewAt) / 1000, { snap: opts.reduced || !viewAt || opts.nowMs - viewAt > 500 });
+    viewAt = opts.nowMs;
+    return createCamera(w, h, st.arena.radius, def.projection, view);
   }
 
   function arrow(ctx, x0, y0, x1, y1, color, width) {
@@ -180,7 +219,7 @@ export function createRenderer() {
   function render(ctx, frame) {
     const { st, width: w, height: h, art, opts, view } = frame;
     const def = ARENA_ART[st.arenaId];
-    const cam = createCamera(w, h, st.arena.radius, def.projection);
+    const cam = cameraFor(frame, def);
     Object.assign(frame, { cam, def });
     const pos = (p) => { const q = frame.prev.get(p.slot); return q ? [q.x + (p.x - q.x) * frame.alpha, q.y + (p.y - q.y) * frame.alpha] : [p.x, p.y]; };
 
@@ -259,17 +298,13 @@ export function createRenderer() {
       }
     }
 
-    for (const p of st.players) {
-      if (p.state === "out" || p.state === "falling") continue;
-      const [x, y] = pos(p);
-      marker(ctx, frame, p, x, y);
-    }
+    markers(ctx, frame, st.players.filter((p) => p.state !== "out" && p.state !== "falling").map((p) => { const [x, y] = pos(p); return { p, x, y }; }));
     return cam;
   }
 
   function release() {
     for (const c of [sky, tiles]) if (c) { c.width = 0; c.height = 0; }
-    sky = null; tiles = null; skyKey = ""; tilesKey = "";
+    sky = null; tiles = null; skyKey = ""; tilesKey = ""; view = null; viewAt = 0;
   }
 
   return { render, release };
