@@ -776,6 +776,8 @@ model Company {
   invItems        InvItem[]        @relation("CompanyInvItems")
   invCustomFields InvCustomField[] @relation("CompanyInvCustomFields")
   detailViews     CompanyDetailView[]
+  gameMatchResults GameMatchResult[]
+  gameSettings    GameCompanySettings?
 
   @@map("company")
 }
@@ -8186,4 +8188,40 @@ model PosCommerceRecovery {
 
   @@index([companyId, deviceId])
   @@map("pos_commerce_recovery")
+}
+
+// Runly Games (Bump F04, P7): one row per finished multiplayer match, written once by the games server. History only,
+// no ranking. matchKey makes the write idempotent.
+model GameMatchResult {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  game         String
+  mode         String
+  matchKey     String   @unique @map("match_key")
+  roomCode     String   @map("room_code")
+  seed         BigInt
+  participants Json
+  standings    Json
+  rounds       Int
+  winnerUserId String?  @map("winner_user_id") @db.Uuid
+  inputHash    String   @map("input_hash")
+  finalHash    String   @map("final_hash")
+  startedAt    DateTime @map("started_at")
+  endedAt      DateTime @map("ended_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, endedAt])
+  @@map("game_match_result")
+}
+
+// Runly Games company switches (Bump F04, P4): multiplayer is on unless a company admin turns it off.
+model GameCompanySettings {
+  companyId       String   @id @map("company_id") @db.Uuid
+  bumpMultiplayer Boolean  @default(true) @map("bump_multiplayer")
+  updatedById     String?  @map("updated_by_id") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("game_company_settings")
 }
