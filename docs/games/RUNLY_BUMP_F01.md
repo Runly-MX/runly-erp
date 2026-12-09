@@ -1,7 +1,9 @@
 # Runly Bump: F01 technical discovery and foundation
 
 Date: 2026-12-08. Status: **F01 report, awaiting architecture approval**. No engine code, no assets imported into the
-app, nothing published or deployed.
+app, nothing published or deployed. Section 11 extends this report to the **Founder E09 RC1** runtime (Crystal Islands
+arena, Arena Lab, arena contract), which replaces the starter rc1 as the official runtime candidate; sections 1-10
+still apply unless section 11 says otherwise.
 
 Runly Bump is the third Runly Games title (after Saltos and MirAI Orbit): a 2.5D "Jelly Liquid" party brawler, short
 matches, solo with bots and real-time multiplayer up to 8. First mode: Last Bump Standing.
@@ -343,3 +345,151 @@ folder; scripts kept apart from the extracted files):
 
 Not executed: Safari/iOS, Android, physical devices, CPU-throttled software raster, any multiplayer test (nothing to
 test yet). The validator and sheet scripts are regenerable and were not committed; the validator becomes a repo test in F02.
+
+---
+
+## 11. Founder Edition E09 RC1 addendum (2026-12-08)
+
+### 11.1 Packages and repository state
+
+| Package | SHA-256 (archive) | Role |
+|---|---|---|
+| `runly-bump-founder-runtime-e09-rc1.zip` (62 files, 7.6 MB extracted) | `f83f5274…c51a8b` | **Official runtime candidate** for F02 |
+| `runly-bump-founder-master-e09-rc1.zip` (247 MB) | `d818efc0…1c5947` | Backup with `archive/` (characters, expansions, arena E07, runtime E08). Outside Git, never served |
+
+- `main` equals `origin/main` (head `289612c91`); no commit since this report touched `apps/desktop/src/games`,
+  `MiraiGameHost.jsx` or `docs/games`. Section 2 (Saltos, Orbit, catalog, host, realtime, auth, tenant isolation) was
+  re-checked and is unchanged: still no WebSocket server, no `Upgrade` in the web nginx, catalog = `orbit` + `saltos`.
+- The 25 character files of E09 are **byte-identical** to the starter rc1 already audited, so D1-D10 (section 3.4)
+  still apply. Splash, Berry, Mint, Grape and Sunny are kept as delivered. Aqua, Peach, Pearl and MirAI are expansions
+  and do not block this edition.
+
+### 11.2 Package checks (executed)
+
+| Check | Result |
+|---|---|
+| `sha256sum -c checksums.sha256` | 61/61 OK |
+| `node tools/build-arena-data.cjs --check` | PASS (embedded data equals manifests) |
+| `node tests/core.test.cjs` | 11/11 PASS (axial counts 19/37/61, neighbours, support, collapse rings, camera fit) |
+| `node tests/lab.mock.test.cjs` | 11/11 PASS. **Mock canvas: proves no JS exception, not rendering** |
+| `python tools/verify-assets.py` (Pillow 12.1) | PASS: 12 atlases, 244 regions, 140 clip/quality instances; output equals `validation-e09.json` |
+
+The package's own `tests/browser_test.py` failed upstream on `file://` (`ERR_BLOCKED_BY_ADMINISTRATOR`); it was not
+used. The labs were run instead from a local static server (`127.0.0.1`), which is how they are meant to be served.
+
+### 11.3 Real-browser lab matrix (executed)
+
+Playwright 1.63, headless, local machine. Profiles: desktop Chromium 1280x900, desktop Firefox 1280x900, Chromium
+Pixel 7 portrait and landscape (touch, DPR 2.625), WebKit iPhone 13 portrait and landscape (touch, DPR 3). Covered on
+each profile: load, radius 2/3/4, quality 128/256, 1/3/5/8 actors, 8 directions, pivot inspection, keyboard (arrows,
+WASD, Space, E), synthetic window blur with a held key, Tab order, touch/mouse hold on the pad, tile tap to collapse and
+hole tap to restore, ring collapse sequence, pause, resize/rotation, accessibility facts, page/console errors, failed
+requests. Family Lab: load, 14 clips x 8 directions, quality 128/256, 1/3/5/8 characters, pivots, overflow, errors.
+Reduced motion: emulated in Chromium.
+
+**235 checks, 215 pass.** Triage of the 20 failures:
+
+| Failure | Verdict |
+|---|---|
+| Actor drifts ~0.15 world units after releasing a pad button / key (all profiles) | **Not a defect**: friction coast, `vx` decays 1.9 → 0.01 in 400 ms. Harness threshold was wrong |
+| Firefox Tab order misses the canvas | **Harness**: Tab after `blur()` resumes after the last focused element (the canvas). Order is otherwise complete |
+| WebKit portrait hole tap, WebKit landscape E/pad/tap/collapse timings | **Harness timing, real cause below (L1)**: rerun with longer waits passes (warning → gone → stable → warning) |
+| Chromium landscape tile tap does nothing | **Real (L3)**: the target tile is below the fold |
+| Touch targets < 44 px (all profiles) | **Real (L2)** |
+
+Real findings (lab code, not to be ported; they set F02 acceptance tests):
+
+| # | Severity | Finding | Evidence |
+|---|---|---|---|
+| L1 | High for F02 design | Lab simulation time is **frame-coupled**: `dt = min(0.05, frame)`. Below 20 fps the game slows down (WebKit landscape at q256: **0.56x** real time). Collapse timers, cooldowns and bots slow with it; on a server/peer mix this would desync | Measured sim/wall 1.00 Chromium, 0.56 WebKit software raster |
+| L2 | Medium (a11y) | Pad buttons 38x30-33 px, checkboxes 12-14 px, action buttons 36-41 px high: below 44 px | DOM measurement on every profile |
+| L3 | Medium (mobile) | Landscape phone (851x393): the two-column layout stays (breakpoint 800 px), the arena extends below the fold and the stage shows an empty band under the touch controls | Landscape screenshots; canvas bottom 414 px vs viewport 360 px |
+| L4 | **High (rules)** | With the central crystal active, the last remaining tile (radius 3 → 19 → 7 → 1) **cannot hold anyone**: crystal collision 0.65 + actor 0.275 exceeds the hex inradius 0.866. Collapse to the last ring ended 0/8 alive every time. Last Bump Standing would always end in a draw | Collapse sequence on all profiles; final screenshot |
+| L5 | Low | 10 `<button>` without `type`; identity of repeated characters is a small text label only (`BOT n`, `TÚ · name`), no number badge/outline | DOM; 8-actor screenshot (two Berry, two Mint, two Splash) |
+| L6 | Info | Arena atlas ships unused frames: 5 `collapse-square-*`, island bases, arch, pillar, clusters, reserved props. Lab correctly does not draw any square frame; they still cost bytes/memory when the atlas loads | `manifest-256.json` 37 frames; grep of lab code |
+
+Working as intended on every profile: 19/37/61 tiles, both qualities swap live, 1/3/5/8 actors spawn outside the
+crystal, all 8 directions shown by bots, collapse warning colour retained while breaking, falling actors behind the
+terrain, single actor spawns outside the crystal, pause freezes the clock, rotation resizes the backing store with
+DPR cap (2 at 256, 1.25 at 128), no horizontal overflow, `window` blur and `visibilitychange` release held input,
+`lang="es"`, every control has an accessible name, a `role=status` live region exists, reduced motion disables
+squash/rotation/bob, **zero page errors, zero console errors, zero failed requests** on all six profiles.
+
+Headless performance (informative only, **not device results**; WebKit on Windows is software raster):
+
+| Profile | Arena 8 actors q256 | Arena 8 actors q128 | Family 8 |
+|---|---|---|---|
+| Chromium desktop / Pixel 7 emulation | 60 fps, p95 16.8 ms, JS heap 9.5 MB | 60 fps | 60 fps |
+| Firefox desktop | 141 fps, p95 7.4 ms | 144 fps | 127 fps |
+| WebKit iPhone 13 portrait (DPR 3) | 27.7 fps, p95 45 ms | 35.2 fps | 61 fps |
+| WebKit iPhone 13 landscape (DPR 3) | 17.6 fps, p95 120 ms | 45.6 fps | 59 fps |
+
+The WebKit numbers support the existing plan: 128 + DPR cap on phones, and a real-iPhone measurement gate. Bytes per
+lab session: 0.9-1.9 MB.
+
+Not executed: physical iPhone/Android, real (non-synthetic) window focus loss, screen reader pass, colour-contrast
+audit, CPU-throttled Chromium, any network play (none exists).
+
+### 11.4 Arena contract review (`arenas/crystal-islands/arena-contract.json`, 1.0.0-rc.1)
+
+Adopt as the **data source**, not as rules:
+
+- **Geometry**: flat-top axial hex, `x = 1.5q`, `y = √3(r + q/2)`, ring `max(|q|,|r|,|q+r|)`, circumradius 1, radius
+  2/3/4. F02 recomputes this in `apps/shared/games/bump/arena.js` from `(q, r)` only; **no alpha, bitmap or sprite
+  size is ever read for support or collision**. Tile art (`widthWorld 2.03`, anchor) is renderer-only.
+- **Support**: the contract's "centre sample, prefer supported tile on shared edge" is kept as the F02 rule and tested.
+  States `stable → warning (1.2 s, supports) → breaking (0.45 s, no support) → gone`; collapse only of the outermost
+  non-gone ring. These are lab values: they become constants in the sim, tuned later.
+- **Hex only**: the `collapse-square-*` frames are never referenced; the warning look is the `fx-crack-pink` overlay on
+  `tile-hex-pink` and `fx-shards-medium`, as the contract says.
+- **Props**: only `crystal-center` is used, and only as an optional obstacle. `previewCollisionRadius 0.65` is
+  provisional and, combined with L4, needs a rule (P9). The 14 reserved props have no certified collision and are
+  **not** used in F02/F04.
+- **Character scale**: `visualWidthWorld 1.25` and `previewCollisionRadius 0.275` conflict with the character contract
+  (`diameterWorldUnits 1`). The physical radius is a sim constant decided in F02 (P10); visual scale is renderer-only.
+- **Projection** (`yCompression 0.57`, fit formula) is accepted for the renderer and still needs calibration on real
+  devices (seams, margins). Draw order from the contract is adopted.
+- **Background**: `sky-840/1600.webp` and the valid mist only. The E05 simulated transparency and the RGB checkerboard
+  cloud/waterfall sheets are **excluded** and are not in the runtime package.
+- **Network block** is a proposal, not a protocol; section 5 remains the plan.
+
+### 11.5 Measured weights (E09 runtime)
+
+| Item | Download | Decoded RGBA |
+|---|---|---|
+| Arena atlas 128 / 256 | 0.61 MB / 1.57 MB | 3.4 MiB / 10.1 MiB |
+| Sky 840 / 1600 | 30 KB / 85 KB | 1.5 MiB / 6.0 MiB |
+| 5 characters + arena + sky, q128 | 1.54 MB | 8.2 MiB |
+| 5 characters + arena + sky, q256 | 4.54 MB | 28.9 MiB |
+
+Section 6 budgets are updated: phones ≤ 1.6 MB download and ≤ 9 MiB decoded before the sprite cache; desktop ≤ 4.6 MB
+and ≤ 29 MiB. The 256 sky decodes to 6 MiB for a background: F02 draws it once into a cached layer per size.
+
+### 11.6 Additional decisions for the owner
+
+| # | Decision | Recommendation |
+|---|---|---|
+| P9 | Last ring with the central crystal (L4) | Crystal deactivates when its tile becomes the last supported one, or collapse stops at ring 1 (7 tiles) and the match ends by sudden death. Recommend the second: keeps the crystal as a fixed landmark |
+| P10 | Physical body radius | 0.5 (diameter 1, character contract) for every character; visual width 1.25 is cosmetic. Lab 0.275 is rejected as too small against a circumradius-1 tile |
+| P11 | Arena radius for F02/F04 | Radius 3 (37 tiles) for up to 8 players; radius 2 for 1-3, radius 4 kept for later modes |
+
+### 11.7 F02 entry criteria (vertical slice, after approval)
+
+1. Spec in `docs/superpowers/specs/` and plan in `docs/superpowers/plans/`, with P1-P11 settled.
+2. Sim in `apps/shared/games/bump/` with no DOM, no clock, fixed step 1/60, normalised inputs; **time advances by
+   ticks, never by frame time** (L1 regression test: 20 fps and 144 fps drivers reach the same state).
+3. One hexagonal arena from the contract geometry, optional crystal; tests for support on shared edges, collapse order,
+   L4 rule, collisions/friction/acceleration/Bump/Brace/cooldown/fall/elimination, equal physics for every character.
+4. Versioned catalogs `characters@1` and `arenas@1`; only the runtime WebP/JSON files imported (≈7 MB both qualities),
+   loaded through the lazy Bump chunk by selection and quality, shared when repeated; Home makes zero Bump requests.
+5. Canvas 2D renderer separate from the sim; per-player number badge + name, even with the same character (L5).
+6. Keyboard + touch at ≥ 44 px (L2), focus/blur release, local pause, reduced motion, quality switch, landscape phone
+   layout fitting the viewport (L3), memory released on close.
+7. Measurements reported as measured (bytes, heap, FPS) on real devices before any target is called met.
+
+### 11.8 Evidence
+
+Executed 2026-12-08. Packages extracted to an isolated scratch folder; harness scripts kept in a separate folder and
+not committed (the lab is external code that will not ship). Screenshots (desktop and mobile, every check above) were
+reviewed and not committed: they show third-party lab UI, not Runly. Nothing published, deployed or imported into the
+app.
