@@ -110,7 +110,7 @@ export function classifyProbe(r) {
   if (r.upgraded) return { ok: true, message: 'Upgrade 101: el proxy reenvía el WebSocket hasta el servidor de juegos.' }
   if (r.status === 403) return { ok: false, message: '403: el origen no está permitido (RUNLY_APP_URL / GAMES_WS_ALLOWED_ORIGINS) o falta X-Forwarded-Proto https.' }
   if (r.status === 404) return { ok: false, message: '404: RUNLY_GAMES_REALTIME=off o la ruta no llega a la API.' }
-  if ([200, 400, 426].includes(r.status)) return { ok: false, message: `HTTP ${r.status} en lugar de 101: el proxy no reenvía Upgrade/Connection.` }
+  if ([200, 400, 401, 426].includes(r.status)) return { ok: false, message: `HTTP ${r.status} en lugar de 101: el proxy no reenvía Upgrade/Connection.` }
   if ([502, 503, 504].includes(r.status)) return { ok: false, message: `HTTP ${r.status}: el proxy no alcanza la API.` }
   if (r.status) return { ok: false, message: `HTTP ${r.status} inesperado.` }
   return { ok: false, message: `Sin respuesta: ${r.error ?? 'tiempo agotado'}.` }

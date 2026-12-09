@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.09.1",
+  "version": "2026.12.09.2",
   "files": {
     ".env.local.example": {
       "sha256": "b95d450791b87ceda8a1f8b3113297d17a821a78b7dbd2796b6599c0323d0d0f",
@@ -674,12 +674,14 @@
       "legacyGitBlobs": []
     },
     "lib/games-proxy.mjs": {
-      "sha256": "2969019c86a06379ba1b24e90900f29c4b3f672a6b849a534d120c05661c949a",
+      "sha256": "84023874ad1e377f346ccce899e2104959fe04fca19b711bc881cd4e2298f8a6",
       "modes": [
         "local",
         "external"
       ],
-      "legacyGitBlobs": []
+      "legacyGitBlobs": [
+        "72930a3f6475f1d082f85b34afe371ac2668da0a"
+      ]
     },
     "update-installer.mjs": {
       "sha256": "84216be9baae306611d01f800685146d00e364d94a71438f3eced4a0d9743650",
