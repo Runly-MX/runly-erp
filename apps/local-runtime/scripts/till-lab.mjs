@@ -13,20 +13,20 @@ import { createHash, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { RELEASE_LAB_EXE, releaseRun } from './lab-release.mjs'
+import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { validateEnvelopeV2 } from '../../../packages/local-identity/src/commerce-v2.js'
 import { lineTotals as serverLineTotals } from '../../api/src/routes/pos/pos-contracts.js'
 import { createPosSessionService } from '../../api/src/routes/pos/pos-session-service.js'
 
-const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 // Release pass: the release-lab build in its own marked per-run folder (scripts/lab-release.mjs, F02-F).
 const RELEASE_EXE = RELEASE_LAB_EXE
 const REL = releaseRun('till-lab')
 const RELEASE_DIR = REL.data
 const DATA = join(tmpdir(), `runly-f02c-lab-${process.pid}`)
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02c-shots')
-const CDP = 9733 + (process.pid % 200)
+const CDP = await freeLabPort()
 const DAY = 86_400_000
 const out = { metrics: {} }
 let failed = false
@@ -48,7 +48,7 @@ const B = await startRealBackend({ products: Number(process.env.LAB_PRODUCTS ?? 
 let app, browser, page
 async function launch({ offsetMs = 0, env = {}, exe = DEBUG_EXE } = {}) {
   const t0 = Date.now()
-  app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), RUNLY_LR_FAULT: '', ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA,'wv2'), RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), RUNLY_LR_FAULT: '', ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
   // WebView2 may answer /json/version before its browser endpoint is ready: retry the attach.
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)

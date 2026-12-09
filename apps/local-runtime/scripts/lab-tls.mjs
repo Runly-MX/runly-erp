@@ -1,14 +1,20 @@
 // F02-F laboratory TLS: per-run PKI and a TLS terminator in front of the plain-HTTP lab backend.
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { createServer } from 'node:https'
-import { join } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 
 /** Per-run lab PKI in `d` (openssl from Git for Windows): a CA, a localhost certificate it issues, one it issues for
  * another host name, and a self-signed localhost certificate. Nothing goes to the Windows certificate store. */
 export function labCerts(d, label) {
   mkdirSync(d, { recursive: true })
-  const o = (...a) => execFileSync('openssl', a, { cwd: d, stdio: 'pipe' })
+  let openssl=process.env.RUNLY_LAB_OPENSSL??'openssl'
+  if(!process.env.RUNLY_LAB_OPENSSL&&process.platform==='win32'&&spawnSync(openssl,['version'],{stdio:'ignore'}).status!==0){
+    const git=execFileSync('where.exe',['git'],{encoding:'utf8'}).trim().split(/\r?\n/)[0]
+    const bundled=resolve(dirname(git),'..','usr','bin','openssl.exe')
+    if(existsSync(bundled))openssl=bundled
+  }
+  const o = (...a) => execFileSync(openssl, a, { cwd: d, stdio: 'pipe' })
   writeFileSync(join(d, 'good.ext'), 'subjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n')
   writeFileSync(join(d, 'wrong.ext'), 'subjectAltName=DNS:wrong-host.example\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n')
   writeFileSync(join(d, 'ca.ext'), 'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n')

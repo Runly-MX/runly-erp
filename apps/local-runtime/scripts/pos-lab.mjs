@@ -9,15 +9,16 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { provisionMessage, b64urlEncode, lineTotals } from '../../../packages/local-identity/src/index.js'
 import { generateKeyPair, signerFor } from '../../../packages/local-identity/src/node-crypto.js'
 import { lineTotals as serverLineTotals } from '../../api/src/routes/pos/pos-contracts.js'
 
 const REL = process.env.LAB_RELEASE === '1'
-const EXE = resolve(`apps/local-runtime/src-tauri/target-pos/${REL ? 'release' : 'debug'}/runly_local_runtime.exe`)
+const EXE = resolve(process.env.LAB_EXE ?? `apps/local-runtime/src-tauri/target-pos/${REL ? 'release' : 'debug'}/runly_local_runtime.exe`)
 const DATA = join(tmpdir(), `runly-f02b-lab-${process.pid}`)
-const CDP = 9533 + (process.pid % 200)
+const CDP = await freeLabPort()
 const N = Number(process.env.LAB_PRODUCTS ?? 1000)
 const DAY = 86_400_000
 const out = { metrics: {} }
@@ -33,7 +34,7 @@ const B = await startRealBackend({ products: N })
 let app, browser, page
 async function launch(offsetMs = 0) {
   const t0 = Date.now()
-  app = spawn(EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  app = spawn(EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, WEBVIEW2_USER_DATA_FOLDER: join(DATA,'wv2'), RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP}`)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -320,7 +321,8 @@ try {
   const rv = await sync()
   const afterRev = await cartCmd('create')
   const pend = (await cartCmd('list', {})).v?.carts?.length
-  step('E3. revoked on the server: the next sync is refused, the device applies the revocation at once (no waiting for renewal): operator session ends and carts are denied', rv.v.summary.pull.error === 'HTTP_410' && rv.v.summary.revoked === true && (await inv('identity_status')).v.revoked === true && afterRev.v?.ok === false && pend === undefined, `${rv.v.summary.pull.error} ${JSON.stringify(afterRev.v ?? afterRev.e).slice(0, 80)}`)
+  // net::answer_reason returns the server's stable code before its HTTP fallback (since F02-F).
+  step('E3. revoked on the server: the next sync is refused, the device applies the revocation at once (no waiting for renewal): operator session ends and carts are denied', rv.v.summary.pull.error === 'REVOKED' && rv.v.summary.revoked === true && (await inv('identity_status')).v.revoked === true && afterRev.v?.ok === false && pend === undefined, `${rv.v.summary.pull.error} ${JSON.stringify(afterRev.v ?? afterRev.e).slice(0, 80)}`)
   console.log(JSON.stringify(out.metrics))
   console.log(failed ? 'POS LAB FAILED' : 'POS LAB OK')
 } catch (e) { failed = true; console.error('LAB ERROR', e) }

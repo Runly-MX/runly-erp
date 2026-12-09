@@ -12,6 +12,7 @@ import { randomUUID, generateKeyPairSync } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { freeLabPort } from './lab-release.mjs'
 import { Hono } from 'hono'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { createPosRouter } from '../../api/src/routes/pos/pos-routes.js'
@@ -20,11 +21,11 @@ import { createPosCommerceImportService } from '../../api/src/routes/pos/pos-com
 import { createPosCommerceReconciliationService } from '../../api/src/routes/pos/pos-commerce-reconciliation-service.js'
 import { createRunlyClient } from '../../../packages/sdk/src/index.js'
 
-const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 const ROOT = join(tmpdir(), `runly-f02e-lab-${process.pid}`)
 const DATA = { t1: join(ROOT, 't1'), t2: join(ROOT, 't2') }
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02e-shots')
-const CDP = 9733 + (process.pid % 200)
+const CDP = await freeLabPort()
 const PIN = { cashier: '735204', plain: '618273', supervisor: '482913' }
 const out = { metrics: {} }
 let failed = false
@@ -39,7 +40,7 @@ const A = B.company.id
 
 let app, browser, page
 async function launch(which, { offsetMs = 0 } = {}) {
-  app = spawn(DEBUG_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA[which], RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), RUNLY_LR_FAULT: '', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  app = spawn(DEBUG_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA[which], WEBVIEW2_USER_DATA_FOLDER: join(ROOT,`${which}-wv2`), RUNLY_LR_CLOCK_OFFSET_MS: String(offsetMs), RUNLY_LR_FAULT: '', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)

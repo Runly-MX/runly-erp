@@ -9,10 +9,10 @@
 //            catalog equals the fresh one (tables, columns, defaults, indexes, constraints, policies, functions).
 //   node scripts/verify-pos-migrations-upgrade.mjs [--tag commerce-pilot-candidate]
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { createStudioStack } from './fixtures/studio/supabase-stack.mjs'
 import { createOfflinePosCompat, OFFLINE_POS_SCHEMA } from '../apps/api/src/lib/pos-offline-compat.js'
 
@@ -46,7 +46,7 @@ async function snapshot(pool) {
     indexes: await q("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY 1"),
     constraints: await q("SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY 1,2"),
     policies: await q("SELECT tablename, policyname, cmd, COALESCE(qual,''), COALESCE(with_check,'') FROM pg_policies WHERE schemaname='public' ORDER BY 1,2"),
-    functions: await q("SELECT p.proname, md5(p.prosrc) FROM pg_proc p WHERE p.pronamespace='public'::regnamespace ORDER BY 1,2"),
+    functions: await q("SELECT p.proname, md5(p.prosrc), CASE WHEN p.prosrc LIKE '%'||chr(13)||'%' THEN 'CR' ELSE 'LF' END FROM pg_proc p WHERE p.pronamespace='public'::regnamespace ORDER BY 1,2"),
   }
 }
 const diff = (a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, { onlyFresh: a[k].filter((x) => !b[k].includes(x)), onlyUpgraded: b[k].filter((x) => !a[k].includes(x)) }]).filter(([, v]) => v.onlyFresh.length || v.onlyUpgraded.length))
@@ -54,8 +54,16 @@ const diff = (a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, { onlyFr
 /** The committed prisma folder of a revision (LF, what an image ships), not the Windows checkout: core.autocrlf
  * turns some migration files into CRLF there, and function bodies would then carry carriage returns. */
 function archived(rev, dir) {
-  mkdirSync(dir, { recursive: true })
-  execFileSync('sh', ['-c', `git archive ${rev} prisma/schema.prisma prisma/migrations | tar -x -C "${dir.replace(/\\/g, '/')}"`])
+  // Raw blobs through `git cat-file --batch`: no tar/sh on PATH (Git Bash vs PowerShell differ) and no EOL conversion.
+  const files = execFileSync('git', ['ls-tree', '-r', '--name-only', rev, 'prisma/schema.prisma', 'prisma/migrations'], { encoding: 'utf8' }).split('\n').filter(Boolean)
+  const out = execFileSync('git', ['cat-file', '--batch'], { input: files.map((f) => `${rev}:${f}`).join('\n') + '\n', maxBuffer: 256 * 1024 * 1024 })
+  let at = 0
+  for (const f of files) {
+    const nl = out.indexOf(10, at), size = Number(out.subarray(at, nl).toString().split(' ')[2])
+    mkdirSync(dirname(join(dir, f)), { recursive: true })
+    writeFileSync(join(dir, f), out.subarray(nl + 1, nl + 1 + size))
+    at = nl + 1 + size + 1
+  }
   return join(dir, 'prisma')
 }
 
@@ -67,9 +75,19 @@ function drift(dir, url) {
 
 async function boot() {
   const stack = await createStudioStack({ apiImage: 'runly-f02f-unused:none' })
+  const config=JSON.parse(readFileSync(stack.composeFile,'utf8'))
+  const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
+  for(const service of Object.values(config.services)){
+    service.labels={...service.labels,'runly.project':'runly','runly.session':stack.name,'runly.commit':commit,'runly.purpose':'migration-upgrade-regression','runly.expires':new Date(Date.now()+3600000).toISOString()}
+    service.logging={driver:'json-file',options:{'max-size':'10m','max-file':'3'}}
+  }
+  writeFileSync(stack.composeFile,JSON.stringify(config,null,2))
+  try {
   await stack.compose(['up', '-d', '--wait', '--wait-timeout', '180', 'supabase-db', 'supabase-auth', 'supabase-rest', 'supabase-realtime', 'supabase-storage', 'supabase-kong'], { log: join(stack.directory, 'startup.log') })
   await stack.verifyTarget()
+  console.log(`OWNED_MIGRATION_STACK ${stack.name}`)
   return { stack, url: `postgresql://postgres:${stack.secret.SUPABASE_POSTGRES_PASSWORD}@127.0.0.1:${stack.ports.db}/postgres` }
+  } catch(err) { await stack.close(); throw err }
 }
 
 const total = readdirSync(resolve('prisma/migrations')).filter((n) => /^\d{14}_/.test(n)).length
@@ -142,8 +160,7 @@ try {
 } catch (err) {
   step('verification aborted', false, err?.stack ?? err)
 } finally {
-  await fresh?.stack.close().catch(() => {})
-  await up?.stack.close().catch(() => {})
+  for(const item of [fresh,up])if(item)try{await item.stack.close()}catch(err){failed=true;console.error(`Owned migration cleanup failed: ${err.message}`)}
   console.log(failed ? 'RESULT: FAIL' : 'RESULT: PASS')
   process.exit(failed ? 1 : 0)
 }

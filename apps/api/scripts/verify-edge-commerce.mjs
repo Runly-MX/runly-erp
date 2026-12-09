@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { startRealBackend } from './offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli, processUsage } from './verify-edge-service.mjs'
 import { edgeCall, adminLogin, provisionDevice, deviceGet, devicePost } from './edge-device-client.mjs'
@@ -16,7 +17,7 @@ import { createTerminal } from '../src/routes/pos/__fixtures__/offline-terminal.
 import { createEdgeApp } from '../src/edge/edge-server.js'
 import { loadEdge } from '../src/edge/edge-runtime.js'
 import { signerFor } from '@runly/local-identity/node'
-import { b64urlEncode } from '@runly/local-identity'
+import { b64urlEncode, canonicalJson } from '@runly/local-identity'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 let failed = false
@@ -176,12 +177,14 @@ if (process.argv[1]?.endsWith('verify-edge-commerce.mjs')) {
 
     // ---- restart, replay ----
     const snapshot = JSON.stringify({ o: await db.posOrder.count(), r: await db.posRefund.count(), s: await db.catalogStockMovement.count() })
+    const replayOps=[o1,s1,l1,cashierSale]
+    const originalAcks=await Promise.all(replayOps.map(async(op)=>(await db.posCommerceInbox.findFirst({where:{companyId:A,opId:op.opId,payloadHash:createHash('sha256').update(canonicalJson(op.payload)).digest('hex')},select:{ack:true}})).ack))
     await edge.stop(); edge = await startEdgeProcess({ dataDir, databaseUrl: B.databaseUrl }); url = edge.url
-    const replay = await push(R1, [o1, s1, l1, cashierSale])
+    const replay = await push(R1, replayOps)
     const snapshot2 = JSON.stringify({ o: await db.posOrder.count(), r: await db.posRefund.count(), s: await db.catalogStockMovement.count() })
     token = await adminLogin(url, caPem, 'admin@edge.test', 'contrasena-larga-de-lab'); authz = { authorization: `Bearer ${token}`, 'x-runly-company-id': A } // sessions live in memory
     step('C14. Edge restart: everything committed persists and a replay of earlier operations returns the original results with no new orders, refunds or stock movements',
-      replay.acks.length === 4 && replay.acks.every((x) => x.state === 'APPLIED') && snapshot === snapshot2, `${replay.acks.map((x) => x.state)} ${snapshot} ${snapshot2}`)
+      isDeepStrictEqual(replay.acks,originalAcks) && snapshot === snapshot2, `${replay.acks.map((x) => x.state)} ${snapshot} ${snapshot2}`)
 
     // ---- durable events for F03-C ----
     const inbox = await db.posCommerceInbox.findMany({ where: { companyId: A } })

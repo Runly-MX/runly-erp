@@ -16,7 +16,7 @@ import { createServer } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { RELEASE_LAB_EXE } from './lab-release.mjs'
+import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { edgeCall, adminLogin, provisionDevice, deviceGet } from '../../api/scripts/edge-device-client.mjs'
@@ -68,7 +68,7 @@ Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $ids -contai
 const loopback = (c) => ['127.0.0.1', '::1', '0.0.0.0', '::'].includes(c.addr)
 
 let B, edge, impostor
-const T1 = pos('t1', 9700 + (process.pid % 150) * 2), T2 = pos('t2', 9701 + (process.pid % 150) * 2)
+const T1 = pos('t1', await freeLabPort()), T2 = pos('t2', await freeLabPort())
 const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
 const labAppDirExisted = existsSync(LAB_APP_DIR)
 const metrics = {}

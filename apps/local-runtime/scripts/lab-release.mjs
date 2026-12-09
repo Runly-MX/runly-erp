@@ -5,6 +5,15 @@ import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } fro
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { createServer } from 'node:net'
+
+export async function freeLabPort() {
+  const server=createServer()
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)})
+  const port=server.address().port
+  await new Promise((resolve,reject)=>server.close((err)=>err?reject(err):resolve()))
+  return port
+}
 
 export const RELEASE_LAB_EXE = resolve('apps/local-runtime/src-tauri/target-pos-lab/release/runly_local_runtime.exe')
 

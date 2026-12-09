@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { labCerts, labTlsProxy } from './lab-tls.mjs'
+import { freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 const LAB_EXE = resolve('apps/local-runtime/src-tauri/target-pos-lab/release/runly_local_runtime.exe')
@@ -40,7 +41,7 @@ const proxy = labTlsProxy
 
 let app, browser, page, cdp
 async function launch(exe, env) {
-  cdp = 9700 + (process.pid % 200) * 2
+  cdp = await freeLabPort()
   app = spawn(exe, [], { env: { ...process.env, ...env, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, 'wv2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)

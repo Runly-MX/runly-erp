@@ -20,7 +20,7 @@ import { createServer } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { RELEASE_LAB_EXE } from './lab-release.mjs'
+import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { edgeCall, adminLogin, provisionDevice, deviceGet } from '../../api/scripts/edge-device-client.mjs'
@@ -44,13 +44,14 @@ if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/bui
 
 /** One Runly POS release-lab process driven over CDP. */
 function pos(name, cdp) {
-  const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
+  const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null, externalPageRequests: [] }
   t.launch = async () => {
     t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport?.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`,...(transport?.browserArgs??[])].join(' ') }, stdio: 'ignore' })
     await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
     t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
     t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
     t.page.setDefaultTimeout(20000)
+    t.page.on('request',(r)=>{const u=new URL(r.url());if(['http:','https:'].includes(u.protocol)&&!['127.0.0.1','localhost'].includes(u.hostname)&&!u.hostname.endsWith('.localhost')&&t.externalPageRequests.length<500)t.externalPageRequests.push({host:u.hostname,path:u.pathname})})
     await t.page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
   }
   t.kill = async () => {
@@ -68,15 +69,15 @@ const why = (r) => r?.e ?? JSON.stringify(r?.v ?? r).slice(0, 240)
 
 /** Remote endpoints of a process and its descendants (WebView2), from Get-NetTCPConnection. */
 function census(pid) {
-  const ps = `$ids=@(${pid}); $all=Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId; do { $n=$ids.Count; $ids=@($ids + ($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Sort-Object -Unique) } while ($ids.Count -ne $n);
-Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess -and $_.State -ne 'Listen' } | ForEach-Object { "$($_.OwningProcess)|$($_.RemoteAddress)|$($_.RemotePort)|$($_.State)" }`
+  const ps = `$ids=@(${pid}); $all=Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine; do { $n=$ids.Count; $ids=@($ids + ($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Sort-Object -Unique) } while ($ids.Count -ne $n);
+Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess -and $_.State -ne 'Listen' } | ForEach-Object { $connection=$_; $owner=$all | Where-Object ProcessId -eq $connection.OwningProcess | Select-Object -First 1; [pscustomobject]@{pid=$connection.OwningProcess;addr=$connection.RemoteAddress;port=$connection.RemotePort;state=[string]$connection.State;parent=$owner.ParentProcessId;name=$owner.Name;command=$owner.CommandLine} } | ConvertTo-Json -Compress`
   const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8' }).trim()
-  return out ? out.split(/\r?\n/).map((l) => { const [p, addr, port, state] = l.split('|'); return { pid: Number(p), addr, port: Number(port), state } }) : []
+  if(!out)return[];const rows=JSON.parse(out);return Array.isArray(rows)?rows:[rows]
 }
 const loopback = (c) => ['127.0.0.1', '::1', '0.0.0.0', '::'].includes(c.addr)
 
 let B, edge, impostor
-const T1 = pos('t1', 9700 + (process.pid % 150) * 2), T2 = pos('t2', 9701 + (process.pid % 150) * 2)
+const T1 = pos('t1', await freeLabPort()), T2 = pos('t2', await freeLabPort())
 const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
 const labAppDirExisted = existsSync(LAB_APP_DIR)
 const metrics = {}
@@ -88,6 +89,7 @@ try {
   B = await startRealBackend({ products: 300 })
   B.sql('DROP TABLE pos_commerce_event;')
   B.sql(readFileSync(resolve('prisma/migrations/20270208000000_edge_commercial_events/migration.sql'), 'utf8'))
+  B.sql(readFileSync(resolve('prisma/migrations/20270209000000_edge_commercial_events_access/migration.sql'), 'utf8'))
   // Prisma's schema diff omits SQL triggers. Install the real ledger projection, as verify-edge-commerce does.
   const stockSql = readFileSync(resolve('prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8')
   B.sql(stockSql.match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)[0])
@@ -207,7 +209,8 @@ try {
   step('P1. under an Edge each register has its own folio range from the Edge and NO stock quota (the Edge ledger is the only stock authority)', folio1?.series && Number(folio1.remaining ?? folio1.available ?? 1) > 0 && (quotas1?.quotas ?? []).length === 0, `${JSON.stringify(folio1).slice(0, 200)} ${JSON.stringify(quotas1).slice(0, 80)}`)
 
   // ---- P2-P3: independent cash sessions, shared availability from the Edge ----
-  const o1 = await till(T1, 'open', { opId: randomUUID(), opening: '500.00' }), o2 = await till(T2, 'open', { opId: randomUUID(), opening: '300.00' })
+  const uiOpen=async(t,opening)=>{await t.page.evaluate(()=>window.runly.refresh());await t.page.locator('#tillOpen').click();const input=t.page.getByLabel('Fondo inicial (ej. 500.00)',{exact:true});await input.fill(opening);await input.press('Enter');return until(async()=>{const r=await till(t,'current');return r.v?.state==='OPEN'?r:null})}
+  const o1 = await uiOpen(T1,'500.00'), o2 = await uiOpen(T2,'300.00')
   await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
   const inv1 = (await T1.inv('edge_read', { kind: 'inventory' })).v?.edge, inv2 = (await T2.inv('edge_read', { kind: 'inventory' })).v?.edge
   const avail = (i, p) => i?.items?.find((x) => x.productId === p.id)?.sellable
@@ -378,7 +381,7 @@ try {
   await adminPage.locator('[data-view=refunds]').click()
   const adminRefund=await until(async()=>(await adminPage.locator('#wb').textContent()).includes(ref.folioText))
   await adminPage.getByRole('button',{name:'Ver comprobantes',exact:true}).first().click()
-  const adminDetail=await until(async()=>(await adminPage.locator('#wb').textContent()).includes(ref.folioText))
+  const adminDetail=await until(async()=>(await adminPage.locator('#wb h3').allTextContents()).some((s)=>s.includes(ref.folioText)))
   step('B3-11. real local admin browser login, stock, refunds and original receipt detail',!!adminStock&&!!adminRefund&&!!adminDetail)
   await adminPage.screenshot({path:join(EVIDENCE,'admin-refund.png'),fullPage:true})
   await adminPage.locator('#pid').fill(BULK.id);await adminPage.locator('#pp').fill('23.00');await adminPage.locator('#pf button').click()
@@ -449,9 +452,17 @@ try {
   const rejectedUI=await until(async()=>(await refusedRow.textContent()).includes('Rechazada por Edge'))
   const raceAfter=[(await till(T1,'current')).v.summary.expected,(await till(T2,'current')).v.summary.expected]
   step('B3-15. two real refund UIs race for one unit: one financial effect, supervised admin rejection of original losing intent recovered from UI',!!appliedRefund&&!!refusedRefund&&!!rejectedUI&&(await B.db.posRefund.count({where:{orderId:raceOrder.id}}))===1&&Math.round((Number(raceCash[0])+Number(raceCash[1])-Number(raceAfter[0])-Number(raceAfter[1]))*100)===2200&&await stockOf(BULK)===46)
+  await T1.page.locator('#edgeInventory').click();await T1.page.locator('#edgeSearch').fill(BULK.sku);await T1.page.locator('#edgeSearch').press('Enter')
+  await until(async()=>(await T1.page.locator('#edgeWorkspaceBody').textContent()).includes('disponibles 46'))
+  await T2.sync(URL_);await uiPrepare(T2,BULK.sku);const secondRegisterSale=await uiPay(T2)
+  const liveChanged=await until(async()=>(await T1.page.locator('#edgeWorkspaceBody').textContent()).includes('disponibles 45'),15000)
+  const pdfCount=readdirSync(EVIDENCE).filter((n)=>n.endsWith('.pdf')).length
+  await T2.page.locator('#chargebox').getByRole('button',{name:'Imprimir comprobante (Ctrl+P)',exact:true}).click()
+  const salePrinted=await until(async()=>readdirSync(EVIDENCE).filter((n)=>n.endsWith('.pdf')).length>pdfCount)
+  step('B3-16. register 2 also sells from UI, register 1 availability updates after that sale, and sale receipt prints through Windows',!!secondRegisterSale&&!!liveChanged&&!!salePrinted&&await stockOf(BULK)===45)
 
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
-  const closeOf = async (t) => { const z = await till(t, 'count', { counted: '0.00' }); if (!z.ok) console.log('COUNT0', JSON.stringify(z).slice(0, 300)); const c = (await till(t, 'current')).v; const z2 = await till(t, 'count', { counted: c.summary?.expected ?? c.expected }); if (!z2.ok) console.log('COUNT2', JSON.stringify(z2).slice(0, 300), JSON.stringify(c).slice(0, 300)); return till(t, 'close', { opId: randomUUID() }) }
+  const closeOf = async (t) => {const c=(await till(t,'current')).v;await t.page.locator('#tillClose').click();const input=t.page.getByLabel('Efectivo contado',{exact:true});await input.fill(c.summary.expected);await input.press('Enter');await t.page.locator('#tillform').getByRole('button',{name:'Cerrar caja',exact:true}).click();return until(async()=>{const r=await till(t,'current');return r.v?.state==='NONE'?r:null})}
   const [cl1, cl2] = [await closeOf(T1), await closeOf(T2)]
   await Promise.all([T1.inv('sync_run', { baseUrl: URL_, real: true }), T2.inv('sync_run', { baseUrl: URL_, real: true })])
   await sleep(500); await Promise.all([T1.sync(URL_), T2.sync(URL_)])
@@ -473,13 +484,31 @@ try {
   step('B3-8. real UI sale and cross-register refund have signed durable events with trusted Edge identity/generation, no invented delegation and one event per accepted operation',
     exportEvents.length === applied && exportEvents.some((e) => e.inbox.opType === 'REFUND') && exportEvents.some((e) => e.inbox.opType === 'SALE') && exportEvents.every((e) => e.originEdgeId === init.edgeId && e.authorityGeneration === authorityIdentity.generation && e.originKind === 'PERMANENT_EDGE' && e.delegationRef === null && e.integrityHash && e.sig),
     `${exportEvents.length} events for ${applied} accepted operations`)
-  const sellTimes = []
+  const sellTimes = [], perfSales=[]
   await T1.sync(URL_)
   const reopen = await till(T1, 'open', { opId: randomUUID(), opening: '100.00' })
-  for (let i = 0; i < 15 && reopen.ok; i++) { const r = await sell(T1, [[BULK.sku, 1]], '500.00'); if (r.commit?.state === 'CONFIRMED_EDGE') sellTimes.push(Math.round(r.chargeMs + r.commitMs)) }
+  for (let i = 0; i < 15 && reopen.ok; i++) { const r = await sell(T1, [[BULK.sku, 1]], '500.00'); if (r.commit?.state === 'CONFIRMED_EDGE'){sellTimes.push(Math.round(r.chargeMs + r.commitMs));perfSales.push(r.saleId)} }
   const pctl = (a, p) => { const x = [...a].sort((m, n) => m - n); return x[Math.min(x.length - 1, Math.floor(p * x.length))] }
   metrics.realRegisterSaleConfirmMs = { n: sellTimes.length, p50: pctl(sellTimes, 0.5), p95: pctl(sellTimes, 0.95), note: 'invoke -> local intent -> Edge ack -> invoke result; no UI render' }
   step('P15. measured on the real register: local intent + Edge confirmation, sequential (loopback, release lab binary, no UI render)', sellTimes.length === 15 && pctl(sellTimes, 0.95) < 300, JSON.stringify(metrics.realRegisterSaleConfirmMs))
+  await till(T2,'open',{opId:randomUUID(),opening:'500.00'})
+  const samples={originalSale:[],refundPreparation:[],supervisorPinLogin:[],refundConfirm:[],knownResultRecovery:[],history:[],inventory:[]}
+  for(const saleId of perfSales.slice(0,5)){
+    const [source,readMs]=await timedMs(()=>T2.inv('edge_read',{kind:'sale',arg:saleId}));samples.originalSale.push(readMs)
+    const [q,quoteMs]=await timedMs(()=>T2.inv('edge_refund',{action:'quote',args:{saleId,lines:[{lineId:source.v.edge.sale.lines[0].lineId,qty:1}]}}));samples.refundPreparation.push(quoteMs)
+    const [,pinMs]=await timedMs(()=>T2.inv('identity_login',{userId:B.users.supervisor,pin:PIN.supervisor}));samples.supervisorPinLogin.push(pinMs)
+    await T2.inv('identity_login',{userId:B.users.cashier,pin:PIN.cashier})
+    const attemptId=randomUUID()
+    const [r,confirmMs]=await timedMs(()=>T2.inv('edge_refund',{action:'confirm',args:{saleId,attemptId,quoteHash:q.v.quoteHash,lines:[{lineId:q.v.lines[0].lineId,qty:1,disposition:'RESALABLE'}],reason:{code:'DEFECT',text:null},approver:{userId:B.users.supervisor,pin:PIN.supervisor}}}))
+    if(r.v?.state!=='CONFIRMED_EDGE')throw new Error(`Refund measurement did not confirm: ${why(r)}`)
+    samples.refundConfirm.push(confirmMs)
+    const [,recoveryMs]=await timedMs(()=>T2.inv('edge_refund',{action:'recover',args:{attemptId}}));samples.knownResultRecovery.push(recoveryMs)
+    await till(T2,'refundHandover',{refundId:r.v.refundId,outcome:'DELIVERED',approver:{userId:B.users.supervisor,pin:PIN.supervisor},note:'Muestra sintetica; entrega registrada una sola vez'})
+    const [,historyMs]=await timedMs(()=>T2.inv('edge_read',{kind:'history',arg:'outlet',query:{limit:50}}));samples.history.push(historyMs)
+    const [,inventoryMs]=await timedMs(()=>T2.inv('edge_read',{kind:'inventory',query:{search:BULK.sku,limit:50}}));samples.inventory.push(inventoryMs)
+  }
+  metrics.nativeEdgeMs=Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,{n:v.length,p50:pctl(v,.5),p95:pctl(v,.95)}]))
+  step('B3-17. repeated native Edge reads, refund preparation, PIN login, confirmation and known-result recovery measured without relaxing security',Object.values(samples).every((v)=>v.length===5),JSON.stringify(metrics.nativeEdgeMs))
   await adminPage.locator(`#tb tr[data-device-id="${st2.deviceId}"]`).getByRole('button',{name:'Revocar',exact:true}).click()
   await adminPage.locator('#confirmReason').fill('Prueba de revocacion de la caja de laboratorio')
   await adminPage.locator('#confirmAction button[value=ok]').click()
@@ -490,6 +519,13 @@ try {
   const revoked = (await T2.inv('identity_status')).v?.revoked === true
   const t1ok = await sell(T1, [[BULK.sku, 1]], '500.00')
   step('P16. browser revokes register 2 with reason; it stops on its next contact while register 1 keeps selling through Edge', !!rvk && revoked && t1ok.commit?.state === 'CONFIRMED_EDGE', `${!!rvk} ${revoked} ${t1ok.commit?.state}`)
+  const blockedProbe=await T1.inv('edge_probe',{apiUrl:'https://outside.invalid',fingerprint:fpDisplay})
+  const blockedNative=transport.fault.denied.some((r)=>r.host==='outside.invalid')
+  const network=[...census(T1.app.pid),...census(T2.app.pid),...census(edge.pid)]
+  const external=network.filter((r)=>!loopback(r))
+  writeFileSync(join(EVIDENCE,'network.json'),JSON.stringify({denied:transport.fault.denied,connections:network,external,externalPageRequests:{t1:T1.externalPageRequests,t2:T2.externalPageRequests}},null,2))
+  step('B3-18. owned HTTP(S) deny proxy refuses an external native probe while the commercial run completes through loopback',!blockedProbe.ok&&blockedNative,why(blockedProbe))
+  step('B3-19. unchanged strict process and WebView2 census has no non-loopback connection at final checkpoint',external.length===0,JSON.stringify(external))
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
 } catch (err) {

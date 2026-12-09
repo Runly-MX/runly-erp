@@ -14,7 +14,7 @@ const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'ut
 const temp = mkdtempSync(join(tmpdir(), 'runly-f02a-'))
 const name = `runly-f02a-${randomUUID().slice(0, 10)}`
 let status = 1
-docker(['run', '--pull=never', '--detach', '--rm', '--name', name, '--label', 'runly.test=f02a', '--tmpfs', '/var/lib/postgresql:rw', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=commerce_test', '-p', '127.0.0.1::5432', 'postgres:18-alpine'])
+docker(['run', '--pull=never', '--detach', '--rm', '--name', name, '--label', 'runly.test=f02a', '--label', 'runly.project=runly', '--label', `runly.session=${name}`, '--label', `runly.commit=${execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()}`, '--label', 'runly.purpose=pos-commercial-regression', '--label', `runly.expires=${new Date(Date.now()+3600000).toISOString()}`, '--log-opt', 'max-size=10m', '--log-opt', 'max-file=3', '--tmpfs', '/var/lib/postgresql:rw', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=commerce_test', '-p', '127.0.0.1::5432', 'postgres:18-alpine'])
 const psql = (sql) => docker(['exec', '-i', name, 'psql', '-U', 'postgres', '-d', 'commerce_test', '-v', 'ON_ERROR_STOP=1', '-At'], { input: sql })
 try {
   for (let i = 0; i < 120; i++) { if (spawnSync('docker', ['exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'commerce_test'], { stdio: 'ignore' }).status === 0) break; await new Promise((r) => setTimeout(r, 250)) }
@@ -54,17 +54,26 @@ try {
   psql(readFileSync(join(root, 'prisma/migrations/20270203000000_pos_offline_refunds/migration.sql'), 'utf8'))
   if (psql("SELECT count(*)||':'||COALESCE(sum(amount),0) FROM pos_refund") + psql("SELECT count(*)||':'||COALESCE(sum(refunded_amount),0) FROM pos_order") !== refundsBefore
     || psql("SELECT count(*) FROM pos_refund WHERE source <> 'ONLINE'").trim() !== '0' || psql('SELECT count(*) FROM pos_order WHERE refund_authority IS NOT NULL').trim() !== '0') throw new Error('F02-E2 migration changed existing data')
+  // Metadata is additive; legacy receipts/inbox rows must not be assigned invented authority.
+  psql(readFileSync(join(root, 'prisma/migrations/20270208000000_edge_commercial_events/migration.sql'), 'utf8'))
+  psql(readFileSync(join(root, 'prisma/migrations/20270209000000_edge_commercial_events_access/migration.sql'), 'utf8'))
+  if(psql('SELECT count(*) FROM pos_commerce_event').trim()!=='0')throw new Error('Legacy authority invented')
   // 3. drift: the migrated database must equal the current Prisma schema (no hidden difference besides SQL-only objects)
   writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(join(root, 'prisma/schema.prisma'))}, datasource: { url: "postgresql://postgres@${port}/commerce_test" } };`)
   const drift = execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-config-datasource', '--to-schema', join(root, 'prisma/schema.prisma'), '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
   const noise = drift.split('\n').filter((l) => l.trim() && !l.startsWith('--') && !/^-- /.test(l))
   console.log('schema drift statements after migration:', noise.length, noise.slice(0, 6))
+  const commercialDrift=drift.split(';').filter((statement)=>/\b(?:pos_|catalog_|offline_device|local_identity)[a-z_]*\b/i.test(statement))
+  if(commercialDrift.length)throw new Error(`Commercial migration schema drift: ${commercialDrift.join(';')}`)
+  if(noise.length)console.log('Non-commercial drift from the historical baseline is reported above; full-chain migration certification is separate.')
   const url = `postgresql://postgres@${port}/commerce_test`
   const files = ['apps/api/src/routes/pos/__tests__/pos-commercial-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-quota-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-receipt-profile-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commerce-sync-postgres.test.js', 'apps/api/src/routes/pos/__tests__/pos-commerce-refunds-postgres.test.js']
   const r = spawnSync(process.execPath, ['--test', ...files], { cwd: root, env: { ...process.env, RUNLY_COMMERCE_TEST_DATABASE_URL: url }, stdio: 'inherit' })
   status = r.status ?? 1
 } finally {
-  try { if (docker(['inspect', '--format', '{{index .Config.Labels "runly.test"}}', name]).trim() === 'f02a') docker(['stop', name]) } catch { /* gone */ }
+  if (docker(['inspect', '--format', '{{index .Config.Labels "runly.session"}}', name]).trim() !== name)throw new Error('CLEANUP_OWNER')
+  docker(['stop', name])
+  if(spawnSync('docker',['inspect',name],{stdio:'ignore'}).status===0)throw new Error('CLEANUP_CONTAINER_REMAINS')
   rmSync(temp, { recursive: true, force: true })
   process.exitCode = status
 }

@@ -15,10 +15,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { RELEASE_LAB_EXE, releaseRun } from './lab-release.mjs'
+import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
-const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
 // Release pass: the release-lab build in its own marked per-run folder (scripts/lab-release.mjs, F02-F).
 const RELEASE_EXE = RELEASE_LAB_EXE
 const REL = releaseRun('receipt-lab')
@@ -27,7 +27,7 @@ const ROOT = join(tmpdir(), `runly-f02d-lab-${process.pid}`)
 const DATA = join(ROOT, 'data'), PRINT_OUT = join(ROOT, 'printed'), EXPORT_OUT = join(ROOT, 'exported')
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02d-shots')
 const PRODUCTS = Number(process.env.LAB_PRODUCTS ?? 1000)
-const CDP = 9733 + (process.pid % 200)
+const CDP = await freeLabPort()
 const PDF_PRINTER = 'Microsoft Print to PDF'
 const out = { metrics: { products: PRODUCTS } }
 let failed = false
@@ -64,7 +64,7 @@ const B = await startRealBackend({ products: PRODUCTS })
 let app, browser, page
 async function launch({ env = {}, exe = DEBUG_EXE } = {}) {
   const t0 = Date.now()
-  app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: DATA, RUNLY_LR_FAULT: '', RUNLY_LR_PRINT_FAULT: '', RUNLY_LR_PRINT_OUTPUT_DIR: PRINT_OUT, RUNLY_LR_EXPORT_DIR: EXPORT_OUT, ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
+  app = spawn(exe, [], { env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(ROOT,'wv2'), RUNLY_LR_DATA_DIR: DATA, RUNLY_LR_FAULT: '', RUNLY_LR_PRINT_FAULT: '', RUNLY_LR_PRINT_OUTPUT_DIR: PRINT_OUT, RUNLY_LR_EXPORT_DIR: EXPORT_OUT, ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${CDP}/json/version`)).ok, 60000)
   browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${CDP}`), 30000, 300)
   page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -292,7 +292,8 @@ try {
   if (WITH_RELEASE && existsSync(RELEASE_EXE)) {
     REL.prepare(DATA)
     try {
-      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE, env: REL.env })
+      // This pass specifically tests a refusing virtual printer, rather than the earlier silent-PDF success path.
+      out.metrics.releaseColdStartMs = await launch({ exe: RELEASE_EXE, env: { ...REL.env, RUNLY_LR_PRINT_OUTPUT_DIR: '' } })
       const n = Number(process.env.LAB_PERF_SALES ?? 30)
       const run = async () => { const ui = []; for (let i = 0; i < n; i++) { await page.evaluate(() => window.runlyPos.clear()); await scan(SK3); const t = Date.now(); await page.keyboard.press('F8'); await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 }); await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter'); await until(async () => /Venta confirmada/.test(await box()), 10000, 10); ui.push(Date.now() - t); await page.click('#chargebox button:has-text("Nueva venta")') } return ui }
       await login(B.users.cashier, PIN.cashier); await T('open', { opId: randomUUID(), opening: '500.00' })

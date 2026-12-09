@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { Hono } from 'hono'
-import { RELEASE_LAB_EXE, releaseRun } from './lab-release.mjs'
+import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { createPosRouter } from '../../api/src/routes/pos/pos-routes.js'
 import { createCatalogRouter } from '../../api/src/routes/catalog/index.js'
@@ -43,7 +43,7 @@ const A = B.company.id
 /** One running terminal: its own process, data dir, WebView2 profile and CDP port, so two can run at once. */
 const term = {}
 async function launch(which, { fault = '', exe = EXE, env = {} } = {}) {
-  const port = { t1: 9611, t2: 9612 }[which] + (process.pid % 150) * 2
+  const port = await freeLabPort()
   const app = spawn(exe, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: join(ROOT, which), RUNLY_LR_FAULT: fault, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `${which}-wv2`), ...env,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }, stdio: 'ignore' })
   await until(async () => (await fetch(`http://127.0.0.1:${port}/json/version`)).ok, 60000)
