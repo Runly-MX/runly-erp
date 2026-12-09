@@ -6,43 +6,18 @@
 // 20270209000000 with existing data, then deploy; 4. tables, constraints, indexes, RLS, grants; 5. result integrity
 // (unique match key, FK, cascade); 6. code from before F05 still works on the new schema; 7. operational rollback
 // (drop the F05 columns / the games tables, forget their migration rows) and re-apply.
-import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { IMAGES, ROOT as root, startDisposableSupabase } from './lib/disposable-supabase.mjs'
 
-const root = resolve(import.meta.dirname, '..')
-const IMAGE = 'supabase/postgres:17.6.1.136'
 const GAMES = ['20270210000000_games_match_results', '20270211000000_games_social']
 const BEFORE = '20270209000000_edge_commercial_events_access'
-const names = { fresh: `runly-bump-f06-pg-fresh-${process.pid}`, upgrade: `runly-bump-f06-pg-upgrade-${process.pid}` }
-const NET = `runly-bump-f06-net-${process.pid}`
-// The installer also runs Auth and Realtime against this database: they create auth.sessions and realtime.messages,
-// which later migrations reference. Same images and settings as the installer compose.
-const AUTH_IMAGE = 'supabase/gotrue:v2.189.0', REALTIME_IMAGE = 'supabase/realtime:v2.102.3'
-const services = Object.keys(names).flatMap((db) => [`${names[db]}-auth`, `${names[db]}-realtime`])
-const JWT = 'lab-only-jwt-secret-with-at-least-32-chars'
-const PASSWORD = `lab-${process.pid}-only`
-const scratch = mkdtempSync(join(tmpdir(), 'runly-bump-f06-'))
 const results = []
 const record = (step, ok, detail = '') => { results.push({ step, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${step}${detail ? ` — ${detail}` : ''}`) }
-const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts })
-// db = 'fresh' | 'upgrade': one container each, migrating its `postgres` database like the installer does.
-const sql = (statement, db) => run('docker', ['exec', names[db], 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At', '-c', statement]).trim()
-const sqlFails = (statement, db) => spawnSync('docker', ['exec', names[db], 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At', '-c', statement], { encoding: 'utf8' })
-
-// Child processes get a minimal environment: dotenv (prisma.config.ts) can never pick up a real database.
-const noEnv = join(scratch, 'no.env'); writeFileSync(noEnv, '')
-const baseEnv = Object.fromEntries(['PATH', 'Path', 'SystemRoot', 'TEMP', 'TMP', 'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]))
-const ports = {}
-const url = (db) => `postgresql://postgres:${PASSWORD}@127.0.0.1:${ports[db]}/postgres`
-function prisma(args, db, config = null) {
-  const u = new URL(url(db)); if (u.hostname !== '127.0.0.1') throw Error('local container only')
-  const t0 = Date.now()
-  const r = spawnSync(process.execPath, [resolve(root, 'node_modules/prisma/build/index.js'), ...args, ...(config ? ['--config', config] : [])], { cwd: root, encoding: 'utf8', env: { ...baseEnv, DIRECT_URL: url(db), DATABASE_URL: url(db), DOTENV_CONFIG_PATH: noEnv } })
-  return { ok: r.status === 0, out: `${r.stdout}\n${r.stderr}`, ms: Date.now() - t0 }
-}
+let lab = null
+const sql = (statement, db) => lab.sql(statement, db)
+const sqlFails = (statement, db) => lab.sqlFails(statement, db)
+const prisma = (args, db, config) => lab.prisma(args, db, config)
 const applied = (db) => sql('SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY finished_at, migration_name', db).split('\n').filter(Boolean)
 
 // Insert a row with only the required columns filled (whatever the table needs today). -> id
@@ -67,36 +42,11 @@ function insertMinimal(table, db, overrides = {}) {
 }
 
 async function main() {
-  // Same image, init scripts and settings as infra/installer/supabase/docker-compose.supabase.yml.
-  run('docker', ['network', 'create', NET])
-  const vol = (f, target) => ['-v', `${join(root, 'infra/installer/supabase/volumes/db', f)}:${target}:ro`]
-  for (const db of ['fresh', 'upgrade']) {
-    run('docker', ['run', '-d', '--name', names[db], '-e', `POSTGRES_PASSWORD=${PASSWORD}`, '-e', 'POSTGRES_DB=postgres', '--network', NET, '-e', `JWT_SECRET=${JWT}`, '-e', 'JWT_EXP=3600',
-      ...vol('realtime.sql', '/docker-entrypoint-initdb.d/migrations/99-realtime.sql'), ...vol('webhooks.sql', '/docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql'),
-      ...vol('roles.sql', '/docker-entrypoint-initdb.d/init-scripts/99-roles.sql'), ...vol('jwt.sql', '/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql'),
-      ...vol('studio-realtime-role.sql', '/docker-entrypoint-initdb.d/init-scripts/100-studio-realtime-role.sql'),
-      '-p', '127.0.0.1::5432', IMAGE, 'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf', '-c', 'log_min_messages=fatal'])
-    ports[db] = Number(run('docker', ['port', names[db], '5432/tcp']).trim().split(/\r?\n/)[0].split(':').pop())
-  }
-  for (const db of ['fresh', 'upgrade']) {
-    let ready = 0
-    for (let i = 0; i < 120 && ready < 3; i++) { ready = spawnSync('docker', ['exec', names[db], 'psql', '-U', 'postgres', '-h', '127.0.0.1', '-c', 'select 1'], { encoding: 'utf8', env: { ...process.env, PGPASSWORD: PASSWORD } }).status === 0 ? ready + 1 : 0; await delay(1000) }
-  }
-  for (const db of ['fresh', 'upgrade']) {
-    run('docker', ['run', '-d', '--name', `${names[db]}-auth`, '--network', NET, '-e', 'API_EXTERNAL_URL=http://localhost:8000', '-e', 'GOTRUE_API_HOST=0.0.0.0', '-e', 'GOTRUE_API_PORT=9999',
-      '-e', 'GOTRUE_DB_DRIVER=postgres', '-e', `GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:${PASSWORD}@${names[db]}:5432/postgres`, '-e', 'GOTRUE_SITE_URL=http://localhost:5173',
-      '-e', `GOTRUE_JWT_SECRET=${JWT}`, '-e', 'GOTRUE_JWT_EXP=3600', '-e', 'GOTRUE_JWT_AUD=authenticated', '-e', 'GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated', AUTH_IMAGE])
-    run('docker', ['run', '-d', '--name', `${names[db]}-realtime`, '--network', NET, '--hostname', 'realtime-dev.supabase-realtime',
-      ...['PORT=4000', `DB_HOST=${names[db]}`, 'DB_PORT=5432', 'DB_USER=supabase_admin', `DB_PASSWORD=${PASSWORD}`, 'DB_NAME=postgres', 'DB_AFTER_CONNECT_QUERY=SET search_path TO _realtime',
-        'DB_ENC_KEY=labonly16charkey', `API_JWT_SECRET=${JWT}`, `SECRET_KEY_BASE=${'lab'.repeat(22)}`, `METRICS_JWT_SECRET=${JWT}`, 'ERL_AFLAGS=-proto_dist inet_tcp', "DNS_NODES=''",
-        'RLIMIT_NOFILE=10000', 'APP_NAME=realtime', 'SEED_SELF_HOST=true', 'RUN_JANITOR=true'].flatMap((e) => ['-e', e]), REALTIME_IMAGE])
-  }
-  for (const db of ['fresh', 'upgrade']) {
-    let ok = false
-    for (let i = 0; i < 180 && !ok; i++) { ok = sqlFails(`SELECT to_regclass('auth.sessions') IS NOT NULL AND to_regclass('realtime.messages') IS NOT NULL`, db).stdout?.trim() === 't'; if (!ok) await delay(1000) }
-    if (!ok) throw Error(`auth/realtime did not initialise ${db}: ${run('docker', ['logs', '--tail', '15', `${names[db]}-realtime`]).slice(-600)}`)
-  }
-  record('two disposable databases from the installer image and init scripts, with Auth and Realtime', true, `${IMAGE}, ${AUTH_IMAGE}, ${REALTIME_IMAGE}`)
+  // db = 'fresh' | 'upgrade': one container each, migrating its `postgres` database like the installer does.
+  lab = await startDisposableSupabase({ tag: 'runly-bump-f06', dbs: ['fresh', 'upgrade'] })
+  const scratch = lab.scratch
+  record('two disposable databases from the installer image and init scripts, with Auth and Realtime', true, Object.values(IMAGES).join(', '))
+
 
   // 1. Clean install.
   const total = readdirSync(join(root, 'prisma/migrations'), { withFileTypes: true }).filter((d) => d.isDirectory()).length
@@ -169,11 +119,9 @@ async function main() {
 }
 
 try { await main() } catch (err) { record('lab completed', false, String(err.message).slice(0, 400)) } finally {
-  for (const n of [...services, ...Object.values(names)]) spawnSync('docker', ['rm', '-f', n], { stdio: 'ignore' })
-  spawnSync('docker', ['network', 'rm', NET], { stdio: 'ignore' })
-  rmSync(scratch, { recursive: true, force: true })
+  lab?.stop()
   mkdirSync(join(root, '.e2e/shots/runly-bump-f06'), { recursive: true })
-  writeFileSync(join(root, '.e2e/shots/runly-bump-f06/migrations-lab.json'), JSON.stringify({ when: new Date().toISOString(), image: IMAGE, results }, null, 2))
+  writeFileSync(join(root, '.e2e/shots/runly-bump-f06/migrations-lab.json'), JSON.stringify({ when: new Date().toISOString(), images: IMAGES, results }, null, 2))
   const failed = results.filter((r) => !r.ok).length
   console.log(`\n${results.length - failed}/${results.length} checks passed`)
   process.exitCode = failed ? 1 : 0
