@@ -5,6 +5,7 @@
 // the active-company check reads that user's membership from the lab database like the real middleware does.
 //   node scripts/bump-f06-integration-lab.mjs
 import { createRequire } from 'node:module'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -29,7 +30,7 @@ const published = []
 
 async function seed() {
   const company = (name) => prisma.company.create({ data: { name, slug: `lab-${name.toLowerCase().replace(/\W+/g, '-')}-${process.pid}` } })
-  const [A, B] = [await company('Lab Juegos A'), await company('Lab Juegos B')]
+  const [A, B] = [await company('Lab Juegos E2E'), await company('Lab Juegos B')]
   const person = async (i, extra = {}) => prisma.userProfile.create({ data: { authUserId: randomUUID(), displayName: `Jugador ${i}`, email: `lab-${i}-${process.pid}@runly.test`, ...extra } })
   const users = []
   for (let i = 0; i < 10; i++) users.push(await person(i))
@@ -254,6 +255,33 @@ async function main() {
   const up = await new Promise((r) => { const w = new WebSocket(`ws://127.0.0.1:${plain.port}/games/ws`, { headers: { Origin: ORIGIN } }); w.on('open', () => { w.close(); r('open') }); w.on('error', () => r('refused')); w.on('unexpected-response', (_, res) => r(res.statusCode)) })
   record('realtime off: no socket endpoint', up !== 'open', up)
   plain.node.close()
+
+  // --- E2E cleanup (scripts/bump-e2e-cleanup.mjs) against this database: every filter, both companies ---
+  const optB = `games.leaderboard:${S.B}`
+  await prisma.gameCompanySettings.upsert({ where: { companyId: S.B }, create: { companyId: S.B, leaderboards: true }, update: {} })
+  await prisma.gameMatchResult.create({ data: { companyId: S.B, game: 'bump', mode: 'last-bump-standing', matchKey: `lab-b-${process.pid}`, roomCode: 'BBBBBBBB', seed: 1n, participants: [], standings: [], rounds: 1, inputHash: 'h', finalHash: 'f', startedAt: new Date(), endedAt: new Date() } })
+  await prisma.notification.create({ data: { userId: S.outsider.id, companyId: S.B, sourceType: 'games', sourceId: 'BBBBBBBB', title: 'B games' } })
+  await prisma.userPreference.create({ data: { userId: S.outsider.id, key: optB, value: true } })
+  await prisma.notification.create({ data: { userId: u1.id, companyId: S.A, sourceType: 'games', sourceId: ra, title: 'A games' } })
+  await prisma.notification.create({ data: { userId: u1.id, companyId: S.A, sourceType: 'chat', title: 'A chat' } })
+  await prisma.userPreference.create({ data: { userId: u1.id, key: 'home.layout', value: { a: 1 } } })
+  const snapshot = async () => ({
+    users: await prisma.userProfile.count(), memberships: await prisma.membership.count(), companies: await prisma.company.count(),
+    aResults: await prisma.gameMatchResult.count({ where: { companyId: S.A } }), aSettings: await prisma.gameCompanySettings.count({ where: { companyId: S.A } }),
+    aGamesNotif: await prisma.notification.count({ where: { companyId: S.A, sourceType: 'games' } }), aOtherNotif: await prisma.notification.count({ where: { companyId: S.A, NOT: { sourceType: 'games' } } }),
+    aOptIn: await prisma.userPreference.count({ where: { key: `games.leaderboard:${S.A}` } }), otherPrefs: await prisma.userPreference.count({ where: { key: 'home.layout' } }),
+    b: [await prisma.gameMatchResult.count({ where: { companyId: S.B } }), await prisma.gameCompanySettings.count({ where: { companyId: S.B } }), await prisma.notification.count({ where: { companyId: S.B } }), await prisma.userPreference.count({ where: { key: optB } })].join(','),
+  })
+  const cleanup = (...a) => spawnSync(process.execPath, [join(ROOT, 'scripts/bump-e2e-cleanup.mjs'), ...a], { cwd: ROOT, encoding: 'utf8', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, DATABASE_URL: lab.url('main') } })
+  const s0 = await snapshot()
+  const refusedB = cleanup('--company', S.B, '--apply')
+  record('cleanup refuses a company without "E2E" in its name, even with --apply', refusedB.status !== 0 && JSON.stringify(await snapshot()) === JSON.stringify(s0), refusedB.stderr.trim())
+  const dry = cleanup('--company', S.A)
+  record('cleanup dry run counts and deletes nothing', dry.status === 0 && /simulación/.test(dry.stdout) && JSON.stringify(await snapshot()) === JSON.stringify(s0), dry.stdout.trim().split(/\r?\n/).slice(1, 5).join('; '))
+  const applied = cleanup('--company', S.A, '--apply')
+  const s1 = await snapshot()
+  record('cleanup --apply removes only the E2E company games data', applied.status === 0 && s1.aResults === 0 && s1.aSettings === 0 && s1.aGamesNotif === 0 && s1.aOptIn === 0, s1)
+  record('cleanup keeps users, memberships, companies, non-games notifications, other preferences and the other company', s1.users === s0.users && s1.memberships === s0.memberships && s1.companies === s0.companies && s1.aOtherNotif === s0.aOtherNotif && s1.otherPrefs === s0.otherPrefs && s1.b === s0.b, { before: s0, after: s1 })
 }
 
 try { await main() } catch (err) { record('lab completed', false, String(err.stack ?? err.message).slice(0, 500)) } finally {
