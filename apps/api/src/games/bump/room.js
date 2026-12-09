@@ -10,12 +10,15 @@ export const ROOM_TIMES = Object.freeze({
   lobbyIdleMs: 10 * 60_000,
   endedKeepMs: 5 * 60_000,
   matchCapMs: 20 * 60_000, // safety net over the mode's own bound (maxRounds x 120 s)
+  inviteMs: 15 * 60_000, // an invitation lives this long, or as long as the room
+  reinviteMs: 60_000, // the same person is not invited again to the same room sooner
 });
 const BOT_NAMES = { splash: "Splash", berry: "Berry", mint: "Mint", grape: "Grape", sunny: "Sunny" };
 const BOT_ORDER = Object.keys(BOT_NAMES);
 
-export function createBumpRoom({ code, companyId, ownerId, saveResult, onDestroy, matchOptions, times = ROOM_TIMES, now = Date.now, log = () => {} }) {
+export function createBumpRoom({ code, companyId, ownerId, saveResult, onDestroy, matchOptions, times = ROOM_TIMES, now = Date.now, log = () => {}, blocked = () => null }) {
   const members = new Map(); // userId -> member, insertion order = join order
+  const invites = new Map(); // userId -> { fromId, fromName, name, at, expiresAt, state: "pending" | "declined" }
   const cfg = { bots: 1, level: "normal", rounds: 2 };
   let phase = "lobby", hostId = ownerId, session = null, participants = null, lastResult = null;
   let lastActivity = now(), endedAt = 0, startedAt = 0, matchIndex = 0, closed = false;
@@ -31,6 +34,8 @@ export function createBumpRoom({ code, companyId, ownerId, saveResult, onDestroy
       members: memberList().map((m) => ({ userId: m.userId, name: m.name, characterId: m.characterId, ready: m.ready, connected: !!m.conn, slot: m.slot })),
       participants: participants?.map(({ characterId, name, userId, bot }, slot) => ({ slot, characterId, name, userId, bot })) ?? null,
       result: lastResult,
+      capacity: MAX_PARTICIPANTS, maxBots: Math.max(0, MAX_PARTICIPANTS - members.size), notice: blocked(),
+      invites: [...invites.entries()].filter(([, v]) => v.expiresAt > now()).map(([userId, v]) => ({ userId, name: v.name, state: v.state, fromId: v.fromId })),
     };
   }
   const broadcast = () => { const text = JSON.stringify(view()); for (const c of conns()) c.send(text); };
@@ -49,6 +54,7 @@ export function createBumpRoom({ code, companyId, ownerId, saveResult, onDestroy
     if (!allowed.ok) return { code: allowed.reason === "gone" ? 4404 : allowed.reason === "full" ? 4429 : 4403, reason: allowed.reason };
     let m = members.get(userId);
     if (m?.conn && m.conn !== conn) m.conn.close(4409, "replaced");
+    invites.delete(userId);
     if (!m) {
       m = { userId, name: name || "Jugador", characterId: BOT_ORDER[members.size % BOT_ORDER.length], ready: false, conn: null, joinedAt: now(), slot: null, timer: null };
       members.set(userId, m);
@@ -70,7 +76,13 @@ export function createBumpRoom({ code, companyId, ownerId, saveResult, onDestroy
     touch();
     if (msg.t === "leave") return leave(m, 1000, "leave");
     if (phase === "playing") return;
-    if (msg.t === "rematch" && phase === "ended") { phase = "lobby"; for (const x of members.values()) { x.ready = false; x.slot = null; } participants = null; return broadcast(); }
+    if (msg.t === "ready" && phase === "ended") { m.ready = msg.on; return broadcast(); } // "Listo para la revancha"
+    if (msg.t === "rematch" && phase === "ended") {
+      if (m.userId !== hostId) return; // only the host moves everyone back; guests keep reading the results
+      phase = "lobby"; m.ready = false;
+      for (const x of members.values()) x.slot = null;
+      participants = null; return broadcast();
+    }
     if (phase !== "lobby") return;
     if (msg.t === "pick") m.characterId = msg.characterId;
     else if (msg.t === "ready") m.ready = msg.on;
@@ -80,6 +92,8 @@ export function createBumpRoom({ code, companyId, ownerId, saveResult, onDestroy
   }
 
   function start() {
+    const why = blocked();
+    if (why) { send(members.get(hostId), { t: "notice", code: why }); return broadcast(); }
     const list = memberList();
     if (list.length + cfg.bots < 2 || list.some((x) => !x.conn || !x.ready)) return broadcast();
     const seed = randomInt(1, 0xffffffff);
@@ -161,8 +175,46 @@ export function createBumpRoom({ code, companyId, ownerId, saveResult, onDestroy
     return t - startedAt > times.matchCapMs;
   }
 
+  // -> { invited: [ids], skipped: [{ userId, reason }] }. targets: [{ userId, name }] already checked for company and access.
+  function invite({ fromId, fromName, targets }) {
+    const t = now();
+    const from = members.get(fromId);
+    if (closed || !from) return { error: "not_found" };
+    if (phase === "playing") return { error: "in_progress" };
+    const why = blocked();
+    if (why) return { error: why };
+    const invited = [], skipped = [];
+    for (const { userId, name } of targets) {
+      const prev = invites.get(userId);
+      if (members.has(userId)) skipped.push({ userId, reason: "member" });
+      else if (members.size >= MAX_PARTICIPANTS) skipped.push({ userId, reason: "full" });
+      else if (prev && prev.state === "pending" && t - prev.at < times.reinviteMs) skipped.push({ userId, reason: "recent" });
+      else { invites.set(userId, { fromId, fromName, name, at: t, expiresAt: t + times.inviteMs, state: "pending" }); invited.push(userId); }
+    }
+    if (invited.length) { touch(); broadcast(); }
+    return { invited, skipped };
+  }
+
+  // The caller's invitation to this room, with what joining would meet now. -> object or null.
+  function inviteFor(userId, t = now()) {
+    const v = invites.get(userId);
+    if (closed || !v || v.state !== "pending" || v.expiresAt <= t) return null;
+    const state = phase === "playing" ? "playing" : phase === "ended" ? "ended" : members.size >= MAX_PARTICIPANTS ? "full" : "lobby";
+    return { fromId: v.fromId, fromName: v.fromName, at: v.at, expiresAt: v.expiresAt, state, members: members.size, bots: cfg.bots, capacity: MAX_PARTICIPANTS };
+  }
+
+  function decline(userId) {
+    const v = invites.get(userId);
+    if (!v || v.state !== "pending") return false;
+    v.state = "declined"; broadcast();
+    return true;
+  }
+
   return {
-    ownerId, companyId, canJoin, join, close, expired,
+    ownerId, companyId, canJoin, join, close, expired, invite, inviteFor, decline,
+    hasInvite: (userId) => invites.has(userId),
+    refresh: () => broadcast(),
+    isMember: (userId) => members.has(userId),
     revoke: (userId) => { const m = members.get(userId); if (m) leave(m, 4403, "revoked"); },
     connectedUserIds: () => memberList().filter((m) => m.conn).map((m) => m.userId),
     get ended() { return closed; }, get phase() { return phase; }, get session() { return session; }, get size() { return members.size; },

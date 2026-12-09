@@ -21,6 +21,19 @@ export const GAMES_LIMITS = Object.freeze({
   authTimeoutMs: 5000,
   pingMs: 10_000, deadMs: 25_000,
   softBuffer: 64 * 1024, hardBuffer: 1024 * 1024, // outgoing backlog: skip deltas / close
-  maxConnections: 600, socketsPerUser: 2,
-  maxRooms: 60, roomsPerCompany: 20,
+  // Pilot defaults (F05 spec §7): conservative for a small VPS; the F04 lab ran 50 rooms on a dev machine, not a promise.
+  maxConnections: 200, socketsPerUser: 2,
+  maxRooms: 20, roomsPerCompany: 5,
+  loopBusyRatio: 0.75, // event-loop utilization over 10 s above this: refuse new rooms and starts (ERP first)
 });
+
+const positive = (v, d, max) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : d; };
+
+export function gamesLimitsFromEnv(env = process.env, base = GAMES_LIMITS) {
+  return Object.freeze({
+    ...base,
+    maxRooms: positive(env.RUNLY_GAMES_MAX_ROOMS, base.maxRooms, 200),
+    roomsPerCompany: positive(env.RUNLY_GAMES_ROOMS_PER_COMPANY, base.roomsPerCompany, 100),
+    maxConnections: positive(env.RUNLY_GAMES_MAX_SOCKETS, base.maxConnections, 2000),
+  });
+}

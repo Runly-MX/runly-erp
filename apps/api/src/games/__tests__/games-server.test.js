@@ -127,6 +127,15 @@ test("full match: two people + bots, same result on both clients, stored once, r
   assert.match(row.inputHash, /^[0-9a-f]{8}$/);
   assert.deepEqual(p1.wire.state.players.map((p) => [p.x, p.y]), p2.wire.state.players.map((p) => [p.x, p.y]), "both clients hold the same server state");
   assert.ok(p1.events.some((e) => e.type === "matchEnd"));
+  // F05: only the host moves the room back; a guest marks "ready for the rematch", which carries over.
+  p2.send({ t: "rematch" });
+  p2.send({ t: "ready", on: true });
+  await p1.until((m) => m.t === "room" && m.phase === "ended" && m.members.find((x) => x.userId === "u-p2")?.ready);
+  assert.equal(p1.lastRoom().phase, "ended", "a guest cannot pull the room back to the lobby");
+  p1.send({ t: "rematch" });
+  const mark = p2.msgs.length;
+  const back = await p2.until((m) => m.t === "room" && m.phase === "lobby" && p2.msgs.indexOf(m) >= mark);
+  assert.deepEqual(back.members.map((x) => [x.userId, x.ready]), [["u-p1", false], ["u-p2", true]]);
   p1.send({ t: "leave" }); p2.send({ t: "leave" });
   await p2.closedWith();
   await wait(50);

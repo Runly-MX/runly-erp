@@ -8215,10 +8215,13 @@ model GameMatchResult {
   @@map("game_match_result")
 }
 
-// Runly Games company switches (Bump F04, P4): multiplayer is on unless a company admin turns it off.
+// Runly Games company switches (Bump F04 P4, F05): multiplayer on unless an admin turns it off; opt-in leaderboards;
+// Founder Preview members (used only when RUNLY_GAMES_BUMP_ACCESS=preview).
 model GameCompanySettings {
   companyId       String   @id @map("company_id") @db.Uuid
   bumpMultiplayer Boolean  @default(true) @map("bump_multiplayer")
+  leaderboards    Boolean  @default(false)
+  previewUserIds  Json     @default("[]") @map("preview_user_ids")
   updatedById     String?  @map("updated_by_id") @db.Uuid
   updatedAt       DateTime @updatedAt @map("updated_at")
   company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)

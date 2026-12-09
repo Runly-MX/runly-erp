@@ -185,7 +185,9 @@ import { createDistServeService } from "./services/dist-serve-service.js";
 import { createNotificationDeliveryWorker } from "./services/notification-delivery-worker.js";
 import { createNotificationService } from "./services/notification-service.js";
 import { createGamesServer, gamesRealtimeEnabled } from "./games/index.js";
-import { activeMembers, bumpMultiplayerEnabled, createGamesRouter, createResultWriter } from "./routes/games-routes.js";
+import { createGamesRouter, createResultWriter } from "./routes/games-routes.js";
+import { createBumpAccess } from "./games/access.js";
+import { gamesLimitsFromEnv } from "./games/core/limits.js";
 import { createRealtimeBroadcaster } from "./services/realtime-broadcaster.js";
 import { createCompanyMailer, createSmtpService } from "./services/smtp-service.js";
 import { buildAttendancePhoneInviteEmail, buildInventoryGuestInviteEmail, buildLmsCourseInviteEmail, resolveAppBaseUrl } from "./services/email-templates.js";
@@ -2677,13 +2679,16 @@ if (secureRuntime.enabled) mountWithAuth(app, secureRuntime.createRouter({ requi
 mountWithAuth(app, createAutomationApprovalsRouter({ prisma, requirePermission }));
 mountWithAuth(app, createHomeWidgetsRouter({ prisma, requireActiveCompany }));
 mountWithAuth(app, createDetailViewsRouter({ prisma, requireActiveCompany }));
-// Runly Games realtime (Bump F04): in-memory rooms on this process, ws attached to the HTTP server after serve().
+// Runly Games realtime (Bump F04/F05): in-memory rooms on this process, ws attached to the HTTP server after serve().
+// Access (labs/preview/off) is enforced by gamesAccess on every route and in the periodic membership re-check.
+const gamesAccess = createBumpAccess({ prisma });
 const gamesServer = gamesRealtimeEnabled() ? createGamesServer({
   saveResult: createResultWriter(prisma, `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`),
-  checkMembers: async (companyId, ids) => ((await bumpMultiplayerEnabled(prisma, companyId)) ? activeMembers(prisma, companyId, ids) : false),
+  checkMembers: (companyId, ids) => gamesAccess.playable(companyId, ids),
+  limits: gamesLimitsFromEnv(),
   log: (event, data) => console.warn(`[games] ${event}`, data),
 }) : null;
-mountWithAuth(app, createGamesRouter({ prisma, games: gamesServer, requireActiveCompany, requirePermission, notificationService }));
+mountWithAuth(app, createGamesRouter({ prisma, games: gamesServer, access: gamesAccess, requireActiveCompany, requirePermission, requireInstanceAdmin: createRequireInstanceAdmin({ prisma }), notificationService }));
 mountWithAuth(app, createWorkRouter({ prisma, requireActiveCompany }));
 mountWithAuth(app, createStatusRouter({ prisma, requireActiveCompany, broadcaster }));
 // Marketplace imports (E3a): one verified resource feed consumer (E2) shared by Studio and Automations.

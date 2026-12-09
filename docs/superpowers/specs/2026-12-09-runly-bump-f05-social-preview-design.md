@@ -176,8 +176,9 @@ Reasoning: lab server cost is about 3 ms of CPU per room per second (0.05 ms × 
 VPS is assumed to be up to 5× slower: 20 rooms ≈ 0.3 of a core in the worst case, which leaves the ERP most of a core.
 These are not guaranteed capacity; the lab script reruns on the target machine.
 
-Overload guard: `perf_hooks.monitorEventLoopDelay`. If the p99 delay over the last 10 s exceeds 40 ms, new rooms and
-starts are refused ("Hay mucha carga ahora") until it recovers. Matches in progress continue.
+Overload guard: event-loop utilization (`performance.eventLoopUtilization`) over the last 10 s. Above 0.75, new rooms
+and starts are refused. Utilization replaces a delay threshold because delay histograms read about 30 ms at idle on
+Windows (timer granularity). Starts and rooms are refused ("Hay mucha carga ahora") until it recovers. Matches in progress continue.
 
 ## 8. Art and sound
 
