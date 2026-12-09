@@ -33,7 +33,7 @@ export default function Results({ result, participants, art, reduced, onRematch,
               <Badge slot={r.slot} size={22} />
               <span className="min-w-0 flex-1 truncate">{r.name}</span>
               <span className="tabular-nums text-white/80">{r.wins} {r.wins === 1 ? "ronda" : "rondas"}</span>
-              <span className="w-14 text-right tabular-nums text-white/60">{r.points} pts</span>
+              <span className="w-14 text-right tabular-nums text-white/60">{r.points} {r.points === 1 ? "pt" : "pts"}</span>
             </li>
           ))}
         </ol>

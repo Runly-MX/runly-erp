@@ -26,7 +26,7 @@ Also reused, not owned by games: the sound preference of `lib/mirai/sounds.js` (
   `docs/games/RUNLY_BUMP_F03.md`, verified by `scripts/verify-runly-bump-f03.mjs`; F04 online rooms on the API's
   authoritative games server, `docs/games/RUNLY_BUMP_F04.md`, verified by `scripts/verify-runly-bump-f04.mjs` and the
   network lab `scripts/bump-f04-netlab.mjs`; F05 menu, invitations, stats, leaderboards and access modes
-  labs/preview/off, `docs/games/RUNLY_BUMP_F05.md`, verified by `scripts/verify-runly-bump-f05.mjs`). Outside labs, the
+  labs/preview/off, `docs/games/RUNLY_BUMP_F05.md`, verified by `scripts/verify-runly-bump-f05.mjs`; F06 stability, installer proxy, migrations, integration and load labs plus the visual audit, `docs/games/RUNLY_BUMP_F06.md` and `docs/games/RUNLY_BUMP_F06_VISUAL_AUDIT.md`). Outside labs, the
   server can grant Bump through `GET /games/bump/access` (Founder Preview), so the catalog also shows it to those people.
 - `bestLabel` (optional) shows the record of a lab entry with its own wording (Runly Bump: "Partidas ganadas").
 - A game whose simulation must also run on the server keeps it in `apps/shared/games/<game>/` (pure, imported by
