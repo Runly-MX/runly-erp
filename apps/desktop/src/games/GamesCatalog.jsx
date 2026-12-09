@@ -6,7 +6,7 @@ import { useMiraiCostume } from "../lib/miraiCostume";
 import { useAuth } from "../auth/AuthProvider";
 import { useActiveCompany } from "../company/ActiveCompanyProvider";
 import orbitCover from "../assets/games/orbit/branding/catalog.webp";
-import { GAMES } from "./catalog.js";
+import { visibleGames } from "./catalog.js";
 
 function Cover({ id, costume }) {
   if (id === "orbit") return <img src={orbitCover} alt="" className="h-full w-full object-cover" draggable={false} />;
@@ -21,7 +21,8 @@ export default function GamesCatalog({ onPick, onClose }) {
   const costume = useMiraiCostume();
   const { userProfile } = useAuth();
   const { activeCompanyId } = useActiveCompany();
-  const bests = useMemo(() => Object.fromEntries(GAMES.map((g) => [g.id, g.best({ companyId: activeCompanyId, userId: userProfile?.id })])), [activeCompanyId, userProfile?.id]);
+  const games = useMemo(visibleGames, []);
+  const bests = useMemo(() => Object.fromEntries(games.map((g) => [g.id, g.best({ companyId: activeCompanyId, userId: userProfile?.id })])), [games, activeCompanyId, userProfile?.id]);
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent size="lg">
@@ -30,7 +31,7 @@ export default function GamesCatalog({ onPick, onClose }) {
           <DialogDescription>Un respiro entre tareas. Tus récords se guardan solo en este dispositivo.</DialogDescription>
         </DialogHeader>
         <ul className="grid gap-3 sm:grid-cols-2" data-testid="games-catalog">
-          {GAMES.map((g) => (
+          {games.map((g) => (
             <li key={g.id}>
               <button
                 type="button"
@@ -46,10 +47,10 @@ export default function GamesCatalog({ onPick, onClose }) {
                   <span className="font-semibold">{g.title}</span>
                   <span className="text-sm text-[hsl(var(--muted-foreground))]">{g.tagline}</span>
                   <span className="text-xs text-[hsl(var(--muted-foreground))]">{g.controls}</span>
-                  <span className="mt-1 flex items-center gap-1.5 text-xs" data-testid={`best-${g.id}`}>
+                  {!g.lab && <span className="mt-1 flex items-center gap-1.5 text-xs" data-testid={`best-${g.id}`}>
                     <Trophy size={13} aria-hidden className="text-[hsl(var(--muted-foreground))]" />
                     {bests[g.id] > 0 ? <>Tu récord: <span className="font-semibold tabular-nums">{bests[g.id].toLocaleString("es-MX")}</span></> : <span className="text-[hsl(var(--muted-foreground))]">Sin récord todavía</span>}
-                  </span>
+                  </span>}
                 </span>
               </button>
             </li>
