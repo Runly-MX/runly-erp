@@ -66,7 +66,31 @@ function startRound(st) {
   st.mode = m;
   m.phase = "countdown"; m.phaseTicks = 0;
   m.outAt = m.outAt.map(() => -1);
+  if (m.forfeit) m.forfeit.forEach((f, slot) => { if (f) knockOut(st, slot); });
   st.events.push({ type: "countdown", round: m.round, ticks: m.countdownTicks });
+}
+
+function knockOut(st, slot) {
+  const p = st.players[slot];
+  p.state = "out"; p.stateTicks = 0; p.alive = false; p.vx = 0; p.vy = 0; p.hit = [];
+  p.input = { seq: p.input.seq, mx: 0, my: 0, buttons: 0 };
+  st.mode.outAt[slot] = st.tick;
+}
+
+// F04: a participant leaves the match (voluntary leave, or the disconnect grace expired). Eliminated now if still in the
+// round, out of every later round; points and wins already earned stay. The forfeit list joins st.mode on first use, so
+// matches without a forfeit keep the F03 state and hashes.
+export function forfeit(st, slot) {
+  const m = st.mode;
+  if (!Number.isInteger(slot) || slot < 0 || slot >= m.participants.length || m.phase === "matchEnd") return false;
+  if (!m.forfeit) m.forfeit = Array(m.participants.length).fill(false);
+  if (m.forfeit[slot]) return false;
+  m.forfeit[slot] = true;
+  if (m.phase !== "roundEnd" && m.outAt[slot] < 0) {
+    knockOut(st, slot);
+    st.events.push({ type: "eliminated", slot, round: m.round, reason: "forfeit" });
+  }
+  return true;
 }
 
 // Competition ranking: place = 1 + participants that outlasted you. Ties (same tick, or still standing) share a place.
@@ -138,6 +162,7 @@ export function stepMatch(st) {
 // Read helpers for clients (renderer, HUD, bots) - never write state.
 export const matchPhase = (st) => st.mode.phase;
 export const isEliminated = (st, slot) => st.mode.outAt[slot] >= 0;
+export const hasForfeited = (st, slot) => !!st.mode.forfeit?.[slot];
 export const standingCount = (st) => st.mode.outAt.filter((t) => t < 0).length;
 // Seconds of the countdown left (3, 2, 1), or 0 outside it.
 export const countdownLeft = (st) => (st.mode.phase === "countdown" ? Math.ceil((st.mode.countdownTicks - st.mode.phaseTicks) / 60) : 0);
