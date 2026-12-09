@@ -21,7 +21,10 @@ async function run(label, engine, ctxOpts, user) {
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 160)))
-  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|realtime|interactive-widget|LockManager|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection to/i.test(m.text())) errors.push(m.text().slice(0, 160)) })
+  // Playwright's routeWebSocket mock (playwright-core _apiSendToPage) logs this, with no source URL, for server messages
+  // still in flight when the test cuts the link. Runly code sending on a closed socket would raise a pageerror instead.
+  const harnessMock = (m) => /CLOSING or CLOSED/.test(m.text()) && !m.location()?.url
+  page.on('console', (m) => { if (m.type() === 'error' && !harnessMock(m) && !/favicon|Failed to load resource|realtime|interactive-widget|LockManager|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection to/i.test(m.text())) errors.push(m.text().slice(0, 160)) })
   await page.addInitScript((c) => { localStorage.setItem('runly.games.labs', '1'); localStorage.setItem('runly-active-company', c) }, COMPANY)
   await page.goto(WEB + '/')
   await page.locator('#identifier').fill(user.identifier); await page.locator('input[type="password"]').fill(user.password); await page.locator('button[type="submit"]').click()

@@ -45,7 +45,7 @@ Decisions approved by the owner on 2026-12-09 (spec §2):
 - **API**: `GET /games/bump/net-check`, `POST /games/bump/rooms`, `POST /games/bump/rooms/:code/ticket`,
   `POST /games/bump/rooms/:code/invite` (notification `games.bump.invite`, link `/app/home?juego=bump&sala=CODE`, up to
   7 active members), `GET/PUT /games/bump/settings` (PUT needs `company.profile.update`), `GET /games/bump/history`
-  (the caller's own matches). Rate limits: 20 tickets/min and 6 rooms/min per user.
+  (the caller's own matches). Rate limits: 60 tickets/min (20 until F06-B, which locked out a phone reconnecting on a bad network) and 6 rooms/min per user.
 - **Client** (`apps/desktop/src/games/bump/online/`): "Jugar en línea" in setup; create a room or join by code; lobby
   with members, character, host settings (bots, level, rounds), invitations, ready and start. The match uses prediction
   for the own Bumpy (unacknowledged inputs replayed; correction blended out over 100 ms, snap above 1.5 units) and
