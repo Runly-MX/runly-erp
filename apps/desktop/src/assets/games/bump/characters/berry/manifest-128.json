@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "method": "Splash procedural keyframes; original character crops; provisional direction and pose mapping",
   "atlas": "character-v1/berry-128.webp",
   "regions": {
@@ -168,13 +168,13 @@
       "rect": [
         70,
         98,
-        72,
+        87,
         92
       ],
       "trim": [
-        28,
+        20,
         21,
-        100,
+        107,
         113
       ],
       "sourceSize": [
@@ -185,18 +185,18 @@
         0.5,
         0.8828125
       ],
-      "source": "character-v1/clean/berry_direction_front_left-128.png"
+      "source": "docs/art-rc2/berry_direction_front_left-candidate.png"
     },
     "berry_pose_dizzy_stars": {
       "rect": [
-        146,
+        161,
         98,
-        94,
-        92
+        93,
+        98
       ],
       "trim": [
-        17,
-        21,
+        18,
+        15,
         111,
         113
       ],
@@ -208,11 +208,11 @@
         0.5,
         0.8828125
       ],
-      "source": "character-v1/clean/berry_pose_dizzy_stars-128.png"
+      "source": "docs/art-rc2/berry_pose_dizzy_stars-candidate.png"
     },
     "berry_pose_cheer_big": {
       "rect": [
-        244,
+        258,
         98,
         105,
         89
@@ -235,7 +235,7 @@
     },
     "berry_expr_flattened_sad": {
       "rect": [
-        353,
+        367,
         98,
         105,
         48
@@ -259,7 +259,7 @@
     "berry_fx_splash_burst_ground_large": {
       "rect": [
         2,
-        194,
+        200,
         105,
         54
       ],
@@ -282,7 +282,7 @@
     "berry_fx_bump_trail_long": {
       "rect": [
         111,
-        194,
+        200,
         105,
         49
       ],
@@ -305,7 +305,7 @@
     "berry_fx_shield_ring_horizontal": {
       "rect": [
         220,
-        194,
+        200,
         105,
         59
       ],
@@ -328,7 +328,7 @@
     "berry_fx_bubble_rescue_large": {
       "rect": [
         329,
-        194,
+        200,
         105,
         72
       ],
@@ -351,7 +351,7 @@
     "berry_fx_respawn_circle_glow": {
       "rect": [
         2,
-        270,
+        276,
         105,
         78
       ],
@@ -374,7 +374,7 @@
     "berry_fx_splash_center_small": {
       "rect": [
         111,
-        270,
+        276,
         105,
         55
       ],
@@ -496,7 +496,7 @@
           "durationMs": 56.25,
           "sx": 1.0,
           "sy": 1.0,
-          "dy": -0.0,
+          "dy": 0.0,
           "rotation": 0.0,
           "opacity": 1,
           "fxOpacity": 0.7
@@ -532,7 +532,7 @@
           "durationMs": 56.25,
           "sx": 1.0,
           "sy": 1.0,
-          "dy": -0.0,
+          "dy": 0.0,
           "rotation": 0.0,
           "opacity": 1,
           "fxOpacity": 0.7
@@ -576,7 +576,7 @@
           "durationMs": 35.0,
           "sx": 1.0,
           "sy": 1.0,
-          "dy": -0.0,
+          "dy": 0.0,
           "rotation": 0.0,
           "opacity": 1,
           "fxOpacity": 0.7
@@ -612,7 +612,7 @@
           "durationMs": 35.0,
           "sx": 1.0,
           "sy": 1.0,
-          "dy": -0.0,
+          "dy": 0.0,
           "rotation": 0.0,
           "opacity": 1,
           "fxOpacity": 0.7
@@ -1250,7 +1250,7 @@
           "durationMs": 116.66666666666667,
           "sx": 1,
           "sy": 1,
-          "dy": -0.0,
+          "dy": 0.0,
           "rotation": 0,
           "opacity": 1,
           "fxOpacity": 0.0
@@ -1349,7 +1349,7 @@
           "durationMs": 116.66666666666667,
           "sx": 1,
           "sy": 1,
-          "dy": -0.0,
+          "dy": 0.0,
           "rotation": 0,
           "opacity": 1,
           "fxOpacity": 0.0

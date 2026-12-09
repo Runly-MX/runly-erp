@@ -119,3 +119,64 @@ Decoded art equals the F01 §11.5 estimate (8.2 / 28.9 MiB), measured from the l
 | 60 FPS with adaptive degradation | Desktop emulation yes; phones **not demonstrated** (software raster), tiers degrade as designed |
 | Saltos, Orbit, Home, MirAI regression | Orbit/Saltos open; Home loads no Bump file; MirAI not exercised beyond the `/jugar` path |
 | Physical devices | **Not done** |
+
+## 8. Art Pack RC2 integration (2026-12-08)
+
+Source: `runly-bump-founder-runtime-e09-art-rc2.zip` (sha256 `bc77b10c…cd83`), CRC clean and every entry of its
+`checksums.sha256` verified. The sources ZIP `runly-bump-berry-art-rc2-sources.zip` (sha256 `206ef9dc…234a`) is the
+art backup only; nothing from it enters the repo.
+
+**Actual changes vs E09 RC1** (diff of both extracted packages): only the Berry and Mint atlases and manifests (128 and
+256) change among runtime files, plus the new `art-render-policy.json`. Grape, Sunny, Splash, the arena and the sky
+are byte-identical. In the manifests, region IDs, `sourceSize`, pivots, the 8 directions and all 14 clips (keyframes
+and durations) are identical (the only textual change is `-0.0` written as `0.0`). Rect/trim change for
+`berry_direction_front_left` and `berry_pose_dizzy_stars` only (9 Berry rects move in the repack); Mint keeps every
+rect. Physics contracts are not runtime files and the sim does not read art.
+
+**Imported:** the 8 Berry/Mint files and `art-render-policy.json`; `SOURCE.sha256` re-pinned (the test still requires
+runtime files only and byte equality). The repo does not use `character-catalog.json` or the embedded lab data, so
+they were not imported. Cache invalidation is by content: Vite emits new hashed URLs (`berry-256-D_qnCaiz.webp`,
+etc.), and the in-memory image/manifest caches live per lab session. Crop rectangles always come from the manifests
+by name; nothing was hand-coded.
+
+**D6 policy in the F02 renderer:** `SUPPRESS_SEPARATE_EFFECT` + `clipEffect()` in `catalog.js`, used by `drawActor`.
+A test pins the constant to `art-render-policy.json` and checks the victory effect of all five characters at both
+qualities (Grape/Sunny: none; Splash/Berry/Mint: their own effect; other clips untouched). The F02 sim has no
+victory state yet, so in game the policy first shows with F03; it is visible today in the Founder Family Lab.
+
+**Verification**
+- `node --test apps/desktop/src/games/bump/__tests__/bump.test.js` 9/9; sim tests 14/14.
+- `scripts/verify-runly-bump-lab.mjs` on a private API 4090 + preview 5290 built with RC2: **139/139** (7 profiles,
+  Chromium/Firefox/WebKit, desktop and phone emulation).
+- Founder Family Lab and Arena Lab from the RC2 package, Playwright in Chromium, Firefox and WebKit, 128 and 256:
+  Berry idle `front_left` vs `front_right`, Berry `stunned`, Berry/Mint `defeat`, victory of all five; zero page
+  errors; Arena Lab loads with 5 characters in all three engines. Emulation only, not physical devices.
+
+**Visual review (not an artistic approval)**
+
+| Item | Result |
+|---|---|
+| D4 Berry `front_left` | Mirror removed and wink on the correct eye, **but identity drifts**: more magenta/saturated than the other 15 Berry regions, smooth glossy body instead of drupelet texture, much smaller crown, longer separate limbs, nearly frontal angle. Walking from `front_right` to `front_left` visibly swaps the character's look. **Defect reported; not certified.** |
+| D7 Berry `stunned` | Consistent with D4 (same sheet) and no longer matte, but same identity drift; reads as frontal/standing rather than dizzy-tilted. **Not certified.** |
+| D5 Berry/Mint `defeat` | Blue puddle replaced by own-colour puddle; shape and alpha unchanged. Looks correct. |
+| D6 victory | Grape/Sunny no longer double. **Berry's `pose_cheer_big` also has a baked pink splash** (F01 listed Berry under D6) and the policy keeps its separate effect: possible double splash remains for Berry. Grape and Sunny cheer poses float above the shadow (F01 D6 note): art/pose intent, not a renderer offset. |
+
+**Rollback to RC1 (verifiable):** the RC1 files are in commit `5e4497cf6`
+(`git checkout 5e4497cf6 -- apps/desktop/src/assets/games/bump/characters/berry`), whose `SOURCE.sha256` pins them
+(`berry-256.webp` `69e97578…76cc`). Berry is one atlas, so the RC2 D5 fix cannot be kept alone without new art: the
+choices are full RC2 Berry or full RC1 Berry. Mint RC2 (D5 only) is independent and can stay either way. After a
+rollback, put the four RC1 hashes back in `SOURCE.sha256`.
+
+**D1-D3:** already resolved in the renderer (F02-C): semantic anchors and layers per effect kind (`EFFECT_ANCHORS`)
+and the universal Brace indicator drawn under every character; nothing is inferred from the feet pivots. RC2 does
+not change effect regions, so this stays as is.
+
+**D8-D10 (from the F01 table):**
+
+| Item | Class | Decision |
+|---|---|---|
+| D8 Splash@128 feet ~1.2 px below the ground line | Art (optional) | Below one CSS px at play size; accept, or correct the 128 pivot in a later art pass. |
+| D9 manifest `atlas`/`source` paths not resolvable | Integration (renderer/catalog) | Closed: `catalog.js` owns the paths; manifest paths are never read. |
+| D10 Sunny looks wider than the collision body | Renderer | Closed: the identity-coloured collision ring under each body shows the real hitbox. |
+
+Open: art decision on D4/D7 (keep RC2 Berry or roll back) and on Berry's victory splash; physical devices.

@@ -44,6 +44,11 @@ export const EFFECT_ANCHORS = Object.freeze({
   splash_center_small: { anchor: "body-centre", layer: "front", width: 0.8 },
   bubble_rescue_large: { anchor: "body-centre", layer: "front", width: 1.3 },
 });
+// Art Pack RC2 art-render-policy.json (D6): these poses bake their own splash, so the clip's separate effect is skipped.
+// Mirrored here (not imported) so node tests and Vite read the same value; a test pins it to the JSON file.
+export const SUPPRESS_SEPARATE_EFFECT = Object.freeze({ grape: ["victory"], sunny: ["victory"] });
+export const clipEffect = (characterId, clipName, clip) =>
+  (clip?.effect && !SUPPRESS_SEPARATE_EFFECT[characterId]?.includes(clipName) ? clip.effect : null);
 export const effectKind = (region) => (region && region.includes("_fx_") ? region.slice(region.indexOf("_fx_") + 4) : null);
 
 // Participant identity (L5): colour + shape + number, never colour alone. Order = slot.

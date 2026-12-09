@@ -4,7 +4,7 @@
 // draws, the cost that matters on software raster); only collapsing tiles and actors are drawn live.
 import { BODY, FALL, TILE } from "../../../../../shared/games/bump/constants.js";
 import { crystalActive } from "../../../../../shared/games/bump/arena.js";
-import { ARENA_ART, EFFECT_ANCHORS, IDENTITY, effectKind } from "../catalog.js";
+import { ARENA_ART, EFFECT_ANCHORS, IDENTITY, clipEffect, effectKind } from "../catalog.js";
 import { createCamera } from "./projection.js";
 import { bodyRegion, clipFor, clipTimeMs, directionOf, keyframeAt } from "./animation.js";
 import { shapePath, textOn } from "./identity.js";
@@ -123,7 +123,7 @@ export function createRenderer() {
     const reduced = opts.reduced;
     const dir = directionOf(p.fx, p.fy);
     const region = c.man.regions[bodyRegion(p.characterId, clip, dir)] ?? c.man.regions[`${p.characterId}_direction_front`];
-    const effect = clip.effect && opts.effects ? clip.effect : null;
+    const effect = opts.effects ? clipEffect(p.characterId, clipName, clip) : null;
     const layer = effect ? EFFECT_ANCHORS[effectKind(effect)]?.layer : null;
     const fxAlpha = fade * (kf.fxOpacity ?? 0);
     if (effect && (layer === "ground" || layer === "back")) drawEffect(ctx, c.img, c.man, effect, sx, sy, size, cam, p, fxAlpha);

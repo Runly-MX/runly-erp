@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ARENA_ART, CHARACTERS, EFFECT_ANCHORS, IDENTITY, QUALITIES, characterAtlas, characterManifest, effectKind } from "../catalog.js";
+import { ARENA_ART, CHARACTERS, EFFECT_ANCHORS, IDENTITY, QUALITIES, SUPPRESS_SEPARATE_EFFECT, characterAtlas, characterManifest, clipEffect, effectKind } from "../catalog.js";
 import { DIRECTIONS, bodyRegion, clipFor, directionOf, keyframeAt } from "../render/animation.js";
 import { createCamera } from "../render/projection.js";
 import { SHAPES } from "../render/identity.js";
@@ -35,6 +35,18 @@ test("every catalog character has both qualities with all 8 directions, 14 clips
       assert.ok(clip.body === "directional" || m.regions[clip.body]);
       if (clip.effect) assert.ok(EFFECT_ANCHORS[effectKind(clip.effect)], `no anchor for ${clip.effect}`);
     }
+  }
+});
+
+test("RC2 render policy (D6): Grape/Sunny victory skips the separate splash, the other three keep it", () => {
+  const policy = json("art-render-policy.json");
+  assert.deepEqual(SUPPRESS_SEPARATE_EFFECT, policy.suppressSeparateEffect);
+  for (const c of CHARACTERS) for (const q of Object.keys(QUALITIES)) {
+    const m = json(characterManifest(c.id, q));
+    const suppressed = policy.suppressSeparateEffect[c.id]?.includes("victory");
+    assert.equal(clipEffect(c.id, "victory", m.clips.victory), suppressed ? null : m.clips.victory.effect, `${c.id} ${q}`);
+    assert.ok(suppressed || m.clips.victory.effect, `${c.id} keeps its victory effect`);
+    assert.equal(clipEffect(c.id, "brace", m.clips.brace), m.clips.brace.effect, "other clips untouched");
   }
 });
 

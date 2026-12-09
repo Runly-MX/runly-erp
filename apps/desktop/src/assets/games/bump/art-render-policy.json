@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0",
+  "purpose": "D6: avoid double victory splash; preserve original characters and timing",
+  "suppressSeparateEffect": {
+    "grape": [
+      "victory"
+    ],
+    "sunny": [
+      "victory"
+    ]
+  },
+  "retainSeparateEffect": {
+    "splash": [
+      "victory"
+    ],
+    "berry": [
+      "victory"
+    ],
+    "mint": [
+      "victory"
+    ]
+  }
+}
