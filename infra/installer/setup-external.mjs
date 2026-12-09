@@ -43,6 +43,7 @@ import { buildTranscriberDatabaseUrl, generateTranscriberPassword } from "./lib/
 import { waitForApiHealth, resolveApiHealthUrl } from "./lib/api-health.mjs";
 import { prepareAndVerifyNotesStorage, probeNotesStorage } from "./lib/notes-storage-gate.mjs";
 import { autoSetupWebsiteDomains } from "./lib/website-domains-auto.mjs";
+import { reportGamesProxy } from "./lib/games-proxy.mjs";
 import { resolveBackupConfig, getBackupComposeProfiles } from "./lib/backup-config.mjs";
 
 const argv = new Set(process.argv.slice(2));
@@ -1262,6 +1263,7 @@ async function main() {
   }
   probeNotesStorage({ run, image: resolvedApiImage, dockerRunBase: ["run", "--rm", ...externalMigrationNetwork(await fs.readFile(envFile, "utf8")), "--add-host", "host.docker.internal:host-gateway", "--env-file", envFile] });
   autoSetupWebsiteDomains({ installerDir, mode: "external", envContent: await fs.readFile(envFile, "utf8") });
+  { const envContent = await fs.readFile(envFile, "utf8"); reportGamesProxy({ envContent, prefix: resolveInstanceIdentity(envContent).containerPrefix }); }
   await validateLiveKitRuntime(liveKit);
   await checkOfficeRuntime(office);
 

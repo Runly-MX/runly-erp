@@ -763,6 +763,25 @@ practico remapear — para una segunda instancia con dominio propio, usa
 (`RUNLY_SUPABASE_MODE=selfhosted`) como alternativa de produccion a la
 Supabase CLI en modo `local` — ver la seccion de arriba.
 
+**Runly Games (juego en linea):** el socket `/api/games/ws` necesita Upgrade en
+el proxy del host. El instalador no edita tu `server { }`: es dueño de un solo
+archivo, `/etc/nginx/snippets/runly-games-ws-<prefijo>.conf`, que tu sitio
+incluye. Al terminar cada instalacion o actualizacion imprime una linea de
+diagnostico (solo lectura).
+
+| Accion | Comando |
+|--------|---------|
+| Ver la configuracion efectiva | `node ./games-proxy.mjs status` |
+| Imprimir el bloque para un proxy propio | `node ./games-proxy.mjs snippet` |
+| Escribir el snippet (`nginx -t`, recarga, restaura si falla) | `sudo node ./games-proxy.mjs install` |
+| Probar el upgrade de punta a punta | `node ./games-proxy.mjs probe` |
+| Quitar el snippet (sin includes activos) | `sudo node ./games-proxy.mjs remove` |
+
+Para desactivar el juego en linea no hace falta tocar el proxy:
+`RUNLY_GAMES_REALTIME=off` en `.env.<modo>` y actualizar. El modo individual
+sigue funcionando. Mantén una sola replica de la API mientras el juego en linea
+este activo.
+
 **No cubierto por esta version del instalador:** generacion automatica de
 configuracion para Nginx/Caddy/Traefik existentes (el administrador sigue
 configurando su propio proxy hacia `RUNLY_API_HOST_PORT` / `RUNLY_WEB_HOST_PORT`

@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.07.1",
+  "version": "2026.12.09.1",
   "files": {
     ".env.local.example": {
-      "sha256": "2ce0e8227d9e323235e71efd07e7ef6fbe72b8e665698885647938f558648a3a",
+      "sha256": "b95d450791b87ceda8a1f8b3113297d17a821a78b7dbd2796b6599c0323d0d0f",
       "modes": [
         "local"
       ],
@@ -21,6 +21,7 @@
         "2760d565a131de9076a2e9df0c39ef1d0ebeeab3",
         "29913f01a5e45a4d5249d511279d05b3ef80959f",
         "2dd7192d245f7e0fe9a17a619a11f566b215353a",
+        "31c73e328807b4720a954834f64f93a8c137e8ed",
         "335f604bbb56d09843e4cd0a2a0e9fb4e8441f24",
         "45f0201c596dca12d1da463ba786e4a3b7576f34",
         "534f31a07526dd39c4ccdd42add65c8237b2903a",
@@ -433,7 +434,7 @@
       ]
     },
     "setup-local.mjs": {
-      "sha256": "4f7f714865e0b52460dfc7cd2d41c9708c2c443b791ab186e4d4910f70c832e2",
+      "sha256": "3440c574b0c0bfe9bb7336f950ea4c61beef95c9537902aafcbd8f969b91409d",
       "modes": [
         "local"
       ],
@@ -509,6 +510,7 @@
         "e26c6f83049b0a3cb54f73183d604d6d6e41d242",
         "e540292aee3740f51ac3b318b1d6a09f0ab3f554",
         "f4552848f19dc5114dc69a72f5e732ec73378f6f",
+        "fdfc1781fbbb9e2643474843559b6320409b94b8",
         "ffcdb24b12d0e3e8fe556c67da6ecafa66d9d46f"
       ]
     },
@@ -663,6 +665,22 @@
         "3234263af2ae877d1d0e18cb1bf16c3b732c9a2a"
       ]
     },
+    "games-proxy.mjs": {
+      "sha256": "1cd8e0155dcf1197b3979ebc10afa543795dedf3856b5a21ec655844957e5e74",
+      "modes": [
+        "local",
+        "external"
+      ],
+      "legacyGitBlobs": []
+    },
+    "lib/games-proxy.mjs": {
+      "sha256": "2969019c86a06379ba1b24e90900f29c4b3f672a6b849a534d120c05661c949a",
+      "modes": [
+        "local",
+        "external"
+      ],
+      "legacyGitBlobs": []
+    },
     "update-installer.mjs": {
       "sha256": "84216be9baae306611d01f800685146d00e364d94a71438f3eced4a0d9743650",
       "modes": [
@@ -709,7 +727,7 @@
       "legacyGitBlobs": []
     },
     ".env.external.example": {
-      "sha256": "c20b8362047b9d0349a4916b9564c6828dbb71859e62df806bec690c0ace601f",
+      "sha256": "a8d4cbc0fb17a309596596f51710c65caea8b9059ceb8d4139ebadd168250141",
       "modes": [
         "external"
       ],
@@ -738,6 +756,7 @@
         "4b63e0b7dfe2bc2a71b70eb2304187f4ecce7cda",
         "53ce186b8b0b11801a234af8d1a0c3e5b6d99ca4",
         "58e43f33662c7a517f39c4e5018af156e04f583e",
+        "5cf9a3cf466d42faa46df1db1b5f334b45ec75b9",
         "60ff657208e0fd9578629d7e67b9a6152c131e65",
         "6ac5e5988c30b616c96dbfafd42444c201bbf7af",
         "7b9efd14a84fd034fce524d940844dbcd0516b7e",
@@ -767,7 +786,7 @@
       "legacyGitBlobs": []
     },
     "setup-external.mjs": {
-      "sha256": "6034e6ba87622125b67928d85bc0d3416ea7690134d9119fccb1a0bbc74f6981",
+      "sha256": "d2962da9973eeaf55796e50f170223eee97b6f1232615708fdf456fdd30aea48",
       "modes": [
         "external"
       ],
@@ -796,6 +815,7 @@
         "6916bd498b42ecefda17201771a1338313e44a21",
         "6e758b328d00a99100e404d74699665ca864d023",
         "6f4c64f6e9debf08b22cb0a9a611a1feee132d1b",
+        "7266bda556a4b87a8e48eb943a33fb9660079aa4",
         "72fce45c5d2c2c11bd72f6213f5d47cc98fcac31",
         "766c74ffebab2cf96f194770af95b9e7258e2f1b",
         "771c6ab1f90fb92896c9cbe88603bd5e38e8c86e",

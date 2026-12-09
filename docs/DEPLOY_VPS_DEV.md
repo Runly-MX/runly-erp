@@ -159,7 +159,9 @@ server {
 
     client_max_body_size 50M;
 
-    # Runly Bump en línea: WebSocket del servidor de juegos. Debe ir antes de /api/.
+    # Runly Bump en línea: WebSocket del servidor de juegos. Con el instalador puedes usar
+    # `include /etc/nginx/snippets/runly-games-ws-<prefijo>.conf;` (sudo node games-proxy.mjs install).
+    # Debe ir antes de /api/.
     # El servidor envía ping cada 10 s; 120 s cubre de sobra el silencio máximo.
     location /api/games/ws {
         proxy_pass         http://127.0.0.1:4010/games/ws;

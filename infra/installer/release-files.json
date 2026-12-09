@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.07.1",
+  "version": "2026.12.09.1",
   "modes": {
     "local": [
       ".env.local.example",
@@ -48,6 +48,8 @@
       "supabase/volumes/db/webhooks.sql",
       "update-external.sh",
       "diagnose-trusted-proxies.mjs",
+      "games-proxy.mjs",
+      "lib/games-proxy.mjs",
       "update-installer.mjs",
       "update-local.sh",
       "website-domains.mjs",
@@ -91,6 +93,8 @@
       "supabase/volumes/db/studio-realtime-role.sql",
       "update-external.sh",
       "diagnose-trusted-proxies.mjs",
+      "games-proxy.mjs",
+      "lib/games-proxy.mjs",
       "update-installer.mjs",
       "update-local.sh",
       "website-domains.mjs",

@@ -28,6 +28,7 @@ import { collectPublicHttpsHosts, configureHairpinNat, HAIRPIN_OVERRIDE_FILENAME
 import { waitForApiHealth, resolveApiHealthUrl } from "./lib/api-health.mjs";
 import { prepareAndVerifyNotesStorage, probeNotesStorage } from "./lib/notes-storage-gate.mjs";
 import { autoSetupWebsiteDomains } from "./lib/website-domains-auto.mjs";
+import { reportGamesProxy } from "./lib/games-proxy.mjs";
 import { buildTranscriberDatabaseUrl, generateTranscriberPassword } from "./lib/transcriber-db.mjs";
 import { resolveBackupConfig, getBackupComposeProfiles } from "./lib/backup-config.mjs";
 import { createStudioDatabaseRunner, prepareStudioRealtimeOwner, inspectStudioRealtimeFailure, assertStudioMigrationsUnblocked } from './lib/studio-realtime-db.mjs';
@@ -1455,6 +1456,7 @@ async function main() {
   }
   probeNotesStorage({ run, image: resolvedApiImage, dockerRunBase: notesGateBase });
   autoSetupWebsiteDomains({ installerDir, mode: "local", envContent: await fs.readFile(localEnvFile, "utf8") });
+  { const envContent = await fs.readFile(localEnvFile, "utf8"); reportGamesProxy({ envContent, prefix: resolveInstanceIdentity(envContent).containerPrefix }); }
   await validateLiveKitRuntime(liveKit);
   await checkOfficeRuntime(office);
 
