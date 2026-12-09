@@ -32,6 +32,7 @@ export function createSync({ slot = null } = {}) {
 
     const before = own();
     const bx = before?.x, by = before?.y;
+    const prevRound = world?.mode?.round;
     world = restore(serverState);
     if (slot === null || !world.players[slot]) return;
     const ack = world.players[slot].lastSeq;
@@ -43,6 +44,9 @@ export function createSync({ slot = null } = {}) {
     if (bx === undefined) return;
     const dx = bx + ox - p.x, dy = by + oy - p.y;
     const d = Math.hypot(bx - p.x, by - p.y);
+    // Round-start placement and falls are server teleports, not prediction errors.
+    const teleport = prevRound !== world.mode?.round || p.state === "falling" || p.state === "out" || p.state === "respawn";
+    if (teleport) { ox = 0; oy = 0; return; }
     if (d > 1e-3) { stats.corrections++; stats.correctionSum += d; stats.correctionMax = Math.max(stats.correctionMax, d); }
     if (Math.hypot(dx, dy) > SNAP_DISTANCE) { ox = 0; oy = 0; stats.snaps++; } else { ox = dx; oy = dy; }
   }

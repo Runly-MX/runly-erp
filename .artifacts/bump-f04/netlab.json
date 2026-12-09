@@ -1,0 +1,952 @@
+{
+  "when": "2026-12-09T16:16:44.120Z",
+  "node": "v22.23.3",
+  "platform": "win32 x64",
+  "quick": false,
+  "scenarios": [
+    {
+      "name": "rtt20",
+      "humans": 4,
+      "bots": 4,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 10,
+        "jitterMs": 2
+      },
+      "tick": {
+        "p50": 0.05,
+        "p99": 0.445,
+        "max": 0.555,
+        "late": 87,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 0.999,
+      "cpuMsPerSecond": 65.6,
+      "downKBps": [
+        3.2,
+        3.2,
+        3.2,
+        3.2
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 429,
+        "maxDeltaBytes": 1153,
+        "keyframes": 4,
+        "meanKeyBytes": 3572
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 7,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 5.4,
+        "maxReplayTicks": 9,
+        "correctionsPerSecond": 0.4,
+        "meanCorrection": 0.031,
+        "maxCorrection": 0.362,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 4
+    },
+    {
+      "name": "rtt50",
+      "humans": 4,
+      "bots": 4,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 25,
+        "jitterMs": 5
+      },
+      "tick": {
+        "p50": 0.042,
+        "p99": 0.421,
+        "max": 0.709,
+        "late": 47,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 0.999,
+      "cpuMsPerSecond": 60.1,
+      "downKBps": [
+        3.4,
+        3.4,
+        3.4,
+        3.4
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 457,
+        "maxDeltaBytes": 1167,
+        "keyframes": 4,
+        "meanKeyBytes": 3573
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 4,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 7.2,
+        "maxReplayTicks": 9,
+        "correctionsPerSecond": 0.6,
+        "meanCorrection": 0.04,
+        "maxCorrection": 0.431,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 4
+    },
+    {
+      "name": "rtt100",
+      "humans": 4,
+      "bots": 4,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 50,
+        "jitterMs": 10
+      },
+      "tick": {
+        "p50": 0.036,
+        "p99": 0.468,
+        "max": 0.704,
+        "late": 90,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 70.2,
+      "downKBps": [
+        3.2,
+        3.2,
+        3.2,
+        3.2
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 426,
+        "maxDeltaBytes": 1201,
+        "keyframes": 4,
+        "meanKeyBytes": 3624
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 8,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 11.3,
+        "maxReplayTicks": 13,
+        "correctionsPerSecond": 0.2,
+        "meanCorrection": 0.101,
+        "maxCorrection": 0.858,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 4
+    },
+    {
+      "name": "rtt150",
+      "humans": 4,
+      "bots": 4,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 75,
+        "jitterMs": 15
+      },
+      "tick": {
+        "p50": 0.036,
+        "p99": 0.399,
+        "max": 0.535,
+        "late": 152,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 0.999,
+      "cpuMsPerSecond": 43,
+      "downKBps": [
+        3.3,
+        3.3,
+        3.3,
+        3.3
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 441,
+        "maxDeltaBytes": 1209,
+        "keyframes": 4,
+        "meanKeyBytes": 3577
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 8,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 13.7,
+        "maxReplayTicks": 15,
+        "correctionsPerSecond": 0.6,
+        "meanCorrection": 0.108,
+        "maxCorrection": 1.179,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 4
+    },
+    {
+      "name": "rtt250",
+      "humans": 4,
+      "bots": 4,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 125,
+        "jitterMs": 25
+      },
+      "tick": {
+        "p50": 0.051,
+        "p99": 0.426,
+        "max": 0.542,
+        "late": 87,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 0.999,
+      "cpuMsPerSecond": 45.3,
+      "downKBps": [
+        3.3,
+        3.3,
+        3.3,
+        3.3
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 443,
+        "maxDeltaBytes": 1096,
+        "keyframes": 4,
+        "meanKeyBytes": 3579
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 7,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 20.8,
+        "maxReplayTicks": 25,
+        "correctionsPerSecond": 0.3,
+        "meanCorrection": 0.161,
+        "maxCorrection": 0.862,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 4
+    },
+    {
+      "name": "mix-2h0b",
+      "humans": 2,
+      "bots": 0,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 50,
+        "jitterMs": 10
+      },
+      "tick": {
+        "p50": 0.021,
+        "p99": 0.255,
+        "max": 0.51,
+        "late": 166,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 18.7,
+      "downKBps": [
+        1,
+        1
+      ],
+      "upKBps": [
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 119,
+        "maxDeltaBytes": 694,
+        "keyframes": 2,
+        "meanKeyBytes": 1550
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 4,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 10.6,
+        "maxReplayTicks": 14,
+        "correctionsPerSecond": 0,
+        "meanCorrection": 0.006,
+        "maxCorrection": 0.006,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 2
+    },
+    {
+      "name": "mix-2h6b",
+      "humans": 2,
+      "bots": 6,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 50,
+        "jitterMs": 10
+      },
+      "tick": {
+        "p50": 0.034,
+        "p99": 0.402,
+        "max": 0.481,
+        "late": 173,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 33.6,
+      "downKBps": [
+        3.4,
+        3.4
+      ],
+      "upKBps": [
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 454,
+        "maxDeltaBytes": 1193,
+        "keyframes": 2,
+        "meanKeyBytes": 3600
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 4,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 11.1,
+        "maxReplayTicks": 13,
+        "correctionsPerSecond": 0.3,
+        "meanCorrection": 0.033,
+        "maxCorrection": 0.115,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 2
+    },
+    {
+      "name": "mix-8h0b",
+      "humans": 8,
+      "bots": 0,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 50,
+        "jitterMs": 10
+      },
+      "tick": {
+        "p50": 0.025,
+        "p99": 0.415,
+        "max": 0.49,
+        "late": 134,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 61.7,
+      "downKBps": [
+        2.8,
+        2.8,
+        2.8,
+        2.8,
+        2.8,
+        2.8,
+        2.7,
+        2.7
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4,
+        0.4,
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 367,
+        "maxDeltaBytes": 1248,
+        "keyframes": 8,
+        "meanKeyBytes": 3600
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 2,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 10.3,
+        "maxReplayTicks": 15,
+        "correctionsPerSecond": 0.2,
+        "meanCorrection": 0.125,
+        "maxCorrection": 0.948,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open",
+        "open",
+        "open",
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 8
+    },
+    {
+      "name": "stall-400ms",
+      "humans": 4,
+      "bots": 2,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 50,
+        "jitterMs": 10
+      },
+      "tick": {
+        "p50": 0.034,
+        "p99": 0.373,
+        "max": 0.426,
+        "late": 114,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 0.999,
+      "cpuMsPerSecond": 35.1,
+      "downKBps": [
+        2.6,
+        2.6,
+        2.6,
+        2.6
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 325,
+        "maxDeltaBytes": 850,
+        "keyframes": 4,
+        "meanKeyBytes": 2943
+      },
+      "inputs": {
+        "dropped": 73,
+        "starvedTicks": 38,
+        "staleZeroed": 3
+      },
+      "reconciliation": {
+        "meanReplayTicks": 12.1,
+        "maxReplayTicks": 40,
+        "correctionsPerSecond": 0.4,
+        "meanCorrection": 0.105,
+        "maxCorrection": 0.86,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 4
+    },
+    {
+      "name": "duplicate-reorder-inputs",
+      "humans": 3,
+      "bots": 3,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 25,
+        "jitterMs": 5
+      },
+      "tick": {
+        "p50": 0.026,
+        "p99": 0.283,
+        "max": 0.334,
+        "late": 7,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 43,
+      "downKBps": [
+        2.9,
+        2.9,
+        2.9
+      ],
+      "upKBps": [
+        0.4,
+        0.5,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 367,
+        "maxDeltaBytes": 1182,
+        "keyframes": 3,
+        "meanKeyBytes": 3020
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 3,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 7.2,
+        "maxReplayTicks": 11,
+        "correctionsPerSecond": 0.5,
+        "meanCorrection": 0.044,
+        "maxCorrection": 0.627,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 3
+    },
+    {
+      "name": "cut-reconnect",
+      "humans": 3,
+      "bots": 2,
+      "seconds": 20,
+      "link": {
+        "oneWayMs": 50,
+        "jitterMs": 10
+      },
+      "tick": {
+        "p50": 0.024,
+        "p99": 0.35,
+        "max": 0.52,
+        "late": 138,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 29,
+      "downKBps": [
+        2.5,
+        2.5,
+        2.4
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 306,
+        "maxDeltaBytes": 808,
+        "keyframes": 4,
+        "meanKeyBytes": 2626
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 16,
+        "staleZeroed": 1
+      },
+      "reconciliation": {
+        "meanReplayTicks": 10.9,
+        "maxReplayTicks": 15,
+        "correctionsPerSecond": 0.4,
+        "meanCorrection": 0.137,
+        "maxCorrection": 0.807,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        1
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 2,
+      "resumed": {
+        "slotBefore": 1,
+        "slotAfter": 1,
+        "status": "open"
+      },
+      "resumedOk": true
+    },
+    {
+      "name": "slow-client-3KBps",
+      "humans": 3,
+      "bots": 3,
+      "seconds": 20,
+      "link": [
+        {
+          "oneWayMs": 25
+        },
+        {
+          "oneWayMs": 25
+        },
+        {
+          "oneWayMs": 25,
+          "downBytesPerSec": 3072
+        }
+      ],
+      "tick": {
+        "p50": 0.033,
+        "p99": 0.368,
+        "max": 0.597,
+        "late": 23,
+        "maxLateMs": 16.7,
+        "skipped": 0
+      },
+      "simClockRatio": 1,
+      "cpuMsPerSecond": 42.1,
+      "downKBps": [
+        2.6,
+        2.6,
+        2.6
+      ],
+      "upKBps": [
+        0.4,
+        0.4,
+        0.4
+      ],
+      "snapshot": {
+        "meanDeltaBytes": 332,
+        "maxDeltaBytes": 1069,
+        "keyframes": 3,
+        "meanKeyBytes": 2979
+      },
+      "inputs": {
+        "dropped": 0,
+        "starvedTicks": 6,
+        "staleZeroed": 0
+      },
+      "reconciliation": {
+        "meanReplayTicks": 26,
+        "maxReplayTicks": 112,
+        "correctionsPerSecond": 0,
+        "meanCorrection": 0.251,
+        "maxCorrection": 0.706,
+        "snaps": 0
+      },
+      "reconnects": [
+        0,
+        0,
+        0
+      ],
+      "statuses": [
+        "open",
+        "open",
+        "open"
+      ],
+      "closeReasons": [
+        null,
+        null,
+        null
+      ],
+      "sameServerStateOnClients": true,
+      "comparedClients": 3,
+      "othersUnaffected": true
+    },
+    {
+      "name": "concurrent-10-rooms",
+      "rooms": 10,
+      "participantsPerRoom": 8,
+      "tick": {
+        "p99": 0.213,
+        "worstP99": 0.34,
+        "worstLateMs": 16.7
+      },
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 188.7,
+      "heapPerRoomKB": 312,
+      "downKBps": [
+        4.1
+      ],
+      "reconciliation": {
+        "maxCorrection": 0.716,
+        "correctionsPerSecond": 0.5
+      },
+      "sameServerStateOnClients": true
+    },
+    {
+      "name": "concurrent-25-rooms",
+      "rooms": 25,
+      "participantsPerRoom": 8,
+      "tick": {
+        "p99": 0.169,
+        "worstP99": 0.304,
+        "worstLateMs": 16.7
+      },
+      "simClockRatio": 1.001,
+      "cpuMsPerSecond": 378.8,
+      "heapPerRoomKB": 203,
+      "downKBps": [
+        4.3
+      ],
+      "reconciliation": {
+        "maxCorrection": 0.848,
+        "correctionsPerSecond": 0.7
+      },
+      "sameServerStateOnClients": true
+    },
+    {
+      "name": "concurrent-50-rooms",
+      "rooms": 50,
+      "participantsPerRoom": 8,
+      "tick": {
+        "p99": 0.126,
+        "worstP99": 0.224,
+        "worstLateMs": 16.7
+      },
+      "simClockRatio": 0.998,
+      "cpuMsPerSecond": 821.7,
+      "heapPerRoomKB": 168,
+      "downKBps": [
+        4.1
+      ],
+      "reconciliation": {
+        "maxCorrection": 0.969,
+        "correctionsPerSecond": 0.6
+      },
+      "sameServerStateOnClients": true
+    },
+    {
+      "name": "erp-load-10-rooms",
+      "tick": {
+        "p99": 0.23,
+        "worstLateMs": 0,
+        "skipped": 0
+      },
+      "simClockRatio": 1,
+      "downKBps": [],
+      "erpMs": {
+        "withGames": {
+          "p50": 1.4,
+          "p99": 2.8,
+          "n": 8279
+        },
+        "alone": {
+          "p50": 1.2,
+          "p99": 2.2
+        }
+      },
+      "reconciliation": {}
+    }
+  ],
+  "roomsReleasedAfterMs": 0,
+  "afterClose": {
+    "rooms": 0,
+    "connections": 0,
+    "heapDeltaKB": 23026,
+    "resultsStored": 0
+  }
+}
