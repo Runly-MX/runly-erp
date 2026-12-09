@@ -122,7 +122,7 @@ export function createBumpSession({ seed, participants, roundsToWin, matchOption
   return {
     st, start, stop, input, timing, metrics: m,
     forfeit: (slot) => { const ok = forfeit(st, slot); queues[slot].length = 0; return ok; },
-    lastSeq: (slot) => st.players[slot]?.lastSeq ?? -1,
+    lastSeq: (slot) => Math.max(st.players[slot]?.lastSeq ?? -1, lastQueued[slot] ?? -1), // a resumed client continues after this
     get ended() { return ended; }, get running() { return running; },
     // Test and lab hook: advance synchronously without the timer.
     runTicks(n) { for (let i = 0; i < n && !ended; i++) { ticks++; tick(now()); } },

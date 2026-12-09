@@ -67,13 +67,16 @@ export function tickRun(r, personFrame, nowMs = 0) {
   r.squad.drive(st, setInput);
   stepMatch(st);
   const events = takeEvents(st);
-  for (const e of events) {
-    if (e.type === "countdown") { r.prev.clear(); r.view.hits.clear(); r.view.impulses.length = 0; } // fresh arena: no tween from the old spots
-    if (e.type === "hit" || e.type === "blocked") { r.view.hits.set(e.target, { kind: e.type, at: nowMs }); r.view.hits.set(e.by, { kind: "blocked", at: nowMs }); r.view.impulses.push({ ...e, at: nowMs }); }
-    if (e.type === "clash") { r.view.hits.set(e.a, { kind: "clash", at: nowMs }); r.view.hits.set(e.b, { kind: "clash", at: nowMs }); }
-  }
-  if (r.view.impulses.length > 16) r.view.impulses.splice(0, r.view.impulses.length - 16);
+  for (const e of events) viewEvent(r, e, nowMs);
   return events;
+}
+
+// Hit flashes and impulses for the renderer from one sim event (offline ticks and online server events alike).
+export function viewEvent(r, e, nowMs) {
+  if (e.type === "countdown") { r.prev.clear(); r.view.hits.clear(); r.view.impulses.length = 0; } // fresh arena: no tween from the old spots
+  if (e.type === "hit" || e.type === "blocked") { r.view.hits.set(e.target, { kind: e.type, at: nowMs }); r.view.hits.set(e.by, { kind: "blocked", at: nowMs }); r.view.impulses.push({ ...e, at: nowMs }); }
+  if (e.type === "clash") { r.view.hits.set(e.a, { kind: "clash", at: nowMs }); r.view.hits.set(e.b, { kind: "clash", at: nowMs }); }
+  if (r.view.impulses.length > 16) r.view.impulses.splice(0, r.view.impulses.length - 16);
 }
 
 // What the HUD shows, as one comparable value (React state changes only when it does).

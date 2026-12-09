@@ -1,16 +1,20 @@
 // Match results over the arena: standings (round wins, then placement points; equal = shared place), the winner's
 // victory pose, rematch with the same settings, back to setup, exit.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@runly/ui";
 import { LayoutGrid, RotateCcw, Settings2 } from "lucide-react";
 import Badge from "./Badge.jsx";
 import PoseCanvas from "./PoseCanvas.jsx";
 
-export default function Results({ result, participants, art, reduced, onRematch, onSetup, onExit }) {
+export default function Results({ result, participants, art, reduced, onRematch, onSetup, onExit, me = 0, rematchLabel = "Revancha", setupLabel = "Configurar", note = null }) {
   const first = useRef(null);
-  useEffect(() => { first.current?.focus(); }, []);
+  // Armed after a moment: a Space or tap still in flight from the match must not trigger a rematch (online it moves the
+  // whole room back to the lobby).
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setArmed(true), 900); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (armed) first.current?.focus(); }, [armed]);
   const winner = result.winner;
-  const title = winner === null ? "¡Empate!" : winner === 0 ? "¡Ganaste la partida!" : `Gana ${participants[winner].name}`;
+  const title = winner === null ? "¡Empate!" : winner === me ? "¡Ganaste la partida!" : `Gana ${participants[winner].name}`;
   return (
     <section className="bump-overlay bump-safe absolute inset-0 flex items-center justify-center p-3" aria-labelledby="bump-results-title" data-testid="bump-results">
       <div className={`bump-card dark flex max-h-full w-full max-w-md flex-col ${reduced ? "" : "bump-pop"}`}>
@@ -21,9 +25,10 @@ export default function Results({ result, participants, art, reduced, onRematch,
             <p className="text-sm text-white/70">{winner === null ? "Nadie se impuso al terminar las rondas: comparten el primer lugar." : "Último Bumpy en pie."}</p>
           </div>
         </div>
+        {note && <p className="mt-2 text-xs text-white/60">{note}</p>}
         <ol className="mt-3 flex min-h-0 flex-col gap-1 overflow-y-auto" aria-label="Clasificación final">
           {result.standings.map((r) => (
-            <li key={r.slot} className={`bump-row ${r.slot === 0 ? "bump-row-me" : ""}`}>
+            <li key={r.slot} className={`bump-row ${r.slot === me ? "bump-row-me" : ""}`}>
               <span className="w-7 text-right font-bold tabular-nums">{r.place}.º</span>
               <Badge slot={r.slot} size={22} />
               <span className="min-w-0 flex-1 truncate">{r.name}</span>
@@ -33,9 +38,9 @@ export default function Results({ result, participants, art, reduced, onRematch,
           ))}
         </ol>
         <div className="mt-3 grid shrink-0 grid-cols-3 gap-2">
-          <Button ref={first} type="button" className="min-h-11" onClick={onRematch} data-testid="bump-rematch"><RotateCcw size={16} aria-hidden /> Revancha</Button>
-          <Button type="button" variant="secondary" className="min-h-11" onClick={onSetup} data-testid="bump-to-setup"><Settings2 size={16} aria-hidden /> Configurar</Button>
-          <Button type="button" variant="secondary" className="min-h-11" onClick={onExit}><LayoutGrid size={16} aria-hidden /> Salir</Button>
+          <Button ref={first} type="button" className="min-h-11" disabled={!armed} onClick={onRematch} data-testid="bump-rematch"><RotateCcw size={16} aria-hidden /> {rematchLabel}</Button>
+          <Button type="button" variant="secondary" className="min-h-11" disabled={!armed} onClick={onSetup} data-testid="bump-to-setup"><Settings2 size={16} aria-hidden /> {setupLabel}</Button>
+          <Button type="button" variant="secondary" className="min-h-11" disabled={!armed} onClick={onExit}><LayoutGrid size={16} aria-hidden /> Salir</Button>
         </div>
       </div>
     </section>

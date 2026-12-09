@@ -87,3 +87,10 @@
 @media (prefers-reduced-motion: reduce) { .bump-pop { animation: none; } }
 /* Results and pause cards stay inside the viewport (short landscape phones): the card caps at the padded height. */
 .bump-safe { padding-top: max(env(safe-area-inset-top), 12px); padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+
+/* F04 online: connection chip states and the room code. */
+.bump-net-ok { border-color: rgba(110, 231, 183, 0.45); }
+.bump-net-wait { border-color: rgba(253, 224, 71, 0.5); }
+.bump-net-bad { border-color: rgba(252, 165, 165, 0.6); background: linear-gradient(160deg, rgba(110, 32, 48, 0.9), rgba(58, 16, 28, 0.92)); }
+.bump-code { background: rgba(141, 231, 255, 0.12); border: 1px solid rgba(141, 231, 255, 0.35); }
+.bump-code:focus-visible { outline: 2px solid #8de7ff; outline-offset: 2px; }

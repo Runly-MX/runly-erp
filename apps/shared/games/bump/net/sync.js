@@ -90,5 +90,5 @@ export function createSync({ slot = null } = {}) {
   // Focus came back or the socket resumed: forget prediction, start again from the next server state.
   function reset() { pending = []; ox = 0; oy = 0; history.length = 0; clockOffset = null; }
 
-  return { onServer, localTick, compose, reset, stats, get world() { return world; }, get pending() { return pending.length; } };
+  return { onServer, localTick, compose, reset, stats, slot, get world() { return world; }, get pending() { return pending.length; } };
 }

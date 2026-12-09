@@ -16,6 +16,7 @@ import { createBookingsDomain } from "./domains/bookings.js";
 import { createTicketingDomain } from "./domains/ticketing.js";
 import { createConnectionsDomain } from "./domains/connections.js";
 import { createTrashDomain } from "./domains/trash.js";
+import { createGamesDomain } from "./domains/games.js";
 import { createOfflineDevicesDomain } from "./domains/offline-devices.js";
 import { createPosCommercialDomain } from "./domains/pos-commercial.js";
 import { createHomeDomain } from "./domains/home.js";
@@ -2443,6 +2444,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     ticketing: createTicketingDomain({ request, withAuthHeaders, toQueryString }),
     connections: createConnectionsDomain({ request, withAuthHeaders, toQueryString }),
     trash: createTrashDomain({ request, withAuthHeaders, toQueryString }),
+    games: createGamesDomain({ request, withAuthHeaders, baseUrl }),
     offlineDevices: createOfflineDevicesDomain({ request, withAuthHeaders }),
     posCommercial: createPosCommercialDomain({ request, withAuthHeaders }),
     home: createHomeDomain({ request, requestBlob, withAuthHeaders, fetchImpl, baseUrl, assertCurrentCompany }),

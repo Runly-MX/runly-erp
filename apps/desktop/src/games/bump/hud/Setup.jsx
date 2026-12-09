@@ -1,7 +1,7 @@
 // Match setup: your Bumpy (the five originals), rival bots, difficulty, rounds to win, quality and reduced motion.
 // Settings are remembered per company and person (gameStore prefs). The engine lab stays reachable as a developer option.
 import { Button, SegmentedControl, SwitchField } from "@runly/ui";
-import { FlaskConical, Play } from "lucide-react";
+import { FlaskConical, Globe, Play } from "lucide-react";
 import { BOT_LEVELS } from "../../../../../shared/games/bump/bots/levels.js";
 import { CHARACTERS, QUALITIES } from "../catalog.js";
 import PoseCanvas from "./PoseCanvas.jsx";
@@ -21,7 +21,7 @@ function Field({ label, children, hint }) {
   );
 }
 
-export default function Setup({ setup, set, portraits, reducedAuto, onPlay, onLab, showLab }) {
+export default function Setup({ setup, set, portraits, reducedAuto, onPlay, onOnline, onLab, showLab }) {
   const reduced = setup.reduced ?? reducedAuto;
   const pickKey = (e, i) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -79,6 +79,7 @@ export default function Setup({ setup, set, portraits, reducedAuto, onPlay, onLa
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button type="button" className="min-h-12 flex-1 text-base" onClick={onPlay} data-testid="bump-play"><Play size={18} aria-hidden /> Jugar</Button>
+          {onOnline && <Button type="button" variant="secondary" className="min-h-12 flex-1 text-base" onClick={onOnline} data-testid="bump-online"><Globe size={18} aria-hidden /> Jugar en línea</Button>}
           {showLab && <Button type="button" variant="secondary" className="min-h-12" onClick={onLab} data-testid="bump-open-lab"><FlaskConical size={16} aria-hidden /> Laboratorio del motor</Button>}
         </div>
       </div>

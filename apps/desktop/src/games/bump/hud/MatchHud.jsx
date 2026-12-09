@@ -24,21 +24,21 @@ export function Scoreboard({ hud, participants }) {
   );
 }
 
-function roundText(hud, participants) {
+function roundText(hud, participants, me) {
   const r = hud.lastRound;
   if (!r) return "";
   if (r.winner === null) return r.reason === "cap" ? `Ronda ${r.round}: empate por tiempo` : `Ronda ${r.round}: empate, cayeron a la vez`;
-  return r.winner === 0 ? `Ronda ${r.round}: ¡ganaste!` : `Ronda ${r.round}: gana ${participants[r.winner].name}`;
+  return r.winner === me ? `Ronda ${r.round}: ¡ganaste!` : `Ronda ${r.round}: gana ${participants[r.winner].name}`;
 }
 
-export function RoundBanner({ hud, participants, art, reduced }) {
+export function RoundBanner({ hud, participants, art, reduced, me = 0 }) {
   const r = hud.lastRound;
   if (hud.phase !== "roundEnd" || !r) return null;
   const order = participants.map((p, slot) => ({ ...p, slot, place: r.placements[slot] })).sort((a, b) => a.place - b.place || a.slot - b.slot);
   return (
     <div className="bump-banner pointer-events-none absolute inset-x-0 flex justify-center px-3" data-testid="bump-round-banner">
       <div className={`bump-card ${reduced ? "" : "bump-pop"}`} role="status">
-        <p className="text-center text-base font-bold">{roundText(hud, participants)}</p>
+        <p className="text-center text-base font-bold">{roundText(hud, participants, me)}</p>
         <ol className="mt-2 flex flex-wrap justify-center gap-2" aria-label="Posiciones de la ronda">
           {order.map((p) => (
             <li key={p.slot} className="flex flex-col items-center text-[11px]" aria-label={`${p.place}.º ${p.name}`}>
