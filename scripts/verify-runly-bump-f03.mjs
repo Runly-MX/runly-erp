@@ -77,6 +77,8 @@ async function run(c, state, browsers, n) {
   check(`${id}: Runly start requests no Bump file`, early.length === 0, early.slice(0, 3).join(' '))
   await openCatalog(page)
   await page.getByTestId('game-bump').click()
+  await page.getByTestId('bump-menu').waitFor({ timeout: 30000 })
+  await page.getByTestId('bump-menu-solo').click()
   await page.getByTestId('bump-setup').waitFor({ timeout: 30000 })
   const canvas = page.getByTestId('bump-canvas')
   const ds = (k) => canvas.evaluate((el, key) => el.dataset[key], k)
@@ -194,32 +196,38 @@ async function desktopExtras(page, ctx, id, out, ds, waitD, shot) {
   check(`${id}: sound toggle`, (await sound.getAttribute('aria-label')) !== before, { before, after: await sound.getAttribute('aria-label') })
   await sound.click()
   // Light quality on desktop: performance of both qualities.
-  await page.keyboard.press('p'); await waitD('paused', '1', 2000)
-  await page.getByRole('button', { name: 'Configurar' }).click()
-  await page.getByTestId('bump-setup').waitFor()
+  // F05: quality, reduced motion and the lab live in Ajustes (pause -> Menú principal -> Ajustes).
+  const toSettings = async () => {
+    await page.keyboard.press('p').catch(() => {}); await waitD('paused', '1', 2000)
+    await page.getByRole('button', { name: 'Menú principal' }).click()
+    await page.getByTestId('bump-menu-settings').click(); await page.getByTestId('bump-settings').waitFor()
+  }
+  const settingsToPlay = async () => {
+    await page.getByTestId('bump-back').click(); await page.getByTestId('bump-menu-solo').click()
+    await page.getByTestId('bump-setup').waitFor(); await page.getByTestId('bump-play').click()
+  }
+  await toSettings()
   await choose(page, 'Calidad gráfica', 'Ligera')
-  await page.getByTestId('bump-play').click()
+  await settingsToPlay()
   await waitD('ready', '1', 30000); await waitD('phase', 'playing', 8000)
   out.qualityLight = await ds('quality')
   out.perfLight = await page.evaluate(() => new Promise((res) => { const t = []; const s = performance.now(); const f = (x) => { t.push(x); if (x - s < 2000) window.requestAnimationFrame(f); else { const d = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b); res({ fps: +(d.length / ((t.at(-1) - t[0]) / 1000)).toFixed(1), p95ms: +d[Math.floor(d.length * 0.95)].toFixed(1) }) } }; window.requestAnimationFrame(f) }))
   check(`${id}: light quality on desktop (informative)`, out.qualityLight === 'light', out.perfLight)
   // Reduced motion: the switch follows the media query by default.
-  await page.keyboard.press('p'); await waitD('paused', '1', 2000)
-  await page.getByRole('button', { name: 'Configurar' }).click()
+  await toSettings()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await choose(page, 'Calidad gráfica', 'Automática')
   check(`${id}: reduced motion switch available`, await page.getByRole('switch', { name: 'Movimiento reducido' }).isVisible())
   await page.getByRole('switch', { name: 'Movimiento reducido' }).click()
-  await page.getByTestId('bump-play').click(); await waitD('phase', 'countdown', 30000); await page.waitForTimeout(500)
+  await settingsToPlay(); await waitD('phase', 'countdown', 30000); await page.waitForTimeout(500)
   await shot('reduced-countdown')
   check(`${id}: reduced motion: countdown without the pop animation`, await page.evaluate(() => !document.querySelector('.bump-count.bump-pop')))
-  // Lab reachable from setup.
-  await page.keyboard.press('p').catch(() => {}); await waitD('paused', '1', 2000)
-  await page.getByRole('button', { name: 'Configurar' }).click()
+  // Lab reachable from settings.
+  await toSettings()
   await page.getByTestId('bump-open-lab').click()
-  check(`${id}: lab reachable from setup`, await page.getByTestId('bump-panel-toggle').waitFor({ timeout: 20000 }).then(() => true, () => false))
-  await page.getByRole('button', { name: 'Volver a los juegos' }).click(); await page.getByTestId('bump-setup').waitFor()
-  await page.getByTestId('bump-play').click(); await waitD('ready', '1', 30000)
+  check(`${id}: lab reachable from settings`, await page.getByTestId('bump-panel-toggle').waitFor({ timeout: 20000 }).then(() => true, () => false))
+  await page.getByRole('button', { name: 'Volver a los juegos' }).click(); await page.getByTestId('bump-settings').waitFor()
+  await settingsToPlay(); await waitD('ready', '1', 30000)
 }
 
 const state = await login()

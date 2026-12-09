@@ -15,6 +15,7 @@ export function createGamesDomain({ request, withAuthHeaders, baseUrl }) {
     createRoom: (token) => send('POST', '/games/bump/rooms', {}, token),
     ticket: (code, token) => send('POST', `/games/bump/rooms/${id(code)}/ticket`, {}, token),
     invite: (code, userIds, token) => send('POST', `/games/bump/rooms/${id(code)}/invite`, { userIds }, token),
+    invitable: (token) => send('GET', '/games/bump/invitable', undefined, token),
     invitations: (token) => send('GET', '/games/bump/invitations', undefined, token),
     decline: (code, token) => send('POST', `/games/bump/invitations/${id(code)}/decline`, {}, token),
     settings: (token) => send('GET', '/games/bump/settings', undefined, token),

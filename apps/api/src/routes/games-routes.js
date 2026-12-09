@@ -126,6 +126,21 @@ export function createGamesRouter({ prisma, games, access, requireActiveCompany,
     return c.json({ invited: out.invited.length, skipped });
   });
 
+  // Coworkers the caller may invite: active human members of the company who can play now (not the chat picker, which
+  // filters by chat access).
+  router.get("/games/bump/invitable", requireActiveCompany, async (c) => {
+    const { companyId, userId } = ctx(c);
+    if (await gate(c)) return c.json({ items: [] });
+    const rows = await prisma.membership.findMany({
+      where: { companyId, enabled: true, userId: { not: userId }, user: { enabled: true, isBot: false } },
+      select: { user: { select: { id: true, displayName: true } } }, take: 300,
+    });
+    const allowed = await access.playable(companyId, rows.map((r) => r.user.id));
+    const items = allowed === false ? [] : rows.filter((r) => allowed.has(r.user.id)).map((r) => ({ userId: r.user.id, name: r.user.displayName || "Jugador" }));
+    items.sort((a, b) => a.name.localeCompare(b.name, "es"));
+    return c.json({ items });
+  });
+
   router.get("/games/bump/invitations", requireActiveCompany, async (c) => {
     if (await gate(c)) return c.json({ items: [] });
     return c.json({ items: games.invitationsFor({ companyId: c.get("companyId"), userId: c.get("userId") }) });

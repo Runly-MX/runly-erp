@@ -67,8 +67,9 @@ async function run(prof, state, browsers) {
   await box().click(); await box().fill('/jugar'); await page.waitForTimeout(500); await page.keyboard.press('Enter')
   await page.getByTestId('games-catalog').waitFor({ timeout: 30000 })
   await page.getByTestId('game-bump').click()
-  // F03: the lab is a developer option of the game's setup; the setup's light portraits load before it.
-  await page.getByTestId('bump-setup').waitFor({ timeout: 30000 }); await page.waitForTimeout(1500)
+  // F05: the lab is a developer option of the game's settings; the menu's light portraits load before it.
+  await page.getByTestId('bump-menu').waitFor({ timeout: 30000 }); await page.waitForTimeout(1500)
+  await page.getByTestId('bump-menu-settings').click(); await page.getByTestId('bump-settings').waitFor()
   requests.length = 0
   await page.getByTestId('bump-open-lab').click()
   const canvas = page.getByTestId('bump-canvas')

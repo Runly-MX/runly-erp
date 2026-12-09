@@ -94,7 +94,7 @@ export default function Together({ access, busy, error, invitations, highlight, 
                     <li className="bump-invite bump-invite-on flex flex-col gap-2 rounded-md p-3" data-testid="bump-invitation-link">
                       <p className="text-sm">Esta invitación ya no está pendiente: puede haber vencido o la sala ya no existe.</p>
                       <div className="grid grid-cols-2 gap-2">
-                        <Button type="button" variant="secondary" className="min-h-11" disabled={busy} onClick={() => onJoin(highlight)}>Intentar entrar</Button>
+                        <Button type="button" variant="secondary" className="min-h-11" disabled={busy} onClick={() => onJoin(highlight)} data-testid="bump-invitation-link-join">Intentar entrar</Button>
                         <Button type="button" variant="ghost" className="min-h-11" onClick={() => onDecline(highlight)}><X size={16} aria-hidden /> Descartar</Button>
                       </div>
                     </li>

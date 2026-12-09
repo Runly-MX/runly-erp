@@ -63,8 +63,8 @@ async function openBump(p) {
   const box = p.page.getByLabel('Buscar o ir a cualquier parte de Runly')
   await box.click(); await box.fill('/jugar'); await p.page.waitForTimeout(500); await p.page.keyboard.press('Enter')
   await p.page.getByTestId('game-bump').click()
-  await p.page.getByTestId('bump-setup').waitFor({ timeout: 30000 })
-  await p.page.getByTestId('bump-online').click()
+  await p.page.getByTestId('bump-menu').waitFor({ timeout: 30000 })
+  await p.page.getByTestId('bump-menu-together').click()
   await p.page.getByTestId('bump-online-entry').waitFor({ timeout: 10000 })
 }
 
@@ -107,13 +107,19 @@ async function pair(id, hostSpec, guestSpec, { joinBy, dropGuest }) {
   if (joinBy === 'code') {
     // A link to a room that does not exist opens the game with a clear error; then the guest types the real code.
     await guest.page.goto(`${WEB}/app/home?juego=bump&sala=ZZZZZZZZ`)
+    // F05: a link never joins by itself; the person presses "Intentar entrar".
+    await guest.page.getByTestId('bump-invitation-link-join').click({ timeout: 60000 })
     await guest.page.getByTestId('bump-online-error').waitFor({ timeout: 60000 })
-    check(`${id}: unknown room shows an error`, /no existe/.test(await guest.page.getByTestId('bump-online-error').innerText()))
+    const errText = await guest.page.getByTestId('bump-online-error').innerText()
+    check(`${id}: unknown room shows an error`, /no existe|ya no está disponible/.test(errText), errText.slice(0, 120))
     check(`${id}: invitation params removed from the address bar`, !guest.page.url().includes('sala='))
     await guest.page.getByTestId('bump-room-code-input').fill(code.toLowerCase())
     await guest.page.getByTestId('bump-room-join').click()
   } else {
     await guest.page.goto(`${WEB}/app/home?juego=bump&sala=${code}`)
+    await guest.page.getByTestId('bump-invitation-link').waitFor({ timeout: 60000 })
+    check(`${id}: the link opens Bump without joining`, !(await lobby(guest).isVisible()))
+    await guest.page.getByTestId('bump-invitation-link-join').click()
   }
   await lobby(guest).waitFor({ timeout: 60000 })
   check(`${id}: guest joined by ${joinBy}`, (await lobby(guest).getAttribute('data-room')) === code)
@@ -159,9 +165,13 @@ async function pair(id, hostSpec, guestSpec, { joinBy, dropGuest }) {
     check(`${id}: result stored by the server`, await host.page.getByText('Resultado decidido y guardado por el servidor.').isVisible())
     await host.shot(id, 'results'); await guest.shot(id, 'results')
     // Rematch: back to the lobby for everyone; then the host leaves and the guest becomes host.
+    // F05: only the host starts the rematch; the guest's button marks it ready for it.
+    check(`${id}: guest sees the ready-for-rematch toggle`, /Listo para la revancha/.test(await guest.page.getByTestId('bump-rematch').innerText()))
     await guest.page.getByTestId('bump-rematch').click()
+    check(`${id}: guest press does not start the rematch`, await guest.page.getByText('Listo: esperando al anfitrión').waitFor({ timeout: 5000 }).then(() => true, () => false) && await guest.page.getByTestId('bump-results').isVisible())
+    await host.page.getByTestId('bump-rematch').click()
     await lobby(host).waitFor({ timeout: 15000 }); await lobby(guest).waitFor({ timeout: 15000 })
-    check(`${id}: rematch returns both to the lobby`, true)
+    check(`${id}: host rematch returns both to the lobby`, true)
     await host.page.getByTestId('bump-room-leave').click()
     await guest.page.getByTestId('bump-host-settings').waitFor({ timeout: 15000 }).then(() => check(`${id}: host left, guest promoted`, true)).catch(() => check(`${id}: host left, guest promoted`, false))
   }

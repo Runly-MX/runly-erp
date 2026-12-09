@@ -36,7 +36,7 @@ export function createBumpConnection({ getTicket, socketUrl, WebSocketImpl = glo
     if (disposed) return;
     const sock = socketOptions ? new WebSocketImpl(socketUrl(t.wsPath), socketOptions) : new WebSocketImpl(socketUrl(t.wsPath));
     ws = sock;
-    sock.onopen = () => { const text = authMessage(t.ticket); sock.send(text); stats.bytesOut += text.length; };
+    sock.onopen = () => { if (sock.readyState !== 1) return; const text = authMessage(t.ticket); sock.send(text); stats.bytesOut += text.length; };
     sock.onmessage = (ev) => {
       const text = typeof ev.data === "string" ? ev.data : String(ev.data);
       stats.bytesIn += text.length; lastIn = now();

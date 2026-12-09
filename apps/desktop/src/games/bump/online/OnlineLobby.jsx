@@ -6,7 +6,10 @@ import { Button, SegmentedControl } from "@runly/ui";
 import { Bot, Check, Copy, Crown, LogOut, Play, Send, TriangleAlert, UserPlus, Wifi, WifiOff } from "lucide-react";
 import { BOT_LEVELS } from "../../../../../shared/games/bump/bots/levels.js";
 import { CHARACTERS } from "../catalog.js";
-import { useCompanyPeople } from "../../../modules/runly.chat/hooks/useCompanyPeople";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "../../../auth/AuthProvider";
+import { useGlobalPresence } from "../../../providers/RealtimeProvider";
+import { runly } from "../../../lib/runly";
 import { UserPickerItem } from "../../../modules/runly.chat/components/UserPicker";
 import PoseCanvas from "../hud/PoseCanvas.jsx";
 
@@ -35,7 +38,17 @@ export function ConnectionChip({ status, rtt }) {
 }
 
 function InvitePanel({ code, members, invites, onInvite }) {
-  const { people, isLoading } = useCompanyPeople();
+  // Coworkers who can play now, from the games server (company members with Bump access), online people first.
+  const { session } = useAuth();
+  const { isUserOnline } = useGlobalPresence();
+  const { data, isLoading } = useQuery({
+    queryKey: ["bump-invitable"],
+    queryFn: () => runly.games.invitable(session?.access_token),
+    enabled: Boolean(session?.access_token),
+    staleTime: 60_000,
+  });
+  const people = (data?.items ?? []).map((p) => ({ id: p.userId, displayName: p.name, online: isUserOnline(p.userId) }))
+    .sort((a, b) => Number(b.online) - Number(a.online));
   const [picked, setPicked] = useState(() => new Set());
   const [sent, setSent] = useState(null);
   const [sending, setSending] = useState(false);
@@ -45,7 +58,7 @@ function InvitePanel({ code, members, invites, onInvite }) {
   const toggle = (id) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else if (n.size < 7) n.add(id); return n; });
   const send = async () => {
     setSending(true);
-    const names = Object.fromEntries(list.map((p) => [p.id, p.displayName ?? p.name ?? "Alguien"]));
+    const names = Object.fromEntries(list.map((p) => [p.id, p.displayName]));
     const out = await onInvite([...picked]);
     setSent(out.error ? { error: out.error } : { invited: out.invited, skipped: (out.skipped ?? []).map((s) => `${names[s.userId] ?? "Alguien"}: ${SKIP[s.reason] ?? "no se invitó"}`) });
     setPicked(new Set()); setSending(false);
@@ -53,7 +66,7 @@ function InvitePanel({ code, members, invites, onInvite }) {
   return (
     <div className="flex flex-col gap-2 rounded-md bg-white/5 p-2" data-testid="bump-invite">
       {isLoading ? <p className="text-sm text-white/60">Cargando personas…</p> : list.length === 0 ? <p className="text-sm text-white/60">No hay más personas para invitar.</p> : (
-        <div className="max-h-56 overflow-y-auto">{list.map((u) => <UserPickerItem key={u.id} user={pending.has(u.id) ? { ...u, online: false, email: "Invitación pendiente" } : u} selected={picked.has(u.id)} onToggle={() => toggle(u.id)} />)}</div>
+        <div className="max-h-56 overflow-y-auto">{list.map((u) => <UserPickerItem key={u.id} user={pending.has(u.id) ? { ...u, online: false, email: "Invitación pendiente" } : { ...u, email: u.online ? "" : "Sin conexión" }} selected={picked.has(u.id)} onToggle={() => toggle(u.id)} />)}</div>
       )}
       <Button type="button" className="min-h-11" disabled={!picked.size || sending} onClick={send} data-testid="bump-invite-send">
         <Send size={16} aria-hidden /> Invitar a la sala {code}

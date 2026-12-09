@@ -55,6 +55,18 @@ test("invitations: joining consumes the invitation; a playing room refuses new o
   r.close();
 });
 
+test("simultaneous invitations: two hosts, one invitee lists both; joining one leaves the other pending; other companies never show", () => {
+  const games = createGamesServer({ allowedOrigins: [], saveResult: async () => "k", loadGuard: { busy: false, ratio: 0, stop() {} } });
+  const open = (companyId, userId) => { const { code } = games.createRoom({ companyId, userId }); const h = games.rooms.get(code).handler; h.join(fakeConn(userId)); return { code, h }; };
+  const r1 = open(CO, "h1"), r2 = open(CO, "h2"), foreign = open(OTHER, "h3");
+  assert.equal(games.createRoom({ companyId: CO, userId: "h1" }).code, r1.code, "one open room per host");
+  for (const [r, from] of [[r1, "h1"], [r2, "h2"], [foreign, "h3"]]) r.h.invite({ fromId: from, fromName: from, targets: [{ userId: "a", name: "Ana" }] });
+  assert.deepEqual(games.invitationsFor({ companyId: CO, userId: "a" }).map((i) => i.code).sort(), [r1.code, r2.code].sort());
+  r1.h.join(fakeConn("a"));
+  assert.deepEqual(games.invitationsFor({ companyId: CO, userId: "a" }).map((i) => i.code), [r2.code]);
+  games.close();
+});
+
 test("maintenance and overload: no new rooms, no starts, invitations refused; the reason reaches the lobby", () => {
   const guard = { busy: false, ratio: 0, stop() {} };
   const games = createGamesServer({ allowedOrigins: [], saveResult: async () => "k", loadGuard: guard });
