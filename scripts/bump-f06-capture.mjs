@@ -15,7 +15,7 @@ import { authMessage } from '../apps/shared/games/bump/net/protocol.js'
 const req = createRequire(new URL('../apps/api/package.json', import.meta.url))
 const WebSocket = req('ws')
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
-const OUT = '.e2e/shots/runly-bump-f06/captures'
+const OUT = arg('out', '.e2e/shots/runly-bump-f06/captures')
 const ONLY = arg('only', '')
 const API = process.env.E2E_API ?? 'http://localhost:4090', WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
 const COMPANY = '01a104ec-6405-7281-87f3-5f80cef7a306'
@@ -244,5 +244,5 @@ try {
   }
 } finally { await browser.close() }
 writeFileSync(join(OUT, 'index.json'), JSON.stringify({ when: new Date().toISOString(), note: 'Chromium emulation with software raster; not physical devices.', captures: index, missed }, null, 2))
-if (process.argv.includes('--zip')) execFileSync('tar', ['-a', '-c', '-f', '.e2e/shots/runly-bump-f06/runly-bump-f06-captures.zip', '-C', OUT, '.'])
+if (process.argv.includes('--zip')) execFileSync('tar', ['-a', '-c', '-f', `${OUT}.zip`, '-C', OUT, '.'])
 console.log(`\n${index.length} captures, ${missed.length} missed`)
