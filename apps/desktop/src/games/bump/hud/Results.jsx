@@ -6,7 +6,7 @@ import { LayoutGrid, RotateCcw, Settings2 } from "lucide-react";
 import Badge from "./Badge.jsx";
 import PoseCanvas from "./PoseCanvas.jsx";
 
-export default function Results({ result, participants, art, reduced, onRematch, onSetup, onExit, me = 0, rematchLabel = "Revancha", setupLabel = "Configurar", note = null }) {
+export default function Results({ result, participants, art, reduced, onRematch, onSetup, onExit, me = 0, rematchLabel = "Revancha", setupLabel = "Configurar", exitLabel = "Salir", note = null }) {
   const first = useRef(null);
   // Armed after a moment: a Space or tap still in flight from the match must not trigger a rematch (online it moves the
   // whole room back to the lobby).
@@ -40,7 +40,7 @@ export default function Results({ result, participants, art, reduced, onRematch,
         <div className="mt-3 grid shrink-0 grid-cols-3 gap-2">
           <Button ref={first} type="button" className="min-h-11" disabled={!armed} onClick={onRematch} data-testid="bump-rematch"><RotateCcw size={16} aria-hidden /> {rematchLabel}</Button>
           <Button type="button" variant="secondary" className="min-h-11" disabled={!armed} onClick={onSetup} data-testid="bump-to-setup"><Settings2 size={16} aria-hidden /> {setupLabel}</Button>
-          <Button type="button" variant="secondary" className="min-h-11" disabled={!armed} onClick={onExit}><LayoutGrid size={16} aria-hidden /> Salir</Button>
+          <Button type="button" variant="secondary" className="min-h-11" disabled={!armed} onClick={onExit}><LayoutGrid size={16} aria-hidden /> {exitLabel}</Button>
         </div>
       </div>
     </section>

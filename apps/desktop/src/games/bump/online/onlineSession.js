@@ -43,6 +43,9 @@ export function createOnlineSession({ connect, now = () => performance.now() }) 
         sync.onServer(wire.state, now());
         events.push(...msg.e);
         break;
+      case "notice": // the server refused a start (maintenance, overload)
+        emit({ notice: msg.code, noticeAt: now() });
+        break;
       default:
         break;
     }

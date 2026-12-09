@@ -17,6 +17,7 @@ import { trackToastHoverRead } from '../lib/toastHoverRead'
 import { getStoredWebPushSubscriptionId } from '../lib/webPush'
 import { runly } from '../lib/runly'
 import { isCommentsQuery } from '../lib/createCommentHooks'
+import { getPlaying } from '../lib/miraiCostume'
 
 const RealtimeContext = createContext(null)
 const FILES_QUERY_KEYS = ['files-list', 'files-folders', 'file-invitations']
@@ -187,7 +188,9 @@ export function RealtimeProvider({ children }) {
         // below — the API fires both this generic in-app notification and that
         // raw broadcast for the same message, so showing this toast too would
         // double it.
-        if (payload.eventType !== 'chat.message.new') {
+        // A Runly Bump invitation while Bump is on screen: the game shows its own banner (no duplicate toast).
+        const bumpShowsIt = payload.eventType === 'games.bump.invite' && getPlaying() === 'bump'
+        if (payload.eventType !== 'chat.message.new' && !bumpShowsIt) {
           const toastDuration = 6000
           // Facebook-style "hover to read": resting the pointer on the toast
           // (not just brushing past it) marks the underlying notification

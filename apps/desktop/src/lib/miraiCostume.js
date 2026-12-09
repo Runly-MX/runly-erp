@@ -36,6 +36,7 @@ export function useMiraiCostume() {
 let playing = false;
 const playListeners = new Set();
 export function setPlaying(value) { playing = value === true ? "catalog" : value || false; playListeners.forEach((l) => l()); }
+export const getPlaying = () => playing;
 // The color picker dialog, opened by /color.
 let coloring = false;
 const colorListeners = new Set();

@@ -1,5 +1,6 @@
-// Runly Bump: Último en pie (F03) and its online rooms (F04). Setup -> match -> results over the pure mode in apps/shared;
-// online, the same loop draws the server's match (prediction + interpolation in online/onlineSession.js) and never pauses. Full viewport on the Radix Dialog primitive like Orbit and the lab: a swipe never closes it, Escape/P/Back
+// Runly Bump: Último en pie (F03), its online rooms (F04) and the social shell (F05: menu, coworkers, invitations,
+// statistics, settings). Solo: setup -> match -> results over the pure mode in apps/shared; online, the same loop draws the
+// server's match (prediction + interpolation in online/onlineSession.js) and never pauses. Full viewport on the Radix Dialog primitive like Orbit and the lab: a swipe never closes it, Escape/P/Back
 // pause. The sim advances in fixed 60 Hz ticks whatever the display rate; the renderer and the HUD only read it. One
 // loop, one set of listeners and one image cache live as long as the dialog: a rematch swaps the match object only.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,14 +22,15 @@ import { createBumpAudio } from "./audio.js";
 import { cleanSetup, createRun, hudKey, hudOf, tickRun, viewEvent } from "./match.js";
 import TouchControls from "./TouchControls.jsx";
 import Setup from "./hud/Setup.jsx";
+import Menu from "./hud/Menu.jsx";
+import Stats from "./hud/Stats.jsx";
+import Settings from "./hud/Settings.jsx";
 import Results from "./hud/Results.jsx";
 import { Countdown, RoundBanner, Scoreboard, StatusChip } from "./hud/MatchHud.jsx";
 import BumpLab from "./BumpLab.jsx";
-import { runly } from "../../lib/runly";
-import { createBumpConnection } from "./online/connection.js";
-import { createOnlineSession } from "./online/onlineSession.js";
-import { ConnectionChip, OnlineEntry, OnlineLobby } from "./online/OnlineLobby.jsx";
-import { peekPendingInvite, takePendingInvite } from "./online/invite.js";
+import { ConnectionChip, OnlineLobby } from "./online/OnlineLobby.jsx";
+import Together, { InviteBanner } from "./online/Together.jsx";
+import { useBumpOnline } from "./online/useBumpOnline.js";
 
 const TIER_DPR = { ultra: 1, high: 1, balanced: 0.85, low: 0.7 };
 const prefersReduced = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -37,7 +39,7 @@ const labsOn = () => { if (import.meta.env?.DEV) return true; try { return globa
 const PORTRAIT_QUALITY = "light";
 const IDS = CHARACTERS.map((c) => c.id);
 
-const apiError = (err, fallback) => err?.body?.error ?? err?.data?.error ?? (typeof err?.message === "string" && !/^HTTP|fetch/i.test(err.message) ? err.message : fallback);
+const MENU_SCREENS = new Set(["menu", "setup", "stats", "settings"]);
 
 export default function BumpGame({ open, onExit, onClose }) {
   const { userProfile, session } = useAuth();
@@ -53,12 +55,11 @@ export default function BumpGame({ open, onExit, onClose }) {
   const reduced = setup.reduced ?? reducedAuto;
   const reducedRef = useRef(reduced); reducedRef.current = reduced;
 
-  const inviteRef = useRef(undefined); if (inviteRef.current === undefined) inviteRef.current = peekPendingInvite(); // invitation link, read by MiraiGameHost
-  const [screen, setScreen] = useState(() => (inviteRef.current ? "online" : "setup")); // setup | online | match | lab
-  const onlineRef = useRef(null); // createOnlineSession while in a room
-  const [net, setNet] = useState(null); // its { status, reason, room, me }
-  const [netBusy, setNetBusy] = useState(false);
-  const [netError, setNetError] = useState(null);
+  const online = useBumpOnline({ token, companyId: activeCompanyId });
+  const onlineRef = online.session; // the room session while in a room
+  const net = online.net; // its { status, reason, room, me, notice }
+  // menu | setup | together (entry, or the lobby while in a room) | stats | settings | match | lab
+  const [screen, setScreen] = useState(() => (online.highlight ? "together" : "menu"));
   const [paused, setPaused] = useState(false);
   const [ready, setReady] = useState(false);
   const [hud, setHud] = useState(null);
@@ -136,32 +137,18 @@ export default function BumpGame({ open, onExit, onClose }) {
   }, []);
   const resume = useCallback(() => { run.current?.fixed.reset(); setPaused(false); stageRef.current?.focus(); }, []);
   const toSetup = useCallback(() => { run.current = null; setPaused(false); setHud(null); setScreen("setup"); }, []);
+  const toMenu = useCallback(() => { run.current = null; setPaused(false); setHud(null); setScreen("menu"); }, []);
 
-  // Online room: one session per room; its room messages move the screen between lobby and match.
-  const leaveRoom = useCallback((toScreen = "online") => {
-    onlineRef.current?.leave(); onlineRef.current = null;
+  // Online room: one session per room (useBumpOnline); its room messages move the screen between lobby and match.
+  const { leaveRoom: leaveSession, enterRoom: joinSession, dropClosed, highlight } = online;
+  const leaveRoom = useCallback((toScreen = "together") => {
+    leaveSession();
     if (run.current?.online) run.current = null;
-    setNet(null); setHud(null); setScreen(toScreen);
-  }, []);
-  const enterRoom = useCallback((code) => {
-    onlineRef.current?.dispose();
-    const games = runly.games;
-    const session = createOnlineSession({
-      connect: (onMessage, onStatus) => createBumpConnection({
-        getTicket: () => games.ticket(code, token).catch((err) => { throw Object.assign(new Error(apiError(err, "No se pudo entrar a la sala.")), { status: err?.status ?? 0 }); }),
-        socketUrl: (wsPath) => games.socketUrl(wsPath), onMessage, onStatus,
-      }),
-    });
-    onlineRef.current = session;
-    setNet(session.state);
-    session.subscribe((v) => setNet(v));
-  }, [token]);
-  const createRoom = useCallback(async () => {
-    setNetBusy(true); setNetError(null);
-    try { const out = await runly.games.createRoom(token); enterRoom(out.code); } catch (err) { setNetError(apiError(err, "No se pudo crear la sala.")); }
-    setNetBusy(false);
-  }, [token, enterRoom]);
-  useEffect(() => { if (inviteRef.current && token && !onlineRef.current) { const code = takePendingInvite() ?? inviteRef.current; inviteRef.current = null; enterRoom(code); } }, [token, enterRoom]);
+    setHud(null); setScreen(toScreen);
+  }, [leaveSession]);
+  const enterRoom = useCallback((code) => { joinSession(code); setScreen("together"); }, [joinSession]);
+  // A notification link clicked while the game is open: show that invitation (outside a room and a match).
+  useEffect(() => { if (highlight && MENU_SCREENS.has(screenRef.current)) setScreen("together"); }, [highlight]);
   const phase = net?.room?.phase;
   useEffect(() => {
     const s = onlineRef.current;
@@ -169,10 +156,9 @@ export default function BumpGame({ open, onExit, onClose }) {
     if (phase === "playing" || phase === "ended") {
       if (run.current !== s) { run.current = s; setReady(false); setHud(null); clearControls(controlsRef.current); }
       setScreen("match");
-    } else if (phase === "lobby") { if (run.current === s) run.current = null; setHud(null); setScreen("online"); }
-  }, [phase]);
-  useEffect(() => { if (net?.status === "closed") { run.current = run.current?.online ? null : run.current; setScreen("online"); setNetError(net.reason); onlineRef.current?.dispose(); onlineRef.current = null; setNet(null); } }, [net?.status, net?.reason]);
-  useEffect(() => () => onlineRef.current?.leave(), []);
+    } else if (phase === "lobby") { if (run.current === s) run.current = null; setHud(null); setScreen("together"); }
+  }, [phase, onlineRef]);
+  useEffect(() => { if (net?.status === "closed") { run.current = run.current?.online ? null : run.current; setScreen("together"); dropClosed(net.reason); } }, [net?.status, net?.reason, dropClosed]);
 
   useEffect(() => { if (paused) resumeRef.current?.focus(); }, [paused]);
   useEffect(() => { if (screen === "match" && ready && !paused) stageRef.current?.focus(); }, [screen, ready, paused]);
@@ -280,7 +266,7 @@ export default function BumpGame({ open, onExit, onClose }) {
 
   const onKeyDown = (e) => {
     if (screen !== "match" || e.target.closest?.("[data-bump-overlay]")) return;
-    if ((e.key === "p" || e.key === "P") && !e.repeat && !online) { e.preventDefault(); if (paused) resume(); else pause(); return; }
+    if ((e.key === "p" || e.key === "P") && !e.repeat && !isOnline) { e.preventDefault(); if (paused) resume(); else pause(); return; }
     if (!isGameKey(e.code)) return;
     e.preventDefault();
     if (!e.repeat && !paused) keyDown(controlsRef.current, e.code);
@@ -292,25 +278,27 @@ export default function BumpGame({ open, onExit, onClose }) {
     miraiSounds.setEnabled(true); miraiSounds.setChannel("game", true);
   };
 
-  if (screen === "lab") return <BumpLab open onExit={() => setScreen("setup")} onClose={onClose} />;
+  if (screen === "lab") return <BumpLab open onExit={() => setScreen("settings")} onClose={onClose} />;
 
-  const online = !!run.current?.online;
-  const me = online ? (run.current.slot ?? -1) : 0;
+  const isOnline = !!run.current?.online;
+  const me = isOnline ? (run.current.slot ?? -1) : 0;
   const st = run.current?.st;
-  const participants = (online ? net?.room?.participants?.map((p, slot) => (slot === me ? { ...p, name: `${p.name} (tú)` } : p)) : st?.mode.participants) ?? [];
-  const serverResult = online && net?.room?.phase === "ended" && net.room.result ? { winner: net.room.result.winnerSlot, standings: net.room.result.standings } : null;
-  const matchEnd = online ? !!serverResult : st?.mode.phase === "matchEnd";
+  const participants = (isOnline ? net?.room?.participants?.map((p, slot) => (slot === me ? { ...p, name: `${p.name} (tú)` } : p)) : st?.mode.participants) ?? [];
+  const serverResult = isOnline && net?.room?.phase === "ended" && net.room.result ? { winner: net.room.result.winnerSlot, standings: net.room.result.standings } : null;
+  const matchEnd = isOnline ? !!serverResult : st?.mode.phase === "matchEnd";
   const inMatch = screen === "match" && st;
-  const showTouch = inMatch && ready && coarse() && !matchEnd && (!online || (me >= 0 && !hud?.out?.[me]));
+  const showTouch = inMatch && ready && coarse() && !matchEnd && (!isOnline || (me >= 0 && !hud?.out?.[me]));
+  const amHost = !!net?.room && net.room.host === net.me?.userId;
+  const myMember = net?.room?.members.find((m) => m.userId === net.me?.userId);
   const close = () => { if (onlineRef.current) leaveRoom(); onClose(); };
   const exit = () => { if (onlineRef.current) leaveRoom(); onExit(); };
 
   return (
-    <Dialog open={open} rearm={backArm} onOpenChange={(v) => { if (v) return; if (inMatch && !matchEnd && (online || !paused)) { pause(); setBackArm((n) => n + 1); } else close(); }}>
+    <Dialog open={open} rearm={backArm} onOpenChange={(v) => { if (v) return; if (inMatch && !matchEnd && (isOnline || !paused)) { pause(); setBackArm((n) => n + 1); } else close(); }}>
       <DialogPortal>
         <DialogPrimitive.Content
           aria-describedby="bump-desc"
-          onEscapeKeyDown={(e) => { if (!inMatch || matchEnd) return; e.preventDefault(); if (online) return; if (paused) resume(); else pause(); }}
+          onEscapeKeyDown={(e) => { if (!inMatch || matchEnd) return; e.preventDefault(); if (isOnline) return; if (paused) resume(); else pause(); }}
           onPointerDownOutside={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
           className="bump-root fixed inset-0 z-50 flex outline-none"
@@ -320,29 +308,36 @@ export default function BumpGame({ open, onExit, onClose }) {
           <p id="bump-desc" className="sr-only">Empuja a los demás Bumpies fuera de la isla. Muévete con WASD o las flechas, Espacio embiste (Bump), E o Mayús se protege (Brace). P o Escape pausan.</p>
           <div ref={stageRef} tabIndex={-1} onKeyDown={onKeyDown} onKeyUp={onKeyUp} onContextMenu={(e) => e.preventDefault()} className="bump-stage relative min-h-0 min-w-0 flex-1 outline-none">
             <canvas ref={bindCanvas} onPointerDown={() => stageRef.current?.focus()} className="absolute inset-0 h-full w-full" role="img" aria-label="Arena Crystal Islands" data-testid="bump-canvas" />
-            {screen === "setup" && <Setup setup={setup} set={set} portraits={portraits} reducedAuto={reducedAuto} onPlay={start} onOnline={() => { setNetError(null); setScreen("online"); }} onLab={() => setScreen("lab")} showLab={labsOn()} />}
-            {screen === "online" && !net?.room && <OnlineEntry busy={netBusy || !!net} error={netError} onCreate={createRoom} onJoin={(code) => { setNetError(null); enterRoom(code); }} onBack={() => setScreen("setup")} />}
-            {screen === "online" && net?.room && <OnlineLobby room={net.room} me={net.me} portraits={portraits} send={(m) => onlineRef.current?.send(m)} onLeave={() => leaveRoom()} onInvite={async (ids) => { try { return (await runly.games.invite(net.room.code, ids, token)).invited; } catch { return 0; } }} />}
+            {screen === "menu" && <Menu portraits={portraits} reduced={reduced} access={online.access} invitations={online.invitations} onSolo={() => setScreen("setup")} onTogether={() => { online.setError(null); online.refreshInvitations(); setScreen("together"); }} onStats={() => setScreen("stats")} onSettings={() => setScreen("settings")} onExit={exit} />}
+            {screen === "setup" && <Setup setup={setup} set={set} portraits={portraits} onPlay={start} onBack={() => setScreen("menu")} />}
+            {screen === "stats" && <Stats token={token} device={store.read().stats ?? {}} onBack={() => setScreen("menu")} />}
+            {screen === "settings" && <Settings setup={setup} set={set} reducedAuto={reducedAuto} audible={audible} onToggleSound={toggleSound} token={token} access={online.access} showLab={labsOn()} onLab={() => setScreen("lab")} onBack={() => setScreen("menu")} />}
+            {screen === "together" && !net?.room && <Together access={online.access} busy={online.busy || !!net} error={online.error} invitations={online.invitations} highlight={online.highlight} token={token} userId={userProfile?.id} onCreate={online.createRoom} onJoin={enterRoom} onDecline={online.decline} onBack={() => setScreen("menu")} />}
+            {screen === "together" && net?.room && <OnlineLobby room={net.room} me={net.me} portraits={portraits} reduced={reduced} notice={net.notice} send={(m) => onlineRef.current?.send(m)} onLeave={() => leaveRoom()} onInvite={online.invite} />}
+            {online.incoming && screen !== "together" && !(inMatch && !matchEnd) && (
+              <InviteBanner incoming={net?.room ? { ...online.incoming, title: `${online.incoming.title}. Sal de esta sala para unirte.` } : online.incoming}
+                onOpen={net?.room ? online.dismissIncoming : () => { online.dismissIncoming(); setScreen("together"); }} onDismiss={online.dismissIncoming} />
+            )}
             <div className="bump-hud pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2">
               {inMatch && hud ? (
                 <div className="flex min-w-0 flex-col items-start gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5"><StatusChip hud={hud} />{online && <ConnectionChip status={net?.status} rtt={onlineRef.current?.conn.stats.rtt} />}</div>
+                  <div className="flex flex-wrap items-center gap-1.5"><StatusChip hud={hud} />{isOnline && <ConnectionChip status={net?.status} rtt={onlineRef.current?.conn.stats.rtt} />}</div>
                   <Scoreboard hud={hud} participants={participants} />
                 </div>
               ) : net ? <ConnectionChip status={net.status} rtt={onlineRef.current?.conn.stats.rtt} /> : (
                 <div className="bump-chip whitespace-nowrap"><span className="font-semibold">Runly Bump</span><span className="text-white/65 max-[440px]:hidden">Labs</span></div>
               )}
               <div className="pointer-events-auto flex items-center gap-2">
-                {inMatch && !matchEnd && !online && <button type="button" className="bump-icon-btn" onClick={paused ? resume : pause} disabled={!ready} aria-label={paused ? "Reanudar" : "Pausar"} data-testid="bump-pause">{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}</button>}
+                {inMatch && !matchEnd && !isOnline && <button type="button" className="bump-icon-btn" onClick={paused ? resume : pause} disabled={!ready} aria-label={paused ? "Reanudar" : "Pausar"} data-testid="bump-pause">{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}</button>}
                 <button type="button" className="bump-icon-btn" onClick={toggleSound} aria-label={audible ? "Silenciar" : "Activar sonido"} aria-pressed={!audible} data-testid="bump-sound">{audible ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}</button>
-                <button type="button" className="bump-icon-btn" onClick={exit} aria-label={online || net ? "Salir de la sala y volver a los juegos" : "Volver a los juegos"}><LayoutGrid size={18} aria-hidden /></button>
-                <button type="button" className="bump-icon-btn" onClick={close} aria-label={online || net ? "Salir de la sala y cerrar Runly Bump" : "Cerrar Runly Bump"} data-testid="bump-close"><X size={18} aria-hidden /></button>
+                <button type="button" className="bump-icon-btn" onClick={exit} aria-label={isOnline || net ? "Salir de la sala y volver a los juegos" : "Volver a los juegos"}><LayoutGrid size={18} aria-hidden /></button>
+                <button type="button" className="bump-icon-btn" onClick={close} aria-label={isOnline || net ? "Salir de la sala y cerrar Runly Bump" : "Cerrar Runly Bump"} data-testid="bump-close"><X size={18} aria-hidden /></button>
               </div>
             </div>
             {inMatch && !ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80" role="status">Cargando Bumpies…</p>}
             {inMatch && ready && hud && !paused && <Countdown hud={hud} reduced={reduced} />}
             {inMatch && ready && hud && <RoundBanner hud={hud} participants={participants} art={art.current} reduced={reduced} me={me} />}
-            {inMatch && online && ready && me >= 0 && hud?.out?.[me] && hud.phase === "playing" && <p className="bump-chip absolute bottom-6 left-1/2 -translate-x-1/2" role="status">Quedaste fuera: mira cómo termina la ronda</p>}
+            {inMatch && isOnline && ready && me >= 0 && hud?.out?.[me] && hud.phase === "playing" && <p className="bump-chip absolute bottom-6 left-1/2 -translate-x-1/2" role="status">Quedaste fuera: mira cómo termina la ronda</p>}
             {showTouch && <TouchControls controls={controlsRef.current} disabled={paused || hud?.phase !== "playing"} />}
             {inMatch && paused && (
               <section data-bump-overlay className="bump-overlay absolute inset-0 z-20 flex items-center justify-center p-3" aria-labelledby="bump-paused-title" data-testid="bump-paused">
@@ -351,19 +346,21 @@ export default function BumpGame({ open, onExit, onClose }) {
                   <Button ref={resumeRef} type="button" className="min-h-11" onClick={resume} data-testid="bump-resume"><Play size={16} aria-hidden /> Seguir</Button>
                   <Button type="button" variant="secondary" className="min-h-11" onClick={start}>Reiniciar partida</Button>
                   <Button type="button" variant="secondary" className="min-h-11" onClick={toSetup}>Configurar</Button>
+                  <Button type="button" variant="ghost" className="min-h-11" onClick={toMenu}>Menú principal</Button>
                 </div>
               </section>
             )}
-            {inMatch && matchEnd && !online && st.mode.result && (
+            {inMatch && matchEnd && !isOnline && st.mode.result && (
               <div data-bump-overlay className="absolute inset-0 z-20">
-                <Results result={st.mode.result} participants={participants} art={art.current} reduced={reduced} onRematch={start} onSetup={toSetup} onExit={onExit} />
+                <Results result={st.mode.result} participants={participants} art={art.current} reduced={reduced} onRematch={start} onSetup={toSetup} onExit={toMenu} exitLabel="Menú" />
               </div>
             )}
-            {inMatch && online && serverResult && (
+            {inMatch && isOnline && serverResult && (
               <div data-bump-overlay className="absolute inset-0 z-20">
-                <Results result={serverResult} participants={participants} art={art.current} reduced={reduced} me={me} rematchLabel="Revancha" setupLabel="Salir de la sala"
-                  note={net.room.result.saved ? "Resultado decidido y guardado por el servidor." : "Resultado decidido por el servidor (no se pudo guardar el historial)."}
-                  onRematch={() => onlineRef.current?.send({ t: "rematch" })} onSetup={() => leaveRoom()} onExit={exit} />
+                <Results result={serverResult} participants={participants} art={art.current} reduced={reduced} me={me} setupLabel="Salir de la sala"
+                  rematchLabel={amHost ? "Revancha" : myMember?.ready ? "Listo: esperando al anfitrión" : "Listo para la revancha"}
+                  note={`${net.room.result.saved ? "Resultado decidido y guardado por el servidor." : "Resultado decidido por el servidor (no se pudo guardar el historial)."}${amHost ? "" : " La revancha empieza cuando el anfitrión la abre."}`}
+                  onRematch={() => onlineRef.current?.send(amHost ? { t: "rematch" } : { t: "ready", on: !myMember?.ready })} onSetup={() => leaveRoom()} onExit={exit} />
               </div>
             )}
           </div>

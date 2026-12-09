@@ -3,7 +3,8 @@
 import { Suspense, lazy, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { setPlaying, useColoring, usePlaying } from "../lib/miraiCostume";
-import { visibleGames } from "../games/catalog.js";
+import { serverAccessGames, visibleGames } from "../games/catalog.js";
+import { useAuth } from "../auth/AuthProvider";
 import { setPendingInvite } from "../games/bump/online/invite.js";
 
 const MiraiColorDialog = lazy(() => import("../app/home/MiraiColorDialog"));
@@ -24,17 +25,21 @@ export function MiraiGameHost() {
   const coloring = useColoring();
   const { search, pathname, hash } = useLocation();
   const navigate = useNavigate();
-  // Runly Bump room invitation (/app/home?juego=bump&sala=CODE): opens the game, which joins the room. Labs only.
+  const { session } = useAuth();
+  const token = session?.access_token;
+  // Runly Bump room invitation (/app/home?juego=bump&sala=CODE), opened by a click on the notification: Bump opens on
+  // "Jugar con compañeros" with that invitation highlighted (an open Bump gets it through the invite store); joining
+  // still needs a press on "Unirse". Labs flag or server preview access only.
   useEffect(() => {
     const q = new URLSearchParams(search);
     if (q.get("juego") !== "bump" || !q.get("sala")) return;
     const code = q.get("sala");
     q.delete("juego"); q.delete("sala");
     navigate({ pathname, search: q.toString() ? `?${q}` : "", hash }, { replace: true });
-    if (!visibleGames().some((g) => g.id === "bump")) return;
-    setPendingInvite(code);
-    setPlaying("bump");
-  }, [search, pathname, hash, navigate]);
+    const open = () => { setPendingInvite(code); setPlaying("bump"); };
+    if (visibleGames().some((g) => g.id === "bump")) open();
+    else serverAccessGames(token).then((g) => { if (g.bump) open(); });
+  }, [search, pathname, hash, navigate, token]);
   if (!playing && !coloring) return null;
   return <Suspense fallback={null}>{playing ? <Game id={playing} /> : <MiraiColorDialog />}</Suspense>;
 }

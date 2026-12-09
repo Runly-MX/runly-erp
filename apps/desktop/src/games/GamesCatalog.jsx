@@ -1,12 +1,12 @@
 // The Runly Games catalog dialog (/jugar, five taps on MirAI). Lazy: its code and the Orbit cover load only when it opens.
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Gamepad2, Trophy } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, MiraiAvatar } from "@runly/ui";
 import { useMiraiCostume } from "../lib/miraiCostume";
 import { useAuth } from "../auth/AuthProvider";
 import { useActiveCompany } from "../company/ActiveCompanyProvider";
 import orbitCover from "../assets/games/orbit/branding/catalog.webp";
-import { visibleGames } from "./catalog.js";
+import { serverAccessGames, visibleGames } from "./catalog.js";
 
 function Cover({ id, costume }) {
   if (id === "orbit") return <img src={orbitCover} alt="" className="h-full w-full object-cover" draggable={false} />;
@@ -19,9 +19,12 @@ function Cover({ id, costume }) {
 
 export default function GamesCatalog({ onPick, onClose }) {
   const costume = useMiraiCostume();
-  const { userProfile } = useAuth();
+  const { userProfile, session } = useAuth();
   const { activeCompanyId } = useActiveCompany();
-  const games = useMemo(visibleGames, []);
+  // Founder Preview: a Labs game the server lets this person open (asked only now, never at Runly start).
+  const [granted, setGranted] = useState({});
+  useEffect(() => { let alive = true; serverAccessGames(session?.access_token).then((g) => { if (alive) setGranted(g); }); return () => { alive = false; }; }, [session?.access_token, activeCompanyId]);
+  const games = useMemo(() => visibleGames(granted), [granted]);
   const bests = useMemo(() => Object.fromEntries(games.map((g) => [g.id, g.best({ companyId: activeCompanyId, userId: userProfile?.id })])), [games, activeCompanyId, userProfile?.id]);
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>

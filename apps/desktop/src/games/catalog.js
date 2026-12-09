@@ -16,6 +16,17 @@ const labsEnabled = () => {
   if (import.meta.env?.DEV) return true;
   try { return globalThis.localStorage?.getItem("runly.games.labs") === "1"; } catch { return false; }
 };
-export const visibleGames = () => GAMES.filter((g) => !g.lab || labsEnabled());
+// granted: { [id]: true } for Labs games the server opened to this person (Runly Bump Founder Preview).
+export const visibleGames = (granted = {}) => GAMES.filter((g) => !g.lab || labsEnabled() || granted[g.id]);
+
+// -> { bump: true } when the API grants Runly Bump to this person without the Labs flag. Never throws.
+export async function serverAccessGames(token) {
+  if (!token || labsEnabled()) return {};
+  try {
+    const { runly } = await import("../lib/runly");
+    const a = await runly.games.access(token);
+    return a?.shell || a?.online ? { bump: true } : {};
+  } catch { return {}; }
+}
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;
