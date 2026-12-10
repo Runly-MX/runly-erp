@@ -227,6 +227,9 @@ Distinción estricta pedida:
 | Personalización (color de acento) | P | `PosSettings.accentColor` | Sin logo ni plantillas de ticket. |
 | Reportes de ventas | AUSENTE | sin rutas ni pantallas | Sólo listados de órdenes y sesiones. |
 | Costos y margen | AUSENTE | `CatalogProduct` sin costo | Imposible calcular utilidad. |
+| Edge instalable en Windows (F03-E) | P (laboratorio) | `apps/edge-dist`, `edge-install-lab.mjs` 11/11 | Instalador NSIS por usuario sin firma; PostgreSQL 18 propio; sin modo servicio. |
+| Centro de administración del Edge (F03-E) | P | `edge-admin.html`, `edge-admin-center-lab.mjs` 6/6 | Siete áreas; respaldos, estado y diagnóstico vía host. |
+| Respaldos y restauración nativos (F03-E) | P (laboratorio) | I6, U1, R1 | Respaldo verificado antes de actualizar; restauración por asistente. |
 
 Rutas legadas y duplicación: `/pos/*` comparte kernel con `/pos/v2/*` (no hay doble lógica
 financiera); `/catalog/sellables` y `/pos/v2/sellables` son proyecciones del mismo servicio. No
@@ -286,6 +289,8 @@ de POS.
 | D13 | P2 | Existencias enteras: no se pueden vender productos a granel con báscula. | `CatalogProduct.stock Int` |
 | D14 | P2 | El host Windows no puede imprimir silencioso ni abrir cajón. | `windows_device.rs` |
 | D15 | P1 (distribución) | Sin actualizador firmado ni rollback en Tauri; las actualizaciones nativas dependen de reinstalar. | `Cargo.toml` |
+| D16 | P1 (distribución) | Instalador del Edge sin firma y sin modo servicio de Windows; DPAPI ligado a la cuenta que instala, sin prueba entre cuentas ni TPM. | `docs/RUNLY_EDGE_F03E_RELEASE_CANDIDATE.md` §6, §8 |
+| D17 | P1 (privacidad) | B3-19 / S8: WebView2 inactivo intenta contactar `config.edge.skype.com` y `edge.microsoft.com`; los argumentos de endurecimiento lo eliminan en sonda, pero la caja no los usa. | `webview2-egress-probe.mjs`, RC §7 |
 
 Riesgos de programa: reconstruir el ERP en lugar de extraer reglas (P0 de alcance), duplicar
 reglas financieras en Rust y JS (P0), habilitar SQL al contenido remoto (P0 de seguridad).
@@ -1031,4 +1036,23 @@ Detalle en `docs/RUNLY_EDGE_F03D_PERMANENT_LOCAL_RESILIENCE.md`; runbooks en `do
 - **Dictámenes.**
   - Cierre de F03-D: APTO CON CONDICIONES.
   - Inicio de F03-E: APTO CON CONDICIONES, solo con autorización.
+  - Producción: NO APTO.
+
+## 38. Anexo F03-E (2026-12-10): candidata de liberación, instalación nativa y preparación de producto
+
+Detalle en `docs/RUNLY_EDGE_F03E_RELEASE_CANDIDATE.md`; guías en `docs/RUNLY_EDGE_WINDOWS_GUIDES.md`; lista piloto en `docs/RUNLY_EDGE_PILOT_CHECKLIST.md`; F04 en `docs/RUNLY_F04_DEVICE_HUB_SPEC.md`.
+
+- **Hecho.**
+  - CP0: integridad y seguridad de la superficie del Edge (`verify-edge-f03e-cp0`).
+  - CP1: distribución nativa de Windows con host de servicio, PostgreSQL 18 propio en loopback, cadena real de migraciones con capa de compatibilidad, asistente de configuración e instalador NSIS de laboratorio con respaldo verificado previo a la actualización; migración fallida bloquea el Edge.
+  - CP2: centro de administración en siete áreas, con respaldos, estado y diagnóstico desde el host; la contingencia de caja conserva el mensaje del resultado.
+  - CP3: recorridos A–D en verde sobre la instalación real y el árbol fuente; regresiones completas; artefactos con SHA-256; sonda WebView2 acotada.
+- **Abierto.**
+  - Firma, modo servicio, DPAPI entre cuentas o TPM.
+  - Red y hardware físicos.
+  - B3-19 / S8 (origen identificado, mitigación no integrada).
+- **Dictámenes.**
+  - Cierre de F03-E: APTO CON CONDICIONES.
+  - Piloto controlado: NO APTO hasta cumplir las condiciones de distribución.
+  - Inicio de F04: APTO CON CONDICIONES, solo con autorización.
   - Producción: NO APTO.

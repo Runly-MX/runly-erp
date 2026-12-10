@@ -374,6 +374,7 @@ try {
   await adminPage.goto(`${URL_}/edge/admin`)
   await adminPage.locator('#id').fill(EDGE_ADMIN[0]);await adminPage.locator('#pw').fill(EDGE_ADMIN[1])
   await adminPage.locator('#lf button').click()
+  await adminPage.locator('#areas button[data-area=commerce]').click() // F03-E: administration areas
   await adminPage.locator('#workspace').waitFor({state:'visible'})
   await adminPage.locator('[data-view=inventory]').click()
   await adminPage.locator('#wsearch').fill(BULK.sku);await adminPage.locator('#wsearch').press('Enter')
@@ -518,7 +519,7 @@ try {
   const cashT2=async()=>{const r=await till(T2,'current');return r.v?.summary?Number(r.v.summary.expected):null}
   // Edge administrator sessions live in the Edge process: a restart requires logging in again (API and browser).
   const edgeUp=async()=>{edge=await startEdgeProcess({dataDir,databaseUrl:B.databaseUrl,port,env:transport.env});token=await adminLogin(URL_,ca,...EDGE_ADMIN)
-    await adminPage.goto(`${URL_}/edge/admin`);await adminPage.locator('#id').fill(EDGE_ADMIN[0]);await adminPage.locator('#pw').fill(EDGE_ADMIN[1]);await adminPage.locator('#lf button').click();await adminPage.locator('#workspace').waitFor({state:'visible'})}
+    await adminPage.goto(`${URL_}/edge/admin`);await adminPage.locator('#id').fill(EDGE_ADMIN[0]);await adminPage.locator('#pw').fill(EDGE_ADMIN[1]);await adminPage.locator('#lf button').click();await adminPage.locator('#areas button[data-area=commerce]').click();await adminPage.locator('#workspace').waitFor({state:'visible'})}
   const bulk0=await stockOf(BULK)
   // C0-1a: the sale was read and quoted, then the Edge stops: confirmation cannot seal anything nor pay.
   const downA=await refundArgs(perfSales[5]),cashA=await cashT2()
@@ -552,6 +553,7 @@ try {
   const lostC=await T2.inv('edge_refund',{action:'confirm',args:downC})
   const appliedC=await B.db.posCommerceInbox.findFirst({where:{companyId:A,opType:'REFUND',payload:{path:['attemptId'],equals:downC.attemptId}}}),cashLost=await cashT2()
   // The real administrator revokes register 2 from the browser (also the P16 revocation below).
+  await adminPage.locator('#areas button[data-area=terminals]').click()
   await adminPage.locator(`#tb tr[data-device-id="${st2.deviceId}"]`).getByRole('button',{name:'Revocar',exact:true}).click()
   await adminPage.locator('#confirmReason').fill('Prueba de revocacion de la caja de laboratorio con devolucion pendiente')
   await adminPage.locator('#confirmAction button[value=ok]').click()

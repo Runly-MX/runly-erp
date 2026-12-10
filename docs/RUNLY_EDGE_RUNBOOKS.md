@@ -1,4 +1,4 @@
-# Runly Edge: runbooks de operación (F03-D)
+# Runly Edge: runbooks de operación (F03-D, F03-E)
 
 Para técnicos que instalan y operan un Edge de establecimiento. Todos los
 comandos se ejecutan en el equipo del Edge desde la raíz del repositorio o de la
@@ -156,3 +156,25 @@ node apps/api/scripts/edge.mjs admin-reset --data D:/runly-edge/data --custody E
 1. Los respaldos existentes no se pueden leer.
 2. Genera una nueva (sección 3, paso 1).
 3. Haz un respaldo inmediato con la nueva y conserva los anteriores hasta tener al menos uno nuevo verificado.
+
+## 7. Instalación nativa de Windows (F03-E)
+
+Con el producto instalado (guía completa: `docs/RUNLY_EDGE_WINDOWS_GUIDES.md`) los comandos anteriores los ejecuta el
+servicio; el técnico usa la administración local y `runly-edge.cmd` en la carpeta del programa. `<datos>` es la carpeta
+de datos (por omisión `%LOCALAPPDATA%\Runly Edge Lab\data` en el instalador de laboratorio).
+
+| Situación | Qué hacer |
+|---|---|
+| Ver el estado | `runly-edge.cmd status --data <datos>` o Sistema en la administración |
+| Detener de forma ordenada | `runly-edge.cmd stop --data <datos>` (Edge primero, luego PostgreSQL) |
+| El servicio se cerró de golpe | Volver a iniciarlo: termina el proceso Edge huérfano y reutiliza PostgreSQL |
+| Estado `BLOCKED` con `MIGRATION_FAILED` | No forzar. Reinstalar la versión anterior en otra carpeta de datos y restaurar `<datos>\upgrade\backups\*.rbk` (sección 4) |
+| Estado `BLOCKED` con `MIGRATIONS_PENDING` | Se copió un programa nuevo sin el instalador. Ejecutar el instalador (hace el respaldo previo) |
+| Estado `BLOCKED` con `SCHEMA_TOO_NEW` | Los datos son de una versión más nueva: instalar esa versión, nunca degradar sobre los mismos datos |
+| El instalador se detuvo al actualizar | El respaldo previo no pudo escribirse (espacio, permisos). La versión anterior sigue intacta; corregir y repetir |
+| `PG_PORT_IN_USE` en el primer arranque | Otro programa usa el puerto: cambiar `pgPort` en `<datos>\config.json` antes del primer arranque |
+| Respaldos atrasados (alerta en Inicio) | Protección: revisar carpeta y espacio; "Respaldar ahora" y "Verificar" |
+| Soporte | Sistema > Exportar diagnóstico del equipo (sin secretos) |
+
+Restaurar en el producto instalado se hace desde el asistente ("Restaurar"), no con `edge.mjs restore` a mano: el
+asistente crea los roles de la base, restaura, vuelve a aplicar la compatibilidad y marca la recuperación.

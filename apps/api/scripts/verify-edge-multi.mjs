@@ -205,6 +205,8 @@ if (process.argv[1]?.endsWith('verify-edge-multi.mjs')) {
       const page = await (await browser.newContext({ colorScheme: scheme, viewport: { width: 1280, height: 1100 } })).newPage()
       await page.goto(`${EA.url}/edge/admin`)
       await page.fill('#id', 'admin@edge.test'); await page.fill('#pw', 'contrasena-larga-de-lab'); await page.click('#lf button[type=submit]')
+      // F03-E: the sync center lives in the "Sincronización" area of the administration center
+      await page.waitForSelector('#areas:not([hidden])', { timeout: 20000 }); await page.click('#areas button[data-area=sync]')
       await page.waitForSelector('#sync:not([hidden]) #ydl dt', { timeout: 20000 })
       await page.click('#yres'); await page.waitForSelector('#yb table', { timeout: 10000 })
       const file = join(EVIDENCE, `edge-sync-center-${scheme}.png`); await page.screenshot({ path: file, fullPage: true }); shots.push(file)
