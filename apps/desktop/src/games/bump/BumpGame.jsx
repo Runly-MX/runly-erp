@@ -17,6 +17,7 @@ import { createImageCache } from "../shared/imageCache.js";
 import { CHARACTERS, QUALITIES } from "./catalog.js";
 import { artPaths, imageUrl, loadManifest, releaseManifests } from "./assets.js";
 import { createRenderer } from "./render/renderer.js";
+import { artUrl } from "./brand.js";
 import { clearControls, createControls, frameOf, isGameKey, keyDown, keyUp } from "./controls.js";
 import { createBumpAudio } from "./audio.js";
 import { cleanSetup, createRun, hudKey, hudOf, tickRun, viewEvent } from "./match.js";
@@ -26,6 +27,9 @@ import Menu from "./hud/Menu.jsx";
 import Stats from "./hud/Stats.jsx";
 import Settings from "./hud/Settings.jsx";
 import Results from "./hud/Results.jsx";
+
+const ICON = artUrl("I1", "standard", 64), ICON_HI = artUrl("I1", "standard", 128);
+const ICON_SET = ICON && ICON_HI ? `${ICON} 1x, ${ICON_HI} 3x` : undefined;
 import { Countdown, RoundBanner, Scoreboard, StatusChip } from "./hud/MatchHud.jsx";
 import BumpLab from "./BumpLab.jsx";
 import { ConnectionChip, OnlineLobby } from "./online/OnlineLobby.jsx";
@@ -345,7 +349,7 @@ export default function BumpGame({ open, onExit, onClose }) {
                   <Scoreboard hud={hud} participants={participants} />
                 </div>
               ) : net ? <ConnectionChip status={net.status} rtt={onlineRef.current?.conn.stats.rtt} /> : (
-                <div className="bump-chip whitespace-nowrap"><span className="font-semibold">Runly Bump</span><span className="text-white/65 max-[440px]:hidden">Labs</span></div>
+                <div className="bump-chip whitespace-nowrap pl-2" data-testid="bump-brand-chip">{ICON && <img src={ICON} srcSet={ICON_SET} alt="" aria-hidden className="bump-chip-icon" decoding="async" />}<span className="font-semibold">Runly Bump</span><span className="text-white/65 max-[440px]:hidden">Labs</span></div>
               )}
               <div className="pointer-events-auto flex items-center gap-2">
                 {inMatch && !matchEnd && !isOnline && <button type="button" className="bump-icon-btn" onClick={paused ? resume : pause} disabled={!ready} aria-label={paused ? "Reanudar" : "Pausar"} data-testid="bump-pause">{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}</button>}

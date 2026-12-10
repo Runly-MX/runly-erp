@@ -5,6 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { EmptyState, SegmentedControl, SwitchField } from "@runly/ui";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { runly } from "../../../lib/runly";
+import { decorUrl } from "../brand.js";
+
+// Brand Assets Pack decoration for the empty leaderboard (falls back to the trophy icon without the file).
+const ISLAND = decorUrl("island-green-small");
+const IslandArt = () => <img src={ISLAND} alt="" aria-hidden className="h-auto w-11" decoding="async" />;
 
 const PERIODS = [{ value: "week", label: "Semana" }, { value: "month", label: "Mes" }, { value: "all", label: "Histórico" }];
 
@@ -53,7 +58,7 @@ export default function Stats({ token, device, onBack }) {
             <SwitchField id="bump-optin" label="Aparecer en la clasificación" description="Tus compañeros verán tu nombre y tus victorias. Puedes salir cuando quieras." checked={!!stats.optIn} onChange={setOptIn} touchTarget />
             <SegmentedControl ariaLabel="Periodo" options={PERIODS} value={period} onChange={setPeriod} />
             {board === null ? <p className="text-sm text-white/60">Cargando…</p> : board.length === 0 ? (
-              <EmptyState icon={Trophy} title="Sin partidas en este periodo" description="Cuentan las partidas con al menos dos personas que eligieron aparecer." />
+              <EmptyState icon={ISLAND ? IslandArt : Trophy} title="Sin partidas en este periodo" description="Cuentan las partidas con al menos dos personas que eligieron aparecer." />
             ) : (
               <ol className="flex flex-col gap-1" aria-label="Clasificación">
                 {board.map((r) => (

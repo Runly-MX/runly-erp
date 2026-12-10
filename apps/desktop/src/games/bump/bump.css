@@ -160,3 +160,21 @@
   .bump-icon-btn, .bump-jelly-btn, .bump-pick { transition: none; }
   .bump-icon-btn:active:not(:disabled), .bump-jelly-btn:active:not(:disabled), .bump-pick:active:not(:disabled) { transform: none; }
 }
+
+/* F06-BI Brand Assets Pack V1: official palette (brand.css of the pack, scoped to the game, never :root). */
+.bump-root, .bump-jelly-scope { --jelly-violet: #3b0767; --jelly-pearl: #ffffff; }
+/* Menu logo: fixed height, width from the aspect ratio, so it never stretches; compact wordmark on short screens. */
+.bump-logo { display: block; height: clamp(132px, 24vh, 208px); width: auto; aspect-ratio: 512 / 484; filter: drop-shadow(0 6px 18px rgba(8, 14, 40, 0.45)); }
+@media (max-height: 520px) { .bump-logo { height: 72px; aspect-ratio: 512 / 267; } }
+.bump-logo-spark { position: absolute; pointer-events: none; }
+.bump-logo-spark-a { width: 26px; top: 8%; right: -14px; }
+.bump-logo-spark-b { width: 18px; bottom: 14%; left: -10px; }
+@media (max-height: 520px) { .bump-logo-spark-a { width: 18px; top: -4px; right: -12px; } .bump-logo-spark-b { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .bump-logo-spark-a { animation: bump-twinkle 2.6s ease-in-out infinite; }
+}
+@keyframes bump-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.82); } }
+/* HUD brand chip and decorations in empty states and results. */
+.bump-chip-icon { width: 26px; height: 26px; border-radius: 7px; }
+.bump-empty-art { width: 96px; height: auto; opacity: 0.95; }
+.bump-crown { width: 30px; height: auto; }

@@ -5,6 +5,9 @@ import { Button } from "@runly/ui";
 import { LayoutGrid, RotateCcw, Settings2 } from "lucide-react";
 import Badge from "./Badge.jsx";
 import PoseCanvas from "./PoseCanvas.jsx";
+import { decorUrl } from "../brand.js";
+
+const CROWN = decorUrl("crown"); // Brand Assets Pack decoration over the winner; absent file = no crown
 
 export default function Results({ result, participants, art, reduced, onRematch, onSetup, onExit, me = 0, rematchLabel = "Revancha", setupLabel = "Configurar", exitLabel = "Salir", note = null }) {
   const first = useRef(null);
@@ -19,7 +22,12 @@ export default function Results({ result, participants, art, reduced, onRematch,
     <section className="bump-overlay bump-safe absolute inset-0 flex items-center justify-center p-3" aria-labelledby="bump-results-title" data-testid="bump-results">
       <div className={`bump-card dark flex max-h-full w-full max-w-md flex-col ${reduced ? "" : "bump-pop"}`}>
         <div className="flex shrink-0 items-center gap-3">
-          {winner !== null && <PoseCanvas char={art.chars[participants[winner].characterId]} characterId={participants[winner].characterId} clip="victory" size={72} reduced={reduced} label={`${participants[winner].name} celebra`} />}
+          {winner !== null && (
+            <span className="relative flex shrink-0 flex-col items-center">
+              {CROWN && <img src={CROWN} alt="" aria-hidden className="bump-crown -mb-2" decoding="async" data-testid="bump-crown" />}
+              <PoseCanvas char={art.chars[participants[winner].characterId]} characterId={participants[winner].characterId} clip="victory" size={72} reduced={reduced} label={`${participants[winner].name} celebra`} />
+            </span>
+          )}
           <div>
             <h2 id="bump-results-title" className="text-xl font-bold">{title}</h2>
             <p className="text-sm text-white/70">{winner === null ? "Nadie se impuso al terminar las rondas: comparten el primer lugar." : "Último Bumpy en pie."}</p>

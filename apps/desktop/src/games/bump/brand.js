@@ -17,7 +17,10 @@ export const ART_SLOTS = Object.freeze({
   A1: { name: "Portada del catálogo", path: (q) => `brand/catalog-cover-${tier(q)}.webp` },
   A2: { name: "Fondo del menú", path: (q, orientation = "landscape") => `brand/menu-backdrop-${orientation}-${tier(q)}.webp` },
   A2b: { name: "Capa frontal del fondo (paralaje, opcional)", path: (q, orientation = "landscape") => `brand/menu-backdrop-front-${orientation}-${tier(q)}.webp` },
-  L1: { name: "Logotipo Runly Bump Jelly World", path: () => "brand/logo.svg", fallbackPath: (q) => `brand/logo-${tier(q)}.webp` },
+  // Brand Assets Pack V1 RC1 (F06-BI): main emblem (about 1.06:1), compact wordmark (about 1.9:1), game icon. 512 / 256 px.
+  L1: { name: "Logotipo principal Jelly World", path: (q) => `brand/logo-main-${tier(q)}.webp` },
+  L2: { name: "Logotipo compacto", path: (q) => `brand/logo-compact-${tier(q)}.webp` },
+  I1: { name: "Icono del juego", path: (q, px = 64) => `brand/icon-${px >= 160 ? 256 : px >= 80 ? 128 : 64}.webp` },
   A3: { name: "Sombra de contacto", path: (q) => `fx/contact-shadow-${tier(q)}.webp` },
   A4: { name: "Impacto de Bump", path: (q) => `fx/impact-burst-${tier(q)}.webp` },
   A4b: { name: "Brillo de Brace", path: (q) => `fx/brace-shimmer-${tier(q)}.webp` },
@@ -39,5 +42,11 @@ export function audioLoader(name) {
   const canOgg = typeof Audio !== "undefined" && new Audio().canPlayType?.('audio/ogg; codecs="vorbis"') !== "";
   return AUDIO[`audio/${name}.${canOgg ? "ogg" : "m4a"}`] ?? AUDIO[`audio/${name}.m4a`] ?? AUDIO[`audio/${name}.ogg`] ?? null;
 }
+
+// UI decorations of the pack in use (crown: results winner; sparks: menu accents; island: empty states). Never collision
+// geometry or match sprites. -> URL or null.
+export const decorUrl = (name) => URLS[`brand/decor-${name}.webp`] ?? null;
+// srcset for the 512/256 logo pair, so the browser picks by displayed size and DPR.
+export const logoSrcSet = (id) => { const hi = artUrl(id, "standard"), lo = artUrl(id, "light"); return hi && lo ? `${lo} 256w, ${hi} 512w` : undefined; };
 
 export const presentSlots = () => Object.keys(ART_SLOTS).filter((id) => artUrl(id) || artUrl(id, "light"));
