@@ -192,6 +192,10 @@ const DialogHeader = function DialogHeader({ className, icon: Icon = null, tone 
         "flex shrink-0 flex-col gap-1.5 text-left mb-4 pr-6",
         BOTTOM_SHEET_STICKY_HEADER_CLASS,
         drag?.className,
+        // In the phone sheet the gap under the opaque sticky header is padding, so
+        // scrolled content never shows between the header and the body. Headers
+        // that set their own spacing (flush layouts: mb-0 + pb-3) keep it.
+        drag && !/(?:^|\s)(?:mb|pb)-/.test(className ?? "") && "max-md:mb-0 max-md:pb-4",
         className,
       )}
       {...props}

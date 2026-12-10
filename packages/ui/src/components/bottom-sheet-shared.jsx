@@ -15,7 +15,7 @@ export function useBottomSheetHeaderDrag() {
   const drag = useContext(BottomSheetDragContext);
   if (!drag) return null;
   return {
-    className: "max-md:touch-none max-md:select-none",
+    className: `max-md:touch-none max-md:select-none ${BOTTOM_SHEET_HEADER_FILL}`,
     onPointerDown: (event) => {
       if (event.target.closest?.(INTERACTIVE_SELECTOR)) return;
       drag.onPointerDown(event);
@@ -50,13 +50,17 @@ export const BOTTOM_SHEET_SURFACE_CLASS =
   "overflow-hidden rounded-t-2xl px-6 pt-6! pb-6 min-h-[50dvh] max-h-[85dvh] max-md:bg-[hsl(var(--card))]!";
 
 // Mobile-only sticky header behavior for SheetHeader / DialogHeader. Has no
-// effect when the header already sits outside the scroll region. Its
-// background is transparent (a separate fill never matched the glass surface and
-// read as a darker band); the blur keeps scrolled content under it legible.
-// On phones the header hugs the drag handle (no top padding);
+// effect when the header already sits outside the scroll region. Transparent with
+// a blur by default (the centered mobile modal sits on a glass surface); inside
+// the bottom sheet, BOTTOM_SHEET_HEADER_FILL (added via useBottomSheetHeaderDrag)
+// makes it opaque. On phones the header hugs the drag handle (no top padding);
 // there is no close button there: the sheet is dismissed by dragging.
 export const BOTTOM_SHEET_STICKY_HEADER_CLASS =
   "max-md:sticky max-md:top-0 max-md:z-10 max-md:bg-transparent max-md:backdrop-blur-md max-md:pt-0";
+// The phone bottom sheet is painted with --card (BOTTOM_SHEET_SURFACE_CLASS), so its
+// sticky header takes the same opaque fill: a transparent one let scrolled content
+// (images, cards) show through and read as overlapping the title.
+export const BOTTOM_SHEET_HEADER_FILL = "max-md:bg-[hsl(var(--card))] max-md:backdrop-blur-none";
 
 const SHEET_EASING = "280ms cubic-bezier(0.32, 0.72, 0, 1)";
 
