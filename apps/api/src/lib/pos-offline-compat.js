@@ -19,6 +19,7 @@ export const OFFLINE_POS_SCHEMA = [
   { migration: '20270130000000_pos_receipt_profile', table: 'pos_receipt_profile' },
   { migration: '20270131000000_pos_commerce_sync', table: 'pos_commerce_inbox' },
   { migration: '20270203000000_pos_offline_refunds', table: 'pos_refund', column: 'source' },
+  { migration: '20270212000000_edge_central_sync', table: 'edge_stock_delegation' }, // committedQuota reads it
 ]
 
 /** Contracts this server accepts from terminals (diagnostics and terminal-side compatibility). */

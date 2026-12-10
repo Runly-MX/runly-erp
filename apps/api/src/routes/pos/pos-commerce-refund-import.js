@@ -14,6 +14,8 @@ const UNITS = /^(0|[1-9]\d{0,6})$/;
 export const DISPOSITIONS = Object.freeze(['RESALABLE', 'DAMAGED', 'DEFECTIVE', 'INSPECTION', 'NOT_RECEIVED', 'WRITE_OFF']);
 export const REFUND_REASONS = Object.freeze(['WRONG_PRODUCT', 'DEFECT', 'DAMAGED', 'CAPTURE_ERROR', 'DUPLICATE_PURCHASE', 'DISSATISFIED', 'OTHER']);
 const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+/** Deterministic uuid-shaped request id (same derivation as the sale importer's uuidFrom). */
+const requestIdOf = (s) => { const h = sha(s); return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
 const same = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Pure content checks of a refund or a release (no database). `bad(code, reason)` throws REJECTED_INTEGRITY. */
@@ -61,6 +63,11 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
   async function saleOf(tx, device, saleId) {
     const order = await tx.posOrder.findFirst({ where: { id: saleId, companyId: device.companyId }, include: { lines: true } });
     if (order) {
+      // F03-C, central side: only the Edge that holds the sale's refund authority may consolidate a refund of it.
+      if (device.edgeOrigin) {
+        if (order.source !== 'OFFLINE_DEVICE' || order.outletId !== device.branchId || order.refundAuthority !== 'EDGE' || order.refundAuthorityRef !== `edge:${device.edgeOrigin.edgeId}`) authorityConflict('La venta no pertenece a la autoridad de este Edge.');
+        return order;
+      }
       // Under an Edge (shared stock) the sale belongs to the establishment: any terminal of its outlet may refund it.
       if (sharedStock) {
         if (order.source !== 'OFFLINE_DEVICE' || order.outletId !== device.branchId) authorityConflict('La venta no pertenece a la sucursal de este Edge.');
@@ -94,7 +101,7 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
     // One order at a time: concurrent online and imported refunds of the same sale serialize here.
     await commands.lock(tx, `refund-order:${companyId}:${order.id}`);
     const fresh = await tx.posOrder.findUnique({ where: { id: order.id } });
-    if (fresh.refundAuthority !== (sharedStock ? 'EDGE' : 'DEVICE')) authorityConflict(sharedStock ? 'La autoridad de devolución de la venta no es de este Edge.' : 'La autoridad de devolución de la venta ya no es del dispositivo.');
+    if (fresh.refundAuthority !== (sharedStock || device.edgeOrigin ? 'EDGE' : 'DEVICE')) authorityConflict(sharedStock ? 'La autoridad de devolución de la venta no es de este Edge.' : 'La autoridad de devolución de la venta ya no es del dispositivo.');
     if (await tx.posRefund.findFirst({ where: { orderId: order.id, source: 'ONLINE' }, select: { id: true } })) authorityConflict('La venta ya tiene devoluciones hechas en la instancia.');
     if (session.status !== 'OPEN') reconcile('SESSION_CLOSED', 'La devolución llegó después del cierre de su caja.', 'GRAVE');
     if (session.currency && order.currency && session.currency !== order.currency) reconcile('CURRENCY_MISMATCH', 'La caja de la devolución usa otra moneda.', 'GRAVE');
@@ -143,6 +150,14 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
         try { stockRestored = await stock.reverse(tx, order, line, Number(l.quantity), p.refundId, p.operatorId); } catch (err) {
           if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${line.sku ?? line.productName}: ${err.message}`);
           throw err;
+        }
+        // F03-C: the restocked unit is physically at the Edge (its ledger already took it back): it stays held by the Edge.
+        if (stockRestored && device.edgeOrigin) {
+          const [d] = await tx.$queryRaw`SELECT id::text AS id FROM edge_stock_delegation WHERE edge_id = ${device.edgeOrigin.edgeId}::uuid AND product_id = ${line.productId}::uuid
+            AND COALESCE(variant_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(${line.variantId ?? null}::uuid, '00000000-0000-0000-0000-000000000000'::uuid) FOR UPDATE`;
+          if (!d) reconcile('QUOTA_MISSING', `El Edge no tiene delegación de ${line.sku ?? line.productName} para reincorporar la devolución.`);
+          await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId: d.id, requestId: requestIdOf(`edge-refund:${p.refundId}:${line.id}`), kind: 'RETURNED', delta: Number(l.quantity) } });
+          await tx.edgeStockDelegation.update({ where: { id: d.id }, data: { returned: { increment: Number(l.quantity) }, version: { increment: 1 }, updatedAt: new Date(now()) } });
         }
       }
       await tx.posRefundLine.create({ data: { refundId: p.refundId, orderLineId: line.id, quantity: l.quantity, amount: l.amount, taxAmount: l.taxAmount, subtotalAmount: l.netBase,

@@ -19,7 +19,7 @@ import { createPosCommercialRouter } from '../src/routes/pos/pos-commercial-rout
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...opts })
 
-export async function startRealBackend({ products = 300, variableEvery = 10 } = {}) {
+export async function startRealBackend({ products = 300, variableEvery = 10, empty = false } = {}) {
   const temp = mkdtempSync(join(tmpdir(), 'runly-f01e-'))
   const name = `runly-f01e-${randomUUID().slice(0, 10)}`
   const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim()
@@ -47,6 +47,8 @@ export async function startRealBackend({ products = 300, variableEvery = 10 } = 
     psql(execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', join(root, 'prisma/schema.prisma'), '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }))
     db = new PrismaClient({ adapter: new PrismaPg({ connectionString: `postgresql://postgres@${port}/f01e` }) })
     const uuid = async () => (await db.$queryRaw`SELECT uuidv7()::text id`)[0].id
+    // F03-C: a bare database with the current schema (a hybrid Edge receives everything from its central instance).
+    if (empty) return { databaseUrl: `postgresql://postgres@${port}/f01e`, db, uuid, stop, sql: psql }
 
     // Tenant: administrator (can provision/revoke), supervisor and cashier (terminal use), outlets, settings, catalog.
     const perm = {}

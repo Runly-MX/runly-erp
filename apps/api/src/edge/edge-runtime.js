@@ -9,7 +9,7 @@
 // only re-signs the identity (new generation) and signs trust updates (retirement of the operational key).
 // The mode comes from the signed identity, never from an environment variable.
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve, relative, isAbsolute } from 'node:path'
 import { signEdgeIdentity, verifyEdgeIdentity } from '@runly/local-identity'
 import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyEd25519 } from '@runly/local-identity/node'
@@ -22,12 +22,17 @@ const inside = (dir, file) => { const r = relative(resolve(dir), resolve(file));
 
 export class EdgeError extends Error { constructor(message, code) { super(message); this.code = code } }
 
-/** Creates a PERMANENT Edge for an existing company and outlet of this Edge's database. Refuses to overwrite. */
-export async function initEdge({ dataDir, custodyFile, prisma, companyId, outletId, name, now = Date.now() }) {
+/**
+ * Creates an Edge. PERMANENT: for an existing company and outlet of this Edge's database. HYBRID (F03-C): the database
+ * may be empty; company, outlet and catalog arrive from the central instance after linking and approval, and the
+ * identity only CLAIMS the scope until the central registration confirms it. The mode is signed; it never changes later.
+ */
+export async function initEdge({ dataDir, custodyFile, prisma, companyId, outletId, name, mode = 'PERMANENT', now = Date.now() }) {
+  if (!['PERMANENT', 'HYBRID'].includes(mode)) throw new EdgeError('Modo inválido.', 'INVALID_MODE')
   if (existsSync(join(dataDir, 'edge.json'))) throw new EdgeError('Este directorio ya tiene un Edge inicializado.', 'ALREADY_INITIALIZED')
   if (!custodyFile || inside(dataDir, custodyFile)) throw new EdgeError('La custodia de la clave raíz debe quedar fuera del directorio de datos.', 'CUSTODY_INSIDE_DATA')
   if (existsSync(custodyFile)) throw new EdgeError('El archivo de custodia ya existe.', 'CUSTODY_EXISTS')
-  const outlet = await prisma.posOutlet.findFirst({ where: { id: outletId, companyId } })
+  const outlet = mode === 'HYBRID' ? true : await prisma.posOutlet.findFirst({ where: { id: outletId, companyId } })
   if (!outlet) throw new EdgeError('La sucursal no pertenece a la empresa en esta base de datos.', 'SCOPE_NOT_FOUND')
   const existing = await prisma.instanceConfig.findUnique({ where: { key: 'instance_id' } })
   const [{ id }] = existing ? [{ id: existing.value }] : await prisma.$queryRaw`SELECT uuidv7()::text AS id`
@@ -37,7 +42,7 @@ export async function initEdge({ dataDir, custodyFile, prisma, companyId, outlet
   }
   const root = generateKeyPair(), signing = generateKeyPair()
   const ca = createEdgeCa({ edgeId: id })
-  const identity = await signEdgeIdentity({ edgeId: id, mode: 'PERMANENT', name, companyId, outletId, signingKid: kidOf(signing.publicKey), caFingerprint: ca.fingerprint, generation: 1, createdAt: now },
+  const identity = await signEdgeIdentity({ edgeId: id, mode, name, companyId, outletId, signingKid: kidOf(signing.publicKey), caFingerprint: ca.fingerprint, generation: 1, createdAt: now },
     { kid: 'root', sign: signerFor(root.privateKey) })
   write(custodyFile, JSON.stringify({ v: 'runly.edge-root-custody/v1', edgeId: id, publicKey: root.publicKey, pkcs8: root.pkcs8 }))
   write(join(dataDir, 'secrets', 'signing.key'), signing.pkcs8)
@@ -60,10 +65,22 @@ export async function loadEdge({ dataDir, prisma }) {
   const dbEdge = await prisma.instanceConfig.findUnique({ where: { key: 'edge_id' } })
   const dbInstance = await prisma.instanceConfig.findUnique({ where: { key: 'instance_id' } })
   if (dbEdge?.value !== v.identity.edgeId || dbInstance?.value !== v.identity.edgeId) throw new EdgeError('La base de datos no pertenece a este Edge.', 'DATABASE_MISMATCH')
+  if (state.upstream && v.identity.mode !== 'HYBRID') throw new EdgeError('Un Edge permanente no tiene instancia superior.', 'MODE_MISMATCH')
   return {
     identity: v.identity, rootKey: state.rootKey, caCertPem: state.caCertPem, caKeyPem: readFileSync(join(dataDir, 'secrets', 'ca.key'), 'utf8'),
-    signingPkcs8, admins: state.admins ?? [], dataDir,
+    signingPkcs8, admins: state.admins ?? [], dataDir, upstream: state.upstream ?? null,
   }
+}
+
+/**
+ * F03-C: persists the hybrid Edge's link to its central instance (url, pinned CA, central trust, registration, link
+ * state, last accepted delegation). Atomic replace, so a crash never leaves a half-written edge.json.
+ */
+export function saveUpstream(dataDir, upstream) {
+  const file = join(dataDir, 'edge.json'), state = JSON.parse(readFileSync(file, 'utf8'))
+  if (!['HYBRID'].includes(JSON.parse(Buffer.from(state.identity.split('.')[0], 'base64url').toString('utf8')).mode)) throw new EdgeError('Solo un Edge híbrido se vincula a una instancia superior.', 'MODE_MISMATCH')
+  write(`${file}.tmp`, JSON.stringify({ ...state, upstream }, null, 1))
+  renameSync(`${file}.tmp`, file)
 }
 
 // ---- local administrators (no cloud session needed) ----------------------------------------------------------

@@ -46,20 +46,23 @@ function limiter(max, windowMs, now) {
   }
 }
 
-export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = {} }) {
+export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = {}, upstream = null }) {
   const { identity } = edge
   const topology = identity.mode === 'PERMANENT' ? 'EDGE_PERMANENT' : 'EDGE_HYBRID'
   const env = { RUNLY_OFFLINE_SIGNING_KEY: edge.signingPkcs8, RUNLY_OFFLINE_RECOVERY_PUBLIC_KEY: edge.rootKey.publicKey }
   const service = createOfflineDeviceService({ prisma, now, env })
+  // F03-C: a linked hybrid Edge acts on the delegation its upstream verified and renews; edge.delegation* stay for labs.
+  const delegationNow = () => (upstream ? upstream.delegation() : edge.delegation ?? null)
   const commercialAuthority = async () => {
     const base = { edgeId: identity.edgeId, companyId: identity.companyId, outletId: identity.outletId }
     if (identity.mode === 'PERMANENT') return { ...base, kind: 'PERMANENT_EDGE', generation: identity.generation }
-    // Real delegation provisioning is F03-C; an arbitrary resources object cannot stamp a commercial event.
-    if (!edge.delegationToken || !edge.centralTrust) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
-    const verified = await verifyDelegation(edge.delegationToken, { trust: edge.centralTrust, edgeId: identity.edgeId, now: now(), minGeneration: edge.minAuthorityGeneration ?? 0, verify: verifyEd25519 })
+    const cur = upstream ? upstream.current() : { token: edge.delegationToken, trust: edge.centralTrust, minGeneration: edge.minAuthorityGeneration ?? 0 }
+    // An arbitrary resources object cannot stamp a commercial event: only a delegation signed by the central trust.
+    if (!cur?.token || !cur.trust) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
+    const verified = await verifyDelegation(cur.token, { trust: cur.trust, edgeId: identity.edgeId, now: now(), minGeneration: cur.minGeneration, verify: verifyEd25519 })
     const d = verified.delegation
     if (!verified.ok || d.edgeKey !== rawPublicKey(privateKeyFromPkcs8(edge.signingPkcs8)) || d.companyId !== identity.companyId || d.outletId !== identity.outletId || !COMMERCE.every(([resource, op]) => edgeMay({ topology, resource, op, delegation: d }).ok)) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
-    return { ...base, kind: 'DELEGATED_EDGE', generation: d.generation, delegationRef: createHash('sha256').update(edge.delegationToken).digest('hex') }
+    return { ...base, kind: 'DELEGATED_EDGE', generation: d.generation, delegationRef: createHash('sha256').update(cur.token).digest('hex') }
   }
   const commercialEvents = createEdgeCommercialEvents({ prisma, authority: commercialAuthority, sign: service.sign })
   const sessions = new Map()
@@ -133,7 +136,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   app.post('/offline-devices/provision', async (c, next) => {
     const b = await c.req.json().catch(() => ({}))
     if (b.branchId !== identity.outletId) return c.json({ error: 'La caja debe pertenecer a la sucursal de este Edge.', code: 'EDGE_SCOPE' }, 403)
-    if (!edgeMay({ topology, resource: 'identity', op: 'issue' }).ok) return c.json({ code: 'NOT_EDGE_AUTHORITY' }, 409)
+    if (!edgeMay({ topology, resource: 'identity', op: 'issue', delegation: delegationNow() }).ok) return c.json({ code: 'NOT_EDGE_AUTHORITY' }, 409)
     await next()
     if (c.res.status < 300) await audit('edge.terminal.provisioned', session(c)?.profileId, { label: String(b.label ?? '').slice(0, 80) })
   })
@@ -157,7 +160,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     const needs=[...baseNeeds]
     if(requestUrl.pathname==='/offline-devices/sync/history'&&['sessions','session'].includes(requestUrl.searchParams.get('kind')))needs.push(['cashSessions','read'])
     for (const [resource, op] of needs) {
-      const may = edgeMay({ topology, resource, op, delegation: edge.delegation ?? null })
+      const may = edgeMay({ topology, resource, op, delegation: delegationNow() })
       if (!may.ok) return c.json({ error: 'Este Edge todavía no tiene autoridad para esta operación; los datos de la caja se conservan.', code: may.code, resource, op }, 409)
     }
     return next()
@@ -189,15 +192,28 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
       address, service: { state: 'RUNNING', uptimeSec: Math.round(process.uptime()), memoryMb: Math.round(process.memoryUsage().rss / 1048576) },
       storage: { database: 'postgresql', bytes: Number(size[0]?.bytes ?? 0) },
       terminals: Array.isArray(devices)?devices.filter((d)=>d.branchId===identity.outletId):devices, catalog: { products, lastChangeAt: latest._max.updatedAt },
-      connectivity: { upstream: identity.mode === 'PERMANENT' ? 'none' : 'central', internetRequired: false },
+      connectivity: { upstream: identity.mode === 'PERMANENT' ? 'none' : 'central', internetRequired: false, linkState: upstream?.linkState ?? (identity.mode === 'PERMANENT' ? null : 'UNLINKED') },
       capabilities: EDGE_IMPLEMENTED, incidents,
     } })
+  })
+  // F03-C sync center: link state, delegation window, pending events and acks, and a manual "sync now".
+  app.get('/edge/sync', admin, async (c) => c.json({ data: upstream ? await upstream.status() : { linkState: identity.mode === 'PERMANENT' ? 'NONE' : 'UNLINKED' } }))
+  app.post('/edge/sync/run', admin, async (c) => {
+    if (!upstream) return c.json({ error: 'Este Edge no está vinculado a una instancia central.', code: 'NOT_LINKED' }, 409)
+    await upstream.cycle()
+    await audit('edge.sync.manual', c.get('actorId'))
+    return c.json({ data: await upstream.status() })
+  })
+  app.get('/edge/sync/acks', admin, async (c) => {
+    const state = c.req.query('state')
+    const rows = await prisma.edgeUpstreamAck.findMany({ where: state ? { state } : {}, orderBy: { cursor: 'desc' }, take: 100, select: { eventId: true, cursor: true, opId: true, state: true, reasonCode: true, centralRef: true, updatedAt: true } })
+    return c.json({ data: rows.map((r) => ({ ...r, cursor: String(r.cursor) })) })
   })
   // Authorized catalog change (price, availability). Terminals pick it up through the same projection cursor.
   app.patch('/edge/catalog/products/:id', admin, async (c) => {
     const b = await c.req.json().catch(() => ({}))
     for (const [res, op] of [['catalog', 'configure'], ...(b.price !== undefined ? [['prices', 'configure']] : [])]) {
-      const may = edgeMay({ topology, resource: res, op })
+      const may = edgeMay({ topology, resource: res, op, delegation: delegationNow() })
       if (!may.ok) return c.json({ code: may.code, resource: res, op }, 409)
     }
     const data = {}
@@ -211,7 +227,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     return c.json({ data: { id: after.id, price: String(after.price), enabled: after.enabled, priceVersion: after.priceVersion } })
   })
   // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
-  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>edgeMay({topology,resource:'folios',op:'reserve',delegation:edge.delegation??null}) }))
+  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}) }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
 
   app.notFound((c) => c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404))
@@ -219,11 +235,11 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
 }
 
 /** HTTPS server for the Edge's current names and addresses; the certificate is re-issued at every start. */
-export async function startEdgeServer({ prisma, edge, host = '127.0.0.1', port = 0, names = [] }) {
+export async function startEdgeServer({ prisma, edge, host = '127.0.0.1', port = 0, names = [], upstream = null }) {
   const all = [...new Set(['localhost', '127.0.0.1', hostname().toLowerCase(), host, ...names].filter((n) => n && n !== '0.0.0.0'))]
   const tls = issueServerCert({ caCertPem: edge.caCertPem, caKeyPem: edge.caKeyPem, edgeId: edge.identity.edgeId, names: all })
   const address = {}
-  const { app, peers } = createEdgeApp({ prisma, edge, address })
+  const { app, peers } = createEdgeApp({ prisma, edge, address, upstream })
   const server = createServer({ key: tls.keyPem, cert: tls.chainPem, minVersion: 'TLSv1.2' }, async (req, res) => {
     try {
       const chunks = []; for await (const ch of req) chunks.push(ch)

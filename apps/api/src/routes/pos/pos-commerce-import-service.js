@@ -22,7 +22,8 @@ export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_O
   'commerce.refund.commit': 'REFUND', 'commerce.refund.release': 'REFUND_RELEASE' });
 export const FINAL_STATES = Object.freeze(['APPLIED', 'DUPLICATE', 'RECONCILE', 'RESOLVED', 'REJECTED_INTEGRITY', 'REJECTED_AUTH']);
 /** Reasons a reviewer may accept after looking at the evidence. Integrity, identity and folio conflicts are never acceptable. */
-export const REVIEWABLE = Object.freeze(['AFTER_REVOCATION', 'DEVICE_LOST', 'KEY_COMPROMISED', 'LEASE_REVOKED', 'QUOTA_EXPIRED', 'QUOTA_EXCEEDED', 'FUTURE_TIME']);
+export const REVIEWABLE = Object.freeze(['AFTER_REVOCATION', 'DEVICE_LOST', 'KEY_COMPROMISED', 'LEASE_REVOKED', 'QUOTA_EXPIRED', 'QUOTA_EXCEEDED', 'FUTURE_TIME',
+  'DELEGATION_WINDOW', 'DELEGATION_REVOKED', 'GENERATION_FENCED']);
 export const ACK_VERSION = 'runly.commerce-ack/v1';
 export const ackMessage = (a) => [ACK_VERSION, a.instanceId, a.deviceId, a.opId, a.entityId ?? '', a.payloadHash ?? '', a.state, a.centralRef ?? ''].join('|');
 export const MAX_BATCH = 200;
@@ -42,7 +43,7 @@ const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) =
 export function entityOf(type, p) {
   return { SALE: p?.saleId, CASH_SESSION_OPEN: p?.sessionId, CASH_MOVEMENT: p?.movementId, CASH_SESSION_CLOSE: p?.sessionId, REFUND: p?.refundId, REFUND_RELEASE: p?.releaseId }[type];
 }
-const localAtOf = (type, p) => ({ SALE: p.localAt, CASH_SESSION_OPEN: p.openedAt, CASH_MOVEMENT: p.localAt, CASH_SESSION_CLOSE: p.closedAt, REFUND: p.localAt, REFUND_RELEASE: p.localAt }[type]);
+export const localAtOf = (type, p) => ({ SALE: p.localAt, CASH_SESSION_OPEN: p.openedAt, CASH_MOVEMENT: p.localAt, CASH_SESSION_CLOSE: p.closedAt, REFUND: p.localAt, REFUND_RELEASE: p.localAt }[type]);
 
 /** Pure content checks (no database). Throws REJECTED_INTEGRITY: the payload is not what a genuine terminal builds. */
 export function checkIntegrity(type, p, attachments) {
@@ -195,6 +196,10 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       if (!product.trackStock) continue;
       const variantId = snap.variantId ?? null, qty = Number(c.qty);
       await commands.lock(tx, `catalog:item:${companyId}:${snap.productId}:${variantId ?? 'base'}`);
+      if (device.edgeOrigin) {
+        await consumeEdgeDelegation(tx, device, p, order, lines, snap, c, reviewed);
+        continue;
+      }
       if (sharedStock) {
         for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
           try {
@@ -235,8 +240,48 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     }
   }
 
+  /**
+   * F03-C, central side: a sale an Edge consolidated consumes the stock delegated to that Edge (never the outlet's free
+   * stock). Consumption first, then the ledger outflow, as with terminal quotas: the outlet's free stock is unchanged.
+   */
+  async function consumeEdgeDelegation(tx, device, p, order, lines, snap, c, reviewed) {
+    const companyId = device.companyId, variantId = snap.variantId ?? null, qty = Number(c.qty);
+    const [d] = await tx.$queryRaw`SELECT id::text AS id, assigned, consumed, returned, released FROM edge_stock_delegation WHERE edge_id = ${device.edgeOrigin.edgeId}::uuid
+      AND product_id = ${snap.productId}::uuid AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) FOR UPDATE`;
+    if (!d) reconcile('QUOTA_MISSING', `El Edge no tenía existencias delegadas de ${snap.sku}.`);
+    const held = d.assigned - d.released - d.consumed + d.returned;
+    if (qty > held && !reviewed) reconcile('QUOTA_EXCEEDED', `El Edge vendió ${qty} de ${snap.sku} con ${held} delegadas pendientes.`);
+    const take = Math.min(qty, held);
+    if (take > 0) {
+      await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId: d.id, requestId: uuidFrom(`edge-sale:${order.id}:${c.itemId}`), kind: 'CONSUMED', delta: take } });
+      await tx.edgeStockDelegation.update({ where: { id: d.id }, data: { consumed: { increment: take }, version: { increment: 1 }, updatedAt: new Date(now()) } });
+    }
+    for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
+      try {
+        await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: -Number(line.quantity),
+          operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta en Edge ${p.folio.text}` });
+      } catch (err) {
+        if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
+        throw err;
+      }
+    }
+  }
+
+  /** F03-C, central side: the folio must fall inside a range the central instance delegated to this Edge. */
+  async function edgeLeaseOf(tx, device, p) {
+    const companyId = device.companyId;
+    const series = await tx.posReceiptSeries.findFirst({ where: { id: p.seriesId, companyId } });
+    if (!series || series.terminalId !== device.terminalId || series.issuer !== 'DEVICE' || series.code !== p.folio.series) reconcile('LEASE_INVALID', 'La serie del folio no pertenece a esta terminal.', 'GRAVE');
+    const n = BigInt(p.folio.number);
+    const d = await tx.edgeFolioDelegation.findFirst({ where: { companyId, edgeId: device.edgeOrigin.edgeId, seriesId: series.id, rangeFrom: { lte: n }, rangeTo: { gte: n } } });
+    if (!d) reconcile('LEASE_INVALID', 'El folio está fuera de los rangos delegados a este Edge.', 'GRAVE');
+    const lease = await tx.posFolioLease.findUnique({ where: { id: d.leaseId } });
+    return { series, lease: { status: d.status === 'REVOKED' ? 'REVOKED' : lease.status, revokedAt: lease.revokedAt ?? null }, n };
+  }
+
   /** The device series and lease a folio was taken from (sales and refunds share the device's series). */
   async function leaseOf(tx, device, p) {
+    if (device.edgeOrigin) return edgeLeaseOf(tx, device, p);
     const companyId = device.companyId;
     const series = await tx.posReceiptSeries.findFirst({ where: { id: p.seriesId, companyId } });
     if (!series || series.terminalId !== device.terminalId || series.issuer !== 'DEVICE' || series.code !== p.folio.series) reconcile('LEASE_INVALID', 'La serie del folio no pertenece a esta terminal.', 'GRAVE');
@@ -250,6 +295,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
     if (sharedStock) await authorizeEdgeSale(device, p);
+    // Central side of an Edge sale: the Edge checked its grant; the operator must still be a member of the company here.
+    if (device.edgeOrigin && !await tx.membership.findFirst({ where: { companyId, userId: p.operatorId }, select: { id: true } })) reconcile('OPERATOR_UNKNOWN', 'El operador de la venta no pertenece a la empresa.', 'GRAVE');
     const session = await sessionOf(tx, device, p.sessionId);
     const { series, lease, n } = await leaseOf(tx, device, p);
     if (!reviewed && lease.status === 'REVOKED' && lease.revokedAt && p.localAt > lease.revokedAt.getTime()) reconcile('LEASE_REVOKED', 'El rango de folios estaba revocado al vender.');
@@ -271,7 +318,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       taxSnapshot: { source: 'OFFLINE_DEVICE', lines: p.lines.map((l) => ({ itemId: l.snapshot.itemId, rate: l.snapshot.tax.rate, included: l.snapshot.tax.included })) },
       source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()),
       // F02-E2: a terminal that may refund offline keeps exclusive refund authority over its sales until it releases them.
-      ...(sharedStock ? { refundAuthority: 'EDGE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `edge:${device.id}` }
+      ...(device.edgeOrigin ? { refundAuthority: 'EDGE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `edge:${device.edgeOrigin.edgeId}` }
+        : sharedStock ? { refundAuthority: 'EDGE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `edge:${device.id}` }
         : device.capabilities?.includes('pos.return.create') ? { refundAuthority: 'DEVICE', refundAuthorityAt: new Date(now()), refundAuthorityRef: `device:${device.id}` } : {}) } });
     const lines = [];
     for (const l of p.lines) {
@@ -371,6 +419,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
             reject('REJECTED_AUTH', 'CLIENT_AUTHORITY_METADATA', 'El origen y la autoridad solo los determina el servidor.');
           }
           checkPolicy(device, type, op.payload, { channel, reviewed, nowMs: now() });
+          // F03-C: authority defects of an Edge event found by the central receiver (window, revoked delegation, old generation).
+          if (device.edgeOrigin?.violation && !reviewed) reconcile(device.edgeOrigin.violation.code, device.edgeOrigin.violation.reason);
           const apply = { SALE: () => applySale(tx, device, op, op.payload, op.attachments, reviewed), CASH_SESSION_OPEN: () => applyOpen(tx, device, op, op.payload),
             CASH_MOVEMENT: () => applyMovement(tx, device, op, op.payload), CASH_SESSION_CLOSE: () => applyClose(tx, device, op, op.payload),
             REFUND: () => refunds.applyRefund(tx, device, op, op.payload, op.attachments, reviewed), REFUND_RELEASE: () => refunds.applyRelease(tx, device, op, op.payload) }[type];

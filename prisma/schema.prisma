@@ -8228,3 +8228,180 @@ model GameCompanySettings {
 
   @@map("game_company_settings")
 }
+
+// ---- F03-C: Edge-to-central synchronization (docs/superpowers/specs/2026-12-09-edge-f03c-central-sync-design.md) ----
+// Central side: registry of establishment Edges, their signed delegations, stock and folio delegations, and the durable
+// receipt of every commercial event an Edge sent. Edge side: verified upstream acks, applied stock delegations and
+// two-phase stock releases. Both live in the same schema; each side only writes its own tables.
+model EdgeInstallation {
+  id                  String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId           String    @db.Uuid @map("company_id")
+  outletId            String    @db.Uuid @map("outlet_id")
+  name                String
+  edgeId              String?   @unique @db.Uuid @map("edge_id")
+  status              String    @default("PENDING_ENROLLMENT")
+  revocationKind      String?   @map("revocation_kind")
+  revokedAt           DateTime? @map("revoked_at")
+  revokedBy           String?   @db.Uuid @map("revoked_by")
+  revokeReason        String?   @map("revoke_reason")
+  enrollmentHash      String?   @map("enrollment_hash")
+  enrollmentExpiresAt DateTime? @map("enrollment_expires_at")
+  rootKey             String?   @map("root_key")
+  signingKey          String?   @map("signing_key")
+  signingKid          String?   @map("signing_kid")
+  caFingerprint       String?   @map("ca_fingerprint")
+  generation          Int       @default(1)
+  protocolVersion     String?   @map("protocol_version")
+  edgeVersion         String?   @map("edge_version")
+  recoveryUntil       DateTime? @map("recovery_until")
+  lastSeenAt          DateTime? @map("last_seen_at")
+  lastCursor          BigInt    @default(0) @map("last_cursor")
+  bundleVersion       String?   @map("bundle_version")
+  createdBy           String    @db.Uuid @map("created_by")
+  approvedBy          String?   @db.Uuid @map("approved_by")
+  approvedAt          DateTime? @map("approved_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @default(now()) @map("updated_at")
+
+  @@index([companyId, outletId])
+  @@map("edge_installation")
+}
+
+model EdgeDelegation {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId      String    @db.Uuid @map("company_id")
+  outletId       String    @db.Uuid @map("outlet_id")
+  installationId String    @db.Uuid @map("installation_id")
+  edgeId         String    @db.Uuid @map("edge_id")
+  generation     Int
+  resources      Json
+  notBefore      DateTime  @map("not_before")
+  notAfter       DateTime  @map("not_after")
+  tokenHash      String    @unique @map("token_hash")
+  token          String
+  status         String    @default("ACTIVE")
+  issuedBy       String?   @db.Uuid @map("issued_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  revokedAt      DateTime? @map("revoked_at")
+
+  @@index([edgeId, createdAt])
+  @@map("edge_delegation")
+}
+
+model EdgeStockDelegation {
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId        String   @db.Uuid @map("company_id")
+  outletId         String   @db.Uuid @map("outlet_id")
+  edgeId           String   @db.Uuid @map("edge_id")
+  productId        String   @db.Uuid @map("product_id")
+  variantId        String?  @db.Uuid @map("variant_id")
+  assigned         Int      @default(0)
+  consumed         Int      @default(0)
+  returned         Int      @default(0)
+  released         Int      @default(0)
+  releaseRequested Int      @default(0) @map("release_requested")
+  status           String   @default("ACTIVE")
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @map("updated_at")
+
+  @@index([companyId, outletId, productId])
+  @@index([edgeId])
+  @@map("edge_stock_delegation")
+}
+
+model EdgeStockDelegationEvent {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId    String   @db.Uuid @map("company_id")
+  delegationId String   @db.Uuid @map("delegation_id")
+  requestId    String   @db.Uuid @map("request_id")
+  kind         String
+  delta        Int
+  actorId      String?  @db.Uuid @map("actor_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@unique([companyId, requestId])
+  @@index([delegationId])
+  @@map("edge_stock_delegation_event")
+}
+
+model EdgeFolioDelegation {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId  String   @db.Uuid @map("company_id")
+  edgeId     String   @db.Uuid @map("edge_id")
+  seriesId   String   @db.Uuid @map("series_id")
+  leaseId    String   @unique @db.Uuid @map("lease_id")
+  rangeFrom  BigInt   @map("range_from")
+  rangeTo    BigInt   @map("range_to")
+  generation Int
+  status     String   @default("ACTIVE")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([edgeId, seriesId])
+  @@map("edge_folio_delegation")
+}
+
+model EdgeSyncReceipt {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String    @db.Uuid @map("company_id")
+  edgeId        String    @db.Uuid @map("edge_id")
+  eventId       String    @db.Uuid @map("event_id")
+  cursor        BigInt
+  opId          String    @db.Uuid @map("op_id")
+  opType        String    @map("op_type")
+  terminalId    String?   @db.Uuid @map("terminal_id")
+  inboxId       String?   @db.Uuid @map("inbox_id")
+  integrityHash String    @map("integrity_hash")
+  generation    Int
+  delegationRef String    @map("delegation_ref")
+  state         String
+  reasonCode    String?   @map("reason_code")
+  centralRef    String?   @map("central_ref")
+  localAt       DateTime? @map("local_at")
+  envelope      Json
+  ack           Json?
+  receivedAt    DateTime  @default(now()) @map("received_at")
+  appliedAt     DateTime? @map("applied_at")
+  updatedAt     DateTime  @default(now()) @map("updated_at")
+
+  @@unique([edgeId, eventId])
+  @@index([companyId, edgeId, state])
+  @@map("edge_sync_receipt")
+}
+
+model EdgeUpstreamAck {
+  eventId    String   @id @db.Uuid @map("event_id")
+  cursor     BigInt
+  opId       String   @db.Uuid @map("op_id")
+  state      String
+  centralRef String?  @map("central_ref")
+  reasonCode String?  @map("reason_code")
+  ack        Json
+  receivedAt DateTime @default(now()) @map("received_at")
+  updatedAt  DateTime @default(now()) @map("updated_at")
+
+  @@index([state])
+  @@map("edge_upstream_ack")
+}
+
+model EdgeAppliedStock {
+  delegationId    String   @id @db.Uuid @map("delegation_id")
+  productId       String   @db.Uuid @map("product_id")
+  variantId       String?  @db.Uuid @map("variant_id")
+  appliedAssigned Int      @default(0) @map("applied_assigned")
+  updatedAt       DateTime @default(now()) @map("updated_at")
+
+  @@map("edge_applied_stock")
+}
+
+model EdgeStockRelease {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  requestId    String    @unique @db.Uuid @map("request_id")
+  delegationId String    @db.Uuid @map("delegation_id")
+  quantity     Int
+  state        String    @default("PENDING")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  ackedAt      DateTime? @map("acked_at")
+
+  @@map("edge_stock_release")
+}

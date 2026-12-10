@@ -8,11 +8,19 @@ import { createPosCommandService } from './pos-command-service.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NIL = '00000000-0000-0000-0000-000000000000';
 
-/** Units of an item (outlet) held by active quotas and not yet consumed. Used by online stock checks. */
+/**
+ * Units of an item (outlet) held by active terminal quotas and not yet consumed, plus units held by establishment Edges
+ * (F03-C). An Edge delegation holds its units whatever its status: expiry or revocation is no evidence they were not
+ * sold, so only an explicit release (or consumption known to the instance) frees them.
+ */
 export async function committedQuota(tx, companyId, outletId, productId, variantId) {
-  const rows = await tx.$queryRaw`SELECT COALESCE(SUM(assigned - consumed), 0)::int AS n FROM pos_terminal_stock_quota
-    WHERE company_id = ${companyId}::uuid AND outlet_id = ${outletId}::uuid AND product_id = ${productId}::uuid
-      AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status = 'ACTIVE'`;
+  const rows = await tx.$queryRaw`SELECT (
+    (SELECT COALESCE(SUM(assigned - consumed), 0) FROM pos_terminal_stock_quota
+      WHERE company_id = ${companyId}::uuid AND outlet_id = ${outletId}::uuid AND product_id = ${productId}::uuid
+        AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status = 'ACTIVE')
+    + (SELECT COALESCE(SUM(assigned - released - consumed + returned), 0) FROM edge_stock_delegation
+      WHERE company_id = ${companyId}::uuid AND outlet_id = ${outletId}::uuid AND product_id = ${productId}::uuid
+        AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status <> 'CLOSED'))::int AS n`;
   return rows[0].n;
 }
 

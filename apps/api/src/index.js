@@ -148,6 +148,7 @@ import { createDocumentsRouter } from "./routes/documents/documents-router.js";
 import { createDocumentsHub } from "./routes/documents/documents-hub.js";
 import { createSyncRouter } from "./routes/sync.js";
 import { createOfflineDevicesRouter, createOfflineDeviceSyncRouter } from "./routes/offline-devices.js";
+import { createEdgeCentral, createEdgeCentralAdminRouter, createEdgeCentralSyncRouter } from "./edge-central/edge-central-routes.js";
 import { createPwaRouter } from "./routes/pwa.js";
 import { createChatRouter } from "./routes/chat/index.js";
 import { createCallsRouter } from "./routes/calls/index.js";
@@ -2761,6 +2762,11 @@ mountWithAuth(
 mountWithAuth(app, createSyncRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
 app.route("/", createOfflineDeviceSyncRouter({ prisma, supabaseAdmin })); // device-proof auth, no user session
 mountWithAuth(app, createOfflineDevicesRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
+// F03-C: establishment Edges linked to this instance. Edge calls are signed by the Edge key; administration needs a session.
+const edgeCentral = createEdgeCentral({ prisma });
+app.use("/edge-central/*", posCompat.guard);
+app.route("/", createEdgeCentralSyncRouter({ prisma, central: edgeCentral }));
+mountWithAuth(app, createEdgeCentralAdminRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext, central: edgeCentral }));
 mountWithAuth(
   app,
   createInventoryRouter({

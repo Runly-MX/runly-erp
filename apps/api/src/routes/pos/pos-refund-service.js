@@ -12,6 +12,7 @@ export function createPosRefundService({ commands, store }) {
     if (['CANCELLED','REFUNDED'].includes(value.status)) fail('INVALID_TRANSITION', 'La orden no admite devoluciones.');
     // F02-E2: an offline sale belongs to its terminal for refunds until the terminal releases it (or it is transferred).
     if (value.refundAuthority === 'DEVICE') fail('REFUND_AUTHORITY_DEVICE', 'Esta venta se hizo sin conexión: solo su caja puede devolverla hasta que la libere.');
+    if (value.refundAuthority === 'EDGE') fail('REFUND_AUTHORITY_EDGE', 'Esta venta pertenece a un Edge de sucursal: solo sus cajas pueden devolverla mientras conserve la autoridad.');
     const net = decimal(value.paidAmount).minus(value.refundedAmount);
     const total = sum(data.payments, 'amount');
     if (total.gt(net)) fail('VALIDATION_ERROR', 'La devolución excede los pagos netos.', 400);
