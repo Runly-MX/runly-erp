@@ -25,7 +25,7 @@ const IDS = CHARACTERS.map((c) => c.id);
 const TIER_DPR = { ultra: 1, high: 1, balanced: 0.85, low: 0.7 };
 const prefersReduced = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const coarse = () => globalThis.matchMedia?.("(pointer: coarse)").matches ?? false;
-const DEFAULTS = { character: "splash", count: 5, rivals: "mixed", behaviour: "wander", crystal: true, autoCollapse: false, respawn: true, quality: "auto", frameCap: 0, inspector: { collisions: false, pivots: false, vectors: false, tiles: false } };
+const DEFAULTS = { character: "splash", count: 5, rivals: "mixed", behaviour: "wander", crystal: true, autoCollapse: false, respawn: true, quality: "auto", frameCap: 0, framing: false, inspector: { collisions: false, pivots: false, vectors: false, tiles: false } };
 
 function participants(s) {
   return Array.from({ length: s.count }, (_, i) => ({
@@ -154,7 +154,7 @@ export default function BumpLab({ open, onExit, onClose }) {
         const ratio = canvas.width / Math.max(1, canvas.clientWidth);
         camRef.current = rendererRef.current.render(ctx, {
           st: r.st, prev: r.prev, alpha: phaseRef.current === "play" ? Math.min(1, r.fixed.alpha()) : 1, art: art.current, view: r.view,
-          opts: { reduced, effects: !reduced && statsRef.current.tier() !== "low", inspector: settingsRef.current.inspector, me: 0, nowMs: now, worldMs: r.worldMs },
+          opts: { reduced, effects: !reduced && statsRef.current.tier() !== "low", inspector: settingsRef.current.inspector, me: 0, frame: settingsRef.current.framing ? { insets: {} } : undefined, nowMs: now, worldMs: r.worldMs },
           width: canvas.width, height: canvas.height, ratio,
         });
       }
@@ -175,7 +175,7 @@ export default function BumpLab({ open, onExit, onClose }) {
         const s = statsRef.current.summary();
         const cache = cacheRef.current;
         setStats({ tick: st.tick, simS: st.tick * DT, realS: r.realMs / 1000, ratio: r.realMs ? (st.tick * DT * 1000) / r.realMs : 1, fps, p95: s.p95, tier: s.tier, quality: art.current.quality ?? "-", images: cache.stats().ready, decodedMB: (cache.decodedBytes() / 1048576).toFixed(1), tiles: st.arena.tiles.filter((t) => t.state !== "gone").length, sudden: st.sudden.active ? "sí" : "no" });
-        setD("p95", String(s.p95)); setD("decoded", String(cache.decodedBytes())); setD("costP95", String(cost.summary().p95));
+        setD("p95", String(s.p95)); setD("decoded", String(cache.decodedBytes())); setD("costP95", String(cost.summary().p95)); setD("costAvg", String(cost.summary().avg)); setD("fps", String(fps));
       }
     };
     raf = requestAnimationFrame(loop);

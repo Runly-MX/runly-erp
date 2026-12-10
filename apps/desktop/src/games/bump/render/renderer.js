@@ -42,7 +42,7 @@ export function createRenderer() {
   // Stable/warning tiles in a cached layer with a margin around the canvas. While the framing camera moves, the layer is
   // drawn scaled and shifted (one drawImage) and re-rasterised at most every TILE_REDRAW_MS, or at once when tiles change
   // or the camera settles: 37 tile draws per frame is the cost that matters on software raster.
-  const TILE_REDRAW_MS = 120;
+  const TILE_REDRAW_MS = 250;
   let tilesCam = null, tilesAt = -1e9, tilesPad = 0;
   function drawTiles(ctx, w, h, st, cam, arena, def, nowMs) {
     const a = st.arena;
@@ -204,15 +204,16 @@ export function createRenderer() {
 
   // The camera: the fixed whole-island fit unless the caller asks for framing (opts.frame = { insets }), then the view
   // eases toward the box around the standing players. Reduced motion frames the live tiles instead and never eases.
-  let view = null, viewAt = 0;
+  let view = null, viewAt = 0, lastTarget = null;
   function cameraFor(frame, def) {
     const { st, width: w, height: h, opts } = frame;
-    if (!opts.frame) { view = null; return Object.assign(createCamera(w, h, st.arena.radius, def.projection), { settled: true }); }
+    if (!opts.frame) { view = lastTarget = null; return Object.assign(createCamera(w, h, st.arena.radius, def.projection), { settled: true }); }
     const yc = def.projection.yCompression;
     const points = opts.reduced
       ? st.arena.tiles.filter((t) => t.state !== "gone").map((t) => [t.x, t.y])
       : st.players.filter((p) => p.state !== "out" && p.state !== "falling").map((p) => [p.x, p.y]);
-    const target = frameTarget({ width: w, height: h, radius: st.arena.radius, yc, insets: opts.frame.insets, points, maxScale: maxScaleFor(frame.ratio) });
+    const target = frameTarget({ width: w, height: h, radius: st.arena.radius, yc, insets: opts.frame.insets, points, maxScale: maxScaleFor(frame.ratio), prev: lastTarget });
+    lastTarget = target;
     view = easeView(view, target, (opts.nowMs - viewAt) / 1000, { snap: opts.reduced || !viewAt || opts.nowMs - viewAt > 500 });
     viewAt = opts.nowMs;
     return Object.assign(createCamera(w, h, st.arena.radius, def.projection, view), { settled: view === target });

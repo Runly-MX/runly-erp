@@ -33,6 +33,7 @@ export default function LabPanel({ settings, set, stats, paused, onCollapse, onR
         <SwitchField id="bump-crystal" label="Cristal central" checked={settings.crystal} onChange={toggle("crystal")} touchTarget />
         <SwitchField id="bump-auto" label="Colapso automático (8 s)" checked={settings.autoCollapse} onChange={toggle("autoCollapse")} touchTarget />
         <SwitchField id="bump-respawn" label="Reaparecer al caer" checked={settings.respawn} onChange={toggle("respawn")} touchTarget />
+        <SwitchField id="bump-framing" label="Cámara adaptable (como en la partida)" checked={!!settings.framing} onChange={toggle("framing")} touchTarget />
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" variant="secondary" className="min-h-11" onClick={onCollapse} data-testid="bump-collapse"><Waves size={16} aria-hidden /> Colapsar anillo</Button>
           <Button type="button" variant="secondary" className="min-h-11" onClick={onRestore} data-testid="bump-restore">Restaurar</Button>

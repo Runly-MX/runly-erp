@@ -44,6 +44,21 @@ test("easeView converges, snaps when asked and keeps the target object once clos
   assert.ok(mid.scale > a.scale && mid.scale < b.scale);
 });
 
+test("frameTarget keeps the previous target while the box still fits (no chatter), and leaves it once a point would be cut", () => {
+  const args = { width: 390, height: 844, radius: 3, yc: YC, insets: { top: 90, bottom: 180 } };
+  let prev = frameTarget({ ...args, points: [[1, 0.5], [1.6, 0.9]] });
+  let changes = 0;
+  for (let i = 1; i <= 60; i++) {
+    const d = 0.15 * Math.sin(i / 3);
+    const next = frameTarget({ ...args, points: [[1 + d, 0.5 - d], [1.6 - d, 0.9 + d]], prev });
+    if (next !== prev) changes++;
+    prev = next;
+  }
+  assert.ok(changes <= 2, `target changed ${changes} times for small wobble`);
+  const far = frameTarget({ ...args, points: [[-2.5, -1], [2.5, 1]], prev });
+  assert.notEqual(far, prev);
+});
+
 test("stackBadges lifts overlapping badges into a column and leaves separate ones alone", () => {
   const items = [{ x: 100, y: 200, w: 20, h: 20 }, { x: 104, y: 198, w: 20, h: 20 }, { x: 96, y: 202, w: 20, h: 20 }, { x: 300, y: 200, w: 20, h: 20 }];
   const out = stackBadges(items, 2);
