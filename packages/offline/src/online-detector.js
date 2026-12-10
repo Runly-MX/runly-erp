@@ -89,6 +89,8 @@ export class OnlineDetector {
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this._handleVisibility)
     if (this._timer) this._timers.clearTimeout(this._timer)
     this._timer = null
+    // A probe still in flight (company change, sign-out, unmount) is cancelled instead of outliving the detector.
+    this._controller?.abort()
   }
 
   // A request to the instance failed at the network level or through a gateway: check now.
@@ -149,6 +151,7 @@ export class OnlineDetector {
         status = 'offline'
       } else {
         const controller = new AbortController()
+        this._controller = controller
         const timer = this._timers.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
         try {
           status = classifyProbe(await this._fetch(this._probeUrl, { method: 'HEAD', cache: 'no-store', signal: controller.signal }))
@@ -156,6 +159,7 @@ export class OnlineDetector {
           status = 'unreachable'
         } finally {
           this._timers.clearTimeout(timer)
+          if (this._controller === controller) this._controller = null
         }
       }
       this._failures = status === 'online' ? 0 : this._failures + 1

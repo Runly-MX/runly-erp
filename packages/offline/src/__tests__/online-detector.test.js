@@ -143,3 +143,18 @@ test('hidden tabs skip the heartbeat and probe once when shown again', async () 
     globalThis.document = realDocument
   }
 })
+
+test('destroy cancels a probe still in flight and nothing fires afterwards', async () => {
+  const clock = fakeTimers(); let signal = null; const changes = []
+  const fetchImpl = (url, init) => { signal = init.signal; return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))) }
+  const detector = new OnlineDetector({ getNavigatorOnline: () => true, probeUrl: 'http://lan-server:4010/health', fetchImpl, timers: clock.timers, now: clock.now, random: () => 0.5 })
+  detector.onChange((online, status) => changes.push(status))
+  const probing = detector.checkNow()
+  assert.ok(signal && !signal.aborted)
+  detector.destroy()
+  assert.equal(signal.aborted, true, 'the in-flight probe is aborted')
+  await probing
+  await clock.advance(120_000)
+  assert.deepEqual(changes, [], 'no status change and no new probe after destroy')
+  assert.deepEqual(clock.scheduled(), [])
+})
