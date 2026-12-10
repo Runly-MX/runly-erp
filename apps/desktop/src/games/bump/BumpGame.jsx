@@ -138,8 +138,9 @@ export default function BumpGame({ open, onExit, onClose }) {
     // Another tier: drop the old images first (retain() below empties their src, and a broken image must never be drawn).
     const hadCelebration = !!fx.celebration;
     if (fx.quality !== quality) { fx.shadow = fx.brace = fx.impact = fx.celebration = null; fx.quality = quality; }
-    for (const k of ["shadow", "brace", "impact"]) cache.load(fxp[k]).then((img) => { if (alive && img) fx[k] = img; });
-    if (hadCelebration) cache.load(fxp.celebration).then((img) => { if (alive && img) fx.celebration = img; });
+    // Reduced motion never draws the brace shimmer, the impact or the celebration, so those strips are not fetched.
+    for (const k of reduced ? ["shadow"] : ["shadow", "brace", "impact"]) cache.load(fxp[k]).then((img) => { if (alive && img) fx[k] = img; });
+    if (hadCelebration && !reduced) cache.load(fxp.celebration).then((img) => { if (alive && img) fx.celebration = img; });
     fx.markers.load(artUrl("A5"));
     Promise.all([Promise.all(paths.images.map((p) => cache.load(p))), Promise.all(paths.manifests.map(loadManifest))]).then(([imgs, mans]) => {
       if (!alive) return;
@@ -149,7 +150,7 @@ export default function BumpGame({ open, onExit, onClose }) {
       setReady(true);
     });
     return () => { alive = false; };
-  }, [screen, quality, ids, portraitPaths]);
+  }, [screen, quality, ids, portraitPaths, reduced]);
 
   const start = useCallback(() => {
     run.current = createRun(setup);
@@ -231,7 +232,7 @@ export default function BumpGame({ open, onExit, onClose }) {
     const feedFx = (e, now) => {
       vfxRef.current.onEvent(e, now);
       const fx = fxRef.current;
-      if (e.type === "roundEnd" && !fx.celebration && !fx.celebrationLoading) {
+      if (e.type === "roundEnd" && !fx.celebration && !fx.celebrationLoading && !reducedRef.current) {
         fx.celebrationLoading = true;
         const path = fxPaths(art.current.quality ?? "standard").celebration;
         cacheRef.current.load(path).then((img) => { fx.celebration = img; fx.celebrationLoading = false; });
