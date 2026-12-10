@@ -5,9 +5,11 @@
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background: linear-gradient(180deg, rgba(248, 250, 252, 0.98) 0%, rgba(241, 245, 249, 0.98) 100%);
+  --sheet-header-glass: rgba(248, 250, 252, 0.98);
 }
 .dark .mirai-game-dialog.glass-overlay {
   background: linear-gradient(180deg, rgba(38, 50, 70, 0.99) 0%, rgba(26, 35, 52, 0.99) 100%);
+  --sheet-header-glass: rgba(38, 50, 70, 0.99);
 }
 body:has(.mirai-game-dialog) .overlay-scrim {
   backdrop-filter: none;

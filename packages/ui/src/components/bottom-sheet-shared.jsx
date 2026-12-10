@@ -57,10 +57,12 @@ export const BOTTOM_SHEET_SURFACE_CLASS =
 // there is no close button there: the sheet is dismissed by dragging.
 export const BOTTOM_SHEET_STICKY_HEADER_CLASS =
   "max-md:sticky max-md:top-0 max-md:z-10 max-md:bg-transparent max-md:backdrop-blur-md max-md:pt-0";
-// The phone bottom sheet is painted with --card (BOTTOM_SHEET_SURFACE_CLASS), so its
-// sticky header takes the same opaque fill: a transparent one let scrolled content
-// (images, cards) show through and read as overlapping the title.
-export const BOTTOM_SHEET_HEADER_FILL = "max-md:bg-[hsl(var(--card))] max-md:backdrop-blur-none";
+// The phone bottom sheet is painted with --card (BOTTOM_SHEET_SURFACE_CLASS) under its
+// glass, so its sticky header takes the same opaque fill: --card plus the glass top
+// stop (--sheet-header-glass, set next to each .glass-overlay variant in CSS). A
+// transparent header let scrolled content show through and overlap the title.
+export const BOTTOM_SHEET_HEADER_FILL =
+  "max-md:bg-[hsl(var(--card))] max-md:bg-[image:linear-gradient(var(--sheet-header-glass,transparent),var(--sheet-header-glass,transparent))] max-md:backdrop-blur-none";
 
 const SHEET_EASING = "280ms cubic-bezier(0.32, 0.72, 0, 1)";
 

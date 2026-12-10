@@ -149,10 +149,12 @@ html {
   .glass-floating {
     backdrop-filter: none !important;
     background: #fff !important;
+    --sheet-header-glass: #fff;
   }
   .dark .glass-overlay,
   .dark .glass-floating {
     background: rgb(15, 23, 42) !important;
+    --sheet-header-glass: rgb(15, 23, 42);
   }
 }
 
@@ -347,6 +349,8 @@ html {
     --color-input: hsl(var(--input));
     backdrop-filter: blur(28px) saturate(170%);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(248, 250, 252, 0.6) 100%);
+    /* Top stop of the glass: the phone bottom-sheet sticky header paints it over the card colour so both match. */
+    --sheet-header-glass: rgba(255, 255, 255, 0.7);
     border: 1px solid rgba(255, 255, 255, 0.8);
     box-shadow:
       0 24px 64px -12px rgba(15, 23, 42, 0.3),
@@ -364,6 +368,7 @@ html {
     --color-border: hsl(var(--border));
     --color-input: hsl(var(--input));
     background: linear-gradient(180deg, rgba(51, 65, 85, 0.58) 0%, rgba(30, 41, 59, 0.54) 100%);
+    --sheet-header-glass: rgba(51, 65, 85, 0.58);
     border-color: rgba(255, 255, 255, 0.14);
     box-shadow:
       0 24px 64px -12px rgba(0, 0, 0, 0.65),
