@@ -1,6 +1,5 @@
 // Browser verification of Runly Bump F04 (online rooms) on a PRIVATE web + API pair, never the shared dev servers:
-//   API:  RUNLY_API_PORT=4090 GAMES_WS_ALLOWED_ORIGINS=http://localhost:5290 node apps/api/src/index.js
-//   WEB:  cd apps/desktop && VITE_RUNLY_API_URL=http://localhost:4090 pnpm build:web && npx vite preview --port 5290 --strictPort
+//   Private pair and its identity: node scripts/bump-lab.mjs prepare, then the two commands it prints (F06-AFI-A).
 //   node scripts/verify-runly-bump-f04.mjs [--shots=<dir>]
 // Two real Runly users of the E2E company in independent browsers share one room: (1) Chromium desktop host + Firefox
 // desktop guest who joins through the invitation link; (2) WebKit phone host + Chromium phone guest who opens a link to a
@@ -8,12 +7,15 @@
 // MirAI access (so no /jugar command), which is why the guests arrive by link. Each pair plays a full match against server bots and must show the same
 // server result on both screens. Users: E2E_USER_* from .env and .e2e/bump-f04-users.json (never printed).
 import { chromium, firefox, webkit, devices } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const SHOTS = arg('shots', '.e2e/shots/runly-bump-f04'); mkdirSync(SHOTS, { recursive: true })
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const WEB = lab.identity.web
 const ONLY = arg('only', '')
 const COMPANY = '01a104ec-6405-7281-87f3-5f80cef7a306'
 const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]))
@@ -23,7 +25,7 @@ const BUMP_RE = /BumpGame|BumpLab|games\/bump|assets\/games\/bump|manifest-(128|
 let checks = 0; const failures = []; const report = { pairs: {} }
 const check = (name, ok, detail = '') => { checks += 1; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail !== '' ? ` (${typeof detail === 'string' ? detail : JSON.stringify(detail)})` : ''}`); if (!ok) failures.push(name) }
 const browsers = {}
-const launch = async (engine) => (browsers[engine] ??= await ENGINES[engine].launch())
+const launch = async (engine) => (browsers[engine] ??= lab.wrap(await ENGINES[engine].launch()))
 
 async function login(user) {
   const b = await launch('chromium'); const ctx = await b.newContext({ locale: 'es-MX' }); const page = await ctx.newPage()
@@ -193,4 +195,5 @@ for (const b of Object.values(browsers)) await b.close()
 report.checks = checks; report.failures = failures
 writeFileSync(join(SHOTS, 'report.json'), JSON.stringify(report, null, 2))
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); failures.push('lab guard') }
 process.exit(failures.length ? 1 : 0)

@@ -1,18 +1,20 @@
 // Browser verification of the Runly Bump lab (F02) on a PRIVATE web + API pair, never the shared dev servers:
-//   API:  RUNLY_API_PORT=4090 node apps/api/src/index.js
-//   WEB:  cd apps/desktop && VITE_RUNLY_API_URL=http://localhost:4090 pnpm build:web && npx vite preview --port 5290 --strictPort
+//   Private pair and its identity: node scripts/bump-lab.mjs prepare, then the two commands it prints (F06-AFI-A).
 //   node scripts/verify-runly-bump-lab.mjs [--shots=<dir>] [--only=<profile id substring>]
 // Chromium, Firefox and WebKit from Playwright, desktop and phone emulation (portrait and landscape). Results are browser
 // emulation with software raster on this machine, never physical-device results. Uses the E2E user from .env (never
 // printed). Writes screenshots and report.json to the shots dir.
 import { chromium, firefox, webkit, devices } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const SHOTS = arg('shots', '.e2e/shots/runly-bump'); mkdirSync(SHOTS, { recursive: true })
 const ONLY = arg('only', '')
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const WEB = lab.identity.web
 const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]))
 const ENGINES = { chromium, firefox, webkit }
 let checks = 0; const failures = []; const report = { profiles: {} }
@@ -34,7 +36,7 @@ const home = (page) => page.waitForFunction(() => document.body.innerText.includ
 
 // One login, reused by every context (localStorage + cookies).
 async function login() {
-  const b = await chromium.launch(); const ctx = await b.newContext({ locale: 'es-MX' }); const page = await ctx.newPage()
+  const b = lab.wrap(await chromium.launch()); const ctx = await b.newContext({ locale: 'es-MX' }); const page = await ctx.newPage()
   await page.goto(WEB + '/')
   await page.locator('#identifier').fill(env.E2E_USER_EMAIL); await page.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await page.locator('button[type="submit"]').click()
   await home(page)
@@ -43,7 +45,7 @@ async function login() {
 
 async function run(prof, state, browsers) {
   const id = prof.id; const out = (report.profiles[id] = {})
-  browsers[prof.engine] ??= await ENGINES[prof.engine].launch(prof.engine === 'chromium' ? { args: ['--enable-precise-memory-info'] } : {})
+  browsers[prof.engine] ??= lab.wrap(await ENGINES[prof.engine].launch(prof.engine === 'chromium' ? { args: ['--enable-precise-memory-info'] } : {}))
   const ctx = await browsers[prof.engine].newContext({ ...prof.ctx, locale: 'es-MX', storageState: state, ...(prof.engine === 'webkit' ? { serviceWorkers: 'block' } : {}) })
   const page = await ctx.newPage()
   const errors = []; const requests = []
@@ -211,4 +213,5 @@ for (const b of Object.values(browsers)) await b.close()
 report.checks = checks; report.failures = failures
 writeFileSync(join(SHOTS, 'report.json'), JSON.stringify(report, null, 1))
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); failures.push('lab guard') }
 process.exit(failures.length ? 1 : 0)

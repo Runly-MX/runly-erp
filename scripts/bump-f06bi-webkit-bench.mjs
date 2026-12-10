@@ -4,20 +4,23 @@
 // Playwright with software raster: an emulation figure, never a physical iPhone result. PRIVATE web + API pair only.
 //   node scripts/bump-f06bi-webkit-bench.mjs [--rounds=3] [--window=5000] [--device="iPhone 13"] [--engine=webkit]
 import { chromium, devices, webkit } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { readFileSync } from 'node:fs'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const WEB = lab.identity.web
 const ROUNDS = Number(arg('rounds', '3')), WINDOW = Number(arg('window', '5000'))
 const DEVICE = arg('device', 'iPhone 13'), ENGINE = { webkit, chromium }[arg('engine', 'webkit')]
 const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]))
 const home = (page) => page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 })
 
-const b0 = await chromium.launch(); const c0 = await b0.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
+const b0 = lab.wrap(await chromium.launch()); const c0 = await b0.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
 await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(env.E2E_USER_EMAIL); await p0.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await p0.locator('button[type="submit"]').click()
 await home(p0); const state = await c0.storageState(); await b0.close()
 
-const browser = await ENGINE.launch()
+const browser = lab.wrap(await ENGINE.launch())
 const ctx = await browser.newContext({ ...devices[DEVICE], locale: 'es-MX', storageState: state, serviceWorkers: 'block' })
 const page = await ctx.newPage()
 await page.addInitScript(() => localStorage.setItem('runly.games.labs', '1'))
@@ -48,3 +51,4 @@ for (let r = 0; r < ROUNDS; r++) for (const on of [false, true]) {
 await browser.close()
 const mean = (on, k) => +(rows.filter((x) => x.framing === on).reduce((a, x) => a + x[k], 0) / ROUNDS).toFixed(2)
 console.log(JSON.stringify({ device: DEVICE, engine: arg('engine', 'webkit'), off: { fps: mean(false, 'fps'), costAvg: mean(false, 'costAvg'), costP95: mean(false, 'costP95') }, on: { fps: mean(true, 'fps'), costAvg: mean(true, 'costAvg'), costP95: mean(true, 'costP95') } }))
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); process.exitCode = 1 }

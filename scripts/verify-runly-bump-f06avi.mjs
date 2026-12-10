@@ -1,8 +1,7 @@
 // F06-AVI browser verification of Runly Bump's premium audiovisual layer on the PRIVATE web + API pair (never the shared
 // dev servers). Browser emulation with software raster on this machine and muted headless audio: never a physical-device
 // result and never a listening test.
-//   API:  RUNLY_API_PORT=4090 GAMES_WS_ALLOWED_ORIGINS=http://localhost:5290 node apps/api/src/index.js
-//   WEB:  cd apps/desktop && pnpm build:web, then set RUNLY_API_URL to http://localhost:4090 in dist/runtime-config.js, then npx vite preview --port 5290 --strictPort
+//   Private pair and its identity: node scripts/bump-lab.mjs prepare, then the two commands it prints (F06-AFI-A).
 //   node scripts/verify-runly-bump-f06avi.mjs [--shots=<dir>] [--only=<case id substring>]
 // Per case: no Bump request at Runly start; catalog cover (tier, aspect, Labs tag); menu backdrop (orientation, tier,
 // parallax layer, none with reduced motion) and a setup screen; a solo match with sound on (one audio format fetched, 14
@@ -10,13 +9,16 @@
 // only after the first round end; the effects never stop the loop. Extra cases: every premium file blocked (fallbacks),
 // quality switch, close and reopen. Uses the E2E user from .env (never printed). Writes PNGs and report.json.
 import { chromium, firefox, webkit, devices } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const SHOTS = arg('shots', '.e2e/shots/runly-bump-f06avi/verify'); mkdirSync(SHOTS, { recursive: true })
 const ONLY = arg('only', '')
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const WEB = lab.identity.web
 const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]))
 const ENGINES = { chromium, firefox, webkit }
 let checks = 0; const failures = []; const report = { cases: {} }
@@ -54,7 +56,7 @@ async function openCatalog(page) {
 
 async function run(c, state, browsers) {
   const id = c.id; const out = (report.cases[id] = {})
-  browsers[c.engine] ??= await ENGINES[c.engine].launch()
+  browsers[c.engine] ??= lab.wrap(await ENGINES[c.engine].launch())
   const ctx = await browsers[c.engine].newContext({ ...c.ctx, ...(c.engine === 'firefox' ? { isMobile: undefined, hasTouch: undefined } : {}), locale: 'es-MX', storageState: state, reducedMotion: c.reduced ? 'reduce' : 'no-preference', colorScheme: c.theme === 'dark' ? 'dark' : 'light', serviceWorkers: 'block' })
   const page = await ctx.newPage()
   const errors = []; const requests = []
@@ -172,15 +174,14 @@ async function run(c, state, browsers) {
   await ctx.close()
 }
 
-const browser = await chromium.launch()
+const browser = lab.wrap(await chromium.launch())
 const c0 = await browser.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
-const apiHosts = new Set(); p0.on('request', (r) => { const u = new URL(r.url()); if (u.port && u.port !== new URL(WEB).port) apiHosts.add(u.host) })
 await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(env.E2E_USER_EMAIL); await p0.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await p0.locator('button[type="submit"]').click()
 await home(p0); const state = await c0.storageState(); await c0.close()
-if (![...apiHosts].every((h) => h.endsWith(':4090'))) { console.error('ABORT: the preview talks to', [...apiHosts], '- set RUNLY_API_URL in apps/desktop/dist/runtime-config.js to the private API'); process.exit(2) }
 const browsers = { chromium: browser }
 for (const c of CASES) { try { await run(c, state, browsers) } catch (e) { check(`${c.id}: ran`, false, e.message.split('\n')[0]) } }
 for (const b of Object.values(browsers)) await b.close()
 writeFileSync(join(SHOTS, 'report.json'), JSON.stringify({ checks, failures, ...report }, null, 2))
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); failures.push('lab guard') }
 process.exitCode = failures.length ? 1 : 0

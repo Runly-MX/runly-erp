@@ -1,7 +1,6 @@
 // Verification of Runly Bump F05 (invitations, lobby rules, stats, company settings, access modes) on a PRIVATE web +
 // API pair, never the shared dev servers:
-//   API:  RUNLY_API_PORT=4090 GAMES_WS_ALLOWED_ORIGINS=http://localhost:5290 node --env-file=.env apps/api/src/index.js
-//   WEB:  cd apps/desktop && VITE_RUNLY_API_URL=http://localhost:4090 pnpm build:web && npx vite preview --port 5290 --strictPort
+//   Private pair and its identity: node scripts/bump-lab.mjs prepare, then the two commands it prints (F06-AFI-A).
 //   node --env-file=.env scripts/verify-runly-bump-f05.mjs              API rules + two independent browsers
 //   node --env-file=.env scripts/verify-runly-bump-f05.mjs --preview    only the preview access checks; the API must run
 //        with RUNLY_GAMES_BUMP_ACCESS=preview RUNLY_GAMES_PREVIEW_COMPANIES=<E2E company>
@@ -9,6 +8,7 @@
 // reconnection, host change and the host-only rematch in the browser are covered by verify-runly-bump-f04.mjs.
 // Every company setting this script changes is put back at the end.
 import { chromium } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { createRequire } from 'node:module'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,8 +19,10 @@ const WebSocket = req('ws')
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const PREVIEW = process.argv.includes('--preview')
 const SHOTS = arg('shots', '.e2e/shots/runly-bump-f05'); mkdirSync(SHOTS, { recursive: true })
-const API = process.env.E2E_API ?? 'http://localhost:4090'
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const API = lab.identity.api
+const WEB = lab.identity.web
 const COMPANY = '01a104ec-6405-7281-87f3-5f80cef7a306'
 const USERS = [{ identifier: process.env.E2E_USER_EMAIL, password: process.env.E2E_USER_PASSWORD }, ...JSON.parse(readFileSync('.e2e/bump-f04-users.json', 'utf8')).users]
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -151,7 +153,7 @@ async function previewRules() {
 
 // ---------- browsers: invitation delivery with Bump closed and open ----------
 async function browserInvites() {
-  const b = await chromium.launch()
+  const b = lab.wrap(await chromium.launch())
   const ctxFor = async (user) => {
     const ctx = await b.newContext({ locale: 'es-MX', viewport: { width: 1280, height: 800 } }); const page = await ctx.newPage()
     const errors = []
@@ -250,4 +252,5 @@ try {
 }
 writeFileSync(join(SHOTS, PREVIEW ? 'report-preview.json' : 'report.json'), JSON.stringify({ when: new Date().toISOString(), checks, failures }, null, 2))
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); failures.push('lab guard') }
 process.exit(failures.length ? 1 : 0)

@@ -5,18 +5,21 @@
 // comes back every time, never more than one live socket, and no console or page errors.
 //   node --env-file=.env scripts/bump-f06-socket-stress.mjs [--cycles=30]
 import { chromium, webkit, devices } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const CYCLES = Number(arg('cycles', '30'))
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const WEB = lab.identity.web
 const COMPANY = '01a104ec-6405-7281-87f3-5f80cef7a306'
 const USERS = [{ identifier: process.env.E2E_USER_EMAIL, password: process.env.E2E_USER_PASSWORD }, ...JSON.parse(readFileSync('.e2e/bump-f04-users.json', 'utf8')).users]
 let checks = 0; const failures = []; const out = {}
 const check = (name, ok, detail = '') => { checks++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail !== '' ? ` (${JSON.stringify(detail)})` : ''}`); if (!ok) failures.push(name) }
 
 async function run(label, engine, ctxOpts, user) {
-  const b = await engine.launch()
+  const b = lab.wrap(await engine.launch())
   const ctx = await b.newContext({ ...ctxOpts, locale: 'es-MX', ...(engine === webkit ? { serviceWorkers: 'block' } : {}) })
   const page = await ctx.newPage()
   const errors = []
@@ -100,4 +103,5 @@ await run('webkit-phone', webkit, { ...devices['iPhone 13'] }, USERS[1])
 mkdirSync('.e2e/shots/runly-bump-f06', { recursive: true })
 writeFileSync('.e2e/shots/runly-bump-f06/socket-stress.json', JSON.stringify({ when: new Date().toISOString(), cycles: CYCLES, out, checks, failures }, null, 2))
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); failures.push('lab guard') }
 process.exit(failures.length ? 1 : 0)

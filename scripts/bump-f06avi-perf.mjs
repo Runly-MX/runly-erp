@@ -6,11 +6,14 @@
 // --ab also runs the menu and a match with the premium layers blocked, for the cost of parallax and effects.
 //   node scripts/bump-f06avi-perf.mjs [--device="Pixel 7"] [--engine=chromium|webkit] [--ab]
 import { chromium, webkit, devices } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const WEB = lab.identity.web
 const ENGINE = arg('engine', 'chromium'), AB = process.argv.includes('--ab')
 const sharp = createRequire(new URL('../apps/api/package.json', import.meta.url))('sharp')
 const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]))
@@ -18,12 +21,10 @@ const home = (page) => page.waitForFunction(() => document.body.innerText.includ
 const isBump = (u) => /\/assets\/(Bump|bump|logo-|icon-(64|128|256)-|decor-|menu-backdrop|catalog-cover|markers|jelly-texture|contact-shadow|impact-burst|brace-shimmer|celebration-(high|low)|(splash|berry|mint|grape|sunny|arena|sky)-|manifest-|(tick|go|hit|hitFar|blocked|fall|fallMe|warning|sudden|win|roundEnd|matchWin|matchEnd)-[\w-]{8}\.(ogg|m4a))/.test(new URL(u).pathname) || /games\/bump/.test(u)
 const PREMIUM_RE = /\/assets\/(menu-backdrop|markers|contact-shadow|impact-burst|brace-shimmer|celebration-(high|low))-/
 
-const browser = await (ENGINE === 'webkit' ? webkit : chromium).launch()
+const browser = lab.wrap(await (ENGINE === 'webkit' ? webkit : chromium).launch())
 const c0 = await browser.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
-const apiHosts = new Set(); p0.on('request', (r) => { const u = new URL(r.url()); if (u.port && u.port !== new URL(WEB).port) apiHosts.add(u.host) })
 await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(env.E2E_USER_EMAIL); await p0.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await p0.locator('button[type="submit"]').click()
 await home(p0); const state = await c0.storageState(); await c0.close()
-if (![...apiHosts].every((h) => h.endsWith(':4090'))) { console.error('ABORT: the preview talks to', [...apiHosts], '- set RUNLY_API_URL in apps/desktop/dist/runtime-config.js to the private API'); process.exit(2) }
 
 async function session({ block = false, phasesOnly = null } = {}) {
   const ctx = await browser.newContext({ ...devices[arg('device', 'Pixel 7')], locale: 'es-MX', storageState: state, serviceWorkers: 'block' })
@@ -118,3 +119,4 @@ if (AB) {
   console.log(JSON.stringify({ ab: 'premium layers blocked', menu: off.phases.menu, match: off.phases.match }, null, 1))
 }
 await browser.close()
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); process.exitCode = 1 }

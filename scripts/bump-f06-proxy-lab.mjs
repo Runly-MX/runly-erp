@@ -1,6 +1,6 @@
 // F06-C: the installer's Runly Games snippet in a REAL nginx (disposable nginx:alpine container), in front of a running
 // private API. Nothing on any server is touched: the container is removed at the end.
-//   RUNLY_API_PORT=4090 GAMES_WS_ALLOWED_ORIGINS=http://localhost:5290 node apps/api/src/index.js   (private API)
+//   Private API and its identity: node scripts/bump-lab.mjs prepare, then the API command it prints (F06-AFI-A).
 //   node scripts/bump-f06-proxy-lab.mjs [--api-port 4090] [--origin http://localhost:5290]
 // 1. a site WITHOUT the snippet (only `location /api/`) passes nginx -t, the analyzer says missing-upgrade and the upgrade
 // probe fails; 2. the same site plus `include snippets/<snippet>` passes nginx -t, the analyzer says ok-snippet, the
@@ -12,10 +12,14 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { analyzeNginx, classifyProbe, probeUpgrade, renderSnippet, snippetName } from '../infra/installer/lib/games-proxy.mjs'
+import { bumpLabApiCheck } from './lib/bump-lab.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d }
-const API_PORT = opt('--api-port', '4090'), ORIGIN = opt('--origin', 'http://localhost:5290')
+// F06-AFI-A: the API behind the container must be the identified private lab API (identity + /health), never a shared one.
+const labId = await bumpLabApiCheck()
+const API_PORT = new URL(labId.api).port, ORIGIN = labId.web
+if (opt('--api-port', API_PORT) !== API_PORT || opt('--origin', ORIGIN) !== ORIGIN) throw new Error('--api-port/--origin no coinciden con la identidad del laboratorio')
 const IMAGE = 'nginx:1.27-alpine', NAME = `runly-bump-f06-nginx-${process.pid}`, HOST = 'runly.lab.test'
 const snippetFile = snippetName('lab')
 const dir = mkdtempSync(join(tmpdir(), 'runly-bump-f06-nginx-'))

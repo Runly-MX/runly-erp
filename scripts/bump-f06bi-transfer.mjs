@@ -4,16 +4,19 @@
 // the catalog opened (must be none), and JS heap after a forced GC before opening Bump and after closing it. PRIVATE pair.
 //   node scripts/bump-f06bi-transfer.mjs [--device="Pixel 7"]
 import { chromium, devices } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { readFileSync } from 'node:fs'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
-const WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const WEB = lab.identity.web
 const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]))
 const home = (page) => page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 })
 // Bump's own files: its lazy chunks, Art Pack RC2.1, the brand selection, the catalog cover glob.
 const isBump = (u) => /\/assets\/(Bump|bump|logo-|icon-(64|128|256)-|decor-|menu-backdrop|catalog-cover)/.test(new URL(u).pathname) || /games\/bump/.test(u)
 
-const browser = await chromium.launch()
+const browser = lab.wrap(await chromium.launch())
 const c0 = await browser.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
 await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(env.E2E_USER_EMAIL); await p0.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await p0.locator('button[type="submit"]').click()
 await home(p0); const state = await c0.storageState(); await c0.close()
@@ -67,3 +70,4 @@ console.log(JSON.stringify({ phases: out, heapKb: { beforeOpen: heapBefore, inMa
   bumpAtStart: log.filter((r) => r.phase === 'start' && isBump(r.url)).map((r) => r.url),
   errors: log.filter((r) => r.status >= 400).map((r) => `${r.phase} ${r.status} ${new URL(r.url).pathname}`),
   files: log.filter((r) => r.phase !== 'start' && r.status < 400 && r.bytes > 1024).map((r) => `${r.phase} ${kb(r.bytes)} ${new URL(r.url).pathname.split('/').pop()}`) }, null, 1))
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); process.exitCode = 1 }

@@ -1,11 +1,11 @@
 // F06-A: real captures of every Runly Bump state for the visual audit, on the PRIVATE web + API pair (never the shared
 // dev servers). Browser emulation with software raster on this machine: never a physical-device result.
-//   API:  RUNLY_API_PORT=4090 GAMES_WS_ALLOWED_ORIGINS=http://localhost:5290 node --env-file=.env apps/api/src/index.js
-//   WEB:  cd apps/desktop && VITE_RUNLY_API_URL=http://localhost:4090 pnpm build:web && npx vite preview --port 5290 --strictPort
+//   Private pair and its identity: node scripts/bump-lab.mjs prepare, then the two commands it prints (F06-AFI-A).
 //   node --env-file=.env scripts/bump-f06-capture.mjs [--only=desktop|phone-portrait|phone-landscape] [--zip]
 // Two E2E users of the E2E company (E2E_USER_* and .e2e/bump-f04-users.json, never printed). The company leaderboard
 // setting is switched on for one capture and restored. Output: .e2e/shots/runly-bump-f06/captures/*.png + index.json.
 import { chromium, devices } from 'playwright'
+import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -17,7 +17,9 @@ const WebSocket = req('ws')
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const OUT = arg('out', '.e2e/shots/runly-bump-f06/captures')
 const ONLY = arg('only', '')
-const API = process.env.E2E_API ?? 'http://localhost:4090', WEB = process.env.E2E_WEB ?? 'http://localhost:5290'
+// F06-AFI-A: identity, runtime config and /health checked before any sign-in; every browser is guarded.
+const lab = await bumpLabPreflight()
+const API = lab.identity.api, WEB = lab.identity.web
 const COMPANY = '01a104ec-6405-7281-87f3-5f80cef7a306'
 const USERS = [{ identifier: process.env.E2E_USER_EMAIL, password: process.env.E2E_USER_PASSWORD }, ...JSON.parse(readFileSync('.e2e/bump-f04-users.json', 'utf8')).users]
 const CHARS = ['splash', 'berry', 'mint', 'grape', 'sunny']
@@ -53,7 +55,7 @@ async function joinFromNode(u, code) {
 }
 
 async function browserLogin() {
-  const b = await chromium.launch(); const ctx = await b.newContext({ locale: 'es-MX' }); const page = await ctx.newPage()
+  const b = lab.wrap(await chromium.launch()); const ctx = await b.newContext({ locale: 'es-MX' }); const page = await ctx.newPage()
   await page.goto(WEB + '/')
   await page.locator('#identifier').fill(USERS[0].identifier); await page.locator('input[type="password"]').fill(USERS[0].password); await page.locator('button[type="submit"]').click()
   await page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 })
@@ -233,7 +235,7 @@ async function leaderboardOn(browser, vp, state, me) {
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true })
 const state = await browserLogin()
 const people = [await apiLogin(USERS[0]), await apiLogin(USERS[1])]
-const browser = await chromium.launch({ args: ['--enable-precise-memory-info'] })
+const browser = lab.wrap(await chromium.launch({ args: ['--enable-precise-memory-info'] }))
 try {
   for (const vp of VIEWPORTS) {
     console.log(`${vp.id}`)
@@ -246,3 +248,4 @@ try {
 writeFileSync(join(OUT, 'index.json'), JSON.stringify({ when: new Date().toISOString(), note: 'Chromium emulation with software raster; not physical devices.', captures: index, missed }, null, 2))
 if (process.argv.includes('--zip')) execFileSync('tar', ['-a', '-c', '-f', `${OUT}.zip`, '-C', OUT, '.'])
 console.log(`\n${index.length} captures, ${missed.length} missed`)
+if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); process.exitCode = 1 }
