@@ -1,0 +1,730 @@
+{
+  "rows": [
+    {
+      "name": "wav-2-normal",
+      "raw": {
+        "peakDbfs": 6.79202114085692,
+        "rmsDbfs": -14.084448888799027,
+        "clippedSamples": 6714
+      },
+      "before": {
+        "peakDbfs": 0.9645675477302985,
+        "rmsDbfs": -16.517248470544704,
+        "clippedSamples": 53
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.825128535993535,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.463342383433325,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 378767,
+      "logicalVoices": 4,
+      "physicalVoices": 4,
+      "criticalCapacityDrops": 0,
+      "events": 79,
+      "played": 75,
+      "decisions": {
+        "played": 75,
+        "cooldown": 1,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.485954421972418,
+      "pass": true
+    },
+    {
+      "name": "wav-2-stress",
+      "raw": {
+        "peakDbfs": 7.4583265444304745,
+        "rmsDbfs": -9.48724110943681,
+        "clippedSamples": 46212
+      },
+      "before": {
+        "peakDbfs": 1.286617874704995,
+        "rmsDbfs": -14.195253401414815,
+        "clippedSamples": 93
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -14.763729179296854,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.7853924862597657,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 441169,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 532,
+      "played": 272,
+      "decisions": {
+        "played": 272,
+        "preempted": 67,
+        "capacity": 256,
+        "cooldown": 1,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4790547694986143,
+      "pass": true
+    },
+    {
+      "name": "wav-4-normal",
+      "raw": {
+        "peakDbfs": 6.79202114085692,
+        "rmsDbfs": -13.644815453588851,
+        "clippedSamples": 9147
+      },
+      "before": {
+        "peakDbfs": 0.9645675477302985,
+        "rmsDbfs": -16.255196021904727,
+        "clippedSamples": 103
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.641872145857995,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.463342383433325,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 399507,
+      "logicalVoices": 5,
+      "physicalVoices": 5,
+      "criticalCapacityDrops": 0,
+      "events": 142,
+      "played": 96,
+      "decisions": {
+        "played": 96,
+        "cooldown": 43,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.485954421972418,
+      "pass": true
+    },
+    {
+      "name": "wav-4-stress",
+      "raw": {
+        "peakDbfs": 9.407723271668486,
+        "rmsDbfs": -7.221095768217726,
+        "clippedSamples": 118471
+      },
+      "before": {
+        "peakDbfs": 1.286617874704995,
+        "rmsDbfs": -14.195253401414815,
+        "clippedSamples": 93
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -14.763729179296854,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.7853924862597657,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 441169,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 790,
+      "played": 272,
+      "decisions": {
+        "played": 272,
+        "cooldown": 129,
+        "preempted": 67,
+        "capacity": 386,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4790547694986143,
+      "pass": true
+    },
+    {
+      "name": "wav-8-normal",
+      "raw": {
+        "peakDbfs": 6.79202114085692,
+        "rmsDbfs": -13.711615875701275,
+        "clippedSamples": 8431
+      },
+      "before": {
+        "peakDbfs": 0.9645675477302985,
+        "rmsDbfs": -16.471262359350526,
+        "clippedSamples": 53
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.78399936159638,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.463342383433325,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 378767,
+      "logicalVoices": 5,
+      "physicalVoices": 5,
+      "criticalCapacityDrops": 0,
+      "events": 205,
+      "played": 95,
+      "decisions": {
+        "played": 95,
+        "cooldown": 83,
+        "capacity": 24,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.485954421972418,
+      "pass": true
+    },
+    {
+      "name": "wav-8-stress",
+      "raw": {
+        "peakDbfs": 12.365590683688874,
+        "rmsDbfs": -3.46710055068788,
+        "clippedSamples": 284228
+      },
+      "before": {
+        "peakDbfs": 1.286617874704995,
+        "rmsDbfs": -14.195253401414815,
+        "clippedSamples": 93
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -14.763729179296854,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.7853924862597657,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 441169,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 1306,
+      "played": 272,
+      "decisions": {
+        "played": 272,
+        "cooldown": 385,
+        "preempted": 67,
+        "capacity": 646,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4790547694986143,
+      "pass": true
+    },
+    {
+      "name": "ogg-2-normal",
+      "raw": {
+        "peakDbfs": 6.798215212619384,
+        "rmsDbfs": -14.070121444508173,
+        "clippedSamples": 6723
+      },
+      "before": {
+        "peakDbfs": 0.9372731676672073,
+        "rmsDbfs": -16.503231095309747,
+        "clippedSamples": 59
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.813230275319484,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.4360480365895922,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 368894,
+      "logicalVoices": 4,
+      "physicalVoices": 4,
+      "criticalCapacityDrops": 0,
+      "events": 79,
+      "played": 75,
+      "decisions": {
+        "played": 75,
+        "cooldown": 1,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4652478178763686,
+      "pass": true
+    },
+    {
+      "name": "ogg-2-stress",
+      "raw": {
+        "peakDbfs": 7.4571295769010515,
+        "rmsDbfs": -9.459485869423709,
+        "clippedSamples": 46883
+      },
+      "before": {
+        "peakDbfs": 1.3057312664702097,
+        "rmsDbfs": -14.167860075501206,
+        "clippedSamples": 112
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -14.750150129168794,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.804506345640222,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 438217,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 532,
+      "played": 272,
+      "decisions": {
+        "played": 272,
+        "preempted": 67,
+        "capacity": 256,
+        "cooldown": 1,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.473652008873549,
+      "pass": true
+    },
+    {
+      "name": "ogg-4-normal",
+      "raw": {
+        "peakDbfs": 6.848826554643176,
+        "rmsDbfs": -13.637470494549937,
+        "clippedSamples": 9052
+      },
+      "before": {
+        "peakDbfs": 0.9891332909800187,
+        "rmsDbfs": -16.241241806392836,
+        "clippedSamples": 125
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.64115209795241,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.487908129730464,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 396725,
+      "logicalVoices": 5,
+      "physicalVoices": 5,
+      "criticalCapacityDrops": 0,
+      "events": 142,
+      "played": 96,
+      "decisions": {
+        "played": 96,
+        "cooldown": 43,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4652478178763686,
+      "pass": true
+    },
+    {
+      "name": "ogg-4-stress",
+      "raw": {
+        "peakDbfs": 9.467343535525934,
+        "rmsDbfs": -7.219844757461608,
+        "clippedSamples": 117998
+      },
+      "before": {
+        "peakDbfs": 1.3057312664702097,
+        "rmsDbfs": -14.167860075501206,
+        "clippedSamples": 112
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -14.750150129168794,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.804506345640222,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 438217,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 790,
+      "played": 272,
+      "decisions": {
+        "played": 272,
+        "cooldown": 129,
+        "preempted": 67,
+        "capacity": 386,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.473652008873549,
+      "pass": true
+    },
+    {
+      "name": "ogg-8-normal",
+      "raw": {
+        "peakDbfs": 6.798215212619384,
+        "rmsDbfs": -13.716775303909417,
+        "clippedSamples": 8265
+      },
+      "before": {
+        "peakDbfs": 0.9372731676672073,
+        "rmsDbfs": -16.455900460562248,
+        "clippedSamples": 59
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.770833844965,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.4360480365895922,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 368894,
+      "logicalVoices": 5,
+      "physicalVoices": 5,
+      "criticalCapacityDrops": 0,
+      "events": 205,
+      "played": 95,
+      "decisions": {
+        "played": 95,
+        "cooldown": 83,
+        "capacity": 24,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4652478178763686,
+      "pass": true
+    },
+    {
+      "name": "ogg-8-stress",
+      "raw": {
+        "peakDbfs": 12.476390430160953,
+        "rmsDbfs": -3.4874870372431195,
+        "clippedSamples": 287477
+      },
+      "before": {
+        "peakDbfs": 1.3057312664702097,
+        "rmsDbfs": -14.167860075501206,
+        "clippedSamples": 112
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -14.750150129168794,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.804506345640222,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 438217,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 1306,
+      "played": 272,
+      "decisions": {
+        "played": 272,
+        "cooldown": 385,
+        "preempted": 67,
+        "capacity": 646,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.473652008873549,
+      "pass": true
+    },
+    {
+      "name": "m4a-2-normal",
+      "raw": {
+        "peakDbfs": 7.731121203681544,
+        "rmsDbfs": -14.039128907230117,
+        "clippedSamples": 6590
+      },
+      "before": {
+        "peakDbfs": 0.9642070897524111,
+        "rmsDbfs": -16.503901955115417,
+        "clippedSamples": 68
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.820708612586436,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.462982162120063,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 416412,
+      "logicalVoices": 4,
+      "physicalVoices": 4,
+      "criticalCapacityDrops": 0,
+      "events": 79,
+      "played": 75,
+      "decisions": {
+        "played": 75,
+        "cooldown": 1,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.483278381854053,
+      "pass": true
+    },
+    {
+      "name": "m4a-2-stress",
+      "raw": {
+        "peakDbfs": 9.61024456528944,
+        "rmsDbfs": -9.49613724556625,
+        "clippedSamples": 44596
+      },
+      "before": {
+        "peakDbfs": 1.084807600118406,
+        "rmsDbfs": -14.785903212792697,
+        "clippedSamples": 45
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -15.087527707629302,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.5835824053572836,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 430978,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 532,
+      "played": 208,
+      "decisions": {
+        "played": 208,
+        "preempted": 97,
+        "capacity": 320,
+        "cooldown": 1,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4772628865206934,
+      "pass": true
+    },
+    {
+      "name": "m4a-4-normal",
+      "raw": {
+        "peakDbfs": 7.731121203681544,
+        "rmsDbfs": -13.598265606763151,
+        "clippedSamples": 9087
+      },
+      "before": {
+        "peakDbfs": 1.0667078534485552,
+        "rmsDbfs": -16.24104303424901,
+        "clippedSamples": 125
+      },
+      "after": {
+        "peakDbfs": -2.498774041873538,
+        "rmsDbfs": -16.63992099067729,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.5654826788925775,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 437188,
+      "logicalVoices": 5,
+      "physicalVoices": 5,
+      "criticalCapacityDrops": 0,
+      "events": 142,
+      "played": 96,
+      "decisions": {
+        "played": 96,
+        "cooldown": 43,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.483278381854053,
+      "pass": true
+    },
+    {
+      "name": "m4a-4-stress",
+      "raw": {
+        "peakDbfs": 9.793762607446856,
+        "rmsDbfs": -7.256213754504376,
+        "clippedSamples": 118706
+      },
+      "before": {
+        "peakDbfs": 1.084807600118406,
+        "rmsDbfs": -14.785903212792697,
+        "clippedSamples": 45
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -15.087527707629302,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.5835824053572836,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 430978,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 790,
+      "played": 208,
+      "decisions": {
+        "played": 208,
+        "cooldown": 3,
+        "preempted": 97,
+        "capacity": 576,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4772628865206934,
+      "pass": true
+    },
+    {
+      "name": "m4a-8-normal",
+      "raw": {
+        "peakDbfs": 7.731121203681544,
+        "rmsDbfs": -13.667789212076219,
+        "clippedSamples": 8349
+      },
+      "before": {
+        "peakDbfs": 0.9642070897524111,
+        "rmsDbfs": -16.45721233259788,
+        "clippedSamples": 68
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -16.778983406056508,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.462982162120063,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 416412,
+      "logicalVoices": 5,
+      "physicalVoices": 5,
+      "criticalCapacityDrops": 0,
+      "events": 205,
+      "played": 95,
+      "decisions": {
+        "played": 95,
+        "cooldown": 83,
+        "capacity": 24,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.483278381854053,
+      "pass": true
+    },
+    {
+      "name": "m4a-8-stress",
+      "raw": {
+        "peakDbfs": 12.378202656748957,
+        "rmsDbfs": -3.5100389966320615,
+        "clippedSamples": 279581
+      },
+      "before": {
+        "peakDbfs": 1.084807600118406,
+        "rmsDbfs": -14.785903212792697,
+        "clippedSamples": 45
+      },
+      "after": {
+        "peakDbfs": -2.4987747321659985,
+        "rmsDbfs": -15.087527707629302,
+        "clippedSamples": 0
+      },
+      "minGainDb": -3.5835824053572836,
+      "duckMinDb": -8.404328176657348,
+      "limitedSamples": 430978,
+      "logicalVoices": 6,
+      "physicalVoices": 7,
+      "criticalCapacityDrops": 0,
+      "events": 1306,
+      "played": 208,
+      "decisions": {
+        "played": 208,
+        "cooldown": 7,
+        "preempted": 97,
+        "capacity": 1088,
+        "duplicate": 1,
+        "outcome-alternative": 2
+      },
+      "oversampledPeakDbfs": -2.4772628865206934,
+      "pass": true
+    }
+  ],
+  "loops": [
+    {
+      "fmt": "wav",
+      "track": "menu",
+      "samples": 3840000,
+      "expected": 3840000,
+      "padding": 0,
+      "seam": 0.0030797719955444336,
+      "p99": 0.03853201866149902,
+      "pass": true
+    },
+    {
+      "fmt": "wav",
+      "track": "lobby",
+      "samples": 3072000,
+      "expected": 3072000,
+      "padding": 0,
+      "seam": 0.0030324459075927734,
+      "p99": 0.009178400039672852,
+      "pass": true
+    },
+    {
+      "fmt": "wav",
+      "track": "match",
+      "samples": 2880000,
+      "expected": 2880000,
+      "padding": 0,
+      "seam": 0.0005944967269897461,
+      "p99": 0.025784730911254883,
+      "pass": true
+    },
+    {
+      "fmt": "ogg",
+      "track": "menu",
+      "samples": 3840000,
+      "expected": 3840000,
+      "padding": 0,
+      "seam": 0.009629574720747769,
+      "p99": 0.03889387845993042,
+      "pass": true
+    },
+    {
+      "fmt": "ogg",
+      "track": "lobby",
+      "samples": 3072000,
+      "expected": 3072000,
+      "padding": 0,
+      "seam": 0.0015667593106627464,
+      "p99": 0.009153008460998535,
+      "pass": true
+    },
+    {
+      "fmt": "ogg",
+      "track": "match",
+      "samples": 2880000,
+      "expected": 2880000,
+      "padding": 0,
+      "seam": 0.00845399871468544,
+      "p99": 0.025522872805595398,
+      "pass": true
+    },
+    {
+      "fmt": "m4a",
+      "track": "menu",
+      "samples": 3840000,
+      "expected": 3840000,
+      "padding": 0,
+      "seam": 0.0036055194213986397,
+      "p99": 0.03798981383442879,
+      "pass": true
+    },
+    {
+      "fmt": "m4a",
+      "track": "lobby",
+      "samples": 3072000,
+      "expected": 3072000,
+      "padding": 0,
+      "seam": 0.003543504048138857,
+      "p99": 0.009048089385032654,
+      "pass": true
+    },
+    {
+      "fmt": "m4a",
+      "track": "match",
+      "samples": 2880512,
+      "expected": 2880000,
+      "padding": 512,
+      "seam": 0.007634934037923813,
+      "p99": 0.025512471795082092,
+      "pass": true
+    }
+  ],
+  "controlTests": 9
+}

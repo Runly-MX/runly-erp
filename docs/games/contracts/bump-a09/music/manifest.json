@@ -1,0 +1,205 @@
+{
+  "version": "A09-03 RC1",
+  "sampleRate": 48000,
+  "channels": 2,
+  "tracks": {
+    "menu": {
+      "title": "Jelly World",
+      "seconds": 80,
+      "bpm": 96,
+      "bars": 32,
+      "meter": "4/4",
+      "loopStartSample": 0,
+      "loopEndSampleExclusive": 3840000,
+      "loopEndSeconds": 80,
+      "formats": {
+        "ogg": {
+          "path": "audio/menu-loop.ogg",
+          "bytes": 806524,
+          "sha256": "776f0fc8f0ef27fb78af2771b4fc573a1479b60c6a79f6de8a9722529fffd6a7",
+          "measurements": {
+            "bytes": 806524,
+            "codec": "opus",
+            "sampleRate": 48000,
+            "channels": 2,
+            "containerDurationSeconds": 80.0065,
+            "decodedSamples": 3840000,
+            "loopStartSample": 0,
+            "loopEndSampleExclusive": 3840000,
+            "paddingSamplesToDiscard": 0,
+            "loudnessLUFS": -15.99,
+            "truePeakDBTP": -4.58,
+            "lraLU": 1.5,
+            "samplePeakDBFS": -4.599509585081038,
+            "seamDeltaMax": 0.009629574604332447,
+            "seamDeltaDBFS": -40.3278579565159,
+            "nearbyDeltaP99": 0.04329155758023262,
+            "slopeMismatchMax": 0.007103633601218462,
+            "seamLessThanNearbyP99": true,
+            "clippedSamples": 0,
+            "sha256": "776f0fc8f0ef27fb78af2771b4fc573a1479b60c6a79f6de8a9722529fffd6a7"
+          }
+        },
+        "m4a": {
+          "path": "audio/menu-loop.m4a",
+          "bytes": 995931,
+          "sha256": "544d77da6d91d0dedf5ebcd38f9a0087c3dd6a6ae575346e69b5c83650b8bfb5",
+          "measurements": {
+            "bytes": 995931,
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "containerDurationSeconds": 80.0,
+            "decodedSamples": 3840000,
+            "loopStartSample": 0,
+            "loopEndSampleExclusive": 3840000,
+            "paddingSamplesToDiscard": 0,
+            "loudnessLUFS": -16.01,
+            "truePeakDBTP": -2.15,
+            "lraLU": 1.6,
+            "samplePeakDBFS": -2.154044454670889,
+            "seamDeltaMax": 0.0036055194213986397,
+            "seamDeltaDBFS": -48.8606432147443,
+            "nearbyDeltaP99": 0.042845468968153,
+            "slopeMismatchMax": 0.008767399936914444,
+            "seamLessThanNearbyP99": true,
+            "clippedSamples": 0,
+            "sha256": "544d77da6d91d0dedf5ebcd38f9a0087c3dd6a6ae575346e69b5c83650b8bfb5"
+          }
+        }
+      }
+    },
+    "lobby": {
+      "title": "Jelly Friends",
+      "seconds": 64,
+      "bpm": 120,
+      "bars": 32,
+      "meter": "4/4",
+      "loopStartSample": 0,
+      "loopEndSampleExclusive": 3072000,
+      "loopEndSeconds": 64,
+      "formats": {
+        "ogg": {
+          "path": "audio/lobby-loop.ogg",
+          "bytes": 709312,
+          "sha256": "b28021f835ebf462be03c01dfee51f9a1764e1ab58235b399f18d30a0353fabc",
+          "measurements": {
+            "bytes": 709312,
+            "codec": "opus",
+            "sampleRate": 48000,
+            "channels": 2,
+            "containerDurationSeconds": 64.0065,
+            "decodedSamples": 3072000,
+            "loopStartSample": 0,
+            "loopEndSampleExclusive": 3072000,
+            "paddingSamplesToDiscard": 0,
+            "loudnessLUFS": -16.0,
+            "truePeakDBTP": -3.53,
+            "lraLU": 1.1,
+            "samplePeakDBFS": -3.539596463488628,
+            "seamDeltaMax": 0.0015667593106627464,
+            "seamDeltaDBFS": -56.099954315423226,
+            "nearbyDeltaP99": 0.0059838807210326195,
+            "slopeMismatchMax": 0.007325108163058758,
+            "seamLessThanNearbyP99": true,
+            "clippedSamples": 0,
+            "sha256": "b28021f835ebf462be03c01dfee51f9a1764e1ab58235b399f18d30a0353fabc"
+          }
+        },
+        "m4a": {
+          "path": "audio/lobby-loop.m4a",
+          "bytes": 792477,
+          "sha256": "ed3ac1230e746a070daf4e21f18322c1b5136410ad307f5ded2534b699af2b0a",
+          "measurements": {
+            "bytes": 792477,
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "containerDurationSeconds": 64.0,
+            "decodedSamples": 3072000,
+            "loopStartSample": 0,
+            "loopEndSampleExclusive": 3072000,
+            "paddingSamplesToDiscard": 0,
+            "loudnessLUFS": -16.02,
+            "truePeakDBTP": -1.7,
+            "lraLU": 1.1,
+            "samplePeakDBFS": -1.7098283315633314,
+            "seamDeltaMax": 0.003543504048138857,
+            "seamDeltaDBFS": -49.01134133518567,
+            "nearbyDeltaP99": 0.00594785762950778,
+            "slopeMismatchMax": 0.007069189101457596,
+            "seamLessThanNearbyP99": true,
+            "clippedSamples": 0,
+            "sha256": "ed3ac1230e746a070daf4e21f18322c1b5136410ad307f5ded2534b699af2b0a"
+          }
+        }
+      }
+    },
+    "match": {
+      "title": "Crystal Rush",
+      "seconds": 60,
+      "bpm": 128,
+      "bars": 32,
+      "meter": "4/4",
+      "loopStartSample": 0,
+      "loopEndSampleExclusive": 2880000,
+      "loopEndSeconds": 60,
+      "formats": {
+        "ogg": {
+          "path": "audio/match-loop.ogg",
+          "bytes": 695014,
+          "sha256": "d947d06986ef9e8a4a36fda4a50f559f49b2449fc4b170837bb5cf20c6e09408",
+          "measurements": {
+            "bytes": 695014,
+            "codec": "opus",
+            "sampleRate": 48000,
+            "channels": 2,
+            "containerDurationSeconds": 60.0065,
+            "decodedSamples": 2880000,
+            "paddingSamplesToDiscard": 0,
+            "loopStartSample": 0,
+            "loopEndSampleExclusive": 2880000,
+            "loudnessLUFS": -15.98,
+            "truePeakDBTP": -3.94,
+            "lraLU": 1.5,
+            "samplePeakDBFS": -3.9476733207702637,
+            "seamDeltaMax": 0.00845399871468544,
+            "nearbyDeltaP99": 0.009640073403716087,
+            "seamLessThanNearbyP99": true,
+            "clippedSamples": 0,
+            "sha256": "d947d06986ef9e8a4a36fda4a50f559f49b2449fc4b170837bb5cf20c6e09408"
+          }
+        },
+        "m4a": {
+          "path": "audio/match-loop.m4a",
+          "bytes": 751180,
+          "sha256": "0fc74e6e76c1f38dcec1c4f572fb5ef1a97d7ca2f4c6884941416c7fbe5fe374",
+          "measurements": {
+            "bytes": 751180,
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "containerDurationSeconds": 60.0,
+            "decodedSamples": 2880512,
+            "paddingSamplesToDiscard": 512,
+            "loopStartSample": 0,
+            "loopEndSampleExclusive": 2880000,
+            "loudnessLUFS": -16.01,
+            "truePeakDBTP": -3.91,
+            "lraLU": 1.5,
+            "samplePeakDBFS": -3.9075441360473633,
+            "seamDeltaMax": 0.007634934037923813,
+            "nearbyDeltaP99": 0.0093842139467597,
+            "seamLessThanNearbyP99": true,
+            "clippedSamples": 0,
+            "sha256": "0fc74e6e76c1f38dcec1c4f572fb5ef1a97d7ca2f4c6884941416c7fbe5fe374"
+          }
+        }
+      }
+    }
+  },
+  "runtimeRoot": "apps/desktop/src/assets/games/bump/",
+  "oggBudgetBytesPerTrack": 900000,
+  "loopPolicy": "Explicit end seconds; discard decoded padding; no autoplay; load one codec for active screen",
+  "status": "candidate; human review and Runly mix pending"
+}

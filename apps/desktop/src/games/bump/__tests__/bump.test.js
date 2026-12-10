@@ -25,8 +25,8 @@ test("imported assets are byte-identical to the pinned Founder E09 hashes, and n
   assert.ok(files.every((f) => /\.(webp|json)$/.test(f)), "runtime files only");
 });
 
-test("brand, fx and audio/sfx hold only pinned files, each with its source in PROVENANCE.json", () => {
-  for (const sub of ["brand", "fx", "audio/sfx"]) {
+test("brand, fx, audio and audio/sfx hold only pinned files, each with its source in PROVENANCE.json", () => {
+  for (const sub of ["brand", "fx", "audio", "audio/sfx"]) {
     const dir = join(ASSETS, sub);
     const pinned = readFileSync(join(dir, "SOURCE.sha256"), "utf8").trim().split(/\r?\n/).map((l) => l.split(/\s+\*?/));
     const prov = json(`${sub}/PROVENANCE.json`);

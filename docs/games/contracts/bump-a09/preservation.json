@@ -1,0 +1,332 @@
+{
+  "sources": [
+    {
+      "name": "runly-bump-sound-collection-runtime-v1-rc1.zip",
+      "sha256": "64b5d98e659a863adb88855de7815930df53648533f6e9257fcf7c53ebc145e4",
+      "checksums": 40
+    },
+    {
+      "name": "runly-bump-sound-collection-assets-v1-rc1.zip",
+      "sha256": "862bee1541630e7c24cf98a5c07f307c068f140cb197615945c25e99aead0a03",
+      "checksums": 73
+    },
+    {
+      "name": "runly-bump-a09-03-battle-runtime-rc1.zip",
+      "sha256": "cb3bb01cc931db0003a965c8df8852433aebe9012100455b80ca6ecff5bd21bc",
+      "checksums": 17
+    },
+    {
+      "name": "runly-bump-a09-03-battle-assets-rc1.zip",
+      "sha256": "1c2d7a0131c55d5d08d1d9841686dfa15632e2e8e9a576e725a7779782034c41",
+      "checksums": 35
+    }
+  ],
+  "files": {
+    "audio/lobby-loop.m4a": {
+      "sha256": "ed3ac1230e746a070daf4e21f18322c1b5136410ad307f5ded2534b699af2b0a",
+      "bytes": 792477,
+      "decodedSamplesPerChannel": 3072000,
+      "channels": 2
+    },
+    "audio/lobby-loop.ogg": {
+      "sha256": "b28021f835ebf462be03c01dfee51f9a1764e1ab58235b399f18d30a0353fabc",
+      "bytes": 709312,
+      "decodedSamplesPerChannel": 3072000,
+      "channels": 2
+    },
+    "audio/match-loop.m4a": {
+      "sha256": "0fc74e6e76c1f38dcec1c4f572fb5ef1a97d7ca2f4c6884941416c7fbe5fe374",
+      "bytes": 751180,
+      "decodedSamplesPerChannel": 2880512,
+      "channels": 2
+    },
+    "audio/match-loop.ogg": {
+      "sha256": "d947d06986ef9e8a4a36fda4a50f559f49b2449fc4b170837bb5cf20c6e09408",
+      "bytes": 695014,
+      "decodedSamplesPerChannel": 2880000,
+      "channels": 2
+    },
+    "audio/menu-loop.m4a": {
+      "sha256": "544d77da6d91d0dedf5ebcd38f9a0087c3dd6a6ae575346e69b5c83650b8bfb5",
+      "bytes": 995931,
+      "decodedSamplesPerChannel": 3840000,
+      "channels": 2
+    },
+    "audio/menu-loop.ogg": {
+      "sha256": "776f0fc8f0ef27fb78af2771b4fc573a1479b60c6a79f6de8a9722529fffd6a7",
+      "bytes": 806524,
+      "decodedSamplesPerChannel": 3840000,
+      "channels": 2
+    },
+    "audio/sfx/blocked.m4a": {
+      "sha256": "79c45fd8e7c382aa69e0313cf06b2834a4a63000cffe42133c0f1894aee15e85",
+      "bytes": 4079,
+      "decodedSamplesPerChannel": 12288,
+      "channels": 1
+    },
+    "audio/sfx/blocked.ogg": {
+      "sha256": "b98be43925f69b453ccdbf19d2eef47c7bea38ac03b90a696d65b241c9a5a52a",
+      "bytes": 2776,
+      "decodedSamplesPerChannel": 11520,
+      "channels": 1
+    },
+    "audio/sfx/bump.m4a": {
+      "sha256": "77e227c00a21fbbe328e9127cb3d26905eb61471e9b2abadabda6f5d910abfed",
+      "bytes": 3312,
+      "decodedSamplesPerChannel": 8192,
+      "channels": 1
+    },
+    "audio/sfx/bump.ogg": {
+      "sha256": "c0aac08f8b62e728bfddea8e566aed4d12d6f5b1cc8165adddc7e52a60bfa665",
+      "bytes": 1843,
+      "decodedSamplesPerChannel": 7680,
+      "channels": 1
+    },
+    "audio/sfx/fall.m4a": {
+      "sha256": "340c296d6c1c8554c15f1ac3dbd83e5103219a8beab4d2466b976289520cae0e",
+      "bytes": 5042,
+      "decodedSamplesPerChannel": 15360,
+      "channels": 1
+    },
+    "audio/sfx/fall.ogg": {
+      "sha256": "01c0d451bda307d09e5050d60cb39dbf4251a0c94a59f35d0e9bb005395d79e0",
+      "bytes": 2924,
+      "decodedSamplesPerChannel": 15360,
+      "channels": 1
+    },
+    "audio/sfx/fallMe.m4a": {
+      "sha256": "355c4f0fc4d345a1aa04be5a23244198043db776ff0fed708039d44649ecb49d",
+      "bytes": 7123,
+      "decodedSamplesPerChannel": 23552,
+      "channels": 1
+    },
+    "audio/sfx/fallMe.ogg": {
+      "sha256": "dd394e564b37f6056b48c359888f49e9835053f18cba6d0e3118d3179af62925",
+      "bytes": 3952,
+      "decodedSamplesPerChannel": 23040,
+      "channels": 1
+    },
+    "audio/sfx/go.m4a": {
+      "sha256": "956ff098710dc6c672b5030de8f11ade8c10944d4da804d18bb277888af11d66",
+      "bytes": 4647,
+      "decodedSamplesPerChannel": 14336,
+      "channels": 1
+    },
+    "audio/sfx/go.ogg": {
+      "sha256": "612c8805fb0cc7f6f331ca9b5f8608ecdb9f15787bc28baf403581bc230394f7",
+      "bytes": 3401,
+      "decodedSamplesPerChannel": 13440,
+      "channels": 1
+    },
+    "audio/sfx/hit.m4a": {
+      "sha256": "8586dd39eaf85e1434b832d0f36bb16d4a3e09f33a15b821c4e5175a1d936f62",
+      "bytes": 3675,
+      "decodedSamplesPerChannel": 10240,
+      "channels": 1
+    },
+    "audio/sfx/hit.ogg": {
+      "sha256": "8f883505c4d261eca0616aff7134e6870465ec59146bf8a02e695a68c695c698",
+      "bytes": 1995,
+      "decodedSamplesPerChannel": 9600,
+      "channels": 1
+    },
+    "audio/sfx/hitFar.m4a": {
+      "sha256": "f8f6ccd05aa05bd9e25f26474b040991a6a2ea25ee65468b09b45352cf5d9abf",
+      "bytes": 2960,
+      "decodedSamplesPerChannel": 8192,
+      "channels": 1
+    },
+    "audio/sfx/hitFar.ogg": {
+      "sha256": "ffb00ee24e9d174a8915d321cb067ca3c8a28504f2c4387e27db33be191173cf",
+      "bytes": 1480,
+      "decodedSamplesPerChannel": 7200,
+      "channels": 1
+    },
+    "audio/sfx/matchEnd.m4a": {
+      "sha256": "23f12e92806e6e25a7ae154adbb0998ce621a2ec10fbfa554354bd9891c4ab49",
+      "bytes": 7344,
+      "decodedSamplesPerChannel": 24576,
+      "channels": 1
+    },
+    "audio/sfx/matchEnd.ogg": {
+      "sha256": "25afd03cf3572c71626ca997a9a67b04ae48d600ea6e8114583af5ce8fd69b0f",
+      "bytes": 4816,
+      "decodedSamplesPerChannel": 24000,
+      "channels": 1
+    },
+    "audio/sfx/matchWin.m4a": {
+      "sha256": "5f87d18e54f59fa9bfe3bb2d2116d71140d476253d905142a22b3282cd207ce8",
+      "bytes": 10772,
+      "decodedSamplesPerChannel": 37888,
+      "channels": 1
+    },
+    "audio/sfx/matchWin.ogg": {
+      "sha256": "9d7aa7a40fa38c559d2e3e4c19c8af1e22f2aaf9e82b611b33cfe24b1a332655",
+      "bytes": 9286,
+      "decodedSamplesPerChannel": 37440,
+      "channels": 1
+    },
+    "audio/sfx/roundEnd.m4a": {
+      "sha256": "3b7e6c7d47823bb753f6e8745a6c31a1932d2ae6322eda61b43bcbee1ed56ba3",
+      "bytes": 5719,
+      "decodedSamplesPerChannel": 18432,
+      "channels": 1
+    },
+    "audio/sfx/roundEnd.ogg": {
+      "sha256": "7707d474a758305cb76431167f9903bb6a5beb94459543ad6c01ca068e5d8fdd",
+      "bytes": 3725,
+      "decodedSamplesPerChannel": 17760,
+      "channels": 1
+    },
+    "audio/sfx/sudden.m4a": {
+      "sha256": "cabc530af2cfddd438969899c996031034cb7d8f32691efd68e61cb1713203b0",
+      "bytes": 7910,
+      "decodedSamplesPerChannel": 26624,
+      "channels": 1
+    },
+    "audio/sfx/sudden.ogg": {
+      "sha256": "03bc918e88fbc2749793f08477fc735552c42a10efc5c691995ef6a4c0fd9b63",
+      "bytes": 4802,
+      "decodedSamplesPerChannel": 26400,
+      "channels": 1
+    },
+    "audio/sfx/tick.m4a": {
+      "sha256": "96053e1155249c26a8a9ab2053a01939385079c74560ae7ead1a46ca36910fb0",
+      "bytes": 2376,
+      "decodedSamplesPerChannel": 5120,
+      "channels": 1
+    },
+    "audio/sfx/tick.ogg": {
+      "sha256": "f28924dbdee724b55323b68bb114927756b6b73f0b9da017c1bd7b9e527b3d65",
+      "bytes": 1604,
+      "decodedSamplesPerChannel": 4320,
+      "channels": 1
+    },
+    "audio/sfx/warning.m4a": {
+      "sha256": "ac9e54fa2c5cf7a5f991d6463d6674e23d566229be4d3c19158757d7f953f704",
+      "bytes": 5508,
+      "decodedSamplesPerChannel": 17408,
+      "channels": 1
+    },
+    "audio/sfx/warning.ogg": {
+      "sha256": "7a77fa652b808dce2ba156015c67c8d3cd0a0b1c2b5f25faca4f4f592208fccd",
+      "bytes": 3588,
+      "decodedSamplesPerChannel": 16800,
+      "channels": 1
+    },
+    "audio/sfx/win.m4a": {
+      "sha256": "d00bb7915e1e9afbe865708724e0b357673c52e7dbb7ef488dbcd7e2957870ec",
+      "bytes": 7880,
+      "decodedSamplesPerChannel": 26624,
+      "channels": 1
+    },
+    "audio/sfx/win.ogg": {
+      "sha256": "dfda7af2fa6603ac3b78cd9c079e0a61292a34068da69ac394646f0e4a3ab079",
+      "bytes": 5993,
+      "decodedSamplesPerChannel": 26400,
+      "channels": 1
+    },
+    "masters/blocked.wav": {
+      "sha256": "50dcc65337adc062a6460a4aee694882d287f2ee7ed0e3244dba94cea4efa3f1",
+      "bytes": 23084,
+      "decodedSamplesPerChannel": 11520,
+      "channels": 1
+    },
+    "masters/bump.wav": {
+      "sha256": "625470a5444c95a099cc2b3ad0122887273b4200b1c5ac3f37c52413aa8625d6",
+      "bytes": 15404,
+      "decodedSamplesPerChannel": 7680,
+      "channels": 1
+    },
+    "masters/fall.wav": {
+      "sha256": "b3c19029b93e18ea351ad3fa4fac580089ee5b5c99b4f723bbdefcfc38325285",
+      "bytes": 30764,
+      "decodedSamplesPerChannel": 15360,
+      "channels": 1
+    },
+    "masters/fallMe.wav": {
+      "sha256": "df1de12ef028cd83d5dd639f9f7f442b0203075148ba0c56095c9a2ae19d35cf",
+      "bytes": 46124,
+      "decodedSamplesPerChannel": 23040,
+      "channels": 1
+    },
+    "masters/go.wav": {
+      "sha256": "3380d1f3a1a3fd8a8fadbaf9e1a28def29060c10de00d8ceab54e0e2f7b46852",
+      "bytes": 26924,
+      "decodedSamplesPerChannel": 13440,
+      "channels": 1
+    },
+    "masters/hit.wav": {
+      "sha256": "fd1ed0fad304854213d6dc2249e877c5cba4725bd652f7cdd667916f8c0613a9",
+      "bytes": 19244,
+      "decodedSamplesPerChannel": 9600,
+      "channels": 1
+    },
+    "masters/hitFar.wav": {
+      "sha256": "87a1f5717d9a7ca24a191d8762edd6893c59b01e3849faf08b7f459f6a1514a5",
+      "bytes": 14444,
+      "decodedSamplesPerChannel": 7200,
+      "channels": 1
+    },
+    "masters/lobby-loop.wav": {
+      "sha256": "a7084bfee757289fe1eeabdcda42a79f326b36c600ad860fe44021d5196cffaa",
+      "bytes": 18432044,
+      "decodedSamplesPerChannel": 3072000,
+      "channels": 2
+    },
+    "masters/match-loop.wav": {
+      "sha256": "24a90e2c3d12cd036cbd326d30b024f60dfdee2b3ced895c8c7e04ea93d6a2ca",
+      "bytes": 17280044,
+      "decodedSamplesPerChannel": 2880000,
+      "channels": 2
+    },
+    "masters/matchEnd.wav": {
+      "sha256": "adb7b927157dd50634c39a103656ac29b2c7b9d7f6d0a3392aab37178ef5cddf",
+      "bytes": 48044,
+      "decodedSamplesPerChannel": 24000,
+      "channels": 1
+    },
+    "masters/matchWin.wav": {
+      "sha256": "63308ca25adb2455d67e943ea422a29309e5061cc410d19872170e3ddeb0f491",
+      "bytes": 74924,
+      "decodedSamplesPerChannel": 37440,
+      "channels": 1
+    },
+    "masters/menu-loop.wav": {
+      "sha256": "8ad24794fba312f310d7c521285d0b8064d1568a33496876b5cd394cf53ff2fd",
+      "bytes": 23040044,
+      "decodedSamplesPerChannel": 3840000,
+      "channels": 2
+    },
+    "masters/roundEnd.wav": {
+      "sha256": "cbe6fdb8ce5a236e80198bc08428b8c5f7f075b6fdb4d2429a561dccf2632f35",
+      "bytes": 35564,
+      "decodedSamplesPerChannel": 17760,
+      "channels": 1
+    },
+    "masters/sudden.wav": {
+      "sha256": "6126a3865c35d4d4cfbc85a7d828de6af3ad33db88b6bfeb020e29b571e3019c",
+      "bytes": 52844,
+      "decodedSamplesPerChannel": 26400,
+      "channels": 1
+    },
+    "masters/tick.wav": {
+      "sha256": "2bced4411b26d5552b75bccdc681df60294d0d9c54da3b44122a0450943e5d36",
+      "bytes": 8684,
+      "decodedSamplesPerChannel": 4320,
+      "channels": 1
+    },
+    "masters/warning.wav": {
+      "sha256": "6d8bd6456c290cd74eb89449244d3e1a03f1b96c3951378efa5b8b5489a2cba1",
+      "bytes": 33644,
+      "decodedSamplesPerChannel": 16800,
+      "channels": 1
+    },
+    "masters/win.wav": {
+      "sha256": "afc3ac90ee99e83b04aca68e9a2c796f6f77ae4c8b4f7220d7b14492b6f10298",
+      "bytes": 52844,
+      "decodedSamplesPerChannel": 26400,
+      "channels": 1
+    }
+  }
+}

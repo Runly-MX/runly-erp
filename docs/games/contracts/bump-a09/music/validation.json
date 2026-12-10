@@ -1,0 +1,94 @@
+{
+  "normalizationGainDB": 6.510000000000002,
+  "circularShiftSamples": 2400,
+  "trials": [
+    {
+      "shiftSamples": 2400,
+      "seams": [
+        [
+          0.0005944967269897461,
+          0.009366361424326897,
+          true
+        ],
+        [
+          0.00845399871468544,
+          0.009640073403716087,
+          true
+        ],
+        [
+          0.007634934037923813,
+          0.0093842139467597,
+          true
+        ]
+      ],
+      "samples": [
+        2880000,
+        2880000,
+        2880512
+      ]
+    }
+  ],
+  "formats": {
+    "wav": {
+      "bytes": 17280044,
+      "codec": "pcm_s24le",
+      "sampleRate": 48000,
+      "channels": 2,
+      "containerDurationSeconds": 60.0,
+      "decodedSamples": 2880000,
+      "paddingSamplesToDiscard": 0,
+      "loopStartSample": 0,
+      "loopEndSampleExclusive": 2880000,
+      "loudnessLUFS": -15.99,
+      "truePeakDBTP": -4.02,
+      "lraLU": 1.5,
+      "samplePeakDBFS": -4.024367809295654,
+      "seamDeltaMax": 0.0005944967269897461,
+      "nearbyDeltaP99": 0.009366361424326897,
+      "seamLessThanNearbyP99": true,
+      "clippedSamples": 0,
+      "sha256": "24a90e2c3d12cd036cbd326d30b024f60dfdee2b3ced895c8c7e04ea93d6a2ca"
+    },
+    "ogg": {
+      "bytes": 695014,
+      "codec": "opus",
+      "sampleRate": 48000,
+      "channels": 2,
+      "containerDurationSeconds": 60.0065,
+      "decodedSamples": 2880000,
+      "paddingSamplesToDiscard": 0,
+      "loopStartSample": 0,
+      "loopEndSampleExclusive": 2880000,
+      "loudnessLUFS": -15.98,
+      "truePeakDBTP": -3.94,
+      "lraLU": 1.5,
+      "samplePeakDBFS": -3.9476733207702637,
+      "seamDeltaMax": 0.00845399871468544,
+      "nearbyDeltaP99": 0.009640073403716087,
+      "seamLessThanNearbyP99": true,
+      "clippedSamples": 0,
+      "sha256": "d947d06986ef9e8a4a36fda4a50f559f49b2449fc4b170837bb5cf20c6e09408"
+    },
+    "m4a": {
+      "bytes": 751180,
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2,
+      "containerDurationSeconds": 60.0,
+      "decodedSamples": 2880512,
+      "paddingSamplesToDiscard": 512,
+      "loopStartSample": 0,
+      "loopEndSampleExclusive": 2880000,
+      "loudnessLUFS": -16.01,
+      "truePeakDBTP": -3.91,
+      "lraLU": 1.5,
+      "samplePeakDBFS": -3.9075441360473633,
+      "seamDeltaMax": 0.007634934037923813,
+      "nearbyDeltaP99": 0.0093842139467597,
+      "seamLessThanNearbyP99": true,
+      "clippedSamples": 0,
+      "sha256": "0fc74e6e76c1f38dcec1c4f572fb5ef1a97d7ca2f4c6884941416c7fbe5fe374"
+    }
+  },
+  "method": "FFmpeg loudnorm true peak and integrated LUFS; decoded PCM 48 kHz; local p99 adjacent sample delta within 100 ms; no listening claim"
+}

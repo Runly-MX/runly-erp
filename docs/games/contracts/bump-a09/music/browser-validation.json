@@ -1,0 +1,71 @@
+{
+  "menu-ogg": {
+    "decodedSamples": 3840000,
+    "expected": 3840000,
+    "renderedSamples": 7680000,
+    "maxCycleDifference": 0,
+    "seamDelta": 0.009629086591303349,
+    "nearbyP99": 0.04332105815410614,
+    "paddingSamplesToDiscard": 0,
+    "pass": true
+  },
+  "menu-m4a": {
+    "decodedSamples": 3840000,
+    "expected": 3840000,
+    "renderedSamples": 7680000,
+    "maxCycleDifference": 0,
+    "seamDelta": 0.0036055194213986397,
+    "nearbyP99": 0.04286131262779236,
+    "paddingSamplesToDiscard": 0,
+    "pass": true
+  },
+  "lobby-ogg": {
+    "decodedSamples": 3072000,
+    "expected": 3072000,
+    "renderedSamples": 6144000,
+    "maxCycleDifference": 0,
+    "seamDelta": 0.001565985381603241,
+    "nearbyP99": 0.005987564101815224,
+    "paddingSamplesToDiscard": 0,
+    "pass": true
+  },
+  "lobby-m4a": {
+    "decodedSamples": 3072000,
+    "expected": 3072000,
+    "renderedSamples": 6144000,
+    "maxCycleDifference": 0,
+    "seamDelta": 0.003543504048138857,
+    "nearbyP99": 0.0059602148830890656,
+    "paddingSamplesToDiscard": 0,
+    "pass": true
+  },
+  "match-ogg": {
+    "decodedSamples": 2880000,
+    "expected": 2880000,
+    "renderedSamples": 5760000,
+    "maxCycleDifference": 0,
+    "seamDelta": 0.008456069976091385,
+    "nearbyP99": 0.00967862457036972,
+    "paddingSamplesToDiscard": 0,
+    "pass": true
+  },
+  "match-m4a": {
+    "decodedSamples": 2880000,
+    "expected": 2880000,
+    "renderedSamples": 5760000,
+    "maxCycleDifference": 0,
+    "seamDelta": 0.007634934037923813,
+    "nearbyP99": 0.009408112615346909,
+    "paddingSamplesToDiscard": 0,
+    "pass": true
+  },
+  "controls": {
+    "trackSwitch": true,
+    "playPauseStop": true,
+    "formatAndSeam": true,
+    "mute": true,
+    "mobileNoOverflow": true,
+    "pageErrors": [],
+    "audibleOutput": false
+  }
+}

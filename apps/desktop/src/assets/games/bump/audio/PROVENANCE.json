@@ -1,0 +1,37 @@
+{
+  "package": "runly-bump-premium-master-integration-v1-rc1",
+  "version": "A10 Premium Master Bundle V1 RC1",
+  "encode": "none: delivered runtime files copied byte for byte",
+  "files": {
+    "lobby-loop.m4a": {
+      "source": "runly-bump-original-soundtrack-runtime-v1-rc1.zip:audio/lobby-loop.m4a",
+      "sourceSha256": "ed3ac1230e746a070daf4e21f18322c1b5136410ad307f5ded2534b699af2b0a",
+      "bytes": 792477
+    },
+    "lobby-loop.ogg": {
+      "source": "runly-bump-original-soundtrack-runtime-v1-rc1.zip:audio/lobby-loop.ogg",
+      "sourceSha256": "b28021f835ebf462be03c01dfee51f9a1764e1ab58235b399f18d30a0353fabc",
+      "bytes": 709312
+    },
+    "match-loop.m4a": {
+      "source": "runly-bump-original-soundtrack-runtime-v1-rc1.zip:audio/match-loop.m4a",
+      "sourceSha256": "0fc74e6e76c1f38dcec1c4f572fb5ef1a97d7ca2f4c6884941416c7fbe5fe374",
+      "bytes": 751180
+    },
+    "match-loop.ogg": {
+      "source": "runly-bump-original-soundtrack-runtime-v1-rc1.zip:audio/match-loop.ogg",
+      "sourceSha256": "d947d06986ef9e8a4a36fda4a50f559f49b2449fc4b170837bb5cf20c6e09408",
+      "bytes": 695014
+    },
+    "menu-loop.m4a": {
+      "source": "runly-bump-original-soundtrack-runtime-v1-rc1.zip:audio/menu-loop.m4a",
+      "sourceSha256": "544d77da6d91d0dedf5ebcd38f9a0087c3dd6a6ae575346e69b5c83650b8bfb5",
+      "bytes": 995931
+    },
+    "menu-loop.ogg": {
+      "source": "runly-bump-original-soundtrack-runtime-v1-rc1.zip:audio/menu-loop.ogg",
+      "sourceSha256": "776f0fc8f0ef27fb78af2771b4fc573a1479b60c6a79f6de8a9722529fffd6a7",
+      "bytes": 806524
+    }
+  }
+}

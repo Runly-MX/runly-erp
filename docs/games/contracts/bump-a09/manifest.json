@@ -1,0 +1,153 @@
+{
+  "version": "A09-04 V1 RC1",
+  "audioFiles": {
+    "audio/lobby-loop.ogg": {
+      "bytes": 709312,
+      "sha256": "b28021f835ebf462be03c01dfee51f9a1764e1ab58235b399f18d30a0353fabc"
+    },
+    "audio/match-loop.m4a": {
+      "bytes": 751180,
+      "sha256": "0fc74e6e76c1f38dcec1c4f572fb5ef1a97d7ca2f4c6884941416c7fbe5fe374"
+    },
+    "audio/menu-loop.ogg": {
+      "bytes": 806524,
+      "sha256": "776f0fc8f0ef27fb78af2771b4fc573a1479b60c6a79f6de8a9722529fffd6a7"
+    },
+    "audio/lobby-loop.m4a": {
+      "bytes": 792477,
+      "sha256": "ed3ac1230e746a070daf4e21f18322c1b5136410ad307f5ded2534b699af2b0a"
+    },
+    "audio/match-loop.ogg": {
+      "bytes": 695014,
+      "sha256": "d947d06986ef9e8a4a36fda4a50f559f49b2449fc4b170837bb5cf20c6e09408"
+    },
+    "audio/menu-loop.m4a": {
+      "bytes": 995931,
+      "sha256": "544d77da6d91d0dedf5ebcd38f9a0087c3dd6a6ae575346e69b5c83650b8bfb5"
+    },
+    "audio/sfx/fall.m4a": {
+      "bytes": 5042,
+      "sha256": "340c296d6c1c8554c15f1ac3dbd83e5103219a8beab4d2466b976289520cae0e"
+    },
+    "audio/sfx/warning.m4a": {
+      "bytes": 5508,
+      "sha256": "ac9e54fa2c5cf7a5f991d6463d6674e23d566229be4d3c19158757d7f953f704"
+    },
+    "audio/sfx/blocked.m4a": {
+      "bytes": 4079,
+      "sha256": "79c45fd8e7c382aa69e0313cf06b2834a4a63000cffe42133c0f1894aee15e85"
+    },
+    "audio/sfx/bump.ogg": {
+      "bytes": 1843,
+      "sha256": "c0aac08f8b62e728bfddea8e566aed4d12d6f5b1cc8165adddc7e52a60bfa665"
+    },
+    "audio/sfx/fallMe.m4a": {
+      "bytes": 7123,
+      "sha256": "355c4f0fc4d345a1aa04be5a23244198043db776ff0fed708039d44649ecb49d"
+    },
+    "audio/sfx/hit.ogg": {
+      "bytes": 1995,
+      "sha256": "8f883505c4d261eca0616aff7134e6870465ec59146bf8a02e695a68c695c698"
+    },
+    "audio/sfx/win.ogg": {
+      "bytes": 5993,
+      "sha256": "dfda7af2fa6603ac3b78cd9c079e0a61292a34068da69ac394646f0e4a3ab079"
+    },
+    "audio/sfx/tick.ogg": {
+      "bytes": 1604,
+      "sha256": "f28924dbdee724b55323b68bb114927756b6b73f0b9da017c1bd7b9e527b3d65"
+    },
+    "audio/sfx/hitFar.ogg": {
+      "bytes": 1480,
+      "sha256": "ffb00ee24e9d174a8915d321cb067ca3c8a28504f2c4387e27db33be191173cf"
+    },
+    "audio/sfx/roundEnd.m4a": {
+      "bytes": 5719,
+      "sha256": "3b7e6c7d47823bb753f6e8745a6c31a1932d2ae6322eda61b43bcbee1ed56ba3"
+    },
+    "audio/sfx/matchWin.m4a": {
+      "bytes": 10772,
+      "sha256": "5f87d18e54f59fa9bfe3bb2d2116d71140d476253d905142a22b3282cd207ce8"
+    },
+    "audio/sfx/fall.ogg": {
+      "bytes": 2924,
+      "sha256": "01c0d451bda307d09e5050d60cb39dbf4251a0c94a59f35d0e9bb005395d79e0"
+    },
+    "audio/sfx/hitFar.m4a": {
+      "bytes": 2960,
+      "sha256": "f8f6ccd05aa05bd9e25f26474b040991a6a2ea25ee65468b09b45352cf5d9abf"
+    },
+    "audio/sfx/blocked.ogg": {
+      "bytes": 2776,
+      "sha256": "b98be43925f69b453ccdbf19d2eef47c7bea38ac03b90a696d65b241c9a5a52a"
+    },
+    "audio/sfx/matchWin.ogg": {
+      "bytes": 9286,
+      "sha256": "9d7aa7a40fa38c559d2e3e4c19c8af1e22f2aaf9e82b611b33cfe24b1a332655"
+    },
+    "audio/sfx/matchEnd.ogg": {
+      "bytes": 4816,
+      "sha256": "25afd03cf3572c71626ca997a9a67b04ae48d600ea6e8114583af5ce8fd69b0f"
+    },
+    "audio/sfx/win.m4a": {
+      "bytes": 7880,
+      "sha256": "d00bb7915e1e9afbe865708724e0b357673c52e7dbb7ef488dbcd7e2957870ec"
+    },
+    "audio/sfx/hit.m4a": {
+      "bytes": 3675,
+      "sha256": "8586dd39eaf85e1434b832d0f36bb16d4a3e09f33a15b821c4e5175a1d936f62"
+    },
+    "audio/sfx/matchEnd.m4a": {
+      "bytes": 7344,
+      "sha256": "23f12e92806e6e25a7ae154adbb0998ce621a2ec10fbfa554354bd9891c4ab49"
+    },
+    "audio/sfx/roundEnd.ogg": {
+      "bytes": 3725,
+      "sha256": "7707d474a758305cb76431167f9903bb6a5beb94459543ad6c01ca068e5d8fdd"
+    },
+    "audio/sfx/sudden.m4a": {
+      "bytes": 7910,
+      "sha256": "cabc530af2cfddd438969899c996031034cb7d8f32691efd68e61cb1713203b0"
+    },
+    "audio/sfx/sudden.ogg": {
+      "bytes": 4802,
+      "sha256": "03bc918e88fbc2749793f08477fc735552c42a10efc5c691995ef6a4c0fd9b63"
+    },
+    "audio/sfx/go.m4a": {
+      "bytes": 4647,
+      "sha256": "956ff098710dc6c672b5030de8f11ade8c10944d4da804d18bb277888af11d66"
+    },
+    "audio/sfx/go.ogg": {
+      "bytes": 3401,
+      "sha256": "612c8805fb0cc7f6f331ca9b5f8608ecdb9f15787bc28baf403581bc230394f7"
+    },
+    "audio/sfx/warning.ogg": {
+      "bytes": 3588,
+      "sha256": "7a77fa652b808dce2ba156015c67c8d3cd0a0b1c2b5f25faca4f4f592208fccd"
+    },
+    "audio/sfx/fallMe.ogg": {
+      "bytes": 3952,
+      "sha256": "dd394e564b37f6056b48c359888f49e9835053f18cba6d0e3118d3179af62925"
+    },
+    "audio/sfx/bump.m4a": {
+      "bytes": 3312,
+      "sha256": "77e227c00a21fbbe328e9127cb3d26905eb61471e9b2abadabda6f5d910abfed"
+    },
+    "audio/sfx/tick.m4a": {
+      "bytes": 2376,
+      "sha256": "96053e1155249c26a8a9ab2053a01939385079c74560ae7ead1a46ca36910fb0"
+    }
+  },
+  "musicContract": "contracts/music/manifest.json",
+  "sfxContract": "contracts/sfx/manifest.json",
+  "experiencePolicy": "experience-policy.json",
+  "validation": "mix-validation.json",
+  "musicBytesByFormat": {
+    "ogg": 2210850,
+    "m4a": 2539588
+  },
+  "sfxBytesByFormat": {
+    "ogg": 52185,
+    "m4a": 78347
+  }
+}

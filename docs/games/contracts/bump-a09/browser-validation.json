@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "viewport": [
+        1200,
+        900
+      ],
+      "format": "ogg",
+      "players": 8,
+      "scenario": "stress",
+      "renderedDurationSeconds": 24,
+      "playbackStarted": true,
+      "endBySeek": true,
+      "muteStopSeamCue": true,
+      "noOverflow": true,
+      "pageErrors": []
+    },
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "format": "m4a",
+      "players": 4,
+      "scenario": "normal",
+      "renderedDurationSeconds": 24,
+      "playbackStarted": true,
+      "endBySeek": true,
+      "muteStopSeamCue": true,
+      "noOverflow": true,
+      "pageErrors": []
+    }
+  ],
+  "note": "Chromium set_content, muted output; full 24s rendered; playback end tested by seeking near end, not uninterrupted audible listening."
+}

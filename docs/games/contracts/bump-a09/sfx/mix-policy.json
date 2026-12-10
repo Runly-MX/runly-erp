@@ -1,0 +1,103 @@
+{
+  "sampleRate": 48000,
+  "maxVoices": 8,
+  "maxNonCritical": 5,
+  "fadeMs": 8,
+  "ceiling": 0.78,
+  "blockMs": 5,
+  "releaseMs": 85,
+  "busGain": 0.85,
+  "groups": {
+    "remote": 2,
+    "combat": 3,
+    "local": 3,
+    "critical": 4,
+    "results": 2
+  },
+  "cues": {
+    "tick": [
+      60,
+      "critical",
+      0.78,
+      70
+    ],
+    "go": [
+      85,
+      "critical",
+      0.9,
+      180
+    ],
+    "bump": [
+      40,
+      "combat",
+      0.68,
+      45
+    ],
+    "hit": [
+      65,
+      "local",
+      0.85,
+      35
+    ],
+    "hitFar": [
+      10,
+      "remote",
+      0.65,
+      35
+    ],
+    "blocked": [
+      55,
+      "combat",
+      0.77,
+      45
+    ],
+    "fall": [
+      35,
+      "remote",
+      0.75,
+      60
+    ],
+    "fallMe": [
+      95,
+      "critical",
+      0.94,
+      250
+    ],
+    "warning": [
+      100,
+      "critical",
+      0.95,
+      250
+    ],
+    "sudden": [
+      105,
+      "critical",
+      0.95,
+      400
+    ],
+    "win": [
+      90,
+      "results",
+      0.9,
+      350
+    ],
+    "roundEnd": [
+      70,
+      "results",
+      0.78,
+      250
+    ],
+    "matchWin": [
+      110,
+      "results",
+      0.95,
+      500
+    ],
+    "matchEnd": [
+      80,
+      "results",
+      0.82,
+      350
+    ]
+  }
+}
