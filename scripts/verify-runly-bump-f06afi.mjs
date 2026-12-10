@@ -43,11 +43,24 @@ async function choose(page, label, option) {
   else { await page.getByRole('button', { name: new RegExp(`^${label}:`) }).click(); await page.getByRole('menuitemradio', { name: new RegExp(`^${option}`) }).click() }
   await page.waitForTimeout(150)
 }
+// /jugar (MirAI's command) keeps the page; where MirAI is off (the device lab) the room link opens Bump on
+// "Jugar con compañeros", through the app's router when the app is already loaded (no reload, so reopen checks still
+// count the same page's AudioContexts), with a full navigation otherwise.
 async function openBump(page) {
   const box = page.getByLabel('Buscar o ir a cualquier parte de Runly')
   await box.click(); await box.fill('/jugar'); await page.waitForTimeout(500); await page.keyboard.press('Enter')
-  await page.getByTestId('game-bump').click()
-  await page.getByTestId('bump-menu').waitFor({ timeout: 60000 })
+  if (await page.getByTestId('game-bump').waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+    await page.getByTestId('game-bump').click()
+    await page.getByTestId('bump-menu').waitFor({ timeout: 60000 })
+    return 'command'
+  }
+  await page.keyboard.press('Escape')
+  if (new URL(page.url()).pathname.startsWith('/app')) await page.evaluate(() => { history.pushState({}, '', '/app/home?juego=bump&sala=ZZZZZZZZ'); dispatchEvent(new PopStateEvent('popstate')) })
+  else await page.goto(`${WEB}/app/home?juego=bump&sala=ZZZZZZZZ`)
+  await page.getByTestId('bump-online-entry').waitFor({ timeout: 60000 })
+  await page.getByTestId('bump-back').click()
+  await page.getByTestId('bump-menu').waitFor({ timeout: 20000 })
+  return 'link'
 }
 const SOUND = { enabled: true, volume: 1, channels: { character: true, game: true }, mix: { music: 1, effects: 1 } }
 const browsers = {}
