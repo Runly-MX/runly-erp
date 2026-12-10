@@ -27,7 +27,7 @@ import { edgeCall, adminLogin, provisionDevice, deviceGet } from '../../api/scri
 import { createEdgeCa, issueServerCert } from '../../api/src/edge/edge-pki.js'
 import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
 
-const RUN = `f03b3-edge-pos-${process.pid}-${randomUUID().slice(0, 8)}`
+const RUN = `f03c-edge-pos-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`)
 const EVIDENCE = resolve('.artifacts', RUN)
 const checks = []
@@ -509,10 +509,70 @@ try {
   }
   metrics.nativeEdgeMs=Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,{n:v.length,p50:pctl(v,.5),p95:pctl(v,.95)}]))
   step('B3-17. repeated native Edge reads, refund preparation, PIN login, confirmation and known-result recovery measured without relaxing security',Object.values(samples).every((v)=>v.length===5),JSON.stringify(metrics.nativeEdgeMs))
+
+  // ---- C0 (F03-C checkpoint 0): refund with the Edge stopped; revocation during a pending refund ----
+  const refundArgs=async(saleId)=>{const s=await T2.inv('edge_read',{kind:'sale',arg:saleId});const q=await T2.inv('edge_refund',{action:'quote',args:{saleId,lines:[{lineId:s.v.edge.sale.lines[0].lineId,qty:1}]}})
+    return{saleId,attemptId:randomUUID(),quoteHash:q.v.quoteHash,lines:[{lineId:q.v.lines[0].lineId,qty:1,disposition:'RESALABLE'}],reason:{code:'DEFECT',text:null},approver:{userId:B.users.supervisor,pin:PIN.supervisor}}}
+  const refundsOf=(orderId)=>B.db.posRefund.count({where:{orderId}})
+  // A revoked register may refuse local till reads: null then, and the Edge ledger is the evidence.
+  const cashT2=async()=>{const r=await till(T2,'current');return r.v?.summary?Number(r.v.summary.expected):null}
+  // Edge administrator sessions live in the Edge process: a restart requires logging in again (API and browser).
+  const edgeUp=async()=>{edge=await startEdgeProcess({dataDir,databaseUrl:B.databaseUrl,port,env:transport.env});token=await adminLogin(URL_,ca,...EDGE_ADMIN)
+    await adminPage.goto(`${URL_}/edge/admin`);await adminPage.locator('#id').fill(EDGE_ADMIN[0]);await adminPage.locator('#pw').fill(EDGE_ADMIN[1]);await adminPage.locator('#lf button').click();await adminPage.locator('#workspace').waitFor({state:'visible'})}
+  const bulk0=await stockOf(BULK)
+  // C0-1a: the sale was read and quoted, then the Edge stops: confirmation cannot seal anything nor pay.
+  const downA=await refundArgs(perfSales[5]),cashA=await cashT2()
+  await edge.stop()
+  const downTry=await T2.inv('edge_refund',{action:'confirm',args:downA})
+  const downRecover=await T2.inv('edge_refund',{action:'recover',args:{attemptId:downA.attemptId}})
+  const noSeal=downTry.v?.state!=='CONFIRMED_EDGE'&&downTry.v?.state!=='PENDING_VERIFICATION'&&downRecover.v?.state!=='PENDING_VERIFICATION'&&await cashT2()===cashA
+  await edgeUp()
+  const upA=await T2.inv('edge_refund',{action:'confirm',args:downA})
+  step('C0-1a. Edge stopped after the quote: confirm seals no intent and pays nothing; after restart the same attempt confirms exactly once',
+    noSeal&&upA.v?.state==='CONFIRMED_EDGE'&&await refundsOf(perfSales[5])===1&&Math.round((cashA-await cashT2())*100)===Math.round(Number(upA.v.total)*100),
+    `down=${why(downTry)} recover=${why(downRecover)} up=${upA.v?.state}`)
+  await till(T2,'refundHandover',{refundId:upA.v.refundId,outcome:'DELIVERED',approver:{userId:B.users.supervisor,pin:PIN.supervisor},note:'C0-1a entrega unica'})
+  // C0-1b: the push never reaches the Edge, which then stops. The sealed intent stays unverified (no cash) until the Edge answers.
+  const downB=await refundArgs(perfSales[6]),cashB=await cashT2()
+  transport.fault.deviceId=st2.deviceId;transport.fault.refuseRefund=1
+  const sealed=await T2.inv('edge_refund',{action:'confirm',args:downB})
+  await edge.stop()
+  const whileDown=await T2.inv('edge_refund',{action:'recover',args:{attemptId:downB.attemptId}})
+  const pendingSafe=sealed.v?.state==='PENDING_VERIFICATION'&&whileDown.v?.state==='PENDING_VERIFICATION'&&await cashT2()===cashB&&await refundsOf(perfSales[6])===0
+  await edgeUp()
+  const afterUp=await T2.inv('edge_refund',{action:'recover',args:{attemptId:downB.attemptId}})
+  const againB=await T2.inv("edge_refund",{action:"recover",args:{attemptId:downB.attemptId}})
+  step('C0-1b. sealed refund whose push never reached a stopped Edge stays unverified without cash; after restart it confirms once and a repeated recovery changes nothing',
+    pendingSafe&&afterUp.v?.state==='CONFIRMED_EDGE'&&againB.v?.state==="CONFIRMED_EDGE"&&againB.v.refundId===afterUp.v.refundId&&await refundsOf(perfSales[6])===1&&Math.round((cashB-await cashT2())*100)===Math.round(Number(afterUp.v.total)*100),
+    `sealed=${sealed.v?.state} down=${whileDown.v?.state} up=${afterUp.v?.state} refused=${transport.fault.refused.length}`)
+  await till(T2,'refundHandover',{refundId:afterUp.v.refundId,outcome:'DELIVERED',approver:{userId:B.users.supervisor,pin:PIN.supervisor},note:'C0-1b entrega unica'})
+  // C0-2: the Edge applies the refund, the reply is lost, then the register is revoked before it learns the result.
+  const downC=await refundArgs(perfSales[7]),cashC=await cashT2()
+  transport.fault.dropNextRefund=1
+  const lostC=await T2.inv('edge_refund',{action:'confirm',args:downC})
+  const appliedC=await B.db.posCommerceInbox.findFirst({where:{companyId:A,opType:'REFUND',payload:{path:['attemptId'],equals:downC.attemptId}}}),cashLost=await cashT2()
+  // The real administrator revokes register 2 from the browser (also the P16 revocation below).
   await adminPage.locator(`#tb tr[data-device-id="${st2.deviceId}"]`).getByRole('button',{name:'Revocar',exact:true}).click()
-  await adminPage.locator('#confirmReason').fill('Prueba de revocacion de la caja de laboratorio')
+  await adminPage.locator('#confirmReason').fill('Prueba de revocacion de la caja de laboratorio con devolucion pendiente')
   await adminPage.locator('#confirmAction button[value=ok]').click()
   const rvk=await until(async()=>(await adminPage.locator('#tm').textContent()).includes('Caja revocada'))
+  const revokedC={status:(await B.db.offlineDevice.findUnique({where:{id:st2.deviceId}})).status==='REVOKED'?200:409}
+  await T2.sync(URL_)
+  const blockedSale=await prep(T2,[[BULK.sku,1]]).catch(()=>null)
+  const blockedCharge=blockedSale?.ok?await till(T2,'chargeBegin',{attemptId:randomUUID(),cartId:blockedSale.v.cartId,hash:blockedSale.v.preparedHash}):null
+  const revokedRecover=await T2.inv('edge_refund',{action:'recover',args:{attemptId:downC.attemptId}})
+  const evidenceKept=appliedC?.state==='APPLIED'&&await refundsOf(perfSales[7])===1&&cashLost===cashC
+  const auth=await adminCall('POST',`/edge/devices/${st2.deviceId}/recovery`,{reason:'C0-2 recuperar resultado de la devolucion pendiente'})
+  const recovery=await T2.inv('commerce_recovery',{token:auth.body?.data?.token,mode:'network',baseUrl:URL_})
+  const afterRecovery=await T2.inv('edge_refund',{action:'recover',args:{attemptId:downC.attemptId}})
+  const refundsC=await refundsOf(perfSales[7]),cashAfterC=await cashT2(),payoutsC=await B.db.posCashMovement.count({where:{companyId:A,kind:'REFUND_OUT',sourceOpId:appliedC?.opId}})
+  info('C0-2 detail',JSON.stringify({lost:lostC.v?.state,revoked:revokedC.status,charge:why(blockedCharge??blockedSale),revokedRecover:why(revokedRecover),recovery:why(recovery),afterRecovery:why(afterRecovery),cashC,cashAfterC}))
+  step('C0-2. revocation during a pending refund: new operations blocked, Edge evidence kept, the result is recovered only through the authorized recovery and no second refund or payout exists',
+    lostC.v?.state==='PENDING_VERIFICATION'&&revokedC.status===200&&!(blockedCharge?.ok&&blockedCharge.v?.ok!==false)&&revokedRecover.v?.state!=='CONFIRMED_EDGE'&&evidenceKept&&auth.status===200&&recovery.v?.ok!==false
+      &&refundsC===1&&payoutsC===1&&(cashAfterC===null||cashAfterC===cashC||Math.round((cashC-cashAfterC)*100)===Math.round(Number(afterRecovery.v?.total)*100)),
+    `after=${afterRecovery.v?.state} refunds=${refundsC} edgePayouts=${payoutsC} localCash=${cashC}->${cashAfterC}`)
+  step('C0-3. stock restored exactly once per confirmed refund across C0',await stockOf(BULK)===bulk0+3,`${bulk0} -> ${await stockOf(BULK)}`)
+  metrics.c0={c01a:upA.v?.state,c01b:afterUp.v?.state,c02:afterRecovery.v?.state}
   const p16 = await prep(T2, [[BULK.sku, 1]]).catch(() => null)
   const revSale = p16?.ok ? await till(T2, 'chargeBegin', { attemptId: randomUUID(), cartId: p16.v.cartId, hash: p16.v.preparedHash }) : null
   await T2.sync(URL_)

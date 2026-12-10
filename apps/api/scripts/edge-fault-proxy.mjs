@@ -11,7 +11,8 @@ export async function edgeFaultProxy({targetUrl,caCertPem,caKeyPem,edgeId}){
   const setTarget=(url)=>{const u=new URL(url);if(u.protocol!=='https:'||!['127.0.0.1','localhost'].includes(u.hostname))throw new Error('LAB_PROXY_TARGET');target=u}
   setTarget(targetUrl)
   const tls=issueServerCert({caCertPem,caKeyPem,edgeId,names:['localhost','127.0.0.1']})
-  const fault={dropNextRefund:0,deviceId:null,dropped:[],denied:[]}
+  // refuseRefund: the refund push never reaches the Edge (as if it went down between the sale read and the push).
+  const fault={dropNextRefund:0,refuseRefund:0,deviceId:null,dropped:[],refused:[],denied:[]}
   const deny=httpServer((req,res)=>{let host='unknown';try{host=new URL(req.url).hostname}catch{/* origin form */}fault.denied.push({method:req.method,host});res.writeHead(403);res.end()})
   deny.on('connect',(req,socket)=>{fault.denied.push({method:'CONNECT',host:String(req.url).split(':')[0].slice(0,200)});socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')})
   const gateway=httpsServer({key:tls.keyPem,cert:tls.chainPem,minVersion:'TLSv1.2'},async(req,res)=>{
@@ -20,6 +21,10 @@ export async function edgeFaultProxy({targetUrl,caCertPem,caKeyPem,edgeId}){
     try{
       for await(const chunk of req){size+=chunk.length;if(size>32*1024*1024)throw new Error('LAB_PROXY_BODY_LIMIT');chunks.push(chunk)}
       const body=Buffer.concat(chunks)
+      if(fault.refuseRefund>0&&req.headers['x-runly-device']===fault.deviceId){
+        let ids=[];try{ids=JSON.parse(body).ops?.filter((o)=>o.opType==='commerce.refund.commit').map((o)=>o.opId)??[]}catch{/* not a commerce batch */}
+        if(ids.length){fault.refuseRefund--;fault.refused.push({deviceId:fault.deviceId,operationIds:ids});res.destroy();return}
+      }
       const upstream=request(new URL(req.url,target),{ca:caCertPem,rejectUnauthorized:true,method:req.method,headers:{...req.headers,host:target.host}},(reply)=>{
         const parts=[];let bytes=0
         reply.on('data',(b)=>{bytes+=b.length;if(bytes>32*1024*1024){reply.destroy();res.destroy();return}parts.push(b)})
