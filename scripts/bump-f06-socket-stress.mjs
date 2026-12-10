@@ -24,7 +24,16 @@ async function run(label, engine, ctxOpts, user) {
   const ctx = await b.newContext({ ...ctxOpts, locale: 'es-MX', ...(engine === webkit ? { serviceWorkers: 'block' } : {}) })
   const page = await ctx.newPage()
   const errors = []
-  page.on('pageerror', (e) => errors.push(e.message.slice(0, 160)))
+  // F06-FRC diagnosis: WebKit reports every cross-origin fetch that a full document navigation cancels as
+  // "Fetch API cannot load <url> due to access control checks" (reproduced in the device lab: 18 in 30 navigations of
+  // the signed-in app, on /health, /chat/... alike; Chromium and Firefox stay silent; no unhandled rejection). Only
+  // that exact message, for the lab API, while this test's own page.goto runs (+1.5 s), is counted apart, not ignored.
+  let navUntil = 0
+  const goto = async (url) => { navUntil = Infinity; try { await page.goto(url) } finally { navUntil = Date.now() + 1500 } }
+  // Playwright splits a WebKit pageerror at the URL's "http:", so the host:port is compared, not the whole origin.
+  const apiHost = new URL(lab.identity.api).host
+  const cancelledByNav = (text) => { const h = /Fetch API cannot load (?:https?:)?\s*\/*([^\s/]+)\S* due to access control checks/.exec(text)?.[1]; return h === apiHost && Date.now() <= navUntil }
+  page.on('pageerror', (e) => { const t = `${e.name}: ${e.message}`; if (cancelledByNav(t)) { out[`${label}-cancelled-by-navigation`] = (out[`${label}-cancelled-by-navigation`] ?? 0) + 1; return } errors.push(t.slice(0, 160)) })
   page.on('response', (r) => { if (new URL(r.url()).pathname === '/health') health.push({ label, at: Date.now(), method: r.request().method(), status: r.status(), acao: r.headers()['access-control-allow-origin'] ?? null }) })
   page.on('requestfailed', (q) => { if (new URL(q.url()).pathname === '/health') health.push({ label, at: Date.now(), method: q.method(), failed: q.failure()?.errorText ?? 'unknown' }) })
   page.on('console', (m) => { if (m.type() === 'error' && /access control|health/i.test(m.text())) health.push({ label, at: Date.now(), console: m.text().slice(0, 300), location: m.location() }) })
@@ -32,10 +41,10 @@ async function run(label, engine, ctxOpts, user) {
   // Playwright's routeWebSocket mock (playwright-core _apiSendToPage) logs this, with no source URL, for server messages
   // still in flight when the test cuts the link. Runly code sending on a closed socket would raise a pageerror instead.
   const harnessMock = (m) => /CLOSING or CLOSED/.test(m.text()) && !m.location()?.url
-  page.on('console', (m) => { if (m.type() === 'error' && !harnessMock(m) && !/favicon|Failed to load resource|realtime|interactive-widget|LockManager|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection to/i.test(m.text())) errors.push(m.text().slice(0, 160)) })
+  page.on('console', (m) => { if (m.type() === 'error' && !harnessMock(m) && !cancelledByNav(m.text()) && !/favicon|Failed to load resource|realtime|interactive-widget|LockManager|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection to/i.test(m.text())) errors.push(m.text().slice(0, 160)) })
   await page.addInitScript((c) => { localStorage.setItem('runly.games.labs', '1'); localStorage.setItem('runly-active-company', c) }, COMPANY)
   health.push({ label, at: Date.now(), mark: 'opening the app' })
-  await page.goto(WEB + '/')
+  await goto(WEB + '/')
   await page.locator('#identifier').fill(user.identifier); await page.locator('input[type="password"]').fill(user.password); await page.locator('button[type="submit"]').click()
   await page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 })
 
@@ -57,7 +66,7 @@ async function run(label, engine, ctxOpts, user) {
 
   // A link to a room opens Bump without MirAI permissions; create a room from the together screen.
   health.push({ label, at: Date.now(), mark: 'signed-in, navigating to the room link' })
-  await page.goto(`${WEB}/app/home?juego=bump&sala=ZZZZZZZZ`)
+  await goto(`${WEB}/app/home?juego=bump&sala=ZZZZZZZZ`)
   health.push({ label, at: Date.now(), mark: 'room link loaded' })
   await page.getByTestId('bump-online-entry').waitFor({ timeout: 60000 })
   await page.getByTestId('bump-room-create').click()
@@ -113,6 +122,7 @@ mkdirSync('.e2e/shots/runly-bump-f06', { recursive: true })
 writeFileSync('.e2e/shots/runly-bump-f06/socket-stress.json', JSON.stringify({ when: new Date().toISOString(), cycles: CYCLES, out, checks, failures, health }, null, 2))
 const odd = health.filter((h) => h.failed || h.console || h.pageerror || h.status >= 400 || (h.status && !h.acao))
 for (const h of odd) { const prev = health.filter((x) => x.label === h.label && x.mark && x.at <= h.at).pop(); h.after = prev ? `${prev.mark} (+${h.at - prev.at} ms)` : null }
+console.log(`WebKit cancelled-by-navigation reports (counted apart): ${JSON.stringify(Object.fromEntries(Object.entries(out).filter(([k]) => k.endsWith('-cancelled-by-navigation'))))}`)
 console.log(`/health: ${health.filter((h) => h.status).length} respuestas, ${odd.length} anómalas ${JSON.stringify(odd.slice(0, 5))}`)
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
 if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); failures.push('lab guard') }

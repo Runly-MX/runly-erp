@@ -6,7 +6,7 @@
 //   node scripts/verify-runly-bump-f06afi.mjs [--shots=<dir>] [--only=journey|online|prefs|loops|firefox|webkit]
 // Writes WAV captures, report.json and PNGs under the shots dir. Uses the E2E user from .env (never printed).
 import { chromium, firefox, webkit, devices } from 'playwright'
-import { bumpLabPreflight } from './lib/bump-lab.mjs'
+import { bumpLabPreflight, labAccounts } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { analysePcm, wavBytes } from '../apps/desktop/src/games/bump/pcmAnalysis.js'
@@ -312,7 +312,9 @@ async function webkitCase() {
 // ---------- run ----------
 const b0 = lab.wrap(await chromium.launch()); browsers.chromium = b0
 const c0 = await b0.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
-await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(env.E2E_USER_EMAIL); await p0.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await p0.locator('button[type="submit"]').click()
+// F06-FRC: the device lab signs in with its own account; older private pairs keep the E2E user from .env.
+const signIn = labAccounts(lab.identity, env).users[0]
+await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(signIn.identifier); await p0.locator('input[type="password"]').fill(signIn.password); await p0.locator('button[type="submit"]').click()
 await home(p0); const state = await c0.storageState(); await c0.close(); await b0.close(); delete browsers.chromium
 report.kind = { journey: 'automated playback + captured output (chromium, headless)', online: 'automated playback', prefs: 'automated playback', loops: 'decode verified + offline simulation', firefox: 'automated playback', webkit: 'Windows WebKit build, not Safari', listening: 'none: no human listening in this run' }
 const STEPS = { journey, online, prefs, loops: () => loops('chromium'), 'loops-firefox': () => loops('firefox'), firefox: async () => { await firefoxCase(false); await firefoxCase(true) }, webkit: webkitCase }
