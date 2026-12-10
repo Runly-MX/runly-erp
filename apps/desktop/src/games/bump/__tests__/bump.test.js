@@ -18,24 +18,26 @@ const json = (p) => JSON.parse(readFileSync(join(ASSETS, p), "utf8"));
 test("imported assets are byte-identical to the pinned Founder E09 hashes, and nothing else is there", () => {
   const pinned = readFileSync(join(ASSETS, "SOURCE.sha256"), "utf8").trim().split(/\r?\n/).map((l) => l.split(/\s+\*?/));
   for (const [hash, path] of pinned) assert.equal(createHash("sha256").update(readFileSync(join(ASSETS, path.replace(/^\.\//, "")))).digest("hex"), hash, path);
-  // brand/ is the separately pinned Brand Assets Pack (test below); everything else is RC2.1.
-  const walk = (d) => readdirSync(d).flatMap((f) => (f === "brand" && d === ASSETS ? [] : statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+  // brand/, fx/ and audio/ are the separately pinned brand pack and premium collections (test below); the rest is RC2.1.
+  const walk = (d) => readdirSync(d).flatMap((f) => (["brand", "fx", "audio"].includes(f) && d === ASSETS ? [] : statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
   const files = walk(ASSETS).filter((f) => !f.endsWith("SOURCE.sha256"));
   assert.equal(files.length, pinned.length);
   assert.ok(files.every((f) => /\.(webp|json)$/.test(f)), "runtime files only");
 });
 
-test("brand files are the pinned Brand Assets Pack selection, each with its source in PROVENANCE.json", () => {
-  const dir = join(ASSETS, "brand");
-  const pinned = readFileSync(join(dir, "SOURCE.sha256"), "utf8").trim().split(/\r?\n/).map((l) => l.split(/\s+\*?/));
-  const prov = json("brand/PROVENANCE.json");
-  for (const [hash, path] of pinned) {
-    const name = path.replace(/^\.\//, "");
-    assert.equal(createHash("sha256").update(readFileSync(join(dir, name))).digest("hex"), hash, name);
-    assert.match(prov.files[name]?.sourceSha256 ?? "", /^[0-9a-f]{64}$/, `${name} provenance`);
+test("brand, fx and audio/sfx hold only pinned files, each with its source in PROVENANCE.json", () => {
+  for (const sub of ["brand", "fx", "audio/sfx"]) {
+    const dir = join(ASSETS, sub);
+    const pinned = readFileSync(join(dir, "SOURCE.sha256"), "utf8").trim().split(/\r?\n/).map((l) => l.split(/\s+\*?/));
+    const prov = json(`${sub}/PROVENANCE.json`);
+    for (const [hash, path] of pinned) {
+      const name = path.replace(/^\.\//, "");
+      assert.equal(createHash("sha256").update(readFileSync(join(dir, name))).digest("hex"), hash, `${sub}/${name}`);
+      assert.match(prov.files[name]?.sourceSha256 ?? "", /^[0-9a-f]{64}$/, `${sub}/${name} provenance`);
+    }
+    const files = readdirSync(dir).filter((f) => /\.(webp|svg|ogg|m4a)$/.test(f));
+    assert.deepEqual(files.sort(), pinned.map(([, p]) => p.replace(/^\.\//, "")).sort(), `nothing unpinned in ${sub}/`);
   }
-  const files = readdirSync(dir).filter((f) => f.endsWith(".webp"));
-  assert.deepEqual(files.sort(), pinned.map(([, p]) => p.replace(/^\.\//, "")).sort(), "nothing unpinned in brand/");
 });
 
 test("every catalog character has both qualities with all 8 directions, 14 clips and anchored effects", () => {

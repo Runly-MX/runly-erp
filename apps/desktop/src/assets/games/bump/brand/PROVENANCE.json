@@ -80,6 +80,102 @@
       "width": 146,
       "height": 103,
       "bytes": 5366
+    },
+    "catalog-cover-high.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-01-cover-runtime-rc1.zip:brand/catalog-cover-high.webp",
+      "sourceSha256": "363166b1c147892bfa931e83f5c3dd1e72f5bf16a09f3980669086f9d8c0e606",
+      "bytes": 119080
+    },
+    "catalog-cover-low.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-01-cover-runtime-rc1.zip:brand/catalog-cover-low.webp",
+      "sourceSha256": "fa4b77b1be5e52607e62a3f67f98e06ecc1082c45e20aaa4998b003a9fa9a409",
+      "bytes": 48176
+    },
+    "jelly-texture.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a06-ui-runtime-rc1.zip:brand/jelly-texture.webp",
+      "sourceSha256": "adce7629493d9d98043e8485b83fbfafe259c21c3f3a628e31d83e9ec3780141",
+      "bytes": 3708
+    },
+    "markers.svg": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a06-ui-runtime-rc1.zip:brand/markers.svg",
+      "sourceSha256": "020b84840786d8d6aca935d605cc77b683b4a1145439420dc4a51ab39b5f9b0d",
+      "bytes": 5541
+    },
+    "menu-backdrop-front-landscape-high.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-05-parallax-runtime-rc1.zip:brand/menu-backdrop-front-landscape-high.webp",
+      "sourceSha256": "44d20d5675939d4e7d04eb71839eef49d5a8509a02411cf6e1d8bb189449ae52",
+      "bytes": 110240
+    },
+    "menu-backdrop-front-landscape-low.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-05-parallax-runtime-rc1.zip:brand/menu-backdrop-front-landscape-low.webp",
+      "sourceSha256": "738c5d5f4fe7a174039519a751c809913361f6ee0d04e15c42e485980f11d47c",
+      "bytes": 44066
+    },
+    "menu-backdrop-front-portrait-high.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-05-parallax-runtime-rc1.zip:brand/menu-backdrop-front-portrait-high.webp",
+      "sourceSha256": "1ac9c742171096a2f1212503cd929783bc05c9cc5f3379d6f9bd08a784b259d2",
+      "bytes": 108388
+    },
+    "menu-backdrop-front-portrait-low.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-05-parallax-runtime-rc1.zip:brand/menu-backdrop-front-portrait-low.webp",
+      "sourceSha256": "d637bd057f05cdd9fa2de3aa6d73c96e24c52709c16ff4b5c13956f1999b2d47",
+      "bytes": 43912
+    },
+    "menu-backdrop-landscape-high.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-menu-runtime-rc1.zip:brand/menu-backdrop-landscape-high.webp",
+      "sourceSha256": "eecce4ef24f82cb6c2ed5c924a5951e0aeec49422bc78a7187369f0c35f68c31",
+      "bytes": 143328
+    },
+    "menu-backdrop-landscape-low.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-menu-runtime-rc1.zip:brand/menu-backdrop-landscape-low.webp",
+      "sourceSha256": "bd5a8cdd7c74f4f391d73d9ba9c64379ef0d3758a6212109868df9c1371a28c0",
+      "bytes": 87516
+    },
+    "menu-backdrop-portrait-high.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-menu-runtime-rc1.zip:brand/menu-backdrop-portrait-high.webp",
+      "sourceSha256": "40de9c8f9a529413aa3f5f7e3c92394f2b49c67fc4a03636969f10c665ae0f18",
+      "bytes": 103172
+    },
+    "menu-backdrop-portrait-low.webp": {
+      "package": "runly-bump-premium-integration-a04-a08-rc1",
+      "version": "V1 RC1 interim A04–A08",
+      "encode": "none: delivered runtime files copied byte for byte",
+      "source": "runly-bump-a05-menu-runtime-rc1.zip:brand/menu-backdrop-portrait-low.webp",
+      "sourceSha256": "a7116d1e393f7ece8fb2e18575be5a07d2691e72e490bf23eead0cfd1e86ee40",
+      "bytes": 62512
     }
   }
 }
