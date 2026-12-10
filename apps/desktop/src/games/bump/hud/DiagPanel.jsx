@@ -2,9 +2,10 @@
 // closed by default. Reads the collector and the audio stats at 2 Hz, never at 60 Hz, and changes nothing in the match.
 // Export: one JSON with automatic measurements and, kept apart, what the tester wrote in the observations form.
 import { useEffect, useRef, useState } from "react";
-import { Activity, ClipboardCopy, Download, NotebookPen, X } from "lucide-react";
+import { Activity, ClipboardCopy, Download, Mic, NotebookPen, X } from "lucide-react";
 import { Button, SegmentedControl, TextareaField } from "@runly/ui";
 import { deviceInfo } from "../diagnostics.js";
+import { analysePcm, wavBytes } from "../pcmAnalysis.js";
 import { runtimeConfig } from "../../../lib/runtimeConfig.js";
 
 const SCALE = ["1", "2", "3", "4", "5"].map((v) => ({ value: v, label: v }));
@@ -19,6 +20,7 @@ const QUESTIONS = [
   { key: "identify", label: "Identificar a tu personaje", options: SCALE },
 ];
 const STORE = "runly.bump.lab.observations";
+const REC_SECONDS = 20;
 const loadObs = () => { try { return JSON.parse(sessionStorage.getItem(STORE) ?? "null") ?? {}; } catch { return {}; } };
 const fmt = (v, unit = "") => (v === null || v === undefined || v === "" ? "—" : `${v}${unit}`);
 const db = (g) => (g > 0 && g < 1 ? `${(20 * Math.log10(g)).toFixed(1)} dB` : "0 dB");
@@ -38,6 +40,8 @@ export default function DiagPanel({ diag, getContext, audio, prefs }) {
   const [obs, setObs] = useState(loadObs);
   const [note, setNote] = useState(null);
   const audioRef = useRef(null);
+  const [rec, setRec] = useState(null); // null | "on" | "analysing" | the last analysis
+  const recGain = useRef(null); // deepest limiter gain seen by the 2 Hz reads while recording
 
   const audioSummary = async () => {
     const s = audio.stats(), w = await audio.limiterWindow?.();
@@ -58,6 +62,7 @@ export default function DiagPanel({ diag, getContext, audio, prefs }) {
       diag.observeNet(ctx.run);
       const a = await audioSummary();
       audioRef.current = a;
+      if (recGain.current !== null && a.minGain !== null) recGain.current = Math.min(recGain.current, a.minGain);
       if (alive) setSnap(diag.snapshot({ ...ctx, audio: a }));
     };
     tick();
@@ -86,6 +91,25 @@ export default function DiagPanel({ diag, getContext, audio, prefs }) {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     setNote("Informe descargado.");
   }
+  // The limiter output (digital, before the device's DAC and speaker) for REC_SECONDS: a WAV to keep and its measurements
+  // in the session events. The analysis runs once at the end and may cost one long frame.
+  async function recordOutput() {
+    if (rec === "on" || rec === "analysing") return;
+    if (audio.record?.(true) !== true) { setNote("Grabación no disponible: activa el sonido (el limitador no está en marcha o el navegador no tiene AudioWorklet)."); return; }
+    recGain.current = 1; setRec("on"); setNote(`Grabando ${REC_SECONDS} s de la salida…`);
+    await new Promise((ok) => setTimeout(ok, REC_SECONDS * 1000));
+    const r = await audio.record(false);
+    setRec("analysing");
+    await new Promise((ok) => setTimeout(ok, 50));
+    const a = analysePcm(r.pcm, r.sampleRate), lat = audio.stats().latency;
+    const result = { ...a, limiterMinGain: recGain.current, latency: lat ? { algorithmicMs: lat.lookaheadMs, deviceBaseMs: +lat.baseMs.toFixed(1), deviceOutputMs: +lat.outputMs.toFixed(1) } : null };
+    recGain.current = null;
+    diag.noteAudio({ kind: "recording", ...result });
+    const url = URL.createObjectURL(new Blob([wavBytes(r.pcm, r.sampleRate)], { type: "audio/wav" }));
+    const link = document.createElement("a"); link.href = url; link.download = `runly-bump-salida-${new Date().toISOString().replace(/[:.]/g, "-")}.wav`;
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setRec(result); setNote("Grabación descargada; sus medidas van en el informe.");
+  }
   async function copyJson() {
     try { await navigator.clipboard.writeText(JSON.stringify(await buildReport(), null, 2)); setNote("Informe copiado al portapapeles."); } catch { setNote("No se pudo copiar; usa Descargar."); }
   }
@@ -106,6 +130,7 @@ export default function DiagPanel({ diag, getContext, audio, prefs }) {
         <Section title="Simulación" rows={[["Frecuencia", "60 Hz fija"], ["Actualización p95", `${fmt(sim.stepP95Ms)} ms`], ["Desfase (simulado/real)", fmt(sim.ratio)], ["Estado", fmt(sim.phase)], ["Ronda", fmt(sim.round)]]} />
         {n && <Section title="Multijugador" rows={[["Conexión", fmt(n.status)], ["RTT", `${fmt(n.rttMs)} ms`], ["Snapshots por segundo", fmt(n.snapshotsPerSecond)], ["Reconexiones", fmt(n.reconnects)], ["Correcciones de predicción", `${fmt(n.corrections)} (máx. ${fmt(n.correctionMax)})`], ["Confirmación media / máx.", `${fmt(n.ackAvgMs)} / ${fmt(n.ackMaxMs)} ms`], ["Último dato del servidor", `hace ${fmt(n.lastServerMsAgo)} ms`]]} />}
         <Section title="Audio" rows={[["Formato", fmt(a.format)], ["Pista", fmt(a.track)], ["AudioContext", fmt(a.context)], ["Voces lógicas / físicas", `${fmt(a.voicesLogical)} / ${fmt(a.voicesPhysical)}`], ["Fuentes de música", fmt(a.musicSources)], ["Pico de salida (0,5 s)", fmt(a.outPeak?.toFixed?.(3))], ["Limitador", a.limiter === "worklet" ? `activo ${a.limitedShare !== null ? `${Math.round(a.limitedShare * 100)} %` : ""}` : fmt(a.limiter)], ["Reducción máxima", a.minGain !== null ? db(a.minGain) : "—"], ["Ducking", a.ducked ? "bajando la música" : "inactivo"], ["Volumen / música / efectos", `${Math.round((a.masterVolume ?? 0) * 100)} / ${Math.round((a.musicLevel ?? 0) * 100)} / ${Math.round((a.effectsLevel ?? 0) * 100)} %`], ["Memoria de buffers", `${fmt(a.buffersMB)} MB`]]} />
+        {rec && typeof rec === "object" && <Section title="Última grabación de la salida" rows={[["Duración", `${rec.seconds} s`], ["Pico de muestra", `${rec.peak} (${rec.peakDbfs} dBFS)`], ["Pico real", `${rec.truePeakDbtp} dBTP`], ["Muestras recortadas", fmt(rec.clipped)], ["Reducción máxima del limitador", rec.limiterMinGain !== null ? db(rec.limiterMinGain) : "—"], ["Eventos sonoros (música a 0)", fmt(rec.segments.count)], ["Latencia del limitador", `${fmt(rec.latency?.algorithmicMs)} ms`], ["Latencia del dispositivo (base + salida)", rec.latency ? `${rec.latency.deviceBaseMs} + ${rec.latency.deviceOutputMs} ms` : "—"]]} />}
         {form && (
           <section className="flex flex-col gap-3" data-testid="bump-diag-form">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-white/70">Observaciones (las escribes tú)</h3>
@@ -116,6 +141,7 @@ export default function DiagPanel({ diag, getContext, audio, prefs }) {
       </div>
       <footer className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" className="min-h-10" onClick={() => setForm((v) => !v)} aria-expanded={form}><NotebookPen size={16} aria-hidden /> Observaciones</Button>
+        <Button type="button" variant="secondary" className="min-h-10" onClick={recordOutput} disabled={rec === "on" || rec === "analysing"} data-testid="bump-diag-record"><Mic size={16} aria-hidden /> {rec === "on" ? "Grabando…" : rec === "analysing" ? "Analizando…" : `Grabar ${REC_SECONDS} s`}</Button>
         <Button type="button" className="min-h-10" onClick={exportJson} data-testid="bump-diag-export"><Download size={16} aria-hidden /> Descargar JSON</Button>
         <Button type="button" variant="secondary" className="min-h-10" onClick={copyJson}><ClipboardCopy size={16} aria-hidden /> Copiar</Button>
       </footer>

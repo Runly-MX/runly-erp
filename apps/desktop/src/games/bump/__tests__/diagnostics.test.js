@@ -27,3 +27,22 @@ test("the report keeps automatic values apart from the tester's notes and carrie
   assert.ok(!JSON.stringify(r).includes("room-secret"));
   d.dispose();
 });
+
+test("recording analysis: peaks, clipped samples and sounding segments", async () => {
+  const { analysePcm, wavBytes } = await import("../pcmAnalysis.js");
+  const sr = 48000, pcm = new Int16Array(sr * 2); // 1 s stereo: 100 ms tone, 400 ms quiet, 200 ms full-scale tone
+  for (let n = 0; n < sr; n++) {
+    const tone = n < 4800 ? 0.5 : n >= 24000 && n < 33600 ? 1 : 0;
+    const v = Math.round(Math.sin((2 * Math.PI * 1000 * n) / sr) * tone * 32767);
+    pcm[n * 2] = v; pcm[n * 2 + 1] = v;
+  }
+  const a = analysePcm(pcm, sr);
+  assert.equal(a.peak, 1);
+  assert.ok(a.clipped > 0);
+  assert.ok(a.truePeakDbtp >= 0);
+  assert.equal(a.segments.count, 2);
+  assert.ok(Math.abs(a.segments.durationsMs[0] - 100) <= 2 && Math.abs(a.segments.durationsMs[1] - 200) <= 2, String(a.segments.durationsMs));
+  const w = wavBytes(pcm, sr);
+  assert.equal(w.length, 44 + pcm.byteLength);
+  assert.equal(String.fromCharCode(...w.subarray(0, 4)), "RIFF");
+});

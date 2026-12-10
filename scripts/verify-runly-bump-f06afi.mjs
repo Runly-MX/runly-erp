@@ -9,6 +9,7 @@ import { chromium, firefox, webkit, devices } from 'playwright'
 import { bumpLabPreflight } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { analysePcm, wavBytes } from '../apps/desktop/src/games/bump/pcmAnalysis.js'
 
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
 const SHOTS = arg('shots', '.e2e/shots/runly-bump-f06afi/verify'); const WAVS = join(SHOTS, '..', 'audio')
@@ -28,27 +29,10 @@ const dist = readdirSync('apps/desktop/dist/assets').filter((f) => /-loop-[\w-]+
 
 // ---------- output analysis (Node) ----------
 function wav(name, rec) {
-  const data = Buffer.from(rec.b64, 'base64'); const h = Buffer.alloc(44)
-  h.write('RIFF', 0); h.writeUInt32LE(36 + data.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22)
-  h.writeUInt32LE(rec.sampleRate, 24); h.writeUInt32LE(rec.sampleRate * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(data.length, 40)
-  writeFileSync(join(WAVS, `${name}.wav`), Buffer.concat([h, data]))
-  return analyse(new Int16Array(data.buffer, data.byteOffset, data.length / 2), rec.sampleRate)
-}
-// Sample peak and 4x oversampled true peak (Hann-windowed sinc, 12 taps per phase), RMS, clipped samples (|x| >= 1).
-function analyse(pcm, sr) {
-  const frames = pcm.length / 2; const taps = 6; let peak = 0, tp = 0, sum = 0, clipped = 0
-  const h = (t) => (t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t)) * (0.5 + 0.5 * Math.cos((Math.PI * t) / (taps + 1)))
-  const coef = [1, 2, 3].map((p) => Array.from({ length: 2 * taps }, (_, i) => h(i - taps + 1 - p / 4)))
-  for (let ch = 0; ch < 2; ch++) {
-    const x = (n) => (n < 0 || n >= frames ? 0 : pcm[n * 2 + ch] / 32768)
-    for (let n = 0; n < frames; n++) {
-      const v = x(n), a = Math.abs(v); peak = Math.max(peak, a); sum += v * v; if (a >= 32767 / 32768) clipped++
-      for (const c of coef) { let y = 0; for (let i = 0; i < c.length; i++) y += c[i] * x(n + i - taps + 1); tp = Math.max(tp, Math.abs(y)) }
-      tp = Math.max(tp, a)
-    }
-  }
-  const db = (v) => (v > 0 ? +(20 * Math.log10(v)).toFixed(2) : -Infinity)
-  return { seconds: +(frames / sr).toFixed(2), sampleRate: sr, peak: +peak.toFixed(4), peakDbfs: db(peak), truePeakDbtp: db(tp), rmsDbfs: db(Math.sqrt(sum / (frames * 2 || 1))), clipped, silent: peak < 1e-4 }
+  const data = Buffer.from(rec.b64, 'base64')
+  const pcm = new Int16Array(data.buffer, data.byteOffset, data.length / 2)
+  writeFileSync(join(WAVS, `${name}.wav`), wavBytes(pcm, rec.sampleRate))
+  return analysePcm(pcm, rec.sampleRate)
 }
 
 // ---------- page helpers ----------
