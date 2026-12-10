@@ -258,7 +258,13 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
       prisma.posCommerceEvent.count({ where: { originEdgeId: identity.edgeId, cursor: { gt: BigInt((await config('edge_upstream_cursor')) ?? '0') } } }),
     ])
     const d = delegation()
-    return { linkState: up.linkState, url: up.url, centralInstanceId: up.centralInstanceId, installationId: up.installationId,
+    // What the Edge holds now: delegated units still in its ledger and folio numbers its series can still lease.
+    const applied = await prisma.edgeAppliedStock.findMany()
+    const balances = applied.length ? await prisma.catalogStockBalance.findMany({ where: { companyId: identity.companyId, outletId: identity.outletId, productId: { in: applied.map((a) => a.productId) } } }) : []
+    const series = await prisma.posReceiptSeries.findMany({ where: { companyId: identity.companyId, outletId: identity.outletId }, select: { code: true, status: true, nextNumber: true, maxNumber: true } })
+    return { linkState: up.linkState,
+      stock: applied.map((a) => ({ productId: a.productId, variantId: a.variantId, assigned: a.appliedAssigned, onHand: balances.find((b) => b.productId === a.productId && (b.variantId ?? null) === (a.variantId ?? null))?.quantity ?? 0 })),
+      folios: series.map((s) => ({ code: s.code, status: s.status, available: s.status === 'ACTIVE' ? Math.max(0, Number(s.maxNumber) - Number(s.nextNumber) + 1) : 0 })), url: up.url, centralInstanceId: up.centralInstanceId, installationId: up.installationId,
       delegation: d ? { generation: d.generation, notBefore: d.notBefore, notAfter: d.notAfter } : null, delegationRefusal: st.lastDelegationRefusal ?? null,
       cursor: cursor ?? '0', pendingEvents, acks: Object.fromEntries(acks.map((x) => [x.state, x._count])), pendingReleases: releases, bundleVersion,
       ...st }

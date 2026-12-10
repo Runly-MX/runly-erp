@@ -9,6 +9,7 @@ import { runly } from "../../../lib/runly";
 import TerminalAuthorityPanel from "./TerminalAuthorityPanel.jsx";
 import ReceiptProfilePanel from "./ReceiptProfilePanel.jsx";
 import CommerceSyncPanel from "./CommerceSyncPanel.jsx";
+import EdgeEstablishmentsPanel from "./EdgeEstablishmentsPanel.jsx";
 import { KIND_LABELS } from "./commerceSyncShared.jsx";
 
 const APP_LABELS = { "runly.pos": "Punto de venta", "runly.inventory": "Inventarios", "runly.attendance": "Asistencia", "runly.ledger": "Contabilidad", "runly.prototype": "Prototipo" };
@@ -62,6 +63,7 @@ export default function DevicesScreen() {
       <TerminalAuthorityPanel can={can} />
       <ReceiptProfilePanel can={can} />
       <CommerceSyncPanel can={can} />
+      <EdgeEstablishmentsPanel can={can} />
     </div>
   );
 }

@@ -16,7 +16,7 @@
   button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer } button.primary { background: var(--accent); border-color: var(--accent); color: #fff }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
   table { width: 100%; border-collapse: collapse } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line) } .ok { color: var(--ok) } .bad { color: var(--bad) } [hidden] { display: none }
-  .row { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 } #workspace { grid-column:1/-1 } dialog { max-width:min(92vw,520px);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);padding:20px } dialog::backdrop { background:#0008 }
+  .row { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 } #workspace, #sync { grid-column:1/-1 } dialog { max-width:min(92vw,520px);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);padding:20px } dialog::backdrop { background:#0008 }
 </style>
 </head>
 <body>
@@ -32,6 +32,11 @@
   </section>
   <section id="ident" hidden aria-labelledby="it"><h2 id="it">Identidad</h2><dl id="idl"></dl></section>
   <section id="svc" hidden aria-labelledby="st"><h2 id="st">Servicio</h2><dl id="sdl"></dl></section>
+  <section id="sync" hidden aria-labelledby="yt"><h2 id="yt">Centro de sincronización</h2>
+    <p id="ynote" class="muted"></p><dl id="ydl"></dl>
+    <div class="row" id="yactions"><button type="button" class="primary" id="yrun">Sincronizar ahora</button><button type="button" id="yres">Consultar resultados</button><select id="ystate" aria-label="Filtrar resultados"><option value="">Todos</option><option value="APPLIED">Consolidadas</option><option value="WAITING_DEPENDENCY">Esperando dependencia</option><option value="RECONCILE">En conciliación</option><option value="REJECTED_AUTH">Rechazadas por autoridad</option><option value="REJECTED_INTEGRITY">Rechazadas por integridad</option></select><button type="button" id="ydiag">Exportar diagnóstico</button></div>
+    <p id="ym" role="status"></p><div id="yb"></div>
+  </section>
   <section id="terms" hidden aria-labelledby="tt"><h2 id="tt">Cajas vinculadas</h2><table><thead><tr><th>Caja</th><th>Estado</th><th>Concesión</th><th></th></tr></thead><tbody id="tb"></tbody></table><p id="tm" role="status"></p></section>
   <section id="cat" hidden aria-labelledby="ct">
     <h2 id="ct">Catálogo</h2><dl id="cdl"></dl>
@@ -84,6 +89,7 @@
     $('sub').textContent = `${s.identity.name} · ${s.identity.mode === 'PERMANENT' ? 'Instalación local permanente' : 'Edge híbrido'}`
     dl($('idl'), [['Edge', s.identity.edgeId], ['Empresa', s.identity.companyId], ['Sucursal', s.identity.outletId], ['Versión', s.identity.version], ['Generación de autoridad', s.identity.generation], ['Huella para vincular cajas', fp(s.identity.caFingerprint)]])
     dl($('sdl'), [['Estado', s.service.state === 'RUNNING' ? 'En servicio' : s.service.state], ['Dirección local', s.address?.url], ['Memoria', `${s.service.memoryMb} MB`], ['Base de datos', `${(s.storage.bytes / 1048576).toFixed(1)} MB`], ['Conexión superior', s.connectivity.upstream === 'none' ? 'No requiere internet' : 'Instancia central'], ['Capacidades', Object.entries(s.capabilities).map(([r, o]) => `${r}: ${o.join(', ')}`).join(' · ')], ['Incidencias recientes', s.incidents.length ? s.incidents.map((i) => i.action).join(', ') : 'Ninguna']])
+    await syncCenter(s)
     dl($('cdl'), [['Productos', s.catalog.products], ['Último cambio', s.catalog.lastChangeAt ? new Date(s.catalog.lastChangeAt).toLocaleString('es-MX') : '—']])
     const tb = $('tb'); tb.textContent = ''
     for (const d of Array.isArray(s.terminals) ? s.terminals : []) {
@@ -96,6 +102,23 @@
       tr.append(td); tb.append(tr)
     }
   }
+  const LINK={ACTIVE:'Vinculado y aprobado',AWAITING_APPROVAL:'Esperando la aprobación del administrador central',REVOKED:'Revocado por la instancia central',UNLINKED:'Sin vincular'}
+  const ACK={APPLIED:'Consolidada',DUPLICATE:'Ya consolidada',WAITING_DEPENDENCY:'Esperando dependencia',RECONCILE:'En conciliación central',RESOLVED:'Resuelta',REJECTED_AUTH:'Rechazada por autoridad',REJECTED_INTEGRITY:'Rechazada por integridad'}
+  async function syncCenter(s){
+    $('sync').hidden=false
+    if(s.identity.mode==='PERMANENT'){$('ynote').textContent='Instalación local permanente: no tiene instancia superior y sus operaciones no esperan ninguna nube.';$('ydl').textContent='';$('yactions').hidden=true;return}
+    const y=await api('/edge/sync'),n=(k)=>y.acks?.[k]??0
+    $('yactions').hidden=false;$('yrun').textContent=y.linkState==='REVOKED'?'Entregar lo pendiente (ventana de recuperación)':y.lastError?'Reintentar ahora':'Sincronizar ahora'
+    $('ynote').textContent=y.linkState==='ACTIVE'&&y.lastError?'Sin comunicación con la instancia central: la sucursal sigue vendiendo dentro de su delegación y entregará lo pendiente al reconectarse.':''
+    dl($('ydl'),[['Instancia superior',y.centralInstanceId??'—'],['Estado de vinculación',LINK[y.linkState]??y.linkState],['Modo','Edge híbrido'],
+      ['Comunicación',y.lastError?`Sin comunicación (${y.lastError}), intento ${y.failures}`:(y.lastSuccessAt?'En línea':'Sin sincronizar todavía')],['Última sincronización correcta',when(y.lastSuccessAt)],['Próximo intento',when(y.nextAttemptAt)],
+      ['Versión de catálogo',y.bundleVersion?y.bundleVersion.slice(0,12):'—'],['Delegación vigente',y.delegation?`Generación ${y.delegation.generation}, vence ${when(y.delegation.notAfter)}`:'Ninguna: no se aceptan operaciones nuevas'],
+      ['Folios disponibles',(y.folios??[]).map((f)=>`${f.code}: ${f.available}`).join(' · ')||'—'],['Existencias delegadas',(y.stock??[]).map((x)=>`${x.productId.slice(-6)}: ${x.onHand} de ${x.assigned}`).join(' · ')||'—'],
+      ['Operaciones pendientes de entregar',y.pendingEvents],['Consolidadas',n('APPLIED')+n('DUPLICATE')],['Dependencias pendientes',n('WAITING_DEPENDENCY')],['Incidencias',n('RECONCILE')+n('REJECTED_AUTH')+n('REJECTED_INTEGRITY')],['Devoluciones de existencias pendientes',y.pendingReleases]])
+  }
+  $('yrun').onclick=async()=>{$('yrun').disabled=true;$('ym').textContent='Sincronizando…';try{const y=await api('/edge/sync/run',{method:'POST'});$('ym').textContent=y.lastError?`No se completó: ${y.lastError}. Se reintentará automáticamente.`:'Sincronización completa.';await load()}catch(e){$('ym').textContent=e.message}finally{$('yrun').disabled=false}}
+  $('yres').onclick=async()=>{try{const rows=await api(`/edge/sync/acks${$('ystate').value?`?state=${$('ystate').value}`:''}`);$('yb').textContent='';$('yb').append(table(['Operación','Estado','Motivo','Referencia central','Actualizada'],rows.map((r)=>[r.opId.slice(-8),ACK[r.state]??r.state,r.reasonCode,r.centralRef,when(r.updatedAt)])))}catch(e){$('ym').textContent=e.message}}
+  $('ydiag').onclick=async()=>{try{const r=await fetch('/edge/sync/diagnostic',{headers:{authorization:`Bearer ${token}`}});const a=el('a',{href:URL.createObjectURL(await r.blob()),download:'runly-edge-diagnostico.json'});a.click();URL.revokeObjectURL(a.href)}catch(e){$('ym').textContent=e.message}}
   let view='inventory',after=null,nextCursor=null,working=false,queued=false
   async function saleDetail(id){
     try{const r=await api(`/edge/sales/${id}`);$('wb').textContent='';$('wb').append(el('h3',{textContent:`Venta ${r.original?.folio?.text??r.saleId} · caja ${r.terminalId}`}),el('p',{textContent:`Total ${r.total} ${r.currency} · devuelto ${r.refunded} · ${r.status}`}),table(['Producto','Cantidad vendida','Devuelto','Total histórico','Impuesto','Descuento'],r.lines.map((l)=>[`${l.name} (${l.sku??''})`,l.quantity,l.returned,l.total,l.tax,l.discount])))

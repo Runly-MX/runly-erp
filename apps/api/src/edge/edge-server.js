@@ -204,6 +204,15 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     await audit('edge.sync.manual', c.get('actorId'))
     return c.json({ data: await upstream.status() })
   })
+  // Sanitized diagnostic: states, counters and reason codes only (no tokens, keys, payloads or personal data).
+  app.get('/edge/sync/diagnostic', admin, async (c) => {
+    const s = upstream ? await upstream.status() : null
+    const { url: _url, ...safe } = s ?? {}
+    await audit('edge.sync.diagnostic', c.get('actorId'))
+    c.header('content-disposition', `attachment; filename="runly-edge-diagnostico.json"`)
+    return c.json({ v: 'runly.edge-diagnostic/v1', at: new Date(now()).toISOString(), edgeId: identity.edgeId, mode: identity.mode, version: EDGE_VERSION, sync: s ? safe : null,
+      recentFailures: await prisma.auditLog.count({ where: { companyId: identity.companyId, moduleKey: 'runly.edge', action: { endsWith: 'failed' } } }) })
+  })
   app.get('/edge/sync/acks', admin, async (c) => {
     const state = c.req.query('state')
     const rows = await prisma.edgeUpstreamAck.findMany({ where: state ? { state } : {}, orderBy: { cursor: 'desc' }, take: 100, select: { eventId: true, cursor: true, opId: true, state: true, reasonCode: true, centralRef: true, updatedAt: true } })

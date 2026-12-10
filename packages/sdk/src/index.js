@@ -18,6 +18,7 @@ import { createConnectionsDomain } from "./domains/connections.js";
 import { createTrashDomain } from "./domains/trash.js";
 import { createGamesDomain } from "./domains/games.js";
 import { createOfflineDevicesDomain } from "./domains/offline-devices.js";
+import { createEdgeCentralDomain } from "./domains/edge-central.js";
 import { createPosCommercialDomain } from "./domains/pos-commercial.js";
 import { createHomeDomain } from "./domains/home.js";
 import { createAiAdminDomain } from "./domains/ai-admin.js";
@@ -2446,6 +2447,7 @@ export function createRunlyClient({ baseUrl, getActiveCompanyId, fetch: fetchImp
     trash: createTrashDomain({ request, withAuthHeaders, toQueryString }),
     games: createGamesDomain({ request, withAuthHeaders, baseUrl }),
     offlineDevices: createOfflineDevicesDomain({ request, withAuthHeaders }),
+    edgeCentral: createEdgeCentralDomain({ request, withAuthHeaders }),
     posCommercial: createPosCommercialDomain({ request, withAuthHeaders }),
     home: createHomeDomain({ request, requestBlob, withAuthHeaders, fetchImpl, baseUrl, assertCurrentCompany }),
     aiAdmin: createAiAdminDomain({ request, withAuthHeaders }),
