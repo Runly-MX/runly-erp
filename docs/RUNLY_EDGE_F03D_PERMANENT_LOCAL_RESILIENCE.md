@@ -353,4 +353,4 @@ Los dos FAIL son las condiciones abiertas B3-19 y S8: conexiones de `msedgewebvi
 
 Runbooks en `docs/RUNLY_EDGE_RUNBOOKS.md`. Anexo 37 en el plan maestro.
 
-SHA final: `a036c549f` más el commit de este documento, los runbooks y el anexo. Sin push, sin despliegue, sin publicación.
+SHA final: `0f761ae3c` (este documento, los runbooks y el anexo) más este ajuste del SHA. Sin push, sin despliegue, sin publicación.
