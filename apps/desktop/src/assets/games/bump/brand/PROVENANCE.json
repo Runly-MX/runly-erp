@@ -1,0 +1,85 @@
+{
+  "pack": "runly-bump-brand-runtime",
+  "version": "1.0-rc1",
+  "phase": "A04-07/A04-08",
+  "encode": "webp quality 90, alphaQuality 100, effort 6, smartSubsample (sharp)",
+  "files": {
+    "logo-main-high.webp": {
+      "source": "runtime/logo-main-512.png",
+      "sourceSha256": "693d91d775823ed8baa988b6b0ef117aa253ee507dbc0d0bfd4617b42b8816b6",
+      "width": 512,
+      "height": 484,
+      "bytes": 65988
+    },
+    "logo-main-low.webp": {
+      "source": "runtime/logo-main-256.png",
+      "sourceSha256": "6ee971ee4ba2155aa141f0a376732b188d1208b6c2994dd704f4540589693bc0",
+      "width": 256,
+      "height": 242,
+      "bytes": 27326
+    },
+    "logo-compact-high.webp": {
+      "source": "runtime/logo-compact-512.png",
+      "sourceSha256": "67eebdaaa099c4bc310ec4400709a116bc64a0b6659831826cdb8846008a9c53",
+      "width": 512,
+      "height": 267,
+      "bytes": 44436
+    },
+    "logo-compact-low.webp": {
+      "source": "runtime/logo-compact-256.png",
+      "sourceSha256": "0d3a15c6920778c9d2d0bc13c960d7abe0e79b00a6a3b8dc8d6f737adc969a5b",
+      "width": 256,
+      "height": 134,
+      "bytes": 18646
+    },
+    "icon-256.webp": {
+      "source": "runtime/icon-256.png",
+      "sourceSha256": "9980db1b240e12a9fe8957401747070470268e1c9c2069a40220e24bc0b9b909",
+      "width": 256,
+      "height": 256,
+      "bytes": 27772
+    },
+    "icon-128.webp": {
+      "source": "runtime/icon-128.png",
+      "sourceSha256": "948c152fa106c517acb997b78e1c3e517616ccb0faa0e322108bd51bfd363171",
+      "width": 128,
+      "height": 128,
+      "bytes": 10702
+    },
+    "icon-64.webp": {
+      "source": "runtime/icon-64.png",
+      "sourceSha256": "a42a5c8427e8cb349be71fb0621d3848092231e452d8219c83c274e1046feed4",
+      "width": 64,
+      "height": 64,
+      "bytes": 4064
+    },
+    "decor-crown.webp": {
+      "source": "runtime/decor-crown.png",
+      "sourceSha256": "505b16ae0348b2198078f1fbb972de5812107e131a46ff2c484a62d48c1e78f6",
+      "width": 104,
+      "height": 83,
+      "bytes": 4776
+    },
+    "decor-spark-gold.webp": {
+      "source": "runtime/decor-spark-gold.png",
+      "sourceSha256": "7dc15afe9a2b572d39cc40ff4c5ad015c99c3a060f79edb4beea83a063dda133",
+      "width": 78,
+      "height": 80,
+      "bytes": 2304
+    },
+    "decor-spark-purple-small.webp": {
+      "source": "runtime/decor-spark-purple-small.png",
+      "sourceSha256": "e54e5d59225fd6c9baae3afc00a9960158d5e1590463ef26c6cea7e7ff2474be",
+      "width": 53,
+      "height": 56,
+      "bytes": 1488
+    },
+    "decor-island-green-small.webp": {
+      "source": "runtime/decor-island-green-small.png",
+      "sourceSha256": "6949fa0eabf4ca53953a71358c52b22eb5f1671f4587f742cf8792a44b107cdc",
+      "width": 146,
+      "height": 103,
+      "bytes": 5366
+    }
+  }
+}
