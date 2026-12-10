@@ -2,7 +2,7 @@
 // dev servers). Browser emulation with software raster on this machine and muted headless audio: never a physical-device
 // result and never a listening test.
 //   API:  RUNLY_API_PORT=4090 GAMES_WS_ALLOWED_ORIGINS=http://localhost:5290 node apps/api/src/index.js
-//   WEB:  cd apps/desktop && VITE_RUNLY_API_URL=http://localhost:4090 pnpm build:web && npx vite preview --port 5290 --strictPort
+//   WEB:  cd apps/desktop && pnpm build:web, then set RUNLY_API_URL to http://localhost:4090 in dist/runtime-config.js, then npx vite preview --port 5290 --strictPort
 //   node scripts/verify-runly-bump-f06avi.mjs [--shots=<dir>] [--only=<case id substring>]
 // Per case: no Bump request at Runly start; catalog cover (tier, aspect, Labs tag); menu backdrop (orientation, tier,
 // parallax layer, none with reduced motion) and a setup screen; a solo match with sound on (one audio format fetched, 14
@@ -172,8 +172,10 @@ async function run(c, state, browsers) {
 
 const browser = await chromium.launch()
 const c0 = await browser.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
+const apiHosts = new Set(); p0.on('request', (r) => { const u = new URL(r.url()); if (u.port && u.port !== new URL(WEB).port) apiHosts.add(u.host) })
 await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(env.E2E_USER_EMAIL); await p0.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await p0.locator('button[type="submit"]').click()
 await home(p0); const state = await c0.storageState(); await c0.close()
+if (![...apiHosts].every((h) => h.endsWith(':4090'))) { console.error('ABORT: the preview talks to', [...apiHosts], '- set RUNLY_API_URL in apps/desktop/dist/runtime-config.js to the private API'); process.exit(2) }
 const browsers = { chromium: browser }
 for (const c of CASES) { try { await run(c, state, browsers) } catch (e) { check(`${c.id}: ran`, false, e.message.split('\n')[0]) } }
 for (const b of Object.values(browsers)) await b.close()
