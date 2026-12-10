@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { dbFingerprint } from '../apps/api/src/lib/lab-identity.js'
-import { LabRefused, bumpLabPreflight, createGuard, runtimeConfigSource, validateIdentity } from './lib/bump-lab.mjs'
+import { LabRefused, bumpLabPreflight, createGuard, labAccounts, runtimeConfigSource, validateIdentity } from './lib/bump-lab.mjs'
 
 const { WebSocketServer } = createRequire(new URL('../apps/api/package.json', import.meta.url))('ws')
 let checks = 0; const failures = []
@@ -107,6 +107,20 @@ check('guard: the lab API never saw the other company request', !api.hits.includ
 check('guard: fonts allowed for GET only, nothing else outside the lab', lab.allowed('https://fonts.gstatic.com/s/x.woff2', 'GET') && !lab.allowed('https://fonts.gstatic.com/x', 'POST') && lab.allowed('https://auth.lab.example/auth/v1/user', 'GET') && !lab.allowed('https://elsewhere.example/', 'GET'))
 check('guard: violations recorded', lab.violations.map((v) => v.kind).sort().join() === 'company,http,ws', JSON.stringify(lab.violations.map((v) => v.kind)))
 await browser.close()
+
+// F06-FRC device lab: its own accounts, and never credentials written for another lab company.
+const credFile = join(dir, 'credentials.json')
+writeFileSync(credFile, JSON.stringify({ company: 'lab-co', users: [{ label: 'x', identifier: 'a@bump-lab.test', password: 'p' }] }))
+check('device lab: accounts come from its own credentials file', labAccounts({ kind: 'device-lab', company: 'lab-co', credentials: credFile }).users[0].identifier === 'a@bump-lab.test')
+let crossCompany = null; try { labAccounts({ kind: 'device-lab', company: 'other-co', credentials: credFile }) } catch (e) { crossCompany = e }
+check('device lab: credentials for another company are refused', crossCompany instanceof LabRefused)
+const devLab = { labId: 'bump-lab-0123456789abcdef', api: 'http://localhost:5481', web: 'http://localhost:5480', company: 'lab-co', aux: ['http://localhost:5482'], kind: 'device-lab', credentials: credFile }
+const devEnv = { DATABASE_URL: 'postgresql://u:p@db.example.com:5433/postgres', SUPABASE_URL: 'https://supabase.example.com' }
+let sameDb = null; try { validateIdentity({ ...devLab, db: dbFingerprint(devEnv.DATABASE_URL) }, devEnv) } catch (e) { sameDb = e }
+check('device lab: refused when it points at the .env database', sameDb instanceof LabRefused)
+let remoteAux = null; try { validateIdentity({ ...devLab, db: 'x', aux: ['https://supabase.example.com'] }, devEnv) } catch (e) { remoteAux = e }
+check('device lab: refused with a non-local auxiliary origin', remoteAux instanceof LabRefused)
+check('device lab: its own disposable database is accepted', validateIdentity({ ...devLab, db: 'x' }, devEnv) === undefined ? false : true)
 
 for (const s of [web, api, decoy]) s.close()
 rmSync(dir, { recursive: true, force: true })

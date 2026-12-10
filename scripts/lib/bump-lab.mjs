@@ -11,6 +11,7 @@
 //      leave the browser, and any API request that carries another company id. The E2E company is pinned in every
 //      context (the E2E user also belongs to a real company). Violations fail the lab.
 import { randomBytes } from 'node:crypto'
+import { runInNewContext } from 'node:vm'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { dbFingerprint } from '../../apps/api/src/lib/lab-identity.js'
@@ -52,10 +53,18 @@ export function validateIdentity(id, env = readDotEnv()) {
   if (api === web) throw new LabRefused('la API y la web no pueden ser el mismo origen')
   const bad = forbiddenOrigins(env)
   for (const o of [api, web]) if (bad.has(o)) throw new LabRefused(`${o} es un servidor compartido de desarrollo`)
-  if (id.db !== dbFingerprint(env.DATABASE_URL)) throw new LabRefused('la base de datos del .env actual no es la registrada en la identidad')
-  // aux: the Supabase auth origin of the same test instance (from .env), the only other origin the app may reach.
   if (!Array.isArray(id.aux) || id.aux.some((o) => origin(o) !== o || bad.has(o) || o === api || o === web)) throw new LabRefused('orígenes auxiliares inválidos')
   const supa = origin(env.SUPABASE_URL || env.VITE_SUPABASE_URL || '')
+  if (id.kind === 'device-lab') {
+    // The device lab owns a disposable database and Supabase on this machine: the developer's must never be its target.
+    if (id.db === dbFingerprint(env.DATABASE_URL)) throw new LabRefused('el laboratorio de dispositivos apunta a la base de datos del .env')
+    const loop = (o) => /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o)
+    if (![api, web, ...id.aux].every(loop) || id.aux.some((o) => o === supa)) throw new LabRefused('el laboratorio de dispositivos solo usa orígenes locales propios')
+    if (!id.credentials || typeof id.credentials !== 'string') throw new LabRefused('identidad incompleta: falta credentials')
+    return id
+  }
+  if (id.db !== dbFingerprint(env.DATABASE_URL)) throw new LabRefused('la base de datos del .env actual no es la registrada en la identidad')
+  // aux: the Supabase auth origin of the same test instance (from .env), the only other origin the app may reach.
   if (id.aux.some((o) => o !== supa)) throw new LabRefused('un origen auxiliar no es el Supabase del .env actual')
   return id
 }
@@ -74,10 +83,23 @@ export function loadIdentity(env = readDotEnv(), file = identityPath()) {
 }
 
 export const runtimeConfigSource = (id) => `window.__RUNLY_RUNTIME_CONFIG__ = ${JSON.stringify({ RUNLY_API_URL: id.api, RUNLY_LAB_ID: id.labId })};\n`
-export function parseRuntimeConfig(src) {
-  const m = /__RUNLY_RUNTIME_CONFIG__\s*=\s*(\{[\s\S]*?\})\s*;?\s*$/.exec(String(src ?? '').trim())
-  if (!m) return null
-  try { return JSON.parse(m[1]) } catch { return null }
+// webOrigin: the device lab (F06-FRC) serves a script that derives its origins from location, so the same build works on
+// localhost and on the phone's HTTPS name. It is evaluated in an empty sandbox as if loaded from webOrigin: the result is
+// exactly what the browser gets there. Nothing from the page can reach Node (no require, process or fetch in scope).
+export function parseRuntimeConfig(src, webOrigin = null) {
+  const text = String(src ?? '').trim()
+  const m = /__RUNLY_RUNTIME_CONFIG__\s*=\s*(\{[\s\S]*?\})\s*;?\s*$/.exec(text)
+  if (m) { try { return JSON.parse(m[1]) } catch { /* not a literal: try the derived form */ } }
+  if (!webOrigin || !/__RUNLY_RUNTIME_CONFIG__/.test(text)) return null
+  try {
+    const u = new URL(webOrigin), store = new Map()
+    const location = { origin: u.origin, protocol: u.protocol, hostname: u.hostname, host: u.host, port: u.port }
+    const localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }
+    const window = { location, localStorage }
+    runInNewContext(text, { window, location, localStorage }, { timeout: 200 })
+    const rc = window.__RUNLY_RUNTIME_CONFIG__
+    return rc && typeof rc === 'object' ? JSON.parse(JSON.stringify(rc)) : null
+  } catch { return null }
 }
 
 // Network preflight. Never signs in, never creates anything. -> { identity, env, guard(context), wrap(browser), violations }
@@ -87,7 +109,7 @@ export async function bumpLabPreflight({ fetchImpl = fetch, env = readDotEnv(), 
     if (v && origin(v) !== (k === 'E2E_API' ? id.api : id.web)) throw new LabRefused(`${k}=${v} no coincide con la identidad (${k === 'E2E_API' ? id.api : id.web}); configuración ambigua`)
   }
   const get = async (url) => { const r = await fetchImpl(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new LabRefused(`${url} respondió ${r.status}`); return r }
-  const rc = parseRuntimeConfig(await (await get(`${id.web}/runtime-config.js`)).text())
+  const rc = parseRuntimeConfig(await (await get(`${id.web}/runtime-config.js`)).text(), id.web)
   if (!rc || !rc.RUNLY_API_URL) throw new LabRefused('runtime-config.js de la vista previa está vacío: la app usaría la API del build o del .env')
   if (origin(rc.RUNLY_API_URL) !== id.api) throw new LabRefused(`la vista previa apunta a ${rc.RUNLY_API_URL}, no a ${id.api}`)
   if (rc.RUNLY_LAB_ID !== id.labId) throw new LabRefused('runtime-config.js pertenece a otro laboratorio')
@@ -100,6 +122,18 @@ async function checkLabApi(id, get) {
   if (!health?.ok || !health.lab) throw new LabRefused(`${id.api} no es una API de laboratorio (sin identidad en /health)`)
   if (health.lab.id !== id.labId) throw new LabRefused(`${id.api} pertenece a otro laboratorio`)
   if (health.lab.db !== id.db) throw new LabRefused(`${id.api} está conectada a otra base de datos`)
+}
+
+// Sign-in accounts and company for a lab. The device lab (scripts/bump-device-lab.mjs) writes its own exclusive users,
+// created in its disposable database; older private pairs fall back to the shared E2E accounts. -> { company, users }
+export function labAccounts(id, env = process.env) {
+  if (id.kind === 'device-lab') {
+    const c = JSON.parse(readFileSync(id.credentials, 'utf8'))
+    if (c.company !== id.company) throw new LabRefused('las credenciales pertenecen a otra empresa de laboratorio')
+    return { company: c.company, users: c.users.map(({ identifier, password }) => ({ identifier, password })) }
+  }
+  const extra = existsSync(join(ROOT, '.e2e', 'bump-f04-users.json')) ? JSON.parse(readFileSync(join(ROOT, '.e2e', 'bump-f04-users.json'), 'utf8')).users : []
+  return { company: E2E_COMPANY_ID, users: [{ identifier: env.E2E_USER_EMAIL, password: env.E2E_USER_PASSWORD }, ...extra] }
 }
 
 // For Node-only labs (no preview): identity and /health only. -> identity
