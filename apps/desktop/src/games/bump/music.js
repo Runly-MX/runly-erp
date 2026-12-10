@@ -38,7 +38,7 @@ export function createMusicPlayer({ getCtx, out, load, tight = false }) {
       pending.set(track, load(track).then((r) => {
         pending.delete(track);
         const b = r.buf;
-        stats.loads[track] = { bytes: r.bytes, decodeMs: Math.round(r.ms), format: r.format, frames: b.length, sampleRate: b.sampleRate, channels: b.numberOfChannels, expectedFrames: Math.round(TRACKS[track].seconds * b.sampleRate), extraFrames: b.length - Math.round(TRACKS[track].seconds * b.sampleRate) };
+        stats.loads[track] = { bytes: r.bytes, fetched: r.fetched ?? true, decodeMs: Math.round(r.ms), format: r.format, frames: b.length, sampleRate: b.sampleRate, channels: b.numberOfChannels, expectedFrames: Math.round(TRACKS[track].seconds * b.sampleRate), extraFrames: b.length - Math.round(TRACKS[track].seconds * b.sampleRate) };
         buffers.set(track, b); touch(track);
         return b;
       }, (e) => { pending.delete(track); throw e; }));

@@ -122,11 +122,17 @@ export function createBumpAudio(prefsSource, {
   }
 
   const decode = (bytes) => new Promise((resolve, reject) => { const p = ctx.decodeAudioData(bytes, resolve, reject); p?.then?.(resolve, reject); });
-  async function fetchDecode(url) {
-    const bytes = await fetchBytes(url);
+  // keep: music. The compressed loop stays (0.7-1 MB each, 2.2-2.5 MB for all three) so a phone that frees the decoded
+  // track (24-31 MB) when it leaves it decodes it again from memory instead of downloading it again.
+  const encoded = new Map();
+  async function fetchDecode(url, keep = false) {
+    const hit = keep ? encoded.get(url) : null;
+    const bytes = hit ?? await fetchBytes(url);
     const size = bytes.byteLength, t = now();
-    const buf = await decode(bytes);
-    return { buf, size, ms: now() - t };
+    let buf;
+    try { buf = await decode(keep ? bytes.slice(0) : bytes); } catch (e) { encoded.delete(url); throw e; }
+    if (keep) encoded.set(url, bytes);
+    return { buf, size, ms: now() - t, fetched: !hit };
   }
 
   // A09 track in the format the cues proved (else the browser's first), then the other one if decoding fails here.
@@ -136,7 +142,7 @@ export function createBumpAudio(prefsSource, {
     for (const f of order) {
       const url = urlFor(TRACKS[track].file, f);
       if (!url) continue;
-      try { const r = await fetchDecode(url); return { ...r, bytes: r.size, format: f }; } catch (e) { last = e; }
+      try { const r = await fetchDecode(url, true); return { ...r, bytes: r.size, format: f }; } catch (e) { last = e; }
     }
     throw last;
   }
@@ -260,7 +266,7 @@ export function createBumpAudio(prefsSource, {
     setHidden(h, stayPaused = false) { hidden = Boolean(h); if (!ctx) return; if (hidden) { stopAll(); ctx.suspend?.().catch?.(() => {}); } else if (on() && !stayPaused) ctx.resume?.().catch?.(() => {}); },
     // Company change or a fresh session: every source stops and every decoded track is freed; the context stays.
     reset() { stopAll(); player?.release(); },
-    dispose() { disposed = true; stopAll(); player?.release(); buffers.clear(); const c = ctx; ctx = null; sfxBus = musicBus = master = limiter = fallback = meter = noise = player = null; c?.close?.().catch?.(() => {}); },
+    dispose() { disposed = true; stopAll(); player?.release(); buffers.clear(); encoded.clear(); const c = ctx; ctx = null; sfxBus = musicBus = master = limiter = fallback = meter = noise = player = null; c?.close?.().catch?.(() => {}); },
     // Highest absolute sample at the limiter output since the last call (only with measure: true; checks and the lab).
     peak() { if (!meter) return null; const a = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(a); for (const x of a) peak = Math.max(peak, Math.abs(x)); const p = peak; peak = 0; return p; },
     limiterStats: limiterSnapshot,

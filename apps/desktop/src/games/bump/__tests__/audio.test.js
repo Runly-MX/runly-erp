@@ -14,7 +14,7 @@ test("cue map: every mapped event has notes; the person's own falls and wins get
 });
 
 function fakeCtx() {
-  const node = () => ({ connect() {}, disconnect() {}, gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() {} });
+  const node = () => ({ connect() {}, disconnect() {}, gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setValueCurveAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} }, frequency: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() {} });
   const c = { state: "running", currentTime: 0, sampleRate: 8000, destination: {}, made: 0, closed: false, suspended: false,
     createGain: () => node(), createOscillator: () => { c.made++; return node(); }, createBufferSource: () => { c.made++; return node(); }, createBiquadFilter: () => node(),
     createBuffer: (_, len) => ({ getChannelData: () => new Float32Array(len) }), resume: async () => {}, suspend: async () => { c.suspended = true; }, close: async () => { c.closed = true; },
@@ -69,6 +69,18 @@ test("no request and no context while muted or with the music level at 0", async
   const b = createBumpAudio({ getPrefs: () => ({ ...ON, mix: { music: 0, effects: 1 } }) }, { createContext: () => { made++; return fakeCtx(); }, urlFor: (n, f) => `/${n}.${f}`, canPlay: () => "probably", fetchBytes: async (u) => { fetched.push(u); return { byteLength: 1 }; } });
   assert.equal(await b.setMusic("menu"), false);
   assert.equal(made, 0, "music at 0: no AudioContext"); assert.equal(fetched.length, 0, "and no track fetched");
+});
+
+test("a phone frees the decoded track it leaves but never downloads it again (compressed bytes kept)", async () => {
+  const fetched = []; let ctx = null;
+  const a = createBumpAudio({ getPrefs: () => ON }, { createContext: () => { ctx = fakeCtx(); const mk = ctx.createBufferSource; ctx.createBufferSource = () => { const n = mk(); n.stop = () => queueMicrotask(() => n.onended?.()); return n; }; return ctx; }, tight: true, worklet: null, urlFor: (n, f) => `/${n}.${f}`, canPlay: () => "probably",
+    fetchBytes: async (u) => { fetched.push(u); return { byteLength: 10, slice() { return this; } }; } });
+  for (const t of ["menu", "lobby", "menu", "lobby", "menu"]) { await a.setMusic(t); ctx.currentTime += 2; }
+  assert.deepEqual(fetched, ["/menu-loop.ogg", "/lobby-loop.ogg"]);
+  const m = a.stats().music;
+  assert.ok(m.buffers.length <= 2, "decoded tracks stay bounded");
+  assert.equal(m.loads.menu.fetched, false, "the last menu load came from the kept bytes");
+  a.dispose();
 });
 
 test("mix policy: warnings keep their reserved voices, duplicates and cooldowns are dropped, fade tails stay bounded", () => {
