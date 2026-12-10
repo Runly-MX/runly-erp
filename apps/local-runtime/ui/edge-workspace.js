@@ -84,20 +84,20 @@
   const CONTINGENCY = { EDGE_CONNECTED: 'Conectada al Edge', EDGE_UNREACHABLE: 'Edge no disponible', RECOVERY_REQUIRED: 'Requiere recuperación', CONTINGENCY_READY: 'Lista para contingencia',
     CONTINGENCY_ACTIVE: 'Contingencia activa: ventas locales dentro del cupo reservado', RECONCILING: 'Entregando ventas de contingencia al Edge', EDGE_RESTORED: 'Edge restablecido', BLOCKED: 'Bloqueada: hay operaciones sin resultado confirmado' }
   const REASONS = { NO_CONTINGENCY_GRANT: 'sin cupo de contingencia preparado', UNKNOWN_RESULTS_PENDING: 'espera el resultado de operaciones enviadas', LEASE_FROM_BEFORE_RESTORE: 'folios de antes de una restauración' }
-  async function contingency() {
+  async function contingency(quiet = false) {
     kind = null
     const body = $('edgeWorkspaceBody'); body.textContent = ''
     try {
       const s = await invoke('edge_contingency_status')
       body.append(el('strong', { textContent: CONTINGENCY[s.state] ?? s.state }), el('p', { textContent: `${s.reason ? `Motivo: ${REASONS[s.reason] ?? s.reason}. ` : ''}Cupos vigentes: ${s.grant?.quotas ?? 0} · folios de contingencia disponibles: ${s.grant?.leaseRemaining ?? 0}` }))
-      const act = async (cmd, args, ok) => { try { const r = await invoke(cmd, args); message(ok(r)); window.runly.refresh(); await contingency() } catch (e) { message(P.explain(e)) } }
+      const act = async (cmd, args, ok) => { try { const r = await invoke(cmd, args); window.runly.refresh(); await contingency(true); message(ok(r)) } catch (e) { message(P.explain(e)) } }
       if (s.state === 'EDGE_CONNECTED') body.append(button('Preparar contingencia', () => act('edge_contingency_prepare', {}, () => 'Cupo y folios de contingencia instalados en esta caja.')))
       if (s.state === 'CONTINGENCY_READY') body.append(button('Activar con supervisor', async () => {
         const u = await P.ask('ID de supervisor'); const p = u && await P.ask('PIN del supervisor', true)
         if (u && p) await act('edge_contingency_activate', { args: { approver: { userId: u, pin: p } } }, (r) => r.ok === false ? P.explain(r) : 'Contingencia activa. Las devoluciones quedan bloqueadas hasta volver al Edge.')
       }))
       if (['CONTINGENCY_ACTIVE', 'RECONCILING'].includes(s.state)) body.append(button('Volver al Edge', () => act('edge_contingency_return', {}, (r) => CONTINGENCY[r.state] ?? r.state)))
-      message('Estado de contingencia consultado en esta caja.')
+      if (!quiet) message('Estado de contingencia consultado en esta caja.') // F03-E: an action's result stays on screen
     } catch (e) { message(P.explain(e)) }
   }
   $('edgeContingency').onclick = () => contingency()

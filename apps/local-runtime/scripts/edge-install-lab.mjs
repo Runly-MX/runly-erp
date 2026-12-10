@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
+import { createInstallKit, sleep, until, why } from './edge-install-kit.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
 import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
 import { createKeyStore } from '../../api/src/edge/edge-keystore.js'
@@ -31,64 +32,14 @@ const checks = [], metrics = {}
 let failed = false
 const step = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail: String(detail) }); if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 360)}` : ''}`) }
 const info = (n, d) => console.log(`INFO ${n} - ${String(d).slice(0, 600)}`)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-async function until(fn, ms = 30000, every = 200) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
-const why = (r) => r?.e ?? JSON.stringify(r?.v ?? r).slice(0, 240)
 const reg = () => spawnSync('reg', ['query', REG], { encoding: 'utf8' })
 const regValue = (name) => (reg().stdout.match(new RegExp(`${name}\\s+REG_SZ\\s+(.+)`)) ?? [])[1]?.trim()
 
 for (const f of [...Object.values(SETUP), RELEASE_LAB_EXE]) if (!existsSync(f)) throw new Error(`Missing ${f}: build the installers (apps/edge-dist/build-edge-dist.mjs) and the POS lab first`)
 if (reg().status === 0) throw new Error(`${REG} already exists: another Runly Edge Lab install is present on this account; not touching it`)
 
-// ---- installed product helpers ----
-const install = (setup, data) => { const t = performance.now(); const r = spawnSync(setup, ['/S', `/DATA=${data}`, `/D=${INST}`], { encoding: 'utf8', timeout: 600000 }); return { code: r.status, ms: Math.round(performance.now() - t) } }
-const node = () => join(INST, 'runtime', 'node.exe'), hostJs = () => join(INST, 'app', 'runly-edge.mjs')
-const hostCli = (data, args) => { const r = spawnSync(node(), [hostJs(), ...args, '--data', data], { encoding: 'utf8', timeout: 180000, windowsHide: true }); try { return { code: r.status, ...JSON.parse(r.stdout.trim().split('\n').pop()) } } catch { return { code: r.status, ok: false, raw: `${r.stdout}${r.stderr}`.slice(-400) } } }
-const status = (data) => { try { return JSON.parse(readFileSync(join(data, 'status.json'), 'utf8')) } catch { return null } }
-let host = null
-function startHost(data) { const h = spawn(node(), [hostJs(), 'run', '--data', data], { stdio: 'ignore', windowsHide: true }); host = h; h.on('exit', () => { if (host === h) host = null }); return h }
-const waitState = (data, states, ms = 180000) => until(async () => { const s = status(data); return s && s.pid === host?.pid && states.includes(s.state) ? s : null }, ms, 300)
-async function admin(data, ports) {
-  const { url } = hostCli(data, ['open', '--print'])
-  const r = await fetch(url, { redirect: 'manual' })
-  const cookie = (r.headers.get('set-cookie') ?? '').split(';')[0]
-  const call = async (path, opts = {}) => { const x = await fetch(`http://127.0.0.1:${ports.adminPort}${path}`, { ...opts, headers: { cookie, 'content-type': 'application/json', ...(opts.headers ?? {}) } }); const t = await x.text(); let body = null; try { body = JSON.parse(t) } catch { body = t } return { status: x.status, body, text: t } }
-  return { url, cookie, call }
-}
-const portOpen = async (port) => { try { await fetch(`https://127.0.0.1:${port}/`); return true } catch (e) { return !/ECONNREFUSED/.test(String(e.cause?.code ?? e.cause ?? e)) } }
-
-// ---- POS register (same CDP driver as edge-permanent-lab.mjs) ----
-let transport
-function pos(name, cdp) {
-  const t = { name, cdp, data: join(ROOT, name) }
-  t.launch = async () => {
-    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`, ...(transport.browserArgs ?? [])].join(' ') }, stdio: 'ignore' })
-    await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
-    t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
-    t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
-    t.page.setDefaultTimeout(20000)
-    await t.page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
-  }
-  t.kill = async () => { await t.browser?.close().catch(() => {}); try { execFileSync('taskkill', ['/F', '/T', '/PID', String(t.app.pid)], { stdio: 'ignore' }) } catch { /* gone */ } await sleep(600) }
-  t.ev = (fn, a) => t.page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 160)}` }))
-  t.inv = (c, a) => t.ev(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [c, a])
-  t.sync = (base) => t.inv('sync_run', { baseUrl: base, real: true })
-  return t
-}
-const cart = (t, a, x) => t.ev(([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
-const till = (t, a, x) => t.ev(([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
-async function sell(t, sku, qty = 1) {
-  const c = (await cart(t, 'create')).v
-  const add = await cart(t, 'add', { cartId: c.cartId, code: sku, qty }); if (!add.ok) return { prepared: add }
-  const g = (await cart(t, 'get', { cartId: c.cartId })).v
-  const p = await cart(t, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount }); if (!p.ok) return { prepared: p }
-  const attemptId = randomUUID()
-  await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
-  const charge = await till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '9000.00' }] })
-  if (!charge.ok) return { prepared: p, charge }
-  const tc = performance.now(), commit = await t.inv('edge_sale_commit', { saleId: charge.v.saleId })
-  return { charge, commit: commit.v, commitRaw: commit, commitMs: Math.round(performance.now() - tc), saleId: charge.v.saleId }
-}
+const kit = createInstallKit({ ROOT, EVIDENCE, INST })
+const { install, node, hostJs, hostCli, status, startHost, waitState, admin, portOpen, pos, sell, till } = kit
 
 const ports = { edgePort: await freeLabPort(), adminPort: await freeLabPort(), pgPort: await freeLabPort() }
 const DATA = join(ROOT, 'data'), DATA2 = join(ROOT, 'data-replacement')
@@ -161,7 +112,7 @@ try {
   const ca = JSON.parse(readFileSync(join(DATA, 'edge', 'edge.json'), 'utf8')).caCertPem
   const keys = createKeyStore(join(DATA, 'edge'), 'dpapi')
   const signingProtected = readFileSync(join(DATA, 'edge', 'secrets', 'signing.key'), 'latin1').startsWith('RUNLY-DPAPI/1') && readFileSync(join(DATA, 'edge', 'secrets', 'ca.key'), 'latin1').startsWith('RUNLY-DPAPI/1')
-  transport = await edgeFaultProxy({ targetUrl: edgeUrl, caCertPem: ca, caKeyPem: keys.read('secrets/ca.key').toString('utf8'), edgeId: running.edge.edgeId })
+  const transport = kit.transport = await edgeFaultProxy({ targetUrl: edgeUrl, caCertPem: ca, caKeyPem: keys.read('secrets/ca.key').toString('utf8'), edgeId: running.edge.edgeId })
   const URL_ = transport.url
   let token = await adminLogin(edgeUrl, ca, ...ADMIN)
   const identity = (await edgeCall(`${edgeUrl}/edge/identity`, { ca })).body?.data
@@ -207,7 +158,7 @@ try {
   token = await adminLogin(edgeUrl, ca, ...ADMIN)
   const b1 = await sell(T1, 'REF600', 1)
   const edgePidBefore = again?.edge?.pid
-  execFileSync('taskkill', ['/F', '/PID', String(host.pid)], { stdio: 'ignore' }); await sleep(800)
+  execFileSync('taskkill', ['/F', '/PID', String(kit.host.pid)], { stdio: 'ignore' }); await sleep(800)
   t = performance.now(); startHost(DATA); const afterCrash = await waitState(DATA, ['RUNNING']); metrics.crashRecoveryMs = Math.round(performance.now() - t)
   const b2 = await sell(T2, 'REF600', 1)
   step('I5. orderly stop (control file): Edge and PostgreSQL stopped, state STOPPED; restart serves again; a killed host (PostgreSQL and the Edge child left behind) restarts cleanly: the stale Edge process is ended, PostgreSQL reused, sales CONFIRMED_EDGE after each',
@@ -231,9 +182,9 @@ try {
 
   // ---- U1. upgrade rc.1 -> rc.2 (probe migration) over a running install ----
   const ordersBefore = Number(execFileSync(join(INST, 'pgsql/bin/psql.exe'), ['-h', '127.0.0.1', '-p', String(ports.pgPort), '-U', 'runly_edge', '-d', 'runly_edge', '-At', '-c', 'SELECT count(*) FROM pos_order'], { env: { ...process.env, PGPASSWORD: dbPassword }, encoding: 'utf8' }).trim())
-  const runningPid = host.pid
+  const runningPid = kit.host.pid
   const u1 = install(SETUP.rc2, DATA); metrics.upgradeInstallMs = u1.ms
-  const prevStopped = !(await until(async () => host?.pid === runningPid ? null : true, 30000)) ? false : true
+  const prevStopped = !(await until(async () => kit.host?.pid === runningPid ? null : true, 30000)) ? false : true
   const preBackups = existsSync(join(DATA, 'upgrade', 'backups')) ? readdirSync(join(DATA, 'upgrade', 'backups')) : []
   t = performance.now(); startHost(DATA); const up = await waitState(DATA, ['RUNNING', 'BLOCKED']); metrics.upgradeStartMs = Math.round(performance.now() - t)
   const psqlNow = (sql) => execFileSync(join(INST, 'pgsql/bin/psql.exe'), ['-h', '127.0.0.1', '-p', String(ports.pgPort), '-U', 'runly_edge', '-d', 'runly_edge', '-At', '-c', sql], { env: { ...process.env, PGPASSWORD: dbPassword }, encoding: 'utf8' }).trim()
@@ -312,9 +263,9 @@ try {
   if (existsSync(EVIDENCE)) writeFileSync(join(EVIDENCE, 'checks.json'), JSON.stringify(checks, null, 2))
   await browser?.close().catch(() => {})
   await T1.kill().catch(() => {}); await T2.kill().catch(() => {})
-  await transport?.stop().catch(() => {})
+  await kit.transport?.stop().catch(() => {})
   for (const d of [DATA, DATA2]) if (existsSync(join(INST, 'app', 'runly-edge.mjs'))) hostCli(d, ['stop'])
-  if (host) try { execFileSync('taskkill', ['/F', '/T', '/PID', String(host.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
+  if (kit.host) try { execFileSync('taskkill', ['/F', '/T', '/PID', String(kit.host.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
   const pgCtl = existsSync(join(INST, 'pgsql/bin/pg_ctl.exe')) ? join(INST, 'pgsql/bin/pg_ctl.exe') : resolve('.artifacts/f03e-vendor/pgsql-18.6/pgsql/bin/pg_ctl.exe')
   for (const d of [DATA, DATA2]) if (existsSync(join(d, 'pg', 'PG_VERSION'))) spawnSync(pgCtl, ['stop', '-D', join(d, 'pg'), '-m', 'fast', '-w'], { stdio: 'ignore' })
   if (reg().status === 0 && regValue('InstallDir') === INST && existsSync(join(INST, 'Uninstall.exe'))) { spawnSync(join(INST, 'Uninstall.exe'), ['/S', '/PURGE']); await until(async () => (reg().status !== 0 ? true : null), 60000, 500) }

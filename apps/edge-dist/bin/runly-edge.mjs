@@ -100,7 +100,9 @@ async function run() {
   })
 
   // 2. Schema gate: fresh database -> real migrations; pending only after a verified pre-upgrade backup; failed or newer -> BLOCKED.
-  const schemaGate = async ({ allowFresh }) => {
+  // F03-E: the published schema state follows every gate (setup migrates after boot).
+  const schemaGate = async (o) => { const g = await gate0(o); if (g.ok && g.state) { status.schema = g.state; publish() } return g }
+  const gate0 = async ({ allowFresh }) => {
     const st = await migrationState({ query, dir: L.migrations })
     const fresh = st.applied === 0 && !st.failed.length && (await query("SELECT count(*)::int n FROM information_schema.tables WHERE table_schema='public'"))[0].n === 0
     const marker = readJson(join(D.upgrade, 'pending.json'))

@@ -16,11 +16,14 @@
   button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer } button.primary { background: var(--accent); border-color: var(--accent); color: #fff }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
   table { width: 100%; border-collapse: collapse } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line) } .ok { color: var(--ok) } .bad { color: var(--bad) } [hidden] { display: none }
+  nav { display:flex; gap:4px; padding:8px 24px 0; border-bottom:1px solid var(--line); overflow-x:auto } nav button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:8px 12px; white-space:nowrap } nav button[aria-selected=true] { border-bottom-color:var(--accent); font-weight:600 }
+  .alert { border-left:3px solid var(--bad) } .wide { grid-column:1/-1 }
   .row { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 } #workspace, #sync { grid-column:1/-1 } dialog { max-width:min(92vw,520px);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);padding:20px } dialog::backdrop { background:#0008 }
 </style>
 </head>
 <body>
 <header><h1>Runly Edge</h1><span class="muted" id="sub">Servidor local de la sucursal</span></header>
+<nav id="areas" hidden role="tablist" aria-label="Áreas de administración"><button type="button" role="tab" data-area="home">Inicio</button><button type="button" role="tab" data-area="place">Establecimiento</button><button type="button" role="tab" data-area="commerce">Comercio</button><button type="button" role="tab" data-area="terminals">Terminales</button><button type="button" role="tab" data-area="sync">Sincronización</button><button type="button" role="tab" data-area="protect">Protección</button><button type="button" role="tab" data-area="system">Sistema</button></nav>
 <main>
   <section id="login" aria-labelledby="lt">
     <h2 id="lt">Iniciar sesión</h2>
@@ -30,16 +33,17 @@
       <button class="primary" type="submit">Entrar</button> <span id="lm" role="status" class="bad"></span>
     </form>
   </section>
-  <section id="ident" hidden aria-labelledby="it"><h2 id="it">Identidad</h2><dl id="idl"></dl></section>
-  <section id="svc" hidden aria-labelledby="st"><h2 id="st">Servicio</h2><dl id="sdl"></dl></section>
-  <section id="rec" hidden aria-labelledby="rt"><h2 id="rt">Recuperación tras restauración</h2><dl id="rdl"></dl><button type="button" id="rdone" hidden>Cerrar recuperación</button><p id="rm" role="status" aria-live="polite"></p></section>
-  <section id="sync" hidden aria-labelledby="yt"><h2 id="yt">Centro de sincronización</h2>
+  <section id="home" hidden data-area="home" class="wide" aria-labelledby="ht"><h2 id="ht">Estado de la sucursal</h2><dl id="hdl"></dl><p id="hm" role="status"></p></section>
+  <section id="ident" hidden data-area="place" aria-labelledby="it"><h2 id="it">Identidad</h2><dl id="idl"></dl></section>
+  <section id="svc" hidden data-area="system" aria-labelledby="st"><h2 id="st">Servicio</h2><dl id="sdl"></dl></section>
+  <section id="rec" hidden data-area="protect" class="alert" aria-labelledby="rt"><h2 id="rt">Recuperación tras restauración</h2><dl id="rdl"></dl><button type="button" id="rdone" hidden>Cerrar recuperación</button><p id="rm" role="status" aria-live="polite"></p></section>
+  <section id="sync" hidden data-area="sync" aria-labelledby="yt"><h2 id="yt">Centro de sincronización</h2>
     <p id="ynote" class="muted"></p><dl id="ydl"></dl>
     <div class="row" id="yactions"><button type="button" class="primary" id="yrun">Sincronizar ahora</button><button type="button" id="yres">Consultar resultados</button><select id="ystate" aria-label="Filtrar resultados"><option value="">Todos</option><option value="APPLIED">Consolidadas</option><option value="WAITING_DEPENDENCY">Esperando dependencia</option><option value="RECONCILE">En conciliación</option><option value="REJECTED_AUTH">Rechazadas por autoridad</option><option value="REJECTED_INTEGRITY">Rechazadas por integridad</option></select><button type="button" id="ydiag">Exportar diagnóstico</button></div>
     <p id="ym" role="status"></p><div id="yb"></div>
   </section>
-  <section id="terms" hidden aria-labelledby="tt"><h2 id="tt">Cajas vinculadas</h2><table><thead><tr><th>Caja</th><th>Estado</th><th>Concesión</th><th></th></tr></thead><tbody id="tb"></tbody></table><p id="tm" role="status"></p></section>
-  <section id="cat" hidden aria-labelledby="ct">
+  <section id="terms" hidden data-area="terminals" aria-labelledby="tt"><h2 id="tt">Cajas vinculadas</h2><table><thead><tr><th>Caja</th><th>Estado</th><th>Concesión</th><th></th></tr></thead><tbody id="tb"></tbody></table><p id="tm" role="status"></p></section>
+  <section id="cat" hidden data-area="commerce" aria-labelledby="ct">
     <h2 id="ct">Catálogo</h2><dl id="cdl"></dl>
     <form id="pf" style="margin-top:12px">
       <label>Producto (identificador)<input id="pid" required></label>
@@ -47,11 +51,22 @@
       <button type="submit">Cambiar precio</button> <span id="pm" role="status"></span>
     </form>
   </section>
-  <section id="workspace" hidden aria-labelledby="wt"><h2 id="wt">Operación de la sucursal</h2>
+  <section id="workspace" hidden data-area="commerce" aria-labelledby="wt"><h2 id="wt">Operación de la sucursal</h2>
     <div class="row"><button type="button" data-view="inventory">Existencias</button><button type="button" data-view="sales">Ventas</button><button type="button" data-view="refunds">Devoluciones</button><button type="button" data-view="sessions">Sesiones y cortes</button><button type="button" data-view="incidents">Incidencias</button><button type="button" data-view="series">Series autorizadas</button></div>
     <div class="row"><input id="wsearch" aria-label="Buscar en la sucursal" placeholder="Nombre, SKU o código en existencias; folio en ventas"><button type="button" id="wfirst">Consultar desde el inicio</button><button type="button" id="wrefresh">Actualizar</button><button type="button" id="wnext" hidden>Siguiente página</button></div>
     <p id="wm" role="status"></p><div id="wb"></div>
   </section>
+  <section id="cont" hidden data-area="terminals" aria-labelledby="kt"><h2 id="kt">Contingencia</h2>
+    <p class="muted">Reserva existencias y folios para que una caja siga vendiendo si pierde la conexión con este servidor. La caja los instala con "Preparar contingencia" y se activan solo con un supervisor en la caja.</p>
+    <form id="kf"><label>Caja<select id="kterm" required></select></label><label>Producto (identificador)<input id="kprod" required></label><label>Cantidad reservada<input id="kqty" inputmode="numeric" required pattern="\d{1,6}"></label><label>Vigencia (horas, 1 a 168)<input id="khours" inputmode="numeric" value="24" required pattern="\d{1,3}"></label><button type="submit">Reservar cupo de contingencia</button> <span id="km" role="status"></span></form>
+  </section>
+  <section id="bk" hidden data-area="protect" aria-labelledby="bt"><h2 id="bt">Respaldos</h2>
+    <p id="bnote" class="muted"></p><dl id="bdl"></dl>
+    <div class="row" id="bactions"><button type="button" class="primary" id="bnow">Respaldar ahora</button></div>
+    <form id="bf" class="row"><input id="bdir" aria-label="Carpeta de respaldos" placeholder="Carpeta de respaldos" size="36"><input id="bevery" aria-label="Cada cuántas horas" inputmode="numeric" size="4"><input id="bkeep" aria-label="Copias a conservar" inputmode="numeric" size="4"><button type="submit">Guardar programación</button></form>
+    <p id="bm" role="status" aria-live="polite"></p><div id="bb"></div>
+  </section>
+  <section id="host" hidden data-area="system" aria-labelledby="ost"><h2 id="ost">Equipo y servicio</h2><p id="onote" class="muted"></p><dl id="odl"></dl><div class="row"><button type="button" id="odiag">Exportar diagnóstico del equipo</button></div><p id="om" role="status"></p></section>
 </main>
 <dialog id="confirmAction" aria-labelledby="confirmTitle"><form method="dialog"><h2 id="confirmTitle"></h2><p id="confirmText"></p><label>Motivo<input id="confirmReason" required minlength="3" maxlength="500"></label><div class="row"><button value="cancel" formnovalidate>Cancelar</button><button value="ok" class="primary">Confirmar</button></div></form></dialog>
 <script>
@@ -66,6 +81,44 @@
     if(!rows.length)body.append(el('tr',{},el('td',{textContent:'Sin resultados para esta consulta autorizada.',colSpan:titles.length})))
     t.append(body);return el('div',{style:'overflow:auto'},t)
   }
+  // F03-E: administration areas. The local service host (backups, diagnostics of the machine) answers only when this
+  // page is opened from the server itself (loopback administration); from another computer those parts say so.
+  let area = 'home'
+  function showArea(a) { area = a; for (const b of document.querySelectorAll('#areas button')) b.setAttribute('aria-selected', String(b.dataset.area === a)); for (const sec of document.querySelectorAll('main section[data-area]')) sec.hidden = sec.dataset.area !== a || sec.dataset.avail !== '1' }
+  for (const b of document.querySelectorAll('#areas button')) b.onclick = () => showArea(b.dataset.area)
+  const local = async (path, opts) => { const r = await fetch(path, { ...opts, headers: { 'content-type': 'application/json' } }); if (r.status === 401 || r.status === 404) return null; const b = await r.json().catch(() => null); if (!r.ok && b) throw new Error(b.error ?? `Error ${r.status}`); return b }
+  const hostStatus = () => local('/api/service/status').catch(() => null)
+  const STATE = { RUNNING: 'En servicio', SETUP: 'Configuración inicial', BLOCKED: 'Bloqueado', RESTARTING: 'Reiniciando', STARTING: 'Iniciando', STOPPING: 'Deteniéndose' }
+  const ago = (at) => { if (!at) return 'nunca'; const h = (Date.now() - at) / 3600000; return h < 1 ? `hace ${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `hace ${Math.round(h)} h` : `hace ${Math.round(h / 24)} días` }
+  function homeView(s, host) {
+    const active = (Array.isArray(s.terminals) ? s.terminals : []).filter((d) => d.status === 'ACTIVE').length
+    const b = host?.backup, every = host?.config?.backup?.everyHours
+    const late = host && (!b?.ok || (every && Date.now() - b.at > 2 * every * 3600000))
+    dl($('hdl'), [['Servicio', s.service.state === 'RUNNING' ? 'En servicio' : s.service.state], ['Modo', s.identity.mode === 'PERMANENT' ? 'Permanente (sin nube)' : 'Híbrido'], ['Cajas activas', active], ['Recuperación', s.recovery ? 'Pendiente: revise Protección' : 'No aplica'],
+      ['Último respaldo', host ? (b?.ok ? `${ago(b.at)} (${(b.bytes / 1048576).toFixed(1)} MB, verificado)` : b ? `Falló ${ago(b.at)}: ${b.code}` : 'Ninguno todavía') : 'Consulte desde el servidor'], ['Incidencias recientes', s.incidents.length || 'Ninguna']])
+    $('home').classList.toggle('alert', !!(s.recovery || late || host?.state === 'BLOCKED'))
+    $('hm').textContent = s.recovery ? 'El servidor fue restaurado y espera a que las cajas entreguen sus operaciones.' : late ? 'Los respaldos no están al día: revise Protección.' : ''
+  }
+  async function backupsView(host) {
+    const ok = !!host
+    $('bactions').hidden = !ok; $('bf').hidden = !ok
+    if (!ok) { $('bnote').textContent = 'Los respaldos se administran desde el propio servidor (acceso directo "Administrar Runly Edge").'; dl($('bdl'), []); return }
+    const r = await local('/api/service/backups')
+    $('bnote').textContent = 'Cada respaldo se cifra con la clave de recuperación (guardada fuera del servidor) y se verifica antes de eliminar copias antiguas.'
+    dl($('bdl'), [['Carpeta', r.dir ?? 'Sin configurar'], ['Frecuencia', r.everyHours ? `cada ${r.everyHours} h` : '—'], ['Copias a conservar', r.keep ?? '—'], ['Último resultado', r.last ? (r.last.ok ? `Correcto ${when(r.last.at)}` : `Falló ${when(r.last.at)}: ${r.last.code}`) : '—']])
+    if (r.dir) { $('bdir').value = r.dir; $('bevery').value = r.everyHours; $('bkeep').value = r.keep }
+    $('bb').textContent = ''
+    $('bb').append(table(['Archivo', 'Tamaño', 'Fecha', ''], r.files.map((f) => [f.name, `${(f.bytes / 1048576).toFixed(1)} MB`, when(f.at), btn('Verificar', async () => { $('bm').textContent = 'Verificando…'; try { const v = await local('/api/service/backups/verify', { method: 'POST', body: JSON.stringify({ name: f.name }) }); $('bm').textContent = v.ok ? `Respaldo íntegro: firmado por este servidor, ${when(v.createdAt)}.` : `No válido: ${v.code ?? v.error}` } catch (e) { $('bm').textContent = e.message } })])))
+  }
+  $('bnow').onclick = async () => { $('bnow').disabled = true; $('bm').textContent = 'Respaldando…'; try { const r = await local('/api/service/backup-now', { method: 'POST' }); $('bm').textContent = r.ok ? `Respaldo creado y verificado (${(r.bytes / 1048576).toFixed(1)} MB).` : `No se creó el respaldo: ${r.code}`; await load() } catch (e) { $('bm').textContent = e.message } finally { $('bnow').disabled = false } }
+  $('bf').onsubmit = async (e) => { e.preventDefault(); try { const r = await local('/api/service/backup-config', { method: 'POST', body: JSON.stringify({ dir: $('bdir').value.trim(), everyHours: Number($('bevery').value), keep: Number($('bkeep').value) }) }); $('bm').textContent = r.ok ? (r.warning ?? 'Programación guardada.') : r.error; await load() } catch (err) { $('bm').textContent = err.message } }
+  function hostView(host) {
+    $('odiag').hidden = !host
+    if (!host) { $('onote').textContent = 'El estado del equipo se consulta desde el propio servidor.'; dl($('odl'), []); return }
+    $('onote').textContent = ''
+    dl($('odl'), [['Estado del servicio', STATE[host.state] ?? host.state], ['Versión instalada', host.version], ['Base de datos', host.pg?.version ?? '—'], ['Esquema', host.schema ? `${host.schema.applied} de ${host.schema.packed} migraciones${host.schema.compatible ? ', compatible' : ''}` : '—'], ['Reinicios del Edge', host.edge?.restarts ?? 0], ['Equipo', host.hostname], ['Direcciones en la red', (host.lan ?? []).map((a) => `https://${a}:${host.config.edgePort}`).join(' · ') || '—'], ['Problemas recientes', (host.errors ?? []).slice(0, 3).map((x) => `${when(x.at)} ${x.code}`).join(' · ') || 'Ninguno'], ...(host.blocked ? [['Bloqueo', `${host.blocked.code}: ${host.blocked.detail}`]] : [])])
+  }
+  $('odiag').onclick = async () => { try { const r = await fetch('/api/service/diagnostics'); const a = el('a', { href: URL.createObjectURL(await r.blob()), download: 'runly-edge-equipo-diagnostico.json' }); a.click(); URL.revokeObjectURL(a.href); $('om').textContent = 'Diagnóstico exportado. No contiene contraseñas, claves ni datos de ventas.' } catch (e) { $('om').textContent = e.message } }
   function confirmAction(title,text){
     const d=$('confirmAction');if(d.open)return Promise.resolve(null)
     $('confirmTitle').textContent=title;$('confirmText').textContent=text;$('confirmReason').value='';d.returnValue='cancel'
@@ -73,7 +126,7 @@
   }
   async function recoverDevice(device){
     const reason=await confirmAction('Autorizar recuperación','Se autoriza un paquete del dispositivo revocado. No se crea un nuevo cobro ni reembolso.');if(!reason)return
-    try{const r=await api(`/edge/devices/${device.id}/recovery`,{method:'POST',body:JSON.stringify({reason})});$('workspace').hidden=false;$('wb').textContent='';$('wb').append(el('p',{textContent:`Autorización de recuperación de ${device.label}. Pégala únicamente en esa caja. Vence ${when(r.expiresAt)}.`}),el('textarea',{readOnly:true,value:r.token,rows:5,'aria-label':'Autorización de recuperación'}))}catch(e){$('tm').textContent=e.message}
+    try{const r=await api(`/edge/devices/${device.id}/recovery`,{method:'POST',body:JSON.stringify({reason})});showArea('commerce');$('wb').textContent='';$('wb').append(el('p',{textContent:`Autorización de recuperación de ${device.label}. Pégala únicamente en esa caja. Vence ${when(r.expiresAt)}.`}),el('textarea',{readOnly:true,value:r.token,rows:5,'aria-label':'Autorización de recuperación'}))}catch(e){$('tm').textContent=e.message}
   }
   const api = async (path, opts = {}) => {
     const r = await fetch(path, { ...opts, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) } })
@@ -85,13 +138,19 @@
   const fp = (h) => h.toUpperCase().match(/.{1,4}/g).join('-')
   async function load() {
     const s = await api('/edge/status')
-    for (const id of ['ident', 'svc', 'terms', 'cat', 'workspace']) $(id).hidden = false
-    $('login').hidden = true
+    for (const id of ['home', 'ident', 'svc', 'terms', 'cat', 'workspace', 'cont', 'bk', 'host', 'sync']) $(id).dataset.avail = '1'
+    $('login').hidden = true; $('areas').hidden = false
     $('sub').textContent = `${s.identity.name} · ${s.identity.mode === 'PERMANENT' ? 'Instalación local permanente' : 'Edge híbrido'}`
     dl($('idl'), [['Edge', s.identity.edgeId], ['Empresa', s.identity.companyId], ['Sucursal', s.identity.outletId], ['Versión', s.identity.version], ['Generación de autoridad', s.identity.generation], ['Huella para vincular cajas', fp(s.identity.caFingerprint)]])
     dl($('sdl'), [['Estado', s.service.state === 'RUNNING' ? 'En servicio' : s.service.state], ['Dirección local', s.address?.url], ['Memoria', `${s.service.memoryMb} MB`], ['Base de datos', `${(s.storage.bytes / 1048576).toFixed(1)} MB`], ['Conexión superior', s.connectivity.upstream === 'none' ? 'No requiere internet' : 'Instancia central'], ['Capacidades implementadas', Object.entries(s.capabilities).map(([r, o]) => `${r}: ${o.join(', ')}`).join(' · ')], ['Incidencias recientes', s.incidents.length ? s.incidents.map((i) => i.action).join(', ') : 'Ninguna']])
     await syncCenter(s)
     await recoveryView(s)
+    const host = await hostStatus()
+    homeView(s, host)
+    await backupsView(host)
+    hostView(host)
+    $('kterm').textContent = ''; for (const t of await api('/edge/terminals').catch(() => [])) $('kterm').append(el('option', { value: t.id, textContent: t.name }))
+    showArea(area)
     $('pf').hidden = s.identity.mode !== 'PERMANENT' // a hybrid Edge receives prices from its central instance
     dl($('cdl'), [['Productos', s.catalog.products], ...(s.identity.mode === 'PERMANENT' ? [] : [['Precios', 'Los define la instancia central']]), ['Último cambio', s.catalog.lastChangeAt ? new Date(s.catalog.lastChangeAt).toLocaleString('es-MX') : '—']])
     const tb = $('tb'); tb.textContent = ''
@@ -109,15 +168,15 @@
   const ACK={APPLIED:'Consolidada',DUPLICATE:'Ya consolidada',WAITING_DEPENDENCY:'Esperando dependencia',RECONCILE:'En conciliación central',RESOLVED:'Resuelta',REJECTED_AUTH:'Rechazada por autoridad',REJECTED_INTEGRITY:'Rechazada por integridad'}
   // F03-D: a restored Edge stays in RECOVERY_REQUIRED until the registers re-delivered their operations.
   async function recoveryView(s){
-    $('rec').hidden=!s.recovery
+    $('rec').dataset.avail=s.recovery?'1':'0'
     if(!s.recovery)return
     const r=await api('/edge/admin/recovery'),pending=r.state==='RECOVERY_REQUIRED'
-    dl($('rdl'),[['Estado',pending?'Requiere recuperación: las ventas nuevas esperan y la administración de existencias está bloqueada':'Recuperación cerrada'],['Respaldo restaurado',new Date(r.since).toLocaleString('es-MX')],['Restaurado',new Date(r.restoredAt).toLocaleString('es-MX')],['Generación de autoridad',r.generation],['Operaciones entregadas desde el respaldo',(r.deliveredSinceBackup??[]).map((d)=>`caja ${d.terminalId}: ${d.orders}`).join(' · ')||'Ninguna todavía']])
+    dl($('rdl'),[['Estado',pending?'Requiere recuperación: las ventas nuevas esperan y la administración de existencias está bloqueada':'Recuperación cerrada'],['Respaldo restaurado',new Date(r.since).toLocaleString('es-MX')],['Restaurado',new Date(r.restoredAt).toLocaleString('es-MX')],['Generación de autoridad',r.generation],['Operaciones entregadas desde el respaldo',(r.deliveredSinceBackup??[]).map((d)=>`caja ${d.terminalId}: ${d.orders}`).join(' · ')||'Ninguna todavía'],['Cajas',(r.registers??[]).map((x)=>`${x.label??x.terminalId}: ${x.reported?'informó':'pendiente'}`).join(' · ')||'Sin cajas activas']])
     $('rdone').hidden=!pending
   }
   $('rdone').onclick=async()=>{const reason=await confirmAction('Cerrar recuperación','Confirma que todas las cajas ya entregaron sus operaciones. Las ventas nuevas se procesarán y la administración se reanuda.');if(!reason)return;try{await api('/edge/admin/recovery/complete',{method:'POST'});$('rm').textContent='Recuperación cerrada.';await load()}catch(e){$('rm').textContent=e.message}}
   async function syncCenter(s){
-    $('sync').hidden=false
+    $('sync').dataset.avail='1'
     if(s.identity.mode==='PERMANENT'){$('ynote').textContent='Instalación local permanente: no tiene instancia superior y sus operaciones no esperan ninguna nube.';$('ydl').textContent='';$('yactions').hidden=true;return}
     const y=await api('/edge/sync'),n=(k)=>y.acks?.[k]??0
     $('yactions').hidden=false;$('yrun').textContent=y.linkState==='REVOKED'?'Entregar lo pendiente (ventana de recuperación)':y.lastError?'Reintentar ahora':'Sincronizar ahora'
@@ -170,6 +229,7 @@
   $('wfirst').onclick=()=>workspace(true);$('wrefresh').onclick=()=>workspace(false);$('wnext').onclick=()=>{after=nextCursor;workspace(false)}
   $('wsearch').onkeydown=(e)=>{if(e.key==='Enter'){e.preventDefault();workspace(true)}}
   $('lf').onsubmit = async (e) => { e.preventDefault(); $('lm').textContent = ''; try { token = (await api('/auth/login', { method: 'POST', body: JSON.stringify({ identifier: $('id').value, password: $('pw').value }) })).access_token; await load() } catch (err) { $('lm').textContent = err.message } }
+  $('kf').onsubmit = async (e) => { e.preventDefault(); try { await api(`/edge/terminals/${$('kterm').value}/contingency`, { method: 'POST', body: JSON.stringify({ hours: Number($('khours').value), quotas: [{ productId: $('kprod').value.trim(), quantity: Number($('kqty').value), requestId: crypto.randomUUID() }] }) }); $('km').textContent = 'Cupo reservado. Prepare la contingencia en la caja.' } catch (err) { $('km').textContent = err.message } }
   $('pf').onsubmit = async (e) => { e.preventDefault(); try { const r = await api(`/edge/catalog/products/${encodeURIComponent($('pid').value.trim())}`, { method: 'PATCH', body: JSON.stringify({ price: $('pp').value.trim() }) }); $('pm').textContent = `Precio actualizado a ${r.price}.`; load() } catch (err) { $('pm').textContent = err.message } }
 </script>
 </body>
