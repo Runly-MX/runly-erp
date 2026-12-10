@@ -70,6 +70,13 @@ export default function BumpGame({ open, onExit, onClose }) {
   // A08 cues (one format, fetched with sound on); measure: limiter peak meter for the lab and the verification scripts.
   const audioRef = useRef(null); if (!audioRef.current) audioRef.current = createBumpAudio(miraiSounds, { urlFor: audioUrl, measure: labsOn() });
   useEffect(() => { audioRef.current?.applyVolume(); }, [prefs.volume, prefs.mix?.effects, prefs.mix?.music]);
+  // Labs verification handle (stats, limiter, recording) for as long as the game is open, menus included.
+  useEffect(() => {
+    const a = audioRef.current;
+    if (!open || !labsOn()) return undefined;
+    globalThis.__bumpAudio = a;
+    return () => { if (globalThis.__bumpAudio === a) delete globalThis.__bumpAudio; };
+  }, [open]);
   const [setup, setSetup] = useState(() => cleanSetup(store.prefs().setup));
   const set = useCallback((patch) => setSetup((s) => { const next = cleanSetup({ ...s, ...patch }); store.savePrefs({ setup: next }); return next; }), [store]);
   const reduced = setup.reduced ?? reducedAuto;
@@ -233,7 +240,6 @@ export default function BumpGame({ open, onExit, onClose }) {
     const ctx = canvas.getContext("2d", { alpha: false });
     let raf = 0, last = performance.now(), key = "", cd = 0, frames = 0, fpsAt = last, insets = {}, insetAt = 0;
     const measureAudio = labsOn();
-    if (measureAudio) globalThis.__bumpAudio = audioRef.current; // verification: stats() and peaks
     const fit = () => {
       const q = art.current.quality ?? "standard";
       const dpr = Math.min(globalThis.devicePixelRatio || 1, QUALITIES[q].dprCap) * TIER_DPR[statsRef.current.tier()];
@@ -307,7 +313,6 @@ export default function BumpGame({ open, onExit, onClose }) {
     globalThis.__bumpLoops = (globalThis.__bumpLoops ?? 0) + 1; // verification: live loops, must stay 1 across rematches
     return () => {
       globalThis.__bumpLoops -= 1;
-      if (globalThis.__bumpAudio === audioRef.current) delete globalThis.__bumpAudio;
       cancelAnimationFrame(raf);
       ro.disconnect();
       document.removeEventListener("visibilitychange", onHidden);
