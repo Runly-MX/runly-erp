@@ -50,6 +50,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
       const id = action.item.id;
       if (action.kind === "approve") return runly.edgeCentral.approve(id, form.fingerprint, token);
       if (action.kind === "revoke") return runly.edgeCentral.revoke(id, { kind: form.kind ?? "ADMINISTRATIVE", reason: form.reason }, token);
+      if (action.kind === "rotate") return runly.edgeCentral.rotateGeneration(id, form.reason, token);
       return runly.edgeCentral.authorizeRecovery(id, form.reason, token);
     },
     onSuccess: () => { toast.success("Listo"); setAction(null); setForm({}); refresh(); }, onError: fail,
@@ -70,6 +71,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
       return (
         <div className="flex gap-2">
           {e.status === "AWAITING_APPROVAL" && can("identity.devices.provision") ? <Button type="button" size="sm" onClick={() => setAction({ kind: "approve", item: e })}>Aprobar</Button> : null}
+          {e.status === "ACTIVE" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "rotate", item: e })}>Rotar generacion</Button> : null}
           {e.status !== "REVOKED" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "revoke", item: e })}>Revocar</Button> : null}
           {e.status === "REVOKED" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "recovery", item: e })}>Autorizar recuperacion</Button> : null}
         </div>
@@ -81,6 +83,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
   const texts = {
     approve: ["Aprobar Edge", "Compara la huella que muestra el Edge en la sucursal con la que escribes aqui. Solo un Edge aprobado recibe delegaciones."],
     revoke: ["Revocar Edge", "El Edge dejara de renovar su delegacion y de sincronizar. Lo sabra en su siguiente contacto; mientras siga desconectado opera hasta que venza su delegacion. Sus existencias asignadas siguen asignadas hasta conciliarlas."],
+    rotate: ["Rotar generacion", "La autoridad del Edge pasa a una generacion nueva. Lo que registro antes de este momento se consolida; lo que firme despues con la generacion anterior queda en conciliacion. No libera existencias ni folios."],
     recovery: ["Autorizar recuperacion", "Durante 72 horas el Edge revocado podra entregar una sola vez lo que registro. Todo pasa por la misma validacion y conciliacion."],
   };
   if (!can("identity.devices.read")) return null;

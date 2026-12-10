@@ -2675,6 +2675,20 @@ if (secureRuntime.enabled) {
     await startGatewayServer({ gateway: secureRuntime.gateway, host: gatewayHost, port: Number(gatewayPort) });
   }
 }
+// Device- and Edge-authenticated routers (proof headers, no user session) go BEFORE the first mountWithAuth: every
+// mountWithAuth adds a root "*" session guard that answers 401 to anything registered after it (F03-D found the
+// offline-device sync and the Edge enrollment/sync swallowed that way on the full API). Their schema guard goes first.
+// F02-F: POS and offline-device routes answer 503 SCHEMA_INCOMPATIBLE with the missing migrations (instead of 500)
+// while the database lacks the offline POS migrations; other modules are unaffected.
+const posCompat = offlinePosCompatFor(prisma);
+app.use("/pos/*", posCompat.guard);
+app.use("/offline-devices", posCompat.guard);
+app.use("/offline-devices/*", posCompat.guard);
+app.use("/edge-central/*", posCompat.guard);
+app.route("/", createOfflineDeviceSyncRouter({ prisma, supabaseAdmin }));
+// F03-C: establishment Edges linked to this instance. Edge calls are signed by the Edge key; administration needs a session.
+const edgeCentral = createEdgeCentral({ prisma });
+app.route("/", createEdgeCentralSyncRouter({ prisma, central: edgeCentral }));
 mountWithAuth(app, createCompanyRouter({ prisma, supabaseAdmin, requirePermission, cacheDel }));
 if (secureRuntime.enabled) mountWithAuth(app, secureRuntime.createRouter({ requireActiveCompany }));
 mountWithAuth(app, createAutomationApprovalsRouter({ prisma, requirePermission }));
@@ -2731,14 +2745,8 @@ mountWithAuth(app, createHomeQueryRouter({ prisma, requireActiveCompany, supabas
 mountWithAuth(app, createHomeConversationsRouter({ prisma, requireActiveCompany, getQueryService: homeQueryCatalog, getMirai: () => miraiHolder.service, resolveUserContext: getUserContextByAuthId }));
 mountWithAuth(app, createFleetRouter({ prisma, requirePermission, broadcaster, enrichFilesWithSignedUrls: filesService.enrichFilesWithSignedUrls.bind(filesService) }));
 mountWithAuth(app, createCatalogRouter({ prisma, requirePermission, requireAnyPermission, supabaseAdmin }));
-// F02-F: POS and offline-device routes answer 503 SCHEMA_INCOMPATIBLE with the missing migrations (instead of 500)
-// while the database lacks the offline POS migrations; other modules are unaffected. The diagnostic endpoint is
-// registered first so it is never blocked by the guard it reports on.
-const posCompat = offlinePosCompatFor(prisma);
+// The diagnostic endpoint is outside /pos/*, so the schema guard it reports on never blocks it.
 app.get("/pos-compat", authMiddleware, async (c) => c.json({ data: await posCompat.check() }));
-app.use("/pos/*", posCompat.guard);
-app.use("/offline-devices", posCompat.guard);
-app.use("/offline-devices/*", posCompat.guard);
 mountWithAuth(app, createPosRouter({ prisma, requirePermission, requireAnyPermission, broadcaster, deviceService: posDeviceService }));
 mountWithAuth(app, createCalendarRouter({ prisma, requirePermission, broadcaster, supabaseAdmin }));
 mountWithAuth(app, createProjectsRouter({ prisma, requirePermission, notificationService, enrichFileAssets: filesService.enrichFileAssets.bind(filesService), broadcaster, relationTargets }));
@@ -2760,12 +2768,7 @@ mountWithAuth(
   createDocumentsRouter({ prisma, supabaseAdmin, requirePermission, requireActiveCompany, hub: documentsHub }),
 );
 mountWithAuth(app, createSyncRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
-app.route("/", createOfflineDeviceSyncRouter({ prisma, supabaseAdmin })); // device-proof auth, no user session
 mountWithAuth(app, createOfflineDevicesRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext }));
-// F03-C: establishment Edges linked to this instance. Edge calls are signed by the Edge key; administration needs a session.
-const edgeCentral = createEdgeCentral({ prisma });
-app.use("/edge-central/*", posCompat.guard);
-app.route("/", createEdgeCentralSyncRouter({ prisma, central: edgeCentral }));
 mountWithAuth(app, createEdgeCentralAdminRouter({ prisma, getUserContext: getOrLoadUserContext, resolveTenantContext, central: edgeCentral }));
 mountWithAuth(
   app,

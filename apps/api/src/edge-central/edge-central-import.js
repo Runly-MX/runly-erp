@@ -134,7 +134,8 @@ export function createEdgeCentralImport({ prisma, devices, now = () => Date.now(
     }
     if (action === 'ACCEPT' && !REVIEWABLE.includes(r.reasonCode)) throw new CommerceError('NOT_REVIEWABLE', 'Este motivo no se puede aceptar: corrige la causa y reintenta.', 409)
     if (!['RETRY', 'ACCEPT'].includes(action)) throw new CommerceError('INVALID_ACTION', 'Acción inválida.', 400)
-    return applyOne(row, r.envelope, { reviewed: action === 'ACCEPT', resolution: { action, fromState: r.state, note: text || null, actorId } })
+    // The commerce resolution log names a reviewed acceptance ACCEPT_REVIEWED (its CHECK); F03-C sent ACCEPT and failed on real schemas.
+    return applyOne(row, r.envelope, { reviewed: action === 'ACCEPT', resolution: { action: action === 'ACCEPT' ? 'ACCEPT_REVIEWED' : action, fromState: r.state, note: text || null, actorId } })
   }
 
   return { ingest, status, resume, resolve, applyOne }
