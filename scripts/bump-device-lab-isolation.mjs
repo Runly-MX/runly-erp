@@ -17,7 +17,8 @@ check('preflight: identity, runtime config, /health and database belong to the d
 const { company, users } = labAccounts(id)
 const sql = (q) => execFileSync('docker', ['exec', 'runly-bump-device-lab-supabase-db', 'psql', '-U', 'postgres', '-At', '-c', q], { encoding: 'utf8' }).trim()
 check('disposable database: exactly one company, the lab one', sql('select count(*) from company') === '1' && sql('select id from company') === company)
-const emails = sql('select email from user_profile order by email').split('\n').filter(Boolean)
+// The MirAI bot profile (is_bot, created by the API on demand) is not a person and is not counted.
+const emails = sql('select email from user_profile where not is_bot order by email').split('\n').filter(Boolean)
 check('disposable database: only lab people (@bump-lab.test)', emails.length > 0 && emails.every((e) => e.endsWith('@bump-lab.test')), emails.length)
 
 const login = async (u) => (await (await fetch(`${id.api}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(u) })).json())?.data?.access_token
