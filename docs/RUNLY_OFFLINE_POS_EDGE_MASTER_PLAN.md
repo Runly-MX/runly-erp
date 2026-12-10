@@ -995,3 +995,40 @@ Detalle en `docs/RUNLY_EDGE_F03C_CENTRAL_SYNCHRONIZATION.md`.
   - Cierre de F03-C: APTO CON CONDICIONES.
   - Inicio de F03-D: APTO CON CONDICIONES, solo con autorización.
   - Producción: NO APTO.
+
+## 37. Anexo F03-D (2026-12-10): operación local permanente, contingencia, respaldos y recuperación
+
+Detalle en `docs/RUNLY_EDGE_F03D_PERMANENT_LOCAL_RESILIENCE.md`; runbooks en `docs/RUNLY_EDGE_RUNBOOKS.md`.
+
+- **Hecho.**
+  - Condiciones de F03-C cerradas:
+    - rotación real de generación;
+    - retiro de clave con autoridad de recuperación independiente;
+    - vencimiento real de la delegación sin tocar el reloj;
+    - panel central en navegador con sesión (P0–P8);
+    - ventas centrales medidas durante la consolidación de uno y dos Edges (p95 ≤ 155 ms, 0 errores).
+  - Edge permanente desde cero, sin nube: arranque, administración local, dos cajas Windows, recuperación de administrador y de clave solo con la custodia raíz.
+  - Contingencia supervisada sobre el motor autónomo de F02:
+    - cupo reservado por el Edge;
+    - folios de contingencia exclusivos;
+    - `BLOCKED` ante resultados desconocidos;
+    - devoluciones bloqueadas;
+    - regreso con consolidación única, en modo permanente e híbrido.
+  - Respaldos cifrados y autenticados con clave de recuperación independiente y retención.
+  - Restauración en `RECOVERY_REQUIRED` con rotación de clave; las cajas re-declaran folios y re-entregan lo posterior al respaldo (RPO de cajas 0 en el laboratorio; RTO ≈ 3 s).
+  - Reemplazo de servidor aprobado por la central y servidor viejo rechazado.
+  - Superficies mínimas en Edge, POS y ERP. Sin migraciones de Prisma.
+- **Desviaciones.**
+  - Rango de contingencia como arrendamiento exclusivo en la serie de la caja.
+  - Contingencia como segmento de la sesión padre.
+  - Devoluciones bloqueadas por completo.
+- **Abierto.**
+  - B3-19 y S8 sin cambios.
+  - Red y hardware físicos.
+  - Superficies sin conducción en navegador ni caja.
+  - Cuarentena basada en el reloj de la caja.
+  - Almacén de claves solo de archivos.
+- **Dictámenes.**
+  - Cierre de F03-D: APTO CON CONDICIONES.
+  - Inicio de F03-E: APTO CON CONDICIONES, solo con autorización.
+  - Producción: NO APTO.

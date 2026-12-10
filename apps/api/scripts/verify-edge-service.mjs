@@ -109,12 +109,13 @@ if (process.argv[1]?.endsWith('verify-edge-service.mjs')) {
     const [p1, p2] = [await page(d1), await page(d2)]
     step('E7. both terminals read the SAME catalog from the Edge (same items, versions and manifest digest)', p1?.items?.length > 0 && JSON.stringify(p1.items) === JSON.stringify(p2.items) && p1.manifest?.digest === p2.manifest?.digest, `items=${p1?.items?.length}`)
     // F03-B: folio leases and commerce consolidation are now served by a PERMANENT Edge (the commercial engine is verified by
-    // verify-edge-commerce.mjs); terminal stock quotas stay blocked because the Edge's ledger is the only stock authority.
+    // verify-edge-commerce.mjs). F03-D: stock-quotas is served too, but only returns contingency quotas the Edge reserved
+    // from its own ledger (none here), so ordinary Edge sales still never consume a terminal quota.
     const lease = await devicePost({ url, ca: caPem, path: '/offline-devices/sync/folio-lease', device: d1, instanceId: inst, body: { requestId: 'x' } })
     const commerce = await devicePost({ url, ca: caPem, path: '/offline-devices/sync/commerce', device: d1, instanceId: inst, body: { ops: [] } })
-    const quotaCode = (await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/stock-quotas', device: d1, instanceId: inst })).body?.code
-    step('E8. a permanent Edge serves folio leases and commerce consolidation (no longer 409 EDGE_AUTHORITY_NOT_IMPLEMENTED) but never terminal stock quotas',
-      lease.body?.code !== 'EDGE_AUTHORITY_NOT_IMPLEMENTED' && lease.status !== 404 && commerce.status === 200 && quotaCode === 'EDGE_AUTHORITY_NOT_IMPLEMENTED', `${lease.status} ${lease.body?.code} ${commerce.status} ${quotaCode}`)
+    const quotaRes = await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/stock-quotas', device: d1, instanceId: inst }), quotaCode = quotaRes.body?.code ?? `${quotaRes.status}:${quotaRes.body?.quotas?.length}`
+    step('E8. a permanent Edge serves folio leases and commerce consolidation (no longer 409 EDGE_AUTHORITY_NOT_IMPLEMENTED); stock-quotas returns no quota unless a contingency was reserved (F03-D)',
+      lease.body?.code !== 'EDGE_AUTHORITY_NOT_IMPLEMENTED' && lease.status !== 404 && commerce.status === 200 && quotaCode === '200:0', `${lease.status} ${lease.body?.code} ${commerce.status} ${quotaCode}`)
     const ghost = { key: d1.key, deviceId: '01900000-0000-7000-8000-00000000dead' }
     const unknown = await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/catalog', device: ghost, instanceId: inst })
     const forged = await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/catalog', device: { key: d2.key, deviceId: d1.deviceId }, instanceId: inst })

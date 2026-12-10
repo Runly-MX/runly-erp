@@ -79,7 +79,8 @@ if (process.argv[1]?.endsWith('verify-edge-commerce.mjs')) {
     }
     const state = (r, op) => r.acks.find((a) => a.opId === op.opId)
     const quotas = await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/stock-quotas', device: R1.d, instanceId: inst })
-    step('C2. a register under an Edge holds no stock quota: stock-quotas stays 409 EDGE_AUTHORITY_NOT_IMPLEMENTED (the ledger is the only stock authority)', quotas.status === 409 && quotas.body?.code === 'EDGE_AUTHORITY_NOT_IMPLEMENTED', `${quotas.status}`)
+    // F03-D: stock-quotas is served (contingency quotas reserved by the Edge from its ledger); with no contingency grant it is empty.
+    step('C2. a register under an Edge holds no stock quota unless the Edge reserved a contingency grant: stock-quotas answers an empty list (the ledger is the only stock authority)', quotas.status === 200 && Array.isArray(quotas.body?.quotas) && quotas.body.quotas.length === 0, `${quotas.status} ${JSON.stringify(quotas.body).slice(0, 120)}`)
 
     const inv = async (R) => (await deviceGet({ url, ca: caPem, path: '/offline-devices/sync/inventory', device: R.d, instanceId: inst })).body
     const [i1, i2] = [await inv(R1), await inv(R2)]

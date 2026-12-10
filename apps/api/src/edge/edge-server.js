@@ -22,9 +22,9 @@ import { createEdgeRecovery, recoveryGuard, createEdgeRecoveryRouter } from './e
 import { join } from 'node:path'
 
 const SESSION_MS = 8 * 3600_000
-// Device sync routes -> every resource/operation they exercise (the Edge must hold ALL of them). F03-B: a register under
-// an Edge never holds stock quotas (inventory.reserve stays unimplemented: the ledger is the only stock authority), and one
-// commerce batch may carry sales, cash sessions and refunds, so it needs the authority of all three.
+// Device sync routes -> every resource/operation they exercise (the Edge must hold ALL of them). The ledger is the only
+// stock authority: a register under an Edge holds stock quotas only as a contingency grant the Edge reserved from that
+// ledger (F03-D, inventory.reserve). One commerce batch may carry sales, cash sessions and refunds, so it needs all three.
 const COMMERCE = [['sales', 'consolidate'], ['cashSessions', 'consolidate'], ['refunds', 'consolidate'], ['inventory', 'consume']]
 const SYNC_AUTHORITY = {
   '/offline-devices/sync/catalog': [['catalog', 'read']],
