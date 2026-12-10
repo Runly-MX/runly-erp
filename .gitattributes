@@ -16,6 +16,8 @@
 
 # Illustration pack SVGs are hashed in their manifests: never convert line endings on any platform.
 apps/api/src/routes/studio/catalog/packs/**/assets/*.svg -text
+# Runly Bump art is pinned by SHA-256 in SOURCE.sha256 files: same rule.
+apps/desktop/src/assets/games/bump/**/*.svg -text
 
 # F03-A: migrations are canonical LF everywhere. A Windows checkout with core.autocrlf used to turn some of them
 # into CRLF, which changes SQL function bodies applied from that copy (scripts/check-migrations.mjs).
