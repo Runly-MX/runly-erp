@@ -11,7 +11,7 @@ export const labDiagnosticsOn = () => {
 
 const RING = 600; // about 10 s of frames at 60 fps
 const LONG_FRAME_MS = 50;
-const pct = (arr, n, p) => { if (!n) return 0; const s = Array.from(arr.subarray(0, n)).sort((a, b) => a - b); return s[Math.min(n - 1, Math.floor((n - 1) * p))]; };
+const pct = (arr, n, p) => { if (!n) return null; const s = Array.from(arr.subarray(0, n)).sort((a, b) => a - b); return s[Math.min(n - 1, Math.floor((n - 1) * p))]; };
 const round = (v, d = 1) => (Number.isFinite(v) ? +v.toFixed(d) : null);
 
 export function createDiagnostics({ now = () => performance.now(), clock = () => Date.now() } = {}) {
@@ -49,13 +49,13 @@ export function createDiagnostics({ now = () => performance.now(), clock = () =>
     noteAudio(entry) { if (audio.length < 200) audio.push({ at: round((now() - t0) / 1000, 2), ...entry }); },
     snapshot(ctx = {}) {
       const avgFrame = total.frames ? total.frameMs / total.frames : 0;
-      const recentFps = fn ? 1000 / (Array.from(frames.subarray(0, fn)).reduce((a, b) => a + b, 0) / fn) : 0;
+      const recentFps = fn ? 1000 / (Array.from(frames.subarray(0, fn)).reduce((a, b) => a + b, 0) / fn) : null;
       const run = ctx.run, conn = run?.conn, sync = run?.sync?.stats;
       const t = now();
       return {
         seconds: round((t - t0) / 1000, 1),
         graphics: {
-          fps: round(recentFps), fpsAvg: round(avgFrame ? 1000 / avgFrame : 0), p50: round(pct(frames, fn, 0.5)), p95: round(pct(frames, fn, 0.95)), p99: round(pct(frames, fn, 0.99)),
+          fps: round(recentFps), fpsAvg: round(avgFrame ? 1000 / avgFrame : null), p50: round(pct(frames, fn, 0.5)), p95: round(pct(frames, fn, 0.95)), p99: round(pct(frames, fn, 0.99)),
           longFrames: total.longFrames, maxFrameMs: round(total.maxFrameMs), renderP95Ms: round(pct(renders, rn, 0.95), 2),
           ...ctx.graphics,
         },

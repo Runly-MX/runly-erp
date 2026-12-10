@@ -27,6 +27,7 @@ import { bumpLabPreflight, identityPath } from './lib/bump-lab.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const DIR = join(ROOT, '.e2e', 'device-lab'); mkdirSync(DIR, { recursive: true })
+const BUMP_LINK = '/app/home?juego=bump&sala=ZZZZZZZZ'
 const STATE = join(DIR, 'state.json'), ACCESS = join(DIR, 'ACCESO.txt'), CREDS = join(DIR, 'credentials.json')
 const PROJECT = 'runly-bump-device-lab'
 export const PORTS = Object.freeze({ web: 5480, api: 5481, kong: 5482, db: 5483 })
@@ -182,6 +183,8 @@ async function start() {
     writeFileSync(ACCESS, [
       'Runly Bump - laboratorio de dispositivos (solo pruebas, base desechable)', '',
       `En esta computadora: ${web}`, publicOrigin ? `En los teléfonos (tras tailscale serve): ${publicOrigin}` : 'En los teléfonos: ver docs/games/START-PHYSICAL-TESTS.md (tailscale serve)', '',
+      // MirAI (and so /jugar) is off in the lab: the room link is the way in; it opens Bump on "Jugar con compañeros".
+      'Abrir Runly Bump tras iniciar sesión (MirAI está apagado en el laboratorio, así que /jugar no aparece):', `  ${web}${BUMP_LINK}`, publicOrigin ? `  ${publicOrigin}${BUMP_LINK}` : '', '',
       ...people.flatMap((p) => [p.label, `  usuario:    ${p.identifier}`, `  contraseña: ${p.password}`, '']),
       'Estas cuentas solo existen en este laboratorio y desaparecen al detenerlo.', '',
     ].join('\n'))

@@ -34,10 +34,11 @@ async function session(engine, ctxOpts, { stripLab = false } = {}) {
   await page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 })
   await page.waitForTimeout(2000)
   const atStart = requests.filter(isBump).length
-  const box = page.getByLabel('Buscar o ir a cualquier parte de Runly')
-  await box.click(); await box.fill('/jugar'); await page.waitForTimeout(500); await page.keyboard.press('Enter')
-  await page.getByTestId('game-bump').click()
-  await page.getByTestId('bump-menu').waitFor({ timeout: 60000 })
+  // MirAI (and its /jugar command) is off in the lab: the room link opens Bump on "Jugar con compañeros".
+  await page.goto(`${WEB}/app/home?juego=bump&sala=ZZZZZZZZ`)
+  await page.getByTestId('bump-online-entry').waitFor({ timeout: 60000 })
+  await page.getByTestId('bump-back').click()
+  await page.getByTestId('bump-menu').waitFor({ timeout: 20000 })
   return { b, page, atStart, errors }
 }
 
@@ -63,7 +64,7 @@ async function session(engine, ctxOpts, { stripLab = false } = {}) {
   const text = await page.getByTestId('bump-diag').innerText()
   const fps = Number(/FPS actuales \/ promedio\s+(\d+(?:\.\d+)?)/.exec(text)?.[1] ?? 0)
   check('panel shows live FPS', fps > 0, fps)
-  check('panel shows the four sections (online section only online)', ['Gráficos', 'Simulación', 'Audio'].every((t) => text.includes(t)) && !text.includes('Multijugador'))
+  check('panel shows the four sections (online section only online)', ['GRÁFICOS', 'SIMULACIÓN', 'AUDIO'].every((t) => text.toUpperCase().includes(t)) && !text.toUpperCase().includes('MULTIJUGADOR'))
   await page.screenshot({ path: join(SHOTS, 'panel-desktop-match.png') })
 
   const wavDl = page.waitForEvent('download', { timeout: 40000 })

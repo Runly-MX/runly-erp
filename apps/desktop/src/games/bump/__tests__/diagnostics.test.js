@@ -46,3 +46,10 @@ test("recording analysis: peaks, clipped samples and sounding segments", async (
   assert.equal(w.length, 44 + pcm.byteLength);
   assert.equal(String.fromCharCode(...w.subarray(0, 4)), "RIFF");
 });
+
+test("nothing measured yet reads as empty, not as zero", () => {
+  const d = createDiagnostics();
+  const g = d.snapshot().graphics;
+  assert.equal(g.fps, null); assert.equal(g.fpsAvg, null); assert.equal(g.p95, null); assert.equal(g.renderP95Ms, null);
+  d.dispose();
+});
