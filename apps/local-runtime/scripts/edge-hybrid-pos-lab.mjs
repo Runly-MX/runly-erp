@@ -1,0 +1,210 @@
+// F03-C hybrid Edge POS laboratory. Two REAL Runly POS release-lab binaries sell through a HYBRID Edge that is linked to
+// a central instance (verify-edge-central.mjs harness: central edge-central routers behind HTTPS with a lab CA, own
+// PostgreSQL; the Edge has its own PostgreSQL and receives everything from the central). The central is disconnected
+// while the registers sell; the Edge enforces the delegation it holds, and on reconnection the central applies every
+// sale once (including a lost reply after its commit). Loopback only; synthetic keys and data.
+//
+// Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-hybrid-pos-lab.mjs     LAB_KEEP=1 keeps the run dir
+import { spawn, execFileSync, execFile } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID, createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { chromium } from 'playwright'
+import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
+import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
+import { startCentral } from '../../api/scripts/verify-edge-central.mjs'
+import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
+
+const RUN = `f03c-hybrid-pos-${process.pid}-${randomUUID().slice(0, 8)}`
+const ROOT = join(tmpdir(), `runly-${RUN}`)
+const EVIDENCE = resolve('.artifacts', RUN)
+const checks = []
+const PIN = { cashier: '735204', supervisor: '482913' }
+const EDGE_ADMIN = ['admin@edge.test', 'contrasena-larga-de-lab']
+let failed = false
+const step = (name, ok, detail = '') => { checks.push({ name, ok, detail: String(detail) }); if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 320)}` : ''}`) }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
+const timedMs = async (fn) => { const t = performance.now(); const v = await fn(); return [v, Math.round(performance.now() - t)] }
+const pctl = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))]
+const why = (r) => r?.e ?? JSON.stringify(r?.v ?? r).slice(0, 240)
+const projection = () => readFileSync(resolve('prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8').match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)[0]
+const linkCli = (args) => new Promise((res, rej) => execFile(process.execPath, [resolve('apps/api/scripts/edge.mjs'), 'link', ...args], { cwd: resolve('apps/api'), encoding: 'utf8' },
+  (err, stdout, stderr) => { const out = (stdout || stderr || '').trim().split('\n').pop(); try { res(JSON.parse(out)) } catch { rej(err ?? new Error(out)) } }))
+
+if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/build-pos.mjs lab (${RELEASE_LAB_EXE})`)
+
+/** One Runly POS release-lab process driven over CDP (same driver as edge-pos-lab.mjs). */
+function pos(name, cdp) {
+  const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
+  t.launch = async () => {
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
+    await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
+    t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
+    t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
+    t.page.setDefaultTimeout(20000)
+    await t.page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
+  }
+  t.kill = async () => {
+    await t.browser?.close().catch(() => {})
+    try { execFileSync('taskkill', ['/F', '/T', '/PID', String(t.app.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
+    await until(async () => { try { await fetch(`http://127.0.0.1:${cdp}/json/version`); return false } catch { return true } }, 20000)
+    await sleep(600)
+  }
+  t.ev = (fn, a) => t.page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 160)}` }))
+  t.inv = (c, a) => t.ev(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [c, a])
+  t.sync = (base) => t.inv('sync_run', { baseUrl: base, real: true })
+  return t
+}
+
+let B, E, C, edge
+const T1 = pos('t1', await freeLabPort()), T2 = pos('t2', await freeLabPort())
+const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
+const labAppDirExisted = existsSync(LAB_APP_DIR)
+const metrics = {}
+try {
+  mkdirSync(ROOT, { recursive: true }); mkdirSync(EVIDENCE, { recursive: true })
+  process.env.RUNLY_LAB_SESSION = RUN
+  writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-hybrid-pos-lab.mjs', run: RUN, pid: process.pid, project: 'runly', purpose: 'F03-C hybrid native integration', createdAt: new Date().toISOString(), expires: new Date(Date.now() + 3600000).toISOString() }))
+  B = await startRealBackend({ products: 300 })
+  E = await startRealBackend({ empty: true })
+  B.sql(projection()); E.sql(projection())
+  B.faults.offline = true // the central's device routes are never used: registers talk only to the Edge
+  const A = B.company.id
+  const terminals = { t1: await B.uuid(), t2: await B.uuid() }
+  for (const [k, n] of [['t1', 'Caja 1'], ['t2', 'Caja 2']]) await B.db.posTerminal.create({ data: { id: terminals[k], companyId: A, outletId: B.outletA, name: n } })
+  await B.db.posPaymentMethod.create({ data: { companyId: A, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
+  const track = async (n, qty) => { const id = B.ids.simple[n]; await B.db.catalogProduct.update({ where: { id }, data: { trackStock: true, stock: qty } }); await B.db.catalogStockBalance.create({ data: { companyId: A, productId: id, outletId: B.outletA, scope: 'OUTLET', quantity: qty } }); return { id, ...(await B.db.catalogProduct.findUnique({ where: { id }, select: { sku: true, price: true } })) } }
+  const BULK = await track(10, 50), LAST = await track(11, 1)
+  C = await startCentral(B)
+  const caFile = join(ROOT, 'central-ca.pem'); writeFileSync(caFile, C.caPem)
+  const central = (p) => B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }).then((b) => b.quantity)
+  const local = (p) => E.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }).then((b) => b?.quantity ?? 0)
+
+  // ---- hybrid Edge: init, link, approval, delegations ----
+  const dataDir = join(ROOT, 'edge-data'), custody = join(ROOT, 'edge-custody', 'root.json')
+  const init = runEdgeCli(['init', '--data', dataDir, '--custody', custody, '--database', E.databaseUrl, '--company', A, '--outlet', B.outletA, '--name', 'Sucursal Centro', '--mode', 'hybrid'])
+  runEdgeCli(['add-admin', '--data', dataDir, '--identifier', EDGE_ADMIN[0], '--profile', B.users.admin], `${EDGE_ADMIN[1]}\n`)
+  const reg = await C.call('POST', '/edge-central/admin/edges', { outletId: B.outletA, name: 'Edge Centro' })
+  const link = await linkCli(['--data', dataDir, '--database', E.databaseUrl, '--url', C.url, '--ca', caFile, '--code', reg.body.data.linkCode])
+  const inst = reg.body.data.installationId
+  await C.call('POST', `/edge-central/admin/edges/${inst}/approve`, { caFingerprint: link.fingerprint })
+  await C.call('POST', `/edge-central/admin/edges/${inst}/stock`, { productId: BULK.id, quantity: 30, requestId: await B.uuid() })
+  await C.call('POST', `/edge-central/admin/edges/${inst}/stock`, { productId: LAST.id, quantity: 1, requestId: await B.uuid() })
+  const fol = {}
+  for (const [k, code] of [['t1', 'HA'], ['t2', 'HB']]) fol[k] = (await C.call('POST', `/edge-central/admin/edges/${inst}/folios`, { terminalId: terminals[k], code, size: 1000, requestId: await B.uuid() })).body.data
+  edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
+  const URL_ = edge.url, port = Number(new URL(URL_).port)
+  const ca = JSON.parse(readFileSync(join(dataDir, 'edge.json'), 'utf8')).caCertPem
+  let token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
+  const adminCall = (method, path, body) => edgeCall(`${URL_}${path}`, { method, ca, body, headers: { authorization: `Bearer ${token}`, 'x-runly-company-id': A } })
+  const sync = async () => (await adminCall('POST', '/edge/sync/run')).body?.data
+  const s1 = await sync()
+  step('H1. hybrid Edge linked over pinned HTTPS and approved by fingerprint; it holds a delegation, the signed bundle, 30 + 1 delegated units and one folio range per register (central free stock 50 - 30 - 1 committed)',
+    init.ok && link.linkState === 'AWAITING_APPROVAL' && s1?.linkState === 'ACTIVE' && s1.delegation && (await local(BULK)) === 30 && (await local(LAST)) === 1 && (await central(BULK)) === 50,
+    `${s1?.linkState} ${s1?.lastError} bulk=${await local(BULK)} last=${await local(LAST)}`)
+
+  // ---- two Windows registers through the real wizard, pinned to the Edge fingerprint ----
+  const fpDisplay = init.fingerprint.toUpperCase().match(/.{1,4}/g).join('-')
+  await T1.launch(); await T2.launch()
+  const probe = await T1.inv('edge_probe', { apiUrl: URL_, fingerprint: fpDisplay })
+  async function wizard(t) {
+    const box = t.page.locator('#setupBody'), inputs = box.locator('input')
+    await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(EDGE_ADMIN[0]); await inputs.nth(3).fill(EDGE_ADMIN[1])
+    await box.getByRole('button', { name: 'Conectar' }).click()
+    if (!await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)) return { ok: false, e: await t.page.locator('#setupMsg').textContent() }
+    await t.ev((id) => { const s = document.querySelectorAll('#setupBody select')[1]; s.value = id; s.dispatchEvent(new Event('change')) }, terminals[t.name])
+    await box.getByRole('button', { name: 'Continuar' }).click()
+    await until(async () => (await box.locator('.setup-users li').count()) > 0, 10000)
+    await t.ev(([pins]) => {
+      for (const li of document.querySelectorAll('#setupBody .setup-users li')) {
+        const pin = pins[li.querySelector('label span').textContent.split(' · ')[0]]; if (!pin) continue
+        li.querySelector('input[type=checkbox]').click()
+        const [a, b] = li.querySelectorAll('input[type=password]'); a.value = pin; b.value = pin
+      }
+    }, [{ Cajero: PIN.cashier, Supervisor: PIN.supervisor }])
+    await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+    return { ok: !!await until(async () => (await box.locator('.setup-check').count()) > 0, 60000), e: await t.page.locator('#setupMsg').textContent() }
+  }
+  const w1 = await wizard(T1), w2 = await wizard(T2)
+  const st1 = (await T1.inv('identity_status')).v
+  await T1.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  step('H2. two release-lab Windows registers provisioned by the HYBRID Edge through the real wizard (probe shows mode HYBRID; trust = the Edge)',
+    probe.ok && probe.v.mode === 'HYBRID' && w1.ok && w2.ok && st1?.instanceId === init.edgeId, `${why(probe)} ${w1.e} ${w2.e} ${st1?.instanceId}`)
+
+  const ev = (t, fn, a) => t.ev(fn, a)
+  const cart = (t, a, x) => ev(t, ([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const till = (t, a, x) => ev(t, ([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const prep = async (t, lines) => {
+    const c = (await cart(t, 'create')).v
+    for (const [sku, qty] of lines) { const r = await cart(t, 'add', { cartId: c.cartId, code: sku, qty }); if (!r.ok) return r }
+    const g = (await cart(t, 'get', { cartId: c.cartId })).v
+    return cart(t, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount })
+  }
+  const sell = async (t, lines, tendered = '9000.00') => {
+    const p = await prep(t, lines); if (!p.ok) return { prepared: p }
+    const attemptId = randomUUID()
+    await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    const charge = await till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered }] })
+    if (!charge.ok) return { prepared: p, charge }
+    const [commit, commitMs] = await timedMs(() => t.inv('edge_sale_commit', { saleId: charge.v.saleId }))
+    return { charge, commit: commit.v, commitRaw: commit, commitMs, saleId: charge.v.saleId }
+  }
+  await T1.sync(URL_); await T2.sync(URL_)
+  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); await t.page.locator('#tillOpen').click(); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
+  await openTill(T1, '500.00'); await openTill(T2, '300.00')
+
+  // ---- central disconnected: the Edge alone, bounded by its delegation ----
+  C.faults.offline = true
+  const h3 = await sell(T1, [[BULK.sku, 2]])
+  const folioNo = Number(String(h3.charge?.v?.folio ?? '').split('-').pop())
+  step('H3. central DISCONNECTED: register 1 sells 2 under the delegation; the Edge confirms it with a folio inside the range the central delegated (Edge stock 30 -> 28)',
+    h3.commit?.state === 'CONFIRMED_EDGE' && folioNo >= Number(fol.t1.rangeFrom) && folioNo <= Number(fol.t1.rangeTo) && (await local(BULK)) === 28, `${h3.commit?.state} folio=${h3.charge?.v?.folio} range=${fol.t1.rangeFrom}-${fol.t1.rangeTo} edge=${await local(BULK)} ${why(h3.commitRaw ?? h3.charge ?? {})}`)
+  const h4 = await sell(T2, [[BULK.sku, 29]])
+  step('H4. register 2 tries 29 units: more than the Edge holds (28) although the central outlet has 50; the Edge refuses it (VOIDED INSUFFICIENT_STOCK), nothing moves',
+    h4.commit?.state === 'VOIDED' && h4.commit?.code === 'INSUFFICIENT_STOCK' && (await local(BULK)) === 28, `${h4.commit?.state} ${h4.commit?.code} ${why(h4.commitRaw ?? h4.charge ?? {})}`)
+  const [r1, r2] = await Promise.all([sell(T1, [[LAST.sku, 1]]), sell(T2, [[LAST.sku, 1]])])
+  const verdicts = [r1.commit?.state, r2.commit?.state].sort()
+  step('H5. both registers race for the single delegated unit: exactly one CONFIRMED_EDGE, the other VOIDED', verdicts.join() === 'CONFIRMED_EDGE,VOIDED' && (await local(LAST)) === 0, `${verdicts} edge=${await local(LAST)}`)
+  const sellTimes = []
+  for (let i = 0; i < 15; i++) { const r = await sell(i % 2 ? T2 : T1, [[BULK.sku, 1]]); if (r.commit?.state !== 'CONFIRMED_EDGE') throw new Error(`perf sale ${why(r.commitRaw ?? r.charge)}`); sellTimes.push(r.commitMs) }
+  metrics.hybridRegisterConfirmMs = { n: 15, p50: pctl(sellTimes, 0.5), p95: pctl(sellTimes, 0.95) }
+  const offline = await sync()
+  step('H6. measured on the real registers with the central down: Edge confirmation p95 < 300 ms; the sync center shows the central unreachable and the events pending',
+    pctl(sellTimes, 0.95) < 300 && !!offline?.lastError && offline.pendingEvents >= 19, `${JSON.stringify(metrics.hybridRegisterConfirmMs)} err=${offline?.lastError} pending=${offline?.pendingEvents}`)
+
+  // ---- Edge restart with pending events, then the central returns and loses one reply ----
+  await edge.stop(); edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
+  token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
+  C.faults.offline = false; C.faults.dropEventsReply = 1
+  const lost = await sync()
+  const back = await sync()
+  const edgeOrders = await E.db.posOrder.count({ where: { companyId: A } }), centralOrders = await B.db.posOrder.count({ where: { companyId: A } })
+  const held = await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })
+  const receipts = await B.db.edgeSyncReceipt.groupBy({ by: ['state'], _count: true })
+  const sold = 2 + 15
+  step('H7. Edge restarted with events pending; the central returns, commits a batch whose reply is lost, and the resend gets the same acks: every Edge order exists centrally once, the delegation consumed exactly what was sold, central stock 50 -> 33, refund authority EDGE',
+    !!lost?.lastError && back?.lastError === null && back.pendingEvents === 0 && edgeOrders === centralOrders && held.consumed === sold && (await central(BULK)) === 50 - sold && (await B.db.posOrder.count({ where: { companyId: A, refundAuthority: { not: 'EDGE' } } })) === 0,
+    `lost=${lost?.lastError} back=${back?.lastError} pending=${back?.pendingEvents} orders=${edgeOrders}/${centralOrders} consumed=${held?.consumed} central=${await central(BULK)} receipts=${JSON.stringify(receipts)}`)
+  const after = await sell(T1, [[BULK.sku, 1]])
+  step('H8. after reconnection the registers keep selling through the Edge with no change on their side', after.commit?.state === 'CONFIRMED_EDGE', why(after.commitRaw ?? after.charge ?? {}))
+
+  console.log(`METRICS ${JSON.stringify(metrics)}`)
+  writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
+} catch (err) {
+  step('lab aborted', false, err?.stack ?? err)
+} finally {
+  if (existsSync(EVIDENCE)) writeFileSync(join(EVIDENCE, 'checks.json'), JSON.stringify(checks, null, 2))
+  await T1.kill().catch(() => {}); await T2.kill().catch(() => {})
+  await edge?.stop?.().catch(() => {})
+  C?.close()
+  await E?.stop().catch((err) => { failed = true; console.error(`Own Edge database cleanup failed: ${err.message}`) })
+  await B?.stop().catch((err) => { failed = true; console.error(`Own backend cleanup failed: ${err.message}`) })
+  await sleep(800)
+  if (existsSync(join(ROOT, '.runly-lab-owner')) && !process.env.LAB_KEEP) rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 })
+  if (!labAppDirExisted && existsSync(LAB_APP_DIR) && readdirSync(LAB_APP_DIR).length === 0) rmSync(LAB_APP_DIR, { recursive: true })
+  console.log(failed ? 'RESULT: FAIL' : 'RESULT: PASS')
+  process.exit(failed ? 1 : 0)
+}

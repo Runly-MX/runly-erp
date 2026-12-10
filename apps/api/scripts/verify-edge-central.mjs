@@ -28,7 +28,7 @@ const linkCli = (args) => new Promise((res, rej) => execFile(process.execPath, [
 const projection = () => readFileSync(join(root, 'prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8').match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)[0]
 
 /** The central instance's Edge surface over HTTPS (lab CA), with faults: offline, and "commit then lose the reply". */
-async function startCentral(B) {
+export async function startCentral(B) {
   const central = createEdgeCentral({ prisma: B.db, devices: B.service })
   const app = new Hono()
   app.route('/', createEdgeCentralSyncRouter({ prisma: B.db, central }))
