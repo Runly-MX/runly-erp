@@ -18,6 +18,7 @@ import { createOfflineDeviceService } from '../services/offline-device-service.j
 import { checkAdmin, EDGE_VERSION } from './edge-runtime.js'
 import { issueServerCert } from './edge-pki.js'
 import { createEdgeLocalAdminRouter } from './edge-local-admin.js'
+import { createEdgeRecovery, recoveryGuard, createEdgeRecoveryRouter } from './edge-recovery.js'
 import { join } from 'node:path'
 
 const SESSION_MS = 8 * 3600_000
@@ -29,6 +30,7 @@ const SYNC_AUTHORITY = {
   '/offline-devices/sync/catalog': [['catalog', 'read']],
   '/offline-devices/sync/receipt-profile': [['documentConfig', 'read']],
   '/offline-devices/sync/folio-lease': [['folios', 'reserve']],
+  '/offline-devices/sync/folio-reattest': [['folios', 'reserve']],
   '/offline-devices/sync/stock-quotas': [['inventory', 'reserve']],
   '/offline-devices/sync/commerce': COMMERCE,
   '/offline-devices/sync/commerce-recovery': COMMERCE,
@@ -66,6 +68,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     if (!verified.ok || d.edgeKey !== rawPublicKey(privateKeyFromPkcs8(edge.signingPkcs8)) || d.companyId !== identity.companyId || d.outletId !== identity.outletId || !COMMERCE.every(([resource, op]) => edgeMay({ topology, resource, op, delegation: d }).ok)) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
     return { ...base, kind: 'DELEGATED_EDGE', generation: d.generation, delegationRef: createHash('sha256').update(cur.token).digest('hex') }
   }
+  const recovery = createEdgeRecovery({ prisma, now, audit: (...a) => audit(...a) })
   const commercialEvents = createEdgeCommercialEvents({ prisma, authority: commercialAuthority, sign: service.sign })
   const sessions = new Map()
   const loginOk = limiter(10, 60_000, now), requestOk = limiter(600, 60_000, now)
@@ -81,12 +84,13 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     await next()
     c.header('Cache-Control', 'no-store')
   })
+  app.use('*', recoveryGuard(recovery))
 
   // ---- public identity (what a terminal shows before pairing; verified by the pinned CA, never trusted alone) ----
-  app.get('/edge/identity', (c) => c.json({ data: {
+  app.get('/edge/identity', async (c) => c.json({ data: {
     edgeId: identity.edgeId, name: identity.name, mode: identity.mode, companyId: identity.companyId, outletId: identity.outletId,
     caFingerprint: identity.caFingerprint, generation: identity.generation, version: EDGE_VERSION, upstream: identity.mode === 'PERMANENT' ? 'none' : 'central',
-    capabilities: EDGE_IMPLEMENTED,
+    capabilities: EDGE_IMPLEMENTED, restore: await recovery.publicView(),
   } }))
 
   // ---- local administrator session ----
@@ -171,7 +175,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   const projection = createOfflineCatalogProjectionService({ prisma, instanceId: service.instanceId, now })
   app.route('/', createEdgeCommerceDeviceRouter({ prisma, projection }))
-  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true, commercialAuthority }))
+  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true, commercialAuthority, commerceHold: recovery.hold, leaseReattest: (device, leases) => recovery.reattest(device, leases) }))
   app.route('/', createOfflineDevicesRouter({ prisma, service, getUserContext, resolveTenantContext }))
 
   // ---- administration ----
@@ -197,7 +201,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
       storage: { database: 'postgresql', bytes: Number(size[0]?.bytes ?? 0) },
       terminals: Array.isArray(devices)?devices.filter((d)=>d.branchId===identity.outletId):devices, catalog: { products, lastChangeAt: latest._max.updatedAt },
       connectivity: { upstream: identity.mode === 'PERMANENT' ? 'none' : 'central', internetRequired: false, linkState: upstream?.linkState ?? (identity.mode === 'PERMANENT' ? null : 'UNLINKED') },
-      capabilities: EDGE_IMPLEMENTED, incidents,
+      capabilities: EDGE_IMPLEMENTED, incidents, recovery: await recovery.load(),
     } })
   })
   // F03-C sync center: link state, delegation window, pending events and acks, and a manual "sync now".
@@ -242,6 +246,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
   app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}),mayReserve:()=>edgeMay({topology,resource:'inventory',op:'reserve',delegation:delegationNow()}) }))
   app.route('/', createEdgeLocalAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, topology, delegation: delegationNow, audit }))
+  app.route('/', createEdgeRecoveryRouter({ prisma, admin, recovery, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
 
   app.notFound((c) => c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404))

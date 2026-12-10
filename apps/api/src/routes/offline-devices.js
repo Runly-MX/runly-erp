@@ -60,7 +60,7 @@ export function createOfflineDevicesRouter({ prisma, getUserContext, resolveTena
 
 // F01-E: device-authenticated read of the cashier catalog projection. NO user session (the device proves possession
 // of its provisioned key); mount it without the user auth middleware.
-export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false, commercialAuthority = null }) {
+export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false, commercialAuthority = null, commerceHold = null, leaseReattest = null }) {
   const app = new Hono()
   const devices = service ?? createOfflineDeviceService({ prisma })
   const catalog = projection ?? createOfflineCatalogProjectionService({ prisma, instanceId: devices.instanceId, supabaseAdmin, ...(now ? { now } : {}) })
@@ -92,12 +92,12 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
     try {
       const raw = Buffer.from(await c.req.arrayBuffer())
       const device = await deviceFor(c, raw)
-      const { requestId, restoreEpoch, size, purpose } = JSON.parse(raw.toString() || '{}')
+      const { requestId, restoreEpoch, size, purpose, highWater } = JSON.parse(raw.toString() || '{}')
       if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
       const folios = createPosFolioService({ prisma })
       const series = await folios.deviceSeries({ companyId: device.companyId, terminalId: device.terminalId })
       if (!series) throw new OfflineDeviceError('La terminal no tiene una serie de folios para dispositivo.', 409, 'NO_SERIES')
-      const lease = await folios.grantLease({ companyId: device.companyId, seriesId: series.id, deviceId: device.id, size: Number(size) || 500, restoreEpoch: Number(restoreEpoch) || 0, requestId })
+      const lease = await folios.grantLease({ companyId: device.companyId, seriesId: series.id, deviceId: device.id, size: Number(size) || 500, restoreEpoch: Number(restoreEpoch) || 0, requestId, floor: Number(highWater) || 0 })
       return c.json({ series: { seriesId: series.id, code: series.code, outletId: series.outletId, terminalId: series.terminalId, generation: series.generation, status: series.status },
         lease: { leaseId: lease.leaseId, seriesId: series.id, from: lease.from, to: lease.to, epoch: lease.epoch, purpose: purpose === 'CONTINGENCY' ? 'CONTINGENCY' : 'NORMAL' }, replayed: Boolean(lease.replayed) })
     } catch (err) { return fail(c, err) }
@@ -139,8 +139,21 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
     try {
       const raw = await rawBody(c)
       const device = await proven(c, raw)
-      const acks = await importer.ingest(device, parse(raw).ops)
-      return c.json({ acks, serverTime: clock() })
+      const { ops } = parse(raw)
+      // F03-D: a restored Edge in quarantine leaves new operations unanswered (they stay pending on the register).
+      const held = commerceHold && Array.isArray(ops) ? await Promise.all(ops.map((op) => commerceHold(op))) : []
+      const acks = await importer.ingest(device, held.length ? ops.filter((_, i) => !held[i]) : ops)
+      return c.json({ acks, held: held.filter(Boolean).length, serverTime: clock() })
+    } catch (err) { return fail(c, err) }
+  })
+  // F03-D: only a restored Edge in quarantine passes leaseReattest; everywhere else this route does not exist.
+  app.post('/offline-devices/sync/folio-reattest', async (c) => {
+    if (!leaseReattest) return c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404)
+    try {
+      const raw = await rawBody(c)
+      const device = await proven(c, raw)
+      const r = await leaseReattest(device, parse(raw).leases)
+      return r ? c.json({ results: r, serverTime: clock() }) : c.json({ error: 'No hay una recuperación en curso.', code: 'NO_RECOVERY' }, 409)
     } catch (err) { return fail(c, err) }
   })
   app.post('/offline-devices/sync/commerce-recovery', async (c) => {

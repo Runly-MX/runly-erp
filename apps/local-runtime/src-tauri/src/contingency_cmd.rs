@@ -85,7 +85,7 @@ pub async fn edge_contingency_prepare(window: WebviewWindow, rt: Rt<'_>) -> Resu
     let quotas = lock(&rt)?.store_mut()?.quota_install(&company, &terminal, &list, now())?;
     // Same request id until installed: a lost reply returns the same range, never a second one.
     let (req, epoch) = { let mut r = lock(&rt)?; let st = r.store_mut()?; let req = match st.meta("contingency_lease_req")? { Some(x) => x, None => { let x = crate::runtime::uuid_v4()?; st.set_meta("contingency_lease_req", &x)?; x } }; (req, st.restore_epoch()?) };
-    let body = serde_json::to_vec(&json!({ "requestId": req, "restoreEpoch": epoch, "size": CONTINGENCY_LEASE, "purpose": "CONTINGENCY" })).map_err(|e| e.to_string())?;
+    let body = serde_json::to_vec(&json!({ "requestId": req, "restoreEpoch": epoch, "size": CONTINGENCY_LEASE, "purpose": "CONTINGENCY", "highWater": lock(&rt)?.store.as_ref().ok_or("STORE_UNAVAILABLE")?.folio_high_water(&company)? })).map_err(|e| e.to_string())?;
     let t = now();
     let proof = lock(&rt)?.sign_sync(&instance, &device, t, &body)?;
     let r = http.post(format!("{base}/offline-devices/sync/folio-lease")).header("content-type", "application/json").header("x-runly-device", &device).header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await.map_err(|e| crate::net::reason(&e).to_string())?;

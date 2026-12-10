@@ -218,6 +218,58 @@ try {
     !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && held2.consumed === total && (await central(BULK)) === 50 - total,
     `ret=${hRet?.v?.state} err=${final?.lastError} pending=${final?.pendingEvents} orders=${eo}/${co} consumed=${held2?.consumed} central=${await central(BULK)}`)
 
+  // ---- F03-D: hybrid disaster recovery: backup, loss, restore on a replacement server, central approval ----
+  const ePort = new URL(E.databaseUrl).port
+  const container = execFileSync('docker', ['ps', '--filter', `label=runly.session=${RUN}`, '--format', '{{.ID}} {{.Ports}}'], { encoding: 'utf8' }).trim().split('\n').find((l) => l.includes(`:${ePort}->`)).split(' ')[0]
+  const psql = (dbName, sql) => execFileSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', dbName, '-v', 'ON_ERROR_STOP=1', '-At', '-c', sql], { encoding: 'utf8' }).trim()
+  process.env.EDGE_PG_DUMP = JSON.stringify(['docker', 'exec', '-i', container, 'pg_dump', '-U', 'postgres', '-Fc', '--no-owner', '--no-privileges', '-d', '{db}'])
+  process.env.EDGE_PG_RESTORE = JSON.stringify(['docker', 'exec', '-i', container, 'pg_restore', '-U', 'postgres', '--no-owner', '--no-privileges', '--exit-on-error', '-d', '{db}'])
+  const cli = (args, input) => { try { return runEdgeCli(args, input) } catch (e) { const l = String(e.stderr ?? e.stdout ?? e.message).trim().split('\n').pop(); try { return JSON.parse(l) } catch { return { ok: false, code: 'CLI', error: l } } } }
+  const recPriv = join(ROOT, 'recovery-offline', 'recovery.json'), recPub = join(ROOT, 'recovery.pub.json'); mkdirSync(join(ROOT, 'recovery-offline'))
+  cli(['recovery-keygen', '--out', recPriv, '--public', recPub])
+  const bk = cli(['backup', '--data', dataDir, '--database', E.databaseUrl, '--out', join(ROOT, 'backups'), '--recipient', recPub])
+  await T1.sync(URL_)
+  const postSale = await sell(T1, [[BULK.sku, 2]])
+  await sync()
+  const centralOrdersAtLoss = await B.db.posOrder.count({ where: { companyId: A } }), consumedAtLoss = (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed
+  step('HD1. encrypted backup of the hybrid Edge; a sale made after it reaches the central before the server is lost',
+    bk.ok && postSale.commit?.state === 'CONFIRMED_EDGE' && consumedAtLoss === total + 2, `backup=${bk.ok ? bk.bytes : why(bk)} sale=${postSale.commit?.state} ${why(postSale.commitRaw ?? postSale.charge ?? postSale.prepared ?? {})} consumed=${consumedAtLoss}`)
+  await edge.stop()
+  psql('f01e', 'CREATE DATABASE edge_new')
+  const newDir = join(ROOT, 'edge-data-new'), newUrl = E.databaseUrl.replace(/\/[^/]+$/, '/edge_new')
+  const tR = performance.now()
+  const restored = cli(['restore', '--data', newDir, '--database', newUrl, '--backup', bk.file, '--recovery', recPriv, '--custody', custody])
+  edge = await startEdgeProcess({ dataDir: newDir, databaseUrl: newUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
+  metrics.hybridRto = { restoreMs: Math.round(performance.now() - tR) }
+  token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
+  const before = await sync()
+  const rep = await C.call('POST', `/edge-central/admin/edges/${inst}/replace`, { ...restored.replacement, reason: 'Servidor reemplazado tras falla' })
+  const replay = await C.call('POST', `/edge-central/admin/edges/${inst}/replace`, { ...restored.replacement, reason: 'Repetido' })
+  const synced = await sync()
+  step('HD2. restore on a replacement server (new directory, empty database): RECOVERY_REQUIRED, key rotated; the central refuses its sync until an administrator approves the replacement with the root-signed identity (generation + 1, older delegations retired); a repeated approval is refused',
+    restored.ok && restored.state === 'RECOVERY_REQUIRED' && !!restored.replacement && !!before?.lastError && rep.status === 200 && replay.status !== 200 && synced?.lastError === null && synced.linkState === 'ACTIVE',
+    `restore=${restored.state ?? why(restored)} before=${before?.lastError} replace=${rep.status} ${rep.body?.code ?? ''} replay=${replay.status}/${replay.body?.code} after=${synced?.linkState}/${synced?.lastError}`)
+
+  const rdb = new (E.db.constructor)({ adapter: new (await import('@prisma/adapter-pg')).PrismaPg({ connectionString: newUrl }) })
+  const ren1 = await T1.inv('identity_renew', { apiUrl: URL_, identifier: EDGE_ADMIN[0], password: EDGE_ADMIN[1] }); await T2.inv('identity_renew', { apiUrl: URL_, identifier: EDGE_ADMIN[0], password: EDGE_ADMIN[1] })
+  const redelivered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: A } })) === eo + 1 }, 120000, 3000)
+  await adminCall('POST', '/edge/admin/recovery/complete')
+  const final2 = await sync()
+  const centralOrders2 = await B.db.posOrder.count({ where: { companyId: A } }), consumed2 = (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed
+  step('HD3. registers renew (trust moves to the new key) and re-deliver the post-backup sale; the restored Edge re-sends it to the central, which applies nothing twice (same orders, same consumption); recovery closed',
+    !!redelivered && final2?.pendingEvents === 0 && centralOrders2 === centralOrdersAtLoss && consumed2 === consumedAtLoss,
+    `renew=${why(ren1)} push=${why(await T1.sync(URL_))} edgeOrders=${await rdb.posOrder.count({ where: { companyId: A } })}/${eo + 1} central=${centralOrders2}/${centralOrdersAtLoss} consumed=${consumed2}/${consumedAtLoss} pending=${final2?.pendingEvents} err=${final2?.lastError}`)
+
+  const oldEdge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
+  const oldToken = await adminLogin(oldEdge.url, ca, ...EDGE_ADMIN)
+  const oldSync = (await edgeCall(`${oldEdge.url}/edge/sync/run`, { method: 'POST', ca, headers: { authorization: `Bearer ${oldToken}`, 'x-runly-company-id': A } })).body?.data
+  await oldEdge.stop()
+  const fresh = await sell(T1, [[BULK.sku, 1]]); const end = await sync()
+  step('HD4. the OLD server comes back: the central refuses it (replaced key, retired generation); the replacement keeps selling and consolidating',
+    !!oldSync?.lastError && fresh.commit?.state === 'CONFIRMED_EDGE' && end?.lastError === null && (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed === consumedAtLoss + 1,
+    `old=${oldSync?.linkState}/${oldSync?.lastError} sale=${fresh.commit?.state} ${why(fresh.commitRaw ?? fresh.charge ?? {})} end=${end?.lastError}`)
+  await rdb.$disconnect()
+
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
 } catch (err) {

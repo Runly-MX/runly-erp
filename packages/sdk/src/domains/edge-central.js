@@ -12,6 +12,7 @@ export function createEdgeCentralDomain({ request, withAuthHeaders }) {
     register: (input, token) => send('POST', '/edge-central/admin/edges', input, token),
     approve: (id, caFingerprint, token) => send('POST', `${edge(id)}/approve`, { caFingerprint }, token),
     revoke: (id, input, token) => send('POST', `${edge(id)}/revoke`, input, token),
+    replaceServer: (id, input, token) => send('POST', `${edge(id)}/replace`, input, token),
     rotateGeneration: (id, reason, token) => send('POST', `${edge(id)}/rotate`, { reason }, token),
     authorizeRecovery: (id, reason, token) => send('POST', `${edge(id)}/recovery`, { reason }, token),
     assignStock: (id, input, token) => send('POST', `${edge(id)}/stock`, input, token),

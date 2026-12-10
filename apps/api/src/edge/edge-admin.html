@@ -32,6 +32,7 @@
   </section>
   <section id="ident" hidden aria-labelledby="it"><h2 id="it">Identidad</h2><dl id="idl"></dl></section>
   <section id="svc" hidden aria-labelledby="st"><h2 id="st">Servicio</h2><dl id="sdl"></dl></section>
+  <section id="rec" hidden aria-labelledby="rt"><h2 id="rt">Recuperación tras restauración</h2><dl id="rdl"></dl><button type="button" id="rdone" hidden>Cerrar recuperación</button><p id="rm" role="status" aria-live="polite"></p></section>
   <section id="sync" hidden aria-labelledby="yt"><h2 id="yt">Centro de sincronización</h2>
     <p id="ynote" class="muted"></p><dl id="ydl"></dl>
     <div class="row" id="yactions"><button type="button" class="primary" id="yrun">Sincronizar ahora</button><button type="button" id="yres">Consultar resultados</button><select id="ystate" aria-label="Filtrar resultados"><option value="">Todos</option><option value="APPLIED">Consolidadas</option><option value="WAITING_DEPENDENCY">Esperando dependencia</option><option value="RECONCILE">En conciliación</option><option value="REJECTED_AUTH">Rechazadas por autoridad</option><option value="REJECTED_INTEGRITY">Rechazadas por integridad</option></select><button type="button" id="ydiag">Exportar diagnóstico</button></div>
@@ -90,6 +91,7 @@
     dl($('idl'), [['Edge', s.identity.edgeId], ['Empresa', s.identity.companyId], ['Sucursal', s.identity.outletId], ['Versión', s.identity.version], ['Generación de autoridad', s.identity.generation], ['Huella para vincular cajas', fp(s.identity.caFingerprint)]])
     dl($('sdl'), [['Estado', s.service.state === 'RUNNING' ? 'En servicio' : s.service.state], ['Dirección local', s.address?.url], ['Memoria', `${s.service.memoryMb} MB`], ['Base de datos', `${(s.storage.bytes / 1048576).toFixed(1)} MB`], ['Conexión superior', s.connectivity.upstream === 'none' ? 'No requiere internet' : 'Instancia central'], ['Capacidades implementadas', Object.entries(s.capabilities).map(([r, o]) => `${r}: ${o.join(', ')}`).join(' · ')], ['Incidencias recientes', s.incidents.length ? s.incidents.map((i) => i.action).join(', ') : 'Ninguna']])
     await syncCenter(s)
+    await recoveryView(s)
     $('pf').hidden = s.identity.mode !== 'PERMANENT' // a hybrid Edge receives prices from its central instance
     dl($('cdl'), [['Productos', s.catalog.products], ...(s.identity.mode === 'PERMANENT' ? [] : [['Precios', 'Los define la instancia central']]), ['Último cambio', s.catalog.lastChangeAt ? new Date(s.catalog.lastChangeAt).toLocaleString('es-MX') : '—']])
     const tb = $('tb'); tb.textContent = ''
@@ -105,6 +107,15 @@
   }
   const LINK={ACTIVE:'Vinculado y aprobado',AWAITING_APPROVAL:'Esperando la aprobación del administrador central',REVOKED:'Revocado por la instancia central',UNLINKED:'Sin vincular'}
   const ACK={APPLIED:'Consolidada',DUPLICATE:'Ya consolidada',WAITING_DEPENDENCY:'Esperando dependencia',RECONCILE:'En conciliación central',RESOLVED:'Resuelta',REJECTED_AUTH:'Rechazada por autoridad',REJECTED_INTEGRITY:'Rechazada por integridad'}
+  // F03-D: a restored Edge stays in RECOVERY_REQUIRED until the registers re-delivered their operations.
+  async function recoveryView(s){
+    $('rec').hidden=!s.recovery
+    if(!s.recovery)return
+    const r=await api('/edge/admin/recovery'),pending=r.state==='RECOVERY_REQUIRED'
+    dl($('rdl'),[['Estado',pending?'Requiere recuperación: las ventas nuevas esperan y la administración de existencias está bloqueada':'Recuperación cerrada'],['Respaldo restaurado',new Date(r.since).toLocaleString('es-MX')],['Restaurado',new Date(r.restoredAt).toLocaleString('es-MX')],['Generación de autoridad',r.generation],['Operaciones entregadas desde el respaldo',(r.deliveredSinceBackup??[]).map((d)=>`caja ${d.terminalId}: ${d.orders}`).join(' · ')||'Ninguna todavía']])
+    $('rdone').hidden=!pending
+  }
+  $('rdone').onclick=async()=>{const reason=await confirmAction('Cerrar recuperación','Confirma que todas las cajas ya entregaron sus operaciones. Las ventas nuevas se procesarán y la administración se reanuda.');if(!reason)return;try{await api('/edge/admin/recovery/complete',{method:'POST'});$('rm').textContent='Recuperación cerrada.';await load()}catch(e){$('rm').textContent=e.message}}
   async function syncCenter(s){
     $('sync').hidden=false
     if(s.identity.mode==='PERMANENT'){$('ynote').textContent='Instalación local permanente: no tiene instancia superior y sus operaciones no esperan ninguna nube.';$('ydl').textContent='';$('yactions').hidden=true;return}

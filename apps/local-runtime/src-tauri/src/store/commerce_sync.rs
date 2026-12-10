@@ -98,6 +98,24 @@ impl Store {
 
     /// Due commercial operations in journal order, marked IN_FLIGHT in the same transaction. Operations in
     /// reconciliation are re-asked periodically (the reply tells whether a person resolved them).
+    /// F03-D: the Edge this register delivers to was restored from a backup taken at `since`. Every commercial operation
+    /// it acknowledged from then on (minus a clock margin) is queued again, once per restore: the Edge answers DUPLICATE
+    /// for what the backup kept and applies the rest with the same ids, folios and payloads. Returns how many were queued.
+    pub fn requeue_for_restore(&mut self, restore_id: &str, since: i64, now: i64) -> Result<i64, String> {
+        const CLOCK_MARGIN_MS: i64 = 10 * 60_000;
+        if self.meta("edge_restore_seen")?.as_deref() == Some(restore_id) { return Ok(0); }
+        let tx = self.conn.transaction().map_err(db_err)?;
+        let n = tx.execute("UPDATE outbox SET state='PENDING', next_attempt_at=0, last_error='EDGE_RESTORED', updated_at=?2 WHERE state='ACKNOWLEDGED' AND acked_at>=?1 AND op_id IN (SELECT op_id FROM journal WHERE op_type LIKE 'commerce.%')",
+            params![since - CLOCK_MARGIN_MS, now]).map_err(db_err)?;
+        tx.execute("INSERT INTO runtime_meta(key,value) VALUES('edge_restore_seen',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [restore_id]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        Ok(n as i64)
+    }
+    /// F03-D: highest folio number this register holds in any lease; lease requests carry it so an issuer restored from
+    /// a backup never grants a range below it.
+    pub fn folio_high_water(&self, company: &str) -> Result<i64, String> {
+        self.conn.query_row("SELECT COALESCE(MAX(range_to),0) FROM folio_lease WHERE company_id=?1", [company], |r| r.get(0)).map_err(db_err)
+    }
     pub fn claim_commerce(&mut self, now: i64, limit: i64) -> Result<Vec<Value>, String> {
         let tx = self.conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(db_err)?;
         let rows: Vec<(String, String, i64, String, Vec<u8>)> = {

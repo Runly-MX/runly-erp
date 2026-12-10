@@ -12,10 +12,53 @@ const AUTH_PAUSE_MS: i64 = 15 * 60_000;
 /// The instance answered 503 (e.g. SCHEMA_INCOMPATIBLE: its database lacks POS migrations): keep everything pending, retry later.
 const SERVER_PAUSE_MS: i64 = 5 * 60_000;
 
+/// F03-D: re-declares every non-revoked folio lease this register holds to an Edge restored from a backup.
+async fn reattest_leases(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, instance_id: &str) -> Result<Value, String> {
+    let leases: Vec<Value> = {
+        let r = lock(rt)?;
+        let (_, company, _) = r.sync_context()?;
+        let st = r.store.as_ref().ok_or("STORE_UNAVAILABLE")?.folio_status(&company)?;
+        st["series"].as_array().into_iter().flatten().flat_map(|s| s["leases"].as_array().cloned().unwrap_or_default().into_iter().filter(|l| l["status"] != "REVOKED")
+            .map(move |l| json!({ "leaseId": l["leaseId"], "seriesId": s["seriesId"], "from": l["from"], "to": l["to"], "epoch": l["epoch"], "purpose": l["purpose"] }))).collect()
+    };
+    let mut results = vec![];
+    for chunk in leases.chunks(20) {
+        let body = serde_json::to_vec(&json!({ "leases": chunk })).map_err(|e| e.to_string())?;
+        let t = now();
+        let proof = lock(rt)?.sign_sync(instance_id, device_id, t, &body)?;
+        let r = http.post(format!("{base}/offline-devices/sync/folio-reattest")).header("content-type", "application/json").header("x-runly-device", device_id)
+            .header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await.map_err(|e| crate::net::reason(&e))?;
+        if !r.status().is_success() { return Err(crate::net::answer_reason(r).await); }
+        results.extend(r.json::<Value>().await.map_err(|_| "BAD_RESPONSE")?["results"].as_array().cloned().unwrap_or_default());
+    }
+    Ok(json!(results))
+}
+
 /// Delivers due commercial operations in journal order, batch by batch. Stops at the first transport problem.
 /// 410 = revoked (the device stops; pending work waits for an authorized recovery); 401/403 = paused, not retried hot.
 pub async fn commerce_push(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, instance_id: &str) -> Value {
     let mut out = json!({ "batches": 0, "sent": 0 });
+    // F03-D: an Edge restored from a backup announces it on its identity; re-deliver what it acknowledged since then.
+    if crate::store::EDGE_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Ok(r) = http.get(format!("{base}/edge/identity")).send().await {
+            let restore = r.json::<Value>().await.ok().map(|v| v["data"]["restore"].clone()).unwrap_or(Value::Null);
+            let seen = lock(rt).and_then(|r| r.store.as_ref().ok_or_else(|| "STORE_UNAVAILABLE".to_string())?.meta("edge_restore_seen")).ok().flatten();
+            if let (Some(id), Some(since)) = (restore["restoreId"].as_str(), restore["since"].as_i64()) {
+                // Leases first: the restored issuer may have lost ranges granted after its backup. Until they are known
+                // again nothing is re-delivered (the restore stays "unseen" and this runs again on the next push).
+                if seen.as_deref() != Some(id) {
+                    match reattest_leases(rt, http, base, device_id, instance_id).await {
+                        Ok(v) => out["leasesReattested"] = v,
+                        Err(e) => { out["error"] = json!(e); return out; }
+                    }
+                }
+                match lock(rt).and_then(|mut r| r.store_mut()?.requeue_for_restore(id, since, now())) {
+                    Ok(n) => out["requeuedForRestore"] = json!(n),
+                    Err(e) => out["error"] = json!(e),
+                }
+            }
+        }
+    }
     for _ in 0..MAX_BATCHES {
         let batch = match lock(rt).and_then(|mut r| r.store_mut()?.claim_commerce(now(), BATCH)) { Ok(b) => b, Err(e) => { out["error"] = json!(e); break; } };
         if batch.is_empty() { break; }

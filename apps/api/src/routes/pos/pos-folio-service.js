@@ -52,8 +52,9 @@ export function createPosFolioService({ prisma }) {
   }
 
   /** Grants a device a range [from,to] from the series counter; `restoreEpoch` is what the device reported. */
-  async function grantLease({ companyId, seriesId, deviceId, size = 500, restoreEpoch = 0, requestId = null }) {
+  async function grantLease({ companyId, seriesId, deviceId, size = 500, restoreEpoch = 0, requestId = null, floor = 0 }) {
     if (!Number.isInteger(size) || size < 1 || size > 10000) fail('VALIDATION_ERROR', 'Tamaño de rango inválido.', 400);
+    if (!Number.isSafeInteger(floor) || floor < 0) fail('VALIDATION_ERROR', 'Marca de folios inválida.', 400);
     return prisma.$transaction(async (tx) => {
       const series = await tx.posReceiptSeries.findFirst({ where: { id: seriesId, companyId } });
       if (!series) fail('NOT_FOUND', 'Serie no encontrada.', 404);
@@ -65,7 +66,9 @@ export function createPosFolioService({ prisma }) {
         if (again) { const sr = await tx.posReceiptSeries.findUniqueOrThrow({ where: { id: seriesId } }); return { leaseId: again.id, seriesId, series: sr.code, from: big(again.rangeFrom), to: big(again.rangeTo), epoch: again.epoch, outletId: sr.outletId, terminalId: sr.terminalId, replayed: true }; }
       }
       const fresh = await tx.posReceiptSeries.findUniqueOrThrow({ where: { id: seriesId } });
-      const from = big(fresh.nextNumber), to = Math.min(from + size - 1, big(fresh.maxNumber));
+      // F03-D: never below what the device already holds (`floor` = its highest leased number): after the issuer's
+      // database is restored from a backup, its counter may be behind ranges it granted later.
+      const from = Math.max(big(fresh.nextNumber), floor + 1), to = Math.min(from + size - 1, big(fresh.maxNumber));
       if (from > to) fail('SERIES_EXHAUSTED', 'La serie de folios está agotada.');
       const epoch = Math.max(fresh.restoreEpoch, restoreEpoch);
       const candidate = { companyId, outletId: fresh.outletId, terminalId: fresh.terminalId, series: fresh.code, from, to, epoch };
@@ -117,5 +120,27 @@ export function createPosFolioService({ prisma }) {
     return prisma.posReceiptSeries.findFirst({ where: { companyId, terminalId, issuer: 'DEVICE', status: 'ACTIVE' } });
   }
 
-  return { listSeries, deviceSeries, createSeries, allocateOnline, grantLease, revokeSeries, registerIdentity, validateLease };
+  /**
+   * F03-D: after the issuer's database was restored from a backup, a device re-declares a lease the backup lost. Only
+   * on its own ACTIVE device series, inside the series bounds, never overlapping another range; the counter moves past
+   * it so nothing is granted twice. The caller allows this only while the issuer is in RECOVERY_REQUIRED.
+   */
+  async function reattestLease({ companyId, deviceId, terminalId, lease: l }) {
+    const ok = /^[0-9a-f-]{36}$/i.test(l?.leaseId ?? '') && /^[0-9a-f-]{36}$/i.test(l?.seriesId ?? '') && Number.isSafeInteger(l.from) && Number.isSafeInteger(l.to) && l.from >= 1 && l.to >= l.from && l.to - l.from < 10000;
+    if (!ok) return { leaseId: String(l?.leaseId ?? ''), state: 'REFUSED', code: 'VALIDATION_ERROR' };
+    return prisma.$transaction(async (tx) => {
+      const series = await tx.posReceiptSeries.findFirst({ where: { id: l.seriesId, companyId } });
+      if (!series || series.terminalId !== terminalId || series.issuer !== 'DEVICE' || series.status !== 'ACTIVE' || l.to > big(series.maxNumber)) return { leaseId: l.leaseId, state: 'REFUSED', code: 'SERIES' };
+      await lock(tx, `series:${series.companyId}:${series.terminalId}`);
+      const known = await tx.posFolioLease.findUnique({ where: { id: l.leaseId } });
+      if (known) return { leaseId: l.leaseId, state: known.seriesId === series.id && big(known.rangeFrom) === l.from && big(known.rangeTo) === l.to ? 'KNOWN' : 'CONFLICT' };
+      const existing = (await tx.posFolioLease.findMany({ where: { seriesId: series.id } })).map((x) => ({ companyId, outletId: series.outletId, series: series.code, from: big(x.rangeFrom), to: big(x.rangeTo) }));
+      if (!canGrantLease(existing, { companyId, outletId: series.outletId, terminalId, series: series.code, from: l.from, to: l.to, epoch: series.restoreEpoch }).ok) return { leaseId: l.leaseId, state: 'REFUSED', code: 'LEASE_OVERLAP' };
+      await tx.posFolioLease.create({ data: { id: l.leaseId, companyId, seriesId: series.id, deviceId, epoch: Math.max(series.restoreEpoch, Number(l.epoch) || 0), rangeFrom: l.from, rangeTo: l.to, requestId: null } });
+      if (l.to + 1 > big(series.nextNumber)) await tx.posReceiptSeries.update({ where: { id: series.id }, data: { nextNumber: l.to + 1 } });
+      return { leaseId: l.leaseId, state: 'REATTESTED', from: l.from, to: l.to };
+    });
+  }
+
+  return { listSeries, deviceSeries, createSeries, allocateOnline, grantLease, reattestLease, revokeSeries, registerIdentity, validateLease };
 }

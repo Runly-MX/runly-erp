@@ -155,6 +155,32 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
     return { ...publicRow(rotated), delegation: { generation: d.generation, notAfter: d.notAfter } }
   }
 
+  /**
+   * F03-D: server replacement. The Edge was restored on a new machine and its operational key rotated with the root
+   * custody. The new root-signed identity (verified against the root key enrolled at linking) names the new key; the
+   * central swaps the key, moves to the next generation (every older delegation RETIRED) and delegates to the new key
+   * only. The old machine, if it comes back, holds a key the central no longer accepts and a retired generation.
+   */
+  async function replaceServer({ companyId, actorId, installationId, identity, signingKey, reason }) {
+    const row = await get(companyId, installationId)
+    if (row.status !== 'ACTIVE') fail('EDGE_NOT_ACTIVE', 'Solo se reemplaza el servidor de un Edge activo.')
+    if (String(reason ?? '').trim().length < 3) fail('VALIDATION_ERROR', 'Indica el motivo del reemplazo.', 400)
+    const v = await verifyEdgeIdentity(String(identity ?? ''), { rootKey: { kid: 'root', publicKey: row.rootKey }, verify: verifyEd25519 })
+    if (!v.ok || v.identity.edgeId !== row.edgeId || v.identity.companyId !== row.companyId || v.identity.outletId !== row.outletId || v.identity.mode !== 'HYBRID') fail('IDENTITY_INVALID', 'La identidad no es la de este Edge (firma raíz).', 403)
+    if (kidOf(String(signingKey ?? '')) !== v.identity.signingKid) fail('IDENTITY_INVALID', 'La clave operativa no corresponde a la identidad.', 403)
+    if (signingKey === row.signingKey) fail('SAME_KEY', 'La clave operativa no cambió: un reemplazo exige la clave rotada al restaurar.')
+    const replaced = await prisma.$transaction(async (tx) => {
+      await commands.lock(tx, `edge-delegation:${row.edgeId}`)
+      const cur = await tx.edgeInstallation.findUniqueOrThrow({ where: { id: row.id } })
+      const next = await tx.edgeInstallation.update({ where: { id: row.id }, data: { signingKey, signingKid: v.identity.signingKid, generation: cur.generation + 1, updatedAt: at() } })
+      const retired = await tx.edgeDelegation.updateMany({ where: { edgeId: row.edgeId, generation: { lt: next.generation }, status: { in: ['ACTIVE', 'SUPERSEDED'] } }, data: { status: 'RETIRED', revokedAt: at() } })
+      await audit(tx, companyId, actorId, 'edge.server.replaced', row.id, { from: cur.generation, to: next.generation, oldKid: cur.signingKid, newKid: v.identity.signingKid, identityGeneration: v.identity.generation, retiredDelegations: retired.count, reason: String(reason).slice(0, 300) })
+      return next
+    })
+    const d = await issueDelegation(replaced, actorId)
+    return { ...publicRow(replaced), delegation: { generation: d.generation, notAfter: d.notAfter } }
+  }
+
   // ---------- delegations ----------
   /** Signs a new delegation for the Edge's current generation and supersedes older ones (they stay valid as history). */
   async function issueDelegation(row, actorId = null) {
@@ -333,5 +359,5 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
     return out
   }
 
-  return { register, enroll, approve, revoke, authorizeRecovery, rotateGeneration, issueDelegation, currentDelegation, assignStock, requestRelease, applyRelease, delegateFolios, state, bundle, list, get, publicRow }
+  return { register, enroll, approve, revoke, authorizeRecovery, rotateGeneration, replaceServer, issueDelegation, currentDelegation, assignStock, requestRelease, applyRelease, delegateFolios, state, bundle, list, get, publicRow }
 }

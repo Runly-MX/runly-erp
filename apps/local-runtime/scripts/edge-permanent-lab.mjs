@@ -293,6 +293,95 @@ try {
     back.commit?.state === 'CONFIRMED_EDGE' && backFolio > cFolio, `${back.commit?.state} folio=${back.charge?.v?.folio} ${why(back.commitRaw ?? back.charge ?? back.prepared ?? {})}`)
   info('C local sale view', why(local))
 
+  // ---- D. backups and disaster recovery (F03-D checkpoint 3) ----
+  const container = execFileSync('docker', ['ps', '-q', '--filter', `label=runly.session=${RUN}`], { encoding: 'utf8' }).trim().split('\n')[0]
+  const pg = (args, input) => execFileSync('docker', ['exec', '-i', container, ...args], { input, maxBuffer: 1 << 30 })
+  const psql = (dbName, sql) => pg(['psql', '-U', 'postgres', '-d', dbName, '-v', 'ON_ERROR_STOP=1', '-At', '-c', sql]).toString().trim()
+  process.env.EDGE_PG_DUMP = JSON.stringify(['docker', 'exec', '-i', container, 'pg_dump', '-U', 'postgres', '-Fc', '--no-owner', '--no-privileges', '-d', '{db}'])
+  process.env.EDGE_PG_RESTORE = JSON.stringify(['docker', 'exec', '-i', container, 'pg_restore', '-U', 'postgres', '--no-owner', '--no-privileges', '--exit-on-error', '-d', '{db}'])
+  const urlOf = (dbName) => E.databaseUrl.replace(/\/[^/]+$/, `/${dbName}`)
+  const offline = join(ROOT, 'recovery-offline'); mkdirSync(offline)
+  const recPriv = join(offline, 'recovery.json'), recPub = join(ROOT, 'recovery.pub.json')
+  const keygen = cli(['recovery-keygen', '--out', recPriv, '--public', recPub])
+  const wrongPriv = join(offline, 'other-recovery.json'); cli(['recovery-keygen', '--out', wrongPriv, '--public', join(ROOT, 'other-recovery.pub.json')])
+  const backups = join(ROOT, 'backups')
+  const backupArgs = ['backup', '--data', dataDir, '--database', E.databaseUrl, '--out', backups, '--recipient', recPub, '--keep', '2']
+  const bk = []
+  for (let i = 0; i < 3; i++) { bk.push(cli(backupArgs)); await sleep(20) }
+  const last = bk[2]
+  const fileText = readFileSync(last.file, 'latin1')
+  step('D1. three encrypted backups to the recovery key (generated apart from the Edge, private half kept offline) with retention 2: the oldest is removed, no product name or administrator in clear, audited',
+    keygen.ok && bk.every((x) => x.ok) && readdirSync(backups).length === 2 && last.retention?.removed?.length === 1 && !fileText.includes('Refresco') && !fileText.includes(ADMIN[0]) && (await db.auditLog.count({ where: { action: 'edge.backup.created' } })) === 3,
+    `files=${readdirSync(backups).length} bytes=${last.bytes} ms=${last.ms} removed=${JSON.stringify(last.retention?.removed)} ${bk.map((x) => x.code ?? '').join(',')}`)
+  metrics.backup = { bytes: last.bytes, ms: last.ms }
+
+  // operations AFTER the backup: they exist only on the registers once the server is lost
+  const post = [await sell(T1, [[BULK.sku, 2]]), await sell(T2, [[EXEMPT.sku, 1]])]
+  const crashOrders = await db.posOrder.count({ where: { companyId: b.companyId } }), crashBulk = await level(BULK), crashExempt = await level(EXEMPT)
+  await edge.stop()
+
+  // refusals: damaged backup, another company's backup, wrong recovery key, non-empty targets
+  const damagedFile = join(ROOT, 'damaged.rbk'), doc = JSON.parse(readFileSync(last.file, 'utf8'))
+  writeFileSync(damagedFile, JSON.stringify({ ...doc, ct: doc.ct.slice(0, 100) + (doc.ct[100] === 'A' ? 'B' : 'A') + doc.ct.slice(101) }))
+  psql('f01e', 'CREATE DATABASE other_co'); pg(['psql', '-U', 'postgres', '-d', 'other_co', '-v', 'ON_ERROR_STOP=1', '-q'], pg(['pg_dump', '-U', 'postgres', '-s', '--no-owner', '-d', 'f01e']))
+  const otherDir = join(ROOT, 'other-data'), otherCustody = join(ROOT, 'other-custody', 'root.json')
+  const ob = cli(['bootstrap', '--data', otherDir, '--custody', otherCustody, '--database', urlOf('other_co'), '--company-name', 'Otra Empresa', '--outlet-name', 'Otra', '--admin-name', 'Otro', '--admin-email', 'otro@otra.test', '--identifier', 'otro@otra.test'], 'contrasena-de-otra-empresa\n')
+  const otherBk = cli(['backup', '--data', otherDir, '--database', urlOf('other_co'), '--out', join(ROOT, 'other-backups'), '--recipient', recPub])
+  psql('f01e', 'CREATE DATABASE edge_new')
+  const newDir = join(ROOT, 'edge-data-new')
+  const restoreArgs = (file, rec = recPriv, dbName = 'edge_new', dir = newDir) => ['restore', '--data', dir, '--database', urlOf(dbName), '--backup', file, '--recovery', rec, '--custody', custody]
+  const rDamaged = cli(restoreArgs(damagedFile)), rOther = cli(restoreArgs(otherBk.file)), rWrongKey = cli(restoreArgs(last.file, wrongPriv)), rBusyDb = cli(restoreArgs(last.file, recPriv, 'f01e', join(ROOT, 'edge-data-x')))
+  const untouched = !existsSync(join(newDir, 'edge.json')) && psql('edge_new', "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'") === '0'
+  step('D2. restore refusals before anything changes: a damaged backup (BACKUP_DAMAGED), another company\'s backup (BACKUP_OTHER_EDGE), a wrong recovery key (RECOVERY_KEY_MISMATCH), a non-empty target database (DATABASE_NOT_EMPTY); the new directory and database stay empty',
+    ob.ok && otherBk.ok && rDamaged.code === 'BACKUP_DAMAGED' && rOther.code === 'BACKUP_OTHER_EDGE' && rWrongKey.code === 'RECOVERY_KEY_MISMATCH' && rBusyDb.code === 'DATABASE_NOT_EMPTY' && untouched,
+    `damaged=${rDamaged.code} other=${rOther.code} key=${rWrongKey.code} busy=${rBusyDb.code} untouched=${untouched}`)
+
+  // server replacement: a new directory and an empty database, same address and CA (registers keep their pin)
+  const tR = performance.now()
+  const restored = cli(restoreArgs(last.file))
+  const restoreMs = Math.round(performance.now() - tR)
+  edge = await startEdgeProcess({ dataDir: newDir, databaseUrl: urlOf('edge_new'), port, env: transport.env })
+  const id3 = await until(async () => (await edgeCall(`${URL_}/edge/identity`, { ca })).body?.data, 30000)
+  metrics.rto = { restoreMs, serviceMs: Math.round(performance.now() - tR) }
+  const rdb = new (db.constructor)({ adapter: new (await import('@prisma/adapter-pg')).PrismaPg({ connectionString: urlOf('edge_new') }) })
+  step('D3. restore on the replacement server: verified, decrypted, database and identity restored, operational key rotated (generation 2 -> 3), the Edge starts in RECOVERY_REQUIRED and publishes the restore; RTO measured',
+    restored.ok && restored.state === 'RECOVERY_REQUIRED' && id3?.generation === 3 && id3?.restore?.restoreId === restored.restoreId && id3.restore.since === last.createdAt && restored.schemaMatches === true,
+    `${why(restored)} gen=${id3?.generation} restore=${JSON.stringify(id3?.restore)} rto=${JSON.stringify(metrics.rto)}`)
+
+  token = await adminLogin(URL_, ca, ADMIN[0], NEW_PASSWORD)
+  const blockedAdjust = await adjust(BULK, 5)
+  const lostBefore = await rdb.posOrder.count({ where: { companyId: b.companyId } })
+  const rr1 = await T1.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: NEW_PASSWORD })
+  const rr2 = await T2.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: NEW_PASSWORD })
+  await T1.sync(URL_); await T2.sync(URL_)
+  const recovered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: b.companyId } })) === crashOrders }, 120000, 3000)
+  const rpo = { afterBackup: crashOrders - lostBefore, recovered: (await rdb.posOrder.count({ where: { companyId: b.companyId } })) - lostBefore }
+  metrics.rpo = { ...rpo, lostRegisterOperations: crashOrders - (await rdb.posOrder.count({ where: { companyId: b.companyId } })) }
+  const rlevel = (p) => rdb.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => x?.quantity ?? null)
+  step('D4. registers migrate their trust (renewal applies the root-signed RETIRE, new grants signed by the restored server\'s new key) and re-deliver what the Edge acknowledged after the backup: every order and stock level is back as before the loss; in quarantine stock administration is refused',
+    rr1.ok && rr1.v?.kid === restored.kid && rr2.ok && rr2.v?.kid === restored.kid && !!recovered && rpo.afterBackup >= 2 && metrics.rpo.lostRegisterOperations === 0 && (await rlevel(BULK)) === crashBulk && (await rlevel(EXEMPT)) === crashExempt && blockedAdjust.status === 409 && blockedAdjust.body?.code === 'EDGE_RECOVERY_REQUIRED',
+    `kid=${rr1.v?.kid ?? why(rr1)}/${restored.kid} rpo=${JSON.stringify(metrics.rpo)} bulk=${await rlevel(BULK)}/${crashBulk} exempt=${await rlevel(EXEMPT)}/${crashExempt} adjust=${blockedAdjust.status}/${blockedAdjust.body?.code} post=${post.map((x) => x.commit?.state)}`)
+
+  const quarantined = await sell(T1, [[BULK.sku, 1]])
+  const view = (await call('GET', '/edge/admin/recovery')).body?.data
+  const done = await call('POST', '/edge/admin/recovery/complete')
+  const released = quarantined.saleId ? await until(async () => { const r = await T1.inv('edge_sale_commit', { saleId: quarantined.saleId }); return r.v?.state === 'CONFIRMED_EDGE' ? r : null }, 120000, 3000) : null
+  const adjustAfter = await adjust(BULK, 5)
+  step('D5. a NEW sale during quarantine is held (PENDING_VERIFICATION, nothing consumed); the administrator sees the deliveries since the backup and closes the recovery (audited); the held sale is then confirmed once and administration works again',
+    quarantined.commit?.state === 'PENDING_VERIFICATION' && view?.state === 'RECOVERY_REQUIRED' && done.status === 200 && done.body?.data?.state === 'RECOVERED' && released?.v?.state === 'CONFIRMED_EDGE' && adjustAfter.status === 200 && (await rdb.auditLog.count({ where: { action: 'edge.recovery.completed' } })) === 1,
+    `held=${quarantined.commit?.state} view=${view?.state} delivered=${JSON.stringify(view?.deliveredSinceBackup)} done=${done.status} released=${released?.v?.state ?? why(released)} adjust=${adjustAfter.status}`)
+
+  // the lost server comes back: its key was retired, so nothing it acknowledges counts any more
+  await edge.stop()
+  edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env })
+  const ghost = await sell(T2, [[EXEMPT.sku, 1]])
+  await edge.stop()
+  edge = await startEdgeProcess({ dataDir: newDir, databaseUrl: urlOf('edge_new'), port, env: transport.env })
+  const settled = ghost.saleId ? await until(async () => { const r = await T2.inv('edge_sale_commit', { saleId: ghost.saleId }); return r.v?.state === 'CONFIRMED_EDGE' ? r : null }, 120000, 3000) : null
+  step('D6. double authority prevented: the OLD server started again (generation 2, retired key) cannot confirm a register sale (it stays PENDING_VERIFICATION); back on the replacement server the same sale is confirmed once',
+    ghost.commit?.state === 'PENDING_VERIFICATION' && settled?.v?.state === 'CONFIRMED_EDGE', `old=${ghost.commit?.state} ${why(ghost.commitRaw ?? ghost.charge ?? ghost.prepared ?? {})} new=${settled?.v?.state ?? why(settled)}`)
+  await rdb.$disconnect()
+
   metrics.saleCommitMs = [s1.commitMs, s2.commitMs, afterRestart.commitMs, afterKey.commitMs]
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))

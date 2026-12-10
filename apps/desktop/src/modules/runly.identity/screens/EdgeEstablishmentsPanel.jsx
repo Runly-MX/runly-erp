@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, ConfirmDialog, DataTable, SelectField, TextField } from "@runly/ui";
+import { Badge, Button, ConfirmDialog, DataTable, SelectField, TextField, TextareaField } from "@runly/ui";
 import { toast } from "sonner";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
@@ -51,6 +51,11 @@ export default function EdgeEstablishmentsPanel({ can }) {
       if (action.kind === "approve") return runly.edgeCentral.approve(id, form.fingerprint, token);
       if (action.kind === "revoke") return runly.edgeCentral.revoke(id, { kind: form.kind ?? "ADMINISTRATIVE", reason: form.reason }, token);
       if (action.kind === "rotate") return runly.edgeCentral.rotateGeneration(id, form.reason, token);
+      if (action.kind === "replace") {
+        let pkg;
+        try { pkg = JSON.parse(form.replacement ?? ""); } catch { throw new Error("El paquete de reemplazo no es valido: pega el bloque que mostro la restauracion."); }
+        return runly.edgeCentral.replaceServer(id, { identity: pkg.identity, signingKey: pkg.signingKey, reason: form.reason }, token);
+      }
       return runly.edgeCentral.authorizeRecovery(id, form.reason, token);
     },
     onSuccess: () => { toast.success("Listo"); setAction(null); setForm({}); refresh(); }, onError: fail,
@@ -72,6 +77,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
         <div className="flex gap-2">
           {e.status === "AWAITING_APPROVAL" && can("identity.devices.provision") ? <Button type="button" size="sm" onClick={() => setAction({ kind: "approve", item: e })}>Aprobar</Button> : null}
           {e.status === "ACTIVE" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "rotate", item: e })}>Rotar generacion</Button> : null}
+          {e.status === "ACTIVE" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "replace", item: e })}>Reemplazar servidor</Button> : null}
           {e.status !== "REVOKED" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "revoke", item: e })}>Revocar</Button> : null}
           {e.status === "REVOKED" && can("identity.devices.revoke") ? <Button type="button" variant="outline" size="sm" onClick={() => setAction({ kind: "recovery", item: e })}>Autorizar recuperacion</Button> : null}
         </div>
@@ -84,6 +90,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
     approve: ["Aprobar Edge", "Compara la huella que muestra el Edge en la sucursal con la que escribes aqui. Solo un Edge aprobado recibe delegaciones."],
     revoke: ["Revocar Edge", "El Edge dejara de renovar su delegacion y de sincronizar. Lo sabra en su siguiente contacto; mientras siga desconectado opera hasta que venza su delegacion. Sus existencias asignadas siguen asignadas hasta conciliarlas."],
     rotate: ["Rotar generacion", "La autoridad del Edge pasa a una generacion nueva. Lo que registro antes de este momento se consolida; lo que firme despues con la generacion anterior queda en conciliacion. No libera existencias ni folios."],
+    replace: ["Reemplazar servidor", "Usalo cuando el Edge se restauro desde un respaldo en otro equipo. La identidad nueva va firmada por la clave raiz del Edge; al confirmar, esta instancia solo acepta la clave nueva, pasa a la siguiente generacion y retira las delegaciones anteriores. El equipo anterior, si vuelve, queda rechazado."],
     recovery: ["Autorizar recuperacion", "Durante 72 horas el Edge revocado podra entregar una sola vez lo que registro. Todo pasa por la misma validacion y conciliacion."],
   };
   if (!can("identity.devices.read")) return null;
@@ -131,6 +138,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
         onConfirm={() => confirm.mutate()}>
         {action?.kind === "approve" ? <TextField label="Huella del Edge" value={form.fingerprint ?? ""} onChange={(e) => setForm({ ...form, fingerprint: e.target.value })} placeholder="ABCD-1234-..." /> : null}
         {action?.kind === "revoke" ? <SelectField label="Motivo de la revocacion" value={form.kind ?? "ADMINISTRATIVE"} onChange={(v) => setForm({ ...form, kind: v })} options={Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))} /> : null}
+        {action?.kind === "replace" ? <TextareaField label="Paquete de reemplazo" value={form.replacement ?? ""} onChange={(e) => setForm({ ...form, replacement: e.target.value })} placeholder='{"identity":"...","signingKey":"..."}' hint="Lo muestra el comando de restauracion del Edge. Solo contiene datos publicos." /> : null}
         {action && action.kind !== "approve" ? <TextField label="Detalle" value={form.reason ?? ""} onChange={(e) => setForm({ ...form, reason: e.target.value })} /> : null}
       </ConfirmDialog>
     </section>

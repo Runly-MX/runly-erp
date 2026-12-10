@@ -67,7 +67,7 @@ export async function loadEdge({ dataDir, prisma }) {
   if (dbEdge?.value !== v.identity.edgeId || dbInstance?.value !== v.identity.edgeId) throw new EdgeError('La base de datos no pertenece a este Edge.', 'DATABASE_MISMATCH')
   if (state.upstream && v.identity.mode !== 'HYBRID') throw new EdgeError('Un Edge permanente no tiene instancia superior.', 'MODE_MISMATCH')
   return {
-    identity: v.identity, rootKey: state.rootKey, caCertPem: state.caCertPem, caKeyPem: readFileSync(join(dataDir, 'secrets', 'ca.key'), 'utf8'),
+    identity: v.identity, identityToken: state.identity, rootKey: state.rootKey, caCertPem: state.caCertPem, caKeyPem: readFileSync(join(dataDir, 'secrets', 'ca.key'), 'utf8'),
     signingPkcs8, admins: state.admins ?? [], dataDir, upstream: state.upstream ?? null,
   }
 }

@@ -513,7 +513,8 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
     // 2. folio lease when the device has little or nothing left (or never had one)
     let (need, req, epoch) = match lock(rt).and_then(|mut r| r.folio_lease_need(company_id)) { Ok(v) => v, Err(_) => return out };
     if need {
-        let body = serde_json::to_vec(&json!({ "requestId": req, "restoreEpoch": epoch, "size": 500 })).unwrap_or_default();
+        let high = lock(rt).and_then(|r| r.store.as_ref().ok_or_else(|| "STORE_UNAVAILABLE".to_string())?.folio_high_water(company_id)).unwrap_or(0);
+        let body = serde_json::to_vec(&json!({ "requestId": req, "restoreEpoch": epoch, "size": 500, "highWater": high })).unwrap_or_default();
         let ts = now();
         if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, &body)) {
             let url = format!("{base}/offline-devices/sync/folio-lease");
