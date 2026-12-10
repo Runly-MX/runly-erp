@@ -204,18 +204,28 @@ change the approved F06-BI panels without a request. To use it later, add it as 
 | Jelly texture | A7 | A06 | delivered, pinned, not used | `brand/jelly-texture.webp` | WebP | met | optional |
 | Impact, brace, celebration | A4, A4b, A6 | A07 | delivered, in use | see section 7 | WebP | met | |
 | 14 effects | A8 | A08 | delivered, in use | `audio/sfx/<cue>.{ogg,m4a}` | OGG + M4A | met per format | |
-| Music: menu, lobby and match loops | A09 | A09 | **not delivered**; code ready | `audio/menu-loop.{ogg,m4a}`, `audio/lobby-loop.{ogg,m4a}`, `audio/match-loop.{ogg,m4a}` | OGG (Opus) + M4A (AAC-LC) | 900 KB per loop and format | see A09 requirements below |
+| Music: menu, lobby and match loops | A09 | A09 | delivered, in use (F06-AFI) | see section 9 | OGG (Opus) + M4A (AAC-LC) | 695-996 KB per loop and format | Jelly World, Jelly Friends, Crystal Rush |
 | Final master and themed cover | A10 | A10 | not delivered | as A1 | WebP | as A1 | |
 
-**A09 requirements (what the code expects).**
-- Names exactly `menu-loop`, `lobby-loop`, `match-loop` in `audio/`, each as `.ogg` and `.m4a`. A file dropped there is
-  picked up by the build with no code change (`brand.js` globs `audio/**`; `AUDIO_SLOTS.music` lists the names).
-- Seamless loop: the game loops the whole decoded buffer (`loop = true`), so the file must start and end on the loop
-  point with no encoder padding audible at the seam. Check both formats: AAC adds priming samples.
-- 60-90 s, stereo, 44.1 or 48 kHz, peak at or under -1 dBFS (section 5). Recommended, not measured against real music
-  yet: integrated loudness about 8-10 LU below the effects, so the ducking under critical and results cues stays subtle.
-- The music bus does not go through the effects limiter, so the file's own peak is what reaches the output.
-- Playback: loaded lazily after the first user gesture, one track at a time, 600 ms crossfade between screens (menu,
-  lobby, match), at most two decoded buffers kept, stopped when sound or the music level is off. The shared "Música"
-  level of Runly Games controls it.
-- No provisional music is shipped meanwhile; with no file the slot stays silent.
+**A09 as integrated (F06-AFI).** The pre-delivery requirements that stood here are superseded by section 9: the loops
+use explicit loop bounds (not the whole buffer), the crossfade is 750 ms, and music and effects now share one protected
+output (AudioWorklet limiter, hard 0.75 ceiling).
+
+## 9. Delivered: A09 soundtrack (F06-AFI)
+
+Source: `runly-bump-premium-master-integration-v1-rc1.zip` (SHA-256 `de39ad75...26f4e`), delta `audio/`, originally
+`runly-bump-original-soundtrack-runtime-v1-rc1.zip`. Copied byte for byte, no re-encoding. Pinned in
+`audio/SOURCE.sha256`, provenance per file (source path and source SHA-256) in `audio/PROVENANCE.json`. The 48 files
+delivered earlier were re-checked against the same package and are unchanged.
+
+| File | Track | Use | Loop | Bytes | SHA-256 (source) |
+|---|---|---|---|---|---|
+| `audio/menu-loop.ogg` | Jelly World, 96 BPM | menu, setup, statistics, settings, lab | 80 s, 3,840,000 samples | 806,524 | `776f0fc8...` |
+| `audio/menu-loop.m4a` | | | | 995,931 | `544d77da...` |
+| `audio/lobby-loop.ogg` | Jelly Friends, 120 BPM | lobby | 64 s, 3,072,000 samples | 709,312 | `b28021f8...` |
+| `audio/lobby-loop.m4a` | | | | 792,477 | `ed3ac123...` |
+| `audio/match-loop.ogg` | Crystal Rush, 128 BPM | match, sudden death, results hold | 60 s, 2,880,000 samples | 695,014 | `d947d069...` |
+| `audio/match-loop.m4a` | | | | 751,180 | `0fc74e6e...` (512 padding samples, excluded by loopEnd) |
+
+Contracts: `docs/games/contracts/bump-a09/`. Integration, measurements and pending listening: `RUNLY_BUMP_F06AFI.md`.
+Remaining: A10 final master and themed cover; A7 jelly texture stays optional.
