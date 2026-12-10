@@ -17,6 +17,8 @@ import { createEdgeCommerceDeviceRouter, createEdgeCommerceAdminRouter } from '.
 import { createOfflineDeviceService } from '../services/offline-device-service.js'
 import { checkAdmin, EDGE_VERSION } from './edge-runtime.js'
 import { issueServerCert } from './edge-pki.js'
+import { createEdgeLocalAdminRouter } from './edge-local-admin.js'
+import { join } from 'node:path'
 
 const SESSION_MS = 8 * 3600_000
 // Device sync routes -> every resource/operation they exercise (the Edge must hold ALL of them). F03-B: a register under
@@ -91,7 +93,9 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   app.post('/auth/login', async (c) => {
     if (!loginOk(peer(c))) return c.json({ error: 'Demasiados intentos. Espera un minuto.', code: 'RATE_LIMITED' }, 429)
     const b = await c.req.json().catch(() => ({}))
-    const admin = checkAdmin(edge.admins, b.identifier, b.password)
+    let admins = edge.admins
+    try { admins = JSON.parse(readFileSync(join(edge.dataDir, 'edge.json'), 'utf8')).admins ?? admins } catch { /* keep the loaded list */ }
+    const admin = checkAdmin(admins, b.identifier, b.password)
     if (!admin) { await audit('edge.login.failed', null, { identifier: String(b.identifier ?? '').slice(0, 80) }); return c.json({ error: 'Credenciales inválidas.' }, 401) }
     const token = randomBytes(32).toString('base64url')
     sessions.set(token, { profileId: admin.profileId, exp: now() + SESSION_MS })
@@ -237,6 +241,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
   app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}) }))
+  app.route('/', createEdgeLocalAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, topology, delegation: delegationNow, audit }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
 
   app.notFound((c) => c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404))

@@ -1,0 +1,248 @@
+// F03-D checkpoint 1: a PERMANENT Edge from scratch, with no cloud at all. An empty PostgreSQL (current schema), the Edge
+// command line bootstraps company, outlet, initial administrator, roles, settings and payment method; the Edge's local
+// administration creates operators and supervisors, terminals, products with price and tax, stock by ledger adjustment
+// and folio series; two REAL Runly POS release-lab binaries are provisioned through the real wizard, renew without any
+// central instance, sell, and survive an Edge restart. Then the custody-authorized recoveries: an administrator password
+// reset (no universal credential) and the retirement of the Edge's operational key, which the registers apply at their
+// next renewal. Outbound access is denied by an owned proxy (registers and Edge); the machine's network is not touched.
+// Loopback only; synthetic keys and data. Not a physical LAN.
+//
+// Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-permanent-lab.mjs     LAB_KEEP=1 keeps the run dir
+import { spawn, execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID, createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { chromium } from 'playwright'
+import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
+import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
+import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
+import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
+
+const RUN = `f03d-permanent-${process.pid}-${randomUUID().slice(0, 8)}`
+const ROOT = join(tmpdir(), `runly-${RUN}`)
+const EVIDENCE = resolve('.artifacts', RUN)
+const checks = []
+const PIN = { cashier: '735204', supervisor: '482913' }
+const ADMIN = ['dueno@sucursal.test', 'contrasena-larga-de-lab'], NEW_PASSWORD = 'otra-contrasena-de-lab'
+let failed = false, transport
+const step = (name, ok, detail = '') => { checks.push({ name, ok, detail: String(detail) }); if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 320)}` : ''}`) }
+const info = (name, detail) => console.log(`INFO ${name} - ${String(detail).slice(0, 600)}`)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
+const why = (r) => r?.e ?? JSON.stringify(r?.v ?? r).slice(0, 240)
+const projection = () => readFileSync(resolve('prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8').match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)[0]
+const cli = (args, input) => { try { return runEdgeCli(args, input) } catch (e) { const last = String(e.stderr ?? e.stdout ?? e.message).trim().split('\n').pop(); try { return JSON.parse(last) } catch { return { ok: false, code: 'CLI', error: last } } } }
+
+if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/build-pos.mjs lab (${RELEASE_LAB_EXE})`)
+
+/** One Runly POS release-lab process driven over CDP (same driver as edge-pos-lab.mjs). */
+function pos(name, cdp) {
+  const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
+  t.launch = async () => {
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`, ...(transport.browserArgs ?? [])].join(' ') }, stdio: 'ignore' })
+    await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
+    t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
+    t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
+    t.page.setDefaultTimeout(20000)
+    await t.page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
+  }
+  t.kill = async () => {
+    await t.browser?.close().catch(() => {})
+    try { execFileSync('taskkill', ['/F', '/T', '/PID', String(t.app.pid)], { stdio: 'ignore' }) } catch { /* gone */ }
+    await until(async () => { try { await fetch(`http://127.0.0.1:${cdp}/json/version`); return false } catch { return true } }, 20000)
+    await sleep(600)
+  }
+  t.ev = (fn, a) => t.page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 160)}` }))
+  t.inv = (c, a) => t.ev(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [c, a])
+  t.sync = (base) => t.inv('sync_run', { baseUrl: base, real: true })
+  return t
+}
+
+let E, edge
+const T1 = pos('t1', await freeLabPort()), T2 = pos('t2', await freeLabPort())
+const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
+const labAppDirExisted = existsSync(LAB_APP_DIR)
+const metrics = {}
+try {
+  mkdirSync(ROOT, { recursive: true }); mkdirSync(EVIDENCE, { recursive: true })
+  process.env.RUNLY_LAB_SESSION = RUN
+  writeFileSync(join(ROOT, '.runly-lab-owner'), JSON.stringify({ owner: 'apps/local-runtime/scripts/edge-permanent-lab.mjs', run: RUN, pid: process.pid, project: 'runly', purpose: 'F03-D permanent Edge from scratch', createdAt: new Date().toISOString(), expires: new Date(Date.now() + 3600000).toISOString() }))
+  E = await startRealBackend({ empty: true }); E.sql(projection())
+  const db = E.db
+
+  // ---- P1. bootstrap from an empty database, no cloud ----
+  const dataDir = join(ROOT, 'edge-data'), custody = join(ROOT, 'edge-custody', 'root.json')
+  const boot = ['bootstrap', '--data', dataDir, '--custody', custody, '--database', E.databaseUrl, '--company-name', 'Abarrotes La Esquina', '--outlet-name', 'Sucursal Esquina', '--admin-name', 'Dueno', '--admin-email', ADMIN[0], '--identifier', ADMIN[0], '--tax', '16']
+  const t0 = performance.now()
+  const b = cli(boot, `${ADMIN[1]}\n`)
+  metrics.bootstrapMs = Math.round(performance.now() - t0)
+  const again = cli(['bootstrap', '--data', join(ROOT, 'edge-data-2'), '--custody', join(ROOT, 'edge-custody-2', 'root.json'), ...boot.slice(5)], `${ADMIN[1]}\n`)
+  const weak = cli(['bootstrap', '--data', join(ROOT, 'edge-data-3'), '--custody', join(ROOT, 'edge-custody-3', 'root.json'), ...boot.slice(5)], 'corta\n')
+  const roles = await db.role.findMany({ where: { companyId: b.companyId }, select: { key: true } })
+  step('P1. bootstrap on an EMPTY database creates company, outlet, initial administrator, three POS roles, settings and cash; PERMANENT identity; a second bootstrap on the same database and a weak password are refused',
+    b.ok && roles.length === 3 && (await db.posSettings.count()) === 1 && (await db.posPaymentMethod.count()) === 1 && again.code === 'DATABASE_NOT_EMPTY' && weak.code === 'WEAK_PASSWORD',
+    `${b.edgeId} roles=${roles.map((r) => r.key)} again=${again.code} weak=${weak.code} ${metrics.bootstrapMs}ms`)
+
+  // ---- Edge behind the owned deny proxy (outbound HTTP(S) refused for the Edge and both registers) ----
+  edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl })
+  const port = Number(new URL(edge.url).port)
+  const ca = JSON.parse(readFileSync(join(dataDir, 'edge.json'), 'utf8')).caCertPem
+  transport = await edgeFaultProxy({ targetUrl: edge.url, caCertPem: ca, caKeyPem: readFileSync(join(dataDir, 'secrets', 'ca.key'), 'utf8'), edgeId: b.edgeId })
+  await edge.stop(); edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env })
+  const URL_ = transport.url
+  let token = await adminLogin(URL_, ca, ...ADMIN)
+  const call = (method, path, body, tk = token) => edgeCall(`${URL_}${path}`, { method, ca, body, headers: { authorization: `Bearer ${tk}`, 'x-runly-company-id': b.companyId } })
+  const identity = (await edgeCall(`${URL_}/edge/identity`, { ca })).body?.data
+
+  // ---- P2. local administration: operators, terminals, catalog with price and tax, stock by ledger, series ----
+  const cashier = (await call('POST', '/edge/admin/operators', { name: 'Cajero', role: 'cashier' })).body?.data
+  const supervisor = (await call('POST', '/edge/admin/operators', { name: 'Supervisor', role: 'supervisor' })).body?.data
+  const badRole = await call('POST', '/edge/admin/operators', { name: 'Raro', role: 'root' })
+  const terminals = {}
+  for (const [k, n] of [['t1', 'Caja 1'], ['t2', 'Caja 2']]) terminals[k] = (await call('POST', '/edge/admin/terminals', { name: n })).body?.data?.id
+  const product = async (name, sku, price, taxRate) => (await call('POST', '/edge/admin/products', { name, sku, barcode: `750${Date.now().toString().slice(-9)}${sku.length}`, price, taxRate })).body?.data
+  const BULK = { ...(await product('Refresco 600', 'REF600', '25.00', 16)), sku: 'REF600' }
+  const LAST = { ...(await product('Pastel unico', 'PASTEL', '120.00', 16)), sku: 'PASTEL' }
+  const EXEMPT = { ...(await product('Tortilla kilo', 'TORKG', '22.00', 0)), sku: 'TORKG' }
+  const adjust = (p, quantityDelta, requestId = randomUUID()) => call('POST', `/edge/admin/products/${p.id}/stock`, { quantityDelta, reason: 'Inventario inicial', requestId })
+  const rid = randomUUID()
+  const a1 = await adjust(BULK, 40, rid), a1again = await adjust(BULK, 40, rid)
+  await adjust(LAST, 1); await adjust(EXEMPT, 30)
+  const over = await adjust(BULK, -100)
+  const series = {}
+  for (const [k, code] of [['t1', 'EA'], ['t2', 'EB']]) series[k] = (await call('POST', `/edge/terminals/${terminals[k]}/series`, { code })).body?.data
+  const level = (p) => db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => x?.quantity ?? null)
+  const moves = await db.catalogStockMovement.count({ where: { companyId: b.companyId, sourceType: 'MANUAL_ADJUSTMENT' } })
+  step('P2. local administration with no cloud: operator and supervisor (roles), two terminals, three products with price and tax (16% and exempt), stock entered only by idempotent ledger adjustment (same request twice = once; overdraw refused), one folio series per register',
+    cashier?.id && supervisor?.id && badRole.status === 400 && terminals.t1 && terminals.t2 && BULK.id && EXEMPT.taxRate === 0 && a1.status === 200 && a1again.status === 200 && (await level(BULK)) === 40 && over.status === 409 && moves === 3 && series.t1 && series.t2 && identity?.mode === 'PERMANENT' && identity.upstream === 'none',
+    `stock=${await level(BULK)} moves=${moves} over=${over.status}/${over.body?.code} series=${series.t1?.code ?? JSON.stringify(series.t1)},${series.t2?.code} mode=${identity?.mode}`)
+
+  // ---- P3. two Windows registers through the real wizard, pinned to the Edge fingerprint ----
+  const fpDisplay = b.fingerprint.toUpperCase().match(/.{1,4}/g).join('-')
+  await T1.launch(); await T2.launch()
+  const probe = await T1.inv('edge_probe', { apiUrl: URL_, fingerprint: fpDisplay })
+  async function wizard(t) {
+    const box = t.page.locator('#setupBody'), inputs = box.locator('input')
+    await inputs.nth(0).fill(URL_); await inputs.nth(1).fill(fpDisplay); await inputs.nth(2).fill(ADMIN[0]); await inputs.nth(3).fill(token ? ADMIN[1] : NEW_PASSWORD)
+    await box.getByRole('button', { name: 'Conectar' }).click()
+    if (!await until(async () => (await box.getByRole('button', { name: 'Continuar' }).count()) > 0, 20000)) return { ok: false, e: await t.page.locator('#setupMsg').textContent() }
+    await t.ev((id) => { const s = document.querySelectorAll('#setupBody select')[1]; s.value = id; s.dispatchEvent(new Event('change')) }, terminals[t.name])
+    await box.getByRole('button', { name: 'Continuar' }).click()
+    await until(async () => (await box.locator('.setup-users li').count()) > 0, 10000)
+    await t.ev(([pins]) => {
+      for (const li of document.querySelectorAll('#setupBody .setup-users li')) {
+        const pin = pins[li.querySelector('label span').textContent.split(' · ')[0]]; if (!pin) continue
+        li.querySelector('input[type=checkbox]').click()
+        const [x, y] = li.querySelectorAll('input[type=password]'); x.value = pin; y.value = pin
+      }
+    }, [{ Cajero: PIN.cashier, Supervisor: PIN.supervisor }])
+    await box.getByRole('button', { name: 'Vincular esta caja' }).click()
+    return { ok: !!await until(async () => (await box.locator('.setup-check').count()) > 0, 60000), e: await t.page.locator('#setupMsg').textContent() }
+  }
+  const w1 = await wizard(T1), w2 = await wizard(T2)
+  const st1 = (await T1.inv('identity_status')).v
+  step('P3. two release-lab Windows registers provisioned by the PERMANENT Edge through the real wizard (probe shows PERMANENT; trust = the Edge; operators from the local administration)',
+    probe.ok && probe.v.mode === 'PERMANENT' && w1.ok && w2.ok && st1?.instanceId === b.edgeId, `${why(probe)} ${w1.e} ${w2.e} ${st1?.instanceId}`)
+
+  const cart = (t, a, x) => t.ev(([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const till = (t, a, x) => t.ev(([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const sell = async (t, lines, tendered = '9000.00') => {
+    const c = (await cart(t, 'create')).v
+    for (const [sku, qty] of lines) { const r = await cart(t, 'add', { cartId: c.cartId, code: sku, qty }); if (!r.ok) return { prepared: r } }
+    const g = (await cart(t, 'get', { cartId: c.cartId })).v
+    const p = await cart(t, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount }); if (!p.ok) return { prepared: p }
+    const attemptId = randomUUID()
+    await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    const charge = await till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered }] })
+    if (!charge.ok) return { prepared: p, charge }
+    const tc = performance.now(), commit = await t.inv('edge_sale_commit', { saleId: charge.v.saleId })
+    return { charge, commit: commit.v, commitRaw: commit, commitMs: Math.round(performance.now() - tc), saleId: charge.v.saleId }
+  }
+  const login = (t) => t.inv('identity_login', { userId: cashier.id, pin: PIN.cashier })
+  await login(T1); await login(T2)
+  await T1.sync(URL_); await T2.sync(URL_)
+  const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); await t.page.locator('#tillOpen').click(); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
+  await openTill(T1, '500.00'); await openTill(T2, '300.00')
+
+  // ---- P4. selling: price, tax, folios, shared stock, last unit ----
+  const s1 = await sell(T1, [[BULK.sku, 2]]), s2 = await sell(T2, [[EXEMPT.sku, 1]])
+  const o1 = s1.saleId && await db.posOrder.findFirst({ where: { companyId: b.companyId, terminalId: terminals.t1 }, orderBy: { id: 'desc' } })
+  const o2 = s2.saleId && await db.posOrder.findFirst({ where: { companyId: b.companyId, terminalId: terminals.t2 }, orderBy: { id: 'desc' } })
+  const [r1, r2] = await Promise.all([sell(T1, [[LAST.sku, 1]]), sell(T2, [[LAST.sku, 1]])])
+  const race = [r1.commit?.state, r2.commit?.state].sort().join()
+  step('P4. registers sell through the Edge: 2 x 25.00 with 16% included (tax 6.90), an exempt item (tax 0.00), folios of each register\'s own series, stock 40 -> 38, and the single last unit goes to exactly one register',
+    s1.commit?.state === 'CONFIRMED_EDGE' && s2.commit?.state === 'CONFIRMED_EDGE' && String(o1?.taxAmount) === '6.9' && String(o1?.totalAmount) === '50' && String(o2?.taxAmount) === '0' && String(s1.charge?.v?.folio ?? '').startsWith('EA') && String(s2.charge?.v?.folio ?? '').startsWith('EB') && (await level(BULK)) === 38 && race === 'CONFIRMED_EDGE,VOIDED' && (await level(LAST)) === 0,
+    `${s1.commit?.state}/${s2.commit?.state} tax=${o1?.taxAmount}/${o2?.taxAmount} total=${o1?.totalAmount} folios=${s1.charge?.v?.folio},${s2.charge?.v?.folio} stock=${await level(BULK)} race=${race} ${why(s1.commitRaw ?? s1.charge ?? s1.prepared ?? {})}`)
+
+  // ---- P5. renewal with no cloud, restart, sessions ----
+  const ren = await T1.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: ADMIN[1] })
+  await edge.stop(); edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env })
+  const staleSession = await call('GET', '/edge/status')
+  token = await adminLogin(URL_, ca, ...ADMIN)
+  const afterRestart = await sell(T2, [[BULK.sku, 1]])
+  step('P5. a register renews its grant against the Edge with no central instance; after an Edge restart the old administrator session is gone (401) and the registers keep selling',
+    ren.ok && ren.v?.status === 'ACTIVE' && staleSession.status === 401 && afterRestart.commit?.state === 'CONFIRMED_EDGE', `${why(ren)} stale=${staleSession.status} ${afterRestart.commit?.state}`)
+
+  // ---- P6. administrator recovery by custody; no universal credential ----
+  const universal = await Promise.all([['admin', 'admin'], ['admin@runly', 'runly12345'], [ADMIN[0], '']].map(([i, p]) => edgeCall(`${URL_}/auth/login`, { method: 'POST', ca, body: { identifier: i, password: p } })))
+  const strayCustody = join(ROOT, 'otra-custodia.json')
+  writeFileSync(strayCustody, JSON.stringify({ ...JSON.parse(readFileSync(custody, 'utf8')), publicKey: JSON.parse(readFileSync(custody, 'utf8')).publicKey.replace(/^./, (ch) => (ch === 'A' ? 'B' : 'A')) }))
+  const resetArgs = (file) => ['admin-reset', '--data', dataDir, '--custody', file, '--database', E.databaseUrl, '--identifier', ADMIN[0]]
+  const noCustody = cli(resetArgs(join(ROOT, 'no-existe.json')), `${NEW_PASSWORD}\n`)
+  const wrong = cli(resetArgs(strayCustody), `${NEW_PASSWORD}\n`)
+  const inside = cli(resetArgs(join(dataDir, 'edge.json')), `${NEW_PASSWORD}\n`)
+  const reset = cli(resetArgs(custody), `${NEW_PASSWORD}\n`)
+  const oldPass = await edgeCall(`${URL_}/auth/login`, { method: 'POST', ca, body: { identifier: ADMIN[0], password: ADMIN[1] } })
+  token = await adminLogin(URL_, ca, ADMIN[0], NEW_PASSWORD)
+  const resetAudit = await db.auditLog.count({ where: { companyId: b.companyId, action: 'edge.admin.reset' } })
+  step('P6. administrator recovery: common or empty credentials are refused; a reset without custody, with another custody or with a "custody" inside the data directory is refused; with the root custody the password is replaced, the old one stops working with no restart, audited',
+    universal.every((r) => r.status === 401) && noCustody.code === 'CUSTODY_UNREADABLE' && wrong.code === 'CUSTODY_MISMATCH' && inside.code === 'CUSTODY_INSIDE_DATA' && reset.ok && oldPass.status === 401 && !!token && resetAudit === 1,
+    `universal=${universal.map((r) => r.status)} none=${noCustody.code} wrong=${wrong.code} inside=${inside.code} reset=${reset.ok} old=${oldPass.status} audit=${resetAudit}`)
+
+  // ---- P7. retirement of the operational key (custody), applied by the registers at renewal ----
+  const oldKid = ren.v?.kid
+  await edge.stop()
+  const rk = cli(['recover-key', '--data', dataDir, '--custody', custody, '--database', E.databaseUrl])
+  edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env })
+  token = await adminLogin(URL_, ca, ADMIN[0], NEW_PASSWORD)
+  const id2 = (await edgeCall(`${URL_}/edge/identity`, { ca })).body?.data
+  const beforeRenew = await sell(T2, [[BULK.sku, 1]])
+  info('P7 register 2 before renewing', `${beforeRenew.commit?.state ?? 'none'} ${why(beforeRenew.commitRaw ?? beforeRenew.charge ?? beforeRenew.prepared ?? {})}`)
+  const ren1 = await T1.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: NEW_PASSWORD })
+  const ren2 = await T2.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: NEW_PASSWORD })
+  const afterKey = await sell(T1, [[BULK.sku, 1]])
+  // The sale register 2 made before renewing could not verify the new key's ack: it stays pending, never confirmed blindly.
+  const resolved = beforeRenew.saleId ? await until(async () => { const r = await T2.inv('edge_sale_commit', { saleId: beforeRenew.saleId }); return r.v?.state === 'CONFIRMED_EDGE' ? r : null }, 120000, 3000) : null
+  const t2Orders = await db.posOrder.count({ where: { companyId: b.companyId, terminalId: terminals.t2 } }), t2Expected = 1 + (r2.commit?.state === 'CONFIRMED_EDGE' ? 1 : 0) + 1 + 1
+  step('P7b. the sale register 2 made after the retirement but before renewing stayed PENDING_VERIFICATION (the new key was not yet trusted); after renewing, the same sale is verified once (register 2 has exactly one Edge order per sale it made)',
+    beforeRenew.commit?.state === 'PENDING_VERIFICATION' && resolved?.v?.state === 'CONFIRMED_EDGE' && t2Orders === t2Expected, `${beforeRenew.commit?.state} -> ${resolved?.v?.state ?? why(resolved)} orders=${t2Orders}/${t2Expected}`)
+  const keyAudit = await db.auditLog.count({ where: { companyId: b.companyId, action: 'edge.key.recovered' } })
+  step('P7. recover-key with the root custody: identity generation 1 -> 2, a recovery-signed RETIRE retires the old key; both registers renew and their new grant is signed by the new key (not the retired one); sales continue; audited',
+    rk.ok && rk.retired?.includes(oldKid) && id2?.generation === 2 && ren1.ok && ren1.v?.kid === rk.kid && ren2.ok && ren2.v?.kid === rk.kid && rk.kid !== oldKid && afterKey.commit?.state === 'CONFIRMED_EDGE' && keyAudit === 1,
+    `gen=${id2?.generation} old=${oldKid} new=${rk.kid} r1=${ren1.v?.kid ?? why(ren1)} r2=${ren2.v?.kid ?? why(ren2)} sale=${afterKey.commit?.state} ${why(afterKey.commitRaw ?? afterKey.charge ?? {})}`)
+
+  // ---- P8. outbound access denied in a controlled way ----
+  const outside = await T1.inv('edge_probe', { apiUrl: 'https://outside.invalid', fingerprint: fpDisplay })
+  const denied = transport.fault.denied.some((r) => r.host === 'outside.invalid')
+  step('P8. the owned deny proxy refuses an external probe from a register while everything above ran over loopback with no central instance anywhere', !outside.ok && denied, why(outside))
+  info('B3-19 (unchanged, not reinterpreted)', 'the strict process/WebView2 connection census stays as reported in F03-B3')
+
+  metrics.saleCommitMs = [s1.commitMs, s2.commitMs, afterRestart.commitMs, afterKey.commitMs]
+  console.log(`METRICS ${JSON.stringify(metrics)}`)
+  writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
+} catch (err) {
+  step('lab aborted', false, err?.stack ?? err)
+} finally {
+  if (existsSync(EVIDENCE)) writeFileSync(join(EVIDENCE, 'checks.json'), JSON.stringify(checks, null, 2))
+  await T1.kill().catch(() => {}); await T2.kill().catch(() => {})
+  await edge?.stop?.().catch(() => {})
+  await transport?.stop().catch(() => {})
+  await E?.stop().catch((err) => { failed = true; console.error(`Own Edge database cleanup failed: ${err.message}`) })
+  await sleep(800)
+  if (existsSync(join(ROOT, '.runly-lab-owner')) && !process.env.LAB_KEEP) rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 })
+  if (!labAppDirExisted && existsSync(LAB_APP_DIR) && readdirSync(LAB_APP_DIR).length === 0) rmSync(LAB_APP_DIR, { recursive: true })
+  console.log(failed ? 'RESULT: FAIL' : 'RESULT: PASS')
+  process.exit(failed ? 1 : 0)
+}

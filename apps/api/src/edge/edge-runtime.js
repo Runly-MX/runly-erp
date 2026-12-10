@@ -98,3 +98,50 @@ export function checkAdmin(admins, identifier, password) {
   const got = hash(String(password ?? ''), a ? Buffer.from(a.salt, 'base64') : Buffer.alloc(16)) // same cost for unknown users
   return a && timingSafeEqual(expected, got) ? a : null
 }
+
+// ---- custody-authorized recovery (F03-D checkpoint 1) -------------------------------------------------------------
+// Both operations need the root custody file, which lives OUTSIDE the data directory: whoever only has the data
+// directory or the database cannot reset an administrator or replace the operational key. There is no universal
+// credential. Run them with the Edge service stopped for recover-key (it rewrites the identity and the signing key).
+export function openCustody(dataDir, custodyFile) {
+  if (!custodyFile || inside(dataDir, custodyFile)) throw new EdgeError('La custodia de la clave raíz debe quedar fuera del directorio de datos.', 'CUSTODY_INSIDE_DATA')
+  const state = JSON.parse(readFileSync(join(dataDir, 'edge.json'), 'utf8'))
+  let custody
+  try { custody = JSON.parse(readFileSync(custodyFile, 'utf8')) } catch { throw new EdgeError('No se pudo leer la custodia.', 'CUSTODY_UNREADABLE') }
+  const claims = JSON.parse(Buffer.from(state.identity.split('.')[0], 'base64url').toString('utf8'))
+  if (custody?.v !== 'runly.edge-root-custody/v1' || custody.edgeId !== claims.edgeId || custody.publicKey !== state.rootKey.publicKey) throw new EdgeError('La custodia no corresponde a este Edge.', 'CUSTODY_MISMATCH')
+  const privateKey = privateKeyFromPkcs8(custody.pkcs8)
+  if (rawPublicKey(privateKey) !== custody.publicKey) throw new EdgeError('La custodia está dañada.', 'CUSTODY_CORRUPT')
+  return { state, claims, privateKey }
+}
+
+/** Replaces (or creates) a local administrator's password, authorized by the root custody. */
+export function resetAdmin({ dataDir, custodyFile, identifier, password, profileId }) {
+  const { state } = openCustody(dataDir, custodyFile)
+  const existing = (state.admins ?? []).find((a) => a.identifier === identifier)
+  const profile = existing?.profileId ?? profileId
+  if (!profile) throw new EdgeError('Indica el perfil del administrador nuevo.', 'PROFILE_REQUIRED')
+  addAdmin({ dataDir, identifier, password, profileId: profile })
+  return { identifier, profileId: profile, replaced: Boolean(existing) }
+}
+
+/**
+ * Retires the operational key: new key, identity re-signed by the root with the next generation, and a RETIRE trust
+ * update signed by the root (the recovery authority terminals pinned) that retires every earlier key and adds the new
+ * one. Terminals apply it at their next renewal; anything signed later by an old key is refused.
+ * `trust` is the instance's current trust view (offline-device-service trust()) and `storeUpdates(list)` persists it.
+ */
+export async function recoverKey({ dataDir, custodyFile, trust, storeUpdates, signTrustUpdate, now = Date.now() }) {
+  const { state, claims, privateKey } = openCustody(dataDir, custodyFile)
+  const next = generateKeyPair(), kid = kidOf(next.publicKey)
+  const update = await signTrustUpdate({ instanceId: trust.instanceId, trustVersion: trust.trustVersion + 1, action: 'RETIRE', retireKids: trust.keys.map((k) => k.kid), keepKids: [], addKeys: [{ kid, publicKey: next.publicKey }], minGrantSerial: 0 }, signerFor(privateKey))
+  const identity = await signEdgeIdentity({ edgeId: claims.edgeId, mode: claims.mode, name: claims.name, companyId: claims.companyId, outletId: claims.outletId, signingKid: kid, caFingerprint: claims.caFingerprint, generation: claims.generation + 1, createdAt: now },
+    { kid: 'root', sign: signerFor(privateKey) })
+  // Order: the update is published first (verify-only until the new key is in place), then key and identity swap atomically.
+  await storeUpdates([...(trust.trustUpdates ?? []), update])
+  write(join(dataDir, 'secrets', 'signing.key.tmp'), next.pkcs8)
+  write(join(dataDir, 'edge.json.tmp'), JSON.stringify({ ...state, identity }, null, 1))
+  renameSync(join(dataDir, 'secrets', 'signing.key.tmp'), join(dataDir, 'secrets', 'signing.key'))
+  renameSync(join(dataDir, 'edge.json.tmp'), join(dataDir, 'edge.json'))
+  return { generation: claims.generation + 1, kid, retired: trust.keys.map((k) => k.kid), trustVersion: update.trustVersion }
+}

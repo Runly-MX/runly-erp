@@ -45,9 +45,9 @@ export function authorityFor({ topology, resource, op, delegation = null }) {
 // cross-register refunds. An EDGE_HYBRID Edge still needs a verified delegation naming each resource/operation
 // (authorityFor), so none of this is reachable by a hybrid Edge until the central instance delegates it (F03-C).
 export const EDGE_IMPLEMENTED = Object.freeze({
-  identity: ['read', 'configure', 'issue'], catalog: ['read', 'configure'], prices: ['read', 'configure'], taxes: ['read'],
+  identity: ['read', 'configure', 'issue'], catalog: ['read', 'configure'], prices: ['read', 'configure'], taxes: ['read', 'configure'],
   documentConfig: ['read'], audit: ['read', 'issue'],
-  folios: ['reserve'], inventory: ['read', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
+  folios: ['reserve'], inventory: ['read', 'configure', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
   refunds: ['read', 'return', 'consolidate'],
 })
 /** The Edge may serve `op` on `resource` now: it holds the authority AND the operation is implemented. */
