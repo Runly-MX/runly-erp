@@ -39,6 +39,8 @@ import BumpLab from "./BumpLab.jsx";
 import { ConnectionChip, OnlineLobby } from "./online/OnlineLobby.jsx";
 import Together, { InviteBanner } from "./online/Together.jsx";
 import { useBumpOnline } from "./online/useBumpOnline.js";
+import { createDiagnostics, labDiagnosticsOn } from "./diagnostics.js";
+import DiagPanel from "./hud/DiagPanel.jsx";
 
 const TIER_DPR = { ultra: 1, high: 1, balanced: 0.85, low: 0.7 };
 const prefersReduced = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -128,6 +130,28 @@ export default function BumpGame({ open, onExit, onClose }) {
   const recorded = useRef(false);
   const [tierNow, setTierNow] = useState("ultra");
   const tierRef = useRef("ultra");
+  // Device-lab diagnostics (F06-FRC): no collector, no panel and no listeners outside the lab.
+  const diagOn = useMemo(labDiagnosticsOn, []);
+  const diagRef = useRef(null);
+  const [diag, setDiag] = useState(null);
+  useEffect(() => {
+    if (!open || !diagOn) return undefined;
+    const d = createDiagnostics(); diagRef.current = d; setDiag(d);
+    return () => { d.dispose(); if (diagRef.current === d) diagRef.current = null; setDiag(null); };
+  }, [open, diagOn]);
+  const setupRef = useRef(setup); setupRef.current = setup;
+  const diagContext = useCallback(() => {
+    const r = screenRef.current === "match" ? run.current : null, c = canvasRef.current;
+    return {
+      run: r?.online ? r : null,
+      graphics: {
+        canvas: c ? [c.width, c.height] : null, dpr: globalThis.devicePixelRatio ?? 1, qualitySelected: setupRef.current.quality,
+        qualityEffective: art.current.quality, tier: statsRef.current.tier(), participants: r?.st?.players?.length ?? 0,
+        effects: statsRef.current.tier() !== "low", reducedMotion: reducedRef.current,
+      },
+      simulation: r ? { phase: r.st.mode.phase, round: r.st.mode.round, tick: r.st.mode.tick, sudden: Boolean(r.st.sudden?.active), ratio: r.realMs ? +((r.st.mode.tick * 1000) / 60 / r.realMs).toFixed(3) : null } : null,
+    };
+  }, []);
 
   const quality = setup.quality !== "auto" ? setup.quality
     : Math.min(globalThis.innerWidth ?? 1000, globalThis.innerHeight ?? 1000) < 540 || tierNow === "balanced" || tierNow === "low" ? "light" : "standard";
@@ -267,11 +291,17 @@ export default function BumpGame({ open, onExit, onClose }) {
       const tier = statsRef.current.push(elapsed * 1000);
       if (tier !== tierRef.current) { tierRef.current = tier; setTierNow(tier); }
       const live = readyRef.current && !pausedRef.current;
+      const dg = diagRef.current;
+      dg?.frame(elapsed * 1000);
       if (live) {
+        let steps = 0;
+        const simAt = dg ? performance.now() : 0;
         r.fixed.advance(elapsed, () => {
+          steps++;
           if (r.online) { r.tick(frameOf(controlsRef.current)); return; }
           for (const e of tickRun(r, frameOf(controlsRef.current), now)) { e.k = r.st.mode.tick; feedFx(e, now); audioRef.current.event(e); if (e.type === "matchEnd") onMatchEnd(e); }
         });
+        if (dg && steps) dg.sim((performance.now() - simAt) / steps, steps);
         r.realMs += Math.min(elapsed, 0.25) * 1000;
         r.worldMs += elapsed * 1000;
       }
@@ -284,12 +314,14 @@ export default function BumpGame({ open, onExit, onClose }) {
       if (canvas.width > 1) {
         const ratio = canvas.width / Math.max(1, canvas.clientWidth);
         if (now - insetAt > 250) { insetAt = now; insets = measureInsets(canvas, ratio); }
+        const drawAt = dg ? performance.now() : 0;
         rendererRef.current.render(ctx, {
           st: r.st, prev: r.prev, alpha: live && !r.online ? Math.min(1, r.fixed.alpha()) : 1, art: art.current, view: r.view,
           opts: { reduced: reducedRef.current, effects: statsRef.current.tier() !== "low", inspector: {}, nowMs: now, worldMs: r.worldMs, frame: { insets }, me: r.online ? (r.slot ?? -1) : 0 },
           fx: fxRef.current, vfx: vfxRef.current,
           width: canvas.width, height: canvas.height, ratio,
         });
+        if (dg) dg.render(performance.now() - drawAt);
       }
       const h = hudOf(r.st);
       const k = hudKey(h);
@@ -411,6 +443,7 @@ export default function BumpGame({ open, onExit, onClose }) {
                 <div className="bump-chip whitespace-nowrap pl-2" data-testid="bump-brand-chip">{ICON && <img src={ICON} srcSet={ICON_SET} alt="" aria-hidden className="bump-chip-icon" decoding="async" />}<span className="font-semibold">Runly Bump</span><span className="text-white/65 max-[440px]:hidden">Labs</span></div>
               )}
               <div className="pointer-events-auto flex items-center gap-2">
+                {diag && <DiagPanel diag={diag} getContext={diagContext} audio={audioRef.current} prefs={prefs} />}
                 {inMatch && !matchEnd && !isOnline && <button type="button" className="bump-icon-btn" onClick={paused ? resume : pause} disabled={!ready} aria-label={paused ? "Reanudar" : "Pausar"} data-testid="bump-pause">{paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}</button>}
                 <button type="button" className="bump-icon-btn" onClick={toggleSound} aria-label={audible ? "Silenciar" : "Activar sonido"} aria-pressed={!audible} data-testid="bump-sound">{audible ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}</button>
                 <button type="button" className="bump-icon-btn" onClick={exit} aria-label={isOnline || net ? "Salir de la sala y volver a los juegos" : "Volver a los juegos"}><LayoutGrid size={18} aria-hidden /></button>

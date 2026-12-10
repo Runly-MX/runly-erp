@@ -72,3 +72,20 @@ test("44.1 kHz contexts keep 5 ms of lookahead and the same ceiling", () => {
   let peak = 0; for (const v of y) peak = Math.max(peak, Math.abs(v));
   assert.ok(peak <= 0.75 + 1e-6);
 });
+
+test("the lab window is independent: reading it resets only itself, the cumulative stats keep counting", () => {
+  const lim = new PeakLimiter({ sampleRate: 48000, ceiling: 0.75, lookaheadMs: 5, releaseMs: 85, channels: 2 });
+  const loud = [new Float32Array(4800).fill(1.2), new Float32Array(4800).fill(1.2)], out = [new Float32Array(4800), new Float32Array(4800)];
+  lim.process(loud, out, 4800);
+  const w1 = { ...lim.win }; lim.resetWindow();
+  assert.ok(w1.minGain < 0.7 && w1.limited > 0 && w1.frames === 4800, JSON.stringify(w1));
+  assert.equal(lim.win.frames, 0);
+  assert.equal(lim.stats.frames, 4800, "cumulative stats untouched by the window reset");
+  assert.ok(lim.stats.minGain < 0.7);
+  const quiet = [new Float32Array(48000).fill(0.1), new Float32Array(48000).fill(0.1)], out2 = [new Float32Array(48000), new Float32Array(48000)];
+  lim.process(quiet, out2, 48000); // the release (85 ms constant) recovers within this second
+  lim.resetWindow();
+  lim.process(quiet, out2, 48000);
+  assert.ok(lim.win.minGain > 0.999 && lim.win.limited === 0, `a window after the recovery is clean: ${JSON.stringify(lim.win)}`);
+  assert.ok(lim.stats.minGain < 0.7, "the cumulative minimum keeps the loud moment");
+});

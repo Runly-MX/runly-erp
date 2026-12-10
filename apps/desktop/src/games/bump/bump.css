@@ -58,6 +58,12 @@
 .bump-panel label, .bump-panel label span,
 .bump-setup label, .bump-setup label span { color: rgba(237, 246, 255, 0.86); }
 .bump-setup label + span { color: rgba(237, 246, 255, 0.62); }
+/* F06-FRC device-lab diagnostics: only ever rendered inside the lab, over the HUD's right side. */
+.bump-diag {
+  position: fixed; z-index: 30; right: max(env(safe-area-inset-right), 10px); top: calc(max(env(safe-area-inset-top), 10px) + 56px);
+  width: min(340px, calc(100vw - 20px)); max-height: calc(100dvh - 76px - env(safe-area-inset-bottom)); border-radius: 12px; color: #fff;
+  background: linear-gradient(180deg, rgba(22, 34, 61, 0.97), rgba(16, 26, 48, 0.98)); border: 1px solid rgba(160, 203, 255, 0.25);
+}
 
 /* F03 match shell: setup, HUD, banners, results. Same rule 7 (no backdrop-filter over the canvas). */
 .bump-setup { background: radial-gradient(120% 80% at 50% 0%, #22407e 0%, #101a30 70%); z-index: 5; }

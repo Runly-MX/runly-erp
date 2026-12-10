@@ -78,7 +78,7 @@ export function createBumpAudio(prefsSource, {
   worklet = limiterUrl(),
 } = {}) {
   let ctx = null, sfxBus = null, musicBus = null, master = null, limiter = null, fallback = null, meter = null, noise = null, disposed = false, player = null;
-  let hidden = false, limiterStats = null, recording = null, statsWaiters = [];
+  let hidden = false, limiterStats = null, recording = null, statsWaiters = [], windowWaiters = [];
   const mixer = createMixer();
   const nodes = new Map(); // mixer voice -> { gain, srcs, left }
   const buffers = new Map();
@@ -118,6 +118,7 @@ export function createBumpAudio(prefsSource, {
 
   function onLimiterMessage(m) {
     if (m?.type === "stats") { limiterStats = m.stats; const w = statsWaiters; statsWaiters = []; for (const f of w) f(m.stats); }
+    else if (m?.type === "window") { const w = windowWaiters; windowWaiters = []; for (const f of w) f(m.stats); }
     else if (m?.type === "pcm" && recording) { recording.chunks.push(m.pcm); recording.frames += m.pcm.length / 2; }
   }
 
@@ -270,6 +271,11 @@ export function createBumpAudio(prefsSource, {
     // Highest absolute sample at the limiter output since the last call (only with measure: true; checks and the lab).
     peak() { if (!meter) return null; const a = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(a); for (const x of a) peak = Math.max(peak, Math.abs(x)); const p = peak; peak = 0; return p; },
     limiterStats: limiterSnapshot,
+    // Lab panel: limiter activity since the previous call (its own window; the cumulative stats are untouched).
+    limiterWindow() {
+      if (!limiter) return Promise.resolve(fallback ? { fallback: true } : null);
+      return new Promise((ok) => { windowWaiters.push(ok); limiter.port.postMessage({ type: "window" }); setTimeout(() => ok(null), 500); });
+    },
     // Labs only: records the limiter output (16-bit PCM, context rate). stop -> { sampleRate, frames, pcm: Int16Array }.
     record(onOff) {
       if (!limiter) return null;

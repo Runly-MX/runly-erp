@@ -136,7 +136,7 @@ export function createMusicPlayer({ getCtx, out, load, tight = false }) {
     want: () => want,
     stats: () => ({
       ...stats, failures: [...stats.failures], loads: { ...stats.loads },
-      playing: current()?.track ?? null, sources: live().length, nodes: live().length * 4 + (duckNode ? 1 : 0),
+      playing: current()?.track ?? null, ducked: duckUntil > (getCtx()?.currentTime ?? 0), sources: live().length, nodes: live().length * 4 + (duckNode ? 1 : 0),
       buffers: [...buffers.keys()], decodedBytes: [...buffers.values()].reduce((n, b) => n + b.length * b.numberOfChannels * 4, 0),
     }),
   };

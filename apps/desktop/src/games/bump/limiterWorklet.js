@@ -22,15 +22,18 @@ export class PeakLimiter {
     this.resetStats();
   }
 
-  resetStats() { this.stats = { inPeak: 0, outPeak: 0, minGain: 1, overCeiling: 0, clipped: 0, frames: 0 }; }
+  resetStats() { this.stats = { inPeak: 0, outPeak: 0, minGain: 1, overCeiling: 0, clipped: 0, frames: 0 }; this.resetWindow(); }
+  // A second, independent window for the lab diagnostics panel: reading it never resets the cumulative stats above.
+  resetWindow() { this.win = { inPeak: 0, outPeak: 0, minGain: 1, limited: 0, frames: 0 }; }
 
   // Processes `frames` samples of `inp` (array of channel Float32Arrays, may be empty = silence) into `out`.
   process(inp, out, frames) {
-    const { L, ceiling, ch, delay, qv, qi, hr } = this, s = this.stats, cap = L + 1;
+    const { L, ceiling, ch, delay, qv, qi, hr } = this, s = this.stats, w = this.win, cap = L + 1;
     for (let k = 0; k < frames; k++) {
       let peak = 0;
       for (let c = 0; c < ch; c++) { const x = inp[c] ? inp[c][k] : (inp[0] ? inp[0][k] : 0); const a = x < 0 ? -x : x; if (a > peak) peak = a; delay[c][this.pos] = x; }
       if (peak > s.inPeak) s.inPeak = peak;
+      if (peak > w.inPeak) w.inPeak = peak;
       const r = peak > ceiling ? ceiling / peak : 1;
       const n = this.n++;
       while (this.qt !== this.qh && qv[(this.qt - 1 + cap) % cap] >= r) this.qt = (this.qt - 1 + cap) % cap;
@@ -41,6 +44,8 @@ export class PeakLimiter {
       let b = this.sum / L; if (b > 1) b = 1;
       this.g = b < this.g ? b : this.g + (b - this.g) * this.rel;
       if (this.g < s.minGain) s.minGain = this.g;
+      if (this.g < w.minGain) w.minGain = this.g;
+      if (this.g < 0.999) w.limited++;
       const rd = (this.pos + 1) % L;
       for (let c = 0; c < ch; c++) {
         let y = delay[c][rd] * this.g;
@@ -48,13 +53,14 @@ export class PeakLimiter {
         if (a > ceiling + 1e-6) { s.overCeiling++; y = y < 0 ? -ceiling : ceiling; } // never expected: counted, then held
         if (a >= 1) s.clipped++;
         if (a > s.outPeak) s.outPeak = Math.min(a, ceiling);
+        if (a > w.outPeak) w.outPeak = Math.min(a, ceiling);
         if (out[c]) out[c][k] = y;
       }
       this.pos = rd;
       // Re-sum the mean now and then so floating error can never creep above the minimum.
       if ((n & 0xffff) === 0) { let t = 0; for (let i = 0; i < L; i++) t += hr[i]; this.sum = t; }
     }
-    s.frames += frames;
+    s.frames += frames; w.frames += frames;
   }
 }
 
@@ -70,6 +76,7 @@ if (typeof registerProcessor === "function" && typeof AudioWorkletProcessor === 
       this.port.onmessage = (e) => {
         const m = e.data ?? {};
         if (m.type === "stats") { this.port.postMessage({ type: "stats", id: m.id, stats: { ...this.lim.stats } }); if (m.reset) this.lim.resetStats(); }
+        else if (m.type === "window") { this.port.postMessage({ type: "window", stats: { ...this.lim.win } }); this.lim.resetWindow(); }
         else if (m.type === "record") this.rec = m.on ? { buf: [], frames: 0 } : (this.flush(), null);
       };
     }
