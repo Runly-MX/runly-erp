@@ -328,7 +328,8 @@ passed three runs in a row (24/24 each). The other 227 checks of that run passed
 | `4efd71b35` | Runtime: cover, backdrops, parallax, markers, shadow, effects, realtime mix, A09 hooks |
 | `6df551e9c` | F06-AVI browser verification script |
 | `9a98e6a5e` | Per-phase performance script, private-API guard |
-| (this close) | Reduced motion skips the undrawn effect strips; inventory and this report |
+| `d69cedc35` | Reduced motion skips the undrawn effect strips; verify snapshot at play start |
+| `4089da9fb` | Inventory sections 7-8 and this report |
 
 ## 15. Result types and pending work
 
