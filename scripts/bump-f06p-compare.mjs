@@ -12,7 +12,7 @@ const BEFORE = resolve(arg('before', '.e2e/shots/runly-bump-f06/captures'))
 const AFTER = resolve(arg('after', '.e2e/shots/runly-bump-f06p/after'))
 const OUT = resolve(arg('out', '.e2e/shots/runly-bump-f06p/compare'))
 // The states F06-P changes: matches, collapses, lobby, reconnecting, menu, settings and the catalog card.
-const PICK = /-(01|02|06|10|11|12|13|14|15|16|17|22|23|24|27|28)-/
+const PICK = new RegExp(`-(${arg('pick', '01|02|06|10|11|12|13|14|15|16|17|22|23|24|27|28')})-`)
 
 const names = readdirSync(AFTER).filter((f) => f.endsWith('.png') && PICK.test(f) && existsSync(join(BEFORE, f)))
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true })
@@ -23,8 +23,8 @@ for (const f of names) {
   const img = (dir) => `data:image/png;base64,${readFileSync(join(dir, f)).toString('base64')}`
   await page.setContent(`<body style="margin:0;background:#0b1020;color:#edf6ff;font:600 16px system-ui">
     <div style="display:flex;gap:16px;padding:16px;align-items:flex-start">
-      <figure style="margin:0;flex:1"><figcaption>Antes (F06)</figcaption><img src="${img(BEFORE)}" style="width:100%"></figure>
-      <figure style="margin:0;flex:1"><figcaption>Después (F06-P)</figcaption><img src="${img(AFTER)}" style="width:100%"></figure>
+      <figure style="margin:0;flex:1"><figcaption>${arg('before-label', 'Antes (F06)')}</figcaption><img src="${img(BEFORE)}" style="width:100%"></figure>
+      <figure style="margin:0;flex:1"><figcaption>${arg('after-label', 'Después (F06-P)')}</figcaption><img src="${img(AFTER)}" style="width:100%"></figure>
     </div><p style="padding:0 16px 16px;margin:0;font-weight:400">${f}</p></body>`)
   await page.waitForFunction(() => [...document.images].every((i) => i.complete))
   await page.screenshot({ path: join(OUT, f), fullPage: true })
