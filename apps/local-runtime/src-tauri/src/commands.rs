@@ -25,9 +25,10 @@ pub(crate) fn guard(w: &WebviewWindow) -> Result<(), String> {
 }
 pub(crate) fn now() -> i64 {
     let real = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    // Debug builds only: the lab simulates a moved system clock across restarts.
-    let offset = if cfg!(debug_assertions) { std::env::var("RUNLY_LR_CLOCK_OFFSET_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0) } else { 0 };
-    real + offset
+    // Debug and lab builds only (compiled out of the product): the lab simulates a register whose clock is wrong.
+    #[cfg(any(debug_assertions, feature = "lab"))]
+    let real = real + std::env::var("RUNLY_LR_CLOCK_OFFSET_MS").ok().and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
+    real
 }
 pub(crate) fn lock<'a>(rt: &'a Rt) -> Result<std::sync::MutexGuard<'a, Runtime>, String> {
     rt.lock().map_err(|_| "STATE_POISONED".into())

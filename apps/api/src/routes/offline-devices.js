@@ -60,7 +60,7 @@ export function createOfflineDevicesRouter({ prisma, getUserContext, resolveTena
 
 // F01-E: device-authenticated read of the cashier catalog projection. NO user session (the device proves possession
 // of its provisioned key); mount it without the user auth middleware.
-export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false, commercialAuthority = null, commerceHold = null, leaseReattest = null }) {
+export function createOfflineDeviceSyncRouter({ prisma, service, projection, supabaseAdmin, now, sharedStock = false, commercialAuthority = null, commerceHold = null, leaseReattest = null, restoreReconcile = null, signGrant = null }) {
   const app = new Hono()
   const devices = service ?? createOfflineDeviceService({ prisma })
   const catalog = projection ?? createOfflineCatalogProjectionService({ prisma, instanceId: devices.instanceId, supabaseAdmin, ...(now ? { now } : {}) })
@@ -98,8 +98,11 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const series = await folios.deviceSeries({ companyId: device.companyId, terminalId: device.terminalId })
       if (!series) throw new OfflineDeviceError('La terminal no tiene una serie de folios para dispositivo.', 409, 'NO_SERIES')
       const lease = await folios.grantLease({ companyId: device.companyId, seriesId: series.id, deviceId: device.id, size: Number(size) || 500, restoreEpoch: Number(restoreEpoch) || 0, requestId, floor: Number(highWater) || 0 })
+      const out = { leaseId: lease.leaseId, seriesId: series.id, from: lease.from, to: lease.to, epoch: lease.epoch, purpose: purpose === 'CONTINGENCY' ? 'CONTINGENCY' : 'NORMAL' }
+      // F03-E: an Edge signs the grant; the register keeps it as the only accepted evidence after a restore.
+      if (signGrant) out.evidence = await signGrant({ ...out, series: series.code, outletId: series.outletId, terminalId: series.terminalId }, device)
       return c.json({ series: { seriesId: series.id, code: series.code, outletId: series.outletId, terminalId: series.terminalId, generation: series.generation, status: series.status },
-        lease: { leaseId: lease.leaseId, seriesId: series.id, from: lease.from, to: lease.to, epoch: lease.epoch, purpose: purpose === 'CONTINGENCY' ? 'CONTINGENCY' : 'NORMAL' }, replayed: Boolean(lease.replayed) })
+        lease: out, replayed: Boolean(lease.replayed) })
     } catch (err) { return fail(c, err) }
   })
   app.get('/offline-devices/sync/stock-quotas', async (c) => {
@@ -141,7 +144,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await proven(c, raw)
       const { ops } = parse(raw)
       // F03-D: a restored Edge in quarantine leaves new operations unanswered (they stay pending on the register).
-      const held = commerceHold && Array.isArray(ops) ? await Promise.all(ops.map((op) => commerceHold(op))) : []
+      const held = commerceHold && Array.isArray(ops) ? await Promise.all(ops.map((op) => commerceHold(op, device))) : []
       const acks = await importer.ingest(device, held.length ? ops.filter((_, i) => !held[i]) : ops)
       return c.json({ acks, held: held.filter(Boolean).length, serverTime: clock() })
     } catch (err) { return fail(c, err) }
@@ -154,6 +157,18 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await proven(c, raw)
       const r = await leaseReattest(device, parse(raw).leases)
       return r ? c.json({ results: r, serverTime: clock() }) : c.json({ error: 'No hay una recuperación en curso.', code: 'NO_RECOVERY' }, 409)
+    } catch (err) { return fail(c, err) }
+  })
+  // F03-E: clock-free restore reconciliation (boundary sequence + which acknowledged operations the restore lacks).
+  app.post('/offline-devices/sync/restore-reconcile', async (c) => {
+    if (!restoreReconcile) return c.json({ error: 'No encontrado.', code: 'NOT_FOUND' }, 404)
+    try {
+      const raw = await rawBody(c)
+      const device = await proven(c, raw)
+      const r = await restoreReconcile(device, parse(raw))
+      if (r.code === 'NO_RECOVERY') return c.json({ error: 'No hay una recuperación en curso.', code: 'NO_RECOVERY' }, 409)
+      if (r.code) return c.json({ error: 'Solicitud inválida.', code: r.code }, 400)
+      return c.json({ ...r, serverTime: clock() })
     } catch (err) { return fail(c, err) }
   })
   app.post('/offline-devices/sync/commerce-recovery', async (c) => {

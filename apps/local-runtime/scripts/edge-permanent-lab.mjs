@@ -38,10 +38,10 @@ const cli = (args, input) => { try { return runEdgeCli(args, input) } catch (e) 
 if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/build-pos.mjs lab (${RELEASE_LAB_EXE})`)
 
 /** One Runly POS release-lab process driven over CDP (same driver as edge-pos-lab.mjs). */
-function pos(name, cdp) {
+function pos(name, cdp, extraEnv = {}) {
   const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
   t.launch = async () => {
-    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`, ...(transport.browserArgs ?? [])].join(' ') }, stdio: 'ignore' })
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, ...transport.env, ...extraEnv, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${cdp}`, ...(transport.browserArgs ?? [])].join(' ') }, stdio: 'ignore' })
     await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
     t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
     t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -61,7 +61,10 @@ function pos(name, cdp) {
 }
 
 let E, edge
-const T1 = pos('t1', await freeLabPort()), T2 = pos('t2', await freeLabPort())
+// F03-E: the two registers run with WRONG clocks the whole time (4 minutes behind / ahead of the Edge, inside the
+// 5-minute request-proof window); recovery after a restore must not depend on them.
+const SKEW = { t1: -240_000, t2: 240_000 }
+const T1 = pos('t1', await freeLabPort(), { RUNLY_LR_CLOCK_OFFSET_MS: String(SKEW.t1) }), T2 = pos('t2', await freeLabPort(), { RUNLY_LR_CLOCK_OFFSET_MS: String(SKEW.t2) })
 const LAB_APP_DIR = join(process.env.LOCALAPPDATA ?? '', 'mx.runly.pos.lab')
 const labAppDirExisted = existsSync(LAB_APP_DIR)
 const metrics = {}
@@ -315,9 +318,15 @@ try {
     `files=${readdirSync(backups).length} bytes=${last.bytes} ms=${last.ms} removed=${JSON.stringify(last.retention?.removed)} ${bk.map((x) => x.code ?? '').join(',')}`)
   metrics.backup = { bytes: last.bytes, ms: last.ms }
 
-  // operations AFTER the backup: they exist only on the registers once the server is lost
+  // operations AFTER the backup: they exist only on the registers once the server is lost. F03-E: register 1 also gets a
+  // NEW folio range after the backup (its exclusive contingency lease; the grant itself carries no stock and the Edge
+  // answers it 400, which does not matter here), which the restored Edge cannot know.
+  const lateGrant = await call('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [] })
+  const latePrep = await T1.inv('edge_contingency_prepare')
   const post = [await sell(T1, [[BULK.sku, 2]]), await sell(T2, [[EXEMPT.sku, 1]])]
   const crashOrders = await db.posOrder.count({ where: { companyId: b.companyId } }), crashBulk = await level(BULK), crashExempt = await level(EXEMPT)
+  const crashLeases = await db.posFolioLease.findMany({ select: { id: true, rangeFrom: true, rangeTo: true } })
+  info('late range', `grant=${lateGrant.status}/${lateGrant.body?.code ?? ''} prepare=${why(latePrep)}`)
   await edge.stop()
 
   // refusals: damaged backup, another company's backup, wrong recovery key, non-empty targets
@@ -358,6 +367,12 @@ try {
   const rpo = { afterBackup: crashOrders - lostBefore, recovered: (await rdb.posOrder.count({ where: { companyId: b.companyId } })) - lostBefore }
   metrics.rpo = { ...rpo, lostRegisterOperations: crashOrders - (await rdb.posOrder.count({ where: { companyId: b.companyId } })) }
   const rlevel = (p) => rdb.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => x?.quantity ?? null)
+  const rLeases = await rdb.posFolioLease.findMany({ select: { id: true, rangeFrom: true, rangeTo: true } })
+  const sameLeases = crashLeases.every((l) => rLeases.some((r) => r.id === l.id && r.rangeFrom === l.rangeFrom && r.rangeTo === l.rangeTo))
+  const reattested = await rdb.auditLog.count({ where: { action: 'edge.recovery.lease_reattested' } })
+  step('D4b. F03-E with real registers whose clocks are 4 minutes behind and ahead: every folio range granted after the backup (the late contingency range included) is re-declared with the Edge-signed evidence and recorded again; nothing was refused',
+    latePrep.ok && latePrep.v?.lease?.ok === true && crashLeases.some((l) => String(l.id) === latePrep.v.lease.leaseId) && sameLeases && reattested >= 1 && (await rdb.auditLog.count({ where: { action: 'edge.recovery.lease_conflict' } })) === 0,
+    `crash=${crashLeases.length} restored=${rLeases.length} same=${sameLeases} reattested=${reattested} skew=${JSON.stringify(SKEW)}`)
   step('D4. registers migrate their trust (renewal applies the root-signed RETIRE, new grants signed by the restored server\'s new key) and re-deliver what the Edge acknowledged after the backup: every order and stock level is back as before the loss; in quarantine stock administration is refused',
     rr1.ok && rr1.v?.kid === restored.kid && rr2.ok && rr2.v?.kid === restored.kid && !!recovered && rpo.afterBackup >= 2 && metrics.rpo.lostRegisterOperations === 0 && (await rlevel(BULK)) === crashBulk && (await rlevel(EXEMPT)) === crashExempt && blockedAdjust.status === 409 && blockedAdjust.body?.code === 'EDGE_RECOVERY_REQUIRED',
     `kid=${rr1.v?.kid ?? why(rr1)}/${restored.kid} rpo=${JSON.stringify(metrics.rpo)} bulk=${await rlevel(BULK)}/${crashBulk} exempt=${await rlevel(EXEMPT)}/${crashExempt} adjust=${blockedAdjust.status}/${blockedAdjust.body?.code} post=${post.map((x) => x.commit?.state)}`)
@@ -367,9 +382,9 @@ try {
   const done = await call('POST', '/edge/admin/recovery/complete')
   const released = quarantined.saleId ? await until(async () => { const r = await T1.inv('edge_sale_commit', { saleId: quarantined.saleId }); return r.v?.state === 'CONFIRMED_EDGE' ? r : null }, 120000, 3000) : null
   const adjustAfter = await adjust(BULK, 5)
-  step('D5. a NEW sale during quarantine is held (PENDING_VERIFICATION, nothing consumed); the administrator sees the deliveries since the backup and closes the recovery (audited); the held sale is then confirmed once and administration works again',
-    quarantined.commit?.state === 'PENDING_VERIFICATION' && view?.state === 'RECOVERY_REQUIRED' && done.status === 200 && done.body?.data?.state === 'RECOVERED' && released?.v?.state === 'CONFIRMED_EDGE' && adjustAfter.status === 200 && (await rdb.auditLog.count({ where: { action: 'edge.recovery.completed' } })) === 1,
-    `held=${quarantined.commit?.state} view=${view?.state} delivered=${JSON.stringify(view?.deliveredSinceBackup)} done=${done.status} released=${released?.v?.state ?? why(released)} adjust=${adjustAfter.status}`)
+  step('D5. a NEW sale during quarantine (register 1, clock 4 minutes behind: its timestamp is BEFORE the restore) is held by sequence (PENDING_VERIFICATION, nothing consumed); the administrator sees both registers reported and closes the recovery (audited); the held sale is then confirmed once and administration works again',
+    quarantined.commit?.state === 'PENDING_VERIFICATION' && view?.state === 'RECOVERY_REQUIRED' && view.registers?.filter((r) => r.reported).length === 2 && done.status === 200 && done.body?.data?.state === 'RECOVERED' && released?.v?.state === 'CONFIRMED_EDGE' && adjustAfter.status === 200 && (await rdb.auditLog.count({ where: { action: 'edge.recovery.completed' } })) === 1,
+    `held=${quarantined.commit?.state} view=${view?.state} registers=${JSON.stringify(view?.registers?.map((r) => ({ b: r.boundarySeq, req: r.unknown, ok: r.reported })))} done=${done.status} released=${released?.v?.state ?? why(released)} adjust=${adjustAfter.status}`)
 
   // the lost server comes back: its key was retired, so nothing it acknowledges counts any more
   await edge.stop()

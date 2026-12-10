@@ -98,18 +98,47 @@ impl Store {
 
     /// Due commercial operations in journal order, marked IN_FLIGHT in the same transaction. Operations in
     /// reconciliation are re-asked periodically (the reply tells whether a person resolved them).
-    /// F03-D: the Edge this register delivers to was restored from a backup taken at `since`. Every commercial operation
-    /// it acknowledged from then on (minus a clock margin) is queued again, once per restore: the Edge answers DUPLICATE
-    /// for what the backup kept and applies the rest with the same ids, folios and payloads. Returns how many were queued.
-    pub fn requeue_for_restore(&mut self, restore_id: &str, since: i64, now: i64) -> Result<i64, String> {
-        const CLOCK_MARGIN_MS: i64 = 10 * 60_000;
-        if self.meta("edge_restore_seen")?.as_deref() == Some(restore_id) { return Ok(0); }
+    /// F03-E: an Edge this register delivers to was restored from a backup. No clock decides anything here: the
+    /// register fixes, once per restore, its boundary (highest journal sequence when it learned of the restore), then
+    /// walks its ACKNOWLEDGED commercial operations by sequence and asks the Edge which ones the restored database lacks.
+    /// Returns (boundary, cursor, done).
+    pub fn restore_begin(&mut self, restore_id: &str, now: i64) -> Result<(i64, i64, bool), String> {
+        self.conn.execute("INSERT OR IGNORE INTO edge_restore(restore_id,boundary_seq,created_at) SELECT ?1, COALESCE(MAX(seq),0), ?2 FROM journal", params![restore_id, now]).map_err(db_err)?;
+        self.conn.query_row("SELECT boundary_seq,cursor_seq,done FROM edge_restore WHERE restore_id=?1", [restore_id], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? == 1))).map_err(db_err)
+    }
+    /// Next page of acknowledged commercial operations after the cursor (op id, seq, the content hash the ack verified).
+    pub fn restore_page(&self, restore_id: &str, limit: i64) -> Result<Vec<Value>, String> {
+        let cursor: i64 = self.conn.query_row("SELECT cursor_seq FROM edge_restore WHERE restore_id=?1", [restore_id], |r| r.get(0)).map_err(db_err)?;
+        let mut st = self.conn.prepare(&format!("SELECT j.op_id,j.seq,a.payload_hash FROM outbox o JOIN journal j USING(op_id) JOIN commerce_ack a USING(op_id) WHERE o.state='ACKNOWLEDGED' AND j.seq>?1 AND j.op_type IN {TYPES_SQL} ORDER BY j.seq LIMIT ?2")).map_err(db_err)?;
+        let v = st.query_map(params![cursor, limit.clamp(1, 500)], |r| Ok(json!({ "opId": r.get::<_, String>(0)?, "seq": r.get::<_, i64>(1)?, "hash": r.get::<_, String>(2)? }))).map_err(db_err)?
+            .collect::<Result<Vec<_>, _>>().map_err(db_err)?;
+        Ok(v)
+    }
+    /// Applies the Edge's answer for one page: the operations it lacks (or holds with other content) are delivered again
+    /// with the same ids, folios and payloads; the cursor advances; the restore is done after the last page.
+    pub fn restore_apply(&mut self, restore_id: &str, requeue: &[String], divergent: i64, cursor: i64, done: bool, now: i64) -> Result<i64, String> {
         let tx = self.conn.transaction().map_err(db_err)?;
-        let n = tx.execute("UPDATE outbox SET state='PENDING', next_attempt_at=0, last_error='EDGE_RESTORED', updated_at=?2 WHERE state='ACKNOWLEDGED' AND acked_at>=?1 AND op_id IN (SELECT op_id FROM journal WHERE op_type LIKE 'commerce.%')",
-            params![since - CLOCK_MARGIN_MS, now]).map_err(db_err)?;
-        tx.execute("INSERT INTO runtime_meta(key,value) VALUES('edge_restore_seen',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [restore_id]).map_err(db_err)?;
+        let mut n = 0;
+        for id in requeue {
+            n += tx.execute("UPDATE outbox SET state='PENDING', next_attempt_at=0, last_error='EDGE_RESTORED', updated_at=?2 WHERE op_id=?1 AND state='ACKNOWLEDGED'", params![id, now]).map_err(db_err)? as i64;
+        }
+        tx.execute("UPDATE edge_restore SET cursor_seq=MAX(cursor_seq,?2), requeued=requeued+?3, divergent=divergent+?4, done=?5 WHERE restore_id=?1", params![restore_id, cursor, n, divergent, done as i64]).map_err(db_err)?;
+        if done { tx.execute("INSERT INTO runtime_meta(key,value) VALUES('edge_restore_seen',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [restore_id]).map_err(db_err)?; }
         tx.commit().map_err(db_err)?;
-        Ok(n as i64)
+        Ok(n)
+    }
+    /// Leases to re-declare to a restored issuer, with the evidence it signed when it granted them.
+    pub fn restore_leases(&self, company: &str) -> Result<Vec<Value>, String> {
+        let mut st = self.conn.prepare("SELECT lease_id,series_id,range_from,range_to,epoch,purpose,grant_evidence FROM folio_lease WHERE company_id=?1 AND status<>'REVOKED' ORDER BY range_from").map_err(db_err)?;
+        let v = st.query_map([company], |r| Ok(json!({ "leaseId": r.get::<_, String>(0)?, "seriesId": r.get::<_, String>(1)?, "from": r.get::<_, i64>(2)?, "to": r.get::<_, i64>(3)?, "epoch": r.get::<_, i64>(4)?, "purpose": r.get::<_, String>(5)?,
+            "evidence": r.get::<_, Option<String>>(6)?.and_then(|e| serde_json::from_str::<Value>(&e).ok()).unwrap_or(Value::Null) }))).map_err(db_err)?.collect::<Result<Vec<_>, _>>().map_err(db_err)?;
+        Ok(v)
+    }
+    /// A range the restored issuer REFUSED (no valid evidence, conflict): its numbers already issued stay issued, no new
+    /// folio comes from it (the register asks for a fresh lease above its high-water mark).
+    pub fn close_recovered_lease(&mut self, company: &str, lease: &str) -> Result<(), String> {
+        self.conn.execute("UPDATE folio_lease SET status='EXHAUSTED' WHERE company_id=?1 AND lease_id=?2 AND status='ACTIVE'", [company, lease]).map_err(db_err)?;
+        Ok(())
     }
     /// F03-D: highest folio number this register holds in any lease; lease requests carry it so an issuer restored from
     /// a backup never grants a range below it.

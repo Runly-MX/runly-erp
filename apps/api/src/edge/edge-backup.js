@@ -85,18 +85,28 @@ export function pruneBackups({ dir, edgeId, keep }) {
  * Verifies and decrypts a backup. `custody` = root custody file content, `recovery` = private recovery key content.
  * Order: authenticity (root -> identity -> signing key -> manifest signature) BEFORE any decryption.
  */
-export async function openBackup({ file, custody, recovery }) {
+/**
+ * F03-E: authenticity and integrity WITHOUT decrypting (no recovery key needed): root -> identity -> signing key ->
+ * manifest signature -> ciphertext hash. Used after every scheduled backup and before retention removes older ones.
+ * `rootPublicKey`/`edgeId` come from the custody file or from the running Edge's public state.
+ */
+export async function verifyBackupFile(file, { rootPublicKey, edgeId }) {
   let doc, m
   try { doc = JSON.parse(readFileSync(file, 'utf8')); m = JSON.parse(doc.manifest) } catch { fail('El respaldo está dañado o no es un respaldo de Runly Edge.', 'BACKUP_DAMAGED') }
   if (doc.v !== BACKUP_VERSION) fail('Versión de respaldo no soportada.', 'BACKUP_VERSION')
-  if (custody?.v !== 'runly.edge-root-custody/v1') fail('La custodia no es válida.', 'CUSTODY_UNREADABLE')
-  if (m.rootPublicKey !== custody.publicKey || m.edgeId !== custody.edgeId) fail('El respaldo pertenece a otro Edge u otra empresa.', 'BACKUP_OTHER_EDGE')
-  const v = await verifyEdgeIdentity(m.identity, { rootKey: { kid: 'root', publicKey: custody.publicKey }, verify: verifyEd25519 })
+  if (m.rootPublicKey !== rootPublicKey || m.edgeId !== edgeId) fail('El respaldo pertenece a otro Edge u otra empresa.', 'BACKUP_OTHER_EDGE')
+  const v = await verifyEdgeIdentity(m.identity, { rootKey: { kid: 'root', publicKey: rootPublicKey }, verify: verifyEd25519 })
   if (!v.ok || v.identity.edgeId !== m.edgeId || v.identity.companyId !== m.companyId || v.identity.signingKid !== edgeKid(m.signingPublicKey)) fail('La identidad del respaldo no es válida.', 'BACKUP_SIGNATURE_INVALID')
   const b64u = (s) => Buffer.from(s, 'base64url')
   if (!await verifyEd25519(b64u(m.signingPublicKey), Buffer.from(doc.manifest), Buffer.from(doc.sig ?? '', 'base64'))) fail('La firma del respaldo no es válida.', 'BACKUP_SIGNATURE_INVALID')
   const ct = Buffer.from(doc.ct ?? '', 'base64')
-  if (sha(ct) !== m.payload.cipherSha256) fail('El respaldo está dañado (contenido alterado o incompleto).', 'BACKUP_DAMAGED')
+  if (sha(ct) !== m.payload.cipherSha256 || ct.length !== m.payload.bytes) fail('El respaldo está dañado (contenido alterado o incompleto).', 'BACKUP_DAMAGED')
+  return { doc, m }
+}
+
+export async function openBackup({ file, custody, recovery }) {
+  if (custody?.v !== 'runly.edge-root-custody/v1') fail('La custodia no es válida.', 'CUSTODY_UNREADABLE')
+  const { doc, m } = await verifyBackupFile(file, { rootPublicKey: custody.publicKey, edgeId: custody.edgeId })
   if (recovery?.v !== RECOVERY_KEY_VERSION || !recovery.pkcs8 || (recovery.kid ?? kidOf(recovery.publicKey)) !== m.recipient.kid) fail('La clave de recuperación no corresponde a este respaldo.', 'RECOVERY_KEY_MISMATCH')
   const aad = `${BACKUP_VERSION}|${m.backupId}|${m.edgeId}`
   let dataKey

@@ -133,11 +133,16 @@ export function createPosFolioService({ prisma }) {
       if (!series || series.terminalId !== terminalId || series.issuer !== 'DEVICE' || series.status !== 'ACTIVE' || l.to > big(series.maxNumber)) return { leaseId: l.leaseId, state: 'REFUSED', code: 'SERIES' };
       await lock(tx, `series:${series.companyId}:${series.terminalId}`);
       const known = await tx.posFolioLease.findUnique({ where: { id: l.leaseId } });
-      if (known) return { leaseId: l.leaseId, state: known.seriesId === series.id && big(known.rangeFrom) === l.from && big(known.rangeTo) === l.to ? 'KNOWN' : 'CONFLICT' };
+      if (known) return known.seriesId === series.id && big(known.rangeFrom) === l.from && big(known.rangeTo) === l.to ? { leaseId: l.leaseId, state: 'KNOWN' } : { leaseId: l.leaseId, state: 'CONFLICT', code: 'LEASE_ID_REUSED' };
       const existing = (await tx.posFolioLease.findMany({ where: { seriesId: series.id } })).map((x) => ({ companyId, outletId: series.outletId, series: series.code, from: big(x.rangeFrom), to: big(x.rangeTo) }));
       if (!canGrantLease(existing, { companyId, outletId: series.outletId, terminalId, series: series.code, from: l.from, to: l.to, epoch: series.restoreEpoch }).ok) return { leaseId: l.leaseId, state: 'REFUSED', code: 'LEASE_OVERLAP' };
+      // F03-E: history must agree too: a folio of this range already held by a document of another terminal is a conflict.
+      const [{ n }] = await tx.$queryRaw`SELECT count(*)::int AS n FROM pos_commercial_identity WHERE company_id = ${companyId}::uuid
+        AND folio_text BETWEEN ${folioText(series.code, l.from)} AND ${folioText(series.code, l.to)} AND (terminal_id IS DISTINCT FROM ${terminalId}::uuid)`;
+      if (n > 0) return { leaseId: l.leaseId, state: 'REFUSED', code: 'HISTORY_CONFLICT' };
       await tx.posFolioLease.create({ data: { id: l.leaseId, companyId, seriesId: series.id, deviceId, epoch: Math.max(series.restoreEpoch, Number(l.epoch) || 0), rangeFrom: l.from, rangeTo: l.to, requestId: null } });
       if (l.to + 1 > big(series.nextNumber)) await tx.posReceiptSeries.update({ where: { id: series.id }, data: { nextNumber: l.to + 1 } });
+      // The signed grant is the authority: the same register may finish this exact range; nothing beyond it is created.
       return { leaseId: l.leaseId, state: 'REATTESTED', from: l.from, to: l.to };
     });
   }

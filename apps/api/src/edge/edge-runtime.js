@@ -14,6 +14,7 @@ import { join, resolve, relative, isAbsolute } from 'node:path'
 import { signEdgeIdentity, verifyEdgeIdentity } from '@runly/local-identity'
 import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyEd25519 } from '@runly/local-identity/node'
 import { createEdgeCa, fingerprintOf } from './edge-pki.js'
+import { createKeyStore } from './edge-keystore.js'
 
 export const EDGE_VERSION = '0.1.0-f03a'
 const kidOf = (publicKey) => createHash('sha256').update(publicKey).digest('base64url').slice(0, 16)
@@ -45,8 +46,7 @@ export async function initEdge({ dataDir, custodyFile, prisma, companyId, outlet
   const identity = await signEdgeIdentity({ edgeId: id, mode, name, companyId, outletId, signingKid: kidOf(signing.publicKey), caFingerprint: ca.fingerprint, generation: 1, createdAt: now },
     { kid: 'root', sign: signerFor(root.privateKey) })
   write(custodyFile, JSON.stringify({ v: 'runly.edge-root-custody/v1', edgeId: id, publicKey: root.publicKey, pkcs8: root.pkcs8 }))
-  write(join(dataDir, 'secrets', 'signing.key'), signing.pkcs8)
-  write(join(dataDir, 'secrets', 'ca.key'), ca.caKeyPem)
+  createKeyStore(dataDir).writeMany([['secrets/signing.key', signing.pkcs8], ['secrets/ca.key', ca.caKeyPem]])
   write(join(dataDir, 'edge.json'), JSON.stringify({ v: 1, identity, rootKey: { kid: 'root', publicKey: root.publicKey }, caCertPem: ca.caCertPem, admins: [] }, null, 1))
   for (const [key, value] of [['instance_id', id], ['edge_id', id]]) await prisma.instanceConfig.upsert({ where: { key }, update: { value }, create: { key, value } })
   return { edgeId: id, fingerprint: ca.fingerprint, rootPublicKey: root.publicKey }
@@ -59,7 +59,8 @@ export async function loadEdge({ dataDir, prisma }) {
   const state = JSON.parse(readFileSync(file, 'utf8'))
   const v = await verifyEdgeIdentity(state.identity, { rootKey: state.rootKey, verify: verifyEd25519 })
   if (!v.ok) throw new EdgeError(`Identidad del Edge inválida (${v.code}).`, 'IDENTITY_INVALID')
-  const signingPkcs8 = readFileSync(join(dataDir, 'secrets', 'signing.key'), 'utf8').trim()
+  const [signingBytes, caKeyBytes] = createKeyStore(dataDir).readMany(['secrets/signing.key', 'secrets/ca.key'])
+  const signingPkcs8 = signingBytes.toString('utf8').trim()
   if (kidOf(rawPublicKey(privateKeyFromPkcs8(signingPkcs8))) !== v.identity.signingKid) throw new EdgeError('La clave operativa no corresponde a la identidad.', 'SIGNING_KEY_MISMATCH')
   if (fingerprintOf(state.caCertPem) !== v.identity.caFingerprint) throw new EdgeError('La CA no corresponde a la identidad.', 'CA_MISMATCH')
   const dbEdge = await prisma.instanceConfig.findUnique({ where: { key: 'edge_id' } })
@@ -67,7 +68,7 @@ export async function loadEdge({ dataDir, prisma }) {
   if (dbEdge?.value !== v.identity.edgeId || dbInstance?.value !== v.identity.edgeId) throw new EdgeError('La base de datos no pertenece a este Edge.', 'DATABASE_MISMATCH')
   if (state.upstream && v.identity.mode !== 'HYBRID') throw new EdgeError('Un Edge permanente no tiene instancia superior.', 'MODE_MISMATCH')
   return {
-    identity: v.identity, identityToken: state.identity, rootKey: state.rootKey, caCertPem: state.caCertPem, caKeyPem: readFileSync(join(dataDir, 'secrets', 'ca.key'), 'utf8'),
+    identity: v.identity, identityToken: state.identity, rootKey: state.rootKey, caCertPem: state.caCertPem, caKeyPem: caKeyBytes.toString('utf8'),
     signingPkcs8, admins: state.admins ?? [], dataDir, upstream: state.upstream ?? null,
   }
 }
@@ -139,9 +140,10 @@ export async function recoverKey({ dataDir, custodyFile, trust, storeUpdates, si
     { kid: 'root', sign: signerFor(privateKey) })
   // Order: the update is published first (verify-only until the new key is in place), then key and identity swap atomically.
   await storeUpdates([...(trust.trustUpdates ?? []), update])
-  write(join(dataDir, 'secrets', 'signing.key.tmp'), next.pkcs8)
-  write(join(dataDir, 'edge.json.tmp'), JSON.stringify({ ...state, identity }, null, 1))
-  renameSync(join(dataDir, 'secrets', 'signing.key.tmp'), join(dataDir, 'secrets', 'signing.key'))
-  renameSync(join(dataDir, 'edge.json.tmp'), join(dataDir, 'edge.json'))
+  // Key first, identity second (each an atomic replace): a crash in between fails closed at load (SIGNING_KEY_MISMATCH)
+  // and is repaired by running recover-key again with the custody.
+  const ks = createKeyStore(dataDir)
+  ks.write('secrets/signing.key', next.pkcs8)
+  ks.write('edge.json', JSON.stringify({ ...state, identity }, null, 1))
   return { generation: claims.generation + 1, kid, retired: trust.keys.map((k) => k.kid), trustVersion: update.trustVersion }
 }

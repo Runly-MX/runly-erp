@@ -18,6 +18,8 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
   const push = (opType, payload, attachments, opId = randomUUID()) => { const op = { opId, opType, seq: ++seq, payload, ...(attachments ? { attachments } : {}) }; ops.push(op); return op; };
   const t = {
     ops, get seq() { return seq; }, get session() { return session; },
+    /** Switch to a newly granted lease (later sales take folios from it). */
+    useLease(l) { lease = l; folio = Number(l.from) - 1; },
     open(opening = '500.00', at = Date.now()) {
       session = { id: randomUUID(), opening: minor(opening), sales: 0, count: 0, cin: 0, cout: 0, corrIn: 0, corrOut: 0, refunds: 0, refundsCount: 0, openedAt: at };
       return push('commerce.session.open', { contract: 'runly.cash-session/v1', sessionId: session.id, companyId, outletId, terminalId, deviceId: device.id, openedBy: operatorId, openingAmount: opening,

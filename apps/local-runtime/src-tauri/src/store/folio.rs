@@ -53,7 +53,11 @@ impl Store {
         if clash > 0 { return Err("LEASE_OVERLAP".into()); }
         let same: Option<(i64, i64)> = tx.query_row("SELECT range_from,range_to FROM folio_lease WHERE company_id=?1 AND lease_id=?2", [company, lease], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)?;
         match same { Some((f, t)) if f == from && t == to => {}, Some(_) => return Err("LEASE_ID_REUSED".into()),
-            None => { tx.execute("INSERT INTO folio_lease(company_id,lease_id,series_id,epoch,range_from,range_to,status,installed_at,purpose) VALUES(?1,?2,?3,?4,?5,?6,'ACTIVE',?7,?8)", params![company, lease, series, epoch, from, to, now, purpose]).map_err(db_err)?; } }
+            None => {
+                // F03-E: the issuer's signed grant, kept verbatim as evidence for a restored issuer.
+                let evidence = if l["evidence"].is_object() { Some(l["evidence"].to_string()) } else { None };
+                tx.execute("INSERT INTO folio_lease(company_id,lease_id,series_id,epoch,range_from,range_to,status,installed_at,purpose,grant_evidence) VALUES(?1,?2,?3,?4,?5,?6,'ACTIVE',?7,?8,?9)", params![company, lease, series, epoch, from, to, now, purpose, evidence]).map_err(db_err)?;
+            } }
         tx.commit().map_err(db_err)?;
         Ok(json!({ "ok": true, "leaseId": lease, "from": from, "to": to, "purpose": purpose }))
     }

@@ -18,7 +18,7 @@ import { createOfflineDeviceService } from '../services/offline-device-service.j
 import { checkAdmin, EDGE_VERSION } from './edge-runtime.js'
 import { issueServerCert } from './edge-pki.js'
 import { createEdgeLocalAdminRouter } from './edge-local-admin.js'
-import { createEdgeRecovery, recoveryGuard, createEdgeRecoveryRouter } from './edge-recovery.js'
+import { createEdgeRecovery, createGrantSigner, recoveryGuard, createEdgeRecoveryRouter } from './edge-recovery.js'
 import { join } from 'node:path'
 
 const SESSION_MS = 8 * 3600_000
@@ -34,6 +34,7 @@ const SYNC_AUTHORITY = {
   '/offline-devices/sync/stock-quotas': [['inventory', 'reserve']],
   '/offline-devices/sync/commerce': COMMERCE,
   '/offline-devices/sync/commerce-recovery': COMMERCE,
+  '/offline-devices/sync/restore-reconcile': COMMERCE,
   '/offline-devices/sync/inventory': [['inventory', 'read']],
   '/offline-devices/sync/history': [['sales', 'read']],
 }
@@ -68,7 +69,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     if (!verified.ok || d.edgeKey !== rawPublicKey(privateKeyFromPkcs8(edge.signingPkcs8)) || d.companyId !== identity.companyId || d.outletId !== identity.outletId || !COMMERCE.every(([resource, op]) => edgeMay({ topology, resource, op, delegation: d }).ok)) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
     return { ...base, kind: 'DELEGATED_EDGE', generation: d.generation, delegationRef: createHash('sha256').update(cur.token).digest('hex') }
   }
-  const recovery = createEdgeRecovery({ prisma, now, audit: (...a) => audit(...a) })
+  const recovery = createEdgeRecovery({ prisma, edge, now, audit: (...a) => audit(...a) })
   const commercialEvents = createEdgeCommercialEvents({ prisma, authority: commercialAuthority, sign: service.sign })
   const sessions = new Map()
   const loginOk = limiter(10, 60_000, now), requestOk = limiter(600, 60_000, now)
@@ -175,7 +176,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
   })
   const projection = createOfflineCatalogProjectionService({ prisma, instanceId: service.instanceId, now })
   app.route('/', createEdgeCommerceDeviceRouter({ prisma, projection }))
-  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true, commercialAuthority, commerceHold: recovery.hold, leaseReattest: (device, leases) => recovery.reattest(device, leases) }))
+  app.route('/', createOfflineDeviceSyncRouter({ prisma, service, projection, now, sharedStock: true, commercialAuthority, commerceHold: recovery.hold, leaseReattest: (device, leases) => recovery.reattest(device, leases), restoreReconcile: recovery.reconcile, signGrant: createGrantSigner(edge) }))
   app.route('/', createOfflineDevicesRouter({ prisma, service, getUserContext, resolveTenantContext }))
 
   // ---- administration ----

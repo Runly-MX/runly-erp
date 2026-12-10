@@ -203,3 +203,32 @@ fn a_retired_key_cannot_acknowledge_new_work_but_history_still_verifies() {
     let _ = sale;
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn f03e_restore_walk_uses_sequences_not_clocks() {
+    // Acks recorded with wildly wrong clocks (year 1970 and far future): the walk never looks at them.
+    let d = dir("restore-walk");
+    let mut s = setup(&d);
+    let i = instance();
+    for n in 1..=3 { sell(&mut s, n, 10); }
+    let batch = s.claim_commerce(100, 100).unwrap();
+    let acks: Vec<Value> = batch.iter().map(|o| ack(&i, o, "APPLIED", None)).collect();
+    s.apply_commerce_acks(&sent(&batch), &acks, &i.trust, "dev", 1).unwrap();
+    let all: Vec<(String, i64)> = batch.iter().map(|o| (o["opId"].as_str().unwrap().to_string(), o["seq"].as_i64().unwrap())).collect();
+    let (boundary, cursor, done) = s.restore_begin("r1", i64::MAX / 2).unwrap();
+    assert!(boundary >= all.last().unwrap().1 && cursor == 0 && !done);
+    sell(&mut s, 4, 20); // made after the register learned of the restore: above the boundary
+    assert_eq!(s.restore_begin("r1", 0).unwrap().0, boundary, "the boundary is fixed at first sight");
+    let page = s.restore_page("r1", 500).unwrap();
+    assert_eq!(page.len(), all.len(), "every acknowledged commercial op is offered, whatever its ack time");
+    assert!(page.iter().zip(&all).all(|(p, (id, seq))| p["opId"] == *id && p["seq"] == *seq && p["hash"].as_str().unwrap().len() == 64));
+    // The Edge lacks the last op and holds the second with other content (divergent): both are delivered again.
+    let last = all.last().unwrap().clone();
+    let requeue = vec![last.0.clone(), all[1].0.clone()];
+    assert_eq!(s.restore_apply("r1", &requeue, 1, last.1, true, 5).unwrap(), 2);
+    assert_eq!(state(&s, &all[0].0).0, "ACKNOWLEDGED");
+    assert_eq!(state(&s, &last.0), ("PENDING".into(), Some("EDGE_RESTORED".into()), 0));
+    assert_eq!(s.meta("edge_restore_seen").unwrap().as_deref(), Some("r1"));
+    assert!(s.restore_page("r1", 500).unwrap().is_empty(), "the cursor moved past the walked ops");
+    assert_eq!(s.restore_begin("r1", 0).unwrap().2, true);
+}

@@ -12,26 +12,50 @@ const AUTH_PAUSE_MS: i64 = 15 * 60_000;
 /// The instance answered 503 (e.g. SCHEMA_INCOMPATIBLE: its database lacks POS migrations): keep everything pending, retry later.
 const SERVER_PAUSE_MS: i64 = 5 * 60_000;
 
-/// F03-D: re-declares every non-revoked folio lease this register holds to an Edge restored from a backup.
+/// Signed POST to an Edge sync route (device proof over the exact body).
+async fn signed_post(rt: &Rt<'_>, http: &reqwest::Client, base: &str, path: &str, device_id: &str, instance_id: &str, body: &Value) -> Result<Value, String> {
+    let body = serde_json::to_vec(body).map_err(|e| e.to_string())?;
+    let t = now();
+    let proof = lock(rt)?.sign_sync(instance_id, device_id, t, &body)?;
+    let r = http.post(format!("{base}{path}")).header("content-type", "application/json").header("x-runly-device", device_id)
+        .header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await.map_err(|e| crate::net::reason(&e))?;
+    if !r.status().is_success() { return Err(crate::net::answer_reason(r).await); }
+    r.json::<Value>().await.map_err(|_| "BAD_RESPONSE".to_string())
+}
+
+/// F03-D/F03-E: re-declares every non-revoked folio lease with the grant evidence the issuing Edge signed. The restored
+/// Edge records again only ranges whose evidence verifies; a refused range is closed here (no new folio from it).
 async fn reattest_leases(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, instance_id: &str) -> Result<Value, String> {
-    let leases: Vec<Value> = {
-        let r = lock(rt)?;
-        let (_, company, _) = r.sync_context()?;
-        let st = r.store.as_ref().ok_or("STORE_UNAVAILABLE")?.folio_status(&company)?;
-        st["series"].as_array().into_iter().flatten().flat_map(|s| s["leases"].as_array().cloned().unwrap_or_default().into_iter().filter(|l| l["status"] != "REVOKED")
-            .map(move |l| json!({ "leaseId": l["leaseId"], "seriesId": s["seriesId"], "from": l["from"], "to": l["to"], "epoch": l["epoch"], "purpose": l["purpose"] }))).collect()
-    };
+    let (company, leases) = { let r = lock(rt)?; let (_, company, _) = r.sync_context()?; let l = r.store.as_ref().ok_or("STORE_UNAVAILABLE")?.restore_leases(&company)?; (company, l) };
     let mut results = vec![];
     for chunk in leases.chunks(20) {
-        let body = serde_json::to_vec(&json!({ "leases": chunk })).map_err(|e| e.to_string())?;
-        let t = now();
-        let proof = lock(rt)?.sign_sync(instance_id, device_id, t, &body)?;
-        let r = http.post(format!("{base}/offline-devices/sync/folio-reattest")).header("content-type", "application/json").header("x-runly-device", device_id)
-            .header("x-runly-timestamp", t.to_string()).header("x-runly-proof", proof).body(body).send().await.map_err(|e| crate::net::reason(&e))?;
-        if !r.status().is_success() { return Err(crate::net::answer_reason(r).await); }
-        results.extend(r.json::<Value>().await.map_err(|_| "BAD_RESPONSE")?["results"].as_array().cloned().unwrap_or_default());
+        let v = signed_post(rt, http, base, "/offline-devices/sync/folio-reattest", device_id, instance_id, &json!({ "leases": chunk })).await?;
+        results.extend(v["results"].as_array().cloned().unwrap_or_default());
+    }
+    for r in results.iter().filter(|r| r["state"] == "REFUSED" || r["state"] == "CONFLICT") {
+        if let Some(id) = r["leaseId"].as_str() { lock(rt)?.store_mut()?.close_recovered_lease(&company, id)?; }
     }
     Ok(json!(results))
+}
+
+/// F03-E: clock-free re-delivery to a restored Edge. Fixes the boundary, then walks the acknowledged operations page by
+/// page; the Edge answers which ones its restored database lacks or holds with other content, and those are queued again.
+async fn reconcile_restore(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device_id: &str, instance_id: &str, restore_id: &str) -> Result<Value, String> {
+    let (boundary, _, mut done) = lock(rt)?.store_mut()?.restore_begin(restore_id, now())?;
+    let (mut requeued, mut divergent) = (0i64, 0i64);
+    while !done {
+        let page = lock(rt)?.store.as_ref().ok_or("STORE_UNAVAILABLE")?.restore_page(restore_id, 500)?;
+        let last = page.len() < 500;
+        let cursor = page.last().and_then(|o| o["seq"].as_i64()).unwrap_or(0);
+        let v = signed_post(rt, http, base, "/offline-devices/sync/restore-reconcile", device_id, instance_id, &json!({ "restoreId": restore_id, "boundarySeq": boundary, "ops": page, "last": last })).await?;
+        let ids = |k: &str| v[k].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>();
+        let (unknown, div) = (ids("unknown"), ids("divergent"));
+        let all: Vec<String> = unknown.iter().chain(div.iter()).cloned().collect();
+        requeued += lock(rt)?.store_mut()?.restore_apply(restore_id, &all, div.len() as i64, cursor, last, now())?;
+        divergent += div.len() as i64;
+        done = last;
+    }
+    Ok(json!({ "boundarySeq": boundary, "requeued": requeued, "divergent": divergent }))
 }
 
 /// Delivers due commercial operations in journal order, batch by batch. Stops at the first transport problem.
@@ -43,18 +67,18 @@ pub async fn commerce_push(rt: &Rt<'_>, http: &reqwest::Client, base: &str, devi
         if let Ok(r) = http.get(format!("{base}/edge/identity")).send().await {
             let restore = r.json::<Value>().await.ok().map(|v| v["data"]["restore"].clone()).unwrap_or(Value::Null);
             let seen = lock(rt).and_then(|r| r.store.as_ref().ok_or_else(|| "STORE_UNAVAILABLE".to_string())?.meta("edge_restore_seen")).ok().flatten();
-            if let (Some(id), Some(since)) = (restore["restoreId"].as_str(), restore["since"].as_i64()) {
-                // Leases first: the restored issuer may have lost ranges granted after its backup. Until they are known
-                // again nothing is re-delivered (the restore stays "unseen" and this runs again on the next push).
+            if let Some(id) = restore["restoreId"].as_str() {
+                // Leases first (the restored issuer may have lost ranges granted after its backup), then the walk. Until
+                // both finish the restore stays "unseen" and this runs again on the next push (both are idempotent).
                 if seen.as_deref() != Some(id) {
                     match reattest_leases(rt, http, base, device_id, instance_id).await {
                         Ok(v) => out["leasesReattested"] = v,
                         Err(e) => { out["error"] = json!(e); return out; }
                     }
-                }
-                match lock(rt).and_then(|mut r| r.store_mut()?.requeue_for_restore(id, since, now())) {
-                    Ok(n) => out["requeuedForRestore"] = json!(n),
-                    Err(e) => out["error"] = json!(e),
+                    match reconcile_restore(rt, http, base, device_id, instance_id, id).await {
+                        Ok(v) => out["restore"] = v,
+                        Err(e) => { out["error"] = json!(e); return out; }
+                    }
                 }
             }
         }

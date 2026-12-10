@@ -236,8 +236,9 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         s.projection_finish("co", &json!({ "count": 1, "digest": hexsha(b"p-A"), "variantCount": 0, "variantDigest": hexsha(b"") }), f, g, &json!({ "projectionVersion": 1, "outletId": "o1", "currency": "MXN" }), 3).unwrap();
         s.quota_install("co", "t1", &[json!({ "assignmentId": "q-A", "itemId": "A", "terminalId": "t1", "assigned": "5", "consumedKnown": "0", "version": 1, "expiresAt": null })], 5).unwrap();
         s.folio_install_series("co", &json!({ "seriesId": "s1", "code": "T1", "outletId": "o1", "terminalId": "t1", "generation": 1, "status": "ACTIVE" }), 5).unwrap();
-        // Today's lease code writes and filters folio_lease.purpose (v11): lend the column, drop it before the upgrade.
+        // Today's lease code writes folio_lease.purpose (v11) and grant_evidence (v12): lend both, drop them before the upgrade.
         s.conn.execute("ALTER TABLE folio_lease ADD COLUMN purpose TEXT NOT NULL DEFAULT 'NORMAL'", []).unwrap();
+        s.conn.execute("ALTER TABLE folio_lease ADD COLUMN grant_evidence TEXT", []).unwrap();
         s.folio_install_lease("co", &json!({ "leaseId": "l1", "seriesId": "s1", "from": 1, "to": 50, "epoch": 0 }), 5).unwrap();
         s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
         // The sale commits; the v8 read after it (refund state) cannot run on a v7 schema, which a real binary never uses.
@@ -249,6 +250,7 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         let _ = s.charge_confirm(&w, &actor("u1"), &id(5), &json!([{ "method": "CASH", "tendered": "33.33" }]), &json!({}), 1, 21);
         s.job_enqueue(&who("u1"), "TEST", None, "TEST", None, 22).unwrap();
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
+        s.conn.execute("ALTER TABLE folio_lease DROP COLUMN grant_evidence", []).unwrap();
         assert_eq!(s.schema_version().unwrap(), 7);
     }
     let mut s = open(&d);
