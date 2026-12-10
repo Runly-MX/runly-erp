@@ -34,6 +34,7 @@ async function run(label, engine, ctxOpts, user) {
   const harnessMock = (m) => /CLOSING or CLOSED/.test(m.text()) && !m.location()?.url
   page.on('console', (m) => { if (m.type() === 'error' && !harnessMock(m) && !/favicon|Failed to load resource|realtime|interactive-widget|LockManager|ERR_INTERNET_DISCONNECTED|NetworkError|WebSocket connection to/i.test(m.text())) errors.push(m.text().slice(0, 160)) })
   await page.addInitScript((c) => { localStorage.setItem('runly.games.labs', '1'); localStorage.setItem('runly-active-company', c) }, COMPANY)
+  health.push({ label, at: Date.now(), mark: 'opening the app' })
   await page.goto(WEB + '/')
   await page.locator('#identifier').fill(user.identifier); await page.locator('input[type="password"]').fill(user.password); await page.locator('button[type="submit"]').click()
   await page.waitForFunction(() => document.body.innerText.includes('Mi espacio'), null, { timeout: 150000 })
@@ -55,7 +56,9 @@ async function run(label, engine, ctxOpts, user) {
   const backOpen = () => page.waitForFunction(() => document.querySelector('[data-testid="bump-net"]')?.dataset.status === 'open', null, { timeout: 30000 }).then(() => true, () => false)
 
   // A link to a room opens Bump without MirAI permissions; create a room from the together screen.
+  health.push({ label, at: Date.now(), mark: 'signed-in, navigating to the room link' })
   await page.goto(`${WEB}/app/home?juego=bump&sala=ZZZZZZZZ`)
+  health.push({ label, at: Date.now(), mark: 'room link loaded' })
   await page.getByTestId('bump-online-entry').waitFor({ timeout: 60000 })
   await page.getByTestId('bump-room-create').click()
   await page.getByTestId('bump-lobby').waitFor({ timeout: 20000 })
@@ -66,6 +69,7 @@ async function run(label, engine, ctxOpts, user) {
   for (let i = 0; i < CYCLES; i++) {
     const mode = modes[i % modes.length]
     route.mode = mode === 'drop' ? 'pass' : mode
+    health.push({ label, at: Date.now(), mark: `cycle ${i} ${mode}` })
     for (const ws of [...route.live]) ws.close({ code: 4000, reason: 'drop' }) // drop the current link
     await page.waitForTimeout(150)
     if (mode !== 'drop') { await page.waitForTimeout(400) } // the next attempt meets the forced close; then it retries clean
@@ -108,6 +112,7 @@ await run('webkit-phone', webkit, { ...devices['iPhone 13'] }, USERS[1])
 mkdirSync('.e2e/shots/runly-bump-f06', { recursive: true })
 writeFileSync('.e2e/shots/runly-bump-f06/socket-stress.json', JSON.stringify({ when: new Date().toISOString(), cycles: CYCLES, out, checks, failures, health }, null, 2))
 const odd = health.filter((h) => h.failed || h.console || h.pageerror || h.status >= 400 || (h.status && !h.acao))
+for (const h of odd) { const prev = health.filter((x) => x.label === h.label && x.mark && x.at <= h.at).pop(); h.after = prev ? `${prev.mark} (+${h.at - prev.at} ms)` : null }
 console.log(`/health: ${health.filter((h) => h.status).length} respuestas, ${odd.length} anómalas ${JSON.stringify(odd.slice(0, 5))}`)
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
 if (lab.violations.length) { console.log(`FAIL lab guard: requests outside the lab were blocked ${JSON.stringify(lab.violations.slice(0, 5))}`); failures.push('lab guard') }
