@@ -964,3 +964,34 @@ en `docs/ADR_F03B3_DURABLE_COMMERCIAL_EVENTS.md`.
   - Cierre de F03-B: APTO CON CONDICIONES.
   - Inicio de F03-C: APTO CON CONDICIONES, solo con autorización.
   - Producción: NO APTO.
+
+
+## 36. Anexo F03-C (2026-12-09): sincronización Edge–ERP y autoridad comercial distribuida
+
+Detalle en `docs/RUNLY_EDGE_F03C_CENTRAL_SYNCHRONIZATION.md`.
+
+- **Hecho.**
+  - Edge híbrido: identidad firmada en modo `HYBRID`, vinculación de un solo uso con prueba de posesión, aprobación central por huella. Toda la comunicación es saliente y firmada; la central nunca llama al Edge.
+  - Delegaciones firmadas por la central con ventana acotada, renovación y anti-rollback.
+  - Existencias delegadas que la central descuenta de lo libre (`committedQuota` incluye lo retenido por cada Edge).
+  - Rangos de folios delegados que el Edge no puede ampliar.
+  - Devolución con autoridad `EDGE`.
+  - Sincronización ascendente por cursor con acuses firmados, idempotencia, conflicto de contenido y dependencias. Descendente con paquete firmado aplicado en una transacción.
+  - Revocación por tipo y ventana de recuperación.
+  - Administración central en Identidad > Dispositivos y centro de sincronización en el Edge.
+  - Checkpoint 0 (pendientes de F03-B3) cerrado con el binario release-lab.
+  - Laboratorios:
+    - `verify-edge-central` 12/12.
+    - `edge-hybrid-pos-lab` 8/8 con dos binarios Windows.
+    - `verify-edge-multi` 22/22 con dos establecimientos.
+  - Migración aditiva `20270212000000_edge_central_sync`; M1–M9 en verde.
+- **Abierto.**
+  - B3-19 (conexión de WebView2 a Microsoft sin atribuir; reaparece también en el censo S8 de `edge-lab`).
+  - Red física.
+  - Panel central sin prueba de navegador con sesión.
+  - Edge B con cliente sintético.
+  - Rotación de generación y clave retirada probadas solo con eventos falsificados.
+- **Dictámenes.**
+  - Cierre de F03-C: APTO CON CONDICIONES.
+  - Inicio de F03-D: APTO CON CONDICIONES, solo con autorización.
+  - Producción: NO APTO.
