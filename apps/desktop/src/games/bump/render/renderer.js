@@ -9,9 +9,20 @@ import { createCamera } from "./projection.js";
 import { bodyRegion, clipFor, clipTimeMs, directionOf, keyframeAt, matchPose } from "./animation.js";
 import { shapePath, stackBadges, textOn } from "./identity.js";
 import { easeView, frameTarget, maxScaleFor } from "./framing.js";
+import { fxFrame } from "./vfx.js";
+import { MARKER_VIEW } from "./markers.js";
 
 const SQRT3 = Math.sqrt(3);
 const newCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+
+// Cell `i` of a horizontal strip of square cells (A07 effects), centred on (x, y), drawn `w` px wide.
+function drawCell(ctx, img, i, x, y, w) {
+  const c = img.naturalHeight;
+  ctx.drawImage(img, i * c, 0, c, c, x - w / 2, y - w / 2, w, w);
+}
+// Over-head badge: the A5 symbol is drawn this many CSS px wide at least (its white centre holds the digit; the art
+// team asks for 24 px or more), and the number takes this share of the symbol.
+const BADGE_MIN = 28, BADGE_DIGIT = 0.33;
 
 function drawFrame(ctx, img, frame, x, y, w, anchor = [0.5, 0.5]) {
   const [fx, fy, fw, fh] = frame.rect;
@@ -113,9 +124,12 @@ export function createRenderer() {
     const size = frame.def.characterWidthWorld * cam.scale;
     const id = IDENTITY[p.slot % IDENTITY.length];
     const supported = p.state !== "falling";
+    const fx = frame.fx ?? {};
     if (supported) {
-      ctx.fillStyle = "rgba(15, 30, 70, 0.32)";
-      ctx.beginPath(); ctx.ellipse(sx, sy, size * 0.3, size * 0.3 * cam.yc, 0, 0, Math.PI * 2); ctx.fill();
+      // A3 contact shadow when loaded (one shadow, never both): the 2:1 sprite fills the projected ellipse the procedural
+      // shadow used, widened for its soft falloff; the pivot stays the contact point, collisions are untouched.
+      if (fx.shadow) { const w = size * 0.78, h = w * cam.yc; ctx.drawImage(fx.shadow, sx - w / 2, sy - h / 2, w, h); }
+      else { ctx.fillStyle = "rgba(15, 30, 70, 0.32)"; ctx.beginPath(); ctx.ellipse(sx, sy, size * 0.3, size * 0.3 * cam.yc, 0, 0, Math.PI * 2); ctx.fill(); }
       // Ground identity (F06-P U3): a thick slot-colour ring, the slot shape flat on the ground in front of the feet, and a
       // second white ring for the local player. Readable in clusters, where over-head badges have to move away.
       const rx = BODY.radius * cam.scale, ry = rx * cam.yc, lw = Math.max(3 * frame.ratio, cam.scale * 0.06);
@@ -124,11 +138,23 @@ export function createRenderer() {
       ctx.lineWidth = lw; ctx.strokeStyle = id.color;
       ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
       const pr = Math.max(6 * frame.ratio, cam.scale * 0.15);
+      const plate = fx.markers?.get(id.shape, id.color, mine);
       ctx.save(); ctx.translate(sx, sy + ry); ctx.scale(1, cam.yc);
-      shapePath(ctx, id.shape, 0, 0, pr); ctx.fillStyle = id.color; ctx.fill();
-      ctx.lineWidth = Math.max(1.5 * frame.ratio, pr * 0.18); ctx.strokeStyle = mine ? "#ffffff" : "rgba(8, 14, 40, 0.85)"; ctx.stroke();
+      if (plate) { const b = pr * 2.3 * (MARKER_VIEW.size / 64); ctx.drawImage(plate, -b / 2, -b / 2, b, b); }
+      else {
+        shapePath(ctx, id.shape, 0, 0, pr); ctx.fillStyle = id.color; ctx.fill();
+        ctx.lineWidth = Math.max(1.5 * frame.ratio, pr * 0.18); ctx.strokeStyle = mine ? "#ffffff" : "rgba(8, 14, 40, 0.85)"; ctx.stroke();
+      }
       ctx.restore();
-      if (p.state === "brace") braceIndicator(ctx, cam, p, sx, sy, frame.ratio);
+      if (p.state === "brace") {
+        // A4b shimmer (universal, behind the body, 0.57 compression already in the art) under the competitive indicator,
+        // which stays as it was; reduced motion or the low tier keep the indicator alone.
+        if (fx.brace && opts.effects && !opts.reduced) {
+          const rx2 = (BODY.radius + 0.14) * cam.scale * 1.3;
+          drawCell(ctx, fx.brace, fxFrame("brace", opts.nowMs), sx, sy, rx2 * 2 * (256 / 240));
+        }
+        braceIndicator(ctx, cam, p, sx, sy, frame.ratio);
+      }
     }
     if (!c?.img || !c.man) {
       ctx.fillStyle = id.color; ctx.globalAlpha = fade;
@@ -163,12 +189,41 @@ export function createRenderer() {
     if (effect && layer === "front") drawEffect(ctx, c.img, c.man, effect, sx, sy, size, cam, p, fxAlpha);
   }
 
+  // A4 impacts at the contact point (midway between the two bodies when first drawn, then fixed), at body height; A6
+  // celebration over the round winner. Same on-screen size in both tiers (sizes from the character width, never from the
+  // texture). A celebration whose strip is still loading waits up to 400 ms, then is skipped.
+  function drawVfx(ctx, frame, pos) {
+    const { cam, st, opts, fx = {} } = frame;
+    const size = frame.def.characterWidthWorld * cam.scale;
+    for (const f of frame.vfx.live(opts.nowMs)) {
+      if (f.kind === "impact") {
+        if (!fx.impact || !opts.effects) continue;
+        if (!f.pos) {
+          const a = st.players[f.a], b = st.players[f.b];
+          if (!a || !b) { f.at = -1e9; continue; }
+          const [ax, ay] = pos(a), [bx, by] = pos(b);
+          f.pos = [(ax + bx) / 2, (ay + by) / 2];
+        }
+        const [x, y] = cam.toScreen(f.pos[0], f.pos[1]);
+        drawCell(ctx, fx.impact, fxFrame("impact", opts.nowMs - f.at), x, y - size * 0.42, size * 1.1);
+      } else if (f.kind === "celebration") {
+        if (!fx.celebration) { f.at = opts.nowMs - (opts.nowMs - (f.created ?? f.at) > 400 ? 1e9 : 0); continue; }
+        const p = st.players[f.slot];
+        if (!p || p.state === "out" || p.state === "falling") continue;
+        const [x, y] = cam.toScreen(...pos(p));
+        drawCell(ctx, fx.celebration, fxFrame("celebration", opts.nowMs - f.at), x, y - size * 0.5, size * 2.2);
+      }
+    }
+  }
+
   // Over-head badges: shape + number + colour, plus a name tag when it fits. Names only with up to 4 participants; with more,
   // only the local player gets a tag ("Tú"). Badges of a cluster are stacked (stackBadges) with a stem back to the head.
   function markers(ctx, frame, list) {
     const { cam, ratio, opts } = frame;
     const size = frame.def.characterWidthWorld * cam.scale;
-    const r = Math.max(9 * ratio, cam.scale * 0.15);
+    const sprites = frame.fx?.markers?.ready() ? frame.fx.markers : null;
+    // With the A5 sprite the badge grows so its white centre holds the digit; the canvas shapes keep the F06-P size.
+    const r = sprites ? Math.max((BADGE_MIN / 2) * ratio, cam.scale * 0.21) : Math.max(9 * ratio, cam.scale * 0.15);
     const nameFont = `650 ${Math.round(Math.max(11 * ratio, r * 0.9))}px system-ui, sans-serif`;
     ctx.font = nameFont;
     const items = list.map(({ p, x, y }) => {
@@ -187,11 +242,19 @@ export function createRenderer() {
         ctx.strokeStyle = "rgba(8, 14, 40, 0.7)"; ctx.lineWidth = Math.max(2 * ratio, r * 0.18);
         ctx.beginPath(); ctx.moveTo(sx, it.head); ctx.lineTo(sx, bottom); ctx.stroke();
       }
-      shapePath(ctx, id.shape, sx, by, r);
-      ctx.fillStyle = id.color; ctx.fill();
-      ctx.lineWidth = (it.mine ? 3 : 1.5) * ratio; ctx.strokeStyle = it.mine ? "#ffffff" : "rgba(8, 14, 40, 0.85)"; ctx.stroke();
-      ctx.fillStyle = textOn(id.color);
-      ctx.font = `700 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+      const badge = sprites?.get(id.shape, id.color, it.mine);
+      if (badge) {
+        const b = 2 * r * (MARKER_VIEW.size / 64);
+        ctx.drawImage(badge, sx - b / 2, by - b / 2, b, b);
+        ctx.fillStyle = "#141b39";
+        ctx.font = `800 ${Math.round(2 * r * BADGE_DIGIT)}px system-ui, sans-serif`;
+      } else {
+        shapePath(ctx, id.shape, sx, by, r);
+        ctx.fillStyle = id.color; ctx.fill();
+        ctx.lineWidth = (it.mine ? 3 : 1.5) * ratio; ctx.strokeStyle = it.mine ? "#ffffff" : "rgba(8, 14, 40, 0.85)"; ctx.stroke();
+        ctx.fillStyle = textOn(id.color);
+        ctx.font = `700 ${Math.round(r * 1.05)}px system-ui, sans-serif`;
+      }
       ctx.fillText(String(it.p.slot + 1), sx, by + r * 0.06);
       if (!it.label) return;
       ctx.font = nameFont;
@@ -226,7 +289,8 @@ export function createRenderer() {
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(a - 0.45) * s, y1 - Math.sin(a - 0.45) * s); ctx.lineTo(x1 - Math.cos(a + 0.45) * s, y1 - Math.sin(a + 0.45) * s); ctx.fill();
   }
 
-  // frame: { st, prev (Map slot -> {x, y}), alpha, art, view, opts, width, height, ratio }
+  // frame: { st, prev (Map slot -> {x, y}), alpha, art, view, opts, width, height, ratio, fx?, vfx? }
+  // fx: optional premium layers { shadow, brace, impact, celebration (images), markers (createMarkerSprites) }; vfx: createVfx().
   function render(ctx, frame) {
     const { st, width: w, height: h, art, opts, view } = frame;
     const def = ARENA_ART[st.arenaId];
@@ -283,6 +347,7 @@ export function createRenderer() {
       items.push({ y: 0, draw: () => { const [sx, sy] = cam.toScreen(0, 0); ctx.globalAlpha = 0.25 + 0.75 * fade; if (frameC) drawFrame(ctx, art.arena.img, frameC, sx, sy, def.crystal.widthWorld * cam.scale, def.crystal.anchor); ctx.globalAlpha = 1; } });
     }
     items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+    if (frame.vfx && !opts.reduced) drawVfx(ctx, frame, pos);
 
     if (insp.collisions || insp.pivots || insp.vectors) {
       const lw = Math.max(1.5 * frame.ratio, 1);

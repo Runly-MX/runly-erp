@@ -6,10 +6,12 @@
 import { QUALITIES } from "./catalog.js";
 
 const files = import.meta.glob("../../assets/games/bump/{brand,fx}/**/*.{webp,svg}", { eager: true, query: "?no-inline", import: "default" });
-const audio = import.meta.glob("../../assets/games/bump/audio/**/*.{ogg,m4a}", { query: "?url", import: "default" });
+// Audio: URL strings only (?no-inline keeps the 1-7 KB cues out of the JS, where both formats would otherwise be inlined);
+// audio.js fetches one format, and only with sound on.
+const audio = import.meta.glob("../../assets/games/bump/audio/**/*.{ogg,m4a}", { eager: true, query: "?no-inline", import: "default" });
 const rel = (p) => p.replace(/^.*assets\/games\/bump\//, "");
 const URLS = Object.fromEntries(Object.entries(files).map(([p, url]) => [rel(p), url]));
-const AUDIO = Object.fromEntries(Object.entries(audio).map(([p, load]) => [rel(p), load]));
+const AUDIO = Object.fromEntries(Object.entries(audio).map(([p, url]) => [rel(p), url]));
 
 // quality: "standard" | "light" (catalog.js QUALITIES). Paths follow the inventory ids.
 const tier = (q) => (QUALITIES[q]?.size === 128 ? "low" : "high");
@@ -36,12 +38,9 @@ export function artUrl(id, quality = "standard", ...args) {
   return URLS[slot.path(quality, ...args)] ?? (slot.fallbackPath ? URLS[slot.fallbackPath(quality)] ?? null : null);
 }
 
-// A8 audio: music and effects arrive as OGG (Vorbis/Opus) with an M4A (AAC) copy for Safari. -> loader or null.
+// A8 effects (audio/sfx/<cue>) and A09 music (audio/<track>, not delivered yet), each as OGG and M4A. -> URL or null.
 export const AUDIO_SLOTS = Object.freeze({ music: ["menu-loop", "lobby-loop", "match-loop"] });
-export function audioLoader(name) {
-  const canOgg = typeof Audio !== "undefined" && new Audio().canPlayType?.('audio/ogg; codecs="vorbis"') !== "";
-  return AUDIO[`audio/${name}.${canOgg ? "ogg" : "m4a"}`] ?? AUDIO[`audio/${name}.m4a`] ?? AUDIO[`audio/${name}.ogg`] ?? null;
-}
+export const audioUrl = (name, format) => AUDIO[`audio/${name}.${format}`] ?? null;
 
 // UI decorations of the pack in use (crown: results winner; sparks: menu accents; island: empty states). Never collision
 // geometry or match sprites. -> URL or null.

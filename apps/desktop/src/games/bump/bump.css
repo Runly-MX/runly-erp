@@ -153,9 +153,21 @@
   padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
 }
 .bump-dim { background: rgba(8, 14, 32, 0.45); z-index: 4; }
-/* A2 menu backdrop slot: set only when the bundle file exists (Menu.jsx); the gradient below it is the fallback. */
-.bump-art-backdrop { background-image: var(--bump-art-backdrop-l, none), radial-gradient(120% 80% at 50% 0%, #22407e 0%, #101a30 70%); background-size: cover, auto; background-position: center; }
-@media (orientation: portrait) { .bump-art-backdrop { background-image: var(--bump-art-backdrop-p, var(--bump-art-backdrop-l, none)), radial-gradient(120% 80% at 50% 0%, #22407e 0%, #101a30 70%); } }
+/* F06-AVI A2/A2b menu backdrop (MenuBackdrop.jsx): the navy gradient stays under the art as the fallback. The menu
+   screens drop their own gradient while it is mounted. Scrims: light on the menu (logo and two jelly buttons), stronger
+   on screens whose text sits on the background (setup, lists, lobby); the scenery keeps its colour at the edges. */
+.bump-backdrop { z-index: 4; overflow: hidden; background: radial-gradient(120% 80% at 50% 0%, #22407e 0%, #101a30 70%); }
+.bump-root[data-backdrop] .bump-setup { background: none; }
+.bump-backdrop-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bump-backdrop-front { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); max-width: none; /* preflight caps img at 100%: the 12 px overscan needs the full width */ object-fit: cover; opacity: 0.65; will-change: transform; animation: bump-drift 18s ease-in-out infinite; }
+.bump-backdrop-front-portrait { opacity: 0.45; }
+/* Drift path: every keyframe stays within 12 px of the rest position. */
+@keyframes bump-drift { 0%, 100% { transform: translate3d(0, 0, 0); } 25% { transform: translate3d(8px, -6px, 0); } 50% { transform: translate3d(0, -9px, 0); } 75% { transform: translate3d(-8px, -5px, 0); } }
+@media (prefers-reduced-motion: reduce) { .bump-backdrop-front { display: none; animation: none; } }
+.bump-backdrop-scrim { position: absolute; inset: 0; }
+.bump-backdrop-scrim-menu { background: radial-gradient(60% 70% at 50% 52%, rgba(10, 16, 44, 0.42) 0%, rgba(10, 16, 44, 0.18) 70%, rgba(10, 16, 44, 0.08) 100%); }
+.bump-on-art { text-shadow: 0 1px 3px rgba(8, 14, 40, 0.85), 0 0 10px rgba(8, 14, 40, 0.45); }
+.bump-backdrop-scrim-panel { background: linear-gradient(180deg, rgba(10, 16, 44, 0.62), rgba(10, 16, 44, 0.78)); }
 @media (prefers-reduced-motion: reduce) {
   .bump-icon-btn, .bump-jelly-btn, .bump-pick { transition: none; }
   .bump-icon-btn:active:not(:disabled), .bump-jelly-btn:active:not(:disabled), .bump-pick:active:not(:disabled) { transform: none; }

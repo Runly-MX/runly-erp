@@ -17,6 +17,17 @@ export const QUALITIES = Object.freeze({
   light: { label: "Ligera", size: 128, dprCap: 1.25, sky: "sky-840.webp" },
 });
 
+// A2/A2b menu backdrop for a viewport of w x h CSS px -> { orientation, tier }. Low tier sizes (inventory A2): landscape
+// 1280x720, portrait 720x1560. The high tier ("standard") only when the low one would be upscaled by more than 10 % at
+// the quality's capped DPR, so phones on "light" (cap 1.25) stay on the low tier.
+const BACKDROP_LOW = { landscape: [1280, 720], portrait: [720, 1560] };
+export function backdropChoice(w, h, dpr = 1, quality = "standard") {
+  const orientation = w >= h ? "landscape" : "portrait";
+  const d = Math.min(dpr || 1, QUALITIES[quality]?.dprCap ?? 1);
+  const [lw, lh] = BACKDROP_LOW[orientation];
+  return { orientation, tier: Math.max((w * d) / lw, (h * d) / lh) > 1.1 ? "standard" : "light" };
+}
+
 export const characterAtlas = (id, quality) => `characters/${id}/${id}-${QUALITIES[quality].size}.webp`;
 export const characterManifest = (id, quality) => `characters/${id}/manifest-${QUALITIES[quality].size}.json`;
 

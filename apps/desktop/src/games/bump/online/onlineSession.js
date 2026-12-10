@@ -35,13 +35,13 @@ export function createOnlineSession({ connect, now = () => performance.now() }) 
         wire = createWireState(msg.s);
         sync ??= createSync({ slot: mySlot() });
         sync.onServer(wire.state, now());
-        events.push(...msg.e);
+        for (const e of msg.e) events.push({ ...e, k: wire.state.mode?.tick }); // k: tick, for effect/sound dedupe
         break;
       case "d":
         if (!wire || !sync) return;
         wire.apply(msg);
         sync.onServer(wire.state, now());
-        events.push(...msg.e);
+        for (const e of msg.e) events.push({ ...e, k: msg.k });
         break;
       case "notice": // the server refused a start (maintenance, overload)
         emit({ notice: msg.code, noticeAt: now() });

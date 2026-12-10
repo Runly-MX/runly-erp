@@ -15,15 +15,18 @@ import { createGameStore } from "../shared/gameStore.js";
 import { createFrameStats } from "../shared/frameStats.js";
 import { createImageCache } from "../shared/imageCache.js";
 import { CHARACTERS, QUALITIES } from "./catalog.js";
-import { artPaths, imageUrl, loadManifest, releaseManifests } from "./assets.js";
+import { artPaths, fxPaths, imageUrl, loadManifest, releaseManifests } from "./assets.js";
 import { createRenderer } from "./render/renderer.js";
-import { artUrl } from "./brand.js";
+import { createVfx } from "./render/vfx.js";
+import { createMarkerSprites } from "./render/markers.js";
+import { artUrl, audioUrl } from "./brand.js";
 import { clearControls, createControls, frameOf, isGameKey, keyDown, keyUp } from "./controls.js";
 import { createBumpAudio } from "./audio.js";
 import { cleanSetup, createRun, hudKey, hudOf, tickRun, viewEvent } from "./match.js";
 import TouchControls from "./TouchControls.jsx";
 import Setup from "./hud/Setup.jsx";
 import Menu from "./hud/Menu.jsx";
+import MenuBackdrop from "./hud/MenuBackdrop.jsx";
 import Stats from "./hud/Stats.jsx";
 import Settings from "./hud/Settings.jsx";
 import Results from "./hud/Results.jsx";
@@ -63,8 +66,9 @@ export default function BumpGame({ open, onExit, onClose }) {
   const reducedAuto = useMemo(prefersReduced, []);
   const prefs = useMiraiSoundPrefs();
   const audible = prefs.enabled && prefs.channels.game;
-  const audioRef = useRef(null); if (!audioRef.current) audioRef.current = createBumpAudio(miraiSounds);
-  useEffect(() => { audioRef.current?.applyVolume(); }, [prefs.volume, prefs.mix?.effects]);
+  // A08 cues (one format, fetched with sound on); measure: limiter peak meter for the lab and the verification scripts.
+  const audioRef = useRef(null); if (!audioRef.current) audioRef.current = createBumpAudio(miraiSounds, { urlFor: audioUrl, measure: labsOn() });
+  useEffect(() => { audioRef.current?.applyVolume(); }, [prefs.volume, prefs.mix?.effects, prefs.mix?.music]);
   const [setup, setSetup] = useState(() => cleanSetup(store.prefs().setup));
   const set = useCallback((patch) => setSetup((s) => { const next = cleanSetup({ ...s, ...patch }); store.savePrefs({ setup: next }); return next; }), [store]);
   const reduced = setup.reduced ?? reducedAuto;
@@ -81,6 +85,10 @@ export default function BumpGame({ open, onExit, onClose }) {
   const [backArm, setBackArm] = useState(0);
   const [portraits, setPortraits] = useState({});
   const pausedRef = useRef(paused); pausedRef.current = paused;
+  // Effects load when a match runs with sound on (or sound is turned on during one); A09 music follows the screen and
+  // stays silent until its files exist (no request either).
+  useEffect(() => { if (screen === "match" && audible) audioRef.current.prepare(); }, [screen, audible]);
+  useEffect(() => { audioRef.current.setMusic(!audible ? null : screen === "match" ? "match-loop" : screen === "together" ? "lobby-loop" : "menu-loop"); }, [screen, audible]);
   const readyRef = useRef(false); readyRef.current = ready;
   const screenRef = useRef(screen); screenRef.current = screen;
 
@@ -94,6 +102,9 @@ export default function BumpGame({ open, onExit, onClose }) {
   const controlsRef = useRef(null); if (!controlsRef.current) controlsRef.current = createControls();
   const statsRef = useRef(createFrameStats());
   const art = useRef({ arena: { img: null, man: null }, sky: null, chars: {}, quality: null });
+  // Premium layers (F06-AVI): optional, never block "ready"; each stays null (procedural fallback) until its file loads.
+  const fxRef = useRef(null); if (!fxRef.current) fxRef.current = { shadow: null, brace: null, impact: null, celebration: null, markers: createMarkerSprites() };
+  const vfxRef = useRef(null); if (!vfxRef.current) vfxRef.current = createVfx();
   const run = useRef(null);
   const recorded = useRef(false);
   const [tierNow, setTierNow] = useState("ultra");
@@ -123,9 +134,16 @@ export default function BumpGame({ open, onExit, onClose }) {
     const chars = ids.split(",");
     const paths = artPaths(chars, quality);
     const cache = cacheRef.current;
+    const fx = fxRef.current, fxp = fxPaths(quality);
+    // Another tier: drop the old images first (retain() below empties their src, and a broken image must never be drawn).
+    const hadCelebration = !!fx.celebration;
+    if (fx.quality !== quality) { fx.shadow = fx.brace = fx.impact = fx.celebration = null; fx.quality = quality; }
+    for (const k of ["shadow", "brace", "impact"]) cache.load(fxp[k]).then((img) => { if (alive && img) fx[k] = img; });
+    if (hadCelebration) cache.load(fxp.celebration).then((img) => { if (alive && img) fx.celebration = img; });
+    fx.markers.load(artUrl("A5"));
     Promise.all([Promise.all(paths.images.map((p) => cache.load(p))), Promise.all(paths.manifests.map(loadManifest))]).then(([imgs, mans]) => {
       if (!alive) return;
-      cache.retain(new Set([...paths.images, ...portraitPaths.images.slice(2)]));
+      cache.retain(new Set([...paths.images, ...portraitPaths.images.slice(2), ...Object.values(fxp)]));
       const uniq = [...new Set(chars)];
       art.current = { arena: { img: imgs[0], man: mans[0] }, sky: imgs[1], chars: Object.fromEntries(uniq.map((id, i) => [id, { img: imgs[2 + i], man: mans[1 + i] }])), quality };
       setReady(true);
@@ -135,6 +153,7 @@ export default function BumpGame({ open, onExit, onClose }) {
 
   const start = useCallback(() => {
     run.current = createRun(setup);
+    vfxRef.current.reset();
     recorded.current = false;
     clearControls(controlsRef.current);
     setReady(art.current.quality !== null && run.current.st.mode.participants.every((p) => art.current.chars[p.characterId]));
@@ -200,11 +219,23 @@ export default function BumpGame({ open, onExit, onClose }) {
     const canvas = canvasEl;
     const ctx = canvas.getContext("2d", { alpha: false });
     let raf = 0, last = performance.now(), key = "", cd = 0, frames = 0, fpsAt = last, insets = {}, insetAt = 0;
+    const measureAudio = labsOn();
+    if (measureAudio) globalThis.__bumpAudio = audioRef.current; // verification: stats() and peaks
     const fit = () => {
       const q = art.current.quality ?? "standard";
       const dpr = Math.min(globalThis.devicePixelRatio || 1, QUALITIES[q].dprCap) * TIER_DPR[statsRef.current.tier()];
       const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    };
+    // Effects get the confirmed events; the celebration strip is fetched at the first round end (contract A6).
+    const feedFx = (e, now) => {
+      vfxRef.current.onEvent(e, now);
+      const fx = fxRef.current;
+      if (e.type === "roundEnd" && !fx.celebration && !fx.celebrationLoading) {
+        fx.celebrationLoading = true;
+        const path = fxPaths(art.current.quality ?? "standard").celebration;
+        cacheRef.current.load(path).then((img) => { fx.celebration = img; fx.celebrationLoading = false; });
+      }
     };
     const ro = new ResizeObserver(fit);
     ro.observe(canvas);
@@ -220,15 +251,16 @@ export default function BumpGame({ open, onExit, onClose }) {
       if (live) {
         r.fixed.advance(elapsed, () => {
           if (r.online) { r.tick(frameOf(controlsRef.current)); return; }
-          for (const e of tickRun(r, frameOf(controlsRef.current), now)) { audioRef.current.event(e); if (e.type === "matchEnd") onMatchEnd(e); }
+          for (const e of tickRun(r, frameOf(controlsRef.current), now)) { e.k = r.st.mode.tick; feedFx(e, now); audioRef.current.event(e); if (e.type === "matchEnd") onMatchEnd(e); }
         });
         r.realMs += Math.min(elapsed, 0.25) * 1000;
         r.worldMs += elapsed * 1000;
       }
       if (r.online) {
-        for (const e of r.drain()) { audioRef.current.event(e, r.slot ?? -1); viewEvent(r, e, now); }
+        for (const e of r.drain()) { feedFx(e, now); audioRef.current.event(e, r.slot ?? -1); viewEvent(r, e, now); }
         if (!r.compose(now)) return;
       }
+      if (measureAudio) { const pk = audioRef.current.peak(); if (pk > (globalThis.__bumpPeak ?? 0)) globalThis.__bumpPeak = pk; }
       fit();
       if (canvas.width > 1) {
         const ratio = canvas.width / Math.max(1, canvas.clientWidth);
@@ -236,6 +268,7 @@ export default function BumpGame({ open, onExit, onClose }) {
         rendererRef.current.render(ctx, {
           st: r.st, prev: r.prev, alpha: live && !r.online ? Math.min(1, r.fixed.alpha()) : 1, art: art.current, view: r.view,
           opts: { reduced: reducedRef.current, effects: statsRef.current.tier() !== "low", inspector: {}, nowMs: now, worldMs: r.worldMs, frame: { insets }, me: r.online ? (r.slot ?? -1) : 0 },
+          fx: fxRef.current, vfx: vfxRef.current,
           width: canvas.width, height: canvas.height, ratio,
         });
       }
@@ -260,6 +293,7 @@ export default function BumpGame({ open, onExit, onClose }) {
     globalThis.__bumpLoops = (globalThis.__bumpLoops ?? 0) + 1; // verification: live loops, must stay 1 across rematches
     return () => {
       globalThis.__bumpLoops -= 1;
+      if (globalThis.__bumpAudio === audioRef.current) delete globalThis.__bumpAudio;
       cancelAnimationFrame(raf);
       ro.disconnect();
       document.removeEventListener("visibilitychange", onHidden);
@@ -282,6 +316,9 @@ export default function BumpGame({ open, onExit, onClose }) {
     cacheRef.current?.dispose();
     audioRef.current?.dispose();
     rendererRef.current?.release();
+    const fx = fxRef.current;
+    if (fx) { fx.markers.release(); fx.shadow = fx.brace = fx.impact = fx.celebration = null; fx.quality = null; }
+    vfxRef.current?.reset();
     releaseManifests();
     run.current = null;
     const c = canvasRef.current;
@@ -314,6 +351,7 @@ export default function BumpGame({ open, onExit, onClose }) {
   const showTouch = inMatch && ready && coarse() && !matchEnd && (!isOnline || (me >= 0 && !hud?.out?.[me]));
   const amHost = !!net?.room && net.room.host === net.me?.userId;
   const myMember = net?.room?.members.find((m) => m.userId === net.me?.userId);
+  const backdrop = MENU_SCREENS.has(screen) || screen === "together";
   const close = () => { if (onlineRef.current) leaveRoom(); onClose(); };
   const exit = () => { if (onlineRef.current) leaveRoom(); onExit(); };
 
@@ -327,10 +365,12 @@ export default function BumpGame({ open, onExit, onClose }) {
           onInteractOutside={(e) => e.preventDefault()}
           className="bump-root fixed inset-0 z-50 flex outline-none"
           data-screen={screen}
+          data-backdrop={backdrop ? "" : undefined}
         >
           <DialogPrimitive.Title className="sr-only">Runly Bump, último en pie</DialogPrimitive.Title>
           <p id="bump-desc" className="sr-only">Empuja a los demás Bumpies fuera de la isla. Muévete con WASD o las flechas, Espacio embiste (Bump), E o Mayús se protege (Brace). P o Escape pausan.</p>
           <div ref={stageRef} tabIndex={-1} onKeyDown={onKeyDown} onKeyUp={onKeyUp} onContextMenu={(e) => e.preventDefault()} className="bump-stage relative min-h-0 min-w-0 flex-1 outline-none">
+            {backdrop && <MenuBackdrop quality={quality} reduced={reduced} dim={screen === "menu" ? "menu" : "panel"} />}
             <canvas ref={bindCanvas} onPointerDown={() => stageRef.current?.focus()} className="absolute inset-0 h-full w-full" role="img" aria-label="Arena Crystal Islands" data-testid="bump-canvas" />
             {screen === "menu" && <Menu portraits={portraits} reduced={reduced} quality={quality} access={online.access} invitations={online.invitations} onSolo={() => setScreen("setup")} onTogether={() => { online.setError(null); online.refreshInvitations(); setScreen("together"); }} onStats={() => setScreen("stats")} onSettings={() => setScreen("settings")} onExit={exit} />}
             {screen === "setup" && <Setup setup={setup} set={set} portraits={portraits} onPlay={start} onBack={() => setScreen("menu")} />}
