@@ -57,6 +57,8 @@ try {
   // Metadata is additive; legacy receipts/inbox rows must not be assigned invented authority.
   psql(readFileSync(join(root, 'prisma/migrations/20270208000000_edge_commercial_events/migration.sql'), 'utf8'))
   psql(readFileSync(join(root, 'prisma/migrations/20270209000000_edge_commercial_events_access/migration.sql'), 'utf8'))
+  // 2f. F03-C Edge central sync migration, verbatim (Edge registry, delegations, held stock, receipts; refund authority admits EDGE)
+  psql(readFileSync(join(root, 'prisma/migrations/20270212000000_edge_central_sync/migration.sql'), 'utf8'))
   if(psql('SELECT count(*) FROM pos_commerce_event').trim()!=='0')throw new Error('Legacy authority invented')
   // 3. drift: the migrated database must equal the current Prisma schema (no hidden difference besides SQL-only objects)
   writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(join(root, 'prisma/schema.prisma'))}, datasource: { url: "postgresql://postgres@${port}/commerce_test" } };`)
