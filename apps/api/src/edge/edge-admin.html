@@ -88,9 +88,10 @@
     $('login').hidden = true
     $('sub').textContent = `${s.identity.name} · ${s.identity.mode === 'PERMANENT' ? 'Instalación local permanente' : 'Edge híbrido'}`
     dl($('idl'), [['Edge', s.identity.edgeId], ['Empresa', s.identity.companyId], ['Sucursal', s.identity.outletId], ['Versión', s.identity.version], ['Generación de autoridad', s.identity.generation], ['Huella para vincular cajas', fp(s.identity.caFingerprint)]])
-    dl($('sdl'), [['Estado', s.service.state === 'RUNNING' ? 'En servicio' : s.service.state], ['Dirección local', s.address?.url], ['Memoria', `${s.service.memoryMb} MB`], ['Base de datos', `${(s.storage.bytes / 1048576).toFixed(1)} MB`], ['Conexión superior', s.connectivity.upstream === 'none' ? 'No requiere internet' : 'Instancia central'], ['Capacidades', Object.entries(s.capabilities).map(([r, o]) => `${r}: ${o.join(', ')}`).join(' · ')], ['Incidencias recientes', s.incidents.length ? s.incidents.map((i) => i.action).join(', ') : 'Ninguna']])
+    dl($('sdl'), [['Estado', s.service.state === 'RUNNING' ? 'En servicio' : s.service.state], ['Dirección local', s.address?.url], ['Memoria', `${s.service.memoryMb} MB`], ['Base de datos', `${(s.storage.bytes / 1048576).toFixed(1)} MB`], ['Conexión superior', s.connectivity.upstream === 'none' ? 'No requiere internet' : 'Instancia central'], ['Capacidades implementadas', Object.entries(s.capabilities).map(([r, o]) => `${r}: ${o.join(', ')}`).join(' · ')], ['Incidencias recientes', s.incidents.length ? s.incidents.map((i) => i.action).join(', ') : 'Ninguna']])
     await syncCenter(s)
-    dl($('cdl'), [['Productos', s.catalog.products], ['Último cambio', s.catalog.lastChangeAt ? new Date(s.catalog.lastChangeAt).toLocaleString('es-MX') : '—']])
+    $('pf').hidden = s.identity.mode !== 'PERMANENT' // a hybrid Edge receives prices from its central instance
+    dl($('cdl'), [['Productos', s.catalog.products], ...(s.identity.mode === 'PERMANENT' ? [] : [['Precios', 'Los define la instancia central']]), ['Último cambio', s.catalog.lastChangeAt ? new Date(s.catalog.lastChangeAt).toLocaleString('es-MX') : '—']])
     const tb = $('tb'); tb.textContent = ''
     for (const d of Array.isArray(s.terminals) ? s.terminals : []) {
       const tr = document.createElement('tr')

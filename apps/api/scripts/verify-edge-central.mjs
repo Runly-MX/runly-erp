@@ -35,14 +35,17 @@ export async function startCentral(B) {
   const admin = createEdgeCentralAdminRouter({ prisma: B.db, central, getUserContext: async () => ({ profile: { id: B.users.admin } }), resolveTenantContext: async () => ({ ok: true, tenant: { companyId: B.company.id } }) })
   const ca = createEdgeCa({ edgeId: 'lab-central' })
   const tls = issueServerCert({ caCertPem: ca.caCertPem, caKeyPem: ca.caKeyPem, edgeId: 'lab-central', names: ['127.0.0.1', 'localhost'] })
-  const faults = { offline: false, dropEventsReply: 0, requests: [] }
+  const faults = { offline: false, dropEventsReply: 0, requests: [], mutate: null } // mutate(path, json) -> json: a man-in-the-middle that rewrites a reply
   const server = createServer({ key: tls.keyPem, cert: tls.chainPem, minVersion: 'TLSv1.2' }, async (req, res) => {
     if (faults.offline) return req.socket.destroy()
     faults.requests.push(req.url.split('?')[0])
     const chunks = []; for await (const ch of req) chunks.push(ch)
     const r = await app.request(`https://central${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) })
     if (faults.dropEventsReply > 0 && req.url === '/edge-central/edge/events') { faults.dropEventsReply--; await r.arrayBuffer(); return req.socket.destroy() }
-    res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()))
+    let body = Buffer.from(await r.arrayBuffer())
+    if (faults.mutate && r.status === 200) { const changed = faults.mutate(req.url.split('?')[0], JSON.parse(body.toString('utf8'))); if (changed) body = Buffer.from(JSON.stringify(changed)) }
+    const headers = Object.fromEntries(r.headers); delete headers['content-length']
+    res.writeHead(r.status, headers); res.end(body)
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const call = async (method, path, body) => { const r = await admin.request(path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json() } }
