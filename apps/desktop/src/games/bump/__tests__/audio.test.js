@@ -60,14 +60,15 @@ test("one format per browser: only OGG is fetched where it plays; M4A when OGG d
   assert.deepEqual(pickFormats(() => ""), []);
 });
 
-test("no request and no context while muted; music asks for nothing until A09 files exist", async () => {
+test("no request and no context while muted or with the music level at 0", async () => {
   let made = 0; const fetched = [];
   const a = createBumpAudio({ getPrefs: () => ({ ...ON, enabled: false }) }, { createContext: () => { made++; return fakeCtx(); }, urlFor: (n, f) => `/${n}.${f}`, canPlay: () => "probably", fetchBytes: async (u) => { fetched.push(u); return { byteLength: 1 }; } });
   await a.prepare();
+  assert.equal(await a.setMusic("menu"), false);
   assert.equal(made, 0); assert.equal(fetched.length, 0);
-  const b = createBumpAudio({ getPrefs: () => ON }, { createContext: () => { made++; return fakeCtx(); }, urlFor: (n, f) => (n.startsWith("sfx/") ? `/${n}.${f}` : null), canPlay: () => "probably", fetchBytes: async (u) => { fetched.push(u); return { byteLength: 1 }; } });
-  assert.equal(await b.setMusic("menu-loop"), false);
-  assert.equal(made, 0, "no music file: no AudioContext"); assert.equal(fetched.length, 0);
+  const b = createBumpAudio({ getPrefs: () => ({ ...ON, mix: { music: 0, effects: 1 } }) }, { createContext: () => { made++; return fakeCtx(); }, urlFor: (n, f) => `/${n}.${f}`, canPlay: () => "probably", fetchBytes: async (u) => { fetched.push(u); return { byteLength: 1 }; } });
+  assert.equal(await b.setMusic("menu"), false);
+  assert.equal(made, 0, "music at 0: no AudioContext"); assert.equal(fetched.length, 0, "and no track fetched");
 });
 
 test("mix policy: warnings keep their reserved voices, duplicates and cooldowns are dropped, fade tails stay bounded", () => {

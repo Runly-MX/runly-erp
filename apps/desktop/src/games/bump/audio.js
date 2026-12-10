@@ -4,10 +4,17 @@
 // and while the files are still loading. Gated by the shared MirAI game sound preference like Orbit and Saltos: nothing
 // is fetched and no AudioContext exists while the person has sound off. suspend() on pause/background, dispose() on close
 // (closes the AudioContext and drops the decoded buffers).
-// A09 music: setMusic(track) is wired (lazy load, seamless Web Audio loop, crossfade, ducking under critical cues, own
-// volume) but no track exists yet, so it requests nothing until the files land at audio/<track>.{ogg,m4a}.
+// F06-AFI: A09 music (music.js, chosen by musicDirector.js) and one protected output for music and effects:
+//   effect voices -> sfx bus (0.8 x effects level) -+
+//   music chains -> duck -> music bus (0.42 x music) -+-> limiter (AudioWorklet, hard 0.75 sample ceiling, 5 ms
+//   lookahead, stereo-linked, 85 ms release) -> destination.
+// The bus trims are the A09 reference mix (experience-policy.json) applied under the person's shared Runly Games levels,
+// which are never rewritten. Browsers without AudioWorklet get a compressor followed by a hard clip at the ceiling
+// (still a sample ceiling, with distortion when it acts). Synthesized fallback cues go through the same sfx bus.
 import { mixGain } from "../../lib/mirai/sounds.js";
-import { MIX_POLICY, createMixer, isCritical } from "./audioMix.js";
+import { MIX_POLICY, PRIORITY_CUES, createMixer } from "./audioMix.js";
+import { createMusicPlayer } from "./music.js";
+import { TRACKS } from "./musicDirector.js";
 import { eventKey } from "./render/vfx.js";
 
 // Event of the mode or the sim -> cue. Only the person's own falls and wins get the heavier cues.
@@ -51,25 +58,31 @@ const FORMATS = [["ogg", 'audio/ogg; codecs="opus"'], ["m4a", 'audio/mp4; codecs
 export const pickFormats = (canPlay) => FORMATS.filter(([, type]) => { try { return canPlay(type) !== ""; } catch { return false; } }).map(([f]) => f);
 const defaultCanPlay = (type) => (typeof Audio === "undefined" ? "" : new Audio().canPlayType?.(type) ?? "");
 
-// Safety limiter after the cue gains and the 0.85 bus: a hard-knee compressor at -5 dBFS. Web Audio adds automatic
-// makeup gain ((1 / full-range gain)^0.6, about +2.85 dB here), so the bus is pre-scaled by the same amount: below the
-// threshold the cues play at the policy level, and the output tops out near the policy ceiling (0.78, -2.16 dBFS).
-const LIMIT = { threshold: -5, knee: 0, ratio: 20, attack: 0.001, release: 0.085 };
-const MAKEUP_DB = -(LIMIT.threshold - LIMIT.threshold / LIMIT.ratio) * 0.6;
-const BUS = MIX_POLICY.busGain * 10 ** (-MAKEUP_DB / 20);
-const MUSIC_FADE_S = 0.6, DUCK = 0.55;
+export const OUTPUT = Object.freeze({ ceiling: 0.75, lookaheadMs: 5, releaseMs: 85, sfxTrim: 0.8, musicTrim: 0.42 });
+const limiterUrl = () => { try { return new URL("./limiterWorklet.js", import.meta.url).href; } catch { return null; } };
+// Fallback chain: the old compressor, then a hard clip at the ceiling (WaveShaper input beyond +-1 maps to the ends).
+function fallbackLimiter(ctx) {
+  const comp = ctx.createDynamicsCompressor?.(), clip = ctx.createWaveShaper?.();
+  if (clip) { const n = 4097, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.max(-OUTPUT.ceiling, Math.min(OUTPUT.ceiling, x)); } clip.curve = c; }
+  if (comp) { for (const [k, v] of Object.entries({ threshold: -5, knee: 0, ratio: 20, attack: 0.001, release: 0.085 })) if (comp[k]) comp[k].value = v; }
+  const first = comp ?? clip, last = clip ?? comp;
+  if (comp && clip) comp.connect(clip);
+  return first ? { input: first, output: last, nodes: [comp, clip].filter(Boolean) } : null;
+}
 
 export function createBumpAudio(prefsSource, {
   createContext = () => { const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; return AC ? new AC() : null; },
   urlFor = () => null, canPlay = defaultCanPlay, fetchBytes = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }),
   now = () => globalThis.performance?.now?.() ?? Date.now(), measure = false,
+  tight = Boolean(globalThis.navigator?.deviceMemory <= 4 || globalThis.matchMedia?.("(pointer: coarse)").matches),
+  worklet = limiterUrl(),
 } = {}) {
-  let ctx = null, fxOut = null, bus = null, musicOut = null, duck = null, meter = null, noise = null, disposed = false;
+  let ctx = null, sfxBus = null, musicBus = null, master = null, limiter = null, fallback = null, meter = null, noise = null, disposed = false, player = null;
+  let hidden = false, limiterStats = null, recording = null, statsWaiters = [];
   const mixer = createMixer();
   const nodes = new Map(); // mixer voice -> { gain, srcs, left }
   const buffers = new Map();
   const load = { state: "idle", format: null, bytes: 0, decodeMs: 0, wallMs: 0, failed: [] };
-  const music = { want: null, cur: null, buffers: new Map() };
   let peak = 0;
   const on = () => { const p = prefsSource.getPrefs(); return p.enabled && p.channels?.game !== false; };
   const level = (kind) => mixGain(prefsSource.getPrefs(), kind);
@@ -78,16 +91,34 @@ export function createBumpAudio(prefsSource, {
     if (disposed) return null;
     if (!ctx) {
       ctx = createContext(); if (!ctx) return null;
-      fxOut = ctx.createGain(); fxOut.gain.value = level("effects"); fxOut.connect(ctx.destination);
-      const lim = ctx.createDynamicsCompressor?.();
-      bus = ctx.createGain(); bus.gain.value = lim ? BUS : MIX_POLICY.busGain;
-      if (lim) { for (const [k, v] of Object.entries(LIMIT)) if (lim[k]) lim[k].value = v; bus.connect(lim); lim.connect(fxOut); } else bus.connect(fxOut);
-      if (measure && ctx.createAnalyser) { meter = ctx.createAnalyser(); meter.fftSize = 2048; (lim ?? bus).connect(meter); }
-      musicOut = ctx.createGain(); musicOut.gain.value = level("music");
-      duck = ctx.createGain(); duck.gain.value = 1; duck.connect(musicOut); musicOut.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = 1;
+      sfxBus = ctx.createGain(); sfxBus.gain.value = OUTPUT.sfxTrim * level("effects"); sfxBus.connect(master);
+      musicBus = ctx.createGain(); musicBus.gain.value = OUTPUT.musicTrim * level("music"); musicBus.connect(master);
+      fallback = fallbackLimiter(ctx);
+      const tail = fallback ? fallback.output : master;
+      if (fallback) master.connect(fallback.input);
+      tail.connect(ctx.destination);
+      if (measure && ctx.createAnalyser) { meter = ctx.createAnalyser(); meter.fftSize = 2048; tail.connect(meter); }
+      if (worklet && ctx.audioWorklet && typeof globalThis.AudioWorkletNode === "function") {
+        const c = ctx;
+        c.audioWorklet.addModule(worklet).then(() => {
+          if (disposed || ctx !== c) return;
+          limiter = new globalThis.AudioWorkletNode(c, "runly-peak-limiter", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { ceiling: OUTPUT.ceiling, lookaheadMs: OUTPUT.lookaheadMs, releaseMs: OUTPUT.releaseMs } });
+          limiter.port.onmessage = (e) => onLimiterMessage(e.data);
+          master.disconnect(); master.connect(limiter); limiter.connect(c.destination);
+          if (meter) { try { fallback?.output.disconnect(meter); } catch { /* not connected */ } limiter.connect(meter); }
+          if (fallback) { try { fallback.output.disconnect(); } catch { /* gone */ } }
+        }).catch(() => { /* fallback chain stays */ });
+      }
+      player = createMusicPlayer({ getCtx: () => (disposed ? null : ctx), out: musicBus, load: loadTrack, tight });
     }
-    if (ctx.state !== "running") ctx.resume?.().catch?.(() => {});
+    if (ctx.state !== "running" && !hidden) ctx.resume?.().catch?.(() => {});
     return ctx;
+  }
+
+  function onLimiterMessage(m) {
+    if (m?.type === "stats") { limiterStats = m.stats; const w = statsWaiters; statsWaiters = []; for (const f of w) f(m.stats); }
+    else if (m?.type === "pcm" && recording) { recording.chunks.push(m.pcm); recording.frames += m.pcm.length / 2; }
   }
 
   const decode = (bytes) => new Promise((resolve, reject) => { const p = ctx.decodeAudioData(bytes, resolve, reject); p?.then?.(resolve, reject); });
@@ -96,6 +127,18 @@ export function createBumpAudio(prefsSource, {
     const size = bytes.byteLength, t = now();
     const buf = await decode(bytes);
     return { buf, size, ms: now() - t };
+  }
+
+  // A09 track in the format the cues proved (else the browser's first), then the other one if decoding fails here.
+  async function loadTrack(track) {
+    const order = load.format ? [load.format, ...pickFormats(canPlay).filter((f) => f !== load.format)] : pickFormats(canPlay);
+    let last = new Error("no format");
+    for (const f of order) {
+      const url = urlFor(TRACKS[track].file, f);
+      if (!url) continue;
+      try { const r = await fetchDecode(url); return { ...r, bytes: r.size, format: f }; } catch (e) { last = e; }
+    }
+    throw last;
   }
 
   // Fetches and decodes the 14 cues in one format (called at match start and when sound is turned on). The first cue
@@ -163,18 +206,12 @@ export function createBumpAudio(prefsSource, {
     const gain = ctx.createGain();
     let srcs;
     if (buf) {
-      gain.gain.value = MIX_POLICY.cues[cue][2]; gain.connect(bus);
+      gain.gain.value = MIX_POLICY.cues[cue][2]; gain.connect(sfxBus);
       const s = ctx.createBufferSource(); s.buffer = buf; s.connect(gain); s.start(); srcs = [s];
-    } else { gain.gain.value = 1; gain.connect(fxOut); srcs = CUES[cue].map((n) => synthNote(gain, n)); } // fallback, levels as before
+    } else { gain.gain.value = 1; gain.connect(sfxBus); srcs = CUES[cue].map((n) => synthNote(gain, n)); } // fallback, through the same protected bus
     const n = { gain, srcs, left: srcs.length };
     nodes.set(voice, n);
     for (const s of srcs) s.onended = () => { try { s.disconnect(); } catch { /* gone */ } if (--n.left === 0) { nodes.delete(voice); mixer.release(voice); try { gain.disconnect(); } catch { /* gone */ } } };
-  }
-
-  function duckMusic() {
-    if (!duck || !music.cur) return;
-    const t = ctx.currentTime, g = duck.gain;
-    g.cancelScheduledValues?.(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(DUCK, t + 0.05); g.linearRampToValueAtTime(DUCK, t + 0.45); g.linearRampToValueAtTime(1, t + 0.8);
   }
 
   // key: the confirmed event's key (one sound per event, even if delivered twice). -> played?
@@ -188,55 +225,66 @@ export function createBumpAudio(prefsSource, {
     for (const v of a.victims) stopVoice(v, MIX_POLICY.fadeMs / 1000);
     for (const v of a.cut) { stopVoice(v, 0); nodes.delete(v); }
     start(cue, a.voice);
-    if (isCritical(cue)) duckMusic();
+    // A09 ducking starts with the cue itself: realtime has no look-ahead, and a warning is never delayed to fake one.
+    if (PRIORITY_CUES.includes(cue)) player?.duck(durMs / 1000);
     return true;
   }
 
   function stopAll() { for (const v of [...nodes.keys()]) { stopVoice(v, 0); nodes.delete(v); } mixer.reset(); }
 
-  function stopMusic(fadeS = MUSIC_FADE_S) {
-    const c = music.cur; music.cur = null;
-    if (!c || !ctx) return;
-    const t = ctx.currentTime;
-    c.gain.gain.cancelScheduledValues?.(t); c.gain.gain.setValueAtTime(c.gain.gain.value, t); c.gain.gain.linearRampToValueAtTime(0, t + fadeS);
-    try { c.src.stop(t + fadeS + 0.02); } catch { /* ended */ }
+  // A09 track from musicDirector.js ("menu" | "lobby" | "match" | null). Never plays, nor fetches, while sound is off or
+  // the music level is 0; never creates the AudioContext on its own (that waits for the first gesture-driven call).
+  function setMusic(track) {
+    const t = track && on() && level("music") > 0 && !hidden ? track : null;
+    if (!ctx && !t) return Promise.resolve(false);
+    if (!context()) return Promise.resolve(false);
+    return player.set(t);
   }
 
-  // A09: menu-loop | lobby-loop | match-loop | null. Crossfades to the track (Web Audio loop, sample-exact), keeps at most
-  // the current and the previous buffers, never plays while sound or the music level is off.
-  async function setMusic(track) {
-    music.want = track;
-    const f = load.format ?? pickFormats(canPlay)[0];
-    const url = track && f ? urlFor(track, f) : null;
-    if (!url || !on() || level("music") <= 0) { stopMusic(); return false; }
-    if (music.cur?.track === track || !context()) return false;
-    let buf = music.buffers.get(track);
-    if (!buf) {
-      try { buf = (await fetchDecode(url)).buf; } catch { return false; }
-      if (disposed || music.want !== track) return false;
-      music.buffers.set(track, buf);
-      for (const k of music.buffers.keys()) if (music.buffers.size > 2 && k !== track && k !== music.cur?.track) music.buffers.delete(k);
-    }
-    stopMusic();
-    const gain = ctx.createGain(), src = ctx.createBufferSource(), t = ctx.currentTime;
-    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + MUSIC_FADE_S); gain.connect(duck);
-    src.buffer = buf; src.loop = true; src.connect(gain); src.start();
-    music.cur = { track, src, gain };
-    return true;
+  function limiterSnapshot(reset = false) {
+    if (!limiter) return Promise.resolve(fallback ? { fallback: true } : null);
+    return new Promise((ok) => { statsWaiters.push(ok); limiter.port.postMessage({ type: "stats", reset }); setTimeout(() => ok(limiterStats), 500); });
   }
 
   return {
     play, prepare, setMusic, stopAll,
     event(e, me = 0) { const c = cueFor(e, me); return c ? play(c, e.k !== undefined ? eventKey(e) : null) : false; },
     applyVolume() {
-      if (fxOut) fxOut.gain.value = level("effects");
-      if (musicOut) musicOut.gain.value = level("music");
-      if (level("music") <= 0) stopMusic(0.05); else if (music.want && !music.cur) setMusic(music.want);
+      if (sfxBus) sfxBus.gain.value = OUTPUT.sfxTrim * level("effects");
+      if (musicBus) musicBus.gain.value = OUTPUT.musicTrim * level("music");
+      if (player && (!on() || level("music") <= 0)) player.set(null);
     },
+    // Pause (solo) and backgrounding: the context freezes, the music resumes where it was.
     suspend() { stopAll(); ctx?.suspend?.().catch?.(() => {}); },
-    dispose() { disposed = true; stopAll(); stopMusic(0); buffers.clear(); music.buffers.clear(); const c = ctx; ctx = null; fxOut = bus = musicOut = duck = meter = noise = null; c?.close?.().catch?.(() => {}); },
+    resume() { if (ctx && !hidden && on()) ctx.resume?.().catch?.(() => {}); },
+    setHidden(h, stayPaused = false) { hidden = Boolean(h); if (!ctx) return; if (hidden) { stopAll(); ctx.suspend?.().catch?.(() => {}); } else if (on() && !stayPaused) ctx.resume?.().catch?.(() => {}); },
+    // Company change or a fresh session: every source stops and every decoded track is freed; the context stays.
+    reset() { stopAll(); player?.release(); },
+    dispose() { disposed = true; stopAll(); player?.release(); buffers.clear(); const c = ctx; ctx = null; sfxBus = musicBus = master = limiter = fallback = meter = noise = player = null; c?.close?.().catch?.(() => {}); },
     // Highest absolute sample at the limiter output since the last call (only with measure: true; checks and the lab).
     peak() { if (!meter) return null; const a = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(a); for (const x of a) peak = Math.max(peak, Math.abs(x)); const p = peak; peak = 0; return p; },
-    stats: () => ({ hasContext: Boolean(ctx), state: ctx?.state ?? null, voices: mixer.active(now()), physical: nodes.size, load: { ...load, failed: [...load.failed] }, buffers: buffers.size, decodedBytes: [...buffers.values()].reduce((n, b) => n + (b.length * b.numberOfChannels * 4 || 0), 0), music: music.cur?.track ?? null, mixer: mixer.stats() }),
+    limiterStats: limiterSnapshot,
+    // Labs only: records the limiter output (16-bit PCM, context rate). stop -> { sampleRate, frames, pcm: Int16Array }.
+    record(onOff) {
+      if (!limiter) return null;
+      if (onOff) { recording = { chunks: [], frames: 0 }; limiter.port.postMessage({ type: "record", on: true }); return true; }
+      limiter.port.postMessage({ type: "record", on: false });
+      return new Promise((ok) => setTimeout(() => {
+        const r = recording; recording = null;
+        const pcm = new Int16Array((r?.frames ?? 0) * 2); let o = 0; for (const c of r?.chunks ?? []) { pcm.set(c, o); o += c.length; }
+        ok({ sampleRate: ctx?.sampleRate ?? 48000, frames: r?.frames ?? 0, pcm });
+      }, 250));
+    },
+    stats: () => {
+      const c = mixer.counts(now()), m = player?.stats() ?? null;
+      return {
+        hasContext: Boolean(ctx), state: ctx?.state ?? null, sampleRate: ctx?.sampleRate ?? null,
+        voices: c.logical, tails: c.tails, physical: nodes.size, load: { ...load, failed: [...load.failed] }, buffers: buffers.size,
+        decodedBytes: [...buffers.values()].reduce((n, b) => n + (b.length * b.numberOfChannels * 4 || 0), 0),
+        music: m, nodes: nodes.size * 2 + (m?.nodes ?? 0) + (ctx ? 4 : 0), mixer: mixer.stats(),
+        limiter: limiter ? "worklet" : fallback ? "fallback" : ctx ? "none" : null, limiterStats,
+        latency: ctx ? { lookaheadMs: limiter ? OUTPUT.lookaheadMs : 0, baseMs: (ctx.baseLatency ?? 0) * 1000, outputMs: (ctx.outputLatency ?? 0) * 1000 } : null,
+      };
+    },
   };
 }

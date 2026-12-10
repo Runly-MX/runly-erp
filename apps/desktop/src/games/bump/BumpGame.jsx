@@ -22,6 +22,7 @@ import { createMarkerSprites } from "./render/markers.js";
 import { artUrl, audioUrl } from "./brand.js";
 import { clearControls, createControls, frameOf, isGameKey, keyDown, keyUp } from "./controls.js";
 import { createBumpAudio } from "./audio.js";
+import { RESULTS_HOLD_MS, musicTarget } from "./musicDirector.js";
 import { cleanSetup, createRun, hudKey, hudOf, tickRun, viewEvent } from "./match.js";
 import TouchControls from "./TouchControls.jsx";
 import Setup from "./hud/Setup.jsx";
@@ -85,10 +86,21 @@ export default function BumpGame({ open, onExit, onClose }) {
   const [backArm, setBackArm] = useState(0);
   const [portraits, setPortraits] = useState({});
   const pausedRef = useRef(paused); pausedRef.current = paused;
-  // Effects load when a match runs with sound on (or sound is turned on during one); A09 music follows the screen and
-  // stays silent until its files exist (no request either).
+  // Effects load when a match runs with sound on (or sound is turned on during one).
   useEffect(() => { if (screen === "match" && audible) audioRef.current.prepare(); }, [screen, audible]);
-  useEffect(() => { audioRef.current.setMusic(!audible ? null : screen === "match" ? "match-loop" : screen === "together" ? "lobby-loop" : "menu-loop"); }, [screen, audible]);
+  // A09 music by game state (musicDirector.js): one decision per change; the same answer twice is a no-op, so
+  // reconnections, pauses and rematches inside the results hold never restart a track. A company change frees it all.
+  const matchPhase = screen === "match" ? hud?.phase ?? null : null;
+  const [settled, setSettled] = useState(false);
+  useEffect(() => { setSettled(false); if (matchPhase !== "matchEnd") return undefined; const t = setTimeout(() => setSettled(true), RESULTS_HOLD_MS); return () => clearTimeout(t); }, [matchPhase]);
+  const musicPrev = useRef(null), musicCompany = useRef(activeCompanyId);
+  const musicOn = audible && prefs.volume > 0 && (prefs.mix?.music ?? 1) > 0;
+  useEffect(() => {
+    if (musicCompany.current !== activeCompanyId) { musicCompany.current = activeCompanyId; audioRef.current.reset(); musicPrev.current = null; }
+    const t = musicTarget({ open, audible: musicOn, screen, phase: matchPhase, online: Boolean(run.current?.online), resultsSettled: settled, prev: musicPrev.current });
+    musicPrev.current = t;
+    audioRef.current.setMusic(t);
+  }, [open, musicOn, screen, matchPhase, settled, activeCompanyId]);
   const readyRef = useRef(false); readyRef.current = ready;
   const screenRef = useRef(screen); screenRef.current = screen;
 
@@ -170,7 +182,7 @@ export default function BumpGame({ open, onExit, onClose }) {
     audioRef.current.suspend();
     setPaused(true);
   }, []);
-  const resume = useCallback(() => { run.current?.fixed.reset(); setPaused(false); stageRef.current?.focus(); }, []);
+  const resume = useCallback(() => { run.current?.fixed.reset(); audioRef.current.resume(); setPaused(false); stageRef.current?.focus(); }, []);
   const toSetup = useCallback(() => { run.current = null; setPaused(false); setHud(null); setScreen("setup"); }, []);
   const toMenu = useCallback(() => { run.current = null; setPaused(false); setHud(null); setScreen("menu"); }, []);
 
@@ -287,7 +299,8 @@ export default function BumpGame({ open, onExit, onClose }) {
       if (now - fpsAt >= 1000) { setD("fps", String(Math.round((frames * 1000) / (now - fpsAt)))); setD("p95", String(statsRef.current.summary().p95)); frames = 0; fpsAt = now; }
     };
     raf = requestAnimationFrame(loop);
-    const onHidden = () => { if (run.current?.online) run.current.setHidden(document.hidden); else if (document.hidden) pause(); };
+    // Hidden tab: the audio context suspends (music resumes where it was); a paused solo match stays silent on return.
+    const onHidden = () => { audioRef.current.setHidden(document.hidden, pausedRef.current); if (run.current?.online) run.current.setHidden(document.hidden); else if (document.hidden) pause(); };
     document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("pagehide", pause);
     window.addEventListener("blur", pause);
