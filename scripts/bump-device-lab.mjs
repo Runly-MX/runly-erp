@@ -143,7 +143,9 @@ async function start() {
     const apiEnv = isolatedEnv({
       NODE_ENV: 'development', RUNLY_API_PORT: String(PORTS.api), PORT: String(PORTS.api), DATABASE_URL: DB, DIRECT_URL: DB,
       SUPABASE_URL: kong, SUPABASE_ANON_KEY: secrets.SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY: secrets.SUPABASE_SERVICE_ROLE_KEY, JWT_SECRET: secrets.SUPABASE_JWT_SECRET,
-      RUNLY_APP_URL: web, RUNLY_API_URL: api, RUNLY_LAB_ID: labId, RUNLY_GAMES_REALTIME: 'on', RUNLY_GAMES_BUMP_ACCESS: 'labs',
+      // tailscale serve keeps the phone's Host header: the API answers only its admin hosts (RUNLY_APP_URL, RUNLY_API_URL
+      // and loopback), so with phones the API URL is the tailnet one; on this PC loopback stays an admin host anyway.
+      RUNLY_APP_URL: web, RUNLY_API_URL: publicOrigin ? `${publicOrigin}:8443` : api, RUNLY_LAB_ID: labId, RUNLY_GAMES_REALTIME: 'on', RUNLY_GAMES_BUMP_ACCESS: 'labs',
       GAMES_WS_ALLOWED_ORIGINS: origins.join(','), RUNLY_GAMES_MAX_ROOMS: '20', CHAT_MIRAI_WEB: 'false', AI_LOCAL_ENABLED: 'false',
     })
     say(`iniciando la API del laboratorio en ${api}...`)
