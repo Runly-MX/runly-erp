@@ -16,6 +16,7 @@ import { edgeCall, adminLogin, provisionDevice, devicePost, deviceGet } from './
 import { createTerminal } from '../src/routes/pos/__fixtures__/offline-terminal.js'
 import { createEdgeCentral, createEdgeCentralSyncRouter, createEdgeCentralAdminRouter } from '../src/edge-central/edge-central-routes.js'
 import { createEdgeCa, issueServerCert } from '../src/edge/edge-pki.js'
+import { createOfflineDeviceService } from '../src/services/offline-device-service.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 let failed = false
@@ -28,11 +29,18 @@ const linkCli = (args) => new Promise((res, rej) => execFile(process.execPath, [
 const projection = () => readFileSync(join(root, 'prisma/migrations/20261101180000_commerce_catalog_stock/migration.sql'), 'utf8').match(/CREATE FUNCTION commerce_balance_projection\(\)[\s\S]*?END \$\$;\s*CREATE TRIGGER commerce_balance_projection[^\n]*/)[0]
 
 /** The central instance's Edge surface over HTTPS (lab CA), with faults: offline, and "commit then lose the reply". */
-export async function startCentral(B) {
-  const central = createEdgeCentral({ prisma: B.db, devices: B.service })
-  const app = new Hono()
-  app.route('/', createEdgeCentralSyncRouter({ prisma: B.db, central }))
-  const admin = createEdgeCentralAdminRouter({ prisma: B.db, central, getUserContext: async () => ({ profile: { id: B.users.admin } }), resolveTenantContext: async () => ({ ok: true, tenant: { companyId: B.company.id } }) })
+// F03-D: `env` gives the central its own managed signing key and recovery authority (key rotation and retirement);
+// reconfigure(env) restarts the central's services with another key, as an operator would after a rotation.
+export async function startCentral(B, { env = null, delegationTtlMs } = {}) {
+  let central, app, admin
+  const build = (e) => {
+    const devices = e ? createOfflineDeviceService({ prisma: B.db, env: e }) : B.service
+    central = createEdgeCentral({ prisma: B.db, devices, ...(delegationTtlMs ? { delegationTtlMs } : {}) })
+    app = new Hono()
+    app.route('/', createEdgeCentralSyncRouter({ prisma: B.db, central }))
+    admin = createEdgeCentralAdminRouter({ prisma: B.db, central, getUserContext: async () => ({ profile: { id: B.users.admin } }), resolveTenantContext: async () => ({ ok: true, tenant: { companyId: B.company.id } }) })
+  }
+  build(env)
   const ca = createEdgeCa({ edgeId: 'lab-central' })
   const tls = issueServerCert({ caCertPem: ca.caCertPem, caKeyPem: ca.caKeyPem, edgeId: 'lab-central', names: ['127.0.0.1', 'localhost'] })
   const faults = { offline: false, dropEventsReply: 0, requests: [], mutate: null } // mutate(path, json) -> json: a man-in-the-middle that rewrites a reply
@@ -49,7 +57,7 @@ export async function startCentral(B) {
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const call = async (method, path, body) => { const r = await admin.request(path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json() } }
-  return { url: `https://127.0.0.1:${server.address().port}`, caPem: ca.caCertPem, faults, call, central, close: () => { server.closeAllConnections?.(); server.close() } }
+  return { url: `https://127.0.0.1:${server.address().port}`, caPem: ca.caCertPem, faults, call, get central() { return central }, reconfigure: build, close: () => { server.closeAllConnections?.(); server.close() } }
 }
 
 if (process.argv[1]?.endsWith('verify-edge-central.mjs')) {

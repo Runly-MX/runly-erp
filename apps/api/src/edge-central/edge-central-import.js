@@ -42,7 +42,9 @@ export function createEdgeCentralImport({ prisma, devices, now = () => Date.now(
     if (d.generation !== body.origin.generation) return refuse('REJECTED_AUTH', 'GENERATION_MISMATCH')
     if (!NEEDS[body.type].every(([res, op]) => d.resources?.[res]?.includes(op))) return refuse('REJECTED_AUTH', 'DELEGATION_SCOPE')
     const localAt = localAtOf(body.type, body.snapshot.payload)
-    if (d.generation < row.generation) return { violation: { code: 'GENERATION_FENCED', reason: 'La operación pertenece a una generación de autoridad anterior del Edge.' } }
+    // F03-D: an older generation is history, not authority. What it stamped before its retirement consolidates; what it
+    // stamped afterwards (or under a delegation that was never retired by a rotation) is reviewed by a person.
+    if (d.generation < row.generation && !(d.status === 'RETIRED' && d.revokedAt && Number.isFinite(localAt) && localAt < d.revokedAt.getTime())) return { violation: { code: 'GENERATION_FENCED', reason: 'La operación pertenece a una generación de autoridad anterior del Edge.' } }
     if (!Number.isFinite(localAt) || localAt < d.notBefore.getTime() || localAt >= d.notAfter.getTime()) return { violation: { code: 'DELEGATION_WINDOW', reason: 'La fecha comercial está fuera de la vigencia de la delegación que la ampara.' } }
     if (d.status === 'REVOKED' && d.revokedAt && localAt > d.revokedAt.getTime()) return { violation: { code: 'DELEGATION_REVOKED', reason: 'La operación es posterior a la revocación de la delegación.' } }
     return { delegation: d }

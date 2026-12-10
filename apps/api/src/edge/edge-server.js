@@ -59,7 +59,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     const cur = upstream ? upstream.current() : { token: edge.delegationToken, trust: edge.centralTrust, minGeneration: edge.minAuthorityGeneration ?? 0 }
     // An arbitrary resources object cannot stamp a commercial event: only a delegation signed by the central trust.
     if (!cur?.token || !cur.trust) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
-    const verified = await verifyDelegation(cur.token, { trust: cur.trust, edgeId: identity.edgeId, now: now(), minGeneration: cur.minGeneration, verify: verifyEd25519 })
+    const verified = await verifyDelegation(cur.token, { trust: cur.trust, edgeId: identity.edgeId, now: cur.now ?? now(), minGeneration: cur.minGeneration, verify: verifyEd25519 })
     const d = verified.delegation
     if (!verified.ok || d.edgeKey !== rawPublicKey(privateKeyFromPkcs8(edge.signingPkcs8)) || d.companyId !== identity.companyId || d.outletId !== identity.outletId || !COMMERCE.every(([resource, op]) => edgeMay({ topology, resource, op, delegation: d }).ok)) throw new Error('EDGE_EVENT_VERIFIED_DELEGATION_REQUIRED')
     return { ...base, kind: 'DELEGATED_EDGE', generation: d.generation, delegationRef: createHash('sha256').update(cur.token).digest('hex') }

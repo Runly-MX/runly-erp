@@ -132,6 +132,29 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
     })
   }
 
+  /**
+   * F03-D: real generation rotation. The Edge's authority moves to generation n+1: every delegation of an older generation
+   * is RETIRED at this instant (revoked_at = retirement time) and a new one is signed. Operations the Edge stamped with the
+   * old generation BEFORE the retirement still consolidate (historical, legitimate); anything stamped with it afterwards
+   * goes to reconciliation. Rotating never frees held stock or delegated folio ranges: units the old generation may have
+   * consumed stay held until the Edge's events say otherwise.
+   */
+  async function rotateGeneration({ companyId, actorId, installationId, reason }) {
+    const row = await get(companyId, installationId)
+    if (row.status !== 'ACTIVE') fail('EDGE_NOT_ACTIVE', 'Solo se rota la generación de un Edge activo.')
+    if (String(reason ?? '').trim().length < 3) fail('VALIDATION_ERROR', 'Indica el motivo de la rotación.', 400)
+    const rotated = await prisma.$transaction(async (tx) => {
+      await commands.lock(tx, `edge-delegation:${row.edgeId}`)
+      const cur = await tx.edgeInstallation.findUniqueOrThrow({ where: { id: row.id } })
+      const next = await tx.edgeInstallation.update({ where: { id: row.id }, data: { generation: cur.generation + 1, updatedAt: at() } })
+      const retired = await tx.edgeDelegation.updateMany({ where: { edgeId: row.edgeId, generation: { lt: next.generation }, status: { in: ['ACTIVE', 'SUPERSEDED'] } }, data: { status: 'RETIRED', revokedAt: at() } })
+      await audit(tx, companyId, actorId, 'edge.generation.rotated', row.id, { from: cur.generation, to: next.generation, retiredDelegations: retired.count, reason: String(reason).slice(0, 300) })
+      return next
+    })
+    const d = await issueDelegation(rotated, actorId)
+    return { ...publicRow(rotated), delegation: { generation: d.generation, notAfter: d.notAfter } }
+  }
+
   // ---------- delegations ----------
   /** Signs a new delegation for the Edge's current generation and supersedes older ones (they stay valid as history). */
   async function issueDelegation(row, actorId = null) {
@@ -310,5 +333,5 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
     return out
   }
 
-  return { register, enroll, approve, revoke, authorizeRecovery, issueDelegation, currentDelegation, assignStock, requestRelease, applyRelease, delegateFolios, state, bundle, list, get, publicRow }
+  return { register, enroll, approve, revoke, authorizeRecovery, rotateGeneration, issueDelegation, currentDelegation, assignStock, requestRelease, applyRelease, delegateFolios, state, bundle, list, get, publicRow }
 }

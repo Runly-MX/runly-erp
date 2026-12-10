@@ -13,6 +13,7 @@ import { createCatalogCommerceStock } from '../routes/catalog/catalog-commerce-s
 import { createPosCommandService } from '../routes/pos/pos-command-service.js'
 import { saveUpstream, EDGE_VERSION } from './edge-runtime.js'
 import { verifyBundle, applyBundle } from './edge-bundle-apply.js'
+import { pinTrust, advanceEdgeTrust, verificationTrust } from './edge-trust.js'
 import { createEdgeCommercialEvents } from './edge-commercial-events.js'
 import { sha256, requestMessage, enrollMessage, syncAckMessage, releaseMessage, EDGE_SYNC_PROTOCOL, MAX_EVENTS_PER_BATCH, CONSOLIDATED, FINAL_NOT_APPLIED } from './edge-sync-protocol.js'
 
@@ -60,7 +61,9 @@ export async function enrollEdge({ edge, url, caPem = null, linkCode }) {
   const r = await httpsJson({ url: new URL('/edge-central/enroll', url).href, agent: agentFor(caPem), method: 'POST', body })
   if (r.status !== 200) throw Object.assign(new Error(r.json?.error ?? `La instancia central respondió ${r.status}.`), { code: r.json?.code ?? 'ENROLL_FAILED' })
   if (r.json.data.trust?.instanceId !== centralInstanceId) throw Object.assign(new Error('La instancia central no es la del código.'), { code: 'WRONG_INSTANCE' })
-  const upstream = { url, caPem, centralInstanceId, installationId, trust: r.json.data.trust, linkState: 'AWAITING_APPROVAL', delegation: null, minGeneration: 0, delegationIat: 0, folios: [] }
+  // F03-D: the recovery authority and trust version are pinned here; later trust only advances through advanceEdgeTrust.
+  const pinnedTrust = pinTrust(r.json.data.trust)
+  const upstream = { url, caPem, centralInstanceId, installationId, pinnedTrust, trust: verificationTrust(pinnedTrust), linkState: 'AWAITING_APPROVAL', delegation: null, minGeneration: 0, delegationIat: 0, folios: [], clockFloor: Date.now() }
   saveUpstream(edge.dataDir, upstream)
   edge.upstream = upstream
   return { installationId, linkState: upstream.linkState, caFingerprint: edge.identity.caFingerprint }
@@ -72,6 +75,11 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
   const stock = createCatalogCommerceStock({ prisma })
   const commands = createPosCommandService({ prisma })
   let up = edge.upstream
+  // F03-C links stored the central trust as answered; F03-D pins it the first time it loads.
+  if (!up.pinnedTrust) { const p = pinTrust(up.trust); up = { ...up, pinnedTrust: p, trust: verificationTrust(p) }; edge.upstream = up; saveUpstream(edge.dataDir, up) }
+  // Monotonic clock floor (local time seen and central serverTime): setting the system clock back never revives an
+  // expired delegation. shortcut: a restored disk restores the floor too; checkpoint 3 (RECOVERY_REQUIRED) covers that.
+  const clock = () => Math.max(now(), up.clockFloor ?? 0)
   let agent = agentFor(up.caPem)
   let verified = null // { token, claims } of the last accepted delegation
   const st = { running: false, lastAttemptAt: null, lastSuccessAt: null, lastError: null, failures: 0, nextAttemptAt: null, pushed: 0, lastBundleAt: null }
@@ -90,7 +98,7 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
 
   /** A delegation is accepted only for this Edge, its key and scope, from the pinned central trust, never older than the last one. */
   async function accept(token) {
-    const v = await verifyDelegation(token, { trust: up.trust, edgeId: identity.edgeId, now: now(), minGeneration: up.minGeneration ?? 0, verify: verifyEd25519 })
+    const v = await verifyDelegation(token, { trust: up.trust, edgeId: identity.edgeId, now: clock(), minGeneration: up.minGeneration ?? 0, verify: verifyEd25519 })
     if (!v.ok) return v.code
     const d = v.delegation
     if (d.edgeKey !== myKey || d.companyId !== identity.companyId || d.outletId !== identity.outletId) return 'WRONG_SCOPE'
@@ -103,10 +111,10 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
   /** The delegation the Edge may act on NOW (null when revoked, unlinked or expired: the registers keep their data). */
   function delegation() {
     if (!verified || up.linkState !== 'ACTIVE') return null
-    const t = now(), d = verified.claims
+    const t = clock(), d = verified.claims
     return t >= d.notBefore && t < d.notAfter ? d : null
   }
-  const current = () => (delegation() ? { token: verified.token, trust: up.trust, minGeneration: up.minGeneration ?? 0 } : null)
+  const current = () => (delegation() ? { token: verified.token, trust: up.trust, minGeneration: up.minGeneration ?? 0, now: clock() } : null)
 
   async function init() {
     if (up.delegation) await accept(up.delegation) // expired or tampered: simply not accepted until the next renewal
@@ -221,8 +229,14 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
     if (s.status !== 200) throw Object.assign(new Error(s.json?.error ?? `state ${s.status}`), { code: s.json?.code ?? 'STATE_FAILED' })
     const d = s.json.data
     if (d.trust?.instanceId !== up.centralInstanceId) throw Object.assign(new Error('Confianza central inesperada.'), { code: 'WRONG_INSTANCE' })
-    const patch = { trust: d.trust, folios: d.folios, linkState: d.status === 'ACTIVE' ? 'ACTIVE' : d.status }
-    if (JSON.stringify(patch) !== JSON.stringify({ trust: up.trust, folios: up.folios, linkState: up.linkState })) persist(patch)
+    // Nothing from a central whose trust does not advance validly is applied (rollback, swapped recovery key, unendorsed key).
+    const adv = await advanceEdgeTrust(up.pinnedTrust, d.trust)
+    if (!adv.ok) { st.lastTrustRefusal = adv.code; throw Object.assign(new Error('Confianza central rechazada.'), { code: `TRUST_${adv.code}` }) }
+    st.lastTrustRefusal = null
+    const floor = Math.max(up.clockFloor ?? 0, now(), Number.isFinite(d.serverTime) ? d.serverTime : 0)
+    const patch = { pinnedTrust: adv.pinned, trust: verificationTrust(adv.pinned), folios: d.folios, linkState: d.status === 'ACTIVE' ? 'ACTIVE' : d.status }
+    if (JSON.stringify(patch) !== JSON.stringify({ pinnedTrust: up.pinnedTrust, trust: up.trust, folios: up.folios, linkState: up.linkState }) || floor - (up.clockFloor ?? 0) > 60_000) persist({ ...patch, clockFloor: floor })
+    else up = { ...up, clockFloor: floor }
     if (d.delegation) { const refusal = await accept(d.delegation); if (refusal) st.lastDelegationRefusal = refusal }
     await syncBundle()
     await syncStock(d.stock ?? [])
@@ -266,9 +280,10 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
       stock: applied.map((a) => ({ productId: a.productId, variantId: a.variantId, assigned: a.appliedAssigned, onHand: balances.find((b) => b.productId === a.productId && (b.variantId ?? null) === (a.variantId ?? null))?.quantity ?? 0 })),
       folios: series.map((s) => ({ code: s.code, status: s.status, available: s.status === 'ACTIVE' ? Math.max(0, Number(s.maxNumber) - Number(s.nextNumber) + 1) : 0 })), url: up.url, centralInstanceId: up.centralInstanceId, installationId: up.installationId,
       delegation: d ? { generation: d.generation, notBefore: d.notBefore, notAfter: d.notAfter } : null, delegationRefusal: st.lastDelegationRefusal ?? null,
+      trust: { version: up.pinnedTrust.trustVersion, keys: up.pinnedTrust.keys.map((k) => k.kid), retired: up.pinnedTrust.retired, recoveryPinned: !!up.pinnedTrust.recoveryKey }, minGeneration: up.minGeneration ?? 0,
       cursor: cursor ?? '0', pendingEvents, acks: Object.fromEntries(acks.map((x) => [x.state, x._count])), pendingReleases: releases, bundleVersion,
       ...st }
   }
 
-  return { init, delegation, current, cycle, start, stop, status, get linkState() { return up.linkState } }
+  return { init, delegation, current, cycle, start, stop, status, clock, get linkState() { return up.linkState } }
 }
