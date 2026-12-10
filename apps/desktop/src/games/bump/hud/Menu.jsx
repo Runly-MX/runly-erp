@@ -31,7 +31,7 @@ export default function Menu({ portraits, reduced, quality = "standard", access,
               {sparkB && <img src={sparkB} alt="" aria-hidden className="bump-logo-spark bump-logo-spark-b" />}
             </h2>
           ) : <h2 className="bump-title text-4xl font-extrabold tracking-tight">Runly Bump</h2>}
-          <div className="flex items-end justify-center gap-1" aria-hidden>
+          <div className={`flex items-end justify-center gap-1 ${logo ? "bump-menu-cast" : ""}`} aria-hidden>
             {CHARACTERS.map((c, i) => <PoseCanvas key={c.id} char={portraits[c.id]} characterId={c.id} clip={i === 2 ? "victory" : "idle"} size={i === 2 ? 64 : 48} reduced={reduced} />)}
           </div>
           <p className="text-sm text-white/75">Último en pie: empuja a los demás fuera de la isla.</p>

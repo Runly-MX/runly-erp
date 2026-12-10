@@ -178,3 +178,5 @@
 .bump-chip-icon { width: 26px; height: 26px; border-radius: 7px; }
 .bump-empty-art { width: 96px; height: auto; opacity: 0.95; }
 .bump-crown { width: 30px; height: auto; }
+/* Short landscape: the logo is the brand anchor; the cast row would push the second action below the fold. */
+@media (max-height: 520px) { .bump-menu-cast { display: none; } }
