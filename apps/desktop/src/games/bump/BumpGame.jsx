@@ -291,7 +291,7 @@ export default function BumpGame({ open, onExit, onClose }) {
       frames++;
       const ds = canvas.dataset;
       const setD = (n, v) => { if (ds[n] !== v) ds[n] = v; };
-      setD("phase", r.st.mode.phase); setD("round", String(r.st.mode.round)); setD("standing", String(h.standing)); setD("players", String(h.total));
+      setD("phase", r.st.mode.phase); setD("sudden", r.st.sudden?.active ? "1" : "0"); setD("round", String(r.st.mode.round)); setD("standing", String(h.standing)); setD("players", String(h.total));
       setD("tick", String(r.st.mode.tick)); setD("paused", pausedRef.current ? "1" : "0"); setD("ready", readyRef.current ? "1" : "0");
       const p0 = r.st.players[r.online ? Math.max(0, r.slot ?? 0) : 0];
       setD("p0", `${p0.x.toFixed(3)},${p0.y.toFixed(3)},${p0.state}`);
