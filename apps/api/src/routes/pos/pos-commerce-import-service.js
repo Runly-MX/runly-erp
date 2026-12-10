@@ -200,7 +200,8 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
         await consumeEdgeDelegation(tx, device, p, order, lines, snap, c, reviewed);
         continue;
       }
-      if (sharedStock) {
+      // F03-D: a sale confirmed during a supervised contingency was sold against the quota the Edge reserved for it.
+      if (sharedStock && !p.contingency) {
         for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
           try {
             await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: -Number(line.quantity),

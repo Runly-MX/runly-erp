@@ -240,7 +240,7 @@ export function createEdgeApp({ prisma, edge, now = () => Date.now(), address = 
     return c.json({ data: { id: after.id, price: String(after.price), enabled: after.enabled, priceVersion: after.priceVersion } })
   })
   // Shared commercial state for the establishment's administrator (inventory, sales, cash sessions, folio series).
-  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}) }))
+  app.route('/', createEdgeCommerceAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, audit,devices:service,commercialAuthority,mayManageFolios:()=>topology==='EDGE_HYBRID'?{ok:false,code:'CENTRAL_AUTHORITY'}:edgeMay({topology,resource:'folios',op:'reserve',delegation:null}),mayReserve:()=>edgeMay({topology,resource:'inventory',op:'reserve',delegation:delegationNow()}) }))
   app.route('/', createEdgeLocalAdminRouter({ prisma, admin, scope: { companyId: identity.companyId, outletId: identity.outletId }, topology, delegation: delegationNow, audit }))
   app.get('/edge/admin', (c) => c.html(readFileSync(new URL('./edge-admin.html', import.meta.url), 'utf8')))
 

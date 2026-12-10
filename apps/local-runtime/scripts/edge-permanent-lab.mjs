@@ -229,6 +229,70 @@ try {
   step('P8. the owned deny proxy refuses an external probe from a register while everything above ran over loopback with no central instance anywhere', !outside.ok && denied, why(outside))
   info('B3-19 (unchanged, not reinterpreted)', 'the strict process/WebView2 connection census stays as reported in F03-B3')
 
+  // ---- C. supervised contingency: the register falls back to the F02 autonomous engine while the Edge is down ----
+  const sellLocal = async (t, lines) => {
+    const c = (await cart(t, 'create')).v
+    for (const [sku, qty] of lines) { const r = await cart(t, 'add', { cartId: c.cartId, code: sku, qty }); if (!r.ok || r.v?.ok === false) return { prepared: r } }
+    const g = (await cart(t, 'get', { cartId: c.cartId })).v
+    const p = await cart(t, 'prepare', { cartId: c.cartId, expectedTotal: g.totals.totalAmount }); if (!p.ok || p.v?.ok === false) return { prepared: p }
+    const attemptId = randomUUID()
+    await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    return { charge: await till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '9000.00' }] }) }
+  }
+  const sup = { approver: { userId: supervisor.id, pin: PIN.supervisor } }
+  const g1 = await call('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [{ productId: BULK.id, quantity: 5, requestId: randomUUID() }] })
+  const g2 = await call('POST', `/edge/terminals/${terminals.t2}/contingency`, { hours: 24, quotas: [{ productId: BULK.id, quantity: 3, requestId: randomUUID() }] })
+  const ledgerBefore = await level(BULK), free = ledgerBefore - 8
+  const overReserved = await sell(T2, [[BULK.sku, free + 1]])
+  const p1 = await T1.inv('edge_contingency_prepare'), p2 = await T2.inv('edge_contingency_prepare')
+  const up = await T1.inv('edge_contingency_status')
+  const normalTo = Math.max(...((await cart(T1, 'folio')).v?.series?.[0]?.leases ?? []).filter((l) => l.purpose === 'NORMAL').map((l) => l.to))
+  step('C1. contingency grant: the Edge reserves 5 + 3 units for the two registers (connected sales can no longer take them: selling free + 1 is refused), each register installs its quotas and an exclusive contingency lease beyond its normal range; Edge reachable = EDGE_CONNECTED',
+    g1.status === 201 && g2.status === 201 && overReserved.commit?.state === 'VOIDED' && p1.ok && p1.v?.grant?.valid === true && p2.ok && up.v?.state === 'EDGE_CONNECTED' && p1.v.lease.from > normalTo,
+    `g=${g1.status}/${g2.status} over=${overReserved.commit?.state} p1=${why(p1)} state=${up.v?.state} lease=${p1.v?.lease?.from}-${p1.v?.lease?.to} normalTo=${normalTo}`)
+
+  await edge.stop()
+  const unknown = await sell(T2, [[EXEMPT.sku, 1]])
+  const cs2 = await T2.inv('edge_contingency_status')
+  const act2 = await T2.inv('edge_contingency_activate', { args: sup })
+  const cs1 = await T1.inv('edge_contingency_status')
+  const noSup = await T1.inv('edge_contingency_activate', { args: {} })
+  const badPin = await T1.inv('edge_contingency_activate', { args: { approver: { userId: supervisor.id, pin: '000000' } } })
+  const act1 = await T1.inv('edge_contingency_activate', { args: { ...sup, declaredCash: '500.00' } })
+  step('C2. Edge down: register 2 has a sale with an unknown result, so it is BLOCKED (UNKNOWN_RESULTS_PENDING) and cannot activate; register 1 is CONTINGENCY_READY, activation without a supervisor or with a wrong PIN is refused, with the supervisor PIN it becomes CONTINGENCY_ACTIVE',
+    unknown.commit?.state === 'PENDING_VERIFICATION' && cs2.v?.state === 'BLOCKED' && cs2.v?.reason === 'UNKNOWN_RESULTS_PENDING' && act2.v?.ok === false && cs1.v?.state === 'CONTINGENCY_READY' && noSup.v?.ok === false && badPin.v?.ok === false && act1.v?.state === 'CONTINGENCY_ACTIVE',
+    `t2=${cs2.v?.state}/${cs2.v?.reason} a2=${act2.v?.state ?? why(act2)} t1=${cs1.v?.state} noSup=${noSup.v?.reason} badPin=${badPin.v?.reason} a1=${act1.v?.state ?? why(act1)}`)
+
+  const c1 = await sellLocal(T1, [[BULK.sku, 2]])
+  const cFolio = Number(String(c1.charge?.v?.folio ?? '').split('-').pop())
+  const beyond = await sellLocal(T1, [[BULK.sku, 4]])
+  const refund = await till(T1, 'refundBegin', { attemptId: randomUUID(), saleId: c1.charge?.v?.saleId })
+  await T1.kill(); await T1.launch(); await login(T1)
+  const afterRelaunch = await T1.inv('edge_contingency_status')
+  const c2 = await sellLocal(T1, [[BULK.sku, 1]])
+  step('C3. in contingency register 1 sells 2 units CONFIRMED_LOCAL with a folio from its contingency range, cannot exceed its quota (4 more of the 3 left), cannot refund; after a register restart it is still CONTINGENCY_ACTIVE and sells 1 more',
+    c1.charge?.v?.state === 'CONFIRMED_LOCAL' && cFolio >= p1.v.lease.from && cFolio <= p1.v.lease.to && !beyond.charge?.ok && refund.v?.reason === 'REFUND_BLOCKED_IN_CONTINGENCY' && afterRelaunch.v?.state === 'CONTINGENCY_ACTIVE' && c2.charge?.v?.state === 'CONFIRMED_LOCAL',
+    `${c1.charge?.v?.state} folio=${c1.charge?.v?.folio} beyond=${why(beyond.charge ?? beyond.prepared)} refund=${refund.v?.reason} relaunch=${afterRelaunch.v?.state} c2=${c2.charge?.v?.state ?? why(c2.charge ?? c2.prepared)}`)
+
+  edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env })
+  token = await adminLogin(URL_, ca, ADMIN[0], NEW_PASSWORD)
+  const t1Before = await db.posOrder.count({ where: { companyId: b.companyId, terminalId: terminals.t1 } })
+  const ret = await until(async () => { const r = await T1.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 90000, 3000)
+  const resolvedT2 = await until(async () => { const r = await T2.inv('edge_sale_commit', { saleId: unknown.saleId }); return r.v?.state === 'CONFIRMED_EDGE' ? r : null }, 90000, 3000)
+  const quota = await db.posTerminalStockQuota.findFirst({ where: { companyId: b.companyId, terminalId: terminals.t1, productId: BULK.id } })
+  const t1After = await db.posOrder.count({ where: { companyId: b.companyId, terminalId: terminals.t1 } })
+  const local = await T1.inv('pos_till', { action: 'sale', args: { saleId: c1.charge?.v?.saleId } })
+  step('C4. Edge back: register 1 returns, every contingency sale is consolidated once (2 sales, 2 orders), the Edge consumed 3 units of its 5-unit contingency quota and the ledger fell by 3; register 2\'s unknown sale is delivered unchanged and confirmed; register 1 back to EDGE_CONNECTED',
+    !!ret && !!resolvedT2 && quota?.consumed === 3 && t1After - t1Before === 2 && (await level(BULK)) === ledgerBefore - 3 && (await T1.inv('edge_contingency_status')).v?.state === 'EDGE_CONNECTED',
+    `ret=${ret?.v?.state} t2=${resolvedT2?.v?.state} quota=${quota?.consumed}/${quota?.assigned} orders=${t1After - t1Before} ledger=${await level(BULK)} (before ${ledgerBefore})`)
+
+  await T1.sync(URL_)
+  const back = await sell(T1, [[BULK.sku, 1]])
+  const backFolio = Number(String(back.charge?.v?.folio ?? '').split('-').pop())
+  step('C5. after the return register 1 sells through the Edge again (CONFIRMED_EDGE) with a NORMAL folio above every contingency folio (numbers only grow; the unused normal remainder is an explained gap)',
+    back.commit?.state === 'CONFIRMED_EDGE' && backFolio > cFolio, `${back.commit?.state} folio=${back.charge?.v?.folio} ${why(back.commitRaw ?? back.charge ?? back.prepared ?? {})}`)
+  info('C local sale view', why(local))
+
   metrics.saleCommitMs = [s1.commitMs, s2.commitMs, afterRestart.commitMs, afterKey.commitMs]
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))

@@ -87,6 +87,10 @@ impl Runtime {
     /// F02-C: cash session, cash movements, charge and local history. Closed action set; Rust decides every call.
     pub fn pos_till(&mut self, action: &str, a: &Value, now: i64) -> Result<Value, String> {
         if APP_ID != "runly.pos" { return Err("NOT_POS".into()); }
+        // F03-D restrictive refunds: none during a contingency (they are made through the Edge once it is back).
+        if crate::store::contingency() && matches!(action, "refundBegin" | "refund" | "refundRelease") {
+            return Ok(json!({ "ok": false, "reason": "REFUND_BLOCKED_IN_CONTINGENCY" }));
+        }
         if crate::store::edge_mode() && action.starts_with("refund") {
             return self.pos_edge_refund(action, a, &Value::Null, now);
         }

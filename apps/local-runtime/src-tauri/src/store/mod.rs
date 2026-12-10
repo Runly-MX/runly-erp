@@ -28,7 +28,11 @@ pub use migrations::{Migration, MIGRATIONS};
 /// a register holds no stock quota, never treats a cached figure as authorization, and a sale is confirmed only by the
 /// Edge's verified ack. Process-wide because one device is linked to exactly one authority.
 pub static EDGE_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-pub fn edge_mode() -> bool { EDGE_MODE.load(std::sync::atomic::Ordering::Relaxed) }
+/// F03-D: a supervisor activated contingency (Edge unreachable). The register sells with the F02 autonomous engine
+/// (its contingency quotas and contingency lease) until it returns to the Edge; Edge mode is suspended meanwhile.
+pub static CONTINGENCY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn contingency() -> bool { CONTINGENCY.load(std::sync::atomic::Ordering::Relaxed) }
+pub fn edge_mode() -> bool { EDGE_MODE.load(std::sync::atomic::Ordering::Relaxed) && !contingency() }
 
 pub struct Store {
     pub conn: Connection,

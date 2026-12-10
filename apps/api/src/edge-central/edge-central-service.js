@@ -22,7 +22,7 @@ const RECOVERY_TTL_MS = 72 * 3600_000
 /** What a central instance delegates to a hybrid Edge: the whole commercial engine of its outlet, nothing to configure. */
 export const DELEGATED_RESOURCES = Object.freeze({
   identity: ['read', 'issue'], catalog: ['read'], prices: ['read'], taxes: ['read'], documentConfig: ['read'], audit: ['read', 'issue'],
-  folios: ['reserve'], inventory: ['read', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
+  folios: ['reserve'], inventory: ['read', 'reserve', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
   refunds: ['read', 'return', 'consolidate'],
 })
 export const held = (d) => d.assigned - d.released - d.consumed + d.returned

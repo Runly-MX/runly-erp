@@ -27,7 +27,8 @@ fn catalog(s: &mut Store) {
     s.apply_projection_page("co", &[row], "c", g, 2).unwrap();
     s.projection_finish("co", &json!({ "count": 1, "digest": hexsha(b"p-A"), "variantCount": 0, "variantDigest": hexsha(b"") }), f, g, &json!({ "projectionVersion": 1, "outletId": "o1", "currency": "MXN" }), 3).unwrap();
     s.folio_install_series("co", &json!({ "seriesId": "s1", "code": "T1", "outletId": "o1", "terminalId": "t1", "generation": 1, "status": "ACTIVE" }), 5).unwrap();
-    s.folio_install_lease("co", &json!({ "leaseId": "l1", "seriesId": "s1", "from": 1, "to": 500, "epoch": 0 }), 5).unwrap();
+    // Raw row: the stores built here at v5/v6 predate folio_lease.purpose (v11), which the current installer writes.
+    s.conn.execute("INSERT INTO folio_lease(company_id,lease_id,series_id,epoch,range_from,range_to,status,installed_at) VALUES('co','l1','s1',0,1,500,'ACTIVE',5)", []).unwrap();
 }
 fn setup(d: &Path) -> Store { let mut s = open(d); catalog(&mut s); s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap(); s }
 fn sell(s: &mut Store, n: u32, at: i64) -> Value {
@@ -167,7 +168,10 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
         catalog(&mut s);
         s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
         // The committed sale's result reads v8 tables; a v6 schema only needs the row itself.
+        // Today's folio_take filters by purpose (v11): lend the column for the sale, then drop it so the store stays v6.
+        s.conn.execute("ALTER TABLE folio_lease ADD COLUMN purpose TEXT NOT NULL DEFAULT 'NORMAL'", []).unwrap();
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sell(&mut s, 1, 10)));
+        s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
         let sid: String = s.conn.query_row("SELECT sale_id FROM sale", [], |r| r.get(0)).unwrap();
         s.conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,note,created_by,created_at,updated_at) VALUES('j-old','co','t1','SALE',?1,'REPRINT',1,'QUEUED','nota antigua','u1',11,11)", [sid]).unwrap();
     }

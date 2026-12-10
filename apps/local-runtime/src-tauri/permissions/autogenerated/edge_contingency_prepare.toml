@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edge-contingency-prepare"
+description = "Enables the edge_contingency_prepare command without any pre-configured scope."
+commands.allow = ["edge_contingency_prepare"]
+
+[[permission]]
+identifier = "deny-edge-contingency-prepare"
+description = "Denies the edge_contingency_prepare command without any pre-configured scope."
+commands.deny = ["edge_contingency_prepare"]

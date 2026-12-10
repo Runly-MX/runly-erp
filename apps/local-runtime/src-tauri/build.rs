@@ -27,6 +27,10 @@ fn main() {
         "edge_sale_commit",
         "edge_read",
         "edge_refund",
+        "edge_contingency_prepare",
+        "edge_contingency_status",
+        "edge_contingency_activate",
+        "edge_contingency_return",
     ])))
     .expect("Tauri build configuration failed");
 }

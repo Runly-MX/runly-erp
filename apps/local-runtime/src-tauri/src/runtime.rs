@@ -112,6 +112,9 @@ impl Runtime {
                 let _ = store.recover_in_flight(0);
                 self.store = Some(store);
                 if let Ok(id) = self.identity() { crate::store::EDGE_MODE.store(id.edge.is_some(), std::sync::atomic::Ordering::Relaxed); }
+                // F03-D: a contingency (active or reconciling) survives a restart: the register keeps the autonomous engine.
+                let active = self.store.as_ref().and_then(|s| s.meta("contingency").ok().flatten()).is_some();
+                crate::store::CONTINGENCY.store(active, std::sync::atomic::Ordering::Relaxed);
                 if let Err(e) = self.import_legacy_queue() {
                     self.storage_error = Some(format!("LEGACY_IMPORT_FAILED:{e}"));
                 }

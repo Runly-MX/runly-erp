@@ -47,7 +47,7 @@ export function authorityFor({ topology, resource, op, delegation = null }) {
 export const EDGE_IMPLEMENTED = Object.freeze({
   identity: ['read', 'configure', 'issue'], catalog: ['read', 'configure'], prices: ['read', 'configure'], taxes: ['read', 'configure'],
   documentConfig: ['read'], audit: ['read', 'issue'],
-  folios: ['reserve'], inventory: ['read', 'configure', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
+  folios: ['reserve'], inventory: ['read', 'configure', 'reserve', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
   refunds: ['read', 'return', 'consolidate'],
 })
 /** The Edge may serve `op` on `resource` now: it holds the authority AND the operation is implemented. */

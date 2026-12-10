@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-edge-contingency-return"
+description = "Enables the edge_contingency_return command without any pre-configured scope."
+commands.allow = ["edge_contingency_return"]
+
+[[permission]]
+identifier = "deny-edge-contingency-return"
+description = "Denies the edge_contingency_return command without any pre-configured scope."
+commands.deny = ["edge_contingency_return"]

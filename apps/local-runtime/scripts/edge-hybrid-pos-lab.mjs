@@ -191,6 +191,33 @@ try {
   const after = await sell(T1, [[BULK.sku, 1]])
   step('H8. after reconnection the registers keep selling through the Edge with no change on their side', after.commit?.state === 'CONFIRMED_EDGE', why(after.commitRaw ?? after.charge ?? {}))
 
+  // ---- F03-D: supervised contingency under a HYBRID Edge, consolidated at the central afterwards ----
+  const sellLocal = async (t, lines) => {
+    const p = await prep(t, lines); if (!p.ok || p.v?.ok === false) return { prepared: p }
+    const attemptId = randomUUID()
+    await till(t, 'chargeBegin', { attemptId, cartId: p.v.cartId, hash: p.v.preparedHash })
+    return { charge: await till(t, 'charge', { attemptId, payments: [{ method: 'CASH', tendered: '9000.00' }] }) }
+  }
+  const grant = await adminCall('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [{ productId: BULK.id, quantity: 4, requestId: randomUUID() }] })
+  const prepared = await T1.inv('edge_contingency_prepare')
+  step('HC1. the hybrid Edge reserves 4 delegated units for register 1 (inventory.reserve is delegated by the central) and the register installs its quota and an exclusive contingency lease',
+    grant.status === 201 && prepared.ok && prepared.v?.grant?.valid === true, `grant=${grant.status} ${JSON.stringify(grant.body).slice(0, 160)} prep=${why(prepared)}`)
+  await edge.stop()
+  const hAct = await T1.inv('edge_contingency_activate', { args: { approver: { userId: B.users.supervisor, pin: PIN.supervisor } } })
+  const hc = [await sellLocal(T1, [[BULK.sku, 1]]), await sellLocal(T1, [[BULK.sku, 1]])]
+  step('HC2. Edge down: register 1 enters CONTINGENCY_ACTIVE with the supervisor PIN and sells 2 units CONFIRMED_LOCAL from its contingency folios',
+    hAct.v?.state === 'CONTINGENCY_ACTIVE' && hc.every((r) => r.charge?.v?.state === 'CONFIRMED_LOCAL'), `act=${hAct.v?.state ?? why(hAct)} ${hc.map((r) => r.charge?.v?.state ?? why(r.charge ?? r.prepared)).join(',')}`)
+  edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
+  token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
+  const hRet = await until(async () => { const r = await T1.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 90000, 3000)
+  const final = await sync()
+  const eo = await E.db.posOrder.count({ where: { companyId: A } }), co = await B.db.posOrder.count({ where: { companyId: A } })
+  const held2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })
+  const total = sold + 1 + 2
+  step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2, central stock 50 -> 30',
+    !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && held2.consumed === total && (await central(BULK)) === 50 - total,
+    `ret=${hRet?.v?.state} err=${final?.lastError} pending=${final?.pendingEvents} orders=${eo}/${co} consumed=${held2?.consumed} central=${await central(BULK)}`)
+
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
 } catch (err) {

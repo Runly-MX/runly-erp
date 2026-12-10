@@ -47,7 +47,9 @@ impl Store {
         let refund_state = Store::sale_refund_state(conn, sale_id, &receipt)?;
         let voided: Option<(String, Option<String>)> = conn.query_row("SELECT code,reason FROM sale_void WHERE sale_id=?1", [sale_id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)?;
         // Under an Edge the sale is an intent until the Edge's verified ack; VOIDED = the Edge refused it, nothing was sold.
-        let sale_state = if voided.is_some() { "VOIDED" } else if super::edge_mode() { if state == "ACKNOWLEDGED" { "CONFIRMED_EDGE" } else { "PENDING_EDGE" } } else { "CONFIRMED_LOCAL" };
+        // F03-D: a contingency sale was confirmed locally (money taken): consolidated once the Edge acks it, never voided by a refusal.
+        let contingent: bool = conn.query_row("SELECT COUNT(*) FROM contingency_sale WHERE sale_id=?1", [sale_id], |r| r.get::<_, i64>(0)).map_err(db_err)? > 0;
+        let sale_state = if voided.is_some() { "VOIDED" } else if contingent { match state.as_str() { "ACKNOWLEDGED" => "CONFIRMED_EDGE", "CONFLICT" | "RECONCILIATION_REQUIRED" => "IN_RECONCILIATION", _ => "CONFIRMED_LOCAL" } } else if super::edge_mode() { if state == "ACKNOWLEDGED" { "CONFIRMED_EDGE" } else { "PENDING_EDGE" } } else { "CONFIRMED_LOCAL" };
         Ok(json!({ "ok": true, "replayed": replayed, "saleId": sale_id, "folio": folio, "state": sale_state, "voided": voided.map(|v| json!({ "code": v.0, "reason": v.1 })), "sync": sync_state(&state), "refundState": refund_state, "receipt": receipt, "receiptIntact": intact,
             "total": receipt["totals"]["totalAmount"], "tendered": receipt["payments"][0]["tendered"], "change": receipt["payments"][0]["change"],
             "effects": { "print": print.unwrap_or(json!("NONE")), "drawer": "NOT_CONFIGURED" } }))
@@ -172,6 +174,11 @@ impl Store {
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "seriesGeneration": folio.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
             "dependsOn": [session], "sessionId": session, "cartId": cart_id, "attemptId": attempt_id, "snapshotRef": prepared["snapshotRef"], "lines": lines, "totals": totals, "payments": [pay],
             "consumption": wanted.iter().map(|(i, q)| json!({ "itemId": i, "qty": q })).collect::<Vec<_>>(), "receiptHash": receipt_hash });
+        // F03-D: under a supervised contingency the sale names it and its parent session (the Edge imports it against the
+        // register's contingency quota, never the shared ledger directly).
+        let contingency: Option<Value> = if super::contingency() { self.meta("contingency")?.and_then(|m| serde_json::from_str::<Value>(&m).ok()) } else { None };
+        if super::contingency() && contingency.as_ref().and_then(|c| c["contingencyId"].as_str()).is_none() { return Err("CONTINGENCY_STATE_MISSING".into()); }
+        if let Some(c) = &contingency { env["contingency"] = json!({ "contingencyId": c["contingencyId"], "parentSessionId": session }); }
         let env_hash = sha_hex(&env);
         env["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": env_hash });
         tx.execute("INSERT INTO commercial_identity(company_id,kind,id,op_id,payload_hash,folio_text,created_at) VALUES(?1,'SALE',?2,?3,?4,?5,?6)", params![who.company, sale_id, op_id, env_hash, folio.text, now]).map_err(db_err)?;
@@ -183,9 +190,11 @@ impl Store {
         let (pb, pm) = self.seal_json(&aad("payment", who.company, &pid), &pay)?;
         tx.execute("INSERT INTO sale_payment(payment_id,sale_id,company_id,method,body,body_mac) VALUES(?1,?2,?3,'CASH',?4,?5)", params![pid, sale_id, who.company, pb, pm]).map_err(db_err)?;
         fault("payment")?;
-        for (item, qty) in &wanted {
+        // Under an Edge (not in contingency) the sale consumes the Edge ledger, never a terminal quota.
+        for (item, qty) in wanted.iter().filter(|_| !super::edge_mode()) {
             tx.execute("INSERT INTO stock_consumption(sale_id,company_id,item_id,qty) VALUES(?1,?2,?3,?4)", params![sale_id, who.company, item, qty]).map_err(db_err)?;
         }
+        if let Some(c) = &contingency { tx.execute("INSERT INTO contingency_sale(sale_id,company_id,contingency_id,parent_session_id,created_at) VALUES(?1,?2,?3,?4,?5)", params![sale_id, who.company, c["contingencyId"].as_str().unwrap_or(""), session, now]).map_err(db_err)?; }
         tx.execute("DELETE FROM cart_reserve WHERE cart_id=?1", [&cart_id]).map_err(db_err)?; // reservation became consumption
         fault("stock")?;
         // Cash: the drawer gains what the sale is worth; the change handed back never counts as income.
@@ -227,6 +236,9 @@ impl Store {
                 if has == 0 { self.job_insert(&tx, who, "SALE", Some(sale_id), "AUTO", Some(&printer), None, now)?; }
             }
             json!({ "state": "CONFIRMED_EDGE" })
+        } else if let Some((st, code, reason)) = ack.clone().filter(|a| a.0 != "APPLIED" && a.0 != "DUPLICATE" && a.0 != "WAITING_DEPENDENCY") .filter(|_| tx.query_row("SELECT COUNT(*) FROM contingency_sale WHERE sale_id=?1", [sale_id], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0) {
+            // F03-D: a contingency sale's money was taken: the Edge's refusal sends it to reconciliation, never voids it.
+            json!({ "state": "IN_RECONCILIATION", "code": code.unwrap_or(st), "reason": reason })
         } else if let Some((st, code, reason)) = ack.filter(|a| a.0 != "APPLIED" && a.0 != "DUPLICATE" && a.0 != "WAITING_DEPENDENCY") {
             let code = code.unwrap_or_else(|| st.clone());
             tx.execute("INSERT INTO sale_void(sale_id,company_id,op_id,code,reason,created_at) VALUES(?1,?2,?3,?4,?5,?6)", params![sale_id, who.company, op_id, code, reason, now]).map_err(db_err)?;

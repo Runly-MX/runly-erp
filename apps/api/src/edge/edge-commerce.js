@@ -10,6 +10,7 @@ import { createEdgeWorkspaceReads } from './edge-workspace-reads.js'
 import { createPosCommerceImportService } from '../routes/pos/pos-commerce-import-service.js'
 import { createPosCommerceReconciliationService } from '../routes/pos/pos-commerce-reconciliation-service.js'
 import { createPosCommerceRecoveryService } from '../routes/pos/pos-commerce-recovery-service.js'
+import { createPosQuotaService } from '../routes/pos/pos-quota-service.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // A register that may refund (pos.return.create) is trusted to look up sales of the whole outlet; any other only sees its own.
@@ -78,7 +79,7 @@ export function createEdgeCommerceDeviceRouter({ prisma, projection }) {
 }
 
 /** Administrator routes. `admin` is the Edge's session middleware; `scope` = { companyId, outletId }. */
-export function createEdgeCommerceAdminRouter({ prisma, admin, scope, audit, devices, commercialAuthority, mayManageFolios }) {
+export function createEdgeCommerceAdminRouter({ prisma, admin, scope, audit, devices, commercialAuthority, mayManageFolios, mayReserve = () => ({ ok: false, code: 'NOT_EDGE_AUTHORITY' }) }) {
   const app = new Hono()
   const reads=createEdgeWorkspaceReads({prisma})
   app.onError((err,c)=>{if(err.status&&err.code)return c.json({error:err.message,code:err.code},err.status);console.error('[edge/admin]',err.message);return c.json({error:'Error interno'},500)})
@@ -147,6 +148,24 @@ export function createEdgeCommerceAdminRouter({ prisma, admin, scope, audit, dev
     const series = await folios.createSeries({ companyId: scope.companyId, outletId: scope.outletId, terminalId: terminal.id, code, issuer: 'DEVICE' })
     await audit('edge.series.created', c.get('actorId'), { terminalId: terminal.id, code })
     return c.json({ data: { seriesId: series.id, code: series.code, terminalId: terminal.id } }, 201)
+  })
+  // F03-D: contingency grant for a register. The quotas are RESERVED in the Edge ledger now (connected sales can no longer
+  // take them) and are released only by consolidation or an explicit return, never by expiry. The register installs them
+  // with an exclusive contingency lease (edge_contingency_prepare) before any outage.
+  app.post('/edge/terminals/:id/contingency', admin, async (c) => {
+    const may = mayReserve(); if (!may.ok) return c.json({ code: may.code, error: 'Este Edge no puede reservar existencias para contingencia.' }, 409)
+    const terminal = await prisma.posTerminal.findFirst({ where: { id: c.req.param('id'), companyId: scope.companyId, outletId: scope.outletId } })
+    if (!terminal) return c.json({ error: 'Terminal no encontrada en esta sucursal.', code: 'NOT_FOUND' }, 404)
+    const b = await c.req.json().catch(() => ({}))
+    const hours = Number(b.hours ?? 24)
+    if (!Array.isArray(b.quotas) || !b.quotas.length || b.quotas.length > 200 || !Number.isFinite(hours) || hours < 1 || hours > 168) return c.json({ error: 'Cupos y vigencia (1 a 168 horas) requeridos.', code: 'VALIDATION_ERROR' }, 400)
+    const quotas = createPosQuotaService({ prisma }), out = []
+    for (const q of b.quotas) {
+      if (!UUID.test(q?.productId ?? '') || !UUID.test(q?.requestId ?? '')) return c.json({ error: 'Producto y solicitud requeridos.', code: 'VALIDATION_ERROR' }, 400)
+      out.push(await quotas.assign({ companyId: scope.companyId, actorId: c.get('actorId'), outletId: scope.outletId, terminalId: terminal.id, productId: q.productId, variantId: q.variantId ?? null, quantity: Number(q.quantity), requestId: q.requestId, expiresAt: new Date(Date.now() + hours * 3600_000) }))
+    }
+    await audit('edge.contingency.granted', c.get('actorId'), { terminalId: terminal.id, items: out.length, hours })
+    return c.json({ data: out }, 201)
   })
   return app
 }

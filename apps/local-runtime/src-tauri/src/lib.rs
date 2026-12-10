@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod commerce_cmd;
+pub mod contingency_cmd;
 pub mod identity;
 pub mod localtime;
 pub mod money;
@@ -64,6 +65,10 @@ pub fn run() {
             commerce_cmd::edge_sale_commit,
             commerce_cmd::edge_read,
             commerce_cmd::edge_refund,
+            contingency_cmd::edge_contingency_prepare,
+            contingency_cmd::edge_contingency_status,
+            contingency_cmd::edge_contingency_activate,
+            contingency_cmd::edge_contingency_return,
         ])
         .run(tauri::generate_context!())
         .expect("runly local runtime failed to start");

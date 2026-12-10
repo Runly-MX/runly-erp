@@ -92,14 +92,14 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
     try {
       const raw = Buffer.from(await c.req.arrayBuffer())
       const device = await deviceFor(c, raw)
-      const { requestId, restoreEpoch, size } = JSON.parse(raw.toString() || '{}')
+      const { requestId, restoreEpoch, size, purpose } = JSON.parse(raw.toString() || '{}')
       if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
       const folios = createPosFolioService({ prisma })
       const series = await folios.deviceSeries({ companyId: device.companyId, terminalId: device.terminalId })
       if (!series) throw new OfflineDeviceError('La terminal no tiene una serie de folios para dispositivo.', 409, 'NO_SERIES')
       const lease = await folios.grantLease({ companyId: device.companyId, seriesId: series.id, deviceId: device.id, size: Number(size) || 500, restoreEpoch: Number(restoreEpoch) || 0, requestId })
       return c.json({ series: { seriesId: series.id, code: series.code, outletId: series.outletId, terminalId: series.terminalId, generation: series.generation, status: series.status },
-        lease: { leaseId: lease.leaseId, seriesId: series.id, from: lease.from, to: lease.to, epoch: lease.epoch }, replayed: Boolean(lease.replayed) })
+        lease: { leaseId: lease.leaseId, seriesId: series.id, from: lease.from, to: lease.to, epoch: lease.epoch, purpose: purpose === 'CONTINGENCY' ? 'CONTINGENCY' : 'NORMAL' }, replayed: Boolean(lease.replayed) })
     } catch (err) { return fail(c, err) }
   })
   app.get('/offline-devices/sync/stock-quotas', async (c) => {

@@ -24,7 +24,9 @@ test('authority matrix: one holder per operation, terminals only inside their le
     assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource, op }).code, 'NOT_EDGE_AUTHORITY', `hybrid ${resource}.${op}`)
     assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource, op, delegation }).code, 'NOT_EDGE_AUTHORITY')
   }
-  assert.equal(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'inventory', op: 'reserve' }).code, 'EDGE_AUTHORITY_NOT_IMPLEMENTED')
+  // F03-D: reserving stock for contingency quotas is implemented; document configuration still is not.
+  assert.deepEqual(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'inventory', op: 'reserve' }), { ok: true })
+  assert.equal(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'documentConfig', op: 'configure' }).code, 'EDGE_AUTHORITY_NOT_IMPLEMENTED')
   assert.deepEqual(edgeMay({ topology: 'EDGE_HYBRID', resource: 'sales', op: 'consolidate', delegation: { resources: { sales: ['consolidate'] } } }), { ok: true })
   assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource: 'catalog', op: 'configure', delegation }).code, 'NOT_EDGE_AUTHORITY')
 })

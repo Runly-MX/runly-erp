@@ -44,6 +44,7 @@ impl Store {
         let (lease, series) = (l["leaseId"].as_str().ok_or("INVALID_LEASE")?, l["seriesId"].as_str().ok_or("INVALID_LEASE")?);
         let (from, to, epoch) = (l["from"].as_i64().ok_or("INVALID_LEASE")?, l["to"].as_i64().ok_or("INVALID_LEASE")?, l["epoch"].as_i64().ok_or("INVALID_LEASE")?);
         if from < 1 || to < from || epoch < 0 { return Err("INVALID_LEASE".into()); }
+        let purpose = match l["purpose"].as_str() { None | Some("NORMAL") => "NORMAL", Some("CONTINGENCY") => "CONTINGENCY", _ => return Err("INVALID_LEASE".into()) };
         if epoch < self.restore_epoch()? { return Err("LEASE_FROM_BEFORE_RESTORE".into()); }
         let st: Option<String> = self.conn.query_row("SELECT status FROM folio_series WHERE company_id=?1 AND series_id=?2", [company, series], |r| r.get(0)).optional().map_err(db_err)?;
         match st.as_deref() { None => return Err("SERIES_UNKNOWN".into()), Some("ACTIVE") => {}, Some(_) => return Err("SERIES_REVOKED".into()) }
@@ -52,9 +53,9 @@ impl Store {
         if clash > 0 { return Err("LEASE_OVERLAP".into()); }
         let same: Option<(i64, i64)> = tx.query_row("SELECT range_from,range_to FROM folio_lease WHERE company_id=?1 AND lease_id=?2", [company, lease], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(db_err)?;
         match same { Some((f, t)) if f == from && t == to => {}, Some(_) => return Err("LEASE_ID_REUSED".into()),
-            None => { tx.execute("INSERT INTO folio_lease(company_id,lease_id,series_id,epoch,range_from,range_to,status,installed_at) VALUES(?1,?2,?3,?4,?5,?6,'ACTIVE',?7)", params![company, lease, series, epoch, from, to, now]).map_err(db_err)?; } }
+            None => { tx.execute("INSERT INTO folio_lease(company_id,lease_id,series_id,epoch,range_from,range_to,status,installed_at,purpose) VALUES(?1,?2,?3,?4,?5,?6,'ACTIVE',?7,?8)", params![company, lease, series, epoch, from, to, now, purpose]).map_err(db_err)?; } }
         tx.commit().map_err(db_err)?;
-        Ok(json!({ "ok": true, "leaseId": lease, "from": from, "to": to }))
+        Ok(json!({ "ok": true, "leaseId": lease, "from": from, "to": to, "purpose": purpose }))
     }
 
     /// Server revocation: the lease stops issuing; numbers already issued stay issued.
@@ -103,8 +104,9 @@ impl Store {
         if status != "ACTIVE" { return Err("SERIES_REVOKED".into()); }
         let last: i64 = tx.query_row("SELECT COALESCE(MAX(number),0) FROM folio_issued WHERE series_id=?1", [sid], |r| r.get(0)).map_err(db_err)?;
         let leases: Vec<(String, i64, i64, i64)> = {
-            let mut q = tx.prepare("SELECT lease_id,epoch,range_from,range_to FROM folio_lease WHERE company_id=?1 AND series_id=?2 AND status='ACTIVE' ORDER BY range_from").map_err(db_err)?;
-            let rows = q.query_map([company, sid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(db_err)?;
+            let mut q = tx.prepare("SELECT lease_id,epoch,range_from,range_to FROM folio_lease WHERE company_id=?1 AND series_id=?2 AND status='ACTIVE' AND purpose=?3 ORDER BY range_from").map_err(db_err)?;
+            let purpose = if super::contingency() { "CONTINGENCY" } else { "NORMAL" };
+            let rows = q.query_map([company, sid, purpose], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(db_err)?;
             rows.collect::<Result<_, _>>().map_err(db_err)?
         };
         if leases.is_empty() { return Err("LEASE_REQUIRED".into()); }
@@ -138,12 +140,13 @@ impl Store {
             let (sid, code, status, gen) = r.map_err(db_err)?;
             let last: i64 = self.conn.query_row("SELECT COALESCE(MAX(number),0) FROM folio_issued WHERE series_id=?1", [&sid], |r| r.get(0)).map_err(db_err)?;
             let epoch = self.restore_epoch()?;
-            let mut q = self.conn.prepare("SELECT lease_id,range_from,range_to,epoch,status FROM folio_lease WHERE company_id=?1 AND series_id=?2 ORDER BY range_from").map_err(db_err)?;
-            let leases: Vec<Value> = q.query_map(params![company, sid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, String>(4)?))).map_err(db_err)?
+            let mut q = self.conn.prepare("SELECT lease_id,range_from,range_to,epoch,status,purpose FROM folio_lease WHERE company_id=?1 AND series_id=?2 ORDER BY range_from").map_err(db_err)?;
+            let leases: Vec<Value> = q.query_map(params![company, sid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, String>(4)?, r.get::<_, String>(5)?))).map_err(db_err)?
                 .collect::<Result<Vec<_>, _>>().map_err(db_err)?.into_iter()
-                .map(|(id, f, t, e, s)| json!({ "leaseId": id, "from": f, "to": t, "epoch": e, "status": s, "usable": s == "ACTIVE" && e >= epoch, "remaining": if s == "ACTIVE" && e >= epoch { (t - last.max(f - 1)).max(0) } else { 0 } })).collect();
-            let remaining: i64 = leases.iter().map(|l| l["remaining"].as_i64().unwrap_or(0)).sum();
-            out.push(json!({ "seriesId": sid, "code": code, "status": status, "generation": gen, "lastIssued": last, "remaining": remaining, "leases": leases }));
+                .map(|(id, f, t, e, s, p)| json!({ "leaseId": id, "from": f, "to": t, "epoch": e, "status": s, "purpose": p, "usable": s == "ACTIVE" && e >= epoch, "remaining": if s == "ACTIVE" && e >= epoch { (t - last.max(f - 1)).max(0) } else { 0 } })).collect();
+            let remaining: i64 = leases.iter().filter(|l| l["purpose"] == "NORMAL").map(|l| l["remaining"].as_i64().unwrap_or(0)).sum();
+            let contingency_remaining: i64 = leases.iter().filter(|l| l["purpose"] == "CONTINGENCY").map(|l| l["remaining"].as_i64().unwrap_or(0)).sum();
+            out.push(json!({ "seriesId": sid, "code": code, "status": status, "generation": gen, "lastIssued": last, "remaining": remaining, "contingencyRemaining": contingency_remaining, "leases": leases }));
         }
         Ok(json!({ "series": out, "restoreEpoch": self.restore_epoch()? }))
     }
