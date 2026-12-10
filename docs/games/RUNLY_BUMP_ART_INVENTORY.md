@@ -153,20 +153,69 @@ Not incorporated: the pack's master originals, the mono icon variants (no screen
 remaining decorations, its `brand.css` (it declares tokens on `:root`; the game scopes its own instead) and the seven
 `candidates/` files, which the pack marks as not approved. Runly's favicon and app icon are unchanged.
 
-## 7. Remaining needs, A05-A10
+## 7. Delivered: Premium Integration A04-A08 RC1 (F06-AVI)
 
-One row per need still open after the Brand Pack. The phase grouping (A05-A10) is the engineering proposal for the next
-art deliveries; the art team may regroup it. Every slot keeps its current fallback until its file lands at the path.
+`runly-bump-premium-integration-a04-a08-rc1.zip` carried 48 runtime files (A05-A08), byte-identical to six original
+runtime ZIPs. `scripts/bump-premium-import.mjs` verified the package checksums, `SOURCE.sha256` and the manifest, then
+copied every file byte for byte: nothing was re-encoded, resized or recompressed. Hashes and the source
+(`<source zip>:<path>`) of each file are in `SOURCE.sha256` and `PROVENANCE.json` of `brand/`, `fx/` and `audio/sfx/`;
+`brand/SOURCE.sha256` keeps the eleven F06-BI lines. The unit test rejects any unpinned file. A04 was not re-imported.
 
-| Resource | Id | Phase | Status | Final path (`assets/games/bump/…`) | Dimensions high / low | Format | Transparency | Transfer budget high / low | Consumer screen | Pending art dependency | Priority |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Catalog cover | A1 | A05 | pending; provisional CSS composition (gradient, official icon, compact logo), marked `data-provisional` | `brand/catalog-cover-high.webp`, `…-low.webp` | 1280x800 / 640x400 | WebP | no | 140 / 50 KB | Runly Games catalog card | Jelly World scenery; RC2.1 characters as they are | P1 |
-| Menu backdrop | A2 | A05 | pending; navy gradient | `brand/menu-backdrop-{landscape,portrait}-{high,low}.webp` | 1920x1080 / 1280x720; 1080x2340 / 720x1560 | WebP | no | 220 / 90 KB each | menu, setup, together, lobby, statistics, settings | same scenery as A1, quiet centre column | P1 |
-| Backdrop parallax layer | A2b | A05 | optional, not started | `brand/menu-backdrop-front-{landscape,portrait}-{high,low}.webp` | as A2 | WebP | yes | 120 / 45 KB each | as A2 | A2 | P3 |
-| Contact shadow | A3 | A06 | pending; canvas ellipse | `fx/contact-shadow-{high,low}.webp` | 256x128 / 128x64 | WebP | yes | 8 / 4 KB | match | none | P2 |
-| Bump impact burst | A4 | A06 | pending; code flash | `fx/impact-burst-{high,low}.webp` | 1536x256 / 768x128 (6 frames) | WebP | yes | 90 / 35 KB | match | none | P2 |
-| Brace shimmer | A4b | A06 | pending; canvas arc indicator | `fx/brace-shimmer-{high,low}.webp` | 1536x256 / 768x128 (6 frames) | WebP | yes | 90 / 35 KB | match | none | P2 |
-| Player markers | A5 | A07 | pending; canvas shapes from `render/identity.js` | `brand/markers.svg` | 8 symbols, 64x64 viewBox | SVG | yes | 20 KB | match badges and ground plates | must keep the 8 shapes and slot colours of `identity.js` | P2 |
-| Winner celebration | A6 | A08 | pending; crown decoration over the winner covers results only | `fx/celebration-{high,low}.webp` | 3072x384 / 1536x192 (8 frames) | WebP | yes | 150 / 55 KB | round end, match end | none | P2 |
-| Jelly panel texture | A7 | A09 | optional, not started | `brand/jelly-texture.webp` | 256x256 | WebP | yes | 12 KB | menus, lobby, results | none | P3 |
-| Music and effects | A8 | A10 | pending; synthesized effects, no music | `audio/*.{ogg,m4a}`, `audio/sfx/<cue>.{ogg,m4a}` | 60-90 s loops; 0.05-0.8 s effects | OGG + M4A | n/a | 900 KB per loop; 120 KB effects | whole game | none | P2 |
+| Id | Files (`assets/games/bump/…`) | Dimensions high / low | Weight high / low | Budget | Used by |
+|---|---|---|---|---|---|
+| A1 | `brand/catalog-cover-{high,low}.webp` | 1280x800 / 640x400 | 116.3 / 47.0 KB | 140 / 50 | catalog card (srcset by displayed width and DPR); the provisional CSS cover is now the fallback |
+| A2 | `brand/menu-backdrop-landscape-{high,low}.webp` | 1920x1080 / 1280x720 | 140.0 / 85.5 KB | 220 / 90 | menu, setup, together, lobby, statistics, settings |
+| A2 | `brand/menu-backdrop-portrait-{high,low}.webp` | 1080x2340 / 720x1560 | 100.8 / 61.0 KB | 220 / 90 | same, portrait |
+| A2b | `brand/menu-backdrop-front-landscape-{high,low}.webp` | 1920x1080 / 1280x720 | 107.7 / 43.0 KB | 120 / 45 | parallax layer (12 px drift, 65 % opacity) |
+| A2b | `brand/menu-backdrop-front-portrait-{high,low}.webp` | 1080x2340 / 720x1560 | 105.8 / 42.9 KB | 120 / 45 | parallax layer (45 % opacity on phones) |
+| A3 | `fx/contact-shadow-{high,low}.webp` | 256x128 / 128x64 | 2.4 / 1.0 KB | 8 / 4 | shadow under each Bumpy (replaces the canvas ellipse) |
+| A5 | `brand/markers.svg` | 8 symbols, 64x64 viewBox | 5.4 KB | 20 | match badges and ground plates (rasterised once per slot) |
+| A7 | `brand/jelly-texture.webp` | 256x256 | 3.6 KB | 12 | **pinned, not used** (optional; see below) |
+| A4 | `fx/impact-burst-{high,low}.webp` | 1536x256 / 768x128, 6 frames | 69.4 / 27.2 KB | 90 / 35 | Bump impact, 100 ms |
+| A4b | `fx/brace-shimmer-{high,low}.webp` | 1536x256 / 768x128, 6 frames | 69.6 / 26.9 KB | 90 / 35 | Brace loop, 120 ms per cycle |
+| A6 | `fx/celebration-{high,low}.webp` | 3072x384 / 1536x192, 8 frames | 111.3 / 47.3 KB | 150 / 55 | round and match winner, 800 ms; loaded at the first round end |
+| A8 | `audio/sfx/<cue>.{ogg,m4a}`, 14 cues | 0.05-0.8 s | OGG 51.0 KB total, M4A 76.5 KB total | 120 per format | every effect; one format per browser |
+
+Every file is within its budget. Totals: `brand` 1,066.9 KB (both F06-BI and F06-AVI files), `fx` 355.0 KB, `audio/sfx`
+127.5 KB. A session transfers one tier and one orientation of each image and one audio format.
+
+**Reconciliation with this inventory.**
+- *Phase grouping.* The package regroups the deliveries: A05 cover, backdrops and parallax; A06 UI (shadow, markers,
+  texture); A07 effects (impact, brace, celebration); A08 sound; A09 music; A10 final master. Section 8 now uses that
+  grouping. The resource ids (A1-A8) are unchanged.
+- *Audio budget.* Section 3 said "120 KB total" for effects. The package reads it per format: OGG 51.0 KB, M4A 76.5 KB,
+  127.5 KB both together. Only one format is ever fetched, so the budget holds as a per-format limit.
+- *Brace timing.* Section 3 left the loop speed open; the package proposes 120 ms per 6-frame cycle, with the 0.57
+  vertical compression already drawn into the frames. The game uses it as delivered.
+- *Celebration timing.* 800 ms as proposed by the package.
+- No file differs from its manifest entry (size and SHA-256), and no asset was modified.
+
+**A7 jelly texture: optional, not used.** The file is pinned so the delivery stays complete. It is not referenced by any
+code, so it is not in the build. The panels already carry the jelly look through CSS tokens, and an extra overlay would
+change the approved F06-BI panels without a request. To use it later, add it as a low-opacity `background-image` on
+`.bump-panel` and check contrast.
+
+## 8. Remaining needs
+
+| Resource | Id | Phase | Status | Final path (`assets/games/bump/…`) | Format | Budget | Notes |
+|---|---|---|---|---|---|---|---|
+| Catalog cover, backdrops, parallax | A1, A2, A2b | A05 | delivered, in use (F06-AVI) | see section 7 | WebP | met | Founder Edition themed cover still pending (A10) |
+| Shadow, markers | A3, A5 | A06 | delivered, in use | see section 7 | WebP, SVG | met | |
+| Jelly texture | A7 | A06 | delivered, pinned, not used | `brand/jelly-texture.webp` | WebP | met | optional |
+| Impact, brace, celebration | A4, A4b, A6 | A07 | delivered, in use | see section 7 | WebP | met | |
+| 14 effects | A8 | A08 | delivered, in use | `audio/sfx/<cue>.{ogg,m4a}` | OGG + M4A | met per format | |
+| Music: menu, lobby and match loops | A09 | A09 | **not delivered**; code ready | `audio/menu-loop.{ogg,m4a}`, `audio/lobby-loop.{ogg,m4a}`, `audio/match-loop.{ogg,m4a}` | OGG (Opus) + M4A (AAC-LC) | 900 KB per loop and format | see A09 requirements below |
+| Final master and themed cover | A10 | A10 | not delivered | as A1 | WebP | as A1 | |
+
+**A09 requirements (what the code expects).**
+- Names exactly `menu-loop`, `lobby-loop`, `match-loop` in `audio/`, each as `.ogg` and `.m4a`. A file dropped there is
+  picked up by the build with no code change (`brand.js` globs `audio/**`; `AUDIO_SLOTS.music` lists the names).
+- Seamless loop: the game loops the whole decoded buffer (`loop = true`), so the file must start and end on the loop
+  point with no encoder padding audible at the seam. Check both formats: AAC adds priming samples.
+- 60-90 s, stereo, 44.1 or 48 kHz, peak at or under -1 dBFS (section 5). Recommended, not measured against real music
+  yet: integrated loudness about 8-10 LU below the effects, so the ducking under critical and results cues stays subtle.
+- The music bus does not go through the effects limiter, so the file's own peak is what reaches the output.
+- Playback: loaded lazily after the first user gesture, one track at a time, 600 ms crossfade between screens (menu,
+  lobby, match), at most two decoded buffers kept, stopped when sound or the music level is off. The shared "Música"
+  level of Runly Games controls it.
+- No provisional music is shipped meanwhile; with no file the slot stays silent.
