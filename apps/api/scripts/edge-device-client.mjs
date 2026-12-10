@@ -2,6 +2,7 @@
 // Edge CA it was given (no public roots, no relaxed verification). Used for scope/rejection checks and for load
 // (many simulated terminals); the real Windows terminals are the Rust runtime (apps/local-runtime/scripts/edge-lab.mjs).
 import { request } from 'node:https'
+import { request as httpRequest } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { provisionMessage, b64urlEncode } from '@runly/local-identity'
 import { generateKeyPair, signerFor } from '@runly/local-identity/node'
@@ -12,7 +13,7 @@ export function edgeCall(url, { method = 'GET', headers = {}, body, ca, serverna
   return new Promise((resolve) => {
     const u = new URL(url)
     const data = body === undefined ? undefined : Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))
-    const req = request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method, ca, servername, agent: false, headers: { ...(data ? { 'content-type': 'application/json', 'content-length': data.length } : {}), ...headers } }, (res) => {
+    const req = (u.protocol === 'http:' ? httpRequest : request)({ host: u.hostname, port: u.port, path: u.pathname + u.search, method, ca, servername, agent: false, headers: { ...(data ? { 'content-type': 'application/json', 'content-length': data.length } : {}), ...headers } }, (res) => {
       const chunks = []; res.on('data', (c) => chunks.push(c))
       res.on('end', () => { let b = null; try { b = JSON.parse(Buffer.concat(chunks).toString() || 'null') } catch { b = null } resolve({ status: res.statusCode, body: b, ms: performance.now() - t }) })
     })
