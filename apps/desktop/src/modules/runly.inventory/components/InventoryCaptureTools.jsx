@@ -62,7 +62,7 @@ export function InventoryCaptureTools({ values, patchValues, disabled, settings,
               ) : null}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 space-y-4">
+          <PopoverContent align="end" className="w-80 space-y-4 p-4">
             <div className="space-y-1.5">
               <Button type="button" size="sm" className="w-full justify-start" variant={settings.pinMode ? 'default' : 'outline'}
                 aria-pressed={settings.pinMode} onClick={() => update({ pinMode: !settings.pinMode })}>

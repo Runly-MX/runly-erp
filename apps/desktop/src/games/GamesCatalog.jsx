@@ -58,7 +58,7 @@ export default function GamesCatalog({ onPick, games: visible }) {
               <PopoverTrigger asChild>
                 <Button type="button" variant="outline" size="sm" data-testid="games-sound-button"><Volume2 size={15} aria-hidden /> Sonido</Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-80" aria-label="Sonido de los juegos">
+              <PopoverContent align="end" className="w-80 p-4" aria-label="Sonido de los juegos">
                 <GameSoundControls id="games-sound" kinds={["music", "effects"]} description="Música y efectos de todos los juegos." />
               </PopoverContent>
             </Popover>
