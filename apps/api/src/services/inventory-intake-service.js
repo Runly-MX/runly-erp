@@ -156,12 +156,14 @@ export function createInventoryIntakeService({ prisma, env = process.env, vision
         throw new InventoryServiceError('Un catálogo no pertenece a la empresa actual.', 400);
       }
     }
-    const definitions = await db.invCustomField.findMany({ where: { companyId, enabled: true, ...typeFieldsWhere(data.common.categoryId) } });
+    // Any company field is accepted (on-demand ones too, like the single-item form); only the type's own are required.
+    const definitions = await db.invCustomField.findMany({ where: { companyId, enabled: true } });
+    const typeDefinitions = await db.invCustomField.findMany({ where: { companyId, enabled: true, onDemand: false, ...typeFieldsWhere(data.common.categoryId) }, select: { id: true, required: true } });
     const values = data.common.customValues ?? [];
     if (new Set(values.map(v => v.fieldId)).size !== values.length || values.some(v => !definitions.some(d => d.id === v.fieldId))) {
       throw new InventoryServiceError('Revisa los campos personalizados de la categoría.', 400);
     }
-    if (definitions.some(d => d.required && !values.some(v => v.fieldId === d.id && String(v.value ?? '').trim()))) {
+    if (typeDefinitions.some(d => d.required && !values.some(v => v.fieldId === d.id && String(v.value ?? '').trim()))) {
       throw new InventoryServiceError('Completa los campos personalizados obligatorios.', 400);
     }
     // Labels for the incoming catalog values, shown in the side-by-side diff.
@@ -207,7 +209,8 @@ export function createInventoryIntakeService({ prisma, env = process.env, vision
     return { data, proofs, issues, updates };
   }
 
-  async function create({ input, companyId, actorId, authUserId, scope = null }) {
+  // afterWrite(tx, item): per-item hook run in the batch transaction (purchase order / invoice links).
+  async function create({ input, companyId, actorId, authUserId, scope = null, afterWrite = null }) {
     assertContext({ companyId, actorId });
     const parsed = parse(input);
     const fingerprint = hash(JSON.stringify(parsed));
@@ -248,8 +251,10 @@ export function createInventoryIntakeService({ prisma, env = process.env, vision
             continue;
           }
           const assetTag = unit.assetTag || null;
-          const created = await service.createItem({ ...parsed.common, name: unit.name ?? parsed.common.name, serialNumber: unit.serialNumber || null,
-            partNumber: unit.partNumber ?? parsed.common.partNumber, assetTag }, companyId, authUserId, { scope });
+          // checked.data.common carries the model defaults (type / brand from the catalog model).
+          const common = checked.data.common;
+          const created = await service.createItem({ ...common, name: unit.name ?? common.name, serialNumber: unit.serialNumber || null,
+            partNumber: unit.partNumber ?? common.partNumber, assetTag }, companyId, authUserId, { scope, afterWrite });
           const item = { id: created.id, name: created.name, assetTag: created.assetTag, serialNumber: created.serialNumber ?? null, action: 'created' };
           items.push(item);
           await tx.auditLog.create({ data: { companyId, actorId, moduleKey: 'runly.inventory', entityType: 'InvItem', entityId: item.id,

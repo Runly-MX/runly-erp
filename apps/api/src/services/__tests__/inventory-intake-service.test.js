@@ -193,3 +193,22 @@ test('a failure halfway through rolls back all records and the idempotency entry
   await assert.rejects(service.create({ ...context, input: body }), /database failed/);
   assert.equal(state().items.length, 0); assert.equal(state().audits.length, 0);
 });
+test('bulk create keeps the single-item form fields (conditions, geolocation, reception, order links) on every unit', async () => {
+  const COND = '01900000-0000-7000-8000-000000000009';
+  const ORDER = '01900000-0000-7000-8000-00000000000a';
+  const { service, db, state } = fixture();
+  db.invCondition = { count: async () => 1 };
+  const body = input('S-1');
+  body.units.push({ serialNumber: 'S-2', confirmedIdentifiers: { serialNumber: 'S-2' } });
+  Object.assign(body.common, { conditionIds: [COND], latitude: 19.4326, longitude: -99.1332, receivedAt: '2026-12-01', purchaseOrderId: ORDER });
+  const hooked = [];
+  await service.create({ ...context, input: body, afterWrite: async (_tx, item) => { hooked.push(item.id); } });
+  const { items } = state();
+  assert.equal(items.length, 2);
+  for (const item of items) {
+    assert.deepEqual(item.conditions, { create: [{ conditionId: COND }] });
+    assert.equal(Number(item.latitude), 19.4326);
+    assert.ok(item.receivedAt instanceof Date);
+  }
+  assert.deepEqual(hooked, items.map(i => i.id));
+});

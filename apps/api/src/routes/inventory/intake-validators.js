@@ -15,6 +15,12 @@ export const inventoryCommonSchema = z.object({
   status: z.enum(['available', 'maintenance']).default('available'),
   adminStatus: z.enum(['registered', 'registration_pending']).default('registered'),
   conditionId: ref,
+  // The manual bulk capture sends the same fields as the single-item form; anything missing here is dropped.
+  conditionIds: z.array(z.uuid()).max(50).optional(),
+  purchaseOrderId: ref, purchaseInvoiceId: ref,
+  latitude: z.number().finite().min(-90).max(90).nullable().optional(),
+  longitude: z.number().finite().min(-180).max(180).nullable().optional(),
+  receivedAt: date,
   purchaseDate: date, purchasePrice: z.number().finite().min(0).max(9999999999.99).nullable().optional(),
   acquisitionOrigin: z.enum(['PURCHASE', 'DONATION', 'TRANSFER', 'LEASE', 'INTERNAL', 'INITIAL_STOCK', 'OTHER']).optional(),
   vendorName: text(255), invoiceNumber: text(100), warrantyExpiry: date, warrantyNotes: text(500), notes: text(2000),

@@ -3,6 +3,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { createInventoryIntakeService } from '../../services/inventory-intake-service.js';
 import { createInventoryAccess } from '../../services/inventory-access.js';
 import { createScopeGuards } from './scope-guard.js';
+import { InventoryServiceError } from '../../services/inventory-guards.js';
+import { preparePurchaseLinks } from '../../services/inventory-purchase-links.js';
 
 export function createInventoryIntakeRouter({ prisma, requirePermission, intake = createInventoryIntakeService({ prisma }), authorize = createInventoryAccess({ prisma }).assertCurrent, inventoryScope = null }) {
   const router = new Hono();
@@ -15,7 +17,7 @@ export function createInventoryIntakeRouter({ prisma, requirePermission, intake 
   function context(c) { return { companyId: c.get('companyId'), actorId: c.get('userId'), authUserId: c.get('authUserId') }; }
   function failure(c, err) {
     if (err instanceof SyntaxError) return c.json({ error: 'La solicitud no contiene JSON válido.' }, 400);
-    const status = [400, 403, 409, 413, 429, 503].includes(err.status) ? err.status : 500;
+    const status = [400, 403, 404, 409, 413, 429, 503].includes(err.status) ? err.status : 500;
     return c.json({ error: status === 500 ? 'No se pudo completar la operación. Tus datos siguen en el formulario.' : err.message, issues: err.issues ?? [], ...(err.code ? { code: err.code } : {}), ...(err.details ? { details: err.details } : {}) }, status);
   }
   router.get('/inventory/ai/status', read, c => c.json({ data: { available: intake.isConfigured() } }));
@@ -49,7 +51,14 @@ export function createInventoryIntakeRouter({ prisma, requirePermission, intake 
       // Updating a matched item needs the update permission on top of create.
       const needed = ['inventory.item.read', 'inventory.item.create', ...(input?.units?.some?.(u => u?.mode === 'update') ? ['inventory.item.update'] : [])];
       await authorize(context(c), needed);
-      const data = await intake.create({ input, ...context(c), scope: await scopeOf(c) });
+      // Order / invoice picked in the bulk form: linked to every created unit, same rules as the item form.
+      const ctx = c.get('userContext');
+      const links = await preparePurchaseLinks({
+        prisma, companyId: c.get('companyId'), actorId: ctx?.profile?.id ?? null, body: input?.common ?? {},
+        canManage: Boolean(ctx?.isAdmin || ctx?.permissionSet?.has?.('purchases.relation.manage')),
+        fail: (message, status) => new InventoryServiceError(message, status),
+      });
+      const data = await intake.create({ input, ...context(c), scope: await scopeOf(c), afterWrite: links.afterWrite });
       await authorize(context(c), ['inventory.item.read', 'inventory.item.create']);
       return c.json({ data }, 201);
     }
