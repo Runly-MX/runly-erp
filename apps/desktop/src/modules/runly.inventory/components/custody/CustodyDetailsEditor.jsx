@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Card, ComboboxField, DateField, SelectField, TextareaField } from '@runly/ui'
+import { Button, Card, DateField, SelectField, TextareaField } from '@runly/ui'
 import { CUSTODY_KIND_OPTIONS } from '../../lib/custody-api.js'
-import { useDocumentTemplates, useEmployeeOptions } from '../../hooks/useInventoryCustody.js'
+import { useDocumentTemplates } from '../../hooks/useInventoryCustody.js'
 import { useInventoryCan } from '../../hooks/useInventoryAdmin.js'
 import { CustodyStatusBadge } from './CustodyStatusBadge.jsx'
 import { CustodyDelivererField, DELIVER_ON_BEHALF } from './CustodyDelivererField.jsx'
+import { EmployeePickerField } from '../EmployeePickerField.jsx'
 
 const DEFAULT_TEMPLATE = '__default__'
 const dateOnly = (value) => String(value ?? '').slice(0, 10)
@@ -14,7 +15,6 @@ const dateOnly = (value) => String(value ?? '').slice(0, 10)
 export function CustodyDetailsEditor({ custody, apply, busy }) {
   const can = useInventoryCan()
   const canDelegate = can(DELIVER_ON_BEHALF)
-  const employees = useEmployeeOptions()
   const templates = useDocumentTemplates()
   const [comments, setComments] = useState(custody.comments ?? '')
 
@@ -42,12 +42,10 @@ export function CustodyDetailsEditor({ custody, apply, busy }) {
           onChange={(e) => { const date = e?.target ? e.target.value : e; if (date && date !== dateOnly(custody.date)) apply({ date }, 'Fecha actualizada') }} />
         <SelectField label="Plantilla del documento" options={templateOptions} value={custody.templateId ?? DEFAULT_TEMPLATE} disabled={busy}
           onValueChange={(value) => apply({ templateId: value === DEFAULT_TEMPLATE ? null : value }, 'Plantilla actualizada')} />
-        <ComboboxField
+        <EmployeePickerField
           label="Colaborador (recibe)"
-          options={employees.options}
           value={custody.employeeId ?? ''}
           onChange={(employeeId) => { if (employeeId && employeeId !== custody.employeeId) apply({ employeeId }, 'Colaborador actualizado') }}
-          loading={employees.isLoading}
           disabled={busy}
           placeholder="Seleccionar colaborador..."
           searchPlaceholder="Buscar colaborador..."

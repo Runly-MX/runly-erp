@@ -6,6 +6,7 @@
 // requirePermission(...).
 import { Hono } from "hono";
 import { createInventoryIntakeRouter } from './intake-routes.js';
+import { createInventoryAssigneeRouter } from './assignee-routes.js';
 import { tenantActiveContext } from '../../lib/active-context.js';
 import { createInventoryModelsRouter } from './models-routes.js';
 import { createInventoryImportRouter } from './import-routes.js';
@@ -66,6 +67,7 @@ export function createInventoryRouter({
   router.route('/', createInventoryGuestInviteRouter({ requirePermission, inventoryScope, guestService, InventoryServiceError }));
   router.route('/', createInventoryProposalRouter({ requirePermission, inventoryScope, proposalService: createInventoryProposalService({ prisma, inventoryService }), InventoryServiceError }));
   router.route('/', createInventoryIntakeRouter({ prisma, requirePermission, inventoryScope }));
+  router.route('/', createInventoryAssigneeRouter({ prisma, requirePermission, supabaseAdmin }));
   router.route('/', createInventoryModelsRouter({ prisma, requirePermission, inventoryService, InventoryServiceError }));
   router.route('/', createInventoryAdminRouter({ prisma, requirePermission, InventoryServiceError, inventoryNotifSvc, supabaseAdmin, inventoryScope }));
   router.route('/', createInventoryExportRouter({ prisma, requirePermission, InventoryServiceError, supabaseAdmin, inventoryScope }));

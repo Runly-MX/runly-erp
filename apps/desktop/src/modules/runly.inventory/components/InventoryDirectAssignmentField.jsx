@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Button, ComboboxField, PersonAvatar } from '@runly/ui'
+import { Button, PersonAvatar } from '@runly/ui'
 import { RotateCcw, UserCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAssignInventoryItem, useInventoryItemAssignments, useReturnInventoryItem } from '../hooks/useInventoryItems.js'
 import { useInventoryCan } from '../hooks/useInventoryAdmin.js'
-import { useEmployeeOptions } from '../hooks/useInventoryCustody.js'
+import { EmployeePickerField } from './EmployeePickerField.jsx'
 import { AssignmentHistoryRow, formatDate } from './InventoryAssignmentPanel.jsx'
 
 const personName = (p) => [p?.firstName, p?.lastName].filter(Boolean).join(' ')
@@ -17,11 +17,11 @@ export function InventoryDirectAssignmentField({ value, onChange, initialData })
   const can = useInventoryCan()
   const canManage = can('inventory.assignment.manage')
   const itemId = initialData?.id ?? null
-  const employees = useEmployeeOptions({ enabled: canManage })
   const assign = useAssignInventoryItem()
   const giveBack = useReturnInventoryItem()
   const history = useInventoryItemAssignments(canManage ? itemId : null)
   const [pick, setPick] = useState('')
+  const [pickedPerson, setPickedPerson] = useState(null)
   // What the last action returned wins over the form's initial data.
   const [holder, setHolder] = useState(() => (initialData?.assignedToId
     ? { id: initialData.assignedToId, name: personName(initialData.assignedTo), avatarUrl: initialData.assignedTo?.avatarUrl, since: initialData.assignedAt }
@@ -35,9 +35,8 @@ export function InventoryDirectAssignmentField({ value, onChange, initialData })
 
   if (!itemId) {
     return (
-      <ComboboxField label="Asignar directamente a" placeholder="Sin asignar" searchPlaceholder="Buscar colaborador..."
-        options={employees.options} loading={employees.isLoading} value={value ?? ''} clearable
-        onValueChange={(next) => onChange(next || '')}
+      <EmployeePickerField label="Asignado a" placeholder="Sin asignar" value={value ?? ''} clearable
+        onChange={(next) => onChange(next || '')}
         hint="Sin resguardo: se asigna al guardar y queda en el historial." />
     )
   }
@@ -48,8 +47,7 @@ export function InventoryDirectAssignmentField({ value, onChange, initialData })
   async function doAssign() {
     try {
       await assign.mutateAsync({ itemId, employeeId: pick })
-      const option = employees.options.find((o) => o.value === pick)
-      setHolder({ id: pick, name: option?.label ?? '', since: new Date().toISOString() })
+      setHolder({ id: pick, name: pickedPerson?.name ?? '', avatarUrl: pickedPerson?.avatarUrl, since: new Date().toISOString() })
       setPick('')
       toast.success('Activo asignado')
     } catch (err) { toast.error(err?.message ?? 'No se pudo asignar el activo') }
@@ -79,8 +77,8 @@ export function InventoryDirectAssignmentField({ value, onChange, initialData })
       ) : (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1 sm:max-w-sm">
-            <ComboboxField label="Asignar directamente a" placeholder="Buscar colaborador..." searchPlaceholder="Buscar colaborador..."
-              options={employees.options} loading={employees.isLoading} value={pick} onValueChange={(next) => setPick(next || '')}
+            <EmployeePickerField label="Asignado a" placeholder="Sin asignar" value={pick}
+              onChange={(next) => setPick(next || '')} onPerson={setPickedPerson}
               disabled={Boolean(blocked)} hint={blocked || 'Sin resguardo: queda registrado en el historial.'} />
           </div>
           <Button type="button" variant="outline" onClick={doAssign} disabled={!pick || assign.isPending || Boolean(blocked)}>

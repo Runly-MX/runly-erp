@@ -157,23 +157,6 @@ export function useDocumentTemplates({ enabled = true } = {}) {
 
 // ── Pickers ───────────────────────────────────────────────────────────────────
 
-export function useEmployeeOptions({ enabled = true } = {}) {
-  const token = useToken()
-  const query = useQuery({
-    queryKey: ['hr', 'employees', 'options'],
-    queryFn: () => runly.hr.listEmployees(token),
-    enabled: Boolean(token) && enabled,
-    staleTime: 5 * 60 * 1000,
-  })
-  const raw = query.data?.data ?? query.data ?? []
-  const options = (Array.isArray(raw) ? raw : []).map((e) => ({
-    value: e.id,
-    label: [e.firstName, e.lastName].filter(Boolean).join(' ') || e.id,
-    description: [e.employeeCode, e.jobTitle ?? e.position].filter(Boolean).join(' · ') || undefined,
-  }))
-  return { ...query, options }
-}
-
 export function useItemSearch(search, { enabled = true } = {}) {
   const token = useToken()
   return useQuery({

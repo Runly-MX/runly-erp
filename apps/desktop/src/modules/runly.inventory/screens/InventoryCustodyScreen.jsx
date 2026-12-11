@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, ComboboxField, DataTable, PageHeader, SelectField } from '@runly/ui'
+import { Button, DataTable, PageHeader, SelectField } from '@runly/ui'
 import { FileSignature, Plus } from 'lucide-react'
-import { useCustodies, useEmployeeOptions } from '../hooks/useInventoryCustody.js'
+import { useCustodies } from '../hooks/useInventoryCustody.js'
 import { CUSTODY_KIND, CUSTODY_STATUS_OPTIONS, formatCustodyDate } from '../lib/custody-api.js'
 import { CustodyStatusBadge } from '../components/custody/CustodyStatusBadge.jsx'
 import { CustodyCreateSheet } from '../components/custody/CustodyCreateSheet.jsx'
 import { parseNewCustodyParams } from '../lib/custody-links.js'
+import { EmployeePickerField } from '../components/EmployeePickerField.jsx'
 
 const CUSTODY_PATH = '/app/m/runly.inventory/inventory/custodies'
 const ALL = 'all'
@@ -17,7 +18,6 @@ export default function InventoryCustodyScreen() {
   const status = searchParams.get('status') ?? ALL
   const employeeId = searchParams.get('employee') ?? ''
   const [creating, setCreating] = useState(false)
-  const employees = useEmployeeOptions()
   const [linkDefaults, setLinkDefaults] = useState(null)
   const editorDefaults = useMemo(() => linkDefaults ?? (employeeId ? { employeeId } : null), [linkDefaults, employeeId])
 
@@ -82,8 +82,7 @@ export default function InventoryCustodyScreen() {
           <div className="flex flex-wrap gap-2">
             <SelectField className="w-full sm:w-48" value={status} onValueChange={(v) => setFilter('status', v)}
               options={[{ value: ALL, label: 'Todos los estados' }, ...CUSTODY_STATUS_OPTIONS]} />
-            <ComboboxField className="w-full sm:w-60" value={employeeId} onChange={(v) => setFilter('employee', v)}
-              options={employees.options} loading={employees.isLoading} clearable
+            <EmployeePickerField className="w-full sm:w-60" value={employeeId} onChange={(v) => setFilter('employee', v)} clearable
               placeholder="Todos los colaboradores" searchPlaceholder="Buscar colaborador..." />
           </div>
         )}

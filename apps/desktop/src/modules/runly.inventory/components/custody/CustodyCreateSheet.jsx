@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import {
-  Button, ComboboxField, SelectField, Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
+  Button, SelectField, Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
 } from '@runly/ui'
 import { toast } from 'sonner'
 import { useAuth } from '../../../../auth/AuthProvider'
 import { toLocalIso } from '../../../../lib/localDate.js'
 import { CUSTODY_KIND_OPTIONS } from '../../lib/custody-api.js'
-import { useCreateCustody, useEmployeeOptions } from '../../hooks/useInventoryCustody.js'
+import { useCreateCustody } from '../../hooks/useInventoryCustody.js'
 import { useInventoryCan } from '../../hooks/useInventoryAdmin.js'
 import { CustodyDelivererField, DELIVER_ON_BEHALF } from './CustodyDelivererField.jsx'
+import { EmployeePickerField } from '../EmployeePickerField.jsx'
 
 const RETURN_FORMATS = [
   { value: 'simple', label: 'Registro simple (comentarios y fotos)' },
@@ -22,7 +23,6 @@ export function CustodyCreateSheet({ open, onOpenChange, defaults = null, onCrea
   const can = useInventoryCan()
   const canDelegate = can(DELIVER_ON_BEHALF)
   const [form, setForm] = useState({ kind: 'DELIVERY', employeeId: '', itemIds: [], delivererId: '', formal: false })
-  const employees = useEmployeeOptions({ enabled: open })
   const create = useCreateCustody()
 
   useEffect(() => {
@@ -60,13 +60,11 @@ export function CustodyCreateSheet({ open, onOpenChange, defaults = null, onCrea
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
           <SelectField label="Tipo" required options={CUSTODY_KIND_OPTIONS} value={form.kind} onValueChange={set('kind')} disabled={create.isPending} />
-          <ComboboxField
+          <EmployeePickerField
             label="Colaborador"
             required
-            options={employees.options}
             value={form.employeeId}
             onChange={set('employeeId')}
-            loading={employees.isLoading}
             disabled={create.isPending}
             placeholder="Seleccionar colaborador..."
             searchPlaceholder="Buscar colaborador..."
