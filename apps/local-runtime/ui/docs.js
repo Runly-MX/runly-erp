@@ -145,34 +145,6 @@
     list(r.jobs.length ? r.jobs.map(jobRow) : [el('li', { textContent: 'Sin impresiones' })])
   }
 
-  // ---- printer manager ------------------------------------------------------------------------------------------
-  async function printerManager() {
-    const [cfgR, lst] = await Promise.all([call(() => doc('printer')), call(() => printCmd('printers'))])
-    if (!cfgR) return
-    const cfg = cfgR.printer
-    const f = $('tillform'); f.textContent = ''
-    const sel = el('select'); sel.setAttribute('aria-label', 'Impresora')
-    sel.append(el('option', { value: '', textContent: 'Sin impresora' }))
-    for (const p of lst?.printers ?? []) sel.append(el('option', { value: p.name, textContent: `${p.name}${p.default ? ' (predeterminada)' : ''}${p.needsDialog ? ' - pide archivo, no apta para tickets' : ''}${p.problem ? ` - ${P.explain(p.problem)}` : ''}`, selected: p.name === cfg.printer, disabled: p.needsDialog }))
-    if (cfg.printer && !(lst?.printers ?? []).some((p) => p.name === cfg.printer)) sel.append(el('option', { value: cfg.printer, textContent: `${cfg.printer} (no encontrada)`, selected: true }))
-    const paper = el('select'); paper.setAttribute('aria-label', 'Papel')
-    for (const v of [58, 80]) paper.append(el('option', { value: v, textContent: `${v} mm`, selected: cfg.paper === v }))
-    const cols = el('input', { type: 'number', min: 24, max: 64, value: cfg.columns, style: 'width:90px' }); cols.setAttribute('aria-label', 'Columnas')
-    paper.onchange = () => { cols.value = paper.value === '58' ? 32 : 48 }
-    const margin = el('input', { type: 'number', min: 0, max: 10, value: cfg.marginMm, style: 'width:80px' }); margin.setAttribute('aria-label', 'Margen en mm')
-    const mode = el('select'); mode.setAttribute('aria-label', 'Modo de impresion')
-    for (const [v, t] of [['AUTO', 'Automatico al cobrar'], ['ASK', 'Preguntar al cobrar'], ['MANUAL', 'Solo a peticion'], ['OFF', 'No imprimir']]) mode.append(el('option', { value: v, textContent: t, selected: cfg.mode === v }))
-    const save = btn('Guardar', async () => {
-      const r = await call(() => doc('printerSet', { printer: sel.value || null, paper: Number(paper.value), columns: Number(cols.value), marginMm: Number(margin.value), mode: mode.value, version: cfg.version }), 'Impresora guardada')
-      if (r) printerManager()
-    })
-    const test = btn('Imprimir prueba', async () => { const st = el('span'); f.append(st); await printDoc('TEST', null, st) }, true)
-    f.append(el('div', { className: 'sub', textContent: lst?.supported === false ? 'Impresion local no disponible en esta plataforma.' : 'Impresion silenciosa por el administrador de impresion de Windows. "Enviado" no confirma que salio el papel.' }),
-      el('div', { className: 'row' }, sel, paper, el('label', { className: 'sub', textContent: 'Columnas' }), cols, el('label', { className: 'sub', textContent: 'Margen mm' }), margin, mode),
-      el('div', { className: 'row' }, save, test, btn('Cerrar', () => { f.textContent = '' }, true)))
-    sel.focus()
-  }
-
   // ---- cut documents --------------------------------------------------------------------------------------------
   async function showClose(sessionId) {
     const st = el('span')
@@ -189,7 +161,6 @@
   }
 
   $('tillSales').onclick = () => history(false)
-  $('tillPrinter').onclick = printerManager
   $('tillJobs').onclick = jobs
   $('tillCloses').onclick = closes
   // F2/F4/F8/F9/Enter belong to the sale; documents use Ctrl+P / Ctrl+E (also stops the WebView print dialog) and F11.

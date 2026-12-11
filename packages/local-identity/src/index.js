@@ -6,6 +6,7 @@ export { MODES, VALIDITY_PRESETS, MAX_DEVICE_VALIDITY_MS, DEFAULT_POLICY, normal
 export { PIN_POLICY, validatePinFormat, lockDuration, beginAttempt, finishAttempt } from './pin.js'
 export { defineRunlyApp, RUNLY_APPS, findApp, offlineCapabilities } from './apps.js'
 export { POS_CAPABILITY_MATRIX } from './pos-capabilities.js'
+export { DEVICE_SURFACES, DEVICE_OPERATIONS, DEVICE_ERRORS, PRINTABLE_KINDS, FORBIDDEN_KEYS, checkDeviceRequest } from './device-hub.js'
 export { validateOfflineDeclaration, effectiveOfflineResource } from './rme3-offline.js'
 export { CLASSES, RUNTIME_PROTECTION, RUNTIME_IMPLEMENTED, canStore } from './data-classification.js'
 export { LEVELS, NATIVE_RESOURCES, validateRegistry, resolveAccess, levelOfLegacy } from './resource-registry.js'

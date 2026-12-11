@@ -369,6 +369,8 @@ pub fn test_page(columns: usize, printer: &str) -> Vec<Line> {
     let mut out = vec![Line::Text { t: center("PRUEBA DE IMPRESION", w), b: 1 }, Line::Text { t: "-".repeat(w), b: 0 }];
     out.extend(wrap(&format!("Impresora: {printer}"), w).into_iter().map(|t| Line::Text { t, b: 0 }));
     out.push(Line::Text { t: format!("Columnas: {w}"), b: 0 });
+    // Accents, enie, inverted marks and currency symbols: the characters Spanish receipts need on any code page.
+    out.extend(wrap("Acentos: \u{e1}\u{e9}\u{ed}\u{f3}\u{fa} \u{f1}\u{d1} \u{bf}? \u{a1}! \u{20ac} $ \u{a3}", w).into_iter().map(|t| Line::Text { t, b: 0 }));
     out.push(Line::Text { t: ruler, b: 0 });
     out.extend(wrap("Si la regla cabe en una sola linea, el ancho es correcto. Este papel no es un comprobante.", w).into_iter().map(|t| Line::Text { t, b: 0 }));
     out

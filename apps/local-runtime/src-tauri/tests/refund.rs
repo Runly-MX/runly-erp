@@ -265,3 +265,27 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
     let full = s.sale_get(&who("u1"), sale["saleId"].as_str(), None).unwrap();
     assert_eq!(refund(&mut s, 100, sale["saleId"].as_str().unwrap(), &req(&[(&line_id(&full, 0), 1, "RESALABLE")]), 30).unwrap()["total"], "33.33");
 }
+
+/// F04-A: the refund receipt reaches the thermal printer through the same raw adapter as a sale; printing it (or failing to)
+/// creates no refund, folio, payment, stock or cash row.
+#[test]
+fn a_refund_receipt_prints_through_the_raw_adapter_without_any_commercial_effect() {
+    let d = dir("raw-refund"); let mut s = setup(&d, 500);
+    let w = who("u1");
+    s.printer_set(&w, &json!({ "printer": "Lab Thermal", "adapter": "ESCPOS_RAW", "profile": "generic-80", "mode": "MANUAL", "version": 0 }), 6).unwrap();
+    let sale = sell(&mut s, 1, &[("SKU-A", 2)]);
+    let (sid, a) = (sale["saleId"].as_str().unwrap().to_string(), line_id(&sale, 0));
+    let r = refund(&mut s, 100, &sid, &req(&[(&a, 1, "RESALABLE")]), 100).unwrap();
+    let rid = r["refundId"].as_str().unwrap().to_string();
+    let tables = ["sale", "refund", "sale_payment", "stock_consumption", "cash_movement", "journal", "folio_issued", "outbox"];
+    let before: Vec<i64> = tables.iter().map(|t| count(&s, t)).collect();
+    let j = s.job_enqueue(&w, "REFUND", Some(&rid), "MANUAL", None, 110).unwrap();
+    let t = s.print_claim(&w, &j, 111).unwrap();
+    let bytes = t.bytes.expect("raw bytes");
+    let folio = r["folio"].as_str().unwrap();
+    assert!(bytes.windows(folio.len()).any(|x| x == folio.as_bytes()), "the refund's own folio is printed");
+    assert!(bytes.windows(10).any(|x| x == b"devolucion"));
+    assert_eq!(&bytes[bytes.len() - 4..], &[0x1d, 0x56, 66, 3]);
+    s.print_finish(&w, &j, &Err("PRINTER_OFFLINE".into()), 112).unwrap();
+    assert_eq!(tables.iter().map(|t| count(&s, t)).collect::<Vec<_>>(), before);
+}
