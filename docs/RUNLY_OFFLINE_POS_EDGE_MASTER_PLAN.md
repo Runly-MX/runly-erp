@@ -1066,3 +1066,12 @@ Informe: `docs/RUNLY_DEVICE_HUB_F04A_CORE_WINDOWS_PRINTING.md`.
 - **Ajuste a la especificación F04.** TCP 9100, serie y cajón pasan de F04a a F04-B; lectores a F04-C.
 - **Dictámenes.** Cierre de F04-A: APTO CON CONDICIONES. Hardware físico: NO APTO. Inicio de F04-B: APTO CON CONDICIONES, solo con autorización. Producción y piloto: NO APTO.
 
+
+## 40. Anexo F04-B (2026-12-10): impresión avanzada, LAN, Bluetooth Classic y cajón
+
+Informe: `docs/RUNLY_DEVICE_HUB_F04B_ADVANCED_PRINTING_CASH_DRAWER.md`.
+
+- **Entregado.** Registro de dispositivos (migración 14), varias impresoras con propósitos e impresora alterna manual, transportes TCP (LAN) y COM (Bluetooth Classic), cajón con intención durable e idempotencia, pantalla Device Hub y laboratorio integrado 31/31 sobre el binario POS real, rendimiento release, pruebas de actualización v12/v13.
+- **No entregado.** Hardware físico, Bluetooth real, BLE, contrato SDK para cajón, laboratorio de contingencia (solo prueba Rust).
+- **Abierto.** B3-19 / S8: intermitente, sin mitigación segura integrada; `edge-pos-lab` sigue fallando solo en ese paso.
+- **Dictámenes.** Cierre de F04-B: APTO CON CONDICIONES. Hardware físico: NO APTO. Inicio de F04-C: APTO CON CONDICIONES, solo con autorización. Producción: NO APTO.
