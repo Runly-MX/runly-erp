@@ -107,6 +107,8 @@ export function AdvancedFileViewer({
   // (or below, on narrow screens) the player, e.g. a synced transcript. `getMedia()`
   // returns the live <video>. The viewer adds the show/hide toggle.
   renderSidePanel = null,
+  // true opens the side panel (e.g. recognized text) on first render; null keeps the per-kind default.
+  initialSidePanelOpen = null,
   contentPanelKinds = ["video"],
   renderImageOverlay = null,
   renderPdfOverlay = null,
@@ -141,7 +143,7 @@ export function AdvancedFileViewer({
   const [chromeHidden, setChromeHidden] = useState(false);
   const [hlsDownloading, setHlsDownloading] = useState(false);
   // null = per-kind default: video transcripts start open; recognized text (image/pdf) only opens on request.
-  const [sidePanelPref, setSidePanelOpen] = useState(null);
+  const [sidePanelPref, setSidePanelOpen] = useState(initialSidePanelOpen);
 
   // Touch: the content area receives the gestures; `slideRef` is what moves
   // when swiping between files or down to close.

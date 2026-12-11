@@ -209,6 +209,8 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const cursorScope=hash(JSON.stringify([companyId,args.activeContext.profileId,normalized,query.searchIn]));
     const cursor=query.cursor?decodeCursor(query.cursor,cursorScope):null;
     const source = query.searchIn === 'ocr' ? 'ocr' : null;
+    // Same name/metadata fields as the plain files list, so "all" is a superset of "metadata".
+    const nameLike = `%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
     const folderId = query.folderId && query.folderId !== 'root' ? uuid.parse(query.folderId) : null;
     // Optional smaller page (the Home composer asks a handful): fewer per-candidate ACL checks.
     const pageSize = Math.min(Math.max(Number.parseInt(query.limit, 10) || 50, 1), 50);
@@ -224,7 +226,9 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
         AND (p.search_vector @@ to_tsquery('simple',${expanded}) OR (${partial}::text IS NOT NULL AND p.normalized LIKE ${partial ?? ''})) GROUP BY j.file_id
       UNION ALL
       SELECT id,90 AS rank FROM file_asset WHERE ${query.searchIn === 'all'} AND entity_id=${companyId}::uuid AND enabled
-        AND lower(original_name) LIKE ${`%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`}
+        AND (atlas_unaccent(lower(coalesce(original_name,''))) LIKE atlas_unaccent(${nameLike}::text)
+          OR atlas_unaccent(lower(coalesce(module_key,''))) LIKE atlas_unaccent(${nameLike}::text)
+          OR atlas_unaccent(lower(coalesce(entity_type,''))) LIKE atlas_unaccent(${nameLike}::text))
     ), ranked AS (SELECT id,max(rank)::int AS rank FROM matches GROUP BY id)
     SELECT f.id,ranked.rank FROM ranked JOIN file_asset f ON f.id=ranked.id
       WHERE f.entity_id=${companyId}::uuid AND f.enabled

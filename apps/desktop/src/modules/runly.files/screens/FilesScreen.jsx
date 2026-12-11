@@ -99,7 +99,8 @@ export default function FilesScreen() {
     workspace: inFolders ? "" : workspace,
     folderId: folder ?? "",
     q: searchParams.get("q") || "",
-    searchIn: searchParams.get('searchIn') || 'metadata',
+    // Default searches everywhere: name, metadata, content and OCR.
+    searchIn: searchParams.get('searchIn') || 'all',
     kind: searchParams.get("kind") || "",
     moduleKey: searchParams.get("moduleKey") || "",
     record: workspace === "modules" ? searchParams.get("record") || "" : "",
@@ -164,12 +165,16 @@ export default function FilesScreen() {
   const contentSearch = Boolean(queryParams.q && queryParams.searchIn !== 'metadata');
   const filesQuery = useInfiniteQuery({
     queryKey: ["files-list", session?.user?.id, activeCompanyId, queryParams],
-    queryFn: ({ pageParam, signal }) => contentSearch
-      ? runly.contentIntelligence.search({ ...queryParams, cursor: typeof pageParam === 'string' ? pageParam : '' }, token, signal)
-      : runly.files.list({ ...queryParams, signedUrls: '0', page: pageParam, pageSize: PAGE_SIZE }, token, { signal }),
+    queryFn: async ({ pageParam, signal }) => {
+      const list = () => runly.files.list({ ...queryParams, signedUrls: '0', page: pageParam, pageSize: PAGE_SIZE }, token, { signal });
+      if (!contentSearch || (typeof pageParam === 'number' && pageParam > 1)) return list();
+      const found = await runly.contentIntelligence.search({ ...queryParams, cursor: typeof pageParam === 'string' ? pageParam : '' }, token, signal);
+      // Content Intelligence off for the company: "all" still searches name and metadata.
+      return found?.state === 'disabled' && queryParams.searchIn === 'all' ? list() : found;
+    },
     initialPageParam: 1,
     getNextPageParam: (last) =>
-      contentSearch ? last?.nextCursor ?? undefined : last?.pagination && last.pagination.page < last.pagination.totalPages ? last.pagination.page + 1 : undefined,
+      last?.pagination ? (last.pagination.page < last.pagination.totalPages ? last.pagination.page + 1 : undefined) : last?.nextCursor ?? undefined,
     enabled: Boolean(token) && canReadFiles && workspace !== "invitations",
     // Kept fresh by the files.changed push (RealtimeProvider), not by polling.
   });
@@ -180,7 +185,7 @@ export default function FilesScreen() {
       .flatMap((p) => p?.data ?? [])
       .filter((f) => !seen.has(f.id) && seen.add(f.id));
   }, [filesQuery.data]);
-  const total = contentSearch ? files.length : filesQuery.data?.pages?.[0]?.pagination?.total ?? 0;
+  const total = filesQuery.data?.pages?.[0]?.pagination?.total ?? files.length;
   const moduleOptions = [
     "files",
     "company",
@@ -338,12 +343,28 @@ export default function FilesScreen() {
     return () => { cancelled = true; };
   }, [renameTarget, token, mediaScope]);
 
+  // `?view=1` (links from Home search) opens the file in the viewer with its recognized text, not the properties panel.
+  const [routeView, setRouteView] = useState(null);
+  const wantsView = searchParams.get("view") === "1";
   useEffect(() => {
-    if (routeQuery.data?.data) {
-      setDetailFile(routeQuery.data.data);
+    const file = routeQuery.data?.data;
+    if (!file) return;
+    if (wantsView) {
+      setRouteView(file);
+      setViewerOpen(true);
+    } else {
+      setDetailFile(file);
       setDetailOpen(true);
     }
-  }, [routeQuery.data]);
+  }, [routeQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  function changeViewerOpen(next) {
+    setViewerOpen(next);
+    if (next || !routeView) return;
+    setRouteView(null);
+    const rest = new URLSearchParams(location.search);
+    rest.delete("view");
+    navigate(`/app/m/runly.files/files${rest.size ? `?${rest}` : ""}`, { replace: true });
+  }
 
   function openViewer(file) {
     if (office?.enabled && file.enabled !== false && getOfficeFormat(file)) {
@@ -798,11 +819,12 @@ export default function FilesScreen() {
       {viewerOpen && <Suspense fallback={<Loader2 className="h-5 w-5 animate-spin" />}><FilesContentViewer
         key={`${session?.user?.id}|${activeCompanyId}`}
         initialQuery={contentSearch ? queryParams.q : ''}
+        initialSidePanelOpen={routeView ? true : null}
         open={viewerOpen}
-        onOpenChange={setViewerOpen}
-        files={explorer.filteredFiles}
-        activeIndex={explorer.activeIndex}
-        onIndexChange={explorer.setActiveIndex}
+        onOpenChange={changeViewerOpen}
+        files={routeView ? [routeView] : explorer.filteredFiles}
+        activeIndex={routeView ? 0 : explorer.activeIndex}
+        onIndexChange={routeView ? () => {} : explorer.setActiveIndex}
         onResolveSignedUrl={resolveSignedUrl}
         onOpenInOffice={(f) => office?.enabled && office.open(f.id)}
         canOpenInOffice={(f) => f?.enabled !== false}

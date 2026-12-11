@@ -38,9 +38,10 @@ function SegButton({ label, active, disabled, onClick, children }) {
 }
 
 const FILTERS = [
+  // No value ("Todos") searches name, metadata, content and OCR together.
   { key: 'searchIn', label: 'Buscar en', icon: File, options: [
-    { value: 'all', label: 'Nombre y contenido' }, { value: 'metadata', label: 'Nombre y metadatos' },
-    { value: 'content', label: 'Contenido del archivo' }, { value: 'ocr', label: 'Texto OCR' },
+    { value: 'metadata', label: 'Solo nombre y metadatos' },
+    { value: 'content', label: 'Solo contenido del archivo' }, { value: 'ocr', label: 'Solo texto OCR' },
   ] },
   {
     key: "enabled",

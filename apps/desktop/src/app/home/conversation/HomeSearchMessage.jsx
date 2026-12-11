@@ -30,7 +30,8 @@ const SCOPES = [
 const SCOPE_TEXT = { all: "", modules: " en módulos", inventory: " en inventario", files: " en archivos", content: " en el contenido de archivos" };
 const KIND_LABEL = { image: "imágenes", pdf: "PDF", doc: "documentos de texto", sheet: "hojas de cálculo", csv: "CSV", text: "texto" };
 const FILE_PAGE = 10;
-const fileTarget = (id) => `/app/m/runly.files/files/${id}`;
+// Opens the file itself in the Files viewer (recognized-text panel open, the search term highlighted).
+const fileTarget = (id, q) => `/app/m/runly.files/files/${id}?${new URLSearchParams({ view: "1", ...(q ? { q } : {}) })}`;
 const MATCH_TEXT = { exact: "Exacta", prefix: "Empieza así", suffix: "Termina así", contains: "Contiene" };
 // Where the searched identifier sits in a hit (title, subtitle, badge): the best place among its words.
 function placeIn(item, q) {
@@ -59,7 +60,7 @@ function Badge({ children, title }) {
   return <span title={title} className="shrink-0 rounded-full bg-[hsl(var(--foreground)/0.06)] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">{children}</span>;
 }
 
-function FileHit({ file, onOpen, moduleName }) {
+function FileHit({ file, onOpen, moduleName, q }) {
   const m = file.contentMatch;
   const kind = matchKind(m);
   const origin = !file.moduleKey || file.moduleKey === "runly.files" ? "Archivos" : `Adjunto en ${moduleName(file.moduleKey)}`;
@@ -81,8 +82,8 @@ function FileHit({ file, onOpen, moduleName }) {
         </p>
         {m?.snippet && <Snippet text={m.snippet} terms={m.terms ?? []} />}
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpen(file)}>Abrir</Button>
-          <Button asChild variant="ghost" size="sm" className="gap-1.5"><Link to={fileTarget(file.id)}><FolderOpen size={13} aria-hidden /> Ver en Archivos</Link></Button>
+          <Button asChild variant="outline" size="sm" className="gap-1.5"><Link to={fileTarget(file.id, m ? q : "")}><FolderOpen size={13} aria-hidden /> Abrir en Archivos</Link></Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => onOpen(file)}>Vista rápida</Button>
           {record && <Button asChild variant="ghost" size="sm" className="gap-1.5"><Link to={record.path}><ExternalLink size={13} aria-hidden /> {record.label}</Link></Button>}
         </div>
       </div>
@@ -167,7 +168,7 @@ function SearchResults({ recipe }) {
       {hits.length > 0 && (
         <div>
           <p className="px-2.5 pb-1 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">Archivos</p>
-          <ul>{hits.map((f) => <FileHit key={f.id} file={f} onOpen={setViewing} moduleName={moduleName} />)}</ul>
+          <ul>{hits.map((f) => <FileHit key={f.id} file={f} onOpen={setViewing} moduleName={moduleName} q={q} />)}</ul>
           {files.hasNextPage && (
             <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={files.isFetchingNextPage} onClick={() => files.fetchNextPage()}>
               {files.isFetchingNextPage && <Loader2 size={13} className="animate-spin" aria-hidden />} Ver más archivos
@@ -186,6 +187,7 @@ function SearchResults({ recipe }) {
           <FilesContentViewer
             key={`${session?.user?.id}|${activeCompanyId}`}
             initialQuery={viewing.contentMatch ? q : ""}
+            initialSidePanelOpen={viewing.contentMatch ? true : null}
             open
             onOpenChange={(o) => { if (!o) setViewing(null); }}
             files={[viewing]}
@@ -195,7 +197,7 @@ function SearchResults({ recipe }) {
               const record = fileRecordLink(f);
               const go = (path) => { setViewing(null); navigate(path); };
               return [
-                { key: "files", label: "Ver en Archivos", icon: FolderOpen, onSelect: () => go(fileTarget(f.id)) },
+                { key: "files", label: "Ver en Archivos", icon: FolderOpen, onSelect: () => go(fileTarget(f.id, f.contentMatch ? q : "")) },
                 ...(record ? [{ key: "record", label: record.label, icon: ExternalLink, onSelect: () => go(record.path) }] : []),
               ];
             }}
