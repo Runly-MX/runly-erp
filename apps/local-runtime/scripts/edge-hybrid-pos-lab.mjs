@@ -9,6 +9,7 @@ import { spawn, execFileSync, execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
+import net from 'node:net'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
@@ -207,16 +208,62 @@ try {
   const hc = [await sellLocal(T1, [[BULK.sku, 1]]), await sellLocal(T1, [[BULK.sku, 1]])]
   step('HC2. Edge down: register 1 enters CONTINGENCY_ACTIVE with the supervisor PIN and sells 2 units CONFIRMED_LOCAL from its contingency folios',
     hAct.v?.state === 'CONTINGENCY_ACTIVE' && hc.every((r) => r.charge?.v?.state === 'CONFIRMED_LOCAL'), `act=${hAct.v?.state ?? why(hAct)} ${hc.map((r) => r.charge?.v?.state ?? why(r.charge ?? r.prepared)).join(',')}`)
+  // ---- F04-B: Device Hub printer + drawer on register 1 through a supervised contingency (real binary, controlled receiver) ----
+  const rc = { conns: [] }
+  const rcSrv = net.createServer((so) => { const c = { chunks: [] }; rc.conns.push(c); so.on('data', (d) => c.chunks.push(d)); const fin = () => { c.buf ??= Buffer.concat(c.chunks) }; so.on('end', fin); so.on('close', fin); so.on('error', () => {}) }).listen(9105, '127.0.0.1')
+  const pulses = () => rc.conns.filter((c) => c.buf && c.buf.length <= 12 && c.buf[0] === 0x1b && c.buf[1] === 0x70).length
+  const docsWith = (folio) => rc.conns.filter((c) => c.buf && c.buf.length > 12 && c.buf.toString('latin1').includes(folio)).length
+  const D1 = (a, x) => T1.inv('pos_doc', { action: a, args: x ?? {} }), P1 = (a, x) => T1.inv('pos_print', { action: a, args: x ?? {} })
+  const as = async (user, pin) => { await T1.inv('identity_login', { userId: user, pin }); await T1.page.evaluate(() => window.runly.refresh()); await sleep(400) }
+  await as(B.users.supervisor, PIN.supervisor)
+  const nul = ((await P1('printers')).v?.printers ?? []).find((x) => String(x.port).toLowerCase() === 'nul:')
+  const lan = (await P1('deviceSave', { kind: 'PRINTER', name: 'Caja LAN', transport: 'TCP', host: '127.0.0.1', port: 9105, profile: 'generic-80' })).v?.device
+  const roleOk = lan && (await D1('roleSet', { purpose: 'SALE', deviceId: lan.deviceId })).v?.ok !== false
+  const cur = (await D1('printer')).v?.printer
+  const auto = nul && cur ? await D1('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'AUTO', version: cur.version }) : { ok: false, e: 'PREREQ: no printer on port nul:' }
+  // The drawer through the Device Hub screen (same clicks as the F04-B lab).
+  await T1.page.click('#tillPrinter'); await T1.page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400)
+  await T1.page.click('#devicesHub button[role="tab"]:has-text("Cajon de dinero")'); await sleep(500)
+  if (lan) await T1.page.selectOption('#devicesHub select[aria-label="Impresora asociada"]', lan.deviceId)
+  await T1.page.click('#devicesHub button:has-text("Configurar cajon")')
+  const drawer = await until(async () => ((await D1('deviceRegistry')).v?.devices ?? []).find((d) => d.kind === 'DRAWER'), 8000)
+  const contState = (await T1.inv('edge_contingency_status')).v?.state ?? (await T1.inv('identity_status')).v?.contingency?.state
+  step('HP1. register 1 (Edge down, contingency active) gets a LAN printer for sales, AUTO printing and a cash drawer wired to it through the Device Hub (screen for the drawer, Hub commands for the printer); a supervisor configures it',
+    !!lan && roleOk && auto.v?.ok !== false && !!auto.v && drawer?.parentDeviceId === lan?.deviceId && drawer?.openOn?.includes('SALE'), `lan=${lan?.deviceId?.slice(0, 8)} role=${roleOk} auto=${why(auto)} drawer=${JSON.stringify(drawer ?? null).slice(0, 120)} cont=${contState}`)
+  await as(B.users.cashier, PIN.cashier)
+  const salesN = async () => (await till(T1, 'sales', { limit: 200 })).v?.sales ?? []
+  const hpBefore = (await salesN()).length
+  await T1.page.evaluate(() => window.runlyPos.clear()); await T1.page.focus('#scan'); await T1.page.fill('#scan', ''); await T1.page.keyboard.type(BULK.sku, { delay: 0 }); await T1.page.keyboard.press('Enter'); await sleep(200)
+  await T1.page.keyboard.press('F8'); await T1.page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  await T1.page.click('#chargebox button:has-text("Exacto")'); await T1.page.focus('#chargebox input.cash'); await T1.page.keyboard.press('Enter'); await T1.page.keyboard.press('Enter')
+  const hpSale = await until(async () => { const l = await salesN(); return l.length > hpBefore && l[0] }, 15000, 100)
+  await until(async () => pulses() >= 1 && docsWith(hpSale?.folio ?? '-') >= 1, 10000, 100); await sleep(1500)
+  const hpJobs = hpSale ? (await D1('jobs', { docId: hpSale.saleId, limit: 20 })).v?.jobs ?? [] : []
+  const hpActs = ((await D1('actionsList', { limit: 20 })).v?.actions ?? []).filter((a) => a.triggerKind === 'SALE')
+  const hpAll = await salesN()
+  step('HP2. a cash sale through the screen under contingency (double Enter): exactly one sale CONFIRMED_LOCAL; exactly ONE drawer pulse at the moment of the sale; the receipt (its folio) reached the LAN receiver once, job SUBMITTED (sent, not "printed")',
+    !!hpSale && hpAll.length === hpBefore + 1 && pulses() === 1 && hpActs.length === 1 && hpActs[0].state === 'DELIVERED' && docsWith(hpSale.folio) === 1 && hpJobs.length === 1 && hpJobs[0].state === 'SUBMITTED',
+    `sale=${hpSale?.folio} state=${hpSale?.state ?? '-'} n=${hpAll.length - hpBefore} pulses=${pulses()} acts=${hpActs.map((a) => a.state)} docs=${docsWith(hpSale?.folio ?? '-')} jobs=${hpJobs.map((j) => j.state)}`)
   edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
   token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
   const hRet = await until(async () => { const r = await T1.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 90000, 3000)
   const final = await sync()
   const eo = await E.db.posOrder.count({ where: { companyId: A } }), co = await B.db.posOrder.count({ where: { companyId: A } })
   const held2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })
-  const total = sold + 1 + 2
-  step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2, central stock 50 -> 30',
+  const total = sold + 1 + 2 + 1 // + the HP2 sale
+  step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2 + 1 (HP2), central stock 50 -> 29',
     !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && held2.consumed === total && (await central(BULK)) === 50 - total,
     `ret=${hRet?.v?.state} err=${final?.lastError} pending=${final?.pendingEvents} orders=${eo}/${co} consumed=${held2?.consumed} central=${await central(BULK)}`)
+
+  // F04-B: recovery and consolidation never repeat the physical effects of the contingency sale.
+  await T1.page.evaluate(() => window.runly.refresh()); await P1('actionsFlush'); await sleep(2500); await P1('actionsFlush'); await sleep(1000)
+  const hpJobs2 = hpSale ? (await D1('jobs', { docId: hpSale.saleId, limit: 20 })).v?.jobs ?? [] : []
+  const hpActs2 = ((await D1('actionsList', { limit: 20 })).v?.actions ?? []).filter((a) => a.triggerKind === 'SALE')
+  const hpOrder = hpSale ? await B.db.posOrder.count({ where: { companyId: A, id: hpSale.saleId } }).catch(() => -1) : -1
+  step('HP3. after the Edge returns and consolidates the contingency sale (central applied it once): still ONE pulse and ONE receipt on the receiver, one job and one drawer action for that sale; nothing reopened or reprinted automatically',
+    !!hRet && pulses() === 1 && docsWith(hpSale?.folio ?? '-') === 1 && hpJobs2.length === 1 && hpActs2.length === 1 && hpOrder === 1,
+    `pulses=${pulses()} docs=${docsWith(hpSale?.folio ?? '-')} jobs=${hpJobs2.map((j) => j.state)} acts=${hpActs2.map((a) => a.state)} centralOrder=${hpOrder}`)
+  rcSrv.close()
 
   // ---- F03-D: hybrid disaster recovery: backup, loss, restore on a replacement server, central approval ----
   const ePort = new URL(E.databaseUrl).port
