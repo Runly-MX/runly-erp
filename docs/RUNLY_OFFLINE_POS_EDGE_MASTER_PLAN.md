@@ -1067,11 +1067,13 @@ Informe: `docs/RUNLY_DEVICE_HUB_F04A_CORE_WINDOWS_PRINTING.md`.
 - **Dictámenes.** Cierre de F04-A: APTO CON CONDICIONES. Hardware físico: NO APTO. Inicio de F04-B: APTO CON CONDICIONES, solo con autorización. Producción y piloto: NO APTO.
 
 
-## 40. Anexo F04-B (2026-12-10): impresión avanzada, LAN, Bluetooth Classic y cajón
+## 40. Anexo F04-B (cierre 2026-12-11): impresión avanzada, LAN, Bluetooth Classic y cajón
 
-Informe: `docs/RUNLY_DEVICE_HUB_F04B_ADVANCED_PRINTING_CASH_DRAWER.md`.
+Informe: `docs/RUNLY_DEVICE_HUB_F04B_ADVANCED_PRINTING_CASH_DRAWER.md`. SHA final de código `d48f76adf`, todo local.
 
-- **Entregado.** Registro de dispositivos (migración 14), varias impresoras con propósitos e impresora alterna manual, transportes TCP (LAN) y COM (Bluetooth Classic), cajón con intención durable e idempotencia, pantalla Device Hub y laboratorio integrado 31/31 sobre el binario POS real, rendimiento release, pruebas de actualización v12/v13.
-- **No entregado.** Hardware físico, Bluetooth real, BLE, contrato SDK para cajón, laboratorio de contingencia (solo prueba Rust).
-- **Abierto.** B3-19 / S8: intermitente, sin mitigación segura integrada; `edge-pos-lab` sigue fallando solo en ese paso.
-- **Dictámenes.** Cierre de F04-B: APTO CON CONDICIONES. Hardware físico: NO APTO. Inicio de F04-C: APTO CON CONDICIONES, solo con autorización. Producción: NO APTO.
+- **Entregado.** Registro de dispositivos (migración 14), varias impresoras con propósitos y alterna manual, transportes TCP (LAN) y COM (Bluetooth Classic), cajón con intención durable e idempotencia, pantalla Device Hub, pruebas de actualización v12/v13.
+- **Cierre.** Resolver un trabajo UNKNOWN o declarar que no salió exige supervisor (propio `device.recover` o PIN de otro supervisor), comprobado en Rust; resolver nunca imprime y el reenvío es un trabajo nuevo enlazado por `replaces_job`. Contingencia integrada en el binario release-lab bajo Edge híbrido (HP1-HP3): un pulso y un comprobante, nada repetido tras consolidar.
+- **Regresiones (secuenciales, binarios del código final).** cargo 113/0 (6 ignoradas), receipt 21/21, refund 21/21, till 31/31, pos 57/57, https 21/21, edge-pos 48/49 (solo B3-19), edge-hybrid 18/18, F04-A 20/20, F04-B 32/32, rendimiento OK (p95 de confirmación 6.6-9.3 ms), build web y lint OK.
+- **No entregado.** Hardware físico, Bluetooth real, BLE, cajón y reasignación en el SDK.
+- **Abierto.** B3-19 / S8: tercera sonda (lab 0, safe 2, hardened 1) confirma tráfico intermitente; ningún argumento integrado; sin aislamiento de red declarado.
+- **Dictámenes.** Cierre de F04-B: APTO CON CONDICIONES. Hardware físico: NO APTO. Inicio de F04-C: APTO CON CONDICIONES, solo con autorización explícita. Piloto y producción: NO APTO.
