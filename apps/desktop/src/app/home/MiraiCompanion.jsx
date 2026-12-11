@@ -3,6 +3,7 @@
 // calendars the person enabled and nudges unread messages. Everything is transform/opacity,
 // the cursor follows through CSS variables (no re-render per move) and reduced motion keeps
 // it still. `state` is the live activity: "idle" | "listening" | "thinking".
+import { useCan } from "../../auth/useCan";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from "motion/react";
@@ -40,11 +41,12 @@ export function MiraiCompanion({ size = 72, firstName = "", birthDate = null, st
 
   const { session } = useAuth();
   const token = session?.access_token;
+  const canReadNotifications = useCan("notifications.read");
   // Same key and fetcher as the top bar's NotificationBell: served from its cache.
   const { data: summary } = useQuery({
     queryKey: [...NOTIFICATION_SUMMARY_KEY, token],
     queryFn: () => runly.notifications.summary(token),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadNotifications,
     staleTime: 30_000,
   });
   const notifications = summary?.unreadByCategory?.general ?? 0;

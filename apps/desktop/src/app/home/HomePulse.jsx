@@ -5,6 +5,7 @@
 // after the Home is idle, so they never compete with its first paint.
 // Nothing to say -> nothing rendered (no empty gap). Swipe, arrows or the buttons change
 // card; nothing rotates on its own. Dismissal lasts the session (sessionStorage).
+import { useCan } from "../../auth/useCan";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
@@ -84,11 +85,12 @@ function usePulseCards(moduleKeys, modules) {
   const has = (k) => moduleKeys.has(k);
   const moduleCards = useModulePulseSources(modules, ready);
 
+  const canReadNotifications = useCan("notifications.read");
   // Same key and fetcher as the top bar's NotificationBell: served from its cache.
   const { data: summary } = useQuery({
     queryKey: [...NOTIFICATION_SUMMARY_KEY, token],
     queryFn: () => runly.notifications.summary(token),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadNotifications,
     staleTime: 30_000,
   });
   // Same range and key as the Agenda widget (now -> +7 days, keyed by the hour).

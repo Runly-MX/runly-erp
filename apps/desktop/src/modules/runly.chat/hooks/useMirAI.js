@@ -1,4 +1,5 @@
 // apps/desktop/src/modules/runly.chat/hooks/useMirAI.js
+import { useCan } from "../../../auth/useCan";
 import { useQuery } from "@tanstack/react-query";
 import { runly } from "../../../lib/runly";
 import { useAuth } from "../../../auth/AuthProvider";
@@ -10,11 +11,14 @@ import { useAuth } from "../../../auth/AuthProvider";
 export function useMiraiStatus() {
   const { session } = useAuth();
   const token = session?.access_token;
+  const canUse = useCan("chat.mirai.use");
   return useQuery({
-    queryKey: ["chat-mirai-status"],
+    queryKey: ["chat-mirai-status", canUse],
     enabled: Boolean(token),
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
+      // Known without the permission: same answer the 403 would give, with no request.
+      if (!canUse) return { available: false, forbidden: true };
       try {
         const res = await runly.chat.mirai.status(token);
         return { available: Boolean(res?.data?.available) };

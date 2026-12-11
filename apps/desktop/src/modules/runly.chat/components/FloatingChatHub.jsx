@@ -16,6 +16,7 @@ import { runly } from "../../../lib/runly";
 import { CreateChatModal } from "./CreateChatModal";
 import { getConversationDisplayName, getConversationTitleLabel } from "../lib/chatUtils";
 import { useAuth } from "../../../auth/AuthProvider";
+import { useCan } from "../../../auth/useCan";
 import { useGlobalPresence } from "../../../providers/RealtimeProvider";
 import { MiniChatWindow, AvatarCircle, getAvatarUrl, getAvatarEmoji } from "./MiniChatWindow";
 import { ConversationRowActions } from "./ConversationRowActions";
@@ -419,11 +420,12 @@ function FloatingChatHubInner() {
   const queryClient = useQueryClient();
   const { on } = useRealtimeContext();
   const { prefs } = useChatPreferences();
+  const canReadChat = useCan("chat.conversations.read");
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["chat-conversations"],
     queryFn: () => runly.chat.listConversations({}, session?.access_token),
-    enabled: Boolean(session?.access_token),
+    enabled: Boolean(session?.access_token) && canReadChat,
     staleTime: 30_000,
     // Safety net: RealtimeProvider invalidates this on every chat broadcast and
     // on each (re)join of the user channel.
