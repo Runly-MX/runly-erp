@@ -5,6 +5,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { tenantActiveContext } from '../lib/active-context.js';
 import { createRequireInstanceAdmin } from '../lib/platform-owner.js';
 import { ContentError, createContentIntelligence } from '../services/content-intelligence/service.js';
+import { createRecordLinks } from '../services/content-intelligence/record-links.js';
 
 const filtersSchema = z.strictObject({ folderId: z.uuid().optional(), mime: z.string().max(100).optional(),
   fromDate: z.iso.datetime().optional(), toDate: z.iso.datetime().optional(),
@@ -20,6 +21,7 @@ const filtersSchema = z.strictObject({ folderId: z.uuid().optional(), mime: z.st
 export function createContentIntelligenceRouter({ prisma, filesService, supabaseAdmin, authMiddleware, requirePermission, env = process.env }) {
   const app = new Hono();
   const service = createContentIntelligence({ prisma, filesService, supabaseAdmin });
+  const links = createRecordLinks({ prisma, authorized: service.authorized, result: service.result });
   const adminStatus = async scope => {
     const data = await service.status(scope);
     // Provisioned is an Installer fact; connected/operational require a recent authenticated heartbeat.
@@ -84,6 +86,14 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
   app.post('/content/files/:id/searchable-pdf', authMiddleware, processFiles, wrap(async c => c.json({ data: await service.requestSearchable(args(c)) }, 202)));
   app.get('/content/files/:id/preview', authMiddleware, read, wrap(async c => c.json({ data: await service.previewLink(args(c)) })));
   app.get('/content/files/:id/searchable-pdf', authMiddleware, read, wrap(async c => c.json({ data: await service.searchableDownload(args(c)) })));
+  // Records a file is linked to (any module, several at once), suggested from the identifiers in its recognized text.
+  app.get('/content/files/:id/links', authMiddleware, read, wrap(async c => c.json({ data: await links.list(args(c)) })));
+  app.get('/content/files/:id/link-suggestions', authMiddleware, read, wrap(async c => c.json({ data: await links.suggest(args(c)) })));
+  app.post('/content/files/:id/links', authMiddleware, processFiles, wrap(async c => {
+    const input = z.strictObject({ source: z.string().regex(/^[a-z0-9._:-]{1,80}$/i), recordId: z.string().min(1).max(100), q: z.string().trim().min(2).max(200) }).parse(await c.req.json());
+    return c.json({ data: await links.link(args(c), input) }, 201);
+  }));
+  app.delete('/content/files/:id/links/:linkId', authMiddleware, processFiles, wrap(async c => c.json({ data: await links.unlink(args(c), z.uuid().parse(c.req.param('linkId'))) })));
   app.post('/content/files/:id/cancel', authMiddleware, read, wrap(async c => c.json({ data: await service.cancel(args(c)) })));
   app.get('/content/admin/company', authMiddleware, manageCompany, wrap(async c => c.json({ data: await adminStatus(c.get('companyId')) })));
   app.put('/content/admin/company', authMiddleware, manageCompany, wrap(async c => c.json({ data: await service.savePolicy(c.get('companyId'), await c.req.json(), tenantActiveContext(c)) })));

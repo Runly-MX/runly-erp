@@ -192,7 +192,11 @@ habitual. Las respuestas son privadas (`Cache-Control: no-store`).
 
 | Método y ruta | Uso |
 |---|---|
-| GET `/content/search?q=SERIE&searchIn=content` | Búsqueda con cursor; `all`, `content`, `ocr` |
+| GET `/content/search?q=SERIE&searchIn=content` | Búsqueda con cursor; `all` (default in Archivos: name, metadata, content and OCR), `content`, `ocr` |
+| GET `/content/files/:id/links` | Records the file is linked to (any module, several); filtered by the reader's provider permission |
+| GET `/content/files/:id/link-suggestions` | Records matching identifiers read in the file (text and codes), via global search |
+| POST `/content/files/:id/links` | `{ source, recordId, q }`; the server re-finds the record under the caller's permissions (files.assets.update) |
+| DELETE `/content/files/:id/links/:linkId` | Removes a link (files.assets.update). Spec: `docs/superpowers/specs/2026-12-10-file-record-links-design.md` |
 | GET `/content/files/:id[?unit=N]` | Estado, páginas autorizadas y `searchablePdf`. Coordenadas hasta un presupuesto acumulado de 1500 palabras; el resto de páginas indica `wordCount`/`wordsOmitted` y se pide con `?unit=N` |
 | POST `/content/files/:id/process` | `{ quality, reprocess }` |
 | POST `/content/files/:id/cancel` | Cancelar con permisos actuales |

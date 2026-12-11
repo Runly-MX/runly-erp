@@ -876,6 +876,6 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
       return { ok: true, state: 'done' };
     });
   }
-  return { temp, policy, effective, savePolicy, request, result, cancel, search, status, backfill, heartbeat, claim, renew, download, checkpoint, complete, purge,
+  return { temp, policy, effective, savePolicy, request, result, authorized, cancel, search, status, backfill, heartbeat, claim, renew, download, checkpoint, complete, purge,
     requestSearchable, searchableDownload, previewUpload, previewLink, claimDerivative, derivativeSource, derivativePages, derivativeRenew, derivativeUpload, derivativeComplete };
 }

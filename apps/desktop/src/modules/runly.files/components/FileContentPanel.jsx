@@ -9,6 +9,7 @@ import { useFileContent } from '../hooks/useFileContent';
 import { contentPageText } from '@runly/core/browser';
 import { pageContainsQuery, sameLine } from '../lib/content-overlay';
 import { contentCause } from '../lib/content-causes';
+import { FileRecordLinks } from './FileRecordLinks';
 
 const LABELS = { disabled: 'Procesamiento desactivado', unprocessed: 'Sin procesar', pending: 'Pendiente', processing: 'Procesando', done: 'Texto disponible',
   partial: 'Procesamiento parcial', empty: 'Sin texto detectable', failed: 'Error de procesamiento', unsupported: 'No compatible', cancelled: 'Cancelado' };
@@ -121,6 +122,7 @@ export function FileContentPanel({ file,viewer=null }) {
       {secondary.filter(item => item.key !== 'download').map(item => <Button key={item.key} type="button" size="sm" variant={item.key === 'balanced' && noText ? 'default' : 'outline'} disabled={item.disabled} onClick={item.run}>{item.label}</Button>)}
       {text && <><Button type="button" size="sm" variant="outline" onClick={() => copy()}>Copiar texto</Button><Button type="button" size="sm" variant="outline" onClick={download}>Descargar texto</Button></>}
     </div>}
+    {/^[0-9a-f-]{36}$/i.test(String(file.id ?? '')) && <FileRecordLinks file={file} />}
     {file.mimeType === 'application/pdf' && ['done', 'partial'].includes(data?.state) && <div className="space-y-2" aria-label="PDF con texto reconocido">
       <div className="flex flex-wrap gap-2">
         {canProcess && (!pdfCopy || ['failed', 'cancelled'].includes(pdfCopy.state)) && <Button size="sm" variant="outline" disabled={makePdf.isPending} onClick={() => makePdf.mutate()}>Generar PDF buscable</Button>}
