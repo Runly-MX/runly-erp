@@ -56,14 +56,12 @@ export function GaugesPanel({ data, go }) {
   const active = data.activeCount || 0
   const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0)
   const inAlta = data.byAdminStatus?.registered ?? 0
-  const maintenance = data.byStatus?.maintenance ?? 0
   return (
     <Panel title="Medidores" subtitle="Qué tan sano está tu inventario" icon={Gauge} tone="#16a34a">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <SemiGauge label="En uso" value={pct(data.assignedCount, active)} detail={`${data.assignedCount} de ${active} asignados`} onClick={() => go({ status: 'assigned' })} />
         <SemiGauge label="Con garantía vigente" value={pct(data.warranties.active, active)} detail={`${data.warranties.active} de ${active}`} />
         <SemiGauge label="Dados de alta" value={pct(inAlta, data.total)} detail={`${inAlta} de ${data.total} registrados`} onClick={() => go({ adminStatus: 'registered' })} />
-        <SemiGauge label="En mantenimiento" value={pct(maintenance, active)} detail={`${maintenance} de ${active}`} good="low" onClick={() => go({ status: 'maintenance' })} />
       </div>
     </Panel>
   )

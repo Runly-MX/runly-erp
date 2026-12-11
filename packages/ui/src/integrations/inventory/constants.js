@@ -1,9 +1,11 @@
 export const ITEM_STATUSES = [
-  // Disponibilidad: its own hues (teal, indigo, violet) so they never read as
-  // the green/amber/red/blue of the alta/baja Estado.
-  { value: 'available',   label: 'Disponible',    color: '#0d9488', bgColor: '#ccfbf1' },
-  { value: 'assigned',    label: 'Asignado',      color: '#4f46e5', bgColor: '#e0e7ff' },
-  { value: 'maintenance', label: 'Mantenimiento', color: '#9333ea', bgColor: '#f3e8ff' },
+  // Asignación (derived from who holds the item, never edited): its own hues so
+  // they never read as the green/amber/red/blue of the alta/baja Estado.
+  // Maintenance is a Condición now; the value stays only for items set through
+  // older integrations.
+  { value: 'available',   label: 'Sin asignar',      color: '#0d9488', bgColor: '#ccfbf1' },
+  { value: 'assigned',    label: 'Asignado',         color: '#4f46e5', bgColor: '#e0e7ff' },
+  { value: 'maintenance', label: 'En mantenimiento', color: '#9333ea', bgColor: '#f3e8ff' },
 ]
 // Retirado / Perdido / Robado / Desechado became administrative bajas
 // (see lib/admin-status.js).
@@ -34,7 +36,7 @@ export const ITEM_TYPES = [
 export const GROUP_BY_OPTIONS = [
   { value: 'category',  label: 'Tipo' },
   { value: 'brand',     label: 'Marca' },
-  { value: 'status',    label: 'Disponibilidad' },
+  { value: 'status',    label: 'Asignación' },
   { value: 'location',  label: 'Ubicacion' },
   { value: 'assignee',  label: 'Responsable' },
 ]

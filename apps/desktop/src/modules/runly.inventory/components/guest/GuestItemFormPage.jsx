@@ -9,7 +9,7 @@ import { useGuestIdentifierConflicts } from '../../hooks/useInventoryGuestCatalo
 import { areaPathLabel } from '../../lib/area-tree.js'
 import { capabilitiesFor, writableAreas } from '../../lib/guest-capabilities.js'
 import { buildGuestPayload, guestCustomEntries, guestItemDefaults, guestItemSchema } from '../../lib/guest-form.js'
-import { GUEST_WRITABLE_STATUS_OPTIONS, guestErrorMessage } from '../../lib/guest-session.js'
+import { guestErrorMessage } from '../../lib/guest-session.js'
 import { GuestFormFiles } from './GuestFormFiles.jsx'
 import { GuestItemFormSections } from './GuestItemFormSections.jsx'
 import { ProposalDialog } from '../proposals/ProposalDialog.jsx'
@@ -35,7 +35,8 @@ export function GuestItemFormPage({ item = null, defaultAreaId = null, onBack, o
   const writable = useMemo(() => writableAreas(me), [me])
   const areaOptions = useMemo(() => writable.map((a) => ({ value: a.id, label: areaPathLabel(areas, a.id) })), [writable, areas])
   const presetArea = defaultAreaId && writable.some((a) => a.id === defaultAreaId) ? defaultAreaId : (writable.length === 1 ? writable[0].id : '')
-  const statusEditable = isCreate || GUEST_WRITABLE_STATUS_OPTIONS.some((o) => o.value === item?.status)
+  // Availability is no longer edited (assignment is derived; maintenance is a Condición): status stays untouched.
+  const statusEditable = false
 
   const form = useForm({ resolver: zodResolver(guestItemSchema), mode: 'onBlur', defaultValues: guestItemDefaults(item, presetArea, customFields) })
   const { handleSubmit, reset, setError, setFocus, watch, formState: { isDirty, isSubmitting } } = form

@@ -103,7 +103,7 @@ export function GuestItemDetailPage({ itemId, areaName, onBack, onEdit }) {
             <dl className={divider}>
               <Row label="Carpeta">{areaName}</Row>
               <Row label="Ubicación">{data.locationName}</Row>
-              <Row label="Disponibilidad">{GUEST_STATUS_LABEL[data.status] ?? data.status}</Row>
+              <Row label="Asignación">{GUEST_STATUS_LABEL[data.status] ?? data.status}</Row>
               <Row label="Condición">{data.conditionName}</Row>
             </dl>
           </SectionCard>

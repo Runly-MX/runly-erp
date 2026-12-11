@@ -1,4 +1,4 @@
-import { ITEM_STATUSES, ACQUISITION_ORIGIN_OPTIONS } from './constants.js'
+import { ACQUISITION_ORIGIN_OPTIONS } from './constants.js'
 
 export const LEGACY_PURCHASE_SECTION_ID = 'legacy-purchase'
 // Purchase order / invoice pickers (custom controls, registry key below).
@@ -6,17 +6,10 @@ export const PURCHASE_LINK_FIELDS = ['purchaseOrderId', 'purchaseInvoiceId']
 export const PURCHASE_LINK_COMPONENT = 'inventory.purchase-link'
 export const PARENT_LINK_COMPONENT = 'inventory.parent-link'
 export const DIRECT_ASSIGNMENT_COMPONENT = 'inventory.direct-assignment'
-const DIRECT_ASSIGNMENT_SECTION = {
-  id: 'direct-assignment',
-  label: 'Asignación',
-  icon: 'UserCheck',
-  collapsible: true,
-  fields: [{ field: 'directAssigneeId', label: 'Asignar directamente a', type: 'custom', component: DIRECT_ASSIGNMENT_COMPONENT, icon: 'UserCheck' }],
-}
-
-const STATUS_OPTIONS = ITEM_STATUSES.map((s) => ({ value: s.value, label: s.label }))
-// On create an item can only start available or in maintenance.
-const CREATE_STATUS_OPTIONS = STATUS_OPTIONS.filter((s) => s.value !== 'assigned')
+// Assignment lives in "Ubicación y estado": whether an item is assigned comes from who holds it
+// (there is no editable availability; maintenance is a Condición).
+const LOCATION_SECTION_ID = 'location-status'
+const DIRECT_ASSIGNMENT_FIELD = { field: 'directAssigneeId', label: 'Asignado a', type: 'custom', component: DIRECT_ASSIGNMENT_COMPONENT, icon: 'UserCheck', fullWidth: true }
 const ADMIN_START_OPTIONS = [
   { value: 'registered', label: 'Alta' },
   { value: 'registration_pending', label: 'Pendiente de alta' },
@@ -40,7 +33,6 @@ export const INVENTORY_ITEM_FORM = {
       imageDocsPath: '/inventory/items/:id/files',
       fallbackIcon: 'Package',
       rows: [
-        { field: 'status', label: 'Disponibilidad' },
         { field: 'serialNumber', label: 'Serie' },
       ],
     },
@@ -83,6 +75,7 @@ export const INVENTORY_ITEM_FORM = {
         ],
       },
       {
+        id: LOCATION_SECTION_ID,
         label: 'Ubicación y estado',
         icon: 'MapPin',
         collapsible: true,
@@ -106,7 +99,6 @@ export const INVENTORY_ITEM_FORM = {
               },
             },
           },
-          { field: 'status', label: 'Disponibilidad', type: 'select', icon: 'CircleDot', required: true, options: STATUS_OPTIONS },
           {
             // Several at once (e.g. Nuevo + Sin usar); each one matches its own filter.
             field: 'conditionIds',
@@ -233,26 +225,21 @@ export const INVENTORY_ITEM_FORM = {
   },
 }
 
-// Edit drops the create-only "Estado inicial" field and keeps "Asignado"
-// in the status options so an assigned item still shows its status.
+// Edit drops the create-only "Estado inicial" field.
 // Legacy purchase fields only appear when `showLegacyPurchase` (edit of an
 // item that already has them); the order / invoice pickers when
 // `showPurchaseLinks` (the user can read Compras).
-// `showDirectAssignment` adds the "Asignación" section (assign without a
-// resguardo); its control is resolved by the inventory app's registry.
+// `showDirectAssignment` adds "Asignado a" to "Ubicación y estado" (assign
+// without a resguardo); its control is resolved by the inventory app's registry.
 export function buildItemFormBlueprint(isEdit, { showLegacyPurchase = false, showPurchaseLinks = false, showDirectAssignment = false } = {}) {
-  const base = INVENTORY_ITEM_FORM.schema.sections
-  const at = base.findIndex((section) => section.id === 'custom-fields')
-  const withAssignment = showDirectAssignment ? [...base.slice(0, at), DIRECT_ASSIGNMENT_SECTION, ...base.slice(at)] : base
-  const sections = withAssignment
+  const sections = INVENTORY_ITEM_FORM.schema.sections
     .filter((section) => showLegacyPurchase || section.id !== LEGACY_PURCHASE_SECTION_ID)
     .map((section) => {
       if (!section.fields) return section
       const fields = section.fields
         .filter((f) => !(isEdit && f.field === 'adminStatus'))
         .filter((f) => showPurchaseLinks || !PURCHASE_LINK_FIELDS.includes(f.field))
-        .map((f) => (f.field === 'status' && !isEdit ? { ...f, options: CREATE_STATUS_OPTIONS } : f))
-      return { ...section, fields }
+      return { ...section, fields: showDirectAssignment && section.id === LOCATION_SECTION_ID ? [...fields, DIRECT_ASSIGNMENT_FIELD] : fields }
     })
   return { ...INVENTORY_ITEM_FORM, schema: { ...INVENTORY_ITEM_FORM.schema, sections } }
 }

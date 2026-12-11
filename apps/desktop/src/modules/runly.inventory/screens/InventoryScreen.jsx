@@ -190,7 +190,7 @@ export default function InventoryScreen() {
         { field: 'brandName',      label: 'Marca',       sortable: true  },
         { field: 'areaName',       label: 'Área',        sortable: true  },
         {
-          field: 'status', label: 'Disponibilidad', sortable: true, type: 'select',
+          field: 'status', label: 'Asignación', sortable: true, type: 'select',
           options: STATUS_OPTIONS,
         },
         { field: 'adminStatus',    label: 'Estado',      sortable: true,  type: 'select', options: ADMIN_OPTIONS },
@@ -210,7 +210,7 @@ export default function InventoryScreen() {
       ],
       filters: [
         { key: 'adminStatus', label: 'Estado', type: 'select', icon: ShieldCheck, options: ADMIN_FILTER_OPTIONS.map(o => ({ ...o, color: ADMIN_COLORS[o.value] })) },
-        { key: 'status',     label: 'Disponibilidad', type: 'select', icon: Activity, options: STATUS_OPTIONS },
+        { key: 'status',     label: 'Asignación', type: 'select', icon: Activity, options: STATUS_OPTIONS },
         { key: 'conditionId', label: 'Condición', type: 'multiselect', icon: Wrench, options: conditionOptions },
         { key: 'categoryId', label: 'Tipo', type: 'select', column: 'categoryName', icon: Boxes, options: categoryOptions },
         { key: 'brandId',    label: 'Marca',     type: 'select', column: 'brandName', icon: Tag, options: brandOptions },

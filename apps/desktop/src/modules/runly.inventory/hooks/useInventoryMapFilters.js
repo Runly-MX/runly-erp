@@ -21,7 +21,7 @@ export function useInventoryMapFilters() {
   const areaOptions = useAreaChoices().filterOptions
   return useMemo(() => [
     { key: 'categoryId', label: 'Tipo', type: 'select', icon: Boxes, options: toOptions(categories, true) },
-    { key: 'status', label: 'Disponibilidad', type: 'select', icon: Activity, options: STATUS_OPTIONS },
+    { key: 'status', label: 'Asignación', type: 'select', icon: Activity, options: STATUS_OPTIONS },
     { key: 'adminStatus', label: 'Estado', type: 'select', icon: ShieldCheck, options: ADMIN_FILTER_OPTIONS.map((o) => ({ ...o, color: ADMIN_COLORS[o.value] })) },
     { key: 'conditionId', label: 'Condición', type: 'multiselect', icon: Wrench, options: toOptions(conditions) },
     { key: 'brandId', label: 'Marca', type: 'select', icon: Tag, options: toOptions(brands) },

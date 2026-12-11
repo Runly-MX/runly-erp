@@ -25,7 +25,7 @@ export const INVENTORY_ACTIVITY_FIELD_LABELS = {
   model: { label: 'Modelo', type: 'text' },
   serialNumber: { label: 'Número de serie', type: 'text' },
   partNumber: { label: 'Número de parte', type: 'text' },
-  status: { label: 'Disponibilidad', type: 'select', options: STATUS_OPTIONS },
+  status: { label: 'Asignación', type: 'select', options: STATUS_OPTIONS },
   adminStatus: { label: 'Estado' },
   purchaseDate: { label: 'Fecha de compra', type: 'date' },
   purchasePrice: { label: 'Precio de compra', type: 'currency' },

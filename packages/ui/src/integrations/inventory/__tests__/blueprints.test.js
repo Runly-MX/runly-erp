@@ -51,10 +51,9 @@ test('form: legacy purchase inputs only when the item already has them', () => {
   assert.ok(labels(buildItemFormBlueprint(true, { showLegacyPurchase: true })).includes('Datos de compra heredados'))
 })
 
-test('form: Asignación section only when asked, right before custom fields', () => {
-  assert.ok(!labels(buildItemFormBlueprint(false)).includes('Asignación'))
-  const shown = labels(buildItemFormBlueprint(false, { showDirectAssignment: true }))
-  assert.equal(shown[shown.indexOf('Asignación') + 1], 'Campos personalizados')
+test('form: no availability field; "Asignado a" joins Ubicación y estado only when asked', () => {
+  assert.deepEqual(fieldsOf(buildItemFormBlueprint(false), 'Ubicación y estado'), ['locationId', 'conditionIds', 'adminStatus'])
+  assert.deepEqual(fieldsOf(buildItemFormBlueprint(true, { showDirectAssignment: true }), 'Ubicación y estado'), ['locationId', 'conditionIds', 'directAssigneeId'])
 })
 
 test('item form keeps the decimals of the geolocation', async () => {

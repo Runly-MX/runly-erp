@@ -37,7 +37,7 @@ export function GuestItemsTable({ areaId, onOpen, onEdit = null }) {
         { field: 'categoryName', label: 'Tipo', sortable: true },
         { field: 'brandName', label: 'Marca', sortable: true },
         { field: 'areaName', label: 'Área', sortable: true },
-        { field: 'status', label: 'Disponibilidad', sortable: true, type: 'select', options: STATUS_OPTIONS },
+        { field: 'status', label: 'Asignación', sortable: true, type: 'select', options: STATUS_OPTIONS },
         { field: 'adminStatus', label: 'Estado', sortable: true, type: 'select', options: ADMIN_OPTIONS },
         { field: 'conditionName', label: 'Condición', sortable: false, defaultVisible: false },
         { field: 'locationName', label: 'Ubicación', sortable: true, defaultVisible: false },
@@ -49,7 +49,7 @@ export function GuestItemsTable({ areaId, onOpen, onEdit = null }) {
       ],
       filters: [
         { key: 'adminStatus', label: 'Estado', type: 'select', icon: ShieldCheck, options: ADMIN_FILTER_OPTIONS.map((o) => ({ ...o, color: ADMIN_COLORS[o.value] })) },
-        { key: 'status', label: 'Disponibilidad', type: 'select', icon: Activity, options: STATUS_OPTIONS },
+        { key: 'status', label: 'Asignación', type: 'select', icon: Activity, options: STATUS_OPTIONS },
         { key: 'conditionId', label: 'Condición', type: 'multiselect', icon: Wrench, options: asOptions(catalogs?.conditions) },
         { key: 'categoryId', label: 'Tipo', type: 'select', icon: Boxes, options: asOptions(catalogs?.categories) },
         { key: 'brandId', label: 'Marca', type: 'select', icon: Tag, options: asOptions(catalogs?.brands) },

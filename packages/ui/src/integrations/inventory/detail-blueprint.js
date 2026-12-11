@@ -1,4 +1,4 @@
-import { ACQUISITION_ORIGIN_OPTIONS, ITEM_STATUSES } from './constants.js'
+import { ACQUISITION_ORIGIN_OPTIONS } from './constants.js'
 import { ADMIN_STATUSES } from './admin-status.js'
 
 export const INVENTORY_ITEM_DETAIL = {
@@ -15,10 +15,8 @@ export const INVENTORY_ITEM_DETAIL = {
       titleField: 'name',
       // Tipo / Marca / Modelo are chips; identifiers and state live in the strip.
       subtitleFields: [],
-      // Disponibilidad next to the title; the administrative Estado is the
-      // first, emphasized KPI below.
-      statusField: 'status',
-      statusOptions: ITEM_STATUSES,
+      // No availability badge: who holds the item is the "Asignado a" KPI and
+      // the administrative Estado is the first, emphasized KPI below.
       imageDocsPath: '/inventory/items/:id/files',
       fallbackIcon: 'Package',
       metaChips: [

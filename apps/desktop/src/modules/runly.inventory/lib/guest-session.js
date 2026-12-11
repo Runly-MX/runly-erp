@@ -71,7 +71,7 @@ export const GUEST_ROLE_OPTIONS = [
 
 // Item statuses a supplier may see / set.
 export const GUEST_STATUS_LABEL = {
-  available: 'Disponible', maintenance: 'En mantenimiento', assigned: 'Asignado', in_use: 'En uso', retired: 'Baja', lost: 'Extraviado',
+  available: 'Sin asignar', maintenance: 'En mantenimiento', assigned: 'Asignado', in_use: 'En uso', retired: 'Baja', lost: 'Extraviado',
 }
 export const GUEST_WRITABLE_STATUS_OPTIONS = [
   { value: 'available', label: 'Disponible' },

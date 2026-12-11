@@ -13,7 +13,7 @@ const personName = (p) => [p?.firstName, p?.lastName].filter(Boolean).join(' ')
 // collaborator, without a resguardo, for items that do not need one. Editing
 // assigns/returns at once (each change lands in the assignment history);
 // creating keeps the pick and InventoryItemForm assigns it after the save.
-export function InventoryDirectAssignmentField({ value, onChange, initialData, onFieldChange }) {
+export function InventoryDirectAssignmentField({ value, onChange, initialData }) {
   const can = useInventoryCan()
   const canManage = can('inventory.assignment.manage')
   const itemId = initialData?.id ?? null
@@ -51,8 +51,6 @@ export function InventoryDirectAssignmentField({ value, onChange, initialData, o
       const option = employees.options.find((o) => o.value === pick)
       setHolder({ id: pick, name: option?.label ?? '', since: new Date().toISOString() })
       setPick('')
-      // The form resends status on save; keep it in step so the API accepts it.
-      onFieldChange?.('status', 'assigned')
       toast.success('Activo asignado')
     } catch (err) { toast.error(err?.message ?? 'No se pudo asignar el activo') }
   }
@@ -60,7 +58,6 @@ export function InventoryDirectAssignmentField({ value, onChange, initialData, o
     try {
       await giveBack.mutateAsync({ itemId })
       setHolder(null)
-      onFieldChange?.('status', 'available')
       toast.success('Devolución registrada')
     } catch (err) { toast.error(err?.message ?? 'No se pudo registrar la devolución') }
   }

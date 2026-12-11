@@ -4,21 +4,19 @@ import { Radar as RadarIcon } from 'lucide-react'
 import { cn } from '@runly/ui'
 import { ChartTooltip, Panel } from './dashboard-theme.jsx'
 
-// Three series only: the first three palette slots are safe together in any
-// arrangement (radar polygons overlap each other everywhere).
+// Assigned vs not: maintenance is a Condición, not an availability.
 const SERIES = [
-  { key: 'available', label: 'Disponibles', color: 'var(--viz-3)' },
+  { key: 'available', label: 'Sin asignar', color: 'var(--viz-3)' },
   { key: 'assigned', label: 'Asignados', color: 'var(--viz-1)' },
-  { key: 'maintenance', label: 'En mantenimiento', color: 'var(--viz-2)' },
 ]
 
-// Spider chart: one axis per type, one polygon per availability — shows at a
-// glance which types sit idle and which are in use or in the shop.
+// Spider chart: one axis per type, one polygon per assignment state — shows at a
+// glance which types sit idle and which are in use.
 export function TypeRadarPanel({ rows }) {
   const [visible, setVisible] = useState(SERIES.map((s) => s.key))
   const data = rows.map((r) => ({ ...r, axis: r.name.length > 16 ? `${r.name.slice(0, 15)}…` : r.name }))
   return (
-    <Panel title="Perfil por tipo" subtitle="Disponibilidad de los tipos con más activos" icon={RadarIcon} tone="var(--viz-1)">
+    <Panel title="Perfil por tipo" subtitle="Asignación de los tipos con más activos" icon={RadarIcon} tone="var(--viz-1)">
       {data.length < 3 ? (
         <p className="py-16 text-center text-sm text-[hsl(var(--muted-foreground))]">Se necesitan al menos 3 tipos con activos para dibujar el perfil.</p>
       ) : (

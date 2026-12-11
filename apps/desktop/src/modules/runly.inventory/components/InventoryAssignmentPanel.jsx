@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Badge, Button, Card, PersonAvatar } from '@runly/ui'
+import { Badge, Button, PersonAvatar } from '@runly/ui'
 import { UserCheck, RotateCcw } from 'lucide-react'
 import { useInventoryItemAssignments } from '../hooks/useInventoryItems.js'
 import { useInventoryCan } from '../hooks/useInventoryAdmin.js'
@@ -38,6 +38,8 @@ export function AssignmentHistoryRow({ record }) {
 
 // Who holds the item + history. Changing the holder always goes through a
 // resguardo (formal document); direct assignment lives in the item form.
+// Rendered inside the detail's "Asignación" section, which is already the card
+// and the title: no Card or heading of its own here.
 export function InventoryAssignmentPanel({ item }) {
   const navigate = useNavigate()
   const can = useInventoryCan()
@@ -57,18 +59,30 @@ export function InventoryAssignmentPanel({ item }) {
   const startReturn = () => navigate(buildNewCustodyPath({ kind: 'RETURN', employeeId: holderId, itemIds: [item.id] }))
 
   return (
-    <Card className="p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">Asignacion</h3>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        {isAssigned ? (
+          <div className="flex min-w-0 items-center gap-3">
+            <PersonAvatar name={assignedToName} src={item.assignedTo?.avatarUrl} size="md" />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate text-sm font-medium">{assignedToName}</span>
+              <span className="text-xs text-[hsl(var(--muted-foreground))]">
+                desde {formatDate(item.assignedAt)}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin asignación activa</p>
+        )}
         {canManage ? (
           isAssigned ? (
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={startReturn}
+            <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={startReturn}
               title="Crea un resguardo de devolución con este artículo">
               <RotateCcw className="mr-1 h-3 w-3" />
               Devolver
             </Button>
           ) : (
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={startAssign}
+            <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={startAssign}
               title="Crea un resguardo de entrega con este artículo">
               <UserCheck className="mr-1 h-3 w-3" />
               Asignar
@@ -76,20 +90,6 @@ export function InventoryAssignmentPanel({ item }) {
           )
         ) : null}
       </div>
-
-      {isAssigned ? (
-        <div className="flex items-center gap-3">
-          <PersonAvatar name={assignedToName} src={item.assignedTo?.avatarUrl} size="md" />
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate text-sm font-medium">{assignedToName}</span>
-            <span className="text-xs text-[hsl(var(--muted-foreground))]">
-              desde {formatDate(item.assignedAt)}
-            </span>
-          </div>
-        </div>
-      ) : (
-        <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin asignacion activa</p>
-      )}
 
       {assignments.length > 0 && (
         <div>
@@ -101,6 +101,6 @@ export function InventoryAssignmentPanel({ item }) {
           </div>
         </div>
       )}
-    </Card>
+    </div>
   )
 }
