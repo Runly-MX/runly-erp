@@ -36,7 +36,7 @@ impl Runtime {
             "resolve" => ("receipt.read", "create"),
             "closes" => ("session.close", "read"),
             "preview" => (Self::doc_cap(kind), "read"),
-            "profile" | "printer" | "jobs" | "job" | "history" | "sale" => ("receipt.read", "read"),
+            "profile" | "printer" | "devices" | "jobs" | "job" | "history" | "sale" => ("receipt.read", "read"),
             _ => return Err("UNKNOWN_ACTION".into()),
         };
         let c = match self.doc_ctx(capname, intent, now)? { Ok(c) => c, Err(d) => return Ok(d) };
@@ -45,6 +45,7 @@ impl Runtime {
         let r = match action {
             "profile" => json!({ "ok": true, "profile": st.profile_get(&st.conn, &c.company)?, "printer": st.printer_get(&st.conn, &who)? }),
             "printer" => json!({ "ok": true, "printer": st.printer_get(&st.conn, &who)? }),
+            "devices" => st.device_hub(&who)?,
             "printerSet" => json!({ "ok": true, "printer": st.printer_set(&who, a, now)? }),
             "jobs" => st.print_jobs(&who, a)?,
             "job" => json!({ "ok": true, "job": st.job_get(&who, arg(a, "jobId")?)? }),
@@ -108,7 +109,7 @@ impl Runtime {
         let logo = logo_b64(st, &lines)?;
         let html = receipt_html(&lines, &title, columns, logo.as_deref());
         let logo_png = logo.and_then(|b| { use base64::Engine; base64::engine::general_purpose::STANDARD.decode(b).ok() });
-        let task = PrintTask { job_id: String::new(), printer: String::new(), title: title.clone(), lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: 0 };
+        let task = PrintTask { job_id: String::new(), printer: String::new(), title: title.clone(), lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: 0, adapter: "WINDOWS_GDI".into(), bytes: None };
         self.audit(now, "doc-export", Some(&c.user))?;
         Ok(Ok((title, html, task)))
     }

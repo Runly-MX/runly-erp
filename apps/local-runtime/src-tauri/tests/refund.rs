@@ -239,6 +239,8 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         // Today's lease code writes folio_lease.purpose (v11) and grant_evidence (v12): lend both, drop them before the upgrade.
         s.conn.execute("ALTER TABLE folio_lease ADD COLUMN purpose TEXT NOT NULL DEFAULT 'NORMAL'", []).unwrap();
         s.conn.execute("ALTER TABLE folio_lease ADD COLUMN grant_evidence TEXT", []).unwrap();
+        // F04-A: the printer lookup and the test job read/write the v13 printer and job columns.
+        for c in ["adapter TEXT NOT NULL DEFAULT 'WINDOWS_GDI'", "profile TEXT NOT NULL DEFAULT 'generic-80'", "alias TEXT"] { s.conn.execute(&format!("ALTER TABLE printer_config ADD COLUMN {c}"), []).unwrap(); }
         s.folio_install_lease("co", &json!({ "leaseId": "l1", "seriesId": "s1", "from": 1, "to": 50, "epoch": 0 }), 5).unwrap();
         s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
         // The sale commits; the v8 read after it (refund state) cannot run on a v7 schema, which a real binary never uses.
@@ -249,6 +251,7 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         s.charge_begin(&w, &id(5), &id(8), &h, 20).unwrap();
         let _ = s.charge_confirm(&w, &actor("u1"), &id(5), &json!([{ "method": "CASH", "tendered": "33.33" }]), &json!({}), 1, 21);
         s.job_enqueue(&who("u1"), "TEST", None, "TEST", None, 22).unwrap();
+        for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); }
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN grant_evidence", []).unwrap();
         assert_eq!(s.schema_version().unwrap(), 7);

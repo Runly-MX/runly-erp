@@ -12,6 +12,12 @@ fn fault() -> Option<String> {
     std::env::var("RUNLY_LR_PRINT_FAULT").ok().filter(|v| !v.is_empty())
 }
 
+/// Debug builds only: raw ESC/POS jobs go to a file here instead of the spooler (a controlled receiver for the lab).
+pub fn lab_raw_sink() -> Option<std::path::PathBuf> {
+    if !crate::net::LAB_OVERRIDES { return None; }
+    std::env::var("RUNLY_LR_RAW_SINK_DIR").ok().filter(|v| !v.is_empty()).map(std::path::PathBuf::from)
+}
+
 /// Debug builds only: the lab sends virtual-PDF jobs to its own folder instead of a dialog.
 pub fn lab_output_dir() -> Option<std::path::PathBuf> {
     if !crate::net::LAB_OVERRIDES { return None; }
@@ -119,6 +125,40 @@ mod win {
         }
     }
 
+    /// F04-A: the generated ESC/POS bytes go to the spooler with datatype RAW (no driver rendering). Windows reports the
+    /// job as accepted, nothing more: SUBMITTED is not "printed". A driver that refuses RAW (virtual PDF printers do)
+    /// fails here with a stable code instead of producing a wrong document.
+    fn raw(task: &PrintTask, info: &Info) -> Result<i64, String> {
+        let bytes = task.bytes.as_ref().ok_or("RAW_PAYLOAD_MISSING")?;
+        if bytes.is_empty() || bytes.len() > crate::escpos::MAX_BYTES { return Err("RAW_PAYLOAD_SIZE".into()); }
+        if needs_dialog(info) { return Err("PRINTER_NEEDS_DIALOG".into()); }
+        if let Some(dir) = super::lab_raw_sink() {
+            std::fs::write(dir.join(format!("{}.bin", task.job_id)), bytes).map_err(|_| "RAW_SINK_WRITE")?;
+            if fault().as_deref() == Some("abort-after") { std::process::abort(); }
+            return Ok(-1);
+        }
+        // SAFETY: OpenPrinterW/StartDocPrinterW/WritePrinter with buffers that outlive each call; the handle is closed on every path.
+        unsafe {
+            let mut h: windows_sys::Win32::Foundation::HANDLE = std::mem::zeroed();
+            if OpenPrinterW(w(&task.printer).as_ptr(), &mut h, std::ptr::null()) == 0 { return Err(format!("PRINTER_OPEN_FAILED:{}", GetLastError())); }
+            let mut name = w(&task.title.chars().filter(|c| !c.is_control()).take(120).collect::<String>());
+            let mut datatype = w("RAW");
+            let doc = DOC_INFO_1W { pDocName: name.as_mut_ptr(), pOutputFile: std::ptr::null_mut(), pDatatype: datatype.as_mut_ptr() };
+            let job = StartDocPrinterW(h, 1, (&doc as *const DOC_INFO_1W).cast());
+            if job == 0 { let e = GetLastError(); ClosePrinter(h); return Err(format!("SPOOLER_REFUSED:{e}")); }
+            let mut written = 0u32;
+            let ok = StartPagePrinter(h) != 0 && WritePrinter(h, bytes.as_ptr().cast(), bytes.len() as u32, &mut written) != 0 && written as usize == bytes.len();
+            let e = GetLastError();
+            if !ok { AbortPrinter(h); ClosePrinter(h); return Err(format!("RAW_WRITE_FAILED:{e}")); }
+            EndPagePrinter(h);
+            let end = EndDocPrinter(h);
+            ClosePrinter(h);
+            if end == 0 { return Err("SPOOLER_REFUSED:END".into()); }
+            if fault().as_deref() == Some("abort-after") { std::process::abort(); }
+            Ok(i64::from(job))
+        }
+    }
+
     #[repr(C)]
     struct MonoInfo { header: BITMAPINFOHEADER, colors: [RGBQUAD; 2] }
 
@@ -142,6 +182,7 @@ mod win {
         }
         let info = enumerate()?.into_iter().find(|i| i.name == task.printer).ok_or("PRINTER_NOT_FOUND")?;
         if let Some(p) = problem(&info) { return Err(p.into()); }
+        if task.adapter == "ESCPOS_RAW" { return raw(task, &info); }
         if needs_dialog(&info) && output.is_none() { return Err("PRINTER_NEEDS_DIALOG".into()); }
         let out_w = output.map(|p| w(&p.to_string_lossy()));
         // SAFETY: GDI calls on a DC we own (dropped by Dc); every pointer passed lives until the call returns.

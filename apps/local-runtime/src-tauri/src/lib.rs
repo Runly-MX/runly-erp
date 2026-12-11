@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod commerce_cmd;
 pub mod contingency_cmd;
+pub mod escpos;
 pub mod identity;
 pub mod localtime;
 pub mod money;

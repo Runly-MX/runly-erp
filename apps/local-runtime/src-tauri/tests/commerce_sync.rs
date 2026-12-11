@@ -170,7 +170,10 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
         // The committed sale's result reads v8 tables; a v6 schema only needs the row itself.
         // Today's folio_take filters by purpose (v11): lend the column for the sale, then drop it so the store stays v6.
         s.conn.execute("ALTER TABLE folio_lease ADD COLUMN purpose TEXT NOT NULL DEFAULT 'NORMAL'", []).unwrap();
+        // Same for the v13 printer columns the sale's print-intent lookup reads (F04-A).
+        for c in ["adapter TEXT NOT NULL DEFAULT 'WINDOWS_GDI'", "profile TEXT NOT NULL DEFAULT 'generic-80'", "alias TEXT"] { s.conn.execute(&format!("ALTER TABLE printer_config ADD COLUMN {c}"), []).unwrap(); }
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sell(&mut s, 1, 10)));
+        for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); }
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
         let sid: String = s.conn.query_row("SELECT sale_id FROM sale", [], |r| r.get(0)).unwrap();
         s.conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,note,created_by,created_at,updated_at) VALUES('j-old','co','t1','SALE',?1,'REPRINT',1,'QUEUED','nota antigua','u1',11,11)", [sid]).unwrap();

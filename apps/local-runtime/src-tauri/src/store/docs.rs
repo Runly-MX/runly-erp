@@ -4,6 +4,7 @@
 //! outside the runtime lock; this module only moves a job QUEUED/FAILED -> SENDING -> SUBMITTED/FAILED.
 use super::cart::Who;
 use super::{db_err, Store};
+use crate::escpos;
 use crate::receipt::{center, layout_close, layout_sale, wrap, DocOpts, Line, COLUMNS_58, COLUMNS_80, MAX_COLUMNS, MIN_COLUMNS};
 use ring::digest;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -24,6 +25,9 @@ pub struct PrintTask {
     pub columns: usize,
     pub paper_mm: i64,
     pub margin_mm: i64,
+    /// F04-A: WINDOWS_GDI (rendered by the driver) or ESCPOS_RAW (bytes below, generated at claim time).
+    pub adapter: String,
+    pub bytes: Option<Vec<u8>>,
 }
 
 fn aad(kind: &str, company: &str, id: &str) -> String { format!("{kind}|{company}|{id}") }
@@ -120,15 +124,24 @@ impl Store {
 
     // ---- printer of this terminal -------------------------------------------------------------------------------
     pub fn printer_get(&self, conn: &Connection, who: &Who) -> Result<Value, String> {
-        let row = conn.query_row("SELECT printer,paper,columns,margin_mm,mode,version,updated_at,updated_by FROM printer_config WHERE company_id=?1 AND terminal_id=?2", [who.company, who.terminal],
-            |r| Ok(json!({ "printer": r.get::<_, Option<String>>(0)?, "paper": r.get::<_, i64>(1)?, "columns": r.get::<_, i64>(2)?, "marginMm": r.get::<_, i64>(3)?, "mode": r.get::<_, String>(4)?, "version": r.get::<_, i64>(5)?, "updatedAt": r.get::<_, i64>(6)?, "updatedBy": r.get::<_, String>(7)? }))).optional().map_err(db_err)?;
-        Ok(row.unwrap_or_else(|| json!({ "printer": null, "paper": 80, "columns": COLUMNS_80, "marginMm": 0, "mode": "MANUAL", "version": 0 })))
+        let row = conn.query_row("SELECT printer,paper,columns,margin_mm,mode,version,updated_at,updated_by,adapter,profile,alias FROM printer_config WHERE company_id=?1 AND terminal_id=?2", [who.company, who.terminal],
+            |r| Ok(json!({ "printer": r.get::<_, Option<String>>(0)?, "paper": r.get::<_, i64>(1)?, "columns": r.get::<_, i64>(2)?, "marginMm": r.get::<_, i64>(3)?, "mode": r.get::<_, String>(4)?, "version": r.get::<_, i64>(5)?, "updatedAt": r.get::<_, i64>(6)?, "updatedBy": r.get::<_, String>(7)?,
+                "adapter": r.get::<_, String>(8)?, "profile": r.get::<_, String>(9)?, "alias": r.get::<_, Option<String>>(10)? }))).optional().map_err(db_err)?;
+        Ok(row.unwrap_or_else(|| json!({ "printer": null, "paper": 80, "columns": COLUMNS_80, "marginMm": 0, "mode": "MANUAL", "version": 0, "adapter": "WINDOWS_GDI", "profile": "generic-80", "alias": null })))
     }
 
     /// Optimistic update (`version` = the one the screen loaded). The printer name is whatever Windows enumerated.
     pub fn printer_set(&mut self, who: &Who, c: &Value, now: i64) -> Result<Value, String> {
-        let paper = c["paper"].as_i64().filter(|p| [58, 80].contains(p)).ok_or("INVALID_ARG:paper")?;
-        let columns = c["columns"].as_i64().unwrap_or(columns_for(paper) as i64);
+        let adapter = c["adapter"].as_str().unwrap_or("WINDOWS_GDI");
+        if !["WINDOWS_GDI", "ESCPOS_RAW"].contains(&adapter) { return Err("INVALID_ARG:adapter".into()); }
+        // The profile is DECLARED capability, never detected. For raw ESC/POS it fixes the paper and the column ceiling.
+        let prof = if adapter == "ESCPOS_RAW" { Some(escpos::profile(c["profile"].as_str().unwrap_or("")).ok_or("INVALID_ARG:profile")?) } else { None };
+        let paper = match prof { Some(p) => p.paper_mm, None => c["paper"].as_i64().filter(|p| [58, 80].contains(p)).ok_or("INVALID_ARG:paper")? };
+        let profile_id = prof.map_or_else(|| escpos::default_profile(paper).id, |p| p.id);
+        let columns = c["columns"].as_i64().unwrap_or(prof.map_or(columns_for(paper), |p| p.columns) as i64);
+        if prof.is_some_and(|p| columns > p.columns as i64) { return Err("INVALID_ARG:columns".into()); }
+        let alias = c["alias"].as_str().map(str::trim).filter(|a| !a.is_empty());
+        if alias.is_some_and(|a| a.chars().count() > 60 || a.chars().any(char::is_control)) { return Err("INVALID_ARG:alias".into()); }
         if !(MIN_COLUMNS as i64..=MAX_COLUMNS as i64).contains(&columns) { return Err("INVALID_ARG:columns".into()); }
         let margin = c["marginMm"].as_i64().unwrap_or(0);
         if !(0..=10).contains(&margin) { return Err("INVALID_ARG:marginMm".into()); }
@@ -138,9 +151,9 @@ impl Store {
         let tx = self.begin()?;
         let current = self.printer_get(&tx, who)?["version"].as_i64().unwrap_or(0);
         if c["version"].as_i64() != Some(current) { return Err("VERSION_CONFLICT".into()); }
-        tx.execute("INSERT INTO printer_config(company_id,terminal_id,printer,paper,columns,margin_mm,mode,version,updated_at,updated_by) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) \
-            ON CONFLICT(company_id,terminal_id) DO UPDATE SET printer=excluded.printer,paper=excluded.paper,columns=excluded.columns,margin_mm=excluded.margin_mm,mode=excluded.mode,version=excluded.version,updated_at=excluded.updated_at,updated_by=excluded.updated_by",
-            params![who.company, who.terminal, printer, paper, columns, margin, mode, current + 1, now, who.user]).map_err(db_err)?;
+        tx.execute("INSERT INTO printer_config(company_id,terminal_id,printer,paper,columns,margin_mm,mode,version,updated_at,updated_by,adapter,profile,alias) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13) \
+            ON CONFLICT(company_id,terminal_id) DO UPDATE SET printer=excluded.printer,paper=excluded.paper,columns=excluded.columns,margin_mm=excluded.margin_mm,mode=excluded.mode,version=excluded.version,updated_at=excluded.updated_at,updated_by=excluded.updated_by,adapter=excluded.adapter,profile=excluded.profile,alias=excluded.alias",
+            params![who.company, who.terminal, printer, paper, columns, margin, mode, current + 1, now, who.user, adapter, profile_id, alias]).map_err(db_err)?;
         let out = self.printer_get(&tx, who)?;
         tx.commit().map_err(db_err)?;
         Ok(out)
@@ -186,10 +199,11 @@ impl Store {
     }
 
     fn job_row(&self, conn: &Connection, who: &Who, job: &str) -> Result<Value, String> {
-        let mut v = conn.query_row("SELECT job_id,doc_kind,doc_id,origin,copy,state,printer,attempts,spool_job,error,note,created_by,created_at,updated_at,resolved_by,note_sealed,note_mac FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", [job, who.company, who.terminal],
+        let mut v = conn.query_row("SELECT job_id,doc_kind,doc_id,origin,copy,state,printer,attempts,spool_job,error,note,created_by,created_at,updated_at,resolved_by,note_sealed,note_mac,adapter,payload_bytes FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", [job, who.company, who.terminal],
             |r| Ok((r.get::<_, Option<Vec<u8>>>(15)?, r.get::<_, Option<String>>(16)?, json!({ "jobId": r.get::<_, String>(0)?, "docKind": r.get::<_, String>(1)?, "docId": r.get::<_, Option<String>>(2)?, "origin": r.get::<_, String>(3)?, "copy": r.get::<_, i64>(4)? == 1,
                 "state": r.get::<_, String>(5)?, "printer": r.get::<_, Option<String>>(6)?, "attempts": r.get::<_, i64>(7)?, "spoolJob": r.get::<_, Option<i64>>(8)?, "error": r.get::<_, Option<String>>(9)?,
-                "note": r.get::<_, Option<String>>(10)?, "createdBy": r.get::<_, String>(11)?, "createdAt": r.get::<_, i64>(12)?, "updatedAt": r.get::<_, i64>(13)?, "resolvedBy": r.get::<_, Option<String>>(14)? }))))
+                "note": r.get::<_, Option<String>>(10)?, "createdBy": r.get::<_, String>(11)?, "createdAt": r.get::<_, i64>(12)?, "updatedAt": r.get::<_, i64>(13)?, "resolvedBy": r.get::<_, Option<String>>(14)?,
+                "adapter": r.get::<_, Option<String>>(17)?, "payloadBytes": r.get::<_, Option<i64>>(18)? }))))
             .optional().map_err(db_err)?.ok_or_else(|| "JOB_NOT_FOUND".to_string())?;
         if let (Some(b), Some(m)) = (&v.0, &v.1) { v.2["note"] = self.open_json(&format!("print-note|{}|{}", who.company, job), b, m)?; }
         Ok(v.2)
@@ -211,9 +225,19 @@ impl Store {
             Some(Line::Logo { logo }) => tx.query_row("SELECT png FROM brand_asset WHERE sha256=?1", [logo], |r| r.get::<_, Vec<u8>>(0)).optional().map_err(db_err)?,
             _ => None,
         };
-        tx.execute("UPDATE print_job SET state='SENDING', printer=?2, attempts=attempts+1, error=NULL, updated_at=?3 WHERE job_id=?1", params![job, printer, now]).map_err(db_err)?;
+        let adapter = cfg["adapter"].as_str().unwrap_or("WINDOWS_GDI").to_string();
+        // Raw ESC/POS: the bytes are generated HERE from the issued document and the declared profile, and hashed, so the
+        // job records exactly what was handed to the spooler. A document that cannot be rendered fails before SENDING.
+        let bytes = if adapter == "ESCPOS_RAW" {
+            let prof = escpos::profile(cfg["profile"].as_str().unwrap_or("")).ok_or("PROFILE_UNKNOWN")?;
+            let logo = logo_png.as_deref().and_then(|p| mono_logo(p).ok());
+            let elems = if j["docKind"] == "TEST" { escpos::test_page(&lines) } else { escpos::from_lines(&lines, logo) };
+            Some(escpos::render(prof, &elems)?.bytes)
+        } else { None };
+        let (sha, len) = bytes.as_ref().map_or((None, None), |b| (Some(hex(digest::digest(&digest::SHA256, b).as_ref())), Some(b.len() as i64)));
+        tx.execute("UPDATE print_job SET state='SENDING', printer=?2, attempts=attempts+1, error=NULL, updated_at=?3, adapter=?4, payload_sha=?5, payload_bytes=?6 WHERE job_id=?1", params![job, printer, now, adapter, sha, len]).map_err(db_err)?;
         tx.commit().map_err(db_err)?;
-        Ok(PrintTask { job_id: job.into(), printer, title, lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: cfg["marginMm"].as_i64().unwrap_or(0) })
+        Ok(PrintTask { job_id: job.into(), printer, title, lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: cfg["marginMm"].as_i64().unwrap_or(0), adapter, bytes })
     }
 
     /// SENDING -> SUBMITTED (the spooler accepted it; NOT paper confirmed) or FAILED with a stable code.
@@ -248,6 +272,32 @@ impl Store {
         let err = if outcome == "NOT_PRINTED" { Some("OPERATOR_NOT_PRINTED") } else { None };
         self.conn.execute("UPDATE print_job SET state=?2, resolved_by=?3, error=COALESCE(?4,error), updated_at=?5 WHERE job_id=?1 AND state=?6", params![job, to, who.user, err, now, state]).map_err(db_err)?;
         self.job_get(who, job)
+    }
+
+    /// F04-A: Device Hub view of this terminal. Detected Windows printers are listed by the native command; this is the
+    /// CONFIGURED device, what a test proved so far and a diagnostic that carries no sale content.
+    pub fn device_hub(&self, who: &Who) -> Result<Value, String> {
+        let cfg = self.printer_get(&self.conn, who)?;
+        let prof = escpos::profile(cfg["profile"].as_str().unwrap_or("")).filter(|_| cfg["adapter"] == "ESCPOS_RAW");
+        let last: Option<(String, String, i64, Option<String>, Option<String>)> = self.conn.query_row(
+            "SELECT job_id,state,updated_at,error,printer FROM print_job WHERE company_id=?1 AND terminal_id=?2 AND doc_kind='TEST' ORDER BY created_at DESC, job_id DESC LIMIT 1", [who.company, who.terminal],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).optional().map_err(db_err)?;
+        // Only a test of the CURRENT printer counts: changing the printer resets the evidence.
+        let last = last.filter(|l| l.4.as_deref() == cfg["printer"].as_str());
+        let test_level = match last.as_ref().map(|l| l.1.as_str()) { Some("PRINTED_CONFIRMED") => "OPERATOR_CONFIRMED", Some("SUBMITTED") => "SENT", Some("FAILED") | Some("UNKNOWN") => "FAILED_OR_UNKNOWN", Some(_) => "PENDING", None => "NONE" };
+        let mut st = self.conn.prepare("SELECT state,COUNT(*) FROM print_job WHERE company_id=?1 AND terminal_id=?2 GROUP BY state").map_err(db_err)?;
+        let by_state: serde_json::Map<String, Value> = st.query_map([who.company, who.terminal], |r| Ok((r.get::<_, String>(0)?, json!(r.get::<_, i64>(1)?)))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+        let mut st = self.conn.prepare("SELECT error,COUNT(*) FROM print_job WHERE company_id=?1 AND terminal_id=?2 AND error IS NOT NULL GROUP BY error ORDER BY COUNT(*) DESC LIMIT 5").map_err(db_err)?;
+        let errors: Vec<Value> = st.query_map([who.company, who.terminal], |r| Ok(json!({ "code": r.get::<_, String>(0)?, "count": r.get::<_, i64>(1)? }))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+        let configured = cfg["printer"].as_str().is_some();
+        let device = json!({ "deviceId": format!("receipt_printer:{}", who.terminal), "role": "receipt_printer", "type": "RECEIPT_PRINTER", "transport": "WINDOWS_SPOOLER", "adapter": cfg["adapter"], "name": cfg["printer"], "alias": cfg["alias"],
+            "profile": prof.map(escpos::describe), "capabilities": prof.map(escpos::capabilities).unwrap_or_else(|| json!({ "text": true, "bold": true, "accents": true, "raster": true, "qr": false, "barcode": false, "cut": false, "drawer": false, "status": false })),
+            "state": if configured { "CONFIGURED" } else { "UNCONFIGURED" }, "compatibility": if prof.is_some() { "BY_PROFILE" } else { "DRIVER_RENDERED" }, "testLevel": test_level,
+            "lastTest": last.map(|l| json!({ "jobId": l.0, "state": l.1, "at": l.2, "error": l.3 })), "physicallyCertified": false, "terminalId": who.terminal, "config": cfg });
+        Ok(json!({ "ok": true, "devices": if configured { vec![device.clone()] } else { vec![] }, "unconfigured": if configured { Value::Null } else { device },
+            "profiles": escpos::PROFILES.iter().map(escpos::describe).collect::<Vec<_>>(), "adapters": ["WINDOWS_GDI", "ESCPOS_RAW"],
+            "notImplemented": ["cash_drawer", "scanner", "scale", "customer_display", "label_printer"],
+            "diagnostics": { "jobsByState": by_state, "topErrors": errors } }))
     }
 
     pub fn print_jobs(&self, who: &Who, f: &Value) -> Result<Value, String> {
