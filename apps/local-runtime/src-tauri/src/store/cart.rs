@@ -287,13 +287,10 @@ impl Store {
         self.cart_edit(who, cart_id, op_id, now, move |s, tx, body| {
             let found = match (&item_id, &code) {
                 (Some(id), _) => s.catalog_item(tx, &company, id)?,
-                (None, Some(c)) => {
-                    let id: Option<String> = ["sku", "barcode"].iter().find_map(|col| tx.query_row(&format!("SELECT id FROM catalog_item WHERE company_id=?1 AND {col}=?2 LIMIT 1"), params![company, c], |r| r.get(0)).optional().ok().flatten());
-                    match id {
-                        Some(id) => s.catalog_item(tx, &company, &id)?,
-                        None => None,
-                    }
-                }
+                (None, Some(c)) => match resolve_code(tx, &company, c)? {
+                    Some(id) => s.catalog_item(tx, &company, &id)?,
+                    None => None,
+                },
                 _ => None,
             };
             let item = found.ok_or("ITEM_NOT_FOUND")?;
@@ -649,4 +646,30 @@ impl Store {
         }
         Ok(prepared)
     }
+}
+
+/// F04-C: a scanned or typed code to ONE catalog row. Exact SKU, then exact barcode (case and leading zeros kept). Two rows
+/// answering the same code is CODE_AMBIGUOUS (the screen lets the operator pick), never "the first one". Only when nothing
+/// matched exactly, the GS1 equivalence of the same number is tried: UPC-A (12 digits) == EAN-13 with a leading 0. A code
+/// is never read as a quantity, a price or a command.
+pub fn resolve_code(tx: &rusqlite::Connection, company: &str, code: &str) -> Result<Option<String>, String> {
+    if code.is_empty() || code.chars().count() > 128 || code.chars().any(|c| c.is_control() && c != '\u{1d}') { return Err("INVALID_CODE".into()); }
+    let find = |col: &str, v: &str| -> Result<Vec<String>, String> {
+        let mut st = tx.prepare_cached(&format!("SELECT id FROM catalog_item WHERE company_id=?1 AND {col}=?2 LIMIT 2")).map_err(super::db_err)?;
+        let ids = st.query_map(params![company, v], |r| r.get::<_, String>(0)).map_err(super::db_err)?.collect::<Result<Vec<_>, _>>().map_err(super::db_err)?;
+        Ok(ids)
+    };
+    let mut alts = vec![code.to_string()];
+    if code.bytes().all(|b| b.is_ascii_digit()) {
+        if code.len() == 12 { alts.push(format!("0{code}")) } else if code.len() == 13 && code.starts_with('0') { alts.push(code[1..].to_string()) }
+    }
+    for (i, v) in alts.iter().enumerate() {
+        for col in ["sku", "barcode"] {
+            if i > 0 && col == "sku" { continue; } // the GS1 equivalence is about barcodes only
+            let ids = find(col, v)?;
+            if ids.len() > 1 { return Err("CODE_AMBIGUOUS".into()); }
+            if let Some(id) = ids.into_iter().next() { return Ok(Some(id)); }
+        }
+    }
+    Ok(None)
 }

@@ -12,6 +12,7 @@
     SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la linea', INVALID_DISCOUNT: 'Descuento invalido', CART_EMPTY: 'La venta esta vacia',
     TOTAL_MISMATCH: 'El total cambio: vuelve a revisar', PREPARATION_ONLY: 'No disponible en esta entrega', CAPABILITY_DENIED: 'Sin permiso', NO_OPERATOR: 'Inicia sesion con tu PIN',
     CART_PAID: 'La venta ya esta cobrada', EXPIRED: 'Autorizacion vencida: renueva conectandote', REVOKED: 'Dispositivo revocado',
+    CODE_AMBIGUOUS: 'Ese codigo corresponde a varios articulos: elige uno de la lista', INVALID_CODE: 'Codigo no valido',
   }
   const say = (m, cls = '') => { const e = $('posmsg'); e.textContent = m; e.className = `sub ${cls}` }
   const explain = (e) => { const code = String(e?.reason ?? e).replace(/^Error: /, ''); const base = code.split(':')[0]; return ERR[base] ?? ERR[code] ?? code }
@@ -116,7 +117,7 @@
   // Tiny non-native input row, reused for discount and supervisor approval.
   function ask(label, secret = false) {
     return new Promise((resolve) => {
-      const row = document.createElement('div'); row.className = 'row'
+      const row = document.createElement('div'); row.className = 'row'; row.dataset.scanSensitive = '1' // a read never answers an approval prompt
       const i = document.createElement('input'); i.type = secret ? 'password' : 'text'; i.setAttribute('aria-label', label); i.placeholder = label
       const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Aceptar'
       const no = document.createElement('button'); no.type = 'button'; no.className = 'secondary'; no.textContent = 'Cancelar'
@@ -137,19 +138,39 @@
     }
   }
 
-  // A HID scanner types a whole code in a few ms and ends with Enter: searching per character would compete with the add.
-  // The query runs only after a short pause, and Enter cancels it (exact code first, search only if it was not a code).
+  // Typing searches after a short pause. Enter (a person) and every reader burst go through the Scan Engine (scan.js): the
+  // sale context below receives them one at a time, in order; a reader's characters never trigger the per-key search.
   let pending = null
   $('scan').addEventListener('input', () => { clearTimeout(pending); const q = $('scan').value.trim(); if (q.length >= 2) pending = setTimeout(() => search(q), 110); else { $('found').textContent = ''; seq++ } })
-  $('scan').addEventListener('keydown', async (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault(); clearTimeout(pending); const q = $('scan').value.trim(); if (!q) return
-      // A scanner types the code then Enter: exact code first; otherwise leave the search results to pick from.
-      const r = await addCode(q)
-      if (!r) await search(q)
-    }
-    if (e.key === 'ArrowDown') $('found').firstElementChild?.focus()
-  })
+  $('scan').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') $('found').firstElementChild?.focus() })
+
+  /** F04-C sale consumer: exact code first (Rust decides: SKU, barcode, ambiguity, inactive); a repeated read raises the
+   *  same line. A read never touches stock, money or folios: only the cart; the sale still needs its commercial authority. */
+  async function onScan(ev) {
+    clearTimeout(pending); seq++; $('found').textContent = ''
+    const job = (async () => {
+      const before = new Map((current?.lines ?? []).map((l) => [l.lineId, l.qty]))
+      const c = await ensureCart(); if (!c) return { status: 'REJECTED', message: 'No se pudo abrir la venta' }
+      let r
+      try { r = await cart('add', { cartId: c.cartId, code: ev.value, qty: 1 }) } catch (e) { r = { ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') } }
+      if (r?.ok !== false) {
+        render(r); $('scan').value = ''
+        const l = r.lines.find((x) => (before.get(x.lineId) ?? 0) < x.qty) ?? r.lines.at(-1)
+        say(`Agregado: ${l?.name ?? ''}${l?.qty > 1 ? ` (cantidad ${l.qty})` : ''}`, 'ok')
+        return { status: 'ADDED' }
+      }
+      const code = String(r.reason).split(':')[0]
+      if (code === 'ITEM_NOT_FOUND' || code === 'CODE_AMBIGUOUS') {
+        $('scan').value = ev.value; await search(ev.value)
+        const message = code === 'CODE_AMBIGUOUS' ? ERR.CODE_AMBIGUOUS : ev.origin === 'MANUAL' ? 'Sin coincidencia exacta: elige de la lista' : `Codigo desconocido: ${ev.value}`
+        say(message, 'bad'); return { status: 'UNKNOWN', message, silent: true }
+      }
+      const message = explain(r); say(message, 'bad'); return { status: 'REJECTED', message, silent: true }
+    })()
+    adding = job.catch(() => null)
+    return job
+  }
+  const acquireSale = () => window.runlyScan?.engine.acquire({ id: 'pos.sale', kind: 'ADD_PRODUCT', consumer: 'runly.pos', input: $('scan'), blocked: window.runlyScan.sensitive, normalize: { trim: true }, onScan })
   $('newCart').onclick = async () => { current = null; const r = await run('create', {}); if (r) render(r); focusScan() }
   $('suspend').onclick = async () => { const r = await run('suspend', { cartId: current.cartId }, 'Venta suspendida'); if (r) { render(null); current = null; renderHeld() } focusScan() }
   $('cancelCart').onclick = async () => { const r = await run('cancel', { cartId: current.cartId }, 'Venta cancelada: reservas liberadas'); if (r) { render(null); current = null } focusScan() }
@@ -167,6 +188,7 @@
   })
 
   window.runlyRefreshed.push(async (s) => {
+    if (s.operator && s.appId === 'runly.pos') acquireSale() // after scan.js reset the contexts for this identity; same id = no duplicate
     const pj = (await invoke('sync_status').catch(() => null))?.status?.projection
     const pill = $('catpill')
     if (!pj) { pill.textContent = 'Catalogo: pendiente de descarga'; pill.className = 'pill warn' }

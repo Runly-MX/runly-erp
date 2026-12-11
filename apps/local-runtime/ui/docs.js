@@ -116,6 +116,10 @@
       for (const [v, t] of [['', 'Impresion: todas'], ['NONE', 'Sin imprimir'], ['FAILED', 'Fallidas'], ['UNKNOWN', 'Desconocidas'], ['SUBMITTED', 'Enviadas'], ['PRINTED_CONFIRMED', 'Confirmadas']]) ps.append(el('option', { value: v, textContent: t, selected: filters.print === v }))
       const go = () => { const d = day.value ? new Date(`${day.value}T00:00:00`).getTime() : null; filters = { folio: folio.value.trim() || undefined, day: day.value || undefined, from: d ?? undefined, to: d ? d + 86_400_000 : undefined, minTotal: min.value.trim() || undefined, print: ps.value || undefined }; history(false) }
       folio.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go() } }
+      // F04-C: while the folio field has focus a read searches the sale (it never goes to the cart behind).
+      let release = null
+      folio.onfocus = () => { release = window.runlyScan?.engine.acquire({ id: 'pos.searchSale', kind: 'SEARCH_SALE', consumer: 'runly.pos', input: folio, normalize: { trim: true }, onScan: (ev) => { folio.value = ev.value; go(); return { status: 'FOUND' } } }) }
+      folio.onblur = () => { release?.(); release = null }
       f.append(folio, day, min, ps, btn('Buscar', go, true))
       $('tillform').textContent = ''; $('tillform').append(f); folio.focus()
       list([]); history.next = null
