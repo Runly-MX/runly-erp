@@ -13,7 +13,7 @@ export function setGameSound(on) {
   miraiSounds.setEnabled(true); miraiSounds.setChannel("game", true);
 }
 
-export default function GameSoundControls({ id = "games-sound", kinds = ["effects"], description = "Se aplica a todos los juegos de MirAI.", onToggle = setGameSound }) {
+export default function GameSoundControls({ id = "games-sound", kinds = ["effects"], description = "Se aplica a todos los juegos.", onToggle = setGameSound }) {
   const prefs = useMiraiSoundPrefs();
   const audible = prefs.enabled && prefs.channels.game;
   return (

@@ -76,7 +76,7 @@ export default function Settings({ setup, set, reducedAuto, onToggleSound, token
           <button type="button" className="bump-icon-btn shrink-0" onClick={onBack} aria-label="Volver al menú" data-testid="bump-back"><ArrowLeft size={18} aria-hidden /></button>
           <div><h2 className="text-2xl font-bold">Ajustes</h2><p className="text-sm text-white/70">Se guardan para ti en esta empresa.</p></div>
         </header>
-        <GameSoundControls id="bump-sound" description="Comparte el sonido y el volumen con los juegos de MirAI." onToggle={onToggleSound} />
+        <GameSoundControls id="bump-sound" description="Comparte el sonido y el volumen con Runly Games." onToggle={onToggleSound} />
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold text-white/90">Calidad gráfica</span>
           <SegmentedControl ariaLabel="Calidad gráfica" size="lg" options={QUALITY} value={setup.quality} onChange={(v) => set({ quality: v })} />

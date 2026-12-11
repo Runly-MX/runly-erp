@@ -2,6 +2,7 @@ import { invalidateRealtimeQuery } from '../lib/realtimeInvalidation.js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { bumpPresence } from '../games/bump/online/presence.js'
 import { useAuth } from '../auth/AuthProvider'
 import { useActiveCompany } from '../company/ActiveCompanyProvider'
 import { getSupabaseClient } from '../lib/supabase'
@@ -188,7 +189,7 @@ export function RealtimeProvider({ children }) {
         // raw broadcast for the same message, so showing this toast too would
         // double it.
         // A Runly Bump invitation while Bump is on screen: the game shows its own banner (no duplicate toast).
-        const bumpShowsIt = payload.eventType === 'games.bump.invite' && globalThis.location?.pathname?.endsWith('/juegos/bump')
+        const bumpShowsIt = payload.eventType === 'games.bump.invite' && bumpPresence() !== null
         if (payload.eventType !== 'chat.message.new' && !bumpShowsIt) {
           const toastDuration = 6000
           // Facebook-style "hover to read": resting the pointer on the toast

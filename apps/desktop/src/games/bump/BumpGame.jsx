@@ -38,6 +38,7 @@ import { Countdown, RoundBanner, Scoreboard, StatusChip } from "./hud/MatchHud.j
 import BumpLab from "./BumpLab.jsx";
 import { ConnectionChip, OnlineLobby } from "./online/OnlineLobby.jsx";
 import Together, { InviteBanner } from "./online/Together.jsx";
+import { setBumpPresence } from "./online/presence.js";
 import { useBumpOnline } from "./online/useBumpOnline.js";
 import { createDiagnostics, labDiagnosticsOn } from "./diagnostics.js";
 import DiagPanel from "./hud/DiagPanel.jsx";
@@ -112,6 +113,8 @@ export default function BumpGame({ open, onExit, onClose }) {
   }, [open, musicOn, screen, matchPhase, settled, activeCompanyId]);
   const readyRef = useRef(false); readyRef.current = ready;
   const screenRef = useRef(screen); screenRef.current = screen;
+  useEffect(() => { setBumpPresence(screen); }, [screen]);
+  useEffect(() => () => setBumpPresence(null), []);
 
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
