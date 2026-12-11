@@ -33,7 +33,7 @@ impl Runtime {
         let (capname, intent) = match action {
             "printerSet" | "deviceDisable" | "roleSet" => ("printer.manage", "create"),
             "diagnostics" | "manageCheck" => ("printer.manage", "read"),
-            "reassign" | "actionResolve" => ("receipt.read", "create"),
+            "reassign" | "retry" | "actionResolve" => ("receipt.read", "create"),
             "enqueue" => (Self::doc_cap(kind), "create"),
             "resolve" => ("receipt.read", "create"),
             "closes" => ("session.close", "read"),
@@ -42,7 +42,12 @@ impl Runtime {
             _ => return Err("UNKNOWN_ACTION".into()),
         };
         let c = match self.doc_ctx(capname, intent, now)? { Ok(c) => c, Err(d) => return Ok(d) };
-        let who = c.who();
+        // Deciding a physical result of unknown outcome: the operator's own supervisor capability, or a DIFFERENT supervisor
+        // who proves their PIN for this call (then that supervisor is the one recorded as resolver).
+        let approver = if matches!(action, "resolve" | "actionResolve") {
+            match self.approver(&c.claims, &c.user, a, &cap("receipt.read"), if action == "resolve" { "print-resolve-approved" } else { "drawer-resolve-approved" }, now)? { Ok(v) => v, Err(d) => return Ok(d) }
+        } else { None };
+        let who = match approver.as_deref() { Some(ap) => Who { user: ap, is_supervisor: true, ..c.who() }, None => c.who() };
         let st = self.store_mut()?;
         let r = match action {
             "profile" => json!({ "ok": true, "profile": st.profile_get(&st.conn, &c.company)?, "printer": st.printer_get(&st.conn, &who)? }),
@@ -52,7 +57,11 @@ impl Runtime {
             "deviceRegistry" => json!({ "ok": true, "devices": st.devices_list(&st.conn, &who)?.iter().map(|d| d.json()).collect::<Vec<_>>(), "roles": st.roles_json(&who)?, "actions": st.actions_list(&who, true, 20)?["actions"] }),
             "deviceDisable" => st.device_disable(&who, arg(a, "deviceId")?, a["version"].as_i64().ok_or("INVALID_ARG:version")?, now)?,
             "roleSet" => st.role_set(&who, arg(a, "purpose")?, a["deviceId"].as_str(), a["alternateDeviceId"].as_str(), now)?,
-            "reassign" => st.job_reassign(&who, arg(a, "jobId")?, now)?,
+            "reassign" | "retry" => match st.job_replace(&who, arg(a, "jobId")?, action == "reassign", now) {
+                Ok(v) => v,
+                Err(e) if e == "RESOLVE_FIRST" || e == "ALREADY_REPLACED" || e == "NO_ALTERNATE" || e.starts_with("JOB_NOT_REASSIGNABLE") => return Ok(json!({ "ok": false, "reason": e })),
+                Err(e) => return Err(e),
+            },
             "actionsList" => st.actions_list(&who, a["open"] == json!(true), a["limit"].as_i64().unwrap_or(50))?,
             "diagnostics" => st.device_diagnostics(&who, now)?,
             "manageCheck" => json!({ "ok": true }),
@@ -63,7 +72,11 @@ impl Runtime {
             "history" => st.sales_list(&who, a)?,
             "sale" => st.sale_get(&who, a["saleId"].as_str(), a["folio"].as_str())?,
             "closes" => st.till_history(&who, a["limit"].as_i64().unwrap_or(30))?,
-            "resolve" => json!({ "ok": true, "job": st.print_resolve(&who, arg(a, "jobId")?, arg(a, "outcome")?, now)? }),
+            "resolve" => match st.print_resolve(&who, arg(a, "jobId")?, arg(a, "outcome")?, now) {
+                Ok(j) => json!({ "ok": true, "job": j }),
+                Err(e) if e == "SUPERVISOR_REQUIRED" || e.starts_with("INVALID_TRANSITION") => return Ok(json!({ "ok": false, "reason": e })),
+                Err(e) => return Err(e),
+            },
             "preview" => {
                 let cfg = st.printer_get(&st.conn, &who)?;
                 let columns = a["paper"].as_i64().map(columns_for).unwrap_or(cfg["columns"].as_u64().unwrap_or(48) as usize);
@@ -83,7 +96,7 @@ impl Runtime {
             }
             _ => unreachable!(),
         };
-        if matches!(action, "printerSet" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "actionResolve") || (action == "enqueue" && a["origin"] == "REPRINT") {
+        if matches!(action, "printerSet" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve") || (action == "enqueue" && a["origin"] == "REPRINT") {
             let event = if action == "enqueue" { "receipt-reprint".to_string() } else { format!("print-{action}") };
             self.audit(now, &event, Some(&c.user))?;
         }

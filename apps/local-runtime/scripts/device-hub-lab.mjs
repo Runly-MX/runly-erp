@@ -200,16 +200,21 @@ try {
   const j4 = (await D('job', { jobId: q4.v.jobId })).v.job; const b4 = await sinkBytes(q4.v.jobId)
   const auto4 = await PR('print', { jobId: q4.v.jobId })
   step('F3. the process dies right after the bytes were delivered and before the result was recorded: after restart the job is UNKNOWN INTERRUPTED_WHILE_SENDING (the bytes did leave), it is never resent automatically, and a direct retry of an UNKNOWN job is refused', j4.state === 'UNKNOWN' && j4.error === 'INTERRUPTED_WHILE_SENDING' && b4?.length > 100 && !auto4.ok && /JOB_NOT_DISPATCHABLE:UNKNOWN/.test(why(auto4)), `${j4.state}/${j4.error} sink ${b4?.length}B | ${why(auto4)}`)
-  const res = await D('resolve', { jobId: q4.v.jobId, outcome: 'PRINTED' })
-  step('F4. a person who saw the paper resolves it: PRINTED_CONFIRMED is final (cannot be reopened); still exactly one job for the sale', res.ok && res.v.job.state === 'PRINTED_CONFIRMED' && !(await D('resolve', { jobId: q4.v.jobId, outcome: 'CANCEL' })).ok && (await jobsOf(sale4.saleId)).length === 1, JSON.stringify(res.v?.job ?? res.e).slice(0, 120))
+  const sup = { userId: B.users.supervisor, pin: PIN.supervisor }
+  const denied = (r) => !r.ok || r.v?.ok === false
+  const res0 = await D('resolve', { jobId: q4.v.jobId, outcome: 'PRINTED' })
+  const res = await D('resolve', { jobId: q4.v.jobId, outcome: 'PRINTED', approver: sup })
+  step('F4. reading receipts is not deciding an UNKNOWN job (SUPERVISOR_REQUIRED); a supervisor who saw the paper resolves it: PRINTED_CONFIRMED is final (cannot be reopened); still exactly one job for the sale', res0.v?.reason === 'SUPERVISOR_REQUIRED' && res.ok && res.v.job.state === 'PRINTED_CONFIRMED' && res.v.job.resolvedBy === B.users.supervisor && denied(await D('resolve', { jobId: q4.v.jobId, outcome: 'CANCEL', approver: sup })) && (await jobsOf(sale4.saleId)).length === 1, `${res0.v?.reason} | ${JSON.stringify(res.v?.job ?? res.e).slice(0, 120)}`)
   await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'abort-before' } }); await login(B.users.cashier, PIN.cashier)
   const sale5 = await uiSale(SK3); sales++
   const q5 = await D('enqueue', { kind: 'SALE', id: sale5.saleId }); await PR('print', { jobId: q5.v.jobId }).catch(() => {})
   await until(async () => { try { process.kill(app.pid, 0); return false } catch { return true } }, 15000, 200)
   await kill(); await launch(); await login(B.users.cashier, PIN.cashier)
   const j5 = (await D('job', { jobId: q5.v.jobId })).v.job
-  const nr = await D('resolve', { jobId: q5.v.jobId, outcome: 'NOT_PRINTED' }); const again = await PR('print', { jobId: q5.v.jobId }); const b5 = await sinkBytes(q5.v.jobId)
-  step('F5. the process dies BEFORE sending: no bytes exist; UNKNOWN until a person says the paper did not come out (NOT_PRINTED -> FAILED), then the same job is sent: one job, delivered once', j5.state === 'UNKNOWN' && nr.ok && nr.v.job.state === 'FAILED' && again.ok && again.v.job.state === 'SUBMITTED' && hasText(b5, sale5.folio) && (await jobsOf(sale5.saleId)).length === 1, `${j5.state} -> ${nr.v?.job?.state} -> ${again.v?.job?.state}`)
+  const nr = await D('resolve', { jobId: q5.v.jobId, outcome: 'NOT_PRINTED', approver: sup }); const old5 = await PR('print', { jobId: q5.v.jobId })
+  const rt = await D('retry', { jobId: q5.v.jobId }); const rt2 = await D('retry', { jobId: q5.v.jobId })
+  const again = await PR('print', { jobId: rt.v?.jobId }); const b5 = await sinkBytes(rt.v?.jobId); const jobs5 = await jobsOf(sale5.saleId)
+  step('F5. the process dies BEFORE sending: UNKNOWN until a supervisor says the paper did not come out (closed RESOLVED_NOT_PRINTED, nothing printed, the old job is never sent again); the resend is ONE new job linked to it, delivered once', j5.state === 'UNKNOWN' && nr.ok && nr.v.job.state === 'CANCELLED' && nr.v.job.error === 'RESOLVED_NOT_PRINTED' && denied(old5) && rt.v?.replaces === q5.v.jobId && rt2.v?.reason === 'ALREADY_REPLACED' && again.ok && again.v.job.state === 'SUBMITTED' && hasText(b5, sale5.folio) && jobs5.length === 2, `${j5.state} -> ${nr.v?.job?.state}/${nr.v?.job?.error} -> new ${again.v?.job?.state} | jobs ${jobs5.length} | ${rt2.v?.reason}`)
 
   // ---- the real Windows spooler (RAW datatype) ----
   await kill(); await launch({ env: { RUNLY_LR_RAW_SINK_DIR: '' } }); await login(B.users.cashier, PIN.cashier)

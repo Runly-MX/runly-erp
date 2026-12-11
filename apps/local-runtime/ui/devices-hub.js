@@ -169,14 +169,16 @@
   async function jobsTab(data) {
     const out = el('div'), acts = await call(() => doc('actionsList', { limit: 30 }))
     const alt = (kind) => data.reg.roles.find((r) => ({ SALE: 'SALE', REFUND: 'REFUND', CASH_CLOSE: 'CASH_CLOSE' })[kind] === r.purpose)?.alternateDeviceId
-    out.append(el('strong', { textContent: 'Trabajos de impresion' }), el('div', { className: 'sub', textContent: 'Un trabajo con resultado desconocido nunca se reenvia solo: confirma primero si salio el papel.' }))
+    out.append(el('strong', { textContent: 'Trabajos de impresion' }), el('div', { className: 'sub', textContent: 'Un trabajo con resultado desconocido nunca se reenvia solo: un supervisor confirma si salio el papel, y el reenvio es un trabajo nuevo.' }))
     const ul = el('ul')
     for (const j of data.jobs.slice(0, 30)) {
       const b = []
       if (['QUEUED', 'FAILED'].includes(j.state)) b.push(btn('Enviar', async () => { await window.runlyDocs.dispatch(j.jobId, el('span')); render() }))
       if (['QUEUED', 'FAILED'].includes(j.state) && alt(j.docKind)) b.push(btn('Usar impresora alterna', async () => { if (await call(() => doc('reassign', { jobId: j.jobId }), 'Trabajo movido a la impresora alterna')) render() }))
-      if (['SUBMITTED', 'UNKNOWN'].includes(j.state)) b.push(btn('Si salio el papel', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'PRINTED' }), 'Confirmado')) render() }), btn('No salio', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'NOT_PRINTED' }))) render() }))
-      if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) b.push(btn('Cancelar', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'CANCEL' }))) render() }))
+      const R = (outcome, msg) => async () => { if (await window.runlyDocs.resolveJob(j.jobId, outcome, out, msg)) render() }
+      if (['SUBMITTED', 'UNKNOWN'].includes(j.state)) b.push(btn('Si salio el papel', R('PRINTED', 'Confirmado')), btn('No salio', R('NOT_PRINTED', 'Cerrado sin imprimir: puedes reenviarlo como trabajo nuevo')))
+      if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) b.push(btn('Cancelar', R('CANCEL', 'Cancelado')))
+      if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED') b.push(btn('Reenviar', async () => { await window.runlyDocs.resendJob(j.jobId, el('span')); render() }))
       ul.append(el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${{ SALE: 'Comprobante', REFUND: 'Devolucion', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.payloadBytes ? ` · ${j.payloadBytes} bytes` : ''}` }), pill(JOB[j.state] ?? j.state, tone(j.state)), el('span', { className: 'row' }, ...b)))
     }
     if (!ul.children.length) ul.append(el('li', { className: 'sub', textContent: 'Sin trabajos.' }))
@@ -184,8 +186,15 @@
     const ul2 = el('ul')
     for (const a of acts?.actions ?? []) {
       const b = []
-      if (['DELIVERED', 'UNKNOWN'].includes(a.state)) b.push(btn('Se abrio', async () => { if (await call(() => doc('actionResolve', { actionId: a.actionId, outcome: 'OPENED' }), 'Registrado')) render() }), btn('No se abrio', async () => { if (await call(() => doc('actionResolve', { actionId: a.actionId, outcome: 'NOT_OPENED' }))) render() }))
-      if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(a.state)) b.push(btn('Cancelar', async () => { if (await call(() => doc('actionResolve', { actionId: a.actionId, outcome: 'CANCEL' }))) render() }))
+      // Supervisor's own session, or another supervisor's PIN for this one call.
+      const A = (outcome) => async () => {
+        let r = await doc('actionResolve', { actionId: a.actionId, outcome }).catch((e) => { P.say(P.explain(e), 'bad'); return null })
+        if (r?.reason === 'SUPERVISOR_REQUIRED') { const approver = await supervisor(out); r = approver ? await call(() => doc('actionResolve', { actionId: a.actionId, outcome, approver }), 'Registrado') : null }
+        else if (r?.ok === false) { P.say(P.explain(r), 'bad'); r = null }
+        if (r) render()
+      }
+      if (['DELIVERED', 'UNKNOWN'].includes(a.state)) b.push(btn('Se abrio', A('OPENED')), btn('No se abrio', A('NOT_OPENED')))
+      if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(a.state)) b.push(btn('Cancelar', A('CANCEL')))
       ul2.append(el('li', {}, el('span', { textContent: `${new Date(a.createdAt).toLocaleString('es-MX')} · ${a.origin === 'MANUAL' ? 'Manual' : `Automatica (${{ SALE: 'cobro', REFUND: 'reembolso', IN: 'entrada', OUT: 'retiro' }[a.triggerKind] ?? a.triggerKind})`}${a.error ? ` · ${P.explain(a.error)}` : ''}` }), pill(ACTION[a.state] ?? a.state, tone(a.state)), el('span', { className: 'row' }, ...b)))
     }
     if (!ul2.children.length) ul2.append(el('li', { className: 'sub', textContent: 'Sin aperturas.' }))

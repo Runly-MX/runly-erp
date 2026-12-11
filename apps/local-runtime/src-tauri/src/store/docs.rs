@@ -268,19 +268,23 @@ impl Store {
         Ok(self.conn.execute("UPDATE print_job SET state='UNKNOWN', error='INTERRUPTED_WHILE_SENDING' WHERE state='SENDING'", []).map_err(db_err)? as i64)
     }
 
-    /// A person's decision. PRINTED: they saw the paper. NOT_PRINTED: it can be retried (as original only if nothing
-    /// else for this document may have printed). CANCEL: the job is abandoned for good.
+    /// A person's decision. PRINTED: they saw the paper (visual confirmation of a SUBMITTED job: any operator who may read
+    /// receipts). Deciding an UNKNOWN job, or saying a document did NOT come out, opens the way to another paper, so it
+    /// needs a supervisor (`who.is_supervisor`, the approver when one proved their PIN). NOT_PRINTED closes the job
+    /// (CANCELLED, RESOLVED_NOT_PRINTED) and prints nothing: a resend is a NEW job linked to it (`job_replace`).
     pub fn print_resolve(&mut self, who: &Who, job: &str, outcome: &str, now: i64) -> Result<Value, String> {
         let j = self.job_get(who, job)?;
         let state = j["state"].as_str().unwrap_or("").to_string();
         let (to, allowed): (&str, &[&str]) = match outcome {
             "PRINTED" => ("PRINTED_CONFIRMED", &["SUBMITTED", "UNKNOWN"]),
-            "NOT_PRINTED" => ("FAILED", &["SUBMITTED", "UNKNOWN"]),
+            "NOT_PRINTED" => ("CANCELLED", &["SUBMITTED", "UNKNOWN"]),
             "CANCEL" => ("CANCELLED", &["QUEUED", "FAILED", "UNKNOWN"]),
             _ => return Err("INVALID_ARG:outcome".into()),
         };
         if !allowed.contains(&state.as_str()) { return Err(format!("INVALID_TRANSITION:{state}")); }
-        let err = if outcome == "NOT_PRINTED" { Some("OPERATOR_NOT_PRINTED") } else { None };
+        // A test page carries no document: its operator (pos.printer.manage) decides alone.
+        if j["docKind"] != "TEST" && (state == "UNKNOWN" || outcome == "NOT_PRINTED") && !who.is_supervisor { return Err("SUPERVISOR_REQUIRED".into()); }
+        let err = if outcome == "NOT_PRINTED" { Some("RESOLVED_NOT_PRINTED") } else { None };
         self.conn.execute("UPDATE print_job SET state=?2, resolved_by=?3, error=COALESCE(?4,error), updated_at=?5 WHERE job_id=?1 AND state=?6", params![job, to, who.user, err, now, state]).map_err(db_err)?;
         self.job_get(who, job)
     }

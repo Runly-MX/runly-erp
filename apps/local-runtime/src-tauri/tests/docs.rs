@@ -150,8 +150,10 @@ fn job_lifecycle_recovery_and_reprints_never_touch_commerce() {
     let j = s.job_get(&w, &j2).unwrap();
     assert_eq!(j["state"], json!("UNKNOWN"));
     assert!(s.print_claim(&w, &j2, 40).unwrap_err().starts_with("JOB_NOT_DISPATCHABLE:UNKNOWN"));
-    assert_eq!(s.print_resolve(&w, &j2, "PRINTED", 41).unwrap()["state"], json!("PRINTED_CONFIRMED"));
-    assert!(s.print_resolve(&w, &j2, "CANCEL", 42).unwrap_err().starts_with("INVALID_TRANSITION"));
+    assert_eq!(s.print_resolve(&w, &j2, "PRINTED", 41).unwrap_err(), "SUPERVISOR_REQUIRED", "an UNKNOWN job is a supervisor's decision");
+    let sup = Who { is_supervisor: true, ..who("s1") };
+    assert_eq!(s.print_resolve(&sup, &j2, "PRINTED", 41).unwrap()["state"], json!("PRINTED_CONFIRMED"));
+    assert!(s.print_resolve(&sup, &j2, "CANCEL", 42).unwrap_err().starts_with("INVALID_TRANSITION"));
     assert!(s.conn.execute("UPDATE print_job SET state='QUEUED' WHERE job_id=?1", [&j2]).is_err(), "final states are immutable");
     assert!(s.conn.execute("DELETE FROM print_job", []).is_err(), "jobs are kept");
     // reprint: marked copy with who/when, and no sale, folio, payment, stock, cash or journal row appears

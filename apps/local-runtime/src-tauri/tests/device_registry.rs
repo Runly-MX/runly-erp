@@ -101,7 +101,7 @@ fn purposes_use_their_printer_and_the_alternate_is_manual_and_never_for_an_uncer
     s.print_finish(&w, &j, &Err("TCP_WRITE_PARTIAL".into()), 23).unwrap();
     assert_eq!(s.job_get(&w, &j).unwrap()["state"], json!("UNKNOWN"));
     assert_eq!(s.job_reassign(&w, &j, 24).unwrap_err(), "RESOLVE_FIRST");
-    s.print_resolve(&w, &j, "NOT_PRINTED", 25).unwrap();
+    s.print_resolve(&Who { is_supervisor: true, ..who("s1") }, &j, "NOT_PRINTED", 25).unwrap();
     let before = count(&s, "sale") + count(&s, "sale_payment") + count(&s, "cash_movement") + count(&s, "folio_issued");
     let moved = s.job_reassign(&w, &j, 26).unwrap();
     let nj = moved["jobId"].as_str().unwrap();
@@ -164,4 +164,49 @@ fn the_drawer_opens_once_per_confirmed_cash_event_and_never_from_reprints_or_rep
     let s2 = open(&d);
     s2.action_recover().unwrap();
     assert_eq!(s2.action_get(&w, &a3).unwrap()["state"], json!("UNKNOWN"));
+}
+
+#[test]
+fn resolving_an_uncertain_print_needs_a_supervisor_and_a_resend_is_a_new_linked_job() {
+    let d = dir("resolve-auth");
+    let mut s = setup(&d);
+    let (w, sup) = (who("u1"), Who { is_supervisor: true, ..who("s1") });
+    let p1 = tcp(&mut s, "Caja", 9101, 10);
+    s.role_set(&w, "SALE", Some(&p1), None, 11).unwrap();
+    let sale = sell(&mut s, 1, 20)["saleId"].as_str().unwrap().to_string();
+    let j = s.job_enqueue(&w, "SALE", Some(&sale), "MANUAL", None, 21).unwrap();
+    s.print_claim(&w, &j, 22).unwrap();
+    s.print_finish(&w, &j, &Err("TCP_WRITE_TIMEOUT".into()), 23).unwrap();
+    assert_eq!(s.job_get(&w, &j).unwrap()["state"], json!("UNKNOWN"));
+    // Reading receipts is not deciding paper: an operator cannot resolve, cancel or resend an UNKNOWN job.
+    for o in ["PRINTED", "NOT_PRINTED", "CANCEL"] { assert_eq!(s.print_resolve(&w, &j, o, 24).unwrap_err(), "SUPERVISOR_REQUIRED", "{o}"); }
+    assert_eq!(s.job_replace(&w, &j, false, 24).unwrap_err(), "RESOLVE_FIRST");
+    assert!(s.print_claim(&w, &j, 24).unwrap_err().starts_with("JOB_NOT_DISPATCHABLE:UNKNOWN"));
+    // Another terminal never reaches this job, supervisor or not.
+    let other = Who { terminal: "t2", ..sup };
+    assert_eq!(s.print_resolve(&other, &j, "NOT_PRINTED", 25).unwrap_err(), "JOB_NOT_FOUND");
+    assert_eq!(s.job_replace(&other, &j, false, 25).unwrap_err(), "JOB_NOT_FOUND");
+    let before = effects(&s);
+    // The supervisor's decision closes the job and prints nothing.
+    let r = s.print_resolve(&sup, &j, "NOT_PRINTED", 26).unwrap();
+    assert_eq!((r["state"].as_str(), r["error"].as_str(), r["resolvedBy"].as_str()), (Some("CANCELLED"), Some("RESOLVED_NOT_PRINTED"), Some("s1")));
+    assert_eq!(count(&s, "print_job"), 1, "resolving creates no job and sends nothing");
+    assert!(s.print_resolve(&sup, &j, "PRINTED", 27).unwrap_err().starts_with("INVALID_TRANSITION"), "a resolution is final");
+    assert!(s.print_claim(&w, &j, 27).unwrap_err().starts_with("JOB_NOT_DISPATCHABLE"), "the closed job is never sent again");
+    // The resend is explicit: a new job linked to the old one, once, as the original (nothing else may have printed).
+    let nj = s.job_replace(&w, &j, false, 28).unwrap()["jobId"].as_str().unwrap().to_string();
+    assert_eq!(s.job_replace(&w, &j, false, 29).unwrap_err(), "ALREADY_REPLACED");
+    let link: Option<String> = s.conn.query_row("SELECT replaces_job FROM print_job WHERE job_id=?1", [&nj], |r| r.get(0)).unwrap();
+    assert_eq!(link.as_deref(), Some(j.as_str()));
+    let t = s.print_claim(&w, &nj, 30).unwrap();
+    assert_eq!(t.device_id.as_deref(), Some(p1.as_str()));
+    assert!(s.job_get(&w, &nj).unwrap()["note"].as_str().unwrap_or("").starts_with("Reenvio del trabajo"));
+    assert_eq!(before, effects(&s), "resolution and resend create no sale, payment, movement, folio or journal row");
+    // The audit trail of the first job survives: resolver, reason and the row itself.
+    assert_eq!(s.job_get(&w, &j).unwrap()["resolvedBy"], json!("s1"));
+    assert!(s.conn.execute("DELETE FROM print_job WHERE job_id=?1", [&j]).is_err());
+    // Visual confirmation of a SUBMITTED job stays with the operator; saying it did NOT come out does not.
+    s.print_finish(&w, &nj, &Ok(1), 31).unwrap();
+    assert_eq!(s.print_resolve(&w, &nj, "NOT_PRINTED", 32).unwrap_err(), "SUPERVISOR_REQUIRED");
+    assert_eq!(s.print_resolve(&w, &nj, "PRINTED", 33).unwrap()["state"], json!("PRINTED_CONFIRMED"));
 }

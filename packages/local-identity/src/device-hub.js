@@ -22,6 +22,8 @@ export const DEVICE_OPERATIONS = Object.freeze({
   printDocument: { capability: 'pos.receipt.read', effect: 'physical' },
   reprintDocument: { capability: 'pos.receipt.read', effect: 'physical' },
   jobStatus: { capability: 'pos.receipt.read', effect: 'read' },
+  // Visual confirmation of a SENT job only. Deciding an UNKNOWN job or declaring it NOT printed additionally needs a
+  // supervisor, which the native runtime checks (F04-B); a resend is always a new job linked to the old one.
   resolveJob: { capability: 'pos.receipt.read', effect: 'write' },
 })
 

@@ -218,10 +218,15 @@ try {
   await shot('jobs-unknown')
   step('U1. process killed after the spooler accepted the job: after restart the sale exists once (folio 3), its job is UNKNOWN (INTERRUPTED_WHILE_SENDING), not retried; a dispatch of UNKNOWN is refused', sale3?.folio === 'LAB-C01-00000003' && j3.length === 1 && j3[0].state === 'UNKNOWN' && j3[0].attempts === 1 && j3[0].error === 'INTERRUPTED_WHILE_SENDING' && /JOB_NOT_DISPATCHABLE/.test(why(retryUnknown)) && await pdfOk(j3[0].jobId), `${sale3?.folio} ${JSON.stringify(j3[0]).slice(0, 140)} | ${why(retryUnknown)}`)
   await page.click('#tillout li:has-text("Resultado desconocido") button:has-text("Si salio el papel")')
+  // F04-B: an UNKNOWN job is a supervisor's decision; the screen asks for one (id + PIN for this call only).
+  await page.waitForSelector('#tillform input[placeholder="PIN del supervisor"]', { timeout: 6000 })
+  const askedSup = (await jobsOf(sale3.saleId))[0].state === 'UNKNOWN'
+  await page.fill('#tillform input[placeholder="ID del supervisor"]', B.users.supervisor); await page.fill('#tillform input[placeholder="PIN del supervisor"]', PIN.supervisor)
+  await page.click('#tillform button:has-text("Autorizar")')
   const j3b = await until(async () => { const j = (await jobsOf(sale3.saleId))[0]; return j.state === 'PRINTED_CONFIRMED' && j }, 6000)
   const after3 = await D('enqueue', { kind: 'SALE', id: sale3.saleId, origin: 'MANUAL' })
   const j3c = (await jobsOf(sale3.saleId)).find((j) => j.jobId === after3.v?.jobId)
-  step('U2. the operator resolves UNKNOWN as printed; any later print of that sale is a copy (two originals are never printed)', j3b && j3c?.copy === true, `${j3b?.state} copy=${j3c?.copy}`)
+  step('U2. resolving UNKNOWN asks for a supervisor (nothing changes until one authorizes); with the supervisor PIN it is PRINTED_CONFIRMED by that supervisor; any later print of that sale is a copy (two originals are never printed)', askedSup && j3b && j3b.resolvedBy === B.users.supervisor && j3c?.copy === true, `asked=${askedSup} ${j3b?.state} by=${j3b?.resolvedBy === B.users.supervisor ? 'supervisor' : j3b?.resolvedBy} copy=${j3c?.copy}`)
   await D('resolve', { jobId: after3.v.jobId, outcome: 'CANCEL' })
 
   // ---- 7. Export ----

@@ -278,14 +278,20 @@ try {
   const ui = await page.locator('#devicesHub').innerText()
   const unkBtns = await page.locator('#devicesHub li:has-text("Resultado desconocido") button').allInnerTexts()
   step('U2. jobs screen: the UNKNOWN job offers only "Si salio / No salio / Cancelar" - there is no generic retry, resend or alternate for it', /Resultado desconocido/.test(ui) && unkBtns.includes('Si salio el papel') && unkBtns.includes('No salio') && !unkBtns.some((t) => /Enviar|Reintentar|alterna/i.test(t)), unkBtns.join(','))
-  await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED' })
+  const opRes = await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED' }); const opCancel = await D('resolve', { jobId: jP.jobId, outcome: 'CANCEL' })
+  const badPinRes = await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED', approver: { userId: B.users.supervisor, pin: '000000' } })
+  await login(B.users.plain, PIN.plain); const plainRes = await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED', approver: sup }); const plainRetry = await D('retry', { jobId: jP.jobId }); await login(B.users.cashier, PIN.cashier)
+  const rcBefore = docsOf(rcA).length + docsOf(rcB).length
+  const supResJ = await D('resolve', { jobId: jP.jobId, outcome: 'NOT_PRINTED', approver: sup }); const supAgain = await D('resolve', { jobId: jP.jobId, outcome: 'PRINTED', approver: sup })
+  await sleep(500)
+  step('U2b. resolving the UNKNOWN job: the cashier (receipt reader) is refused for NOT_PRINTED and CANCEL (SUPERVISOR_REQUIRED), a wrong supervisor PIN is refused, a user without receipt rights can neither resolve nor resend; the supervisor PIN closes it CANCELLED/RESOLVED_NOT_PRINTED with the supervisor recorded, a second resolution is refused, and resolving sent nothing to any receiver', opRes.v?.reason === 'SUPERVISOR_REQUIRED' && opCancel.v?.reason === 'SUPERVISOR_REQUIRED' && badPinRes.v?.reason === 'APPROVER_PIN' && !plainRes.ok && !plainRetry.ok && supResJ.ok && supResJ.v.job.state === 'CANCELLED' && supResJ.v.job.error === 'RESOLVED_NOT_PRINTED' && supResJ.v.job.resolvedBy === B.users.supervisor && /INVALID_TRANSITION/.test(why(supAgain)) && docsOf(rcA).length + docsOf(rcB).length === rcBefore, `${why(opRes)} ${why(opCancel)} ${why(badPinRes)} plain:${why(plainRes)}/${why(plainRetry)} sup:${supResJ.v?.job?.state}/${supResJ.v?.job?.error} again:${why(supAgain)}`)
   const rA = docsOf(rcA).length, rBn = docsOf(rcB).length
   const mv = await D('reassign', { jobId: jP.jobId })
   const nj = mv.v?.jobId; const sent = nj ? await PR('print', { jobId: nj }) : null
   await until(async () => docsOf(rcB).length > rBn, 6000, 100)
   const newB = docsOf(rcB).at(-1)?.buf
   const docsFor = await jobsOf(saleP.saleId)
-  step('U3. after a person says the paper did not come out, the alternate takes it: one new job on Cocina LAN with the SAME issued document (same folio text), the old one CANCELLED and linked; the original printer received nothing more', mv.ok && sent?.ok && newB && hasText(newB, saleP.folio) && docsOf(rcA).length === rA && peek((db) => db.prepare('SELECT replaces_job AS r FROM print_job WHERE job_id=?').get(nj).r) === jP.jobId && (await D('job', { jobId: jP.jobId })).v.job.state === 'CANCELLED' && docsFor.filter((j) => j.state !== 'CANCELLED').length === 1, `${why(mv)}`)
+  step('U3. after a supervisor says the paper did not come out, the alternate takes it: one new job on Cocina LAN with the SAME issued document (same folio text), the old one CANCELLED and linked; the original printer received nothing more', mv.ok && sent?.ok && newB && hasText(newB, saleP.folio) && docsOf(rcA).length === rA && peek((db) => db.prepare('SELECT replaces_job AS r FROM print_job WHERE job_id=?').get(nj).r) === jP.jobId && (await D('job', { jobId: jP.jobId })).v.job.state === 'CANCELLED' && docsFor.filter((j) => j.state !== 'CANCELLED').length === 1, `${why(mv)}`)
   const fx2 = await live()
   step('U4. across the whole UNKNOWN/alternate round only the sale made on purpose changed commerce (one sale, one cash movement)', fx2.sales === fx1.sales + 1 && fx2.movements === fx1.movements + 1, `${JSON.stringify(fx1)} -> ${JSON.stringify(fx2)}`)
   await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'tcp-connect-timeout' } }); await login(B.users.cashier, PIN.cashier)

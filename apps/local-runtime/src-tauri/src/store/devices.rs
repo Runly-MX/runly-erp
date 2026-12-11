@@ -188,19 +188,31 @@ impl Store {
 
     /// Manual substitution on the purpose's alternate. Only a job that CERTAINLY did not go out (FAILED/QUEUED) can move; an
     /// UNKNOWN one must first be resolved by a person. The new job points at the old one; the old one is closed, never reused.
-    pub fn job_reassign(&mut self, who: &Who, job: &str, now: i64) -> Result<Value, String> {
+    pub fn job_reassign(&mut self, who: &Who, job: &str, now: i64) -> Result<Value, String> { self.job_replace(who, job, true, now) }
+
+    /// A resend after an incident is a NEW job pointing at the old one (`replaces_job`), never the old one again, and never
+    /// more than one per old job. Allowed from FAILED/QUEUED (certainly not out) or from a job a supervisor closed as
+    /// RESOLVED_NOT_PRINTED; an UNKNOWN one must be resolved first. `alternate`: the purpose's alternate printer, else the
+    /// same device/printer. No sale, folio, payment or movement is created (the job only references the issued document).
+    pub fn job_replace(&mut self, who: &Who, job: &str, alternate: bool, now: i64) -> Result<Value, String> {
         let j = self.job_get(who, job)?;
-        match j["state"].as_str().unwrap_or("") { "FAILED" | "QUEUED" => {} "UNKNOWN" => return Err("RESOLVE_FIRST".into()), s => return Err(format!("JOB_NOT_REASSIGNABLE:{s}")) }
+        let state = j["state"].as_str().unwrap_or("");
+        match state { "FAILED" | "QUEUED" => {} "CANCELLED" if j["error"] == "RESOLVED_NOT_PRINTED" => {} "UNKNOWN" => return Err("RESOLVE_FIRST".into()), s => return Err(format!("JOB_NOT_REASSIGNABLE:{s}")) }
+        let taken: i64 = self.conn.query_row("SELECT COUNT(*) FROM print_job WHERE replaces_job=?1", [job], |r| r.get(0)).map_err(db_err)?;
+        if taken > 0 { return Err("ALREADY_REPLACED".into()); }
         let kind = j["docKind"].as_str().unwrap_or("");
-        let purpose = purpose_of(kind).ok_or("JOB_NOT_REASSIGNABLE:KIND")?;
-        let alt: Option<String> = self.conn.query_row("SELECT alternate_device_id FROM device_role WHERE company_id=?1 AND terminal_id=?2 AND purpose=?3", [who.company, who.terminal, purpose], |r| r.get(0)).optional().map_err(db_err)?.flatten();
-        let alt = alt.ok_or("NO_ALTERNATE")?;
-        let d = self.device_row(&self.conn, who, &alt)?.filter(|d| d.enabled).ok_or("DEVICE_NOT_AVAILABLE")?;
+        let (dev, name) = if alternate {
+            let purpose = purpose_of(kind).ok_or("JOB_NOT_REASSIGNABLE:KIND")?;
+            let alt: Option<String> = self.conn.query_row("SELECT alternate_device_id FROM device_role WHERE company_id=?1 AND terminal_id=?2 AND purpose=?3", [who.company, who.terminal, purpose], |r| r.get(0)).optional().map_err(db_err)?.flatten();
+            let alt = alt.ok_or("NO_ALTERNATE")?;
+            let d = self.device_row(&self.conn, who, &alt)?.filter(|d| d.enabled).ok_or("DEVICE_NOT_AVAILABLE")?;
+            (Some(alt), Some(d.name))
+        } else { (j["deviceId"].as_str().map(String::from), j["printer"].as_str().map(String::from)) };
         let tx = self.begin()?;
-        let note = format!("Reasignada desde {} a {}", &job[..8.min(job.len())], d.name);
-        let id = self.job_insert(&tx, who, kind, j["docId"].as_str(), "MANUAL", Some(&d.name), Some(&note), now)?;
-        tx.execute("UPDATE print_job SET device_id=?2, printer=?3, replaces_job=?4 WHERE job_id=?1", params![id, alt, d.name, job]).map_err(db_err)?;
-        tx.execute("UPDATE print_job SET state='CANCELLED', error='REASSIGNED', resolved_by=?2, updated_at=?3 WHERE job_id=?1", params![job, who.user, now]).map_err(db_err)?;
+        let note = if alternate { format!("Reasignada desde {} a {}", &job[..8.min(job.len())], name.as_deref().unwrap_or("-")) } else { format!("Reenvio del trabajo {}", &job[..8.min(job.len())]) };
+        let id = self.job_insert(&tx, who, kind, j["docId"].as_str(), "MANUAL", name.as_deref(), Some(&note), now)?;
+        tx.execute("UPDATE print_job SET device_id=COALESCE(?2,device_id), printer=COALESCE(?3,printer), replaces_job=?4 WHERE job_id=?1", params![id, dev, name, job]).map_err(db_err)?;
+        if state != "CANCELLED" { tx.execute("UPDATE print_job SET state='CANCELLED', error=?4, resolved_by=?2, updated_at=?3 WHERE job_id=?1", params![job, who.user, now, if alternate { "REASSIGNED" } else { "RESENT" }]).map_err(db_err)?; }
         tx.commit().map_err(db_err)?;
         Ok(json!({ "ok": true, "jobId": id, "replaces": job }))
     }

@@ -13,6 +13,8 @@
     PRINT_FAULT_INJECTED: 'Fallo de impresion simulado (laboratorio)', JOB_NOT_FOUND: 'Impresion no encontrada', VERSION_CONFLICT: 'La configuracion cambio en otra ventana: vuelve a abrirla',
     PRINTER_REQUIRED: 'Elige una impresora para imprimir automaticamente', SESSION_NOT_CLOSED: 'El corte existe solo para cajas cerradas', SESSION_NOT_FOUND: 'Caja no encontrada', EXPORT_DIR: 'No se pudo preparar la carpeta de exportacion',
     INTERRUPTED_WHILE_SENDING: 'El equipo se cerro mientras se enviaba', OPERATOR_NOT_PRINTED: 'El operador indico que no salio el papel',
+    RESOLVED_NOT_PRINTED: 'Un supervisor indico que no salio el papel', RESENT: 'Reenviado como un trabajo nuevo', ALREADY_REPLACED: 'Este trabajo ya se reenvio', RESOLVE_FIRST: 'Primero confirma si salio el papel',
+    SUPERVISOR_REQUIRED: 'Se necesita la autorizacion de un supervisor', APPROVER_NOT_AUTHORIZED: 'El supervisor no tiene ese permiso', APPROVER_PIN: 'PIN de supervisor incorrecto o bloqueado', SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona',
   })
   const JOB = { QUEUED: ['En cola', 'warn'], SENDING: ['Enviando...', 'warn'], SUBMITTED: ['Enviado a la impresora (no confirmado)', 'ok'], FAILED: ['Fallo la impresion', 'bad'],
     UNKNOWN: ['Resultado desconocido: revisa si salio el papel', 'bad'], CANCELLED: ['Impresion cancelada', ''], PRINTED_CONFIRMED: ['Impresion confirmada por el operador', 'ok'], NONE: ['Sin imprimir', ''] }
@@ -23,6 +25,33 @@
   async function call(fn, okMsg) {
     try { const r = await fn(); if (r?.ok === false && r.reason) { P.say(P.explain(r), 'bad'); return null } if (okMsg) P.say(okMsg, 'ok'); return r }
     catch (e) { P.say(P.explain(e), 'bad'); return null }
+  }
+  /** Supervisor id + PIN typed for one call (never stored). */
+  function askSupervisor(box) {
+    return new Promise((resolve) => {
+      const u = el('input', { placeholder: 'ID del supervisor' }), p = el('input', { type: 'password', placeholder: 'PIN del supervisor' })
+      u.setAttribute('aria-label', 'ID del supervisor'); p.setAttribute('aria-label', 'PIN del supervisor')
+      const row = el('div', { className: 'row' }, u, p, btn('Autorizar', () => end({ userId: u.value.trim(), pin: p.value })), btn('Cancelar', () => end(null), true))
+      const end = (v) => { row.remove(); resolve(v?.userId && v?.pin ? v : null) }
+      box.append(row); u.focus()
+    })
+  }
+  /** A person's decision about a job. Rust asks for a supervisor when the result was unknown or the paper did not come out. */
+  async function resolveJob(jobId, outcome, box, okMsg) {
+    let r = await invoke('pos_doc', { action: 'resolve', args: { jobId, outcome } }).catch((e) => { P.say(P.explain(e), 'bad'); return null })
+    if (r?.reason === 'SUPERVISOR_REQUIRED') {
+      P.say(P.explain(r), 'warn')
+      const approver = await askSupervisor(box); if (!approver) return null
+      return call(() => doc('resolve', { jobId, outcome, approver }), okMsg)
+    }
+    if (r?.ok === false) { P.say(P.explain(r), 'bad'); return null }
+    if (r && okMsg) P.say(okMsg, 'ok')
+    return r
+  }
+  /** Resend after an incident: a NEW job linked to the old one (never the old one again), then sent. */
+  async function resendJob(jobId, where) {
+    const r = await call(() => doc('retry', { jobId }), 'Se creo un trabajo nuevo para reenviar'); if (!r) return null
+    return dispatch(r.jobId, where)
   }
   let shown = null // { kind, id } of the document on screen (Ctrl+P prints it, Ctrl+E exports it)
 
@@ -132,10 +161,11 @@
     const acts = []
     if (['QUEUED', 'FAILED'].includes(j.state)) acts.push(btn('Reintentar', () => dispatch(j.jobId, where), true))
     if (['SUBMITTED', 'UNKNOWN'].includes(j.state)) {
-      acts.push(btn('Si salio el papel', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'PRINTED' }), 'Confirmado')) jobs() }, true))
-      acts.push(btn('No salio', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'NOT_PRINTED' }), 'Marcado como no impreso: puedes reintentar')) jobs() }, true))
+      acts.push(btn('Si salio el papel', async () => { if (await resolveJob(j.jobId, 'PRINTED', $('tillform'), 'Confirmado')) jobs() }, true))
+      acts.push(btn('No salio', async () => { if (await resolveJob(j.jobId, 'NOT_PRINTED', $('tillform'), 'Marcado como no impreso: puedes reenviarlo como trabajo nuevo')) jobs() }, true))
     }
-    if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) acts.push(btn('Cancelar', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'CANCEL' }), 'Impresion cancelada')) jobs() }, true))
+    if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) acts.push(btn('Cancelar', async () => { if (await resolveJob(j.jobId, 'CANCEL', $('tillform'), 'Impresion cancelada')) jobs() }, true))
+    if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED') acts.push(btn('Reenviar', async () => { await resendJob(j.jobId, where); jobs() }, true))
     const what = { SALE: 'Comprobante', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind
     return el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${what}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}` }), where, el('span', { className: 'row' }, ...acts))
   }
@@ -170,5 +200,5 @@
     else if (e.ctrlKey && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); if (shown) exportDoc(shown.kind, shown.id, 'PDF') }
     else if (e.key === 'F11') { e.preventDefault(); jobs() }
   })
-  window.runlyDocs = { afterSale, showClose, showSale, preview, printDoc, dispatch }
+  window.runlyDocs = { afterSale, showClose, showSale, preview, printDoc, dispatch, resolveJob, resendJob, askSupervisor }
 })()
