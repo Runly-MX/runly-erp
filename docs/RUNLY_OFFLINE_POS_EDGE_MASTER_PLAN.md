@@ -1056,3 +1056,13 @@ Detalle en `docs/RUNLY_EDGE_F03E_RELEASE_CANDIDATE.md`; guías en `docs/RUNLY_ED
   - Piloto controlado: NO APTO hasta cumplir las condiciones de distribución.
   - Inicio de F04: APTO CON CONDICIONES, solo con autorización.
   - Producción: NO APTO.
+
+## 39. Anexo F04-A (2026-12-10): Device Hub Core e impresión térmica Windows
+
+Informe: `docs/RUNLY_DEVICE_HUB_F04A_CORE_WINDOWS_PRINTING.md`.
+
+- **Entregado.** Generador ESC/POS en Rust (PC858, 58/80 mm, raster, QR, códigos de barras, corte por perfil), adaptador `ESCPOS_RAW` por el spooler de Windows junto al `WINDOWS_GDI` existente, perfiles y alias por terminal (migración local 13), hash y largo del payload en cada trabajo, pantalla de Device Hub en el POS, contrato cerrado de solicitudes de dispositivo en `packages/local-identity`, laboratorio `device-hub-lab.mjs` (20/20) y regresiones de receipt, till, refund y pos-lab en verde.
+- **No entregado.** Hardware físico, red, Bluetooth, cajón, escáneres configurables, consumidor RME3, pasada release propia, `https-lab`/Edge sin reejecutar, B3-19/S8 sin integrar, servicio de Windows.
+- **Ajuste a la especificación F04.** TCP 9100, serie y cajón pasan de F04a a F04-B; lectores a F04-C.
+- **Dictámenes.** Cierre de F04-A: APTO CON CONDICIONES. Hardware físico: NO APTO. Inicio de F04-B: APTO CON CONDICIONES, solo con autorización. Producción y piloto: NO APTO.
+

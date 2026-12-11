@@ -121,3 +121,20 @@ fn profiles_are_consistent() {
     }
     assert_eq!(default_profile(58).paper_mm, 58);
 }
+
+#[test]
+fn rendering_a_long_receipt_with_a_logo_is_far_below_the_till_budget() {
+    let mut lines: Vec<Line> = (0..200).map(|i| Line::Text { t: format!("Producto {i} con \u{f1} y acentos \u{e1}\u{e9}  10.00"), b: (i % 7 == 0) as u8 }).collect();
+    lines.insert(0, Line::Logo { logo: "x".into() });
+    let logo = Some((576u32, 200u32, vec![true; 576 * 200]));
+    let mut ms = vec![];
+    for _ in 0..30 {
+        let t = std::time::Instant::now();
+        let r = render(p80(), &from_lines(&lines, logo.clone())).unwrap();
+        ms.push(t.elapsed().as_secs_f64() * 1000.0);
+        assert!(r.bytes.len() > 10_000);
+    }
+    ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    println!("RENDER_MS p50={:.3} p95={:.3} max={:.3}", ms[15], ms[28], ms[29]);
+    assert!(ms[28] < 50.0, "debug build p95 {:.1} ms", ms[28]);
+}
