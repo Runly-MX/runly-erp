@@ -84,6 +84,11 @@ test('a fast burst ending in Enter is a scan: Enter swallowed, the field rolled 
   assert.equal(r.input.value, '', 'taken at once: the next keys start a new value')
   r.type('SKU-8', 150); r.key('Enter', 150); await r.settle()
   assert.deepEqual(r.got.slice(-2), [['MANUAL', 'SKU-9'], ['MANUAL', 'SKU-8']], 'two reads, never "SKU-9SKU-8"')
+  let blocked = false
+  const b = rig({ blocked: () => blocked }); blocked = true
+  b.type('SKU-7', 150); const ent = b.key('Enter', 150)
+  await b.settle()
+  assert.ok(ent.prevented); assert.equal(b.input.value, 'SKU-7', 'blocked: the text is kept'); assert.equal(b.e.stats().blocked, 1, 'answered BLOCKED (the person is told)'); assert.deepEqual(b.got, [])
 })
 
 test('Tab suffix and a configured prefix (profile origin; the reader never types into the field)', async () => {

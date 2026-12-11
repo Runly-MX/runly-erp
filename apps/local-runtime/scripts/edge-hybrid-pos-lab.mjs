@@ -230,6 +230,7 @@ try {
   const contState = (await T1.inv('edge_contingency_status')).v?.state ?? (await T1.inv('identity_status')).v?.contingency?.state
   step('HP1. register 1 (Edge down, contingency active) gets a LAN printer for sales, AUTO printing and a cash drawer wired to it through the Device Hub (screen for the drawer, Hub commands for the printer); a supervisor configures it',
     !!lan && roleOk && auto.v?.ok !== false && !!auto.v && drawer?.parentDeviceId === lan?.deviceId && drawer?.openOn?.includes('SALE'), `lan=${lan?.deviceId?.slice(0, 8)} role=${roleOk} auto=${why(auto)} drawer=${JSON.stringify(drawer ?? null).slice(0, 120)} cont=${contState}`)
+  await T1.page.locator('#tillform button:has-text("Cerrar")').first().click() // F04-C: an open Device Hub blocks reads into the sale
   await as(B.users.cashier, PIN.cashier)
   const salesN = async () => (await till(T1, 'sales', { limit: 200 })).v?.sales ?? []
   const hpBefore = (await salesN()).length

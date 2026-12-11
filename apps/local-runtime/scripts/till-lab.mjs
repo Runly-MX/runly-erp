@@ -196,7 +196,8 @@ try {
   await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
   await page.focus('#chargebox input.cash'); await page.keyboard.type('7501234567890', { delay: 0 }); await page.keyboard.press('Enter'); await sleep(400)
   const burst = await msg(), n2 = await salesN(), cashVal = await page.inputValue('#chargebox input.cash')
-  step('C5. a barcode burst typed into the cash field is ignored: no sale, field cleared', /Escaneo ignorado/.test(burst) && n2 === 1 && cashVal === '', `${burst} sales=${n2} field='${cashVal}'`)
+  // F04-C: the Scan Engine refuses the read first (the till.js timing guard stays behind it as defense in depth).
+  step('C5. a barcode burst typed into the cash field is ignored: no sale, field cleared', /Escaneo ignorado|Lectura rechazada: termina primero el cobro/.test(burst) && n2 === 1 && cashVal === '', `${burst} sales=${n2} field='${cashVal}'`)
   await page.click('#chargebox button:has-text("Exacto")'); await page.focus('#chargebox input.cash'); await page.keyboard.press('Enter')
   const done2 = await until(async () => /Venta confirmada/.test(await box()) && box(), 10000, 50)
   step('C6. the exact-amount button charges with change 0.00 and the next folio', /LAB-C01-00000002/.test(done2) && /Cambio 0\.00/.test(done2), done2)

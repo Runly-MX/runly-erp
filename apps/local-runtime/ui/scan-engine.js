@@ -196,10 +196,12 @@ function attachKeyboard({ target, engine, profile, now = () => performance.now()
         if (b.chars.length >= 3 && engine.isBlocked()) { swallow(e); restore(b); send(b, body, prefixed, p); return }
       }
       const ctx = engine.active()
-      if (e.key === 'Enter' && ctx?.input && e.target === ctx.input && !engine.isBlocked()) {
+      if (e.key === 'Enter' && ctx?.input && e.target === ctx.input) {
         swallow(e)
-        // Taken and cleared at once: keys typed while this read is still being handled start a new value, never append to it.
-        const raw = ctx.input.value; ctx.input.value = ''
+        // Taken and cleared at once: keys typed while this read is still being handled start a new value, never append to
+        // it. Blocked: the text stays and the engine answers BLOCKED, so the person is told why nothing happened.
+        const raw = ctx.input.value
+        if (!engine.isBlocked()) ctx.input.value = ''
         if (raw.trim()) engine.submit({ raw, origin: 'MANUAL', transport: 'KEYBOARD' })
       }
       return

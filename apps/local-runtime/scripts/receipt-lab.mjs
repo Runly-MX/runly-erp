@@ -154,6 +154,7 @@ try {
   step('D3. "Imprimir prueba" produces a real spool job (Print to PDF, output file of the lab) reported as SUBMITTED, never as printed', testRun.ok && testRun.v.job.state === 'SUBMITTED' && Number.isInteger(testRun.v.job.spoolJob) && await pdfOk(test.v.jobId), JSON.stringify(testRun.v?.job ?? testRun.e).slice(0, 160))
 
   // ---- 3. Sale with AUTO printing ----
+  await page.locator('#tillform button:has-text("Cerrar")').first().click() // F04-C: an open devices panel blocks reads into the sale
   await login(B.users.cashier, PIN.cashier)
   await page.click('#tillOpen'); await answer('500.00')
   await until(async () => (await T('current')).v?.state === 'OPEN')

@@ -108,7 +108,7 @@
   let filters = {}
   async function history(more) {
     if (!more) {
-      const f = el('div', { className: 'row' })
+      const f = el('div', { className: 'row' }); f.dataset.scanFree = '1' // search filters, not a till action: a read may still go to the sale
       const folio = el('input', { placeholder: 'Folio', value: filters.folio ?? '' }); folio.setAttribute('aria-label', 'Filtrar por folio')
       const day = el('input', { type: 'date', value: filters.day ?? '' }); day.setAttribute('aria-label', 'Filtrar por dia')
       const min = el('input', { placeholder: 'Total minimo', inputMode: 'decimal', value: filters.minTotal ?? '', style: 'width:120px' }); min.setAttribute('aria-label', 'Total minimo')

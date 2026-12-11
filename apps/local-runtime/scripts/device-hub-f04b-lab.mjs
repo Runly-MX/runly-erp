@@ -99,6 +99,8 @@ const tillout = () => page.evaluate(() => document.getElementById('tillout').tex
 async function scan(code) { await page.focus('#scan'); await page.fill('#scan', ''); await page.keyboard.type(code, { delay: 0 }); await page.keyboard.press('Enter'); await sleep(80) }
 async function answer(text) { const i = page.locator('#tillform input').last(); await i.waitFor({ timeout: 5000 }); await i.fill(text); await i.press('Enter'); await sleep(150) }
 async function uiSale(code) {
+  // F04-C: an open devices panel blocks reads into the sale; close it (its own Cerrar button) like a cashier would.
+  await page.evaluate(() => [...document.querySelectorAll('#tillform button')].find((b) => b.textContent === 'Cerrar')?.click())
   await page.evaluate(() => window.runlyPos.clear()); await scan(code)
   await page.keyboard.press('F8')
   await page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })

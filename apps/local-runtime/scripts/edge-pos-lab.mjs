@@ -176,7 +176,8 @@ try {
   const cart = (t, a, x) => ev(t, ([a, x]) => window.runlyPos.cart(a, x ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
   const till = (t, a, x) => ev(t, ([a, x]) => window.runlyTill.till(a, x ?? {}).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
   const uiPrepare=async(t,sku,qty=1)=>{
-    await t.page.evaluate(()=>{window.runlyPos.clear();return window.runly.refresh()})
+    // F04-C: an open refund panel blocks reads into the sale; close it like a cashier would before selling.
+    await t.page.evaluate(()=>{window.runlyRefund?.close();window.runlyPos.clear();return window.runly.refresh()})
     for(let i=0;i<qty;i++){await t.page.locator('#scan').fill(sku);await t.page.locator('#scan').press('Enter');await sleep(120)}
     await t.page.keyboard.press('F8');await t.page.locator('#chargebox input.cash').waitFor({timeout:15000})
     await t.page.locator('#chargebox input.cash').fill('500')
