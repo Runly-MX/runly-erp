@@ -265,12 +265,14 @@ export function RunlyTable({
   // The list's last page / search / filters / sort are restored on mount; a deep
   // link (initialFilters / initialSearch) wins over them.
   const viewScope = tableKey && !adapters?.sessionId ? `${companyId ?? ""}::${tableKey}` : null;
-  const [restored] = useState(() => loadTableViewState(viewScope));
   const hasDeepLink = Boolean(initialSearch) || Object.values(initialFilters ?? {}).some(Boolean);
+  const [restored] = useState(() => loadTableViewState(viewScope));
+  // A deep link starts from a clean search and filters: leftovers would hide the rows it points to.
+  const restoredQuery = hasDeepLink ? null : restored;
   const [page, setPage] = useState(() => (!hasDeepLink && Number(restored?.page) > 1 ? Number(restored.page) : 1));
   // `searchInput` follows the keystrokes; `search` (what the API receives) trails by 300ms.
-  const [searchInput, setSearchInput] = useState(initialSearch || restored?.search || "");
-  const [search, setSearch] = useState(initialSearch || restored?.search || "");
+  const [searchInput, setSearchInput] = useState(initialSearch || restoredQuery?.search || "");
+  const [search, setSearch] = useState(initialSearch || restoredQuery?.search || "");
   useEffect(() => {
     if (searchInput === search) return undefined;
     const timer = setTimeout(() => {
@@ -283,7 +285,7 @@ export function RunlyTable({
   // (e.g. ?serialNumber=) whose control is gone would silently narrow the list.
   const [filterValues, setFilterValues] = useState(() => {
     const known = { ...clearAllPatch(filterBarFilters), ...(externalFilters ?? {}) };
-    const kept = Object.entries(restored?.filters ?? {}).filter(([key]) => key in known);
+    const kept = Object.entries(restoredQuery?.filters ?? {}).filter(([key]) => key in known);
     return { ...Object.fromEntries(kept), ...(initialFilters ?? {}) };
   });
   const filterValuesRef = useRef(filterValues);
