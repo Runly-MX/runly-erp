@@ -214,14 +214,15 @@ export default function FilesScreen() {
     search: queryParams.q,
     filters: {
       enabled: queryParams.enabled,
-      searchIn: queryParams.searchIn,
+      // "all" is the default, shown as "Todos" (no filter chip).
+      searchIn: queryParams.searchIn === "all" ? "" : queryParams.searchIn,
       kind: queryParams.kind,
       moduleKey: queryParams.moduleKey,
     },
     sort: { by: queryParams.sortBy, dir: queryParams.sortDir },
     setSearch: (q) => changeQuery({ q }),
     setFilters: (filters) =>
-      changeQuery({ enabled: "", kind: "", moduleKey: "", ...filters }),
+      changeQuery({ enabled: "", kind: "", moduleKey: "", searchIn: "", ...filters }),
     setSort: (sort) => changeQuery({ sortBy: sort.by, sortDir: sort.dir }),
   };
   const resetSelection = explorerState.setSelectedIds;
