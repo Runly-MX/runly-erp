@@ -4,11 +4,15 @@ import { Button, Input, Popover, PopoverAnchor, PopoverContent, Skeleton, cn } f
 import { useCoverUrls, useDebouncedValue, useLabelAssetSearch } from '../../hooks/useLabelStudio.js'
 import { decideManualEntry } from '../../lib/scan-kiosk.js'
 import { normalizeScanCode } from '../../lib/scan-session.js'
+import { useScanContext } from '../../../../lib/scanEngine.js'
 import { AssetMatchContext, AssetThumb } from '../AssetSearchParts.jsx'
 import { InventoryAdminStatusBadge } from '../InventoryAdminStatusBadge.jsx'
 
 const SUGGESTIONS = 8
 const MIN_SEARCH = 2
+// F04-C reference consumer of the shared Scan Engine: a reader burst (fast keys + Enter) while this field has focus is a
+// lookup of that exact code. A person's Enter is not taken over: it keeps the suggestion logic below (no `input` given).
+const SCAN_CONTEXT = { id: 'inventory.lookup', kind: 'INVENTORY_LOOKUP', consumer: 'runly.inventory', normalize: { trim: true } }
 
 // "Buscar o escribir código": live suggestions from the same search as the
 // Inventario list (GET /inventory/items?search=, inventory-search-service), and
@@ -31,6 +35,13 @@ export const ScanSearchField = forwardRef(function ScanSearchField({ value, onCh
   const ready = enabled && debounced === term && query.isSuccess && !query.isPlaceholderData && !query.isFetching
 
   useEffect(() => { setActiveIndex(-1); setHint(null) }, [term])
+
+  useScanContext(SCAN_CONTEXT, focused, (event) => {
+    const code = normalizeScanCode(event.value) // inventory's own normalization (folio, serie, n.º de activo, QR link)
+    if (!code) return { status: 'REJECTED', reason: 'EMPTY' }
+    onResolve(code); onChange(''); setActiveIndex(-1)
+    return { status: 'ACCEPTED' }
+  })
 
   const open = focused && term.length >= MIN_SEARCH && (suggestions.length > 0 || query.isFetching || ready)
 
