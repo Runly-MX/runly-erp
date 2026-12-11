@@ -32,7 +32,7 @@ impl Runtime {
         let kind = a["kind"].as_str().unwrap_or("SALE");
         let (capname, intent) = match action {
             "printerSet" | "deviceDisable" | "roleSet" => ("printer.manage", "create"),
-            "diagnostics" => ("printer.manage", "read"),
+            "diagnostics" | "manageCheck" => ("printer.manage", "read"),
             "reassign" | "actionResolve" => ("receipt.read", "create"),
             "enqueue" => (Self::doc_cap(kind), "create"),
             "resolve" => ("receipt.read", "create"),
@@ -55,6 +55,7 @@ impl Runtime {
             "reassign" => st.job_reassign(&who, arg(a, "jobId")?, now)?,
             "actionsList" => st.actions_list(&who, a["open"] == json!(true), a["limit"].as_i64().unwrap_or(50))?,
             "diagnostics" => st.device_diagnostics(&who, now)?,
+            "manageCheck" => json!({ "ok": true }),
             // A person's decision about a drawer pulse of unknown result: only a supervisor, never the system.
             "actionResolve" => { if !who.is_supervisor { return Ok(json!({ "ok": false, "reason": "SUPERVISOR_REQUIRED" })); } st.action_resolve(&who, arg(a, "actionId")?, arg(a, "outcome")?, now)? }
             "jobs" => st.print_jobs(&who, a)?,
@@ -76,6 +77,8 @@ impl Runtime {
                 // A reprint says when and by whom, on the paper itself; it creates no sale, folio, payment or movement.
                 let note = (origin == "REPRINT").then(|| format!("Reimpresion {} por {}{}", crate::localtime::local_text(now), c.name(&c.user).unwrap_or_else(|| c.user.chars().take(8).collect()), reason.map(|r| format!(" ({r})")).unwrap_or_default()));
                 let job = st.job_enqueue(&who, kind, a["id"].as_str(), origin, note.as_deref(), now)?;
+                // A test page may target one registered printer (any other document follows its purpose).
+                if kind == "TEST" { if let Some(dev) = a["deviceId"].as_str() { st.job_route_attach(&st.conn, &who, &job, "TEST", Some(dev))?; } }
                 json!({ "ok": true, "jobId": job })
             }
             _ => unreachable!(),

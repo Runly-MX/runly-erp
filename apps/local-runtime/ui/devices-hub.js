@@ -1,0 +1,225 @@
+// Device Hub (F04-B): several printers per terminal, purposes with a MANUAL alternate, one cash drawer, jobs/incidents and a
+// sanitized diagnostic. Rust validates and decides everything; this file only shows what it returned. Nothing here claims a
+// physical result: "alcanzable" = a TCP connection opened, "enviado" = bytes handed to the transport, and only a person who
+// saw the paper (or the drawer open) confirms. BLE is not offered.
+(() => {
+  const P = window.runlyPos
+  const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
+  const doc = (action, args = {}) => invoke('pos_doc', { action, args })
+  const printCmd = (action, args = {}) => invoke('pos_print', { action, args })
+  Object.assign(P.ERR, {
+    DEST_NOT_PRIVATE: 'Esa direccion no es de la red local: solo se permiten impresoras en la red privada', DEST_LOOPBACK: 'Esa direccion apunta a este mismo equipo', DEST_NOT_ALLOWED: 'Direccion no permitida para impresoras',
+    DEST_PORT_NOT_ALLOWED: 'Puerto no permitido: usa uno entre 9100 y 9109', DEST_UNRESOLVED: 'No se pudo resolver el nombre de la impresora', DEST_HOST_INVALID: 'El nombre o la direccion no son validos',
+    TCP_CONNECT_TIMEOUT: 'La impresora no respondio a tiempo: revisa que este encendida y en la misma red', TCP_CONNECT_REFUSED: 'La impresora rechazo la conexion: revisa el puerto', TCP_CONNECT_FAILED: 'No se pudo conectar con la impresora',
+    TCP_WRITE_FAILED: 'No se pudo enviar el documento a la impresora', TCP_WRITE_PARTIAL: 'La conexion se perdio a media impresion: puede haber salido papel incompleto', TCP_WRITE_TIMEOUT: 'La impresora no confirmo la recepcion: revisa si salio el papel',
+    BT_PORT_NOT_AVAILABLE: 'Ese puerto Bluetooth no esta disponible en este equipo', BT_WRITE_PARTIAL: 'El enlace Bluetooth se corto a media impresion', BT_WRITE_TIMEOUT: 'El enlace Bluetooth no respondio', BT_LINK_LOST_AFTER_WRITE: 'Se perdio el enlace Bluetooth despues de enviar: revisa el papel',
+    DEVICE_NOT_AVAILABLE: 'El dispositivo ya no esta disponible', DEVICE_NOT_FOUND: 'No se encontro el dispositivo', VERSION_CONFLICT: 'Otro cambio se guardo antes: abre de nuevo la pantalla', TOO_MANY_DEVICES: 'Se alcanzo el maximo de impresoras por caja',
+    ALTERNATE_SAME: 'La alterna debe ser distinta de la principal', ALTERNATE_NEEDS_MAIN: 'Elige primero la impresora principal', NO_ALTERNATE: 'Este tipo de documento no tiene impresora alterna', RESOLVE_FIRST: 'Primero confirma si salio el papel: no se reenvia lo que pudo imprimirse',
+    DRAWER_NEEDS_ESCPOS_PRINTER: 'El cajon necesita una impresora ESC/POS (no el controlador de Windows)', DRAWER_PARENT: 'Elige la impresora a la que esta conectado el cajon', DRAWER_ALREADY: 'Esta caja ya tiene un cajon configurado', DRAWER_NOT_CONFIGURED: 'No hay cajon configurado',
+    DRAWER_MANUAL_DISABLED: 'La apertura manual esta desactivada', SUPERVISOR_REQUIRED: 'Se necesita la autorizacion de un supervisor', REASON_REQUIRED: 'Escribe el motivo (3 a 120 caracteres)', NO_OPEN_SESSION: 'Abre la caja antes de abrir el cajon',
+    ACTION_EXPIRED: 'La apertura automatica ya no es vigente y no se envio', ACTION_NOT_DISPATCHABLE: 'Esta apertura ya no se puede enviar', JOB_NOT_REASSIGNABLE: 'Este trabajo ya no se puede mover a otra impresora', REQUEST_ID_REUSED: 'La solicitud ya se uso',
+    'INVALID_ARG:host': 'Escribe la direccion o el nombre de la impresora', 'INVALID_ARG:name': 'Escribe un nombre (hasta 60 caracteres)', 'INVALID_ARG:transport': 'Elige como se conecta la impresora', 'INVALID_ARG:target': 'Elige el puerto o la impresora',
+    'INVALID_ARG:timeout': 'Los tiempos de espera no son validos', 'INVALID_ARG:openOn': 'Politica de apertura no valida', 'INVALID_ARG:drawerPin': 'El conector del cajon no es valido',
+  })
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+  const btn = (text, onclick, secondary = true) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
+  const field = (label, control) => { control.setAttribute('aria-label', label); return el('label', { className: 'sub' }, `${label} `, control) }
+  const pill = (t, kind = '') => el('span', { className: `pill ${kind}`, textContent: t })
+  async function call(fn, okMsg) {
+    try { const r = await fn(); if (r?.ok === false && r.reason) { P.say(P.explain(r), 'bad'); return null } if (okMsg) P.say(okMsg, 'ok'); return r }
+    catch (e) { P.say(P.explain(e), 'bad'); return null }
+  }
+  const TRANSPORT = { WINDOWS_GDI: 'Windows (controlador)', WINDOWS_RAW: 'Windows (ESC/POS directo)', TCP: 'Red local (Ethernet / Wi-Fi)', BLUETOOTH_COM: 'Bluetooth Classic (puerto COM)' }
+  const PURPOSE = { SALE: 'Ventas', REFUND: 'Devoluciones', CASH_CLOSE: 'Cortes de caja' }
+  const ACTION = { QUEUED: 'En espera', SENDING: 'Enviando', DELIVERED: 'Comando enviado (sin confirmar)', CONFIRMED: 'Confirmado por una persona', FAILED: 'No se envio', UNKNOWN: 'Resultado desconocido', CANCELLED: 'Cancelada' }
+  const JOB = { QUEUED: 'En espera', SENDING: 'Enviando', SUBMITTED: 'Enviado (falta confirmar papel)', FAILED: 'No se envio', UNKNOWN: 'Resultado desconocido', CANCELLED: 'Cancelada', PRINTED_CONFIRMED: 'Papel confirmado por una persona' }
+  const tone = (s) => (['PRINTED_CONFIRMED', 'CONFIRMED'].includes(s) ? 'ok' : ['FAILED', 'UNKNOWN'].includes(s) ? 'bad' : ['SUBMITTED', 'DELIVERED', 'QUEUED', 'SENDING'].includes(s) ? 'warn' : '')
+  const last = { probe: {} }
+  let hub // container
+  let tab = 'printers'
+
+  async function supervisor(box) {
+    return new Promise((resolve) => {
+      const u = el('input', { placeholder: 'ID del supervisor' }), p = el('input', { type: 'password', placeholder: 'PIN del supervisor' })
+      u.setAttribute('aria-label', 'ID del supervisor'); p.setAttribute('aria-label', 'PIN del supervisor')
+      const row = el('div', { className: 'row' }, u, p, btn('Autorizar', () => end({ userId: u.value.trim(), pin: p.value }), false), btn('Cancelar', () => end(null)))
+      const end = (v) => { row.remove(); resolve(v?.userId && v?.pin ? v : null) }
+      box.append(row); u.focus()
+    })
+  }
+
+  // ---- data -----------------------------------------------------------------------------------------------------
+  async function load() {
+    const [reg, jobs, win, ports] = await Promise.all([call(() => doc('deviceRegistry')), call(() => doc('jobs', { limit: 40 })), call(() => printCmd('printers')), call(() => printCmd('ports'))])
+    return reg ? { reg, jobs: jobs?.jobs ?? [], win: win?.printers ?? [], ports: ports?.ports ?? [] } : null
+  }
+  const testLevel = (d, jobs) => {
+    const j = jobs.find((x) => x.docKind === 'TEST' && x.deviceId === d.deviceId)
+    if (!j) return 'Sin prueba en esta impresora'
+    return { PRINTED_CONFIRMED: 'Prueba confirmada por una persona', SUBMITTED: 'Prueba enviada: falta confirmar el papel', UNKNOWN: 'La ultima prueba quedo sin resultado', FAILED: 'La ultima prueba fallo' }[j.state] ?? 'Prueba en curso'
+  }
+
+  // ---- printers -------------------------------------------------------------------------------------------------
+  async function printTest(deviceId, box) {
+    const q = await call(() => doc('enqueue', { kind: 'TEST', origin: 'TEST', deviceId })); if (!q) return
+    const st = el('span'); box.append(st)
+    const r = await window.runlyDocs.dispatch(q.jobId, st)
+    if (r?.error) return
+    const row = el('div', { className: 'row' }, el('span', { className: 'sub', textContent: 'Salio el papel con la prueba legible? (enviado no significa impreso)' }),
+      btn('Si, salio', async () => { if (await call(() => doc('resolve', { jobId: q.jobId, outcome: 'PRINTED' }), 'Prueba confirmada')) render() }),
+      btn('No salio', async () => { if (await call(() => doc('resolve', { jobId: q.jobId, outcome: 'NOT_PRINTED' }))) render() }))
+    box.append(row)
+  }
+
+  function wizard(data, edit) {
+    const box = el('div', { className: 'panel' })
+    const method = el('select'); for (const [v, t] of [['WINDOWS', 'Impresora instalada en Windows'], ['TCP', 'Red local: Ethernet o Wi-Fi (direccion IP)'], ['BLUETOOTH_COM', 'Bluetooth Classic (emparejada en Windows)']]) method.append(el('option', { value: v, textContent: t, selected: edit && (edit.transport.startsWith('WINDOWS') ? 'WINDOWS' : edit.transport) === v }))
+    const name = el('input', { value: edit?.name ?? '', maxLength: 60, placeholder: 'Nombre (ej. Cocina)' })
+    const profile = el('select'); for (const p of window.__profiles ?? []) profile.append(el('option', { value: p.id, textContent: p.label, selected: edit?.profile === p.id }))
+    const win = el('select'); for (const p of data.win) win.append(el('option', { value: p.name, textContent: `${p.name}${p.needsDialog ? ' - pide archivo, no apta' : ''}`, disabled: p.needsDialog, selected: edit?.target === p.name }))
+    const winMode = el('select'); for (const [v, t] of [['WINDOWS_GDI', 'Controlador de Windows'], ['WINDOWS_RAW', 'ESC/POS directo']]) winMode.append(el('option', { value: v, textContent: t, selected: edit?.transport === v }))
+    const paper = el('select'); for (const v of [58, 80]) paper.append(el('option', { value: v, textContent: `${v} mm`, selected: (edit?.paper ?? 80) === v }))
+    const host = el('input', { value: edit?.host ?? '', placeholder: '192.168.1.50', maxLength: 253 }), port = el('input', { type: 'number', value: edit?.port ?? 9100, min: 9100, max: 9109, style: 'width:90px' })
+    const com = el('select'); for (const p of data.ports.filter((x) => x.bluetooth)) com.append(el('option', { value: p.name, textContent: `${p.name}${p.simulated ? ' (simulado de laboratorio)' : ''}`, selected: edit?.target === p.name }))
+    const probeOut = el('div', { className: 'sub' })
+    const rows = { WINDOWS: el('div', { className: 'row' }, field('Impresora de Windows', win), field('Metodo', winMode)), TCP: el('div', { className: 'row' }, field('Direccion o nombre', host), field('Puerto', port),
+      btn('Comprobar acceso', async () => { const r = await call(() => printCmd('probe', { host: host.value.trim(), port: Number(port.value) })); if (!r) return; last.probe[host.value.trim()] = new Date(); probeOut.textContent = r.reachable ? 'Alcanzable: la conexion abrio. Esto no prueba que imprima: envia la prueba y confirma el papel.' : `No alcanzable: ${P.explain(r.code)}` }), probeOut),
+    BLUETOOTH_COM: el('div', {}, data.ports.some((x) => x.bluetooth) ? el('div', { className: 'row' }, field('Puerto COM Bluetooth', com)) : el('div', { className: 'sub', textContent: 'No hay puertos COM Bluetooth en este equipo.' }),
+      el('div', { className: 'sub', textContent: 'La impresora debe estar emparejada en Windows y tener un puerto COM (Bluetooth Classic). Bluetooth de bajo consumo (BLE) no esta disponible.' })) }
+    const profileRow = field('Perfil ESC/POS', profile)
+    const sync = () => { for (const [k, r] of Object.entries(rows)) r.hidden = k !== method.value; profileRow.hidden = method.value === 'WINDOWS' && winMode.value === 'WINDOWS_GDI'; paper.parentElement.hidden = !profileRow.hidden }
+    method.onchange = sync; winMode.onchange = sync
+    const save = btn('Guardar impresora', async () => {
+      const m = method.value, transport = m === 'WINDOWS' ? winMode.value : m
+      const a = { kind: 'PRINTER', name: name.value.trim(), transport, profile: profileRow.hidden ? undefined : profile.value, paper: profileRow.hidden ? Number(paper.value) : undefined, deviceId: edit?.deviceId, version: edit?.version,
+        target: m === 'WINDOWS' ? win.value : m === 'BLUETOOTH_COM' ? com.value : undefined, host: m === 'TCP' ? host.value.trim() : undefined, port: m === 'TCP' ? Number(port.value) : undefined }
+      const r = await call(() => printCmd('deviceSave', a), 'Impresora guardada'); if (r) render(r.device?.deviceId)
+    }, false)
+    box.append(el('strong', { textContent: edit ? 'Editar impresora' : 'Agregar impresora' }), el('div', { className: 'row' }, field('Como se conecta', method), field('Nombre', name)), rows.WINDOWS, rows.TCP, rows.BLUETOOTH_COM, el('div', { className: 'row' }, profileRow, field('Papel', paper)),
+      el('div', { className: 'row' }, save, btn('Cancelar', () => render())))
+    sync(); return box
+  }
+
+  function printersTab(data) {
+    const out = el('div')
+    out.append(el('div', { className: 'sub', textContent: 'La impresora de la caja (formulario de arriba) se usa para los documentos que no tengan una impresora propia. Aqui puedes agregar otras y asignarlas por finalidad.' }))
+    const ul = el('ul')
+    for (const d of data.reg.devices.filter((x) => x.kind === 'PRINTER')) {
+      const uses = data.reg.roles.filter((r) => r.deviceId === d.deviceId).map((r) => PURPOSE[r.purpose]).concat(data.reg.roles.filter((r) => r.alternateDeviceId === d.deviceId).map((r) => `alterna de ${PURPOSE[r.purpose].toLowerCase()}`))
+      const caps = d.profileInfo?.capabilities ? Object.entries({ cut: 'corte', qr: 'QR', barcode: 'codigo de barras', raster: 'logotipo', drawer: 'cajon' }).filter(([k]) => d.profileInfo.capabilities[k]).map(([, t]) => t).join(', ') : 'texto (dibujado por Windows)'
+      const when = last.probe[d.host] ? ` · acceso comprobado ${last.probe[d.host].toLocaleTimeString('es-MX')}` : ''
+      const li = el('li', {}, el('div', { className: 'row' }, el('strong', { textContent: d.name }), pill(TRANSPORT[d.transport] ?? d.transport), pill('Compatible segun perfil, no certificada', 'warn')),
+        el('div', { className: 'sub', textContent: `${d.profileInfo?.label ?? 'Sin perfil'} · ${d.paper} mm · ${d.columns} col · ${caps} · finalidad: ${uses.join(', ') || 'ninguna'}` }),
+        el('div', { className: 'sub', textContent: `${testLevel(d, data.jobs)}${when}` }))
+      const box = el('div'); li.append(el('div', { className: 'row' }, btn('Imprimir prueba', () => printTest(d.deviceId, box)),
+        ...(d.transport === 'TCP' ? [btn('Comprobar acceso', async () => { const r = await call(() => printCmd('probe', { host: d.host, port: d.port })); if (r) { last.probe[d.host] = new Date(); P.say(r.reachable ? 'Alcanzable (solo conexion; no prueba papel)' : `No alcanzable: ${P.explain(r.code)}`, r.reachable ? 'ok' : 'bad'); render() } })] : []),
+        btn('Editar', () => { hub.querySelector('.hubpanel').replaceChildren(wizard(data, d)) }), btn('Quitar', async () => { if (await call(() => doc('deviceDisable', { deviceId: d.deviceId, version: d.version }), 'Impresora quitada')) render() })), box)
+      ul.append(li)
+    }
+    if (!ul.children.length) ul.append(el('li', { className: 'sub', textContent: 'Aun no hay impresoras adicionales.' }))
+    out.append(ul, btn('Agregar impresora', () => out.append(wizard(data)), false))
+    // purposes
+    const printers = data.reg.devices.filter((x) => x.kind === 'PRINTER')
+    const pbox = el('div'); pbox.append(el('strong', { textContent: 'Finalidad de cada impresora' }), el('div', { className: 'sub', textContent: 'La alterna se usa solo a mano, desde Trabajos e incidencias, y nunca para un trabajo cuyo resultado se desconoce.' }))
+    for (const [purpose, label] of Object.entries(PURPOSE)) {
+      const cur = data.reg.roles.find((r) => r.purpose === purpose)
+      const main = el('select'), alt = el('select')
+      main.append(el('option', { value: '', textContent: 'Impresora de la caja', selected: !cur }))
+      alt.append(el('option', { value: '', textContent: 'Sin alterna' }))
+      for (const p of printers) { main.append(el('option', { value: p.deviceId, textContent: p.name, selected: cur?.deviceId === p.deviceId })); alt.append(el('option', { value: p.deviceId, textContent: p.name, selected: cur?.alternateDeviceId === p.deviceId })) }
+      pbox.append(el('div', { className: 'row' }, el('span', { textContent: label, style: 'min-width:130px' }), field(`${label}: principal`, main), field(`${label}: alterna`, alt),
+        btn('Guardar', async () => { if (await call(() => doc('roleSet', { purpose, deviceId: main.value || null, alternateDeviceId: alt.value || null }), 'Finalidad guardada')) render() })))
+    }
+    out.append(pbox); return out
+  }
+
+  // ---- drawer ---------------------------------------------------------------------------------------------------
+  function drawerTab(data) {
+    const out = el('div'), d = data.reg.devices.find((x) => x.kind === 'DRAWER')
+    out.append(el('div', { className: 'sub', textContent: 'El cajon se abre con un pulso por la impresora ESC/POS. No hay sensor: el sistema solo sabe que envio el comando, nunca que el cajon se abrio.' }))
+    const parents = data.reg.devices.filter((x) => x.kind === 'PRINTER' && x.transport !== 'WINDOWS_GDI')
+    const parent = el('select'); parent.append(el('option', { value: '', textContent: 'Impresora de la caja (ESC/POS directo)', selected: !d?.parentDeviceId })); for (const p of parents) parent.append(el('option', { value: p.deviceId, textContent: p.name, selected: d?.parentDeviceId === p.deviceId }))
+    const name = el('input', { value: d?.name ?? 'Cajon de dinero', maxLength: 60 })
+    const pin = el('select'); for (const v of [2, 5]) pin.append(el('option', { value: v, textContent: `Conector ${v}`, selected: (d?.drawerPin ?? 2) === v }))
+    const on = el('input', { type: 'number', min: 10, max: 500, value: d?.pulseOnMs ?? 100, style: 'width:80px' }), off = el('input', { type: 'number', min: 10, max: 500, value: d?.pulseOffMs ?? 200, style: 'width:80px' })
+    const checks = {}; for (const [k, t] of [['SALE', 'Cobro en efectivo'], ['REFUND', 'Reembolso en efectivo'], ['IN', 'Entrada de efectivo'], ['OUT', 'Retiro de efectivo']]) checks[k] = el('input', { type: 'checkbox', checked: d ? d.openOn.includes(k) : k === 'SALE' })
+    const manual = el('input', { type: 'checkbox', checked: d?.manualOpen ?? true }), sup = el('input', { type: 'checkbox', checked: d?.manualNeedsSupervisor ?? true })
+    const lab = (t, c) => { c.setAttribute('aria-label', t); return el('label', { className: 'sub' }, c, ` ${t}`) }
+    out.append(el('div', { className: 'row' }, field('Nombre', name), field('Impresora asociada', parent), field('Conector', pin), field('Pulso ms', on), field('Pausa ms', off)),
+      el('div', { className: 'row' }, el('span', { className: 'sub', textContent: 'Abrir automaticamente en:' }), ...Object.entries({ SALE: 'Cobro en efectivo', REFUND: 'Reembolso en efectivo', IN: 'Entrada de efectivo', OUT: 'Retiro de efectivo' }).map(([k, t]) => lab(t, checks[k]))),
+      el('div', { className: 'row' }, lab('Permitir apertura manual', manual), lab('Exigir supervisor en la apertura manual', sup),
+        btn(d ? 'Guardar cajon' : 'Configurar cajon', async () => { const r = await call(() => printCmd('deviceSave', { kind: 'DRAWER', name: name.value.trim(), parentDeviceId: parent.value || undefined, drawerPin: Number(pin.value), pulseOnMs: Number(on.value), pulseOffMs: Number(off.value),
+          openOn: Object.entries(checks).filter(([, c]) => c.checked).map(([k]) => k), manualOpen: manual.checked, manualNeedsSupervisor: sup.checked, deviceId: d?.deviceId, version: d?.version }), 'Cajon guardado'); if (r) render() }, false),
+        ...(d ? [btn('Quitar cajon', async () => { if (await call(() => doc('deviceDisable', { deviceId: d.deviceId, version: d.version }), 'Cajon quitado')) render() })] : [])))
+    if (d?.manualOpen) {
+      const box = el('div'), reason = el('input', { placeholder: 'Motivo de la apertura', maxLength: 120 })
+      const open = btn('Abrir cajon (manual)', async () => {
+        const approver = d.manualNeedsSupervisor ? await supervisor(box) : undefined
+        if (d.manualNeedsSupervisor && !approver) return
+        const r = await call(() => printCmd('drawerOpen', { requestId: crypto.randomUUID(), reason: reason.value.trim(), approver })); if (!r) return
+        const s = r.action?.state ?? r.state
+        P.say(s === 'DELIVERED' ? 'Comando enviado. El sistema no puede confirmar que el cajon se abrio.' : `Apertura: ${ACTION[s] ?? s}${r.error ? ` (${P.explain(r.error)})` : ''}`, s === 'DELIVERED' ? 'ok' : 'bad'); render()
+      }, false)
+      out.append(el('strong', { textContent: 'Apertura manual supervisada' }), el('div', { className: 'sub', textContent: 'No registra movimientos de dinero. Queda en la bitacora con motivo, operador y supervisor.' }), el('div', { className: 'row' }, field('Motivo', reason), open), box)
+    }
+    return out
+  }
+
+  // ---- jobs and incidents ---------------------------------------------------------------------------------------
+  async function jobsTab(data) {
+    const out = el('div'), acts = await call(() => doc('actionsList', { limit: 30 }))
+    const alt = (kind) => data.reg.roles.find((r) => ({ SALE: 'SALE', REFUND: 'REFUND', CASH_CLOSE: 'CASH_CLOSE' })[kind] === r.purpose)?.alternateDeviceId
+    out.append(el('strong', { textContent: 'Trabajos de impresion' }), el('div', { className: 'sub', textContent: 'Un trabajo con resultado desconocido nunca se reenvia solo: confirma primero si salio el papel.' }))
+    const ul = el('ul')
+    for (const j of data.jobs.slice(0, 30)) {
+      const b = []
+      if (['QUEUED', 'FAILED'].includes(j.state)) b.push(btn('Enviar', async () => { await window.runlyDocs.dispatch(j.jobId, el('span')); render() }))
+      if (['QUEUED', 'FAILED'].includes(j.state) && alt(j.docKind)) b.push(btn('Usar impresora alterna', async () => { if (await call(() => doc('reassign', { jobId: j.jobId }), 'Trabajo movido a la impresora alterna')) render() }))
+      if (['SUBMITTED', 'UNKNOWN'].includes(j.state)) b.push(btn('Si salio el papel', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'PRINTED' }), 'Confirmado')) render() }), btn('No salio', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'NOT_PRINTED' }))) render() }))
+      if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) b.push(btn('Cancelar', async () => { if (await call(() => doc('resolve', { jobId: j.jobId, outcome: 'CANCEL' }))) render() }))
+      ul.append(el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${{ SALE: 'Comprobante', REFUND: 'Devolucion', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.payloadBytes ? ` · ${j.payloadBytes} bytes` : ''}` }), pill(JOB[j.state] ?? j.state, tone(j.state)), el('span', { className: 'row' }, ...b)))
+    }
+    if (!ul.children.length) ul.append(el('li', { className: 'sub', textContent: 'Sin trabajos.' }))
+    out.append(ul, el('strong', { textContent: 'Aperturas de cajon' }))
+    const ul2 = el('ul')
+    for (const a of acts?.actions ?? []) {
+      const b = []
+      if (['DELIVERED', 'UNKNOWN'].includes(a.state)) b.push(btn('Se abrio', async () => { if (await call(() => doc('actionResolve', { actionId: a.actionId, outcome: 'OPENED' }), 'Registrado')) render() }), btn('No se abrio', async () => { if (await call(() => doc('actionResolve', { actionId: a.actionId, outcome: 'NOT_OPENED' }))) render() }))
+      if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(a.state)) b.push(btn('Cancelar', async () => { if (await call(() => doc('actionResolve', { actionId: a.actionId, outcome: 'CANCEL' }))) render() }))
+      ul2.append(el('li', {}, el('span', { textContent: `${new Date(a.createdAt).toLocaleString('es-MX')} · ${a.origin === 'MANUAL' ? 'Manual' : `Automatica (${{ SALE: 'cobro', REFUND: 'reembolso', IN: 'entrada', OUT: 'retiro' }[a.triggerKind] ?? a.triggerKind})`}${a.error ? ` · ${P.explain(a.error)}` : ''}` }), pill(ACTION[a.state] ?? a.state, tone(a.state)), el('span', { className: 'row' }, ...b)))
+    }
+    if (!ul2.children.length) ul2.append(el('li', { className: 'sub', textContent: 'Sin aperturas.' }))
+    out.append(ul2, el('div', { className: 'sub', textContent: 'Resolver una apertura dudosa requiere un supervisor. El sistema nunca repite un pulso por su cuenta.' })); return out
+  }
+
+  async function diagTab() {
+    const out = el('div'), r = await call(() => doc('diagnostics')); if (!r) return out
+    const byState = {}; for (const j of r.jobs) byState[j.state] = (byState[j.state] ?? 0) + 1
+    out.append(el('div', { className: 'sub', textContent: `Dispositivos: ${r.devices.length} · trabajos recientes: ${Object.entries(byState).map(([k, v]) => `${JOB[k] ?? k} ${v}`).join(', ') || 'ninguno'} · aperturas: ${r.actions.length}` }),
+      el('div', { className: 'sub', textContent: 'El diagnostico exportado no incluye el contenido de los comprobantes, motivos, claves ni importes: solo configuracion, estados, tamanos y huellas.' }))
+    const out2 = el('div', { className: 'sub' })
+    out.append(btn('Exportar diagnostico', async () => { const e = await call(() => printCmd('diagnosticsExport')); if (e) out2.textContent = `Guardado en: ${e.path}` }, false), out2); return out
+  }
+
+  // ---- shell ----------------------------------------------------------------------------------------------------
+  async function render(keep) {
+    if (!hub) return
+    const data = await load(); if (!data) return
+    if (!window.__profiles) window.__profiles = (await call(() => doc('devices')))?.profiles ?? []
+    const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['jobs', 'Trabajos e incidencias'], ['diag', 'Diagnostico']]
+    const body = el('div', { className: 'hubpanel' })
+    hub.replaceChildren(el('strong', { textContent: 'Impresoras y cajon (varias por caja)' }), el('div', { className: 'row', role: 'tablist' }, ...tabs.map(([k, t]) => { const b = btn(t, () => { tab = k; render() }, tab !== k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); return b })), body)
+    body.append(tab === 'printers' ? printersTab(data) : tab === 'drawer' ? drawerTab(data) : tab === 'jobs' ? await jobsTab(data) : await diagTab())
+    void keep
+  }
+  function mount(container) { hub = container; tab = 'printers'; return render() }
+
+  // The drawer pulse is sent AFTER the commercial commit: any confirmed commercial result schedules a flush of the queued intents.
+  let timer
+  const flush = () => { clearTimeout(timer); timer = setTimeout(async () => {
+    try { const r = await printCmd('actionsFlush'); for (const a of r?.actions ?? []) { const s = a.action?.state; if (s && s !== 'DELIVERED') P.say(`Cajon: ${ACTION[s] ?? s}${a.error ? ` (${P.explain(a.error)})` : ''}`, 'bad') } } catch (e) { const m = String(e?.reason ?? e); if (!/NOT_PROVISIONED|NO_OPERATOR|NOT_LOGGED|EXPIRED/.test(m)) P.say(`Cajon: ${P.explain(m)}`, 'bad') }
+  }, 30) }
+  // Commercial results call watch(): a confirmed one schedules the flush (the invoke bridge itself is never replaced).
+  const watch = (p) => { p.then((r) => { if (r?.ok !== false) flush() }, () => {}); return p }
+  window.runlyHub = { mount, render, flush, watch }
+})()

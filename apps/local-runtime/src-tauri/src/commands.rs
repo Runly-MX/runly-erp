@@ -336,7 +336,7 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             lock(&rt)?.device_save(&a, pinned, com_ok, now())
         }
         "probe" => {
-            let auth = lock(&rt)?.pos_doc("printer", &Value::Null, now())?;
+            let auth = lock(&rt)?.pos_doc("manageCheck", &Value::Null, now())?;
             if auth["ok"] == json!(false) { return Ok(auth); }
             let host = a["host"].as_str().filter(|h| !h.is_empty() && h.len() <= 253).ok_or("INVALID_ARG:host")?.to_string();
             let port = u16::try_from(a["port"].as_i64().unwrap_or(i64::from(crate::transport::DEFAULT_PORT))).map_err(|_| "DEST_PORT_NOT_ALLOWED".to_string())?;
@@ -350,7 +350,7 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             Ok(match r { Ok(_) => json!({ "ok": true, "reachable": true, "level": "REACHABLE" }), Err(code) => json!({ "ok": true, "reachable": false, "code": code }) })
         }
         "ports" => {
-            let auth = lock(&rt)?.pos_doc("printer", &Value::Null, now())?;
+            let auth = lock(&rt)?.pos_doc("manageCheck", &Value::Null, now())?;
             if auth["ok"] == json!(false) { return Ok(auth); }
             blocking(Box::new(|| Ok(json!({ "ok": true, "ports": crate::transport::com_ports().iter().map(|p| json!({ "name": p.name, "bluetooth": p.bluetooth, "simulated": p.simulated })).collect::<Vec<_>>(),
                 "note": "Bluetooth Classic por puerto COM virtual de Windows; BLE no se trata como serie." })))).await
@@ -360,6 +360,16 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             if req["ok"] != json!(true) || req["replayed"] == json!(true) { return Ok(req); }
             let id = req["actionId"].as_str().ok_or("ACTION_ID")?.to_string();
             run_action(&rt, &id).await
+        }
+        "diagnosticsExport" => {
+            let d = lock(&rt)?.pos_doc("diagnostics", &Value::Null, now())?;
+            if d["ok"] == json!(false) { return Ok(d); }
+            let dir = export_dir(&window)?.parent().map(|p| p.join("Diagnosticos")).ok_or("EXPORT_DIR")?;
+            let dir = if cfg!(debug_assertions) && std::env::var("RUNLY_LR_EXPORT_DIR").is_ok() { export_dir(&window)? } else { dir };
+            std::fs::create_dir_all(&dir).map_err(|_| "EXPORT_DIR")?;
+            let path = dir.join(format!("diagnostico-dispositivos-{}.json", now()));
+            std::fs::write(&path, serde_json::to_vec_pretty(&d).map_err(|_| "EXPORT_WRITE")?).map_err(|_| "EXPORT_WRITE")?;
+            Ok(json!({ "ok": true, "path": path.to_string_lossy() }))
         }
         "actionsFlush" => {
             let ids = match lock(&rt)?.actions_pending(now())? { Ok(v) => v, Err(d) => return Ok(d) };

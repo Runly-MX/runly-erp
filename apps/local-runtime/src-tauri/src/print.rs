@@ -29,11 +29,14 @@ pub fn lab_output_dir() -> Option<std::path::PathBuf> {
 pub fn net_dispatch(task: &PrintTask) -> Option<Result<i64, String>> {
     let bytes = task.bytes.as_ref();
     let check = || -> Result<&Vec<u8>, String> { let b = bytes.ok_or("RAW_PAYLOAD_MISSING")?; if b.is_empty() || b.len() > crate::escpos::MAX_BYTES { return Err("RAW_PAYLOAD_SIZE".into()); } Ok(b) };
-    match task.adapter.as_str() {
+    let r = match task.adapter.as_str() {
         "ESCPOS_TCP" => Some(check().and_then(|b| crate::transport::send_tcp(&crate::transport::Net { ip: &task.target, port: task.port, connect_ms: task.connect_ms, write_ms: task.write_ms }, b)).map(|_| -1)),
         "ESCPOS_COM" => Some(check().and_then(|b| crate::transport::send_com(&task.target, b, task.write_ms)).map(|_| -1)),
         _ => None,
-    }
+    };
+    // Lab only: the process dies after the bytes were handed to the transport and before the outcome was recorded.
+    if matches!(r, Some(Ok(_))) && fault().as_deref() == Some("abort-after") { std::process::abort(); }
+    r
 }
 
 #[cfg(not(windows))]

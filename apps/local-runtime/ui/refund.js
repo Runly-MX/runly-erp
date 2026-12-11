@@ -4,9 +4,9 @@
 (() => {
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
-  const till = (action, args = {}) => window.__TAURI_INTERNALS__.invoke('pos_till', { action, args })
+  const till = (action, args = {}) => { const p = window.__TAURI_INTERNALS__.invoke('pos_till', { action, args }); return window.runlyHub ? window.runlyHub.watch(p) : p }
   const edge = () => !!window.runly?.identity?.edge
-  const edgeCall = (action, args) => window.__TAURI_INTERNALS__.invoke('edge_refund', { action, args })
+  const edgeCall = (action, args) => { const p = window.__TAURI_INTERNALS__.invoke('edge_refund', { action, args }); return window.runlyHub ? window.runlyHub.watch(p) : p }
   Object.assign(P.ERR, {
     REFUND_EXCEEDS_QUANTITY: 'La cantidad excede lo pendiente de devolver', REFUND_EXCEEDS_AMOUNT: 'El importe excede lo cobrado en la venta', REFUND_LIMIT_EXCEEDED: 'El importe supera el maximo permitido sin conexion',
     REFUND_WINDOW_EXPIRED: 'La venta esta fuera del plazo de devolucion', REFUND_POLICY_MISSING: 'Esta terminal no tiene politica de devoluciones: conectate con la instancia',

@@ -5,7 +5,7 @@
   const P = window.runlyPos
   const $ = (id) => document.getElementById(id)
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
-  const till = (action, args = {}) => invoke('pos_till', { action, args })
+  const till = (action, args = {}) => { const p = invoke('pos_till', { action, args }); return window.runlyHub ? window.runlyHub.watch(p) : p } // F04-B: a confirmed commercial result schedules the drawer flush
   Object.assign(P.ERR, {
     NO_OPEN_SESSION: 'Abre la caja antes de cobrar', SESSION_ALREADY_OPEN: 'La caja ya esta abierta', SESSION_CLOSING: 'La caja esta en arqueo: no se puede cobrar',
     INSUFFICIENT_CASH: 'Efectivo insuficiente', INVALID_AMOUNT: 'Importe invalido (maximo 2 decimales)', PAYMENT_METHOD_UNAVAILABLE_OFFLINE: 'Tarjeta y transferencia no disponibles sin conexion',
@@ -142,7 +142,7 @@
     const box = $('chargebox'); box.hidden = false; box.textContent = ''
     box.append(el('div', { className: 'sub', textContent: 'Confirmando con el Edge...' }))
     let res = null
-    try { res = await invoke('edge_sale_commit', { saleId: sale.saleId }) } catch (e) { res = { state: 'PENDING_VERIFICATION', error: String(e) } }
+    try { const p = invoke('edge_sale_commit', { saleId: sale.saleId }); res = await (window.runlyHub ? window.runlyHub.watch(p) : p) } catch (e) { res = { state: 'PENDING_VERIFICATION', error: String(e) } }
     if (res.state === 'CONFIRMED_EDGE') return { ...res.sale, state: 'CONFIRMED_EDGE' }
     box.textContent = ''
     if (res.state === 'VOIDED') {

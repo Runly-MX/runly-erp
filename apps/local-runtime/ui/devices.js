@@ -92,6 +92,8 @@
       el('div', { className: 'sub', textContent: 'Capacidades de esta impresora:' }), caps,
       el('div', { className: 'sub', textContent: `Diagnostico: ${states}${errors ? ` · errores frecuentes: ${errors}` : ''}` }),
       el('div', { className: 'sub', textContent: `Aun no disponibles: ${hub.notImplemented.map((x) => ({ cash_drawer: 'cajon de dinero', scanner: 'lector configurable', scale: 'bascula', customer_display: 'pantalla de cliente', label_printer: 'etiquetas' })[x] ?? x).join(', ')}.` }))
+    const hubBox = el('div', { className: 'panel', id: 'devicesHub' }); f.append(hubBox)
+    window.runlyHub?.mount(hubBox)
     sel.focus()
   }
   $('tillPrinter').onclick = open

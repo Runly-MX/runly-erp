@@ -5,6 +5,7 @@
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props)) if (k.startsWith('aria-')) e.setAttribute(k, v); e.append(...kids); return e }
   const button = (text, onclick) => el('button', { type: 'button', className: 'secondary', textContent: text, onclick })
   const invoke = async (cmd, args) => { const r = await window.runly.invoke(cmd, args); if (r?.ok === false) throw r; return r }
+  const watch = (p) => (window.runlyHub ? window.runlyHub.watch(p) : p)
   const read = async (kind, arg, query = {}) => (await invoke('edge_read', { kind, arg, query })).edge
   const when = (at) => at ? new Date(at).toLocaleString('es-MX') : '—'
   const states = { CONFIRMED_EDGE: 'Confirmada por Edge', REJECTED_EDGE: 'Rechazada por Edge', PENDING_VERIFICATION: 'Resultado pendiente de verificar', IN_RECONCILIATION: 'Requiere revisión administrativa' }
@@ -39,7 +40,7 @@
   }
   async function recover(item) {
     try {
-      const result = item.kind === 'SALE' ? await invoke('edge_sale_commit', { saleId: item.entityId }) : await invoke('edge_refund', { action: 'recover', args: { attemptId: item.attemptId } })
+      const result = await watch(item.kind === 'SALE' ? invoke('edge_sale_commit', { saleId: item.entityId }) : invoke('edge_refund', { action: 'recover', args: { attemptId: item.attemptId } }))
       await load(false)
       message(`${states[result.state] ?? result.state}. Se consultó la identidad original. Nunca entregues efectivo otra vez por recuperar un resultado.`)
       window.runly.refresh()
