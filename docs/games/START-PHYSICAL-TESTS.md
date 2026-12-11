@@ -53,7 +53,8 @@ If the lab was started before Tailscale was ready, stop it and start it again: i
 1. Sign in with `jugador1@bump-lab.test` on one device and `jugador2@bump-lab.test` on the other. `jugador3` is for a
    third device.
 2. Open the Runly Bump link listed in `ACCESO.txt` (`.../app/home?juego=bump&sala=ZZZZZZZZ`). MirAI is off in the
-   lab, so the `/jugar` command does not appear. The link opens Bump on "Jugar con compañeros"; use the back
+   lab; since F07-PRE the palette command "Abrir Runly Games" and `/jugar` still open the catalog (frozen candidate
+   `75a0a24ca` does not have that fix: use the link). The link opens Bump on "Jugar con compañeros"; use the back
    arrow ("Volver al menú") for the main menu. The first tap starts the sound.
 3. **Solo:** "Jugar solo", choose bots and rounds, then play.
 4. **Multiplayer:** on the first device, choose "Jugar con compañeros", create a room, and invite Jugador 2. On the
@@ -89,3 +90,8 @@ If the lab was started before Tailscale was ready, stop it and start it again: i
    ```
 
    The last command must print `No serve config`, unless you had other entries of your own.
+
+## Appendix: run exactly the frozen candidate
+
+The candidate is local tag `bump-last-standing-rc-75a0a24ca` (commit `75a0a24ca`). main keeps moving, so run the lab
+from a worktree of the tag. Procedure in `docs/games/RUNLY_BUMP_F07PRE.md` section 1.
