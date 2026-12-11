@@ -6,9 +6,9 @@ import { buildCommandItems } from "../commandPalette.js";
 const titles = (commands) => commands.map((c) => c.title);
 
 test("MirAI and chat commands appear only when those features are available", () => {
-  assert.deepEqual(buildPaletteCommands().map((c) => c.command), ["theme", "copy-link", "reload"]);
+  assert.deepEqual(buildPaletteCommands().map((c) => c.command), ["games", "theme", "copy-link", "reload"]);
   const all = buildPaletteCommands({ miraiAvailable: true, chatAvailable: true, fullscreenEnabled: true });
-  assert.deepEqual(all.map((c) => c.command), ["mirai-tab", "mirai-open", "chat-float", "theme", "fullscreen", "copy-link", "reload"]);
+  assert.deepEqual(all.map((c) => c.command), ["mirai-tab", "mirai-open", "chat-float", "games", "theme", "fullscreen", "copy-link", "reload"]);
 });
 
 test("toggle titles follow the current state", () => {

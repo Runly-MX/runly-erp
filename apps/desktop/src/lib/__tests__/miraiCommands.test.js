@@ -23,3 +23,10 @@ test("a stored costume only keeps known pieces", () => {
   assert.equal(sanitizeCostume({ color: "red; x" }).color, null);
   assert.deepEqual(sanitizeCostume(null), { hat: null, glasses: null, extra: null, color: null });
 });
+
+test("the games command is offered without MirAI, the wardrobe is not", async () => {
+  const { buildUniversal } = await import("../universal/universalItems.js");
+  const keys = (text) => buildUniversal({ mode: "modules", text, miraiAvailable: false }).top.flatMap((g) => g.items).map((i) => i.key);
+  assert.ok(keys("jugar").includes("mirai-command:play"));
+  assert.ok(!keys("hat").some((k) => k.startsWith("mirai-command:")));
+});

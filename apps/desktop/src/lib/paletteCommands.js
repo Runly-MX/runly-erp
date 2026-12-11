@@ -26,6 +26,7 @@ export function buildPaletteCommands({
     items.push(command("chat-float", chatHidden ? "Mostrar chat flotante" : "Ocultar chat flotante",
       "La burbuja de chat sobre las pantallas", ["chat", "mensajes", "burbuja", "flotante", "ocultar", "mostrar", "quitar"], "MessageSquare", "#0ea5e9"));
   }
+  items.push(command("games", "Abrir Runly Games", "Juegos de Runly, sin necesidad de MirAI", ["juegos", "jugar", "games", "play", "bump", "orbit", "saltos"], "Gamepad2", "#f97316"));
   items.push(command("theme", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro", "Apariencia de Runly en este dispositivo",
     ["tema", "oscuro", "claro", "dark", "light", "modo", "apariencia", "noche"], isDark ? "Sun" : "Moon", "#f59e0b"));
   if (fullscreenEnabled) {

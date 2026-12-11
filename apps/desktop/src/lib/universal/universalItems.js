@@ -140,8 +140,9 @@ export function buildUniversal({ mode, text, modules = [], miraiAvailable = fals
       }),
     );
     // MirAI's wardrobe and game ("/hat", "/lentes", "/navidad", "/jugar"), in Spanish and English.
-    if (miraiAvailable) {
-      items.push(...resolveMiraiCommands(value.split(/\s+/)[0]).map((c) => ({
+    // The games command is deterministic and never needs MirAI/AI; only the wardrobe does.
+    {
+      items.push(...resolveMiraiCommands(value.split(/\s+/)[0]).filter((c) => miraiAvailable || c.play).map((c) => ({
         key: `mirai-command:${c.id}`, kind: "costume", title: c.title, subtitle: `/${c.names[0]} · MirAI`,
         keywords: [], icon: c.icon, color: undefined, costume: c.costume ?? null, play: Boolean(c.play), random: Boolean(c.random), color: Boolean(c.color), target: null, blocked: false,
       })));

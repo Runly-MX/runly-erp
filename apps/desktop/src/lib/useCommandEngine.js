@@ -57,7 +57,8 @@ function runCommand(id) {
     if (wasHidden) store.show();
     else store.hide();
     toast(wasHidden ? "Chat flotante visible." : "Chat flotante oculto.");
-  } else if (id === "theme") useThemeStore.getState().toggle();
+  } else if (id === "games") setPlaying(true);
+  else if (id === "theme") useThemeStore.getState().toggle();
   else if (id === "fullscreen") {
     if (document.fullscreenElement) document.exitFullscreen?.();
     else document.documentElement.requestFullscreen?.().catch(() => toast.error("El navegador no permitió la pantalla completa."));
