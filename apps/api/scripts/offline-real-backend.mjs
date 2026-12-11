@@ -34,7 +34,9 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     if(current.status===0){
       if(current.stdout.trim()!=='f01e')throw new Error('LAB_CONTAINER_OWNER_MISMATCH')
       docker(['stop',name])
-      const remaining=inspect()
+      // `--rm` removes the container asynchronously after `docker stop` returns: wait for it (up to 10 s).
+      let remaining=inspect()
+      for(let i=0;i<20&&remaining.status===0;i++){Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,500);remaining=inspect()}
       if(remaining.status===0||!/No such (object|container)/i.test(remaining.stderr))throw new Error('LAB_CONTAINER_CLEANUP_FAILED')
     }else if(!/No such (object|container)/i.test(current.stderr))throw new Error('LAB_CONTAINER_INSPECTION_FAILED')
     rmSync(temp, { recursive: true, force: true })
