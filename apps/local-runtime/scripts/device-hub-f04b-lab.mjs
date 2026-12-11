@@ -292,6 +292,11 @@ try {
   const newB = docsOf(rcB).at(-1)?.buf
   const docsFor = await jobsOf(saleP.saleId)
   step('U3. after a supervisor says the paper did not come out, the alternate takes it: one new job on Cocina LAN with the SAME issued document (same folio text), the old one CANCELLED and linked; the original printer received nothing more', mv.ok && sent?.ok && newB && hasText(newB, saleP.folio) && docsOf(rcA).length === rA && peek((db) => db.prepare('SELECT replaces_job AS r FROM print_job WHERE job_id=?').get(nj).r) === jP.jobId && (await D('job', { jobId: jP.jobId })).v.job.state === 'CANCELLED' && docsFor.filter((j) => j.state !== 'CANCELLED').length === 1, `${why(mv)}`)
+  await openHub(); await hubTab('Trabajos e incidencias')
+  const spent = page.locator('#devicesHub li:has-text("Un supervisor indico que no salio el papel")').first()
+  const spentText = await spent.innerText().catch(() => ''), spentBtns = await spent.locator('button').allInnerTexts().catch(() => ['?'])
+  const retrySpent = await D('retry', { jobId: jP.jobId })
+  step('U3b. the screen reflects the spent resend: the job a supervisor closed, already replaced, says "Ya reenviado como trabajo nuevo" and offers no "Reenviar"; Rust still refuses a second replacement (ALREADY_REPLACED)', /Ya reenviado como trabajo nuevo/.test(spentText) && !spentBtns.some((t) => /Reenviar/.test(t)) && retrySpent.v?.reason === 'ALREADY_REPLACED', `${spentText.slice(0, 140)} | btns=${spentBtns.join(',')} | ${why(retrySpent)}`)
   const fx2 = await live()
   step('U4. across the whole UNKNOWN/alternate round only the sale made on purpose changed commerce (one sale, one cash movement)', fx2.sales === fx1.sales + 1 && fx2.movements === fx1.movements + 1, `${JSON.stringify(fx1)} -> ${JSON.stringify(fx2)}`)
   await kill(); await launch({ env: { RUNLY_LR_PRINT_FAULT: 'tcp-connect-timeout' } }); await login(B.users.cashier, PIN.cashier)

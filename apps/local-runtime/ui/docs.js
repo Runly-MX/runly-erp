@@ -165,9 +165,9 @@
       acts.push(btn('No salio', async () => { if (await resolveJob(j.jobId, 'NOT_PRINTED', $('tillform'), 'Marcado como no impreso: puedes reenviarlo como trabajo nuevo')) jobs() }, true))
     }
     if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) acts.push(btn('Cancelar', async () => { if (await resolveJob(j.jobId, 'CANCEL', $('tillform'), 'Impresion cancelada')) jobs() }, true))
-    if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED') acts.push(btn('Reenviar', async () => { await resendJob(j.jobId, where); jobs() }, true))
+    if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED' && !j.replacedBy) acts.push(btn('Reenviar', async () => { await resendJob(j.jobId, where); jobs() }, true))
     const what = { SALE: 'Comprobante', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind
-    return el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${what}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}` }), where, el('span', { className: 'row' }, ...acts))
+    return el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${what}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.replacedBy ? ' · Ya reenviado como trabajo nuevo' : ''}` }), where, el('span', { className: 'row' }, ...acts))
   }
   async function jobs() {
     const r = await call(() => doc('jobs', { limit: 50 })); if (!r) return

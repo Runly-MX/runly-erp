@@ -207,11 +207,11 @@ impl Store {
     }
 
     fn job_row(&self, conn: &Connection, who: &Who, job: &str) -> Result<Value, String> {
-        let mut v = conn.query_row("SELECT job_id,doc_kind,doc_id,origin,copy,state,printer,attempts,spool_job,error,note,created_by,created_at,updated_at,resolved_by,note_sealed,note_mac,adapter,payload_bytes,device_id FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", [job, who.company, who.terminal],
+        let mut v = conn.query_row("SELECT job_id,doc_kind,doc_id,origin,copy,state,printer,attempts,spool_job,error,note,created_by,created_at,updated_at,resolved_by,note_sealed,note_mac,adapter,payload_bytes,device_id,(SELECT r.job_id FROM print_job r WHERE r.replaces_job=print_job.job_id LIMIT 1) FROM print_job WHERE job_id=?1 AND company_id=?2 AND terminal_id=?3", [job, who.company, who.terminal],
             |r| Ok((r.get::<_, Option<Vec<u8>>>(15)?, r.get::<_, Option<String>>(16)?, json!({ "jobId": r.get::<_, String>(0)?, "docKind": r.get::<_, String>(1)?, "docId": r.get::<_, Option<String>>(2)?, "origin": r.get::<_, String>(3)?, "copy": r.get::<_, i64>(4)? == 1,
                 "state": r.get::<_, String>(5)?, "printer": r.get::<_, Option<String>>(6)?, "attempts": r.get::<_, i64>(7)?, "spoolJob": r.get::<_, Option<i64>>(8)?, "error": r.get::<_, Option<String>>(9)?,
                 "note": r.get::<_, Option<String>>(10)?, "createdBy": r.get::<_, String>(11)?, "createdAt": r.get::<_, i64>(12)?, "updatedAt": r.get::<_, i64>(13)?, "resolvedBy": r.get::<_, Option<String>>(14)?,
-                "adapter": r.get::<_, Option<String>>(17)?, "payloadBytes": r.get::<_, Option<i64>>(18)?, "deviceId": r.get::<_, Option<String>>(19)? }))))
+                "adapter": r.get::<_, Option<String>>(17)?, "payloadBytes": r.get::<_, Option<i64>>(18)?, "deviceId": r.get::<_, Option<String>>(19)?, "replacedBy": r.get::<_, Option<String>>(20)? }))))
             .optional().map_err(db_err)?.ok_or_else(|| "JOB_NOT_FOUND".to_string())?;
         if let (Some(b), Some(m)) = (&v.0, &v.1) { v.2["note"] = self.open_json(&format!("print-note|{}|{}", who.company, job), b, m)?; }
         Ok(v.2)

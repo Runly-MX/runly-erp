@@ -196,6 +196,8 @@ fn resolving_an_uncertain_print_needs_a_supervisor_and_a_resend_is_a_new_linked_
     // The resend is explicit: a new job linked to the old one, once, as the original (nothing else may have printed).
     let nj = s.job_replace(&w, &j, false, 28).unwrap()["jobId"].as_str().unwrap().to_string();
     assert_eq!(s.job_replace(&w, &j, false, 29).unwrap_err(), "ALREADY_REPLACED");
+    assert_eq!(s.job_get(&w, &j).unwrap()["replacedBy"].as_str(), Some(nj.as_str()), "the screen learns the resend is spent");
+    assert!(s.job_get(&w, &nj).unwrap()["replacedBy"].is_null());
     let link: Option<String> = s.conn.query_row("SELECT replaces_job FROM print_job WHERE job_id=?1", [&nj], |r| r.get(0)).unwrap();
     assert_eq!(link.as_deref(), Some(j.as_str()));
     let t = s.print_claim(&w, &nj, 30).unwrap();

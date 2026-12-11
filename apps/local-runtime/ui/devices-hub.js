@@ -178,8 +178,8 @@
       const R = (outcome, msg) => async () => { if (await window.runlyDocs.resolveJob(j.jobId, outcome, out, msg)) render() }
       if (['SUBMITTED', 'UNKNOWN'].includes(j.state)) b.push(btn('Si salio el papel', R('PRINTED', 'Confirmado')), btn('No salio', R('NOT_PRINTED', 'Cerrado sin imprimir: puedes reenviarlo como trabajo nuevo')))
       if (['QUEUED', 'FAILED', 'UNKNOWN'].includes(j.state)) b.push(btn('Cancelar', R('CANCEL', 'Cancelado')))
-      if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED') b.push(btn('Reenviar', async () => { await window.runlyDocs.resendJob(j.jobId, el('span')); render() }))
-      ul.append(el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${{ SALE: 'Comprobante', REFUND: 'Devolucion', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.payloadBytes ? ` · ${j.payloadBytes} bytes` : ''}` }), pill(JOB[j.state] ?? j.state, tone(j.state)), el('span', { className: 'row' }, ...b)))
+      if (j.state === 'CANCELLED' && j.error === 'RESOLVED_NOT_PRINTED' && !j.replacedBy) b.push(btn('Reenviar', async () => { await window.runlyDocs.resendJob(j.jobId, el('span')); render() }))
+      ul.append(el('li', {}, el('span', { textContent: `${new Date(j.createdAt).toLocaleString('es-MX')} · ${{ SALE: 'Comprobante', REFUND: 'Devolucion', CASH_CLOSE: 'Corte', TEST: 'Prueba' }[j.docKind] ?? j.docKind}${j.copy ? ' (copia)' : ''} · ${j.printer ?? '-'}${j.error ? ` · ${P.explain(j.error)}` : ''}${j.payloadBytes ? ` · ${j.payloadBytes} bytes` : ''}${j.replacedBy ? ' · Ya reenviado como trabajo nuevo' : ''}` }), pill(JOB[j.state] ?? j.state, tone(j.state)), el('span', { className: 'row' }, ...b)))
     }
     if (!ul.children.length) ul.append(el('li', { className: 'sub', textContent: 'Sin trabajos.' }))
     out.append(ul, el('strong', { textContent: 'Aperturas de cajon' }))
