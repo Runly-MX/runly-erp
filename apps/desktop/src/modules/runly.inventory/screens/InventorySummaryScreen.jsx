@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { itemLabel } from '../lib/item-label.js'
 import { useNavigate } from 'react-router-dom'
-import { Button, EmptyState, ErrorState } from '@runly/ui'
-import { ClipboardCheck, List, ShieldCheck } from 'lucide-react'
+import { Button, EmptyState, ErrorState, PageHeader } from '@runly/ui'
+import { ClipboardCheck, List, Plus, ShieldCheck } from 'lucide-react'
 import { useInventoryCan, useInventoryDashboard } from '../hooks/useInventoryAdmin.js'
 import { reasonLabel } from '../lib/admin-status.js'
 import { InventoryAdminTransitionDialog } from '../components/InventoryAdminTransitionDialog.jsx'
@@ -43,9 +43,19 @@ export default function InventorySummaryScreen() {
 
   return (
     <div className={`min-h-dvh space-y-5 p-4 md:p-6 ${VIZ_VARS}`}>
-      <div className="flex justify-end">
-        <Button variant="outline" onClick={() => navigate(LIST_PATH)}><List className="mr-2 h-4 w-4" />Ver inventario</Button>
-      </div>
+      <PageHeader
+        eyebrow="Runly Inventario"
+        title="Dashboard"
+        description="Estado general de tus activos"
+        actions={(
+          <>
+            <Button type="button" variant="outline" onClick={() => navigate(LIST_PATH)}><List className="mr-2 h-4 w-4" />Ver inventario</Button>
+            {can('inventory.item.create') ? (
+              <Button type="button" onClick={() => navigate(`${LIST_PATH}/new`)}><Plus className="mr-2 h-4 w-4" />Nuevo inventario</Button>
+            ) : null}
+          </>
+        )}
+      />
 
       <HeroStatus data={data} isLoading={isLoading} onSelect={(value) => go({ adminStatus: value })} />
       <MetricTiles data={data} isLoading={isLoading} go={go} />

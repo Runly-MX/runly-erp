@@ -1,7 +1,6 @@
 import { Area, AreaChart, PolarAngleAxis, RadialBar, RadialBarChart, ResponsiveContainer } from 'recharts'
 import { Skeleton, cn } from '@runly/ui'
 import { Banknote, PackagePlus, ShieldAlert, UserCheck } from 'lucide-react'
-import { ITEM_STATUSES } from '../../lib/inventory-constants.js'
 
 const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', notation: 'compact', maximumFractionDigits: 1 })
 
@@ -36,7 +35,6 @@ export function MetricTiles({ data, isLoading, go }) {
   const active = data.activeCount
   const altas = data.monthly.reduce((sum, m) => sum + m.altas, 0)
   const pctAssigned = active ? Math.round((data.assignedCount / active) * 100) : 0
-  const statusParts = ITEM_STATUSES.map((s) => ({ ...s, count: data.byStatus?.[s.value] ?? 0 }))
   const w = data.warranties
 
   return (
@@ -68,17 +66,10 @@ export function MetricTiles({ data, isLoading, go }) {
         </div>
       </Tile>
 
-      <Tile icon={Banknote} tone="#10b981" label="Valor de compra" value={money.format(data.purchaseValue)} hint={`${data.pricedCount} activos con precio`}>
-        <div className="flex h-12 w-28 flex-col justify-end gap-1.5">
-          <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full" title={statusParts.map((s) => `${s.label}: ${s.count}`).join(', ')}>
-            {statusParts.filter((s) => s.count).map((s) => (
-              <span key={s.value} style={{ flexGrow: s.count, backgroundColor: s.color }} />
-            ))}
-            {!statusParts.some((s) => s.count) ? <span className="flex-1 bg-[hsl(var(--muted))]" /> : null}
-          </div>
-          <p className="text-[10px] text-[hsl(var(--muted-foreground))]">Disponibilidad</p>
-        </div>
-      </Tile>
+      {/* pricedCount is null when purchase amounts live in Compras (documentary mode). */}
+      <Tile icon={Banknote} tone="#10b981" label="Valor de compra"
+        value={data.pricedCount == null ? '—' : money.format(data.purchaseValue ?? 0)}
+        hint={data.pricedCount == null ? 'Los importes se llevan en Compras' : `${data.pricedCount} de ${active} activos con precio`} />
 
       <Tile icon={ShieldAlert} tone="#f59e0b" label="Garantías por vencer" value={w.in30} hint="en los próximos 30 días">
         <div className="flex items-end gap-1.5">
