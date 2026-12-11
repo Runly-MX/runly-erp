@@ -18,7 +18,9 @@ deny.on('connect', (req, sock) => { denied.push(`CONNECT ${req.url}`); sock.end(
 await new Promise((r) => deny.listen(0, '127.0.0.1', r))
 const proxy = `http://127.0.0.1:${deny.address().port}`
 const HARDEN = ['--disable-background-networking', '--disable-component-update', '--disable-domain-reliability', '--no-pings', '--disable-sync', '--disable-features=msSmartScreenProtection,msEdgeSmartScreen,NetworkTimeServiceQuerying,OptimizationHints,Translate,AutofillServerCommunication,MediaRouter,msEdgeShoppingAssistant,msExperimentationAndConfigurationService', '--dns-over-https-mode=off']
-const VARIANTS = { lab: [], hardened: HARDEN }
+// F04-B: the subset that keeps Chromium's component updater, safe-browsing lists and the runtime's own updates untouched.
+const SAFE = ['--disable-domain-reliability', '--no-pings', '--disable-sync', '--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeSmartScreen,NetworkTimeServiceQuerying,OptimizationHints,Translate,AutofillServerCommunication,MediaRouter,msEdgeShoppingAssistant,msExperimentationAndConfigurationService', '--dns-over-https-mode=off']
+const VARIANTS = { lab: [], safe: SAFE, hardened: HARDEN }
 function census(pid) {
   const ps = `$ids=@(${pid}); $all=Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine; do { $n=$ids.Count; $ids=@($ids + ($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Sort-Object -Unique) } while ($ids.Count -ne $n)
 Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess -and $_.State -ne 'Listen' -and @('127.0.0.1','::1','0.0.0.0','::') -notcontains $_.RemoteAddress } | ForEach-Object { $p=$_.OwningProcess; $c=($all | Where-Object ProcessId -eq $p).CommandLine; $t=if($c -match '--type=([a-z-]+)'){$matches[1]}else{'browser'}; $u=if($c -match '--utility-sub-type=([A-Za-z.]+)'){$matches[1]}else{''}; "$p|$($_.RemoteAddress)|$($_.RemotePort)|$($_.State)|$t|$u" }`
