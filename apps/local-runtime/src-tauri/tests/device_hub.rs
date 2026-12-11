@@ -54,7 +54,7 @@ fn migration_13_keeps_existing_terminals_on_the_gdi_path() {
     let cfg = s.printer_get(&s.conn, &w).unwrap();
     assert_eq!((cfg["adapter"].as_str(), cfg["profile"].as_str()), (Some("WINDOWS_GDI"), Some("generic-80")));
     let v: i64 = s.conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| r.get(0)).unwrap();
-    assert_eq!(v, 14);
+    assert_eq!(v, 15);
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn the_device_view_never_claims_more_than_what_a_person_saw() {
     let v = s.device_hub(&w).unwrap();
     assert!(v["devices"].as_array().unwrap().is_empty());
     assert_eq!(v["unconfigured"]["state"], json!("UNCONFIGURED"));
-    assert!(v["notImplemented"].as_array().unwrap().iter().any(|x| x == "scanner") && !v["notImplemented"].as_array().unwrap().iter().any(|x| x == "cash_drawer"));
+    assert!(v["notImplemented"].as_array().unwrap().iter().any(|x| x == "scale") && !v["notImplemented"].as_array().unwrap().iter().any(|x| x == "scanner") && !v["notImplemented"].as_array().unwrap().iter().any(|x| x == "cash_drawer"));
     s.printer_set(&w, &json!({ "printer": "Lab Thermal", "adapter": "ESCPOS_RAW", "profile": "generic-80", "mode": "MANUAL", "version": 0 }), 5).unwrap();
     let dev = |s: &Store| s.device_hub(&w).unwrap()["devices"][0].clone();
     assert_eq!((dev(&s)["testLevel"].as_str(), dev(&s)["compatibility"].as_str(), dev(&s)["physicallyCertified"].as_bool()), (Some("NONE"), Some("BY_PROFILE"), Some(false)));

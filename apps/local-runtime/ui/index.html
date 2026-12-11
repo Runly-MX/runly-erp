@@ -44,6 +44,7 @@
     #chargebox .due { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
     #chargebox .change { font-size: 22px; font-variant-numeric: tabular-nums; }
     #chargebox input.cash { font-size: 24px; width: 200px; text-align: right; }
+    .scanwiz { padding-left: 0; } .scanwiz > li { display: block; cursor: default; } .scanwiz > li > * + * { margin-top: 8px; } .scanwiz > li > strong { display: block; } .scanwiz label.sub { display: inline-flex; gap: 6px; align-items: center; }
     #tillout li { cursor: default; } .done { background: #ecfdf5; border: 1px solid #a7f3d0; color: var(--ok); border-radius: 6px; padding: 8px 10px; }
     /* Receipts and printing (F02-D) */
     pre.receipt { font: 13px/1.3 Consolas, "Courier New", monospace; background: #fff; color: #000; border: 1px solid var(--line); white-space: pre; overflow-x: auto; max-height: 420px; max-width: 100%; }
@@ -175,11 +176,14 @@
   </main>
   <!-- lab:end -->
   <script src="app.js"></script>
+  <script src="scan-engine.js"></script>
+  <script src="scan.js"></script>
   <script src="pos.js"></script>
   <script src="till.js"></script>
   <script src="docs.js"></script>
   <script src="devices.js"></script>
   <script src="devices-hub.js"></script>
+  <script src="devices-scan.js"></script>
   <script src="refund.js"></script>
   <script src="edge-workspace.js"></script>
   <script src="sync.js"></script>

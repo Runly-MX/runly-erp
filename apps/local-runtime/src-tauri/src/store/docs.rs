@@ -311,7 +311,7 @@ impl Store {
             "lastTest": last.map(|l| json!({ "jobId": l.0, "state": l.1, "at": l.2, "error": l.3 })), "physicallyCertified": false, "terminalId": who.terminal, "config": cfg });
         Ok(json!({ "ok": true, "devices": if configured { vec![device.clone()] } else { vec![] }, "unconfigured": if configured { Value::Null } else { device },
             "profiles": escpos::PROFILES.iter().map(escpos::describe).collect::<Vec<_>>(), "adapters": ["WINDOWS_GDI", "ESCPOS_RAW"],
-            "notImplemented": ["scanner", "scale", "customer_display", "label_printer"],
+            "notImplemented": ["scale", "customer_display", "label_printer"],
             "diagnostics": { "jobsByState": by_state, "topErrors": errors } }))
     }
 

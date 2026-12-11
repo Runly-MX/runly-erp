@@ -13,6 +13,7 @@ pub mod journal;
 pub mod migrations;
 pub mod projection;
 pub mod refund;
+pub mod scan;
 pub mod edge_refund;
 pub mod sale;
 pub mod sim;

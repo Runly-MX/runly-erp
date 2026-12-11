@@ -536,6 +536,7 @@ impl Runtime {
             "revoked": id.revoked,
             "deviceId": id.device_id,
             "companyId": id.company_id,
+            "terminalId": claims.as_ref().and_then(|c| c["terminalId"].as_str().map(String::from)),
             "instanceId": id.trust.as_ref().map(|t| t.instance_id.clone()),
             "edge": id.edge.as_ref().map(|l| json!({ "base": l.base, "edgeId": l.edge_id, "name": l.name, "caFingerprint": l.ca_fingerprint })),
             "clockRollback": rollback,

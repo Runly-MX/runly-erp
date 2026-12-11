@@ -33,6 +33,9 @@ impl Runtime {
         let (capname, intent) = match action {
             "printerSet" | "deviceDisable" | "roleSet" => ("printer.manage", "create"),
             "diagnostics" | "manageCheck" => ("printer.manage", "read"),
+            // F04-C: configuring how readers deliver codes is device configuration; every operator reads the profile in use.
+            "scanProfileSave" | "scanProfileDisable" | "scanTest" => ("printer.manage", "create"),
+            "scanProfiles" => ("receipt.read", "read"),
             "reassign" | "retry" | "actionResolve" => ("receipt.read", "create"),
             "enqueue" => (Self::doc_cap(kind), "create"),
             "resolve" => ("receipt.read", "create"),
@@ -65,6 +68,15 @@ impl Runtime {
             "actionsList" => st.actions_list(&who, a["open"] == json!(true), a["limit"].as_i64().unwrap_or(50))?,
             "diagnostics" => st.device_diagnostics(&who, now)?,
             "manageCheck" => json!({ "ok": true }),
+            "scanProfiles" | "scanProfileSave" | "scanProfileDisable" | "scanTest" => {
+                let r = match action {
+                    "scanProfiles" => st.scan_profiles(&who, APP_ID),
+                    "scanProfileSave" => st.scan_profile_save(&who, APP_ID, a, now),
+                    "scanProfileDisable" => st.scan_profile_disable(&who, APP_ID, arg(a, "profileId")?, a["version"].as_i64().ok_or("INVALID_ARG:version")?, now),
+                    _ => st.scan_test_record(&who, APP_ID, arg(a, "profileId")?, a, now),
+                };
+                match r { Ok(v) => v, Err(e) if e.starts_with("INVALID_ARG") || ["VERSION_CONFLICT", "TOO_MANY_PROFILES", "PROFILE_NOT_FOUND"].contains(&e.as_str()) => return Ok(json!({ "ok": false, "reason": e })), Err(e) => return Err(e) }
+            }
             // A person's decision about a drawer pulse of unknown result: only a supervisor, never the system.
             "actionResolve" => { if !who.is_supervisor { return Ok(json!({ "ok": false, "reason": "SUPERVISOR_REQUIRED" })); } st.action_resolve(&who, arg(a, "actionId")?, arg(a, "outcome")?, now)? }
             "jobs" => st.print_jobs(&who, a)?,
@@ -96,7 +108,7 @@ impl Runtime {
             }
             _ => unreachable!(),
         };
-        if matches!(action, "printerSet" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve") || (action == "enqueue" && a["origin"] == "REPRINT") {
+        if matches!(action, "printerSet" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve" | "scanProfileSave" | "scanProfileDisable") || (action == "enqueue" && a["origin"] == "REPRINT") {
             let event = if action == "enqueue" { "receipt-reprint".to_string() } else { format!("print-{action}") };
             self.audit(now, &event, Some(&c.user))?;
         }

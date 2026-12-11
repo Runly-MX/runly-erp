@@ -8,7 +8,8 @@
     ".": "./src/index.js",
     "./native-runtime": "./src/native-runtime.js",
     "./browser": "./src/browser.js",
-    "./labels": "./src/labels/index.js"
+    "./labels": "./src/labels/index.js",
+    "./scan": "./src/scan/index.js"
   },
   "scripts": {
     "test": "node --test src/__tests__/*.test.js"
