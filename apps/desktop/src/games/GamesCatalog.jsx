@@ -1,7 +1,8 @@
-// The Runly Games catalog dialog (/jugar, five taps on MirAI). Lazy: its code and the Orbit cover load only when it opens.
+// The Runly Games catalog: a page at /app/juegos (the /jugar command, five taps on MirAI and the palette all navigate there, so
+// a reload stays in the games). Lazy: its code and the Orbit cover load only when the route opens.
 import { useEffect, useMemo, useState } from "react";
-import { Gamepad2, Trophy } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, MiraiAvatar } from "@runly/ui";
+import { Gamepad2, Trophy, Volume2 } from "lucide-react";
+import { MiraiAvatar, PageHeader, SectionCard } from "@runly/ui";
 import { useMiraiCostume } from "../lib/miraiCostume";
 import { useAuth } from "../auth/AuthProvider";
 import { useActiveCompany } from "../company/ActiveCompanyProvider";
@@ -29,14 +30,18 @@ function Cover({ id, costume }) {
       {bumpBrand.wordmark && <img src={bumpBrand.wordmark} alt="" className="h-auto w-[44%] max-w-[180px] drop-shadow-[0_6px_14px_rgba(20,0,50,0.45)]" draggable={false} decoding="async" />}
     </div>
   );
+  // Saltos (and any game without art): the MirAI mark over a brand gradient with orange platforms.
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#0f1226]">
-      <MiraiAvatar size={72} color={costume.color} hat={costume.hat} glasses={costume.glasses} extra={costume.extra} />
+    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[radial-gradient(120%_100%_at_50%_0%,#3a2a8c_0%,#1b1f4d_55%,#0f1226_100%)]">
+      <span aria-hidden className="absolute bottom-6 left-[12%] h-2.5 w-16 rounded-md bg-orange-400/90" />
+      <span aria-hidden className="absolute bottom-14 right-[14%] h-2.5 w-20 rounded-md bg-orange-300/80" />
+      <span aria-hidden className="absolute top-8 left-[18%] h-2.5 w-12 rounded-md bg-orange-500/70" />
+      <MiraiAvatar size={96} color={costume.color} hat={costume.hat} glasses={costume.glasses} extra={costume.extra} />
     </div>
   );
 }
 
-export default function GamesCatalog({ onPick, onClose }) {
+export default function GamesCatalog({ onPick }) {
   const costume = useMiraiCostume();
   const { userProfile, session } = useAuth();
   const { activeCompanyId } = useActiveCompany();
@@ -46,42 +51,37 @@ export default function GamesCatalog({ onPick, onClose }) {
   const games = useMemo(() => visibleGames(granted), [granted]);
   const bests = useMemo(() => Object.fromEntries(games.map((g) => [g.id, g.best({ companyId: activeCompanyId, userId: userProfile?.id })])), [games, activeCompanyId, userProfile?.id]);
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent size="lg">
-        <DialogHeader icon={Gamepad2}>
-          <DialogTitle>Juegos de MirAI</DialogTitle>
-          <DialogDescription>Un respiro entre tareas. Tus récords se guardan solo en este dispositivo.</DialogDescription>
-        </DialogHeader>
-        <ul className="grid gap-3 sm:grid-cols-2" data-testid="games-catalog">
-          {games.map((g) => (
-            <li key={g.id}>
-              <button
-                type="button"
-                onClick={() => onPick(g.id)}
-                data-testid={`game-${g.id}`}
-                className="group flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] text-left transition-colors hover:border-(--brand-primary)/60 focus-visible:ring-2 focus-visible:ring-(--brand-primary)/45 focus-visible:outline-none"
-              >
-                <span className="relative block aspect-[16/10] w-full overflow-hidden">
-                  <Cover id={g.id} costume={costume} />
-                  {g.tag && <span className="absolute top-2 left-2 rounded-md bg-black/55 px-2 py-0.5 text-xs font-semibold text-white">{g.tag}</span>}
-                </span>
-                <span className="flex flex-col gap-1 p-3">
-                  <span className="font-semibold">{g.title}</span>
-                  <span className="text-sm text-[hsl(var(--muted-foreground))]">{g.tagline}</span>
-                  <span className="text-xs text-[hsl(var(--muted-foreground))]">{g.controls}</span>
-                  {(!g.lab || g.bestLabel) && <span className="mt-1 flex items-center gap-1.5 text-xs" data-testid={`best-${g.id}`}>
-                    <Trophy size={13} aria-hidden className="text-[hsl(var(--muted-foreground))]" />
-                    {bests[g.id] > 0 ? <>{g.bestLabel ?? "Tu récord"}: <span className="font-semibold tabular-nums">{bests[g.id].toLocaleString("es-MX")}</span></> : <span className="text-[hsl(var(--muted-foreground))]">Sin récord todavía</span>}
-                  </span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <section className="rounded-xl border border-[hsl(var(--border))] p-3" aria-label="Sonido de los juegos">
-          <GameSoundControls id="games-sound" kinds={["music", "effects"]} />
-        </section>
-      </DialogContent>
-    </Dialog>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6" data-testid="games-page">
+      <PageHeader eyebrow="Runly Games" title="Juegos" description="Un respiro entre tareas. Tus récords se guardan solo en este dispositivo." />
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="games-catalog">
+        {games.map((g) => (
+          <li key={g.id} className="flex">
+            <button
+              type="button"
+              onClick={() => onPick(g.id)}
+              data-testid={`game-${g.id}`}
+              className="group flex w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-left transition-colors hover:border-(--brand-primary)/60 focus-visible:ring-2 focus-visible:ring-(--brand-primary)/45 focus-visible:outline-none"
+            >
+              <span className="relative block aspect-[16/10] w-full overflow-hidden">
+                <Cover id={g.id} costume={costume} />
+                {g.tag && <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">{g.tag}</span>}
+              </span>
+              <span className="flex flex-1 flex-col gap-2 p-4">
+                <span className="text-base font-semibold">{g.title}</span>
+                <span className="text-sm text-[hsl(var(--muted-foreground))]">{g.tagline}</span>
+                <span className="text-xs text-[hsl(var(--muted-foreground))]">{g.controls}</span>
+                {(!g.lab || g.bestLabel) && <span className="mt-auto flex items-center gap-1.5 border-t border-[hsl(var(--border))] pt-3 text-xs" data-testid={`best-${g.id}`}>
+                  <Trophy size={13} aria-hidden className="text-[hsl(var(--muted-foreground))]" />
+                  {bests[g.id] > 0 ? <>{g.bestLabel ?? "Tu récord"}: <span className="font-semibold tabular-nums">{bests[g.id].toLocaleString("es-MX")}</span></> : <span className="text-[hsl(var(--muted-foreground))]">Sin récord todavía</span>}
+                </span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <SectionCard title="Sonido de los juegos" icon={Volume2} description="Se aplica a todos los juegos.">
+        <GameSoundControls id="games-sound" kinds={["music", "effects"]} description="Activa o silencia música y efectos." />
+      </SectionCard>
+    </div>
   );
 }

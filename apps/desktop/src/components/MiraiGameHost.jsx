@@ -1,5 +1,6 @@
-// Mounted once in the app shell: the Runly Games catalog and the games open from any screen (the /jugar command, five taps
-// on MirAI) and their code loads only then. `playing` is false, "catalog" or a game id.
+// Mounted once in the app shell. Opening the games from anywhere (the /jugar command, five taps on MirAI, the palette) is a
+// request in the miraiCostume store (`playing`: "catalog" or a game id); here it becomes a navigation to /app/juegos[/id], so
+// the games have their own URL and survive a reload (games/GamesScreen.jsx renders them).
 import { Suspense, lazy, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { setPlaying, useColoring, usePlaying } from "../lib/miraiCostume";
@@ -8,17 +9,6 @@ import { useAuth } from "../auth/AuthProvider";
 import { setPendingInvite } from "../games/bump/online/invite.js";
 
 const MiraiColorDialog = lazy(() => import("../app/home/MiraiColorDialog"));
-const MiraiGame = lazy(() => import("../app/home/MiraiGame"));
-const GamesCatalog = lazy(() => import("../games/GamesCatalog.jsx"));
-const OrbitGame = lazy(() => import("../games/orbit/OrbitGame.jsx"));
-const BumpGame = lazy(() => import("../games/bump/BumpGame.jsx"));
-
-function Game({ id }) {
-  if (id === "saltos") return <MiraiGame open />;
-  if (id === "orbit") return <OrbitGame open onExit={() => setPlaying("catalog")} onClose={() => setPlaying(false)} />;
-  if (id === "bump") return <BumpGame open onExit={() => setPlaying("catalog")} onClose={() => setPlaying(false)} />;
-  return <GamesCatalog onPick={(g) => setPlaying(g)} onClose={() => setPlaying(false)} />;
-}
 
 export function MiraiGameHost() {
   const playing = usePlaying();
@@ -40,6 +30,11 @@ export function MiraiGameHost() {
     if (visibleGames().some((g) => g.id === "bump")) open();
     else serverAccessGames(token).then((g) => { if (g.bump) open(); });
   }, [search, pathname, hash, navigate, token]);
-  if (!playing && !coloring) return null;
-  return <Suspense fallback={null}>{playing ? <Game id={playing} /> : <MiraiColorDialog />}</Suspense>;
+  useEffect(() => {
+    if (!playing) return;
+    setPlaying(false);
+    navigate(playing === "catalog" ? "/app/juegos" : `/app/juegos/${playing}`);
+  }, [playing, navigate]);
+  if (!coloring) return null;
+  return <Suspense fallback={null}><MiraiColorDialog /></Suspense>;
 }

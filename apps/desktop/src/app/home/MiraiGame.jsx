@@ -11,7 +11,7 @@ import { H, LANES, W, createGame, nextRow, playerPos, readBest, saveBest, step, 
 import { defeatFrame, makeDebris, makeParticles, stepDebris, stepParticles } from "../../lib/miraiGameView";
 import { draw } from "../../lib/miraiGameDraw";
 import { loadGameArt } from "../../lib/miraiGameArt";
-import { setPlaying, useMiraiCostume } from "../../lib/miraiCostume";
+import { useMiraiCostume } from "../../lib/miraiCostume";
 import { miraiSounds, useMiraiSoundPrefs } from "../../lib/mirai/soundsBrowser";
 
 const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, s: 1, d: 2, f: 3 };
@@ -208,7 +208,7 @@ function GameCanvas({ onOver, best }) {
   );
 }
 
-export default function MiraiGame({ open }) {
+export default function MiraiGame({ open, onClose }) {
   const { userProfile } = useAuth();
   const userId = userProfile?.id;
   const [best, setBest] = useState(() => readBest(userId));
@@ -219,7 +219,7 @@ export default function MiraiGame({ open }) {
     return isBest;
   }, [userId]);
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) setPlaying(false); }}>
+    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent size="md" className="mirai-game-dialog">
         <DialogHeader icon={Gamepad2}>
           <DialogTitle>Saltos</DialogTitle>

@@ -37,6 +37,7 @@ installMiraiRenderer();
 const MiraiLab = import.meta.env.DEV ? lazy(() => import("./mirai-lab/MiraiLab.jsx")) : null;
 const UiLab = import.meta.env.DEV ? lazy(() => import("./ui-lab/AdaptiveControlsLab.jsx")) : null;
 const MarketplaceScreen = lazy(() => import('./MarketplaceScreen.jsx'));
+const GamesScreen = lazy(() => import('../games/GamesScreen.jsx'));
 import { LegacyPublicRedirect } from "./LegacyPublicRedirect.jsx";
 import { runly } from "../lib/runly";
 import { instanceStatusQuery } from "../lib/instanceStatusQuery";
@@ -241,6 +242,7 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
                     >
                       <Route index element={<Navigate to="home" replace />} />
                       <Route path="home" element={<Suspense fallback={null}><HomeScreen /></Suspense>} />
+                      <Route path="juegos/:game?" element={<Suspense fallback={null}><GamesScreen /></Suspense>} />
                       <Route path="marketplace" element={<Suspense fallback={null}><MarketplaceScreen /></Suspense>} />
                       <Route path="m/:moduleKey/*" element={<Suspense fallback={null}><ModuleOutlet /></Suspense>} />
                       <Route path="profile" element={<Suspense fallback={null}><ProfileScreen /></Suspense>} />
