@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.09.2",
+  "version": "2026.12.11.1",
   "files": {
     ".env.local.example": {
-      "sha256": "b95d450791b87ceda8a1f8b3113297d17a821a78b7dbd2796b6599c0323d0d0f",
+      "sha256": "459c1d99bb69d0c0d87343e6aea4735a26634f02967f591a5056a9443094ab3a",
       "modes": [
         "local"
       ],
@@ -41,6 +41,7 @@
         "a4088e4ab02fdfd463aca9d2e1eecfa62c0d9645",
         "ade8e7a5273fe110912a0c531f6c0af7b0f5fbb5",
         "b2f3ba28cfaa4cca68c5e7bc508e9f05186c9b9b",
+        "b68b1a452887964ccf867ba0383954f389109443",
         "b6dc5a007bb04dbf97ac9dfd21aa5098a0388a8a",
         "b869ae570a0de3a024d68c840379ed4586d08bcc",
         "c42e81f190179077febf4c29068da9787f1b73c7",
@@ -434,7 +435,7 @@
       ]
     },
     "setup-local.mjs": {
-      "sha256": "3440c574b0c0bfe9bb7336f950ea4c61beef95c9537902aafcbd8f969b91409d",
+      "sha256": "4f7f714865e0b52460dfc7cd2d41c9708c2c443b791ab186e4d4910f70c832e2",
       "modes": [
         "local"
       ],
@@ -442,6 +443,7 @@
         "01703e1da41bb6d2e0baac1de56a51fdbc804507",
         "079157f7b17970c9843eb13c39fd375b125db46f",
         "08f856acde59314cc26442a797b8df4d3458536a",
+        "0d5de93dcab68436b9879af1492fe813cea96710",
         "0e20cab57707839c5f21b6b313a5792d4530d11c",
         "120cf101ee58cf717612811897ee0cf96877a531",
         "124ec3ee09af3d1bed3b98583c60d7dcdcc5ba75",
@@ -510,7 +512,6 @@
         "e26c6f83049b0a3cb54f73183d604d6d6e41d242",
         "e540292aee3740f51ac3b318b1d6a09f0ab3f554",
         "f4552848f19dc5114dc69a72f5e732ec73378f6f",
-        "fdfc1781fbbb9e2643474843559b6320409b94b8",
         "ffcdb24b12d0e3e8fe556c67da6ecafa66d9d46f"
       ]
     },
@@ -665,24 +666,6 @@
         "3234263af2ae877d1d0e18cb1bf16c3b732c9a2a"
       ]
     },
-    "games-proxy.mjs": {
-      "sha256": "1cd8e0155dcf1197b3979ebc10afa543795dedf3856b5a21ec655844957e5e74",
-      "modes": [
-        "local",
-        "external"
-      ],
-      "legacyGitBlobs": []
-    },
-    "lib/games-proxy.mjs": {
-      "sha256": "84023874ad1e377f346ccce899e2104959fe04fca19b711bc881cd4e2298f8a6",
-      "modes": [
-        "local",
-        "external"
-      ],
-      "legacyGitBlobs": [
-        "72930a3f6475f1d082f85b34afe371ac2668da0a"
-      ]
-    },
     "update-installer.mjs": {
       "sha256": "84216be9baae306611d01f800685146d00e364d94a71438f3eced4a0d9743650",
       "modes": [
@@ -729,7 +712,7 @@
       "legacyGitBlobs": []
     },
     ".env.external.example": {
-      "sha256": "a8d4cbc0fb17a309596596f51710c65caea8b9059ceb8d4139ebadd168250141",
+      "sha256": "87fafb177d7ebd7a71caa575b98655c737f60906778b62ccf0a3e6d9b4dab12d",
       "modes": [
         "external"
       ],
@@ -749,6 +732,7 @@
         "2cd75bd30c2f9639af4cefffdf6f7dee8a236678",
         "303ed9f0364e4a4095a449ef96ecf938422b6eb0",
         "346367a5c689b5ec5b809fa482a3d5ee1f003ca0",
+        "381be335a401acdb6247108521795af9d784ceb0",
         "393b415d9f422c9d9a2484e0516207cc493d48ec",
         "3e10d625411b00cfcd46c3bead782a9b11c7746d",
         "3f3e6ca3440f1baf87b043960c41ce436a1aa02a",
@@ -788,7 +772,7 @@
       "legacyGitBlobs": []
     },
     "setup-external.mjs": {
-      "sha256": "d2962da9973eeaf55796e50f170223eee97b6f1232615708fdf456fdd30aea48",
+      "sha256": "6034e6ba87622125b67928d85bc0d3416ea7690134d9119fccb1a0bbc74f6981",
       "modes": [
         "external"
       ],
@@ -801,6 +785,7 @@
         "124425f5ee7e20cb99b060d4a35d22e112c9a246",
         "18f2a370f22d9a29b46b6a54089f8fe3c5ac4f62",
         "19e99fd5ae7e2a6b1ee13c9083491dd62d541187",
+        "1cc491d878621d07624bb36a3f44e8914fde1113",
         "224e6cb89a8841696e827447d58b95f04fffa826",
         "2271f0fcfcc0df61d7f7bdf04cf9781bb840c093",
         "26ea812f604d55ee8a6323602acd09b90e428460",
@@ -817,7 +802,6 @@
         "6916bd498b42ecefda17201771a1338313e44a21",
         "6e758b328d00a99100e404d74699665ca864d023",
         "6f4c64f6e9debf08b22cb0a9a611a1feee132d1b",
-        "7266bda556a4b87a8e48eb943a33fb9660079aa4",
         "72fce45c5d2c2c11bd72f6213f5d47cc98fcac31",
         "766c74ffebab2cf96f194770af95b9e7258e2f1b",
         "771c6ab1f90fb92896c9cbe88603bd5e38e8c86e",

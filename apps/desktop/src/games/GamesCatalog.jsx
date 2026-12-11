@@ -1,6 +1,6 @@
 // The Runly Games catalog: a page at /app/juegos (the /jugar command, five taps on MirAI and the palette all navigate there, so
 // a reload stays in the games). Lazy: its code and the Orbit cover load only when the route opens.
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Trophy, Volume2 } from "lucide-react";
 import { Button, MiraiAvatar, PageHeader, Popover, PopoverContent, PopoverTrigger } from "@runly/ui";
 import { useMiraiCostume } from "../lib/miraiCostume";
@@ -9,26 +9,8 @@ import { useActiveCompany } from "../company/ActiveCompanyProvider";
 import orbitCover from "../assets/games/orbit/branding/catalog.webp";
 import GameSoundControls from "./shared/GameSoundControls.jsx";
 
-// Runly Bump cover (Premium Master Bundle slot A1, docs/games/RUNLY_BUMP_ART_INVENTORY.md): a one-file glob, so only URLs
-// enter this chunk and the image is fetched when the card shows; with no file the MirAI avatar stays.
-// Brand Assets Pack V1 icon + compact wordmark for the provisional Bump card (URLs only; fetched when the card shows).
-const bumpBrandFiles = Object.fromEntries(Object.entries(import.meta.glob("../assets/games/bump/brand/{icon-128,icon-256,logo-compact-low}.webp", { eager: true, query: "?no-inline", import: "default" })).map(([p, u]) => [p.split("/").pop().replace(".webp", ""), u]));
-const bumpBrand = { icon: bumpBrandFiles["icon-128"], iconSet: bumpBrandFiles["icon-256"] ? `${bumpBrandFiles["icon-128"]} 128w, ${bumpBrandFiles["icon-256"]} 256w` : undefined, wordmark: bumpBrandFiles["logo-compact-low"] };
-const bumpCovers = Object.fromEntries(Object.entries(import.meta.glob("../assets/games/bump/brand/catalog-cover-*.webp", { eager: true, query: "?no-inline", import: "default" })).map(([p, u]) => [p.includes("-low") ? "low" : "high", u]));
-
 function Cover({ id, costume }) {
-  const [coverFailed, setCoverFailed] = useState(false);
   if (id === "orbit") return <img src={orbitCover} alt="" className="h-full w-full object-cover" draggable={false} />;
-  // A05 cover (1280x800 / 640x400, compact logo already in the art, so nothing is laid over it). srcset picks by card
-  // width and DPR; a failed load falls back to the composition below.
-  if (id === "bump" && bumpCovers.high && !coverFailed) return <img src={bumpCovers.high} srcSet={bumpCovers.low ? `${bumpCovers.low} 640w, ${bumpCovers.high} 1280w` : undefined} sizes="(min-width: 1024px) 320px, (min-width: 640px) 46vw, 92vw" alt="" className="h-full w-full object-cover" draggable={false} decoding="async" onError={() => setCoverFailed(true)} data-testid="bump-cover" />;
-  // Fallback: a CSS composition of the official icon and compact wordmark over the brand palette (data-provisional).
-  if (id === "bump" && bumpBrand.icon) return (
-    <div className="flex h-full w-full items-center justify-center gap-3 bg-[radial-gradient(120%_90%_at_30%_20%,#20b8ff_0%,#9b59ef_48%,#3b0767_100%)]" data-provisional="bump-cover" data-testid="bump-cover-provisional">
-      <img src={bumpBrand.icon} srcSet={bumpBrand.iconSet} sizes="96px" alt="" className="h-24 w-24 drop-shadow-[0_6px_14px_rgba(20,0,50,0.45)]" draggable={false} decoding="async" />
-      {bumpBrand.wordmark && <img src={bumpBrand.wordmark} alt="" className="h-auto w-[44%] max-w-[180px] drop-shadow-[0_6px_14px_rgba(20,0,50,0.45)]" draggable={false} decoding="async" />}
-    </div>
-  );
   // Saltos (and any game without art): the MirAI mark over a brand gradient with orange platforms.
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[radial-gradient(120%_100%_at_50%_0%,#3a2a8c_0%,#1b1f4d_55%,#0f1226_100%)]">

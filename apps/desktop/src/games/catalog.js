@@ -7,7 +7,6 @@ import { readBest } from "../lib/miraiGame.js";
 export const GAMES = Object.freeze([
   { id: "orbit", title: "MirAI Orbit", tagline: "Orbita planetas e impulsa a MirAI de mundo en mundo. Toca en el momento justo.", tag: "Nuevo", controls: "Toque, clic o Espacio", best: (scope) => createGameStore("orbit", scope).best() },
   { id: "saltos", title: "Saltos", tagline: "Salta de plataforma en plataforma con MirAI. Las naranjas se rompen.", controls: "Toque, clic o teclas 1-4", best: (scope) => readBest(scope.userId) },
-  { id: "bump", title: "Runly Bump", tagline: "Último en pie: empuja a los demás fuera de la isla antes de que se desmorone.", tag: "Labs", lab: true, controls: "WASD o flechas, Espacio y E; joystick en táctil", bestLabel: "Partidas ganadas", best: (scope) => createGameStore("bump", scope).best() },
 ]);
 
 // Labs (unfinished games) show only in development builds or with the local flag runly.games.labs = "1", so publishing
@@ -16,17 +15,6 @@ const labsEnabled = () => {
   if (import.meta.env?.DEV) return true;
   try { return globalThis.localStorage?.getItem("runly.games.labs") === "1"; } catch { return false; }
 };
-// granted: { [id]: true } for Labs games the server opened to this person (Runly Bump Founder Preview).
-export const visibleGames = (granted = {}) => GAMES.filter((g) => !g.lab || labsEnabled() || granted[g.id]);
-
-// -> { bump: true } when the API grants Runly Bump to this person without the Labs flag. Never throws.
-export async function serverAccessGames(token) {
-  if (!token || labsEnabled()) return {};
-  try {
-    const { runly } = await import("../lib/runly");
-    const a = await runly.games.access(token);
-    return a?.shell || a?.online ? { bump: true } : {};
-  } catch { return {}; }
-}
+export const visibleGames = () => GAMES.filter((g) => !g.lab || labsEnabled());
 
 export const gameById = (id) => GAMES.find((g) => g.id === id) ?? null;

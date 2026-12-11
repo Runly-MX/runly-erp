@@ -1,6 +1,6 @@
 // Shared Runly Games sound controls (F06-P U5): one switch, the general volume and, for games that have them, music and
-// effects levels. Everything lives in the existing MirAI sound preference (runly.mirai.sound.v1), so Saltos, Orbit and
-// Bump follow the same values; nothing here plays a sound or creates an AudioContext.
+// effects levels. Everything lives in the existing MirAI sound preference (runly.mirai.sound.v1), so Saltos and Orbit
+// follow the same values; nothing here plays a sound or creates an AudioContext.
 import { SliderRow, SwitchField } from "@runly/ui";
 import { miraiSounds, useMiraiSoundPrefs } from "../../lib/mirai/soundsBrowser";
 
