@@ -7,8 +7,9 @@ import { CatalogPanel } from './CatalogPanel.jsx'
 import { CatalogRowActions } from './CatalogRowActions.jsx'
 import { CatalogCountLink, INVENTORY_PATH } from './CatalogCountLink.jsx'
 import { CatalogEditSheet } from './CatalogEditSheet.jsx'
+import { InventoryGeolocationSection } from '../InventoryGeolocation.jsx'
 
-const EMPTY = { name: '', description: '', address: '' }
+const EMPTY = { name: '', description: '', address: '', latitude: null, longitude: null }
 
 export function LocationsPanel({ onImport }) {
   const { data, isLoading, isError, refetch } = useInventoryLocations()
@@ -21,7 +22,7 @@ export function LocationsPanel({ onImport }) {
 
   function open(row) {
     setEditing(row ?? {})
-    setForm(row ? { name: row.name, description: row.description ?? '', address: row.address ?? '' } : EMPTY)
+    setForm(row ? { name: row.name, description: row.description ?? '', address: row.address ?? '', latitude: row.latitude ?? null, longitude: row.longitude ?? null } : EMPTY)
   }
   async function save() {
     try {
@@ -56,6 +57,11 @@ export function LocationsPanel({ onImport }) {
         <TextField label="Nombre" required value={form.name} maxLength={100} placeholder="Oficina central" onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         <TextField label="Dirección" value={form.address} maxLength={500} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
         <TextareaField label="Descripción" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Geolocalización</p>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">Los activos de esta ubicación la heredan, salvo los que tengan una propia.</p>
+          <InventoryGeolocationSection value={form} onChange={(patch) => setForm((f) => ({ ...f, ...patch }))} />
+        </div>
       </CatalogEditSheet>
     </CatalogPanel>
   )

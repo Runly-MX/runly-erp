@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink, Loader2, LocateFixed, MapPin, X } from 'lucide-react'
-import { Button, TextField } from '@runly/ui'
+import { ExternalLink, Loader2, LocateFixed, MapPin, Pencil, Undo2, X } from 'lucide-react'
+import { Badge, Button, TextField } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
@@ -10,6 +10,7 @@ import { GeoPointMap } from '../../../components/geo/GeoPointMap.jsx'
 import { LocationPermissionHelp } from '../../../components/geo/LocationPermissionHelp.jsx'
 import { useDeviceLocation } from '../../../components/geo/useDeviceLocation.js'
 import { intakeRequest } from '../lib/intake.js'
+import { useInventoryLocations } from '../hooks/useInventoryCatalogs.js'
 
 const round6 = (n) => Math.round(Number(n) * 1e6) / 1e6
 
@@ -32,6 +33,18 @@ function useMapStyle() {
   return { styleUrl: config?.enabled && !failed ? config.styleUrl : null, onError: () => setFailed(true) }
 }
 
+// The point an item inherits from its location (when the location has one).
+function useLocationPoint(locationId) {
+  const { data } = useInventoryLocations()
+  const row = locationId ? (data?.data ?? data ?? []).find((l) => l.id === locationId) : null
+  return row && hasGeoPoint(row.latitude, row.longitude)
+    ? { name: row.name, latitude: Number(row.latitude), longitude: Number(row.longitude) } : null
+}
+
+function InheritedBadge({ name }) {
+  return <Badge variant="secondary" className="font-normal">Heredada de «{name}»</Badge>
+}
+
 function OpenInMapsLink({ latitude, longitude }) {
   return (
     <a href={googleMapsUrl(latitude, longitude)} target="_blank" rel="noopener noreferrer"
@@ -43,10 +56,13 @@ function OpenInMapsLink({ latitude, longitude }) {
 
 // Item form section "Geolocalización" (fields latitude / longitude): current
 // position from the device, pasted coordinates or map link, or a click on the map.
-export function InventoryGeolocationSection({ value, onChange, errors = {} }) {
+// Without its own point the item inherits the one of its Ubicación (nothing is
+// stored); "Usar una propia" starts from it. Also reused by the location editor.
+export function InventoryGeolocationSection({ value, onChange, errors = {}, formValues }) {
   const { latitude, longitude } = value ?? {}
   const located = hasGeoPoint(latitude, longitude)
   const map = useMapStyle()
+  const inherited = useLocationPoint(formValues?.locationId)
   // The field shows the current point; `draft` holds what the user typed until it is applied.
   const current = located ? formatGeoPoint(latitude, longitude) : ''
   const [draft, setDraft] = useState(null)
@@ -71,8 +87,33 @@ export function InventoryGeolocationSection({ value, onChange, errors = {} }) {
     return true
   }
 
+  if (!located && inherited) {
+    return (
+      <div data-no-enter-submit="" className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 text-sm tabular-nums"><MapPin className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />{formatGeoPoint(inherited.latitude, inherited.longitude)}</span>
+          <InheritedBadge name={inherited.name} />
+          <OpenInMapsLink latitude={inherited.latitude} longitude={inherited.longitude} />
+          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setPoint(inherited.latitude, inherited.longitude, 'Parte del punto de la ubicación: ajústalo y guarda el activo.')}>
+            <Pencil className="mr-1 h-4 w-4" />Usar una propia
+          </Button>
+        </div>
+        {map.styleUrl ? <GeoPointMap styleUrl={map.styleUrl} latitude={inherited.latitude} longitude={inherited.longitude} onError={map.onError} /> : null}
+        <p className="text-xs text-[hsl(var(--muted-foreground))]">Se usa la geolocalización de la ubicación. Si el equipo está en otro punto, usa una propia.</p>
+      </div>
+    )
+  }
+
   return (
     <div data-no-enter-submit="" className="space-y-3">
+      {inherited ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
+          Geolocalización propia del equipo; la ubicación «{inherited.name}» tiene otra.
+          <Button type="button" variant="ghost" size="sm" onClick={() => { onChange({ latitude: null, longitude: null }); setDraft(null); setMessage('') }}>
+            <Undo2 className="mr-1 h-4 w-4" />Usar la de la ubicación
+          </Button>
+        </div>
+      ) : null}
       {/* Stacked on phones; one row from sm up. The input row never shrinks below its own width. */}
       <div className="grid gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-end">
         <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={locateMe} disabled={locating || device.permission === 'insecure' || device.permission === 'unsupported'}>
@@ -117,15 +158,18 @@ export function InventoryGeolocationSection({ value, onChange, errors = {} }) {
 
 // Item detail section (registry key runly.inventory:GeolocationSection).
 export function InventoryDetailGeolocationSection({ data }) {
-  const { latitude, longitude } = data ?? {}
+  const own = hasGeoPoint(data?.latitude, data?.longitude)
+  const inherited = useLocationPoint(own ? null : data?.locationId)
+  const { latitude, longitude } = own ? data : (inherited ?? {})
   const map = useMapStyle()
-  if (!hasGeoPoint(latitude, longitude)) {
-    return <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin geolocalización. Puedes agregarla al editar el activo.</p>
+  if (!own && !inherited) {
+    return <p className="text-sm text-[hsl(var(--muted-foreground))]">Sin geolocalización. Puedes agregarla al editar el activo o a su ubicación en Catálogos.</p>
   }
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex items-center gap-1.5 text-sm tabular-nums"><MapPin className="h-4 w-4 text-[hsl(var(--muted-foreground))]" aria-hidden="true" />{formatGeoPoint(latitude, longitude)}</span>
+        {inherited ? <InheritedBadge name={inherited.name} /> : null}
         <OpenInMapsLink latitude={latitude} longitude={longitude} />
       </div>
       {map.styleUrl ? <GeoPointMap styleUrl={map.styleUrl} latitude={latitude} longitude={longitude} onError={map.onError}

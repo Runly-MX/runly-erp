@@ -4499,6 +4499,9 @@ model InvLocation {
   name        String   @db.VarChar(100)
   description String?  @db.VarChar(500)
   address     String?  @db.VarChar(500)
+  // GPS point of the place; items without their own point inherit it.
+  latitude    Decimal? @db.Decimal(9, 6)
+  longitude   Decimal? @db.Decimal(9, 6)
   enabled     Boolean  @default(true)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")

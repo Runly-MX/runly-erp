@@ -687,6 +687,8 @@ export function RunlyForm({
         return (
           <Comp
             value={sectionValue}
+            // Read-only view of the whole form, for sections that depend on other fields.
+            formValues={formValues}
             errors={sectionErrors}
             onChange={(patch) => {
               setTouched(true);

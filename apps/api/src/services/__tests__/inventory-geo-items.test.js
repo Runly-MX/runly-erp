@@ -17,8 +17,16 @@ test('listGeoItems: geolocated, scoped, list filters, type pin data', async () =
   assert.equal(where.status, 'available')
   assert.deepEqual(where.adminStatus, { not: 'deregistered' })
   assert.ok(where.AND.some((c) => c.areaId?.in?.[0] === 'a1'))
-  assert.ok(where.AND.some((c) => c.latitude))
-  assert.deepEqual(result.data[0], { id: 'i1', name: 'Laptop', latitude: 19.432608, longitude: -99.133209, categoryId: 'c9', categoryName: 'Equipo', categoryIcon: 'laptop', categoryColor: '#7c3aed', locationName: null, assignedToName: 'Ana Ruiz' })
+  assert.ok(where.AND.some((c) => c.OR?.some((o) => o.latitude)))
+  assert.deepEqual(result.data[0], { id: 'i1', name: 'Laptop', latitude: 19.432608, longitude: -99.133209, inherited: false, categoryId: 'c9', categoryName: 'Equipo', categoryIcon: 'laptop', categoryColor: '#7c3aed', locationName: null, assignedToName: 'Ana Ruiz' })
+})
+
+test('listGeoItems: an item without its own point shows at its location', async () => {
+  const prisma = fakePrisma([{ id: 'i2', name: 'Silla', latitude: null, longitude: null, category: null, location: { name: 'Almacén', latitude: '20.5', longitude: '-100.25' }, assignedTo: null }], {})
+  const { data } = await listGeoItems(prisma, 'c1')
+  assert.equal(data[0].latitude, 20.5)
+  assert.equal(data[0].longitude, -100.25)
+  assert.equal(data[0].inherited, true)
 })
 
 test('listGeoItems: an explicit adminStatus filter replaces the default', async () => {

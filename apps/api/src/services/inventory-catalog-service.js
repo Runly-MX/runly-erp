@@ -4,6 +4,7 @@ import { createInventoryEconomicProjection, isEconomicInventoryField } from './i
 import { InventoryServiceError, assertCompany, createRefGuard } from './inventory-guards.js';
 import { normalizeCode } from './inventory-folio.js';
 import { scopeWhere } from './inventory-scope.js';
+import { normalizeGeoPoint } from '../lib/geo-point.js';
 
 // Seeded once per company (see listCategories) and by the 20260928120000 migration.
 export const DEFAULT_INVENTORY_TYPES = [
@@ -182,10 +183,15 @@ export function createInventoryCatalogService({ prisma }) {
     return rows.map(({ _count, ...row }) => ({ ...row, itemCount: _count?.items ?? 0 }));
   }
 
+  // Optional GPS point (both or neither); items without their own point inherit it.
+  function locationGeo(data) {
+    try { return normalizeGeoPoint(data.latitude, data.longitude); } catch (err) { throw new InventoryServiceError(err.message, 400); }
+  }
+
   async function createLocation(data, companyId) {
     assertCompany(companyId);
     const { name, description, address } = data;
-    const createData = { companyId, name };
+    const createData = { companyId, name, ...locationGeo(data) };
     if (description !== undefined) createData.description = description;
     if (address !== undefined) createData.address = address;
     return prisma.invLocation.create({ data: createData });
@@ -196,7 +202,7 @@ export function createInventoryCatalogService({ prisma }) {
     const existing = await prisma.invLocation.findFirst({ where: { id, companyId, enabled: true } });
     if (!existing) throw new InventoryServiceError('Location not found', 404);
     const { name, description, address } = data;
-    const updateData = {};
+    const updateData = { ...locationGeo(data) };
     if (name !== undefined) updateData.name = name;
     if (description !== undefined) updateData.description = description;
     if (address !== undefined) updateData.address = address;
