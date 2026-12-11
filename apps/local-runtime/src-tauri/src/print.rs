@@ -24,10 +24,22 @@ pub fn lab_output_dir() -> Option<std::path::PathBuf> {
     std::env::var("RUNLY_LR_PRINT_OUTPUT_DIR").ok().filter(|v| !v.is_empty()).map(std::path::PathBuf::from)
 }
 
+/// F04-B: TCP (LAN) and Bluetooth-COM jobs bypass the spooler. The bytes were built and hashed at claim time; the target
+/// is re-validated by the transport at send time (pinned IP, allowed range and port). Returns -1: no spooler job exists.
+pub fn net_dispatch(task: &PrintTask) -> Option<Result<i64, String>> {
+    let bytes = task.bytes.as_ref();
+    let check = || -> Result<&Vec<u8>, String> { let b = bytes.ok_or("RAW_PAYLOAD_MISSING")?; if b.is_empty() || b.len() > crate::escpos::MAX_BYTES { return Err("RAW_PAYLOAD_SIZE".into()); } Ok(b) };
+    match task.adapter.as_str() {
+        "ESCPOS_TCP" => Some(check().and_then(|b| crate::transport::send_tcp(&crate::transport::Net { ip: &task.target, port: task.port, connect_ms: task.connect_ms, write_ms: task.write_ms }, b)).map(|_| -1)),
+        "ESCPOS_COM" => Some(check().and_then(|b| crate::transport::send_com(&task.target, b, task.write_ms)).map(|_| -1)),
+        _ => None,
+    }
+}
+
 #[cfg(not(windows))]
 pub fn printers() -> Result<Value, String> { Ok(json!({ "ok": true, "supported": false, "printers": [], "default": null })) }
 #[cfg(not(windows))]
-pub fn print(_task: &PrintTask, _output: Option<&Path>) -> Result<i64, String> { Err("PRINTING_UNSUPPORTED_PLATFORM".into()) }
+pub fn print(task: &PrintTask, _output: Option<&Path>) -> Result<i64, String> { net_dispatch(task).unwrap_or_else(|| Err("PRINTING_UNSUPPORTED_PLATFORM".into())) }
 #[cfg(not(windows))]
 pub fn job_status(_printer: &str, _job: i64) -> Value { json!({ "known": false }) }
 
@@ -180,6 +192,7 @@ mod win {
             Some("abort-before") => std::process::abort(),
             _ => {}
         }
+        if let Some(r) = super::net_dispatch(task) { return r; }
         let info = enumerate()?.into_iter().find(|i| i.name == task.printer).ok_or("PRINTER_NOT_FOUND")?;
         if let Some(p) = problem(&info) { return Err(p.into()); }
         if task.adapter == "ESCPOS_RAW" { return raw(task, &info); }

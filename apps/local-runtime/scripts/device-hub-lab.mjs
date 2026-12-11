@@ -159,7 +159,7 @@ try {
   await until(async () => (await D('devices')).v.devices[0].testLevel === 'OPERATOR_CONFIRMED', 6000)
   const dev = (await D('devices')).v.devices[0]
   await page.click('#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 }); await shot('hub-confirmed')
-  step('T2. only the operator confirms the paper (OPERATOR_CONFIRMED) and even then the printer is "no certificada fisicamente"; drawer, status and unbuilt devices are reported as not available', dev.testLevel === 'OPERATOR_CONFIRMED' && dev.physicallyCertified === false && dev.capabilities.drawer === false && dev.capabilities.status === false && dev.capabilities.cut === false && (await D('devices')).v.notImplemented.includes('cash_drawer'), JSON.stringify(dev.capabilities))
+  step('T2. only the operator confirms the paper (OPERATOR_CONFIRMED) and even then the printer is "no certificada fisicamente"; status and unbuilt devices are reported as not available (the drawer is configured separately, F04-B)', dev.testLevel === 'OPERATOR_CONFIRMED' && dev.physicallyCertified === false && dev.capabilities.status === false && dev.capabilities.cut === false && !(await D('devices')).v.notImplemented.includes('cash_drawer') && (await D('devices')).v.notImplemented.includes('scanner'), JSON.stringify(dev.capabilities))
   const afterSwitch = await cfg({ profile: 'generic-80', alias: 'Caja 1 termica' })
   const lvlReset = (await D('devices')).v.devices[0].testLevel
   const t80 = (await D('enqueue', { kind: 'TEST' })).v.jobId; await PR('print', { jobId: t80 }); const b80 = await sinkBytes(t80)

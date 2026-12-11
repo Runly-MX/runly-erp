@@ -31,12 +31,14 @@ impl Runtime {
     pub fn pos_doc(&mut self, action: &str, a: &Value, now: i64) -> Result<Value, String> {
         let kind = a["kind"].as_str().unwrap_or("SALE");
         let (capname, intent) = match action {
-            "printerSet" => ("printer.manage", "create"),
+            "printerSet" | "deviceDisable" | "roleSet" => ("printer.manage", "create"),
+            "diagnostics" => ("printer.manage", "read"),
+            "reassign" | "actionResolve" => ("receipt.read", "create"),
             "enqueue" => (Self::doc_cap(kind), "create"),
             "resolve" => ("receipt.read", "create"),
             "closes" => ("session.close", "read"),
             "preview" => (Self::doc_cap(kind), "read"),
-            "profile" | "printer" | "devices" | "jobs" | "job" | "history" | "sale" => ("receipt.read", "read"),
+            "profile" | "printer" | "devices" | "deviceRegistry" | "actionsList" | "jobs" | "job" | "history" | "sale" => ("receipt.read", "read"),
             _ => return Err("UNKNOWN_ACTION".into()),
         };
         let c = match self.doc_ctx(capname, intent, now)? { Ok(c) => c, Err(d) => return Ok(d) };
@@ -47,6 +49,14 @@ impl Runtime {
             "printer" => json!({ "ok": true, "printer": st.printer_get(&st.conn, &who)? }),
             "devices" => st.device_hub(&who)?,
             "printerSet" => json!({ "ok": true, "printer": st.printer_set(&who, a, now)? }),
+            "deviceRegistry" => json!({ "ok": true, "devices": st.devices_list(&st.conn, &who)?.iter().map(|d| d.json()).collect::<Vec<_>>(), "roles": st.roles_json(&who)?, "actions": st.actions_list(&who, true, 20)?["actions"] }),
+            "deviceDisable" => st.device_disable(&who, arg(a, "deviceId")?, a["version"].as_i64().ok_or("INVALID_ARG:version")?, now)?,
+            "roleSet" => st.role_set(&who, arg(a, "purpose")?, a["deviceId"].as_str(), a["alternateDeviceId"].as_str(), now)?,
+            "reassign" => st.job_reassign(&who, arg(a, "jobId")?, now)?,
+            "actionsList" => st.actions_list(&who, a["open"] == json!(true), a["limit"].as_i64().unwrap_or(50))?,
+            "diagnostics" => st.device_diagnostics(&who, now)?,
+            // A person's decision about a drawer pulse of unknown result: only a supervisor, never the system.
+            "actionResolve" => { if !who.is_supervisor { return Ok(json!({ "ok": false, "reason": "SUPERVISOR_REQUIRED" })); } st.action_resolve(&who, arg(a, "actionId")?, arg(a, "outcome")?, now)? }
             "jobs" => st.print_jobs(&who, a)?,
             "job" => json!({ "ok": true, "job": st.job_get(&who, arg(a, "jobId")?)? }),
             "history" => st.sales_list(&who, a)?,
@@ -70,10 +80,57 @@ impl Runtime {
             }
             _ => unreachable!(),
         };
-        if matches!(action, "printerSet" | "resolve") || (action == "enqueue" && a["origin"] == "REPRINT") {
+        if matches!(action, "printerSet" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "actionResolve") || (action == "enqueue" && a["origin"] == "REPRINT") {
             let event = if action == "enqueue" { "receipt-reprint".to_string() } else { format!("print-{action}") };
             self.audit(now, &event, Some(&c.user))?;
         }
+        Ok(r)
+    }
+
+    /// F04-B: create or update a device. `pinned` was resolved and policy-checked by the async command, outside this lock.
+    pub fn device_save(&mut self, a: &Value, pinned: Option<String>, com_ok: bool, now: i64) -> Result<Value, String> {
+        let c = match self.doc_ctx("printer.manage", "create", now)? { Ok(c) => c, Err(d) => return Ok(d) };
+        let who = c.who();
+        let r = self.store_mut()?.device_save(&who, a, pinned, com_ok, now)?;
+        self.audit(now, "device-save", Some(&c.user))?;
+        Ok(r)
+    }
+
+    /// F04-B: manual drawer opening request (cash capability, reason, supervisor when the drawer demands it). Records the
+    /// action QUEUED; the async command sends it. The request id makes a repeat the same action.
+    pub fn drawer_request(&mut self, a: &Value, now: i64) -> Result<Value, String> {
+        let c = match self.doc_ctx("cash.movement", "create", now)? { Ok(c) => c, Err(d) => return Ok(d) };
+        let approver = match self.approver(&c.claims, &c.user, a, &cap("cash.movement"), "drawer-open-approved", now)? { Ok(v) => v, Err(d) => return Ok(d) };
+        let who = c.who();
+        let rid = arg(a, "requestId").ok().filter(|r| crate::runtime::is_uuid(r)).ok_or("INVALID_ARG:requestId")?.to_string();
+        let r = match self.store_mut()?.drawer_manual(&who, &rid, a["reason"].as_str().unwrap_or(""), approver.as_deref(), now) {
+            Ok(v) => v,
+            Err(e) if ["SUPERVISOR_REQUIRED", "REASON_REQUIRED", "DRAWER_NOT_CONFIGURED", "DRAWER_MANUAL_DISABLED", "NO_OPEN_SESSION", "REQUEST_ID_REUSED"].contains(&e.as_str()) => return Ok(json!({ "ok": false, "reason": e })),
+            Err(e) => return Err(e),
+        };
+        if r["replayed"] != json!(true) { self.audit(now, "drawer-open-manual", Some(&c.user))?; }
+        Ok(r)
+    }
+
+    /// Ids of drawer pulses waiting to be sent (stale automatic ones are closed, never sent late).
+    pub fn actions_pending(&mut self, now: i64) -> Result<Result<Vec<String>, Value>, String> {
+        let c = match self.doc_ctx("receipt.read", "read", now)? { Ok(c) => c, Err(d) => return Ok(Err(d)) };
+        let who = c.who();
+        Ok(Ok(self.store_mut()?.actions_pending(&who, now)?))
+    }
+    pub fn action_claim(&mut self, id: &str, now: i64) -> Result<Result<PrintTask, Value>, String> {
+        let c = match self.doc_ctx("receipt.read", "create", now)? { Ok(c) => c, Err(d) => return Ok(Err(d)) };
+        let who = c.who();
+        Ok(Ok(self.store_mut()?.action_claim(&who, id, now)?))
+    }
+    pub fn action_finish(&mut self, id: &str, outcome: &Result<i64, String>, now: i64) -> Result<Value, String> {
+        let id_ = self.identity()?;
+        let claims = self.claims(&id_).ok_or("NOT_PROVISIONED")?;
+        let user = self.session.as_ref().map(|s| s.user_id.clone()).unwrap_or_default();
+        let (company, terminal) = (id_.company_id.clone().ok_or("NOT_PROVISIONED")?, claims["terminalId"].as_str().ok_or("NO_TERMINAL")?.to_string());
+        let who = Who { company: &company, outlet: "", terminal: &terminal, user: &user, can_discount: false, is_supervisor: false };
+        let r = self.store_mut()?.action_finish(&who, id, outcome, now)?;
+        self.audit(now, if outcome.is_ok() { "drawer-delivered" } else { "drawer-failed" }, Some(&user))?;
         Ok(r)
     }
 
@@ -109,7 +166,7 @@ impl Runtime {
         let logo = logo_b64(st, &lines)?;
         let html = receipt_html(&lines, &title, columns, logo.as_deref());
         let logo_png = logo.and_then(|b| { use base64::Engine; base64::engine::general_purpose::STANDARD.decode(b).ok() });
-        let task = PrintTask { job_id: String::new(), printer: String::new(), title: title.clone(), lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: 0, adapter: "WINDOWS_GDI".into(), bytes: None };
+        let task = PrintTask { job_id: String::new(), printer: String::new(), title: title.clone(), lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: 0, adapter: "WINDOWS_GDI".into(), bytes: None, device_id: None, target: String::new(), port: 0, connect_ms: 3000, write_ms: 5000 };
         self.audit(now, "doc-export", Some(&c.user))?;
         Ok(Ok((title, html, task)))
     }

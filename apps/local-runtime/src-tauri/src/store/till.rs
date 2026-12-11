@@ -182,6 +182,7 @@ impl Store {
         let env = json!({ "contract": "runly.cash-movement/v1", "kind": "CASH_MOVEMENT", "movementId": mid, "movementKind": kind, "sessionId": sid, "dependsOn": [sid], "companyId": who.company, "terminalId": who.terminal,
             "amount": fmt_minor(value), "currency": sbody["currency"], "operatorId": who.user, "approvedBy": approver, "reason": reason, "refMovementId": ref_id, "localAt": now });
         self.journal_append(&tx, actor, &Op { op_id, op_type: "commerce.cash.movement", contract_version: 2, payload: env }, now)?;
+        if kind == "IN" || kind == "OUT" { self.drawer_intent(&tx, who, kind, &mid, now)?; }
         tx.commit().map_err(db_err)?;
         Ok(json!({ "ok": true, "replayed": false, "movementId": mid, "movement": body }))
     }

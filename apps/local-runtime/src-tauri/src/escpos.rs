@@ -22,6 +22,8 @@ pub struct Profile {
     /// Printable dots across (raster width limit).
     pub dots: u32,
     pub cut: bool,
+    /// Declares the standard ESC p drawer-kick command. The physical drawer port and its electrical fit are NOT verified.
+    pub drawer: bool,
     pub qr: bool,
     pub barcode: bool,
     pub raster: bool,
@@ -30,12 +32,12 @@ pub struct Profile {
 }
 
 pub const PROFILES: &[Profile] = &[
-    Profile { id: "generic-58", label: "Generica 58 mm (sin cortador)", paper_mm: 58, columns: 32, dots: 384, cut: false, qr: true, barcode: true, raster: true, codepage: 19 },
-    Profile { id: "generic-58-cutter", label: "Generica 58 mm (con cortador)", paper_mm: 58, columns: 32, dots: 384, cut: true, qr: true, barcode: true, raster: true, codepage: 19 },
-    Profile { id: "generic-80", label: "Generica 80 mm (con cortador)", paper_mm: 80, columns: 48, dots: 576, cut: true, qr: true, barcode: true, raster: true, codepage: 19 },
-    Profile { id: "generic-80-nocut", label: "Generica 80 mm (sin cortador)", paper_mm: 80, columns: 48, dots: 576, cut: false, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-58", label: "Generica 58 mm (sin cortador)", paper_mm: 58, columns: 32, dots: 384, cut: false, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-58-cutter", label: "Generica 58 mm (con cortador)", paper_mm: 58, columns: 32, dots: 384, cut: true, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-80", label: "Generica 80 mm (con cortador)", paper_mm: 80, columns: 48, dots: 576, cut: true, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
+    Profile { id: "generic-80-nocut", label: "Generica 80 mm (sin cortador)", paper_mm: 80, columns: 48, dots: 576, cut: false, drawer: true, qr: true, barcode: true, raster: true, codepage: 19 },
     // Text-only firmware: no graphics, QR or barcode commands are ever sent.
-    Profile { id: "text-80", label: "Solo texto 80 mm", paper_mm: 80, columns: 48, dots: 576, cut: false, qr: false, barcode: false, raster: false, codepage: 19 },
+    Profile { id: "text-80", label: "Solo texto 80 mm", paper_mm: 80, columns: 48, dots: 576, cut: false, drawer: false, qr: false, barcode: false, raster: false, codepage: 19 },
 ];
 
 pub fn profile(id: &str) -> Option<&'static Profile> { PROFILES.iter().find(|p| p.id == id) }
@@ -196,9 +198,18 @@ pub fn test_page(lines: &[Line]) -> Vec<Elem> {
 }
 
 pub fn capabilities(p: &Profile) -> serde_json::Value {
-    serde_json::json!({ "text": true, "bold": true, "accents": true, "raster": p.raster, "qr": p.qr, "barcode": p.barcode, "cut": p.cut, "drawer": false, "status": false })
+    serde_json::json!({ "text": true, "bold": true, "accents": true, "raster": p.raster, "qr": p.qr, "barcode": p.barcode, "cut": p.cut, "drawer": p.drawer, "status": false })
 }
 
 pub fn describe(p: &Profile) -> serde_json::Value {
     serde_json::json!({ "id": p.id, "label": p.label, "paperMm": p.paper_mm, "columns": p.columns, "dots": p.dots, "codepage": "PC858", "capabilities": capabilities(p) })
+}
+
+/// Bounded drawer-kick pulse (ESC p m t1 t2). Pin and timings come from the device configuration after validation, never from
+/// a caller: pin 2 or 5, on 20-240 ms, off 20-500 ms. A profile that does not declare the command refuses.
+pub fn drawer_pulse(p: &Profile, pin: i64, on_ms: i64, off_ms: i64) -> Result<Vec<u8>, String> {
+    if !p.drawer { return Err("DRAWER_UNSUPPORTED_BY_PROFILE".into()); }
+    let m = match pin { 2 => 0u8, 5 => 1u8, _ => return Err("DRAWER_PIN".into()) };
+    if !(20..=240).contains(&on_ms) || !(20..=500).contains(&off_ms) { return Err("DRAWER_PULSE".into()); }
+    Ok(vec![0x1b, 0x70, m, (on_ms / 2) as u8, (off_ms / 2) as u8])
 }

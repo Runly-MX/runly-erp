@@ -6,6 +6,7 @@ pub mod cart;
 pub mod commerce_sync;
 pub mod catalog;
 pub mod crypto;
+pub mod devices;
 pub mod docs;
 pub mod folio;
 pub mod journal;
@@ -75,6 +76,7 @@ impl Store {
         migrations::migrate(&mut store, migrations)?;
         // F02-D: a print job caught mid-send by a crash is UNKNOWN (never retried automatically).
         if store.schema_version()? >= 6 { store.print_recover()?; }
+        if store.schema_version()? >= 14 { store.action_recover()?; }
         Ok(store)
     }
 

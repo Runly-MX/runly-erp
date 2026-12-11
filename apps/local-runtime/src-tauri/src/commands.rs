@@ -319,6 +319,54 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             let rec = lock(&rt)?.doc_finish(&job, &outcome, now())?;
             Ok(json!({ "ok": outcome.is_ok(), "job": rec, "error": outcome.err(), "spooler": spooler }))
         }
+        // F04-B: device registry, LAN probe, serial/Bluetooth ports and the drawer. Authorization is decided in Rust per action.
+        "deviceSave" => {
+            let tcp = a["transport"] == json!("TCP") && a["kind"] == json!("PRINTER");
+            let pinned = if tcp {
+                let host = a["host"].as_str().filter(|h| !h.is_empty() && h.len() <= 253).ok_or("INVALID_ARG:host")?.to_string();
+                let port = a["port"].as_i64().unwrap_or(i64::from(crate::transport::DEFAULT_PORT));
+                let port = u16::try_from(port).map_err(|_| "DEST_PORT_NOT_ALLOWED".to_string())?;
+                // DNS happens HERE, outside the runtime lock; the validated address is what gets stored and used afterwards.
+                match blocking(Box::new(move || crate::transport::resolve_for_save(&host, port).map(|ip| json!(ip.to_string())))).await {
+                    Ok(v) => v.as_str().map(String::from),
+                    Err(code) => return Ok(json!({ "ok": false, "reason": code })),
+                }
+            } else { None };
+            let com_ok = a["transport"] != json!("BLUETOOTH_COM") || a["target"].as_str().is_some_and(|t| crate::transport::com_ports().iter().any(|p| p.name == t && p.bluetooth));
+            lock(&rt)?.device_save(&a, pinned, com_ok, now())
+        }
+        "probe" => {
+            let auth = lock(&rt)?.pos_doc("printer", &Value::Null, now())?;
+            if auth["ok"] == json!(false) { return Ok(auth); }
+            let host = a["host"].as_str().filter(|h| !h.is_empty() && h.len() <= 253).ok_or("INVALID_ARG:host")?.to_string();
+            let port = u16::try_from(a["port"].as_i64().unwrap_or(i64::from(crate::transport::DEFAULT_PORT))).map_err(|_| "DEST_PORT_NOT_ALLOWED".to_string())?;
+            let cm = a["connectTimeoutMs"].as_u64().unwrap_or(3000).clamp(300, 15000);
+            let r = blocking(Box::new(move || {
+                let ip = crate::transport::resolve_for_save(&host, port)?.to_string();
+                crate::transport::probe_tcp(&crate::transport::Net { ip: &ip, port, connect_ms: cm, write_ms: 0 })?;
+                Ok(json!({ "ok": true }))
+            })).await;
+            // "reachable" is the only level a probe can reach: no byte is sent, so nothing is known about paper.
+            Ok(match r { Ok(_) => json!({ "ok": true, "reachable": true, "level": "REACHABLE" }), Err(code) => json!({ "ok": true, "reachable": false, "code": code }) })
+        }
+        "ports" => {
+            let auth = lock(&rt)?.pos_doc("printer", &Value::Null, now())?;
+            if auth["ok"] == json!(false) { return Ok(auth); }
+            blocking(Box::new(|| Ok(json!({ "ok": true, "ports": crate::transport::com_ports().iter().map(|p| json!({ "name": p.name, "bluetooth": p.bluetooth, "simulated": p.simulated })).collect::<Vec<_>>(),
+                "note": "Bluetooth Classic por puerto COM virtual de Windows; BLE no se trata como serie." })))).await
+        }
+        "drawerOpen" => {
+            let req = lock(&rt)?.drawer_request(&a, now())?;
+            if req["ok"] != json!(true) || req["replayed"] == json!(true) { return Ok(req); }
+            let id = req["actionId"].as_str().ok_or("ACTION_ID")?.to_string();
+            run_action(&rt, &id).await
+        }
+        "actionsFlush" => {
+            let ids = match lock(&rt)?.actions_pending(now())? { Ok(v) => v, Err(d) => return Ok(d) };
+            let mut out = vec![];
+            for id in ids { out.push(match run_action(&rt, &id).await { Ok(v) => v, Err(e) => json!({ "ok": false, "actionId": id, "error": e }) }); }
+            Ok(json!({ "ok": true, "actions": out }))
+        }
         "export" => {
             let kind = a["kind"].as_str().filter(|k| ["SALE", "CASH_CLOSE", "REFUND"].contains(k)).ok_or("INVALID_ARG:kind")?.to_string();
             let id = a["id"].as_str().filter(|j| crate::runtime::is_uuid(j)).ok_or("INVALID_ARG:id")?.to_string();
@@ -345,6 +393,19 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
         }
         _ => Err("UNKNOWN_ACTION".into()),
     }
+}
+
+/// F04-B: claim (lock) -> send (blocking thread, no lock, bounded) -> record the outcome (lock). An uncertain result is
+/// recorded as UNKNOWN and never repeated by the system.
+async fn run_action(rt: &Rt<'_>, id: &str) -> Result<Value, String> {
+    let task = match lock(rt)?.action_claim(id, now())? { Ok(t) => t, Err(denied) => return Ok(denied) };
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || { let _ = tx.send(crate::print::print(&task, None)); });
+        rx.recv_timeout(spooler_timeout()).unwrap_or_else(|_| Err("SPOOLER_TIMEOUT".to_string()))
+    }).await.map_err(|_| "PRINT_THREAD".to_string())?;
+    let rec = lock(rt)?.action_finish(id, &outcome, now())?;
+    Ok(json!({ "ok": outcome.is_ok(), "action": rec, "error": outcome.err() }))
 }
 
 /// Exports go to Documents\Runly POS\Comprobantes (debug builds: RUNLY_LR_EXPORT_DIR for the lab). Never a path from the UI.

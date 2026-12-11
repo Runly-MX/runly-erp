@@ -12,6 +12,7 @@ pub mod print;
 pub mod receipt;
 pub mod runtime;
 pub mod store;
+pub mod transport;
 pub mod vault;
 
 use tauri::Manager;

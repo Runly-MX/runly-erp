@@ -242,6 +242,7 @@ impl Store {
         if got != seq { return Err("SEQ_MISMATCH".into()); }
         fault("refund_journal")?;
         if let Some(printer) = self.auto_printer(&tx, who)? { self.job_insert(&tx, who, "REFUND", Some(&refund_id), "AUTO", Some(&printer), None, now)?; }
+        self.drawer_intent(&tx, who, "REFUND", &refund_id, now)?;
         fault("refund_precommit")?;
         tx.commit().map_err(db_err)?;
         fault("refund_postcommit")?;

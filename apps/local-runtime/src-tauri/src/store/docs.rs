@@ -28,6 +28,12 @@ pub struct PrintTask {
     /// F04-A: WINDOWS_GDI (rendered by the driver) or ESCPOS_RAW (bytes below, generated at claim time).
     pub adapter: String,
     pub bytes: Option<Vec<u8>>,
+    /// F04-B: registry device and its transport parameters (TCP/COM); empty for the F04-A terminal printer.
+    pub device_id: Option<String>,
+    pub target: String,
+    pub port: u16,
+    pub connect_ms: u64,
+    pub write_ms: u64,
 }
 
 fn aad(kind: &str, company: &str, id: &str) -> String { format!("{kind}|{company}|{id}") }
@@ -194,6 +200,7 @@ impl Store {
         }
         let printer = self.printer_get(&tx, who)?["printer"].as_str().map(String::from);
         let id = self.job_insert(&tx, who, kind, doc, origin, printer.as_deref(), note, now)?;
+        self.job_route_attach(&tx, who, &id, kind, None)?;
         tx.commit().map_err(db_err)?;
         Ok(id)
     }
@@ -217,9 +224,11 @@ impl Store {
         let j = self.job_row(&tx, who, job)?;
         let state = j["state"].as_str().unwrap_or("");
         if !["QUEUED", "FAILED"].contains(&state) { return Err(format!("JOB_NOT_DISPATCHABLE:{state}")); }
-        let cfg = self.printer_get(&tx, who)?;
-        let printer = cfg["printer"].as_str().or(j["printer"].as_str()).ok_or("NO_PRINTER")?.to_string();
-        let columns = cfg["columns"].as_i64().unwrap_or(COLUMNS_80 as i64) as usize;
+        let dev: Option<String> = tx.query_row("SELECT device_id FROM print_job WHERE job_id=?1", [job], |r| r.get(0)).map_err(db_err)?;
+        let route = self.route_for(&tx, who, dev.as_deref(), j["printer"].as_str())?;
+        let printer = route.printer.clone();
+        let columns = route.columns;
+        let cfg = json!({ "adapter": route.adapter, "profile": route.profile, "paper": route.paper, "marginMm": route.margin });
         let (lines, title) = self.doc_lines(&tx, who, j["docKind"].as_str().unwrap_or(""), j["docId"].as_str(), j["copy"] == json!(true), j["note"].as_str(), columns, &printer)?;
         let logo_png = match lines.first() {
             Some(Line::Logo { logo }) => tx.query_row("SELECT png FROM brand_asset WHERE sha256=?1", [logo], |r| r.get::<_, Vec<u8>>(0)).optional().map_err(db_err)?,
@@ -228,7 +237,7 @@ impl Store {
         let adapter = cfg["adapter"].as_str().unwrap_or("WINDOWS_GDI").to_string();
         // Raw ESC/POS: the bytes are generated HERE from the issued document and the declared profile, and hashed, so the
         // job records exactly what was handed to the spooler. A document that cannot be rendered fails before SENDING.
-        let bytes = if adapter == "ESCPOS_RAW" {
+        let bytes = if adapter != "WINDOWS_GDI" {
             let prof = escpos::profile(cfg["profile"].as_str().unwrap_or("")).ok_or("PROFILE_UNKNOWN")?;
             let logo = logo_png.as_deref().and_then(|p| mono_logo(p).ok());
             let elems = if j["docKind"] == "TEST" { escpos::test_page(&lines) } else { escpos::from_lines(&lines, logo) };
@@ -237,7 +246,8 @@ impl Store {
         let (sha, len) = bytes.as_ref().map_or((None, None), |b| (Some(hex(digest::digest(&digest::SHA256, b).as_ref())), Some(b.len() as i64)));
         tx.execute("UPDATE print_job SET state='SENDING', printer=?2, attempts=attempts+1, error=NULL, updated_at=?3, adapter=?4, payload_sha=?5, payload_bytes=?6 WHERE job_id=?1", params![job, printer, now, adapter, sha, len]).map_err(db_err)?;
         tx.commit().map_err(db_err)?;
-        Ok(PrintTask { job_id: job.into(), printer, title, lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: cfg["marginMm"].as_i64().unwrap_or(0), adapter, bytes })
+        Ok(PrintTask { job_id: job.into(), printer, title, lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: cfg["marginMm"].as_i64().unwrap_or(0), adapter, bytes,
+            device_id: route.device_id, target: route.target, port: route.port, connect_ms: route.connect_ms, write_ms: route.write_ms })
     }
 
     /// SENDING -> SUBMITTED (the spooler accepted it; NOT paper confirmed) or FAILED with a stable code.
@@ -245,7 +255,7 @@ impl Store {
         let n = match outcome {
             Ok(spool) => self.conn.execute("UPDATE print_job SET state='SUBMITTED', spool_job=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, spool, now]),
             // The spooler did not answer in time: the paper may still come out, so it is UNKNOWN (never auto-resent).
-            Err(code) if code == "SPOOLER_TIMEOUT" => self.conn.execute("UPDATE print_job SET state='UNKNOWN', error=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, code, now]),
+            Err(code) if code == "SPOOLER_TIMEOUT" || crate::transport::is_uncertain(code) => self.conn.execute("UPDATE print_job SET state='UNKNOWN', error=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, code, now]),
             Err(code) => self.conn.execute("UPDATE print_job SET state='FAILED', error=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, code.chars().take(120).collect::<String>(), now]),
         }.map_err(db_err)?;
         if n != 1 { return Err("JOB_STATE_CHANGED".into()); }
@@ -296,7 +306,7 @@ impl Store {
             "lastTest": last.map(|l| json!({ "jobId": l.0, "state": l.1, "at": l.2, "error": l.3 })), "physicallyCertified": false, "terminalId": who.terminal, "config": cfg });
         Ok(json!({ "ok": true, "devices": if configured { vec![device.clone()] } else { vec![] }, "unconfigured": if configured { Value::Null } else { device },
             "profiles": escpos::PROFILES.iter().map(escpos::describe).collect::<Vec<_>>(), "adapters": ["WINDOWS_GDI", "ESCPOS_RAW"],
-            "notImplemented": ["cash_drawer", "scanner", "scale", "customer_display", "label_printer"],
+            "notImplemented": ["scanner", "scale", "customer_display", "label_printer"],
             "diagnostics": { "jobsByState": by_state, "topErrors": errors } }))
     }
 
