@@ -21,7 +21,7 @@ function Cover({ id, costume }) {
   if (id === "orbit") return <img src={orbitCover} alt="" className="h-full w-full object-cover" draggable={false} />;
   // A05 cover (1280x800 / 640x400, compact logo already in the art, so nothing is laid over it). srcset picks by card
   // width and DPR; a failed load falls back to the composition below.
-  if (id === "bump" && bumpCovers.high && !coverFailed) return <img src={bumpCovers.high} srcSet={bumpCovers.low ? `${bumpCovers.low} 640w, ${bumpCovers.high} 1280w` : undefined} sizes="(min-width: 640px) 360px, 92vw" alt="" className="h-full w-full object-cover" draggable={false} decoding="async" onError={() => setCoverFailed(true)} data-testid="bump-cover" />;
+  if (id === "bump" && bumpCovers.high && !coverFailed) return <img src={bumpCovers.high} srcSet={bumpCovers.low ? `${bumpCovers.low} 640w, ${bumpCovers.high} 1280w` : undefined} sizes="(min-width: 1024px) 320px, (min-width: 640px) 46vw, 92vw" alt="" className="h-full w-full object-cover" draggable={false} decoding="async" onError={() => setCoverFailed(true)} data-testid="bump-cover" />;
   // Fallback: a CSS composition of the official icon and compact wordmark over the brand palette (data-provisional).
   if (id === "bump" && bumpBrand.icon) return (
     <div className="flex h-full w-full items-center justify-center gap-3 bg-[radial-gradient(120%_90%_at_30%_20%,#20b8ff_0%,#9b59ef_48%,#3b0767_100%)]" data-provisional="bump-cover" data-testid="bump-cover-provisional">

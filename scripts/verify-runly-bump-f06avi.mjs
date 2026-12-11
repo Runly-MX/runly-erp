@@ -9,7 +9,7 @@
 // only after the first round end; the effects never stop the loop. Extra cases: every premium file blocked (fallbacks),
 // quality switch, close and reopen. Uses the E2E user from .env (never printed). Writes PNGs and report.json.
 import { chromium, firefox, webkit, devices } from 'playwright'
-import { bumpLabPreflight } from './lib/bump-lab.mjs'
+import { bumpLabPreflight, labAccounts } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -176,7 +176,7 @@ async function run(c, state, browsers) {
 
 const browser = lab.wrap(await chromium.launch())
 const c0 = await browser.newContext({ locale: 'es-MX' }); const p0 = await c0.newPage()
-await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(env.E2E_USER_EMAIL); await p0.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await p0.locator('button[type="submit"]').click()
+await p0.goto(WEB + '/'); await p0.locator('#identifier').fill(labAccounts(lab.identity, env).users[0].identifier); await p0.locator('input[type="password"]').fill(labAccounts(lab.identity, env).users[0].password); await p0.locator('button[type="submit"]').click()
 await home(p0); const state = await c0.storageState(); await c0.close()
 const browsers = { chromium: browser }
 for (const c of CASES) { try { await run(c, state, browsers) } catch (e) { check(`${c.id}: ran`, false, e.message.split('\n')[0]) } }

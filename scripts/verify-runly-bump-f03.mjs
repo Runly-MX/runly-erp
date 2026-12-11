@@ -7,7 +7,7 @@
 // and the Orbit/Saltos regression. Results are browser emulation with software raster on this machine, never physical
 // device results. Uses the E2E user from .env (never printed). Writes screenshots and report.json to the shots dir.
 import { chromium, webkit, devices } from 'playwright'
-import { bumpLabPreflight } from './lib/bump-lab.mjs'
+import { bumpLabPreflight, labAccounts } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -40,7 +40,7 @@ const home = (page) => page.waitForFunction(() => document.body.innerText.includ
 async function login() {
   const b = lab.wrap(await chromium.launch()); const ctx = await b.newContext({ locale: 'es-MX' }); const page = await ctx.newPage()
   await page.goto(WEB + '/')
-  await page.locator('#identifier').fill(env.E2E_USER_EMAIL); await page.locator('input[type="password"]').fill(env.E2E_USER_PASSWORD); await page.locator('button[type="submit"]').click()
+  await page.locator('#identifier').fill(labAccounts(lab.identity, env).users[0].identifier); await page.locator('input[type="password"]').fill(labAccounts(lab.identity, env).users[0].password); await page.locator('button[type="submit"]').click()
   await home(page)
   const state = await ctx.storageState(); await b.close(); return state
 }
@@ -54,8 +54,10 @@ async function choose(page, label, option) {
 }
 
 async function openCatalog(page) {
+  if (!new URL(page.url()).pathname.startsWith('/app/juegos')) {
   const box = page.getByLabel('Buscar o ir a cualquier parte de Runly')
   await box.click(); await box.fill('/jugar'); await page.waitForTimeout(500); await page.keyboard.press('Enter')
+  }
   await page.getByTestId('games-catalog').waitFor({ timeout: 30000 })
 }
 

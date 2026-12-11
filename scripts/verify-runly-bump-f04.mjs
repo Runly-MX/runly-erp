@@ -7,7 +7,7 @@
 // MirAI access (so no /jugar command), which is why the guests arrive by link. Each pair plays a full match against server bots and must show the same
 // server result on both screens. Users: E2E_USER_* from .env and .e2e/bump-f04-users.json (never printed).
 import { chromium, firefox, webkit, devices } from 'playwright'
-import { bumpLabPreflight } from './lib/bump-lab.mjs'
+import { bumpLabPreflight, labAccounts } from './lib/bump-lab.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -19,7 +19,7 @@ const WEB = lab.identity.web
 const ONLY = arg('only', '')
 const COMPANY = '01a104ec-6405-7281-87f3-5f80cef7a306'
 const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]))
-const USERS = [{ identifier: env.E2E_USER_EMAIL, password: env.E2E_USER_PASSWORD }, ...JSON.parse(readFileSync('.e2e/bump-f04-users.json', 'utf8')).users]
+const USERS = labAccounts(lab.identity, env).users // F07-GX: the device lab's own people
 const ENGINES = { chromium, firefox, webkit }
 const BUMP_RE = /BumpGame|BumpLab|games\/bump|assets\/games\/bump|manifest-(128|256)-|\/(splash|berry|mint|grape|sunny|arena|sky)-(128|256|840|1600)-[\w-]{6,}\.webp/
 let checks = 0; const failures = []; const report = { pairs: {} }

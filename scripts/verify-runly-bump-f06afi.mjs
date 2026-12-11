@@ -47,6 +47,8 @@ async function choose(page, label, option) {
 // "Jugar con compañeros", through the app's router when the app is already loaded (no reload, so reopen checks still
 // count the same page's AudioContexts), with a full navigation otherwise.
 async function openBump(page) {
+  // F07-GX: closing a game returns to the catalog route, where the game card is the way back in.
+  if (new URL(page.url()).pathname.startsWith('/app/juegos')) { await page.getByTestId('game-bump').click(); await page.getByTestId('bump-menu').waitFor({ timeout: 60000 }); return 'catalog' }
   const box = page.getByLabel('Buscar o ir a cualquier parte de Runly')
   await box.click(); await box.fill('/jugar'); await page.waitForTimeout(500); await page.keyboard.press('Enter')
   if (await page.getByTestId('game-bump').waitFor({ timeout: 5000 }).then(() => true, () => false)) {
