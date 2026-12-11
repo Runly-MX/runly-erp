@@ -1077,3 +1077,14 @@ Informe: `docs/RUNLY_DEVICE_HUB_F04B_ADVANCED_PRINTING_CASH_DRAWER.md`. SHA fina
 - **No entregado.** Hardware físico, Bluetooth real, BLE, cajón y reasignación en el SDK.
 - **Abierto.** B3-19 / S8: tercera sonda (lab 0, safe 2, hardened 1) confirma tráfico intermitente; ningún argumento integrado; sin aislamiento de red declarado.
 - **Dictámenes.** Cierre de F04-B: APTO CON CONDICIONES. Hardware físico: NO APTO. Inicio de F04-C: APTO CON CONDICIONES, solo con autorización explícita. Piloto y producción: NO APTO.
+
+## 41. Anexo F04-C (cierre 2026-12-11): motor de escaneo, lectores HID y terminales Android
+
+Informe: `docs/RUNLY_DEVICE_HUB_F04C_SCANNING_HANDHELDS.md`. SHA final de código `2d121c21f`, todo local. Número de anexo tomado tras comprobar que no había anexos de F05-A en este plan.
+
+- **Entregado.** Runly Scan Engine compartido (`@runly/core/scan`, evento `runly.scan-event/v1`, un contexto activo, cola serial, sin deduplicación global), lectores HID por teclado sin hooks globales, perfiles de captura por terminal y app (migración 15 del SQLite local), sección "Lectores" del Device Hub con asistente, integración en Runly POS (resolución exacta en Rust, `CODE_AMBIGUOUS`, `INVALID_CODE`, equivalencia UPC/EAN), bloqueo de lecturas durante cobro, PIN, autorización, devolución, formularios de caja y Device Hub, adaptador Android por intent (DataWedge y genérico) con pruebas JVM, consumidor de referencia en Inventario. CP0: el residual de F04-B (Reenviar tras un reemplazo) quedó corregido.
+- **Regresiones (secuenciales, código final).** cargo 115/0 (6 ignoradas), core 34/34, local-identity 45/45, pos 57/57, till 31/31, receipt 21/21, refund 21/21, https 21/21, edge-pos 48/49 (solo B3-19), edge-hybrid 18/18, F04-A 20/20, F04-B 33/33, scan 35/35 (debug y release-lab), build web y lint correctos.
+- **Mediciones (release-lab, inyección simulada).** Fin de lectura a línea en carrito p50 12 ms, p95 16 ms (n=40); ráfagas sin pérdidas ni duplicados. Ningún tiempo de lector físico.
+- **No entregado.** Lectores y handhelds físicos, Bluetooth HID real, puente Android al webview, SDKs propietarios, Raw Input, cámara dentro del motor, peso variable (F04-D).
+- **Abierto.** B3-19 / S8 sin cambios.
+- **Dictámenes.** HID: APTO CON CONDICIONES. Bluetooth HID: APTO CON CONDICIONES sin evidencia propia. Captura contextual: APTO. Android: APTO CON CONDICIONES, solo adaptador. Consumidores externos: APTO CON CONDICIONES. Seguridad: APTO. Rendimiento: APTO CON CONDICIONES. Hardware físico: NO APTO. Cierre de F04-C: APTO CON CONDICIONES. Piloto y producción: NO APTO. F04-D solo con autorización explícita.
