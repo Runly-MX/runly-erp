@@ -86,7 +86,8 @@ async function run(c, state, browsers) {
     out.cover = cover
     check(`${id}: catalog cover 16:10 loaded`, cover.w > 0 && Math.abs(cover.w / cover.h - 1.6) < 0.01 && Math.abs(cover.box[0] / cover.box[1] - 1.6) < 0.02, cover)
     check(`${id}: cover keeps the Labs tag`, await card.getByText('Labs', { exact: true }).isVisible())
-    check(`${id}: one cover tier fetched`, requests.filter((u) => /catalog-cover-/.test(u)).length === 1, requests.filter((u) => /catalog-cover-/.test(u)).map((u) => u.split('/').pop()))
+    // F07-GX: one TIER (unique file); Firefox with the cache off may request that same file twice on the routed page.
+    check(`${id}: one cover tier fetched`, new Set(requests.filter((u) => /catalog-cover-/.test(u))).size === 1, requests.filter((u) => /catalog-cover-/.test(u)).map((u) => u.split('/').pop()))
   }
   await card.screenshot({ path: join(SHOTS, `${id}-catalog-card.png`) })
 
