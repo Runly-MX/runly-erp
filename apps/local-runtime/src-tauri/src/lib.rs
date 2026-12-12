@@ -42,6 +42,12 @@ pub fn run() {
             app.manage(std::sync::Mutex::new(runtime::Runtime::new(dir)?));
             Ok(())
         })
+        // F04-D: the customer display never outlives the POS window (it would also keep the process alive).
+        .on_window_event(|w, e| {
+            if w.label() == "main" && matches!(e, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
+                if let Some(c) = w.app_handle().get_webview_window(display::LABEL) { let _ = c.destroy(); }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::identity_status,
             commands::app_info,

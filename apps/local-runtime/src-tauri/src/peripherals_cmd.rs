@@ -36,7 +36,7 @@ impl Runtime {
                     _ => return Err("INVALID_ARG:transport".into()),
                 }
             }
-            "DISPLAY" => ("NATIVE_WINDOW".into(), Some(target(a, 120)?), None, None, crate::display::check_options(&a["options"])?),
+            "DISPLAY" => { let t = target(a, 120)?; if !port_ok { return Err("DISPLAY_MONITOR_NOT_AVAILABLE".into()); } ("NATIVE_WINDOW".into(), Some(t), None, None, crate::display::check_options(&a["options"])?) }
             _ => return Err("INVALID_ARG:kind".into()),
         };
         let who = c.who();
@@ -50,6 +50,27 @@ impl Runtime {
         let who = c.who();
         let list = self.store_mut()?.peripherals_list(&who)?;
         Ok(json!({ "ok": true, "devices": list.iter().map(|p| { let mut j = p.json(); if p.kind == "SCALE" { j["last"] = crate::scale::last(&p.id, now).unwrap_or(Value::Null); } j }).collect::<Vec<_>>() }))
+    }
+
+    /// The terminal's customer display, if one is configured: ((company, terminal), options + monitor). Not gated on purpose:
+    /// it is only used to mirror the result of a call Rust already authorized, or to clear the screen.
+    pub fn display_cfg(&mut self) -> Option<((String, String), Value)> {
+        let id = self.identity().ok()?;
+        let claims = self.claims(&id)?;
+        let (company, terminal) = (id.company_id.clone()?, claims["terminalId"].as_str()?.to_string());
+        let who = crate::store::cart::Who { company: &company, outlet: "", terminal: &terminal, user: "", can_discount: false, is_supervisor: false };
+        let p = self.store_mut().ok()?.peripherals_list(&who).ok()?.into_iter().find(|p| p.kind == "DISPLAY")?;
+        let mut cfg = p.options.clone();
+        cfg["monitor"] = json!(p.target); cfg["deviceId"] = json!(p.id);
+        Some(((company, terminal), cfg))
+    }
+
+    /// Display actions: open/close/status need receipt.read (any operator may bring the screen back); monitors and the
+    /// test projection need printer.manage.
+    pub fn display_gate(&mut self, manage: bool, now: i64) -> Result<Result<(), Value>, String> {
+        let c = match self.doc_ctx(if manage { "printer.manage" } else { "receipt.read" }, if manage { "create" } else { "read" }, now)? { Ok(c) => c, Err(d) => return Ok(Err(d)) };
+        if manage { self.audit(now, "display-manage", Some(&c.user))?; }
+        Ok(Ok(()))
     }
 
     /// Reading: any operator with receipt.read. Test and tare: printer.manage. The scale must be this terminal's.

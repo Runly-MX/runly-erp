@@ -69,6 +69,8 @@
     status = s
     if (!s.operator) { $('tillstate').textContent = 'Sin operador'; $('tillstate').className = 'pill warn'; if (!$('tillform').querySelector('[type=password]')) lockScreen(s); return }
     if ($('tillform').textContent.startsWith('Terminal bloqueada')) $('tillform').textContent = ''
+    // F04-D: bring back the customer display if one is configured (Rust ignores it otherwise, and respects an operator's close).
+    invoke('pos_print', { action: 'displayOpen', args: { auto: true } }).catch(() => null)
     const c = await till('current').catch(() => null)
     const st = $('tillstate')
     if (!c?.ok) { st.textContent = 'Caja: sin acceso'; st.className = 'pill bad' }

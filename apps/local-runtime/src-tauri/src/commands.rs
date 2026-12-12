@@ -6,7 +6,7 @@ use crate::runtime::{Runtime, APP_ID};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Mutex;
-use tauri::{State, Url, WebviewWindow};
+use tauri::{Manager, State, Url, WebviewWindow};
 
 pub(crate) type Rt<'a> = State<'a, Mutex<Runtime>>;
 
@@ -137,6 +137,9 @@ pub fn identity_status(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
 #[tauri::command]
 pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: ProvisionInput) -> Result<Value, String> {
     guard(&window)?;
+    // Another company or terminal may follow: nothing of the previous one stays on a customer screen.
+    crate::display::close(window.app_handle(), false);
+    crate::display::forget();
     let pin = match &input.edge_fingerprint {
         Some(f) if !f.trim().is_empty() => Some(crate::net::fingerprint_hex(&crate::net::normalize_fingerprint(f).ok_or("EDGE_FINGERPRINT_INVALID")?)),
         _ => None,
@@ -205,7 +208,10 @@ pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: Provis
 #[tauri::command]
 pub fn identity_login(window: WebviewWindow, rt: Rt, user_id: String, pin: String) -> Result<Value, String> {
     guard(&window)?;
-    lock(&rt)?.login(&user_id, &pin, now())
+    let mut r = lock(&rt)?;
+    let out = r.login(&user_id, &pin, now());
+    if out.as_ref().is_ok_and(|v| v["ok"] == json!(true)) { display_reset(&window, &mut r); }
+    out
 }
 
 #[tauri::command]
@@ -214,6 +220,7 @@ pub fn identity_logout(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
     let mut r = lock(&rt)?;
     let user = r.session.take().map(|s| s.user_id);
     r.audit(now(), "logout", user.as_deref())?;
+    display_reset(&window, &mut r);
     Ok(json!({ "ok": true }))
 }
 
@@ -270,14 +277,31 @@ pub fn local_sim_create(window: WebviewWindow, rt: Rt, op_id: String, code: Stri
 #[tauri::command]
 pub fn pos_cart(window: WebviewWindow, rt: Rt, action: String, args: Option<Value>) -> Result<Value, String> {
     guard(&window)?;
-    lock(&rt)?.pos_cart(&action, &args.unwrap_or(Value::Null), now())
+    let mut r = lock(&rt)?;
+    let out = r.pos_cart(&action, &args.unwrap_or(Value::Null), now());
+    // F04-D: the customer display mirrors only what Rust just authorized and completed.
+    if let Ok(v) = &out { if v["ok"] != json!(false) && matches!(action.as_str(), "create" | "add" | "setQty" | "discount" | "accept" | "resume" | "prepare" | "cancel" | "suspend") {
+        if let Some(((co, t), cfg)) = r.display_cfg() { drop(r); crate::display::after_cart((&co, &t), cfg, &action, v); crate::display::flush(window.app_handle()); }
+    } }
+    out
 }
 
 /// F02-C: cash session, movements, charge and local sales history. Closed action set, decided in Rust.
 #[tauri::command]
 pub fn pos_till(window: WebviewWindow, rt: Rt, action: String, args: Option<Value>) -> Result<Value, String> {
     guard(&window)?;
-    lock(&rt)?.pos_till(&action, &args.unwrap_or(Value::Null), now())
+    let mut r = lock(&rt)?;
+    let out = r.pos_till(&action, &args.unwrap_or(Value::Null), now());
+    if matches!(action.as_str(), "chargeBegin" | "charge" | "chargeAbandon") {
+        let res = match &out { Ok(v) if v["ok"] == json!(false) => None, Ok(v) => Some(Ok(v)), Err(e) => Some(Err(e.as_str())) };
+        if let Some(res) = res { if let Some(((co, t), cfg)) = r.display_cfg() { drop(r); crate::display::after_till((&co, &t), cfg, &action, res); crate::display::flush(window.app_handle()); } }
+    }
+    out
+}
+
+/// Operator change or lock: the customer screen goes back to the welcome view.
+fn display_reset(window: &WebviewWindow, r: &mut Runtime) {
+    if let Some(((co, t), cfg)) = r.display_cfg() { crate::display::reset((&co, &t), cfg); crate::display::flush(window.app_handle()); }
 }
 
 /// F02-D: documents, printer configuration and print queue (no printing). Closed action set, decided in Rust.
@@ -366,10 +390,34 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
                 match blocking(Box::new(move || crate::transport::resolve_for_save(&host, port).map(|ip| json!(ip.to_string())))).await { Ok(v) => v.as_str().map(String::from), Err(code) => return Ok(json!({ "ok": false, "reason": code })) }
             } else { None };
             let bt = a["transport"] == json!("BLUETOOTH_COM");
+            if kind == "DISPLAY" {
+                let ok = crate::display::monitors(window.app_handle()).iter().any(|m| m.name == tgt);
+                return lock(&rt)?.peripheral_save(&a, None, ok, now());
+            }
             let port_ok = blocking(Box::new(move || Ok(json!(if kind == "SCALE" { crate::scale::port_allowed(&tgt) } else if bt { crate::transport::com_ports().iter().any(|p| p.name == tgt && p.bluetooth) } else { true })))).await? == json!(true);
             lock(&rt)?.peripheral_save(&a, pinned, port_ok, now())
         }
         "peripherals" => lock(&rt)?.peripherals(now()),
+        "displayMonitors" | "displayOpen" | "displayClose" | "displayStatus" | "displayTest" => {
+            let manage = matches!(action.as_str(), "displayMonitors" | "displayTest");
+            let app = window.app_handle().clone();
+            let cfg = {
+                let mut r = lock(&rt)?;
+                if let Err(d) = r.display_gate(manage, now())? { return Ok(d); }
+                r.display_cfg()
+            };
+            if action == "displayMonitors" { return Ok(json!({ "ok": true, "monitors": crate::display::monitors_json(&app) })); }
+            if action == "displayClose" { crate::display::close(&app, true); return Ok(json!({ "ok": true, "status": crate::display::status(&app) })); }
+            let Some(((co, term), cfg)) = cfg else { return Ok(json!({ "ok": false, "reason": "DISPLAY_NOT_CONFIGURED", "status": crate::display::status(&app) })); };
+            match action.as_str() {
+                "displayStatus" => {
+                    let present = crate::display::monitors(&app).iter().any(|m| Some(m.name.as_str()) == cfg["monitor"].as_str());
+                    Ok(json!({ "ok": true, "status": crate::display::status(&app), "monitorPresent": present, "monitor": cfg["monitor"], "mode": cfg["mode"] }))
+                }
+                "displayTest" => { crate::display::test((&co, &term), cfg); crate::display::flush(&app); Ok(json!({ "ok": true, "status": crate::display::status(&app) })) }
+                _ => Ok(crate::display::open(&app, (&co, &term), &cfg, a["auto"] == json!(true))),
+            }
+        }
         "scalePorts" => {
             let auth = lock(&rt)?.pos_doc("manageCheck", &Value::Null, now())?;
             if auth["ok"] == json!(false) { return Ok(auth); }
