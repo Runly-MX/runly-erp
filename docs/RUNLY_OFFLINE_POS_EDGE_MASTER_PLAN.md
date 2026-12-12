@@ -1088,3 +1088,12 @@ Informe: `docs/RUNLY_DEVICE_HUB_F04C_SCANNING_HANDHELDS.md`. SHA final de códig
 - **No entregado.** Lectores y handhelds físicos, Bluetooth HID real, puente Android al webview, SDKs propietarios, Raw Input, cámara dentro del motor, peso variable (F04-D).
 - **Abierto.** B3-19 / S8 sin cambios.
 - **Dictámenes.** HID: APTO CON CONDICIONES. Bluetooth HID: APTO CON CONDICIONES sin evidencia propia. Captura contextual: APTO. Android: APTO CON CONDICIONES, solo adaptador. Consumidores externos: APTO CON CONDICIONES. Seguridad: APTO. Rendimiento: APTO CON CONDICIONES. Hardware físico: NO APTO. Cierre de F04-C: APTO CON CONDICIONES. Piloto y producción: NO APTO. F04-D solo con autorización explícita.
+
+## 42. Anexo higiene de laboratorios (2026-12-11): aperturas de OneNote y destino de impresión
+
+Informe: `docs/RUNLY_LAB_HYGIENE_PRINT_DESTINATION_SAFETY.md`. Commits locales `f6ddda121` y `d4fd0d4bd`.
+
+- **Causa raíz (demostrada).** Los labs de Device Hub, el híbrido y una prueba Rust enviaban RAW real a la impresora del puerto `nul:`, que en el equipo es OneNote (Desktop), además de predeterminada. El controlador de OneNote lanza `ONENOTE.EXE /insertdoc` con cada trabajo.
+- **Corregido.** Destino reservado `Runly Lab RAW sink` (solo receptor, sin respaldo); spooler real solo con `RUNLY_LAB_SPOOLER_PRINTER` autorizado (nunca OneNote ni la predeterminada; sin él, NO EJECUTADO); selector de Windows del Device Hub sin preselección; impresoras virtuales etiquetadas.
+- **Evidencia.** 0 procesos OneNote nuevos en las repeticiones; F04-A 20 OK + 1 SKIP, F04-B 33/33, híbrido 18/18, perf PF1/PF2, cargo 117/0.
+- **Dictámenes.** Higiene de impresión: APTO. Spooler RAW real: NO EJECUTADO hasta autorizar una impresora de laboratorio. F04-D solo con autorización explícita.
