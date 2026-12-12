@@ -355,6 +355,47 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             blocking(Box::new(|| Ok(json!({ "ok": true, "ports": crate::transport::com_ports().iter().map(|p| json!({ "name": p.name, "bluetooth": p.bluetooth, "simulated": p.simulated })).collect::<Vec<_>>(),
                 "note": "Bluetooth Classic por puerto COM virtual de Windows; BLE no se trata como serie." })))).await
         }
+        // F04-D: scales, label printers and the customer display (registry + validation in Rust; ports checked here).
+        "peripheralSave" => {
+            let kind = a["kind"].as_str().unwrap_or("").to_string();
+            let tgt = a["target"].as_str().unwrap_or("").to_string();
+            let tcp = kind == "LABEL_PRINTER" && a["transport"] == json!("TCP");
+            let pinned = if tcp {
+                let host = a["host"].as_str().filter(|h| !h.is_empty() && h.len() <= 253).ok_or("INVALID_ARG:host")?.to_string();
+                let port = u16::try_from(a["port"].as_i64().unwrap_or(i64::from(crate::transport::DEFAULT_PORT))).map_err(|_| "DEST_PORT_NOT_ALLOWED".to_string())?;
+                match blocking(Box::new(move || crate::transport::resolve_for_save(&host, port).map(|ip| json!(ip.to_string())))).await { Ok(v) => v.as_str().map(String::from), Err(code) => return Ok(json!({ "ok": false, "reason": code })) }
+            } else { None };
+            let bt = a["transport"] == json!("BLUETOOTH_COM");
+            let port_ok = blocking(Box::new(move || Ok(json!(if kind == "SCALE" { crate::scale::port_allowed(&tgt) } else if bt { crate::transport::com_ports().iter().any(|p| p.name == tgt && p.bluetooth) } else { true })))).await? == json!(true);
+            lock(&rt)?.peripheral_save(&a, pinned, port_ok, now())
+        }
+        "peripherals" => lock(&rt)?.peripherals(now()),
+        "scalePorts" => {
+            let auth = lock(&rt)?.pos_doc("manageCheck", &Value::Null, now())?;
+            if auth["ok"] == json!(false) { return Ok(auth); }
+            blocking(Box::new(|| Ok(json!({ "ok": true, "ports": crate::scale::ports(), "protocols": crate::scale::PROTOCOLS, "units": crate::scale::UNITS, "bauds": crate::scale::BAUDS })))).await
+        }
+        "scaleRead" | "scaleTest" | "scaleTare" => {
+            let id = a["deviceId"].as_str().filter(|j| crate::runtime::is_uuid(j)).ok_or("INVALID_ARG:deviceId")?.to_string();
+            let t = match lock(&rt)?.scale_target(&id, action != "scaleRead", now())? { Ok(t) => t, Err(d) => return Ok(d) };
+            // A reading never adds anything to a sale: the only contexts are a preview and the hub test.
+            let ctx = if action == "scaleRead" { a["context"].as_str().filter(|c| *c == "PREVIEW").unwrap_or("PREVIEW") } else { "TEST" }.to_string();
+            let (tare, test) = (action == "scaleTare", action == "scaleTest");
+            blocking(Box::new(move || {
+                use crate::scale::{exchange, parse, Cmd};
+                let started = std::time::Instant::now();
+                let mut raw = vec![];
+                let mut ask = |cmd: Cmd| { let line = exchange(&t.serial, cmd); if let Ok(l) = &line { raw.push(l.clone()); } line.and_then(|l| parse(cmd, &l)) };
+                let tare_result = if tare { Some(ask(Cmd::Tare)) } else { None };
+                let w = ask(Cmd::Immediate);
+                let tv = if t.read_tare && w.is_ok() { Some(ask(Cmd::TareQuery)) } else { None };
+                let ev = crate::scale::event(&t.device_id, &t.serial.port, &t.unit, w, tv, Some(&ctx), now());
+                let mut out = json!({ "ok": true, "event": ev, "ms": started.elapsed().as_millis() as u64 });
+                if test { out["raw"] = json!(raw); }
+                if let Some(r) = tare_result { out["tare"] = match r { Ok(crate::scale::Frame::Tare { value, unit }) => json!({ "status": "TARED", "value": value.text(), "unit": unit, "source": "SCALE" }), Ok(crate::scale::Frame::Busy) => json!({ "status": "BUSY" }), Ok(_) => json!({ "status": "REFUSED_BY_SCALE" }), Err(e) => json!({ "status": "FAILED", "error": e }) }; }
+                Ok(out)
+            })).await
+        }
         "drawerOpen" => {
             let req = lock(&rt)?.drawer_request(&a, now())?;
             if req["ok"] != json!(true) || req["replayed"] == json!(true) { return Ok(req); }

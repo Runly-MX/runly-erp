@@ -8,16 +8,16 @@ use crate::store::cart::Who;
 use crate::store::docs::{columns_for, PrintTask};
 use serde_json::{json, Value};
 
-struct Ctx { company: String, outlet: String, terminal: String, user: String, claims: Value }
+pub(crate) struct Ctx { pub(crate) company: String, outlet: String, terminal: String, pub(crate) user: String, pub(crate) claims: Value }
 impl Ctx {
-    fn who(&self) -> Who<'_> { Who { company: &self.company, outlet: &self.outlet, terminal: &self.terminal, user: &self.user, can_discount: false, is_supervisor: has_cap(&self.claims, &self.user, "device.recover") } }
+    pub(crate) fn who(&self) -> Who<'_> { Who { company: &self.company, outlet: &self.outlet, terminal: &self.terminal, user: &self.user, can_discount: false, is_supervisor: has_cap(&self.claims, &self.user, "device.recover") } }
     fn name(&self, id: &str) -> Option<String> { self.claims["users"].as_array()?.iter().find(|u| u["userId"] == id)?["name"].as_str().map(String::from) }
 }
 
 fn arg<'a>(a: &'a Value, k: &str) -> Result<&'a str, String> { a[k].as_str().filter(|v| !v.is_empty() && v.len() <= 200).ok_or_else(|| format!("INVALID_ARG:{k}")) }
 
 impl Runtime {
-    fn doc_ctx(&mut self, capname: &str, intent: &str, now: i64) -> Result<Result<Ctx, Value>, String> {
+    pub(crate) fn doc_ctx(&mut self, capname: &str, intent: &str, now: i64) -> Result<Result<Ctx, Value>, String> {
         if APP_ID != "runly.pos" { return Err("NOT_POS".into()); }
         let (id, user) = match self.gate(&cap(capname), intent, now)? { Ok(v) => v, Err(denied) => return Ok(Err(denied)) };
         let claims = self.claims(&id).ok_or("NOT_PROVISIONED")?;

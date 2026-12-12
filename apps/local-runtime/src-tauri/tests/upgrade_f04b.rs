@@ -90,7 +90,12 @@ fn upgrade_from(version: usize) {
     sell(&mut s, 3, 40);
     assert_eq!(count(&s, "device_action"), c0 + 1);
     assert_eq!(count(&s, "sale"), 3);
+    // F04-D: the rebuilt device and print_job tables accept the new peripherals and the LABEL job kind.
+    let sc = s.peripheral_save(&w, &json!({ "name": "Bascula" }), "SCALE", "SERIAL", Some("COM3".into()), None, None, json!({ "protocol": "MT_SICS", "unit": "kg" }), 41).unwrap();
+    assert_eq!(sc["device"]["kind"], json!("SCALE"));
+    assert_eq!(s.job_get(&w, &job_ids[0]).unwrap()["state"], json!("UNKNOWN"), "still uncertain after the v16 rebuild");
 }
 
 #[test] fn a_v12_store_with_sales_refund_data_and_print_jobs_upgrades_intact() { upgrade_from(12); }
 #[test] fn a_v13_store_from_f04a_upgrades_intact() { upgrade_from(13); }
+#[test] fn a_v15_store_from_f04c_upgrades_to_the_f04d_peripherals_schema_intact() { upgrade_from(15); }

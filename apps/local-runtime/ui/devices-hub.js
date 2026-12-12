@@ -217,10 +217,10 @@
     if (!hub) return
     const data = await load(); if (!data) return
     if (!window.__profiles) window.__profiles = (await call(() => doc('devices')))?.profiles ?? []
-    const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['jobs', 'Trabajos e incidencias'], ['scan', 'Lectores'], ['diag', 'Diagnostico']]
+    const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['jobs', 'Trabajos e incidencias'], ['scan', 'Lectores'], ['scales', 'Basculas'], ['diag', 'Diagnostico']]
     const body = el('div', { className: 'hubpanel' })
-    hub.replaceChildren(el('strong', { textContent: 'Impresoras, cajon y lectores (varios por caja)' }), el('div', { className: 'row', role: 'tablist' }, ...tabs.map(([k, t]) => { const b = btn(t, () => { tab = k; render() }, tab !== k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); return b })), body)
-    body.append(tab === 'printers' ? printersTab(data) : tab === 'drawer' ? drawerTab(data) : tab === 'jobs' ? await jobsTab(data) : tab === 'scan' ? await window.runlyHubScan.tab(render) : await diagTab())
+    hub.replaceChildren(el('strong', { textContent: 'Dispositivos de la caja' }), el('div', { className: 'row', role: 'tablist' }, ...tabs.map(([k, t]) => { const b = btn(t, () => { tab = k; render() }, tab !== k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); return b })), body)
+    body.append(tab === 'printers' ? printersTab(data) : tab === 'drawer' ? drawerTab(data) : tab === 'jobs' ? await jobsTab(data) : tab === 'scan' ? await window.runlyHubScan.tab(render) : tab === 'scales' ? await window.runlyHubScale.tab(render) : await diagTab())
     void keep
   }
   function mount(container) { hub = container; tab = 'printers'; return render() }

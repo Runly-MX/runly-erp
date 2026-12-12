@@ -54,7 +54,7 @@ fn migration_13_keeps_existing_terminals_on_the_gdi_path() {
     let cfg = s.printer_get(&s.conn, &w).unwrap();
     assert_eq!((cfg["adapter"].as_str(), cfg["profile"].as_str()), (Some("WINDOWS_GDI"), Some("generic-80")));
     let v: i64 = s.conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |r| r.get(0)).unwrap();
-    assert_eq!(v, 15);
+    assert_eq!(v, runly_local_runtime_lib::store::migrations::MIGRATIONS.last().unwrap().version);
 }
 
 #[test]
