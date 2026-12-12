@@ -94,6 +94,8 @@ fn upgrade_from(version: usize) {
     let sc = s.peripheral_save(&w, &json!({ "name": "Bascula" }), "SCALE", "SERIAL", Some("COM3".into()), None, None, json!({ "protocol": "MT_SICS", "unit": "kg" }), 41).unwrap();
     assert_eq!(sc["device"]["kind"], json!("SCALE"));
     assert_eq!(s.job_get(&w, &job_ids[0]).unwrap()["state"], json!("UNKNOWN"), "still uncertain after the v16 rebuild");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&d); // this run's own folder (named with its pid), not a global cleanup
 }
 
 #[test] fn a_v12_store_with_sales_refund_data_and_print_jobs_upgrades_intact() { upgrade_from(12); }
