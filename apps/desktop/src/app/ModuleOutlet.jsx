@@ -87,6 +87,12 @@ const SCREEN_MAP = {
   "runly.identity:/identity/devices": lazy(
     () => import("../modules/runly.identity/screens/DevicesScreen.jsx"),
   ),
+  "runly.identity:/identity/receipt-designs": lazy(
+    () => import("../modules/runly.identity/screens/receipt-designer/ReceiptDesignsScreen.jsx"),
+  ),
+  "runly.identity:/identity/receipt-designs/:id": lazy(
+    () => import("../modules/runly.identity/screens/receipt-designer/ReceiptDesignerScreen.jsx"),
+  ),
   "runly.identity:/identity/roles": lazy(
     () => import("../modules/runly.identity/screens/RolesScreen.jsx"),
   ),

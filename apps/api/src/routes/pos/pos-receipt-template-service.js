@@ -16,13 +16,16 @@ const text = (v, max, field) => {
 };
 const bytes = (body) => { try { return Buffer.byteLength(canonicalJson(body)); } catch { return Infinity; } };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function createPosReceiptTemplateService({ prisma }) {
   const commands = createPosCommandService({ prisma });
   const summary = (t) => ({ id: t.id, name: t.name, description: t.description, documentType: t.documentType, status: t.status, draftRevision: t.draftRevision,
     publishedVersion: t.publishedVersion, origin: t.origin, updatedAt: t.updatedAt, createdAt: t.createdAt, paper: t.draftBody?.paper ?? null });
   const own = async (db, companyId, id) => {
     if (!companyId) fail('FORBIDDEN', 'Empresa requerida.', 403);
-    const t = await db.posReceiptTemplate.findFirst({ where: { id: String(id ?? ''), companyId } });
+    // A malformed id is simply not found (never a database error).
+    const t = UUID.test(String(id ?? '')) ? await db.posReceiptTemplate.findFirst({ where: { id: String(id), companyId } }) : null;
     if (!t) fail('NOT_FOUND', 'Plantilla no encontrada.', 404);
     return t;
   };
@@ -34,11 +37,15 @@ export function createPosReceiptTemplateService({ prisma }) {
 
   async function list({ companyId }) {
     if (!companyId) fail('FORBIDDEN', 'Empresa requerida.', 403);
-    const [rows, assignments] = await Promise.all([
+    const [rows, assignments, outlets, terminals] = await Promise.all([
       prisma.posReceiptTemplate.findMany({ where: { companyId }, orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }] }),
       prisma.posReceiptTemplateAssignment.findMany({ where: { companyId }, orderBy: [{ documentType: 'asc' }, { scope: 'asc' }] }),
+      prisma.posOutlet.findMany({ where: { companyId, enabled: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+      prisma.posTerminal.findMany({ where: { companyId, enabled: true }, select: { id: true, name: true, outletId: true }, orderBy: { name: 'asc' } }),
     ]);
-    return { templates: rows.map(summary), assignments, starters: STARTER_DESIGNS };
+    // Published versions per template, for pinning (rollback) in the assignment editor.
+    const versions = await prisma.posReceiptTemplateVersion.findMany({ where: { companyId }, select: { templateId: true, version: true, state: true, publishedAt: true }, orderBy: [{ templateId: 'asc' }, { version: 'desc' }] });
+    return { templates: rows.map((t) => ({ ...summary(t), versions: versions.filter((v) => v.templateId === t.id) })), assignments, scopes: { outlets, terminals }, starters: STARTER_DESIGNS };
   }
 
   async function get({ companyId, id }) {
@@ -137,6 +144,7 @@ export function createPosReceiptTemplateService({ prisma }) {
     const documentType = TEMPLATE_DOC_TYPES.includes(input.documentType) ? input.documentType : fail('VALIDATION_ERROR', 'Tipo de documento no válido.', 400);
     const scope = SCOPES.includes(input.scope) ? input.scope : fail('VALIDATION_ERROR', 'Alcance no válido.', 400);
     const scopeId = scope === 'COMPANY' ? '' : String(input.scopeId ?? '');
+    if (scope !== 'COMPANY' && !UUID.test(String(scopeId ?? ''))) fail('NOT_FOUND', scope === 'OUTLET' ? 'Sucursal no encontrada.' : 'Caja no encontrada.', 404);
     if (scope === 'OUTLET' && !(await prisma.posOutlet.findFirst({ where: { id: scopeId, companyId }, select: { id: true } }))) fail('NOT_FOUND', 'Sucursal no encontrada.', 404);
     if (scope === 'TERMINAL' && !(await prisma.posTerminal.findFirst({ where: { id: scopeId, companyId }, select: { id: true } }))) fail('NOT_FOUND', 'Caja no encontrada.', 404);
     return prisma.$transaction(async (tx) => {

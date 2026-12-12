@@ -6,8 +6,10 @@ Spec: `docs/superpowers/specs/2026-12-12-f05b-ticket-designer-design.md`. One lo
 - [x] CP1 Model: block catalog, validator, layout in JS and Rust with parity vectors, starter designs, Prisma models and
   forward migration (immutable versions trigger), service and routes with per-action permissions, device distribution
   inside the receipt-profile sync (atomic, verified), snapshot reference, historical reprint, Edge bundle.
-- [ ] CP2 Editor in the POS admin (library, document, inspector, drag and drop, undo/redo, preview 58/80 with sale,
+- [x] CP2 Editor in the POS admin (library, document, inspector, drag and drop, undo/redo, preview 58/80 with sale,
   refund and close samples, validation and compatibility warnings, publish, assign, import/export).
+  Verified: 2026-12-12 (apps/desktop/scripts/receipt-designer-lab.mjs 11/11 in Chromium against the real routes on a
+  disposable PostgreSQL; screenshots .artifacts/f05b/editor-*.png; eslint rc 0).
 - [ ] CP3 POS integration: test print of a template on the register without commercial effects, Edge permanent local
   authoring, template state in diagnostics.
 - [ ] CP4 Editor browser lab with screenshots, integrated POS Windows lab (autonomous, Edge permanent, hybrid,

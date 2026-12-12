@@ -16,6 +16,16 @@ export function createPosCommercialDomain({ request, withAuthHeaders }) {
     getReceiptProfile: (token) => send('GET', '/pos/commercial/receipt-profile', undefined, token),
     updateReceiptProfile: (data, token) => send('PUT', '/pos/commercial/receipt-profile', data, token),
     previewReceiptProfile: (data, token) => send('POST', '/pos/commercial/receipt-profile/preview', data, token),
+    // F05-B Ticket Designer: drafts (send the loaded draftRevision), immutable published versions and assignments.
+    listReceiptTemplates: (token) => send('GET', '/pos/commercial/receipt-templates', undefined, token),
+    createReceiptTemplate: (data, token) => send('POST', '/pos/commercial/receipt-templates', data, token),
+    importReceiptTemplate: (data, token) => send('POST', '/pos/commercial/receipt-templates/import', data, token),
+    getReceiptTemplate: (id, token) => send('GET', `/pos/commercial/receipt-templates/${encodeURIComponent(id)}`, undefined, token),
+    updateReceiptTemplate: (id, data, token) => send('PUT', `/pos/commercial/receipt-templates/${encodeURIComponent(id)}`, data, token),
+    publishReceiptTemplate: (id, data, token) => send('POST', `/pos/commercial/receipt-templates/${encodeURIComponent(id)}/publish`, data, token),
+    archiveReceiptTemplate: (id, token) => send('POST', `/pos/commercial/receipt-templates/${encodeURIComponent(id)}/archive`, {}, token),
+    exportReceiptTemplate: (id, params, token) => send('GET', `/pos/commercial/receipt-templates/${encodeURIComponent(id)}/export${q(params)}`, undefined, token),
+    assignReceiptTemplate: (data, token) => send('PUT', '/pos/commercial/receipt-templates/assignments', data, token),
     // F02-E offline terminal synchronization: reconciliation center and supervised recovery of revoked devices.
     syncTerminals: (token) => send('GET', '/pos/commercial/sync/terminals', undefined, token),
     syncInbox: (params, token) => send('GET', `/pos/commercial/sync/inbox${q(params)}`, undefined, token),

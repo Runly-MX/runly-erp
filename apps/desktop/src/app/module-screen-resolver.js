@@ -59,6 +59,12 @@ export function resolveScreen(screenMap, requestedModuleKey, subPath, blueprintS
   if (exact) return exact;
   if (
     moduleKey === "runly.identity" &&
+    subPath.startsWith("/identity/receipt-designs/")
+  ) {
+    return screenMap["runly.identity:/identity/receipt-designs/:id"] ?? null;
+  }
+  if (
+    moduleKey === "runly.identity" &&
     subPath.startsWith("/identity/roles/")
   ) {
     return screenMap["runly.identity:/identity/roles/:id"] ?? null;

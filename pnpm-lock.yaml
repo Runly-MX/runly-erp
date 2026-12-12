@@ -345,6 +345,9 @@ importers:
       '@runly/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@runly/local-identity':
+        specifier: workspace:*
+        version: link:../../packages/local-identity
       '@runly/module-compiler':
         specifier: workspace:*
         version: link:../../packages/module-compiler

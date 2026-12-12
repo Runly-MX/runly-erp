@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, SegmentedControl, SwitchField, TextField } from "@runly/ui";
-import { ImageOff, ImagePlus, Receipt } from "lucide-react";
+import { ImageOff, ImagePlus, LayoutTemplate, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
@@ -27,6 +28,7 @@ export default function ReceiptProfilePanel({ can }) {
   const { activeCompanyId } = useActiveCompany();
   const queryClient = useQueryClient();
   const fileRef = useRef(null);
+  const navigate = useNavigate();
   const [draft, setDraft] = useState(null);
   const [paper, setPaper] = useState("58");
   const [preview, setPreview] = useState(null);
@@ -79,7 +81,10 @@ export default function ReceiptProfilePanel({ can }) {
           <h2 id="receipt-profile-title" className="text-base font-semibold text-[hsl(var(--foreground))]">Comprobante de venta</h2>
           <p className="text-sm text-[hsl(var(--muted-foreground))]">Versión {loaded.version}. Los cambios aplican solo a ventas nuevas; los comprobantes emitidos no cambian.</p>
         </div>
-        <SegmentedControl ariaLabel="Ancho de papel" value={paper} onChange={setPaper} disabled={!canEdit} options={[{ value: "58", label: "58 mm" }, { value: "80", label: "80 mm" }]} />
+        <div className="flex flex-wrap items-center gap-2">
+          {can("pos.receiptDesign.view") && <Button type="button" variant="outline" onClick={() => navigate("/app/m/runly.identity/identity/receipt-designs")}><LayoutTemplate className="h-4 w-4" aria-hidden="true" />Diseños de comprobante</Button>}
+          <SegmentedControl ariaLabel="Ancho de papel" value={paper} onChange={setPaper} disabled={!canEdit} options={[{ value: "58", label: "58 mm" }, { value: "80", label: "80 mm" }]} />
+        </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-3">
