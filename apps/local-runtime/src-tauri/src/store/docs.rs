@@ -225,6 +225,7 @@ impl Store {
         let j = self.job_row(&tx, who, job)?;
         let state = j["state"].as_str().unwrap_or("");
         if !["QUEUED", "FAILED"].contains(&state) { return Err(format!("JOB_NOT_DISPATCHABLE:{state}")); }
+        if j["docKind"] == "LABEL" { return self.label_claim(tx, who, job, &j, now); }
         let dev: Option<String> = tx.query_row("SELECT device_id FROM print_job WHERE job_id=?1", [job], |r| r.get(0)).map_err(db_err)?;
         let route = self.route_for(&tx, who, dev.as_deref(), j["printer"].as_str())?;
         let printer = route.printer.clone();
@@ -249,6 +250,21 @@ impl Store {
         tx.commit().map_err(db_err)?;
         Ok(PrintTask { job_id: job.into(), printer, title, lines, logo_png, columns, paper_mm: cfg["paper"].as_i64().unwrap_or(80), margin_mm: cfg["marginMm"].as_i64().unwrap_or(0), adapter, bytes,
             device_id: route.device_id, target: route.target, port: route.port, connect_ms: route.connect_ms, write_ms: route.write_ms })
+    }
+
+    /// F04-D: a LABEL job. Its ZPL/TSPL bytes are generated HERE from the frozen request and the printer's current profile,
+    /// hashed and recorded before SENDING, exactly like a raw receipt; the transports are the F04-B ones.
+    fn label_claim(&self, tx: rusqlite::Transaction, who: &Who, job: &str, j: &Value, now: i64) -> Result<PrintTask, String> {
+        let dev_id: Option<String> = tx.query_row("SELECT device_id FROM print_job WHERE job_id=?1", [job], |r| r.get(0)).map_err(db_err)?;
+        let (dev, doc, qty) = self.label_job_parts(&tx, who, j["docId"].as_str().ok_or("LABEL_REQUEST_NOT_FOUND")?, dev_id.as_deref())?;
+        let bytes = crate::label::render(&doc, &dev.options, qty)?.bytes;
+        let adapter = match dev.transport.as_str() { "TCP" => "ESCPOS_TCP", "WINDOWS_RAW" => "ESCPOS_RAW", "BLUETOOTH_COM" => "ESCPOS_COM", _ => return Err("DEVICE_NOT_AVAILABLE".into()) };
+        let printer = if dev.transport == "WINDOWS_RAW" { dev.target.clone().unwrap_or_default() } else { dev.name.clone() };
+        let sha = hex(digest::digest(&digest::SHA256, &bytes).as_ref());
+        tx.execute("UPDATE print_job SET state='SENDING', printer=?2, attempts=attempts+1, error=NULL, updated_at=?3, adapter=?4, payload_sha=?5, payload_bytes=?6 WHERE job_id=?1", params![job, printer, now, adapter, sha, bytes.len() as i64]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        Ok(PrintTask { job_id: job.into(), printer, title: "Etiqueta".into(), lines: vec![], logo_png: None, columns: 0, paper_mm: dev.options["widthMm"].as_i64().unwrap_or(50), margin_mm: 0, adapter: adapter.into(), bytes: Some(bytes),
+            device_id: Some(dev.id.clone()), target: dev.target.clone().unwrap_or_default(), port: dev.port.unwrap_or(0) as u16, connect_ms: 3000, write_ms: 5000 })
     }
 
     /// SENDING -> SUBMITTED (the spooler accepted it; NOT paper confirmed) or FAILED with a stable code.

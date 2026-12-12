@@ -31,7 +31,7 @@ impl Runtime {
                         let host = a["host"].as_str().map(str::trim).filter(|h| !h.is_empty() && h.len() <= 253).ok_or("INVALID_ARG:host")?.to_string();
                         ("TCP".into(), Some(pinned.ok_or("DEST_UNRESOLVED")?), Some(host), Some(port), options)
                     }
-                    "WINDOWS_RAW" => ("WINDOWS_RAW".into(), Some(target(a, 256)?), None, None, options),
+                    "WINDOWS_RAW" => { let t = target(a, 256)?; if !port_ok { return Err("PRINTER_NOT_ALLOWED".into()); } ("WINDOWS_RAW".into(), Some(t), None, None, options) }
                     "BLUETOOTH_COM" => { let t = target(a, 16)?; if !port_ok { return Err("BT_PORT_NOT_AVAILABLE".into()); } ("BLUETOOTH_COM".into(), Some(t), None, None, options) }
                     _ => return Err("INVALID_ARG:transport".into()),
                 }
@@ -82,5 +82,34 @@ impl Runtime {
         let port = p.target.clone().unwrap_or_default();
         if manage { self.audit(now, "scale-manage", Some(&c.user))?; }
         Ok(Ok(ScaleTarget { serial: crate::scale::serial_of(&port, &p.options), unit: p.options["unit"].as_str().unwrap_or("kg").into(), read_tare: p.options["readTare"].as_bool().unwrap_or(true), device_id: p.id }))
+    }
+
+    /// Label preview or request. Any operator who may read receipts; more than SUPERVISOR_QTY labels need a supervisor.
+    /// Product templates take name, SKU, barcode and price from the LOCAL CATALOG by code (the page cannot set a price).
+    pub fn label_request(&mut self, a: &Value, print: bool, now: i64) -> Result<Value, String> {
+        let c = match self.doc_ctx("receipt.read", if print { "create" } else { "read" }, now)? { Ok(c) => c, Err(d) => return Ok(d) };
+        let who = c.who();
+        let template = a["templateId"].as_str().ok_or("INVALID_ARG:templateId")?;
+        let qty = a["quantity"].as_i64().unwrap_or(1);
+        if !(1..=crate::label::MAX_QTY).contains(&qty) { return Err("LABEL_QTY_OUT_OF_RANGE".into()); }
+        let st = self.store_mut()?;
+        let id = a["deviceId"].as_str().ok_or("INVALID_ARG:deviceId")?;
+        let dev = st.peripheral_get(&st.conn, &who, id)?.filter(|d| d.kind == "LABEL_PRINTER").ok_or("DEVICE_NOT_FOUND")?;
+        let item = match a["itemCode"].as_str().filter(|s| !s.is_empty() && s.len() <= 64) { Some(code) => Some(st.catalog_by_code(&c.company, code)?.filter(|i| i["active"] != json!(false)).ok_or("LABEL_ITEM_NOT_FOUND")?), None => None };
+        let doc = crate::label::document(template, &a["fields"], item.as_ref())?;
+        let preview = crate::label::preview(&doc, &dev.options, qty)?;
+        if !print { return Ok(json!({ "ok": true, "preview": preview, "document": doc })); }
+        if qty > crate::label::SUPERVISOR_QTY && !who.is_supervisor { return Ok(json!({ "ok": false, "reason": "SUPERVISOR_REQUIRED" })); }
+        let r = st.label_enqueue(&who, &dev, &doc, qty, item.as_ref().and_then(|i| i["id"].as_str()), None, now)?;
+        self.audit(now, "label-request", Some(&c.user))?;
+        Ok(json!({ "ok": true, "jobId": r["jobId"], "requestId": r["requestId"], "preview": preview }))
+    }
+
+    pub fn label_confirm(&mut self, a: &Value, now: i64) -> Result<Value, String> {
+        let c = match self.doc_ctx("printer.manage", "create", now)? { Ok(c) => c, Err(d) => return Ok(d) };
+        let who = c.who();
+        let r = self.store_mut()?.label_confirm(&who, a["deviceId"].as_str().ok_or("INVALID_ARG:deviceId")?, a["capability"].as_str().unwrap_or(""), now)?;
+        self.audit(now, "label-confirm", Some(&c.user))?;
+        Ok(r)
     }
 }

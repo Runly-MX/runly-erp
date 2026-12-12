@@ -390,6 +390,13 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
                 match blocking(Box::new(move || crate::transport::resolve_for_save(&host, port).map(|ip| json!(ip.to_string())))).await { Ok(v) => v.as_str().map(String::from), Err(code) => return Ok(json!({ "ok": false, "reason": code })) }
             } else { None };
             let bt = a["transport"] == json!("BLUETOOTH_COM");
+            if kind == "LABEL_PRINTER" && a["transport"] == json!("WINDOWS_RAW") {
+                // A label printer on the spooler must be a real, non-virtual Windows printer the person picked (never
+                // OneNote/PDF/XPS/Fax, never an automatic choice); in lab builds the controlled sink is also accepted.
+                let ok = (tgt == crate::print::LAB_SINK_PRINTER && crate::print::lab_raw_sink().is_some())
+                    || blocking(Box::new(|| crate::print::printers())).await.ok().and_then(|v| v["printers"].as_array().cloned()).is_some_and(|list| list.iter().any(|p| p["name"] == json!(tgt) && p["virtual"] != json!(true)));
+                return lock(&rt)?.peripheral_save(&a, None, ok, now());
+            }
             if kind == "DISPLAY" {
                 let ok = crate::display::monitors(window.app_handle()).iter().any(|m| m.name == tgt);
                 return lock(&rt)?.peripheral_save(&a, None, ok, now());
@@ -398,6 +405,9 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             lock(&rt)?.peripheral_save(&a, pinned, port_ok, now())
         }
         "peripherals" => lock(&rt)?.peripherals(now()),
+        "labelTemplates" => { let auth = lock(&rt)?.peripherals(now())?; if auth["ok"] == json!(false) { return Ok(auth); } Ok(json!({ "ok": true, "templates": crate::label::templates(), "maxQuantity": crate::label::MAX_QTY, "supervisorQuantity": crate::label::SUPERVISOR_QTY })) }
+        "labelPreview" | "labelPrint" => lock(&rt)?.label_request(&a, action == "labelPrint", now()),
+        "labelConfirm" => lock(&rt)?.label_confirm(&a, now()),
         "displayMonitors" | "displayOpen" | "displayClose" | "displayStatus" | "displayTest" => {
             let manage = matches!(action.as_str(), "displayMonitors" | "displayTest");
             let app = window.app_handle().clone();

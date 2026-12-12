@@ -53,4 +53,44 @@ impl Store {
         tx.commit().map_err(db_err)?;
         Ok(json!({ "ok": true, "device": out }))
     }
+
+    // ---- labels (F04-D CP3) ----------------------------------------------------------------------------------------
+    /// Freezes the validated document as an immutable label_request and queues ONE print job for it (the whole batch:
+    /// an UNKNOWN job is never repeated automatically, a resend is a new job through the F04-B rules).
+    #[allow(clippy::too_many_arguments)]
+    pub fn label_enqueue(&mut self, who: &Who, dev: &Peripheral, doc: &Value, qty: i64, item_id: Option<&str>, approved_by: Option<&str>, now: i64) -> Result<Value, String> {
+        let req = crate::runtime::uuid_v4()?;
+        let body = doc.to_string();
+        let sha: String = ring::digest::digest(&ring::digest::SHA256, body.as_bytes()).as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        let tx = self.begin()?;
+        tx.execute("INSERT INTO label_request(request_id,company_id,terminal_id,template_id,language,document,quantity,device_id,item_id,document_sha,created_by,approved_by,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+            params![req, who.company, who.terminal, doc["template"].as_str().unwrap_or(""), dev.options["language"].as_str().unwrap_or(""), body, qty, dev.id, item_id, sha, who.user, approved_by, now]).map_err(db_err)?;
+        let job = self.job_insert(&tx, who, "LABEL", Some(&req), "MANUAL", Some(&dev.name), None, now)?;
+        tx.execute("UPDATE print_job SET device_id=?2 WHERE job_id=?1", params![job, dev.id]).map_err(db_err)?;
+        tx.commit().map_err(db_err)?;
+        Ok(json!({ "ok": true, "jobId": job, "requestId": req, "documentSha": sha }))
+    }
+
+    /// What a LABEL job prints: its request (document + quantity) and the label printer it is assigned to (enabled, this
+    /// terminal's). The profile is read NOW, so a job prints with the printer's current, validated profile.
+    pub fn label_job_parts(&self, conn: &Connection, who: &Who, request_id: &str, device_id: Option<&str>) -> Result<(Peripheral, Value, i64), String> {
+        let (doc, qty, req_dev): (String, i64, String) = conn.query_row("SELECT document,quantity,device_id FROM label_request WHERE request_id=?1 AND company_id=?2 AND terminal_id=?3", [request_id, who.company, who.terminal],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional().map_err(db_err)?.ok_or("LABEL_REQUEST_NOT_FOUND")?;
+        let dev = self.peripheral_get(conn, who, device_id.unwrap_or(&req_dev))?.filter(|d| d.kind == "LABEL_PRINTER").ok_or("DEVICE_NOT_AVAILABLE")?;
+        Ok((dev, serde_json::from_str(&doc).map_err(|_| "LABEL_REQUEST_CORRUPT")?, qty))
+    }
+
+    /// A person saw a test label and confirms one declared capability works on this printer. Changing the profile later
+    /// (peripheral_save) replaces the options and with them this evidence.
+    pub fn label_confirm(&mut self, who: &Who, id: &str, capability: &str, now: i64) -> Result<Value, String> {
+        let d = self.peripheral_get(&self.conn, who, id)?.filter(|d| d.kind == "LABEL_PRINTER").ok_or("DEVICE_NOT_FOUND")?;
+        if !d.options["declared"].as_array().is_some_and(|a| a.iter().any(|c| c == capability)) { return Err("INVALID_ARG:capability".into()); }
+        let mut o = d.options.clone();
+        let mut v: Vec<Value> = o["verified"].as_array().cloned().unwrap_or_default();
+        v.retain(|x| x["capability"] != capability);
+        v.push(json!({ "capability": capability, "by": who.user, "at": now, "evidence": "PERSON_SAW_TEST_LABEL" }));
+        o["verified"] = json!(v);
+        self.conn.execute("UPDATE device SET options=?2, version=version+1, updated_at=?3, updated_by=?4 WHERE device_id=?1", params![id, o.to_string(), now, who.user]).map_err(db_err)?;
+        Ok(json!({ "ok": true, "device": self.peripheral_get(&self.conn, who, id)?.ok_or("DEVICE_NOT_FOUND")?.json() }))
+    }
 }
