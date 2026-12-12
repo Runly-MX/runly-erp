@@ -42,8 +42,10 @@ fn prints_a_receipt_with_logo_to_the_virtual_pdf_printer_without_a_dialog() {
     let _ = std::fs::remove_file(&out2);
 }
 
-/// F04-A: the RAW datatype path against the real Windows spooler. Needs a printer whose port is `nul:` (the OneNote
-/// virtual printer): the job is accepted by the real spooler and discarded by the port, so nothing is printed or written.
+/// F04-A: the RAW datatype path against the real Windows spooler. Lab hygiene: the job goes ONLY to the printer named in
+/// RUNLY_LAB_SPOOLER_PRINTER (a lab printer the owner authorized); without it the spooler send is skipped and says so.
+/// Never discovered, never the Windows default, never OneNote: a `nul:` port does not make OneNote silent, its driver
+/// launches ONENOTE.EXE /insertdoc for every job (demonstrated 2026-12-11).
 /// This proves the OpenPrinter/StartDocPrinter(RAW)/WritePrinter sequence and its refusals, NOT thermal output.
 #[test]
 #[ignore]
@@ -60,8 +62,11 @@ fn raw_escpos_goes_through_the_real_spooler_with_the_raw_datatype() {
     assert_eq!(print(&mk("Impresora que no existe"), None).unwrap_err(), "PRINTER_NOT_FOUND");
     let mut empty = mk(&pdf); empty.bytes = None;
     assert!(print(&empty, None).is_err());
-    let Some(nul) = all.iter().find(|p| p["port"].as_str().map(|s| s.eq_ignore_ascii_case("nul:")).unwrap_or(false)) else { println!("SKIPPED: no printer on port nul:"); return };
-    let name = nul["name"].as_str().unwrap();
+    let Some(name) = std::env::var("RUNLY_LAB_SPOOLER_PRINTER").ok().filter(|s| !s.is_empty()) else { println!("SKIPPED (not executed): no authorized lab printer in RUNLY_LAB_SPOOLER_PRINTER"); return };
+    let p = all.iter().find(|p| p["name"] == name.as_str()).unwrap_or_else(|| panic!("LAB_PRINTER_NOT_FOUND: {name}"));
+    assert!(!p["driver"].as_str().unwrap_or("").to_ascii_lowercase().contains("onenote"), "LAB_PRINTER_REFUSED: OneNote is never a test destination");
+    assert!(p["default"] != true, "LAB_PRINTER_REFUSED: the Windows default printer is never a test destination");
+    let name = name.as_str();
     let r = print(&mk(name), None);
     println!("RAW to {name}: {r:?}");
     let job = r.expect("the real spooler accepts a RAW job on a nul: port");

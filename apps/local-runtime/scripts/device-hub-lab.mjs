@@ -3,8 +3,9 @@
 // DevTools port, against the REAL offline-device/commercial routers over a disposable PostgreSQL. No thermal printer:
 //   - "sink" mode: a debug-only controlled receiver writes the exact ESC/POS bytes to a per-run folder (RUNLY_LR_RAW_SINK_DIR)
 //     so they can be inspected; this proves GENERATION and QUEUE behaviour, not transport.
-//   - "spooler" mode: the same bytes go through the REAL Windows spooler with the RAW datatype to a printer whose port is
-//     nul: (the OneNote virtual printer): the spooler accepts the job and the port discards it. Nothing prints.
+//   - "spooler" mode: the same bytes go through the REAL Windows spooler with the RAW datatype, ONLY to the lab printer the
+//     owner names in RUNLY_LAB_SPOOLER_PRINTER (never discovered, never OneNote, never the Windows default); without it the
+//     step is reported NOT EXECUTED. Lab hygiene 2026-12-11: OneNote's driver opens ONENOTE.EXE for every job even on nul:.
 // Neither mode proves paper, cutting, QR/barcode rendering or a model's compatibility; that stays pending physical tests.
 //   cd apps/local-runtime/src-tauri && RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
 //   node apps/local-runtime/scripts/device-hub-lab.mjs     LAB_SHOTS=<dir>
@@ -17,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
+import { LAB_SINK_PRINTER, authorizedSpoolerPrinter } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
@@ -26,6 +28,7 @@ const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f04a-shots')
 const CDP = await freeLabPort()
 const out = { metrics: {} }
 let failed = false
+const skip = (name, reason) => console.log(`SKIP ${name} - NOT EXECUTED: ${reason}`)
 const step = (name, ok, detail = '') => { if (!ok) failed = true; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ` - ${String(detail).slice(0, 300)}` : ''}`) }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function until(fn, ms = 30000, every = 120) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
@@ -122,13 +125,12 @@ try {
   await login(B.users.supervisor, PIN.supervisor)
   const t0 = Date.now(); const lst = await PR('printers'); const enumMs = Date.now() - t0
   const all = lst.v?.printers ?? []
-  const pdf = all.find((p) => p.virtualPdf), nul = all.find((p) => String(p.port).toLowerCase() === 'nul:')
+  const pdf = all.find((p) => p.virtualPdf)
   out.metrics.enumeratePrintersMs = enumMs
   step('E1. the native command enumerates the installed Windows printers (name, port, driver, default, needs-dialog, problem); the PDF printer is flagged "pide archivo"', lst.ok && all.length > 0 && pdf?.needsDialog === true && all.every((p) => typeof p.name === 'string' && 'port' in p && 'driver' in p), `${all.length} printers: ${all.map((p) => `${p.name}@${p.port}`).join(', ')} in ${enumMs} ms`)
-  if (!nul) { step('E0. lab prerequisite: a printer on port nul: (OneNote virtual printer) to exercise the real spooler without printing', false, 'not installed on this machine'); throw new Error('PREREQ') }
-  const cfg = async (extra) => { const cur = (await D('printer')).v.printer; return D('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', ...extra, version: cur.version }) }
+  const cfg = async (extra) => { const cur = (await D('printer')).v.printer; return D('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', ...extra, version: cur.version }) }
   await login(B.users.cashier, PIN.cashier)
-  const denySet = await D('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: 0 })
+  const denySet = await D('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: 0 })
   const denyTest = await D('enqueue', { kind: 'TEST' })
   const cashierView = await D('devices')
   await login(B.users.plain, PIN.plain); const plainView = await D('devices'); const plainTest = await D('enqueue', { kind: 'TEST' })
@@ -136,9 +138,11 @@ try {
 
   // ---- configuration from the real screen, persistence ----
   await login(B.users.supervisor, PIN.supervisor)
+  // The lab destination is not a Windows printer, so it is seeded once; the screen then lists it as the configured one.
+  await D('printerSet', { printer: LAB_SINK_PRINTER, paper: 80, mode: 'MANUAL', version: (await D('printer')).v.printer.version })
   await page.click('#tillPrinter'); await page.waitForSelector('#tillform select[aria-label="Impresora"]', { timeout: 8000 })
   await shot('hub-initial')
-  await pick('Metodo', 'ESCPOS_RAW'); await pick('Perfil', 'generic-58'); await pick('Impresora', nul.name)
+  await pick('Metodo', 'ESCPOS_RAW'); await pick('Perfil', 'generic-58'); await pick('Impresora', LAB_SINK_PRINTER)
   await page.fill('#tillform input[aria-label="Nombre corto"]', 'Caja 1 termica'); await pick('Modo', 'MANUAL')
   const visible = await page.evaluate(() => ({ profile: !document.querySelector('label:has(select[aria-label="Perfil"])').hidden, paper: !document.querySelector('label:has(select[aria-label="Papel"])').hidden, cols: document.querySelector('#tillform input[aria-label="Columnas"]').value }))
   await page.click('#tillform button:has-text("Guardar")')
@@ -146,7 +150,7 @@ try {
   const saved = (await D('printer')).v.printer
   await kill(); await launch(); await login(B.users.supervisor, PIN.supervisor)
   const reloaded = (await D('printer')).v.printer
-  step('C1. configuration from the real screen: method ESC/POS directo shows the profile and hides paper; profile generic-58 fixes 58 mm and 32 columns; alias saved; all of it survives a restart', visible.profile && !visible.paper && visible.cols === '32' && saved.paper === 58 && saved.columns === 32 && saved.alias === 'Caja 1 termica' && reloaded.adapter === 'ESCPOS_RAW' && reloaded.profile === 'generic-58' && reloaded.printer === nul.name && reloaded.alias === 'Caja 1 termica', `${JSON.stringify(visible)} ${JSON.stringify(reloaded)}`)
+  step('C1. configuration from the real screen: method ESC/POS directo shows the profile and hides paper; profile generic-58 fixes 58 mm and 32 columns; alias saved; all of it survives a restart', visible.profile && !visible.paper && visible.cols === '32' && saved.paper === 58 && saved.columns === 32 && saved.alias === 'Caja 1 termica' && reloaded.adapter === 'ESCPOS_RAW' && reloaded.profile === 'generic-58' && reloaded.printer === LAB_SINK_PRINTER && reloaded.alias === 'Caja 1 termica', `${JSON.stringify(visible)} ${JSON.stringify(reloaded)}`)
 
   // ---- test page 58 mm through the screen, then the honest confirmation ----
   await page.click('#tillPrinter'); await page.waitForSelector('#tillform button:has-text("Imprimir prueba")', { timeout: 8000 })
@@ -219,15 +223,23 @@ try {
   step('F5. the process dies BEFORE sending: UNKNOWN until a supervisor says the paper did not come out (closed RESOLVED_NOT_PRINTED, nothing printed, the old job is never sent again); the resend is ONE new job linked to it, delivered once', j5.state === 'UNKNOWN' && nr.ok && nr.v.job.state === 'CANCELLED' && nr.v.job.error === 'RESOLVED_NOT_PRINTED' && denied(old5) && rt.v?.replaces === q5.v.jobId && rt2.v?.reason === 'ALREADY_REPLACED' && again.ok && again.v.job.state === 'SUBMITTED' && hasText(b5, sale5.folio) && jobs5.length === 2, `${j5.state} -> ${nr.v?.job?.state}/${nr.v?.job?.error} -> new ${again.v?.job?.state} | jobs ${jobs5.length} | ${rt2.v?.reason}`)
 
   // ---- the real Windows spooler (RAW datatype) ----
-  await kill(); await launch({ env: { RUNLY_LR_RAW_SINK_DIR: '' } }); await login(B.users.cashier, PIN.cashier)
+  await kill(); await launch({ env: { RUNLY_LR_RAW_SINK_DIR: '' } })
+  await login(B.users.supervisor, PIN.supervisor)
+  const q0 = await D('enqueue', { kind: 'TEST' }); const r0 = await PR('print', { jobId: q0.v?.jobId })
+  step('R0. without the controlled sink the lab destination is just a missing printer: PRINTER_NOT_FOUND, no spooler job, nothing substituted (no installed, OneNote or default printer is used)', !r0.ok && r0.v?.error === 'PRINTER_NOT_FOUND' && !existsSync(sinkFile(q0.v?.jobId)), JSON.stringify(r0.v).slice(0, 160))
+  const spooler = authorizedSpoolerPrinter(all)
+  if (spooler.printer) await D('printerSet', { printer: spooler.printer.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: (await D('printer')).v.printer.version })
+  await login(B.users.cashier, PIN.cashier)
   const sale6 = await uiSale(SK4); sales++
-  const q6 = await D('enqueue', { kind: 'SALE', id: sale6.saleId }); const r6 = await PR('print', { jobId: q6.v.jobId })
-  step('R1. the same bytes through the REAL Windows spooler with datatype RAW (printer on nul:, so nothing prints): a real spooler job id, SUBMITTED, and no sink file; the spooler view reports the job; SUBMITTED is still not "printed"', r6.ok && r6.v.job.state === 'SUBMITTED' && r6.v.job.spoolJob > 0 && !existsSync(sinkFile(q6.v.jobId)) && r6.v.job.state !== 'PRINTED_CONFIRMED', JSON.stringify({ spool: r6.v?.job?.spoolJob, spooler: r6.v?.spooler }).slice(0, 200))
+  if (spooler.printer) {
+    const q6 = await D('enqueue', { kind: 'SALE', id: sale6.saleId }); const r6 = await PR('print', { jobId: q6.v.jobId })
+    step(`R1. the same bytes through the REAL Windows spooler with datatype RAW on the authorized lab printer ${spooler.printer.name}: a real spooler job id, SUBMITTED, and no sink file; SUBMITTED is still not "printed"`, r6.ok && r6.v.job.state === 'SUBMITTED' && r6.v.job.spoolJob > 0 && !existsSync(sinkFile(q6.v.jobId)) && r6.v.job.state !== 'PRINTED_CONFIRMED', JSON.stringify({ spool: r6.v?.job?.spoolJob, spooler: r6.v?.spooler }).slice(0, 200))
+  } else skip('R1. RAW through the real Windows spooler', spooler.skip)
   await login(B.users.supervisor, PIN.supervisor)
   await D('printerSet', { printer: pdf.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: (await D('printer')).v.printer.version })
   const q7 = await D('enqueue', { kind: 'TEST' }); const r7 = await PR('print', { jobId: q7.v.jobId })
   step('R2. a virtual printer that asks for a file name is refused for raw tickets (PRINTER_NEEDS_DIALOG): no dialog, no PDF, no bytes', !r7.ok && r7.v.error === 'PRINTER_NEEDS_DIALOG' && !existsSync(sinkFile(q7.v.jobId)) && readdirSync(PRINT_OUT).length === 0, JSON.stringify(r7.v).slice(0, 120))
-  await D('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: (await D('printer')).v.printer.version })
+  await D('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: (await D('printer')).v.printer.version })
 
   // ---- cut document, then the integrity of everything above ----
   await login(B.users.cashier, PIN.cashier)
@@ -235,7 +247,7 @@ try {
   await page.keyboard.press('F7'); await answer(expNow)
   await page.waitForSelector('#tillform button:has-text("Cerrar caja")', { timeout: 6000 }); await page.click('#tillform button:has-text("Cerrar caja")')
   await page.waitForSelector('#tillout pre.receipt', { timeout: 8000 })
-  await login(B.users.supervisor, PIN.supervisor); await D('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: (await D('printer')).v.printer.version })
+  await login(B.users.supervisor, PIN.supervisor); await D('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: (await D('printer')).v.printer.version })
   const sid = (await D('closes', { limit: 5 })).v.sessions.find((s) => s.state === 'CLOSED').sessionId
   await login(B.users.plain, PIN.plain); const plainCut = await D('enqueue', { kind: 'CASH_CLOSE', id: sid }); await login(B.users.cashier, PIN.cashier)
   await kill(); await launch(); await login(B.users.cashier, PIN.cashier)

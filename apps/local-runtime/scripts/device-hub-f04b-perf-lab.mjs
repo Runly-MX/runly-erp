@@ -9,8 +9,9 @@
 // DevTools port, against the REAL offline-device/commercial routers over a disposable PostgreSQL. No thermal printer:
 //   - "sink" mode: a debug-only controlled receiver writes the exact ESC/POS bytes to a per-run folder (RUNLY_LR_RAW_SINK_DIR)
 //     so they can be inspected; this proves GENERATION and QUEUE behaviour, not transport.
-//   - "spooler" mode: the same bytes go through the REAL Windows spooler with the RAW datatype to a printer whose port is
-//     nul: (the OneNote virtual printer): the spooler accepts the job and the port discards it. Nothing prints.
+//   - "spooler" mode: the same bytes go through the REAL Windows spooler with the RAW datatype, ONLY to the lab printer the
+//     owner names in RUNLY_LAB_SPOOLER_PRINTER (never discovered, never OneNote, never the Windows default); without it the
+//     measurement is reported NOT EXECUTED. Lab hygiene 2026-12-11: OneNote's driver opens ONENOTE.EXE for every job.
 // Neither mode proves paper, cutting, QR/barcode rendering or a model's compatibility; that stays pending physical tests.
 //   cd apps/local-runtime/src-tauri && RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
 //   node apps/local-runtime/scripts/device-hub-lab.mjs     LAB_SHOTS=<dir>
@@ -24,6 +25,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
+import { LAB_SINK_PRINTER, authorizedSpoolerPrinter } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 import { releaseRun, RELEASE_LAB_EXE } from './lab-release.mjs'
@@ -164,8 +166,8 @@ try {
   CUR_EXE = RELEASE_LAB_EXE
   await launch({ env: { ...REL.env } })
   await login(B.users.supervisor, PIN.supervisor)
-  const nul = ((await PR('printers')).v?.printers ?? []).find((p) => String(p.port).toLowerCase() === 'nul:')
-  const cfg = async (extra) => { const cur = (await D('printer')).v.printer; return D('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', ...extra, version: cur.version }) }
+  const winPrinters = (await PR('printers')).v?.printers ?? []
+  const cfg = async (extra) => { const cur = (await D('printer')).v.printer; return D('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', ...extra, version: cur.version }) }
   await cfg({ mode: 'OFF' }); await login(B.users.cashier, PIN.cashier)
   const offStats = await series(40)
   await login(B.users.supervisor, PIN.supervisor); await cfg({ mode: 'AUTO' }); await login(B.users.cashier, PIN.cashier)
@@ -192,13 +194,17 @@ try {
   await login(B.users.cashier, PIN.cashier)
   for (let i = 0; i < 20; i++) { const r = await timedCall('pos_print', 'drawerOpen', { requestId: randomUUID(), reason: 'medicion', approver: { userId: B.users.supervisor, pin: PIN.supervisor } }); if (r.ok) pulse.push(r.ms) }
   for (const id of tcpIds.slice(0, 10)) { const r = await timedCall('pos_doc', 'resolve', { jobId: id, outcome: 'PRINTED' }); if (r.ok) resolve.push(r.ms) }
-  // Windows spooler RAW (printer on nul:, so nothing prints) in the same release binary: no sink, no purposes
+  // Windows spooler RAW in the same release binary (no sink, no purposes), only on the authorized lab printer
   await login(B.users.supervisor, PIN.supervisor)
   for (const rl of (await D('deviceRegistry')).v.roles) await D('roleSet', { purpose: rl.purpose, deviceId: null })
-  await kill(); await launch({ env: { ...REL.env, RUNLY_LR_RAW_SINK_DIR: '' } }); await login(B.users.cashier, PIN.cashier)
+  const spooler = authorizedSpoolerPrinter(winPrinters)
   const spool = []
+  if (spooler.printer) {
+  await cfg({ printer: spooler.printer.name })
+  await kill(); await launch({ env: { ...REL.env, RUNLY_LR_RAW_SINK_DIR: '' } }); await login(B.users.cashier, PIN.cashier)
   for (const s of lastSales.slice(0, 20)) { const e = await D('enqueue', { kind: 'SALE', id: s.saleId, origin: 'REPRINT', reason: 'spooler' }); if (!e.ok) continue; const pr = await timedCall('pos_print', 'print', { jobId: e.v.jobId }); if (pr.ok) spool.push(pr.ms) }
-  const perf = { build: 'release-lab', receiver: 'loopback TCP', confirmNoPrint: offStats, confirmAutoRawSink: autoStats, confirmAutoLanPlusDrawerIntent: lanStats, enqueue: stats(enq), previewRender: stats(gen), tcpClaimGenerateSend: stats(tcpSend), windowsSpoolerRaw: stats(spool), drawerManualEndToEnd: stats(pulse), reassign: stats(reassign), resolve: stats(resolve) }
+  } else console.log(`SKIP windowsSpoolerRaw - NOT EXECUTED: ${spooler.skip}`)
+  const perf = { build: 'release-lab', receiver: 'loopback TCP', confirmNoPrint: offStats, confirmAutoRawSink: autoStats, confirmAutoLanPlusDrawerIntent: lanStats, enqueue: stats(enq), previewRender: stats(gen), tcpClaimGenerateSend: stats(tcpSend), windowsSpoolerRaw: spooler.printer ? stats(spool) : { notExecuted: spooler.skip }, drawerManualEndToEnd: stats(pulse), reassign: stats(reassign), resolve: stats(resolve) }
   out.metrics.perf = perf
   console.log('PERF ' + JSON.stringify(perf))
   const sha1 = createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex')

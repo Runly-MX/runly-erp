@@ -13,6 +13,7 @@ import net from 'node:net'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
+import { LAB_SINK_PRINTER } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { startCentral } from '../../api/scripts/verify-edge-central.mjs'
@@ -41,7 +42,8 @@ if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/bui
 function pos(name, cdp) {
   const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
   t.launch = async () => {
-    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
+    t.sink = join(ROOT, `sink-${name}`); mkdirSync(t.sink, { recursive: true })
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, RUNLY_LR_RAW_SINK_DIR: t.sink, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
     await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
     t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
     t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
@@ -216,11 +218,11 @@ try {
   const D1 = (a, x) => T1.inv('pos_doc', { action: a, args: x ?? {} }), P1 = (a, x) => T1.inv('pos_print', { action: a, args: x ?? {} })
   const as = async (user, pin) => { await T1.inv('identity_login', { userId: user, pin }); await T1.page.evaluate(() => window.runly.refresh()); await sleep(400) }
   await as(B.users.supervisor, PIN.supervisor)
-  const nul = ((await P1('printers')).v?.printers ?? []).find((x) => String(x.port).toLowerCase() === 'nul:')
   const lan = (await P1('deviceSave', { kind: 'PRINTER', name: 'Caja LAN', transport: 'TCP', host: '127.0.0.1', port: 9105, profile: 'generic-80' })).v?.device
   const roleOk = lan && (await D1('roleSet', { purpose: 'SALE', deviceId: lan.deviceId })).v?.ok !== false
   const cur = (await D1('printer')).v?.printer
-  const auto = nul && cur ? await D1('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'AUTO', version: cur.version }) : { ok: false, e: 'PREREQ: no printer on port nul:' }
+  // Lab hygiene: the terminal's own printer is the controlled sink (RUNLY_LR_RAW_SINK_DIR), never a Windows printer.
+  const auto = cur ? await D1('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'AUTO', version: cur.version }) : { ok: false, e: 'NO_PRINTER_CONFIG' }
   // The drawer through the Device Hub screen (same clicks as the F04-B lab).
   await T1.page.click('#tillPrinter'); await T1.page.waitForSelector('#devicesHub button[role="tab"]', { timeout: 10000 }); await sleep(400)
   await T1.page.click('#devicesHub button[role="tab"]:has-text("Cajon de dinero")'); await sleep(500)

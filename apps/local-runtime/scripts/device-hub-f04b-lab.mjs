@@ -9,8 +9,9 @@
 // DevTools port, against the REAL offline-device/commercial routers over a disposable PostgreSQL. No thermal printer:
 //   - "sink" mode: a debug-only controlled receiver writes the exact ESC/POS bytes to a per-run folder (RUNLY_LR_RAW_SINK_DIR)
 //     so they can be inspected; this proves GENERATION and QUEUE behaviour, not transport.
-//   - "spooler" mode: the same bytes go through the REAL Windows spooler with the RAW datatype to a printer whose port is
-//     nul: (the OneNote virtual printer): the spooler accepts the job and the port discards it. Nothing prints.
+//   - "spooler" mode: the same bytes go through the REAL Windows spooler with the RAW datatype, ONLY to the lab printer the
+//     owner names in RUNLY_LAB_SPOOLER_PRINTER (never discovered, never OneNote, never the Windows default); without it the
+//     step is reported NOT EXECUTED. Lab hygiene 2026-12-11: OneNote's driver opens ONENOTE.EXE for every job even on nul:.
 // Neither mode proves paper, cutting, QR/barcode rendering or a model's compatibility; that stays pending physical tests.
 //   cd apps/local-runtime/src-tauri && RUNLY_LR_APP_ID=runly.pos CARGO_TARGET_DIR=target-pos cargo build
 //   node apps/local-runtime/scripts/device-hub-lab.mjs     LAB_SHOTS=<dir>
@@ -24,6 +25,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
+import { LAB_SINK_PRINTER } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
@@ -144,9 +146,7 @@ try {
   const live = async () => ({ sales: (await T('sales', { limit: 200 })).v.sales.length, movements: (await T('movements')).v.movements.length })
   const crashed = () => until(async () => { try { process.kill(app.pid, 0); return false } catch { return true } }, 15000, 200)
   await login(B.users.supervisor, PIN.supervisor)
-  const nul = ((await PR('printers')).v?.printers ?? []).find((p) => String(p.port).toLowerCase() === 'nul:')
-  if (!nul) throw new Error('PREREQ: no printer on port nul: (OneNote virtual printer)')
-  const cfg = async (extra) => { const cur = (await D('printer')).v.printer; return D('printerSet', { printer: nul.name, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', ...extra, version: cur.version }) }
+  const cfg = async (extra) => { const cur = (await D('printer')).v.printer; return D('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', ...extra, version: cur.version }) }
 
   // ---- B1. add a LAN printer from the real wizard; probe; save; test page reaches the controlled receiver ----
   rcA = receiver(9101); rcB = receiver(9102)
