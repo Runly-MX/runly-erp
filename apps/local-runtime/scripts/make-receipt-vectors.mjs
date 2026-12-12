@@ -3,6 +3,7 @@
 // Run: node apps/local-runtime/scripts/make-receipt-vectors.mjs
 import { writeFileSync } from 'node:fs'
 import { layoutReceipt, modelFromDeviceSnapshot, modelFromCashClose, modelFromDeviceRefund } from '../../../packages/local-identity/src/receipt-layout.js'
+import { layoutTemplate, starterTemplate, validateTemplate, STARTER_DESIGNS } from '../../../packages/local-identity/src/receipt-template.js'
 
 const line = (name, qty, price, total, tax, rate = '16.0000', extra = {}) => ({ quantity: qty, discountAmount: extra.discount ?? '0', taxAmount: tax, totalAmount: total,
   snapshot: { name, variantLabel: extra.variant ?? null, sku: extra.sku ?? 'SKU-000001', unitPrice: price, tax: { rate, included: true } } })
@@ -56,3 +57,46 @@ for (const [name, snapshot] of Object.entries(refunds)) for (const columns of [3
 }
 writeFileSync(new URL('../src-tauri/tests/receipt_vectors.json', import.meta.url), `${JSON.stringify(vectors, null, 1)}\n`)
 console.log(`${vectors.length} receipt vectors`)
+
+// F05-B: template vectors (src-tauri/tests/receipt_template.rs): every starter design per document, custom blocks with
+// conditions, alignment, sizes and codes, and validation verdicts the Rust validator must reproduce.
+const custom = (type) => {
+  const b = starterTemplate('detallado', type, 80)
+  b.blocks.push({ id: 'x1', type: 'text', props: { text: 'Ahorraste hoy', align: 'R', size: 'T', bold: true }, when: 'HAS_DISCOUNT' }, { id: 'x2', type: 'text', props: { text: 'Ejemplar controlado', align: 'L' }, when: 'IS_COPY' },
+    { id: 'x3', type: 'qr', props: { content: 'DOCUMENT_ID' } }, { id: 'x4', type: 'spacer', props: { lines: 2 } }, { id: 'x5', type: 'separator', props: { char: '*' } }, { id: 'x6', type: 'text', props: { text: 'Síguenos @cafeteria · ¡Vuelve pronto!' }, when: 'CASH_PAYMENT' })
+  return b
+}
+const docs = [...Object.entries(sales).map(([n, s]) => ['SALE', n, s, modelFromDeviceSnapshot]), ...Object.entries(refunds).map(([n, s]) => ['REFUND', n, s, modelFromDeviceRefund]), ...Object.entries(closes).map(([n, s]) => ['CASH_CLOSE', n, s, modelFromCashClose])]
+const tvectors = []
+for (const [kind, name, snapshot, model] of docs) for (const columns of [32, 48]) for (const copy of [false, true]) {
+  const opts = { copy, copyNote: copy ? 'Reimpresion por Ana' : null, localTime: '2026-12-12 09:00', syncLabel: kind === 'CASH_CLOSE' ? 'Pendiente de sincronizar' : null }
+  const bodies = [...Object.keys(STARTER_DESIGNS).map((d) => [d, starterTemplate(d, kind, columns === 32 ? 58 : 80)]), ...(kind === 'CASH_CLOSE' ? [] : [['custom', custom(kind)]])]
+  for (const [design, template] of bodies) if (!validateTemplate(template).ok) throw new Error(`invalid ${design}`); else tvectors.push({ name: `${name}/${design}`, kind, columns, opts, snapshot, template, lines: layoutTemplate(model(snapshot, opts), template, columns) })
+}
+const tb = starterTemplate('clasico', 'SALE', 58)
+const bad = {
+  'missing-total': { ...tb, blocks: tb.blocks.filter((b) => b.type !== 'total') },
+  'repeated-folio': { ...tb, blocks: [...tb.blocks, { id: 'f2', type: 'folio' }] },
+  'conditioned-notice': { ...tb, blocks: tb.blocks.map((b) => (b.type === 'notice' ? { ...b, when: 'IS_COPY' } : b)) },
+  'unknown-block': { ...tb, blocks: [...tb.blocks, { id: 'h', type: 'html' }] },
+  'unknown-prop': { ...tb, blocks: [...tb.blocks, { id: 'q', type: 'qr', props: { url: 'https://x.example' } }] },
+  'bad-enum': { ...tb, blocks: [...tb.blocks, { id: 'q', type: 'qr', props: { content: 'URL' } }] },
+  'forged-amount': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Pagado 1,234.50' } }] },
+  'forged-sign': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Solo $ 5 hoy' } }] },
+  'forged-label': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Total pagado' } }] },
+  'control-char': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'hola\u001b@' } }] },
+  'long-text': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'x'.repeat(161) } }] },
+  'empty-text': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text' }] },
+  'escpos-field': { ...tb, escpos: '\u001b@' },
+  'reserved-doc': { ...tb, documentType: 'QUOTE' },
+  'bad-paper': { ...tb, paper: 72 },
+  'dup-id': { ...tb, blocks: [...tb.blocks, { ...tb.blocks[0] }] },
+  'block-not-for-doc': { ...starterTemplate('clasico', 'CASH_CLOSE', 58), blocks: [...starterTemplate('clasico', 'CASH_CLOSE', 58).blocks, { id: 'z', type: 'payments' }] },
+  'spacer-range': { ...tb, blocks: [...tb.blocks, { id: 's', type: 'spacer', props: { lines: 9 } }] },
+  'too-many': { ...tb, blocks: [...tb.blocks, ...Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, type: 'spacer' }))] },
+  'ok-text-digits': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Abierto de 9 a 18 h, tel. 55 1234' } }] },
+  'ok-totalmente': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Totalmente artesanal' } }] },
+}
+const validation = Object.entries(bad).map(([name, body]) => { const v = validateTemplate(body); return { name, body, ok: v.ok, codes: v.errors.map((e) => e.code) } })
+writeFileSync(new URL('../src-tauri/tests/receipt_template_vectors.json', import.meta.url), `${JSON.stringify({ layout: tvectors, validation }, null, 1)}\n`)
+console.log(`${tvectors.length} template vectors, ${validation.length} validation cases`)

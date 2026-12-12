@@ -5,7 +5,7 @@
 use super::cart::Who;
 use super::{db_err, Store};
 use crate::escpos;
-use crate::receipt::{center, layout_close, layout_sale, wrap, DocOpts, Line, COLUMNS_58, COLUMNS_80, MAX_COLUMNS, MIN_COLUMNS};
+use crate::receipt::{center, wrap, DocOpts, Line, COLUMNS_58, COLUMNS_80, MAX_COLUMNS, MIN_COLUMNS};
 use ring::digest;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
@@ -106,10 +106,13 @@ impl Store {
         let mut body = p.clone();
         if let Some(o) = body.as_object_mut() { for k in ["logoPngBase64", "hasLogo", "updatedAt"] { o.remove(k); } }
         body["logoSha256"] = json!(logo);
+        // F05-B: templates travel with the profile and install in the same transaction (all or none, last valid kept).
+        let templates = if p.get("templates").is_some() { Store::templates_install(&tx, company, &p["templates"], now)? } else { Value::Null };
+        if let Some(o) = body.as_object_mut() { o.remove("templates"); }
         tx.execute("INSERT INTO receipt_profile(company_id,version,body,logo_sha256,fetched_at) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(company_id) DO UPDATE SET version=excluded.version,body=excluded.body,logo_sha256=excluded.logo_sha256,fetched_at=excluded.fetched_at",
             params![company, version, body.to_string(), logo, now]).map_err(db_err)?;
         tx.commit().map_err(db_err)?;
-        Ok(json!({ "installed": true, "version": version, "logo": logo.is_some(), "logoRejected": rejected }))
+        Ok(json!({ "installed": true, "version": version, "logo": logo.is_some(), "logoRejected": rejected, "templates": templates }))
     }
 
     pub fn profile_get(&self, conn: &Connection, company: &str) -> Result<Option<Value>, String> {
@@ -232,7 +235,7 @@ impl Store {
         let columns = route.columns;
         let cfg = json!({ "adapter": route.adapter, "profile": route.profile, "paper": route.paper, "marginMm": route.margin });
         let (lines, title) = self.doc_lines(&tx, who, j["docKind"].as_str().unwrap_or(""), j["docId"].as_str(), j["copy"] == json!(true), j["note"].as_str(), columns, &printer)?;
-        let logo_png = match lines.first() {
+        let logo_png = match lines.iter().find(|l| matches!(l, Line::Logo { .. })) {
             Some(Line::Logo { logo }) => tx.query_row("SELECT png FROM brand_asset WHERE sha256=?1", [logo], |r| r.get::<_, Vec<u8>>(0)).optional().map_err(db_err)?,
             _ => None,
         };
@@ -367,25 +370,25 @@ impl Store {
                 let (folio, r) = self.sale_row(conn, who, doc.ok_or("INVALID_ARG:saleId")?)?;
                 // v1 snapshots have no local time: the stored instant is converted when printing (not invented).
                 let local = r["issuedAt"].as_i64().map(crate::localtime::local_text);
-                Ok((layout_sale(&r, &opts(local, None), columns), folio))
+                Ok((self.snapshot_lines(conn, who.company, "SALE", &r, &opts(local, None), columns)?, folio))
             }
             "CASH_CLOSE" => {
                 let sid = doc.ok_or("INVALID_ARG:sessionId")?;
                 let (c, label) = self.close_body(conn, who, sid)?;
                 let mut c = c;
                 if c["closedLocal"].is_null() { if let Some(at) = c["closedAt"].as_i64() { c["closedLocal"] = json!(crate::localtime::local_text(at)); } }
-                Ok((layout_close(&c, &opts(None, Some(label)), columns), format!("Corte {}", &sid[..8.min(sid.len())])))
+                Ok((self.snapshot_lines(conn, who.company, "CASH_CLOSE", &c, &opts(None, Some(label)), columns)?, format!("Corte {}", &sid[..8.min(sid.len())])))
             }
             "REFUND" => {
                 let id = doc.ok_or("INVALID_ARG:refundId")?;
                 if super::edge_mode() {
                     let r = self.edge_refund_receipt(conn,who,id,true)?;
-                    return Ok((crate::receipt::layout_refund(&r,&opts(None,None),columns),r["folio"]["text"].as_str().unwrap_or("").to_string()));
+                    return Ok((self.snapshot_lines(conn, who.company, "REFUND", &r, &opts(None, None), columns)?, r["folio"]["text"].as_str().unwrap_or("").to_string()));
                 }
                 let (folio, b, m): (String, Vec<u8>, String) = conn.query_row("SELECT folio_text,receipt,receipt_mac FROM refund WHERE refund_id=?1 AND company_id=?2 AND terminal_id=?3", [id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
                     .optional().map_err(db_err)?.ok_or("REFUND_NOT_FOUND")?;
                 let r = self.open_json(&aad("refund", who.company, id), &b, &m)?;
-                Ok((crate::receipt::layout_refund(&r, &opts(None, None), columns), folio))
+                Ok((self.snapshot_lines(conn, who.company, "REFUND", &r, &opts(None, None), columns)?, folio))
             }
             "TEST" => Ok((test_page(columns, printer), "Prueba de impresion".into())),
             _ => Err("INVALID_ARG:kind".into()),

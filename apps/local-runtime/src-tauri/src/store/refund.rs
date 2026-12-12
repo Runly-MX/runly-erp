@@ -205,7 +205,8 @@ impl Store {
         let reason = json!({ "code": code, "label": REASONS.iter().find(|r| r.0 == code).map(|r| r.1), "text": text });
         let totals = json!({ "netBase": fmt_minor(total - tax), "taxAmount": fmt_minor(tax), "totalAmount": fmt_minor(total) });
         let pay = json!({ "method": "CASH", "amount": fmt_minor(total), "processedBy": "RUNLY_LOCAL_CASH" });
-        let (header, presentation, profile_version) = self.doc_header(&tx, who.company)?;
+        let (header, mut presentation, profile_version) = self.doc_header(&tx, who.company)?;
+        presentation["template"] = self.template_ref(&tx, who.company, "REFUND")?;
         let mut receipt = json!({ "contract": "runly.refund-snapshot/v1", "schemaVersion": 1, "refundId": refund_id, "saleId": sale_id, "saleFolio": s.folio,
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal,
             "cashier": { "id": who.user, "name": labels["cashierName"] }, "approver": { "id": approver, "name": labels["approverName"] }, "issuedAt": now, "localTime": crate::localtime::local_text(now),

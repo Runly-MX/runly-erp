@@ -160,7 +160,8 @@ impl Store {
         let reason = json!({ "code": code, "label": super::refund::REASONS.iter().find(|r| r.0 == code).map(|r| r.1), "text": text });
         let totals = json!({ "totalAmount": fmt_minor(total), "taxAmount": fmt_minor(tax), "netBase": fmt_minor(total-tax) });
         let payments = json!([{ "method": "CASH", "amount": fmt_minor(total), "processedBy": "RUNLY_LOCAL_CASH" }]);
-        let (header, presentation, version) = self.doc_header(&tx, who.company)?;
+        let (header, mut presentation, version) = self.doc_header(&tx, who.company)?;
+        presentation["template"] = self.template_ref(&tx, who.company, "REFUND")?;
         let mut receipt = json!({ "contract": "runly.refund-snapshot/v1", "schemaVersion": 1, "refundId": refund, "saleId": sale["saleId"], "saleFolio": sale["folio"], "originTerminalId": sale["terminalId"],
             "folio": folio, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "approver": { "id": approver, "name": labels["approverName"] },
             "issuedAt": now, "localTime": crate::localtime::local_text(now), "currency": sale["currency"], "header": header, "presentation": presentation, "profileVersion": version, "reason": reason, "lines": lines, "totals": totals, "payments": payments,

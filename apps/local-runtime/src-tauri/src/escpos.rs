@@ -107,7 +107,7 @@ pub fn render(p: &Profile, elems: &[Elem]) -> Result<Rendered, String> {
     for e in elems {
         match e {
             Elem::Text { t, bold, double } => {
-                if *double { o.extend([0x1d, 0x21, 0x11]); }
+                if *double { o.extend([0x1d, 0x21, 0x01]); } // double height only: the column count stays true
                 if *bold { o.extend([0x1b, 0x45, 1]); }
                 o.extend(encode_text(t));
                 o.push(0x0a);
@@ -176,7 +176,12 @@ pub fn from_lines(lines: &[Line], logo: Option<(u32, u32, Vec<bool>)>) -> Vec<El
     for l in lines {
         match l {
             Line::Logo { .. } => if let Some((w, h, px)) = &logo { out.push(Elem::Logo { w: *w, h: *h, px: px.clone() }); out.push(Elem::Feed(1)); },
-            Line::Text { t, b } => out.push(Elem::Text { t: t.clone(), bold: *b == 1, double: false }),
+            Line::Text { t, b } => out.push(Elem::Text { t: t.clone(), bold: b & 1 == 1, double: b & 2 == 2 }),
+            // F05-B: the code (skipped and reported when the profile lacks it), then its text form, always printed.
+            Line::Code { code, kind, t, b } => {
+                out.push(if kind == "QR" { Elem::Qr(code.clone()) } else { Elem::Barcode { kind: BarKind::Code128, data: code.clone() } });
+                out.push(Elem::Text { t: t.clone(), bold: b & 1 == 1, double: false });
+            }
         }
     }
     out.push(Elem::Feed(2));

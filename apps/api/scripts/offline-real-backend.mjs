@@ -3,7 +3,7 @@
 // schema. Only the user session is stubbed (a fixed bearer token resolves to the seeded administrator).
 // Never reads DATABASE_URL or .env. Synthetic data only.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
@@ -47,6 +47,9 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     if (!/^127\.0\.0\.1:\d+$/.test(port)) throw new Error('Non-loopback test binding')
     writeFileSync(join(temp, 'prisma.config.mjs'), `export default { schema: ${JSON.stringify(join(root, 'prisma/schema.prisma'))}, datasource: { url: "postgresql://postgres@127.0.0.1:1/f01e" } };`)
     psql(execFileSync(process.execPath, [join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', join(root, 'prisma/schema.prisma'), '--script', '--config', join(temp, 'prisma.config.mjs')], { cwd: temp, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }))
+    // The schema diff carries no triggers: add the F05-B guard that keeps published template versions immutable.
+    const tpl = readFileSync(join(root, 'prisma/migrations/20270216000000_pos_receipt_templates/migration.sql'), 'utf8')
+    psql(tpl.slice(tpl.indexOf('CREATE FUNCTION pos_receipt_template_version_immutable'), tpl.indexOf('CREATE TABLE "pos_receipt_template_assignment"')))
     db = new PrismaClient({ adapter: new PrismaPg({ connectionString: `postgresql://postgres@${port}/f01e` }) })
     const uuid = async () => (await db.$queryRaw`SELECT uuidv7()::text id`)[0].id
     // F03-C: a bare database with the current schema (a hybrid Edge receives everything from its central instance).

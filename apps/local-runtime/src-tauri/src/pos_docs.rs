@@ -203,7 +203,7 @@ impl Runtime {
 fn logo_b64(st: &crate::store::Store, lines: &[Line]) -> Result<Option<String>, String> {
     use base64::Engine;
     use rusqlite::OptionalExtension;
-    let Some(Line::Logo { logo }) = lines.first() else { return Ok(None) };
+    let Some(Line::Logo { logo }) = lines.iter().find(|l| matches!(l, Line::Logo { .. })) else { return Ok(None) };
     let png: Option<Vec<u8>> = st.conn.query_row("SELECT png FROM brand_asset WHERE sha256=?1", [logo], |r| r.get(0)).optional().map_err(crate::store::db_err)?;
     Ok(png.map(|p| base64::engine::general_purpose::STANDARD.encode(p)))
 }

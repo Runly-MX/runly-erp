@@ -249,7 +249,9 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         s.cart_add(&w, &id(8), &id(7), Some("SKU-A"), None, 1, 11).unwrap();
         let h = s.cart_prepare(&w, &id(8), &id(6), "33.33", 13).unwrap()["preparedHash"].as_str().unwrap().to_string();
         s.charge_begin(&w, &id(5), &id(8), &h, 20).unwrap();
+        s.conn.execute_batch(include_str!("../src/store/sql/017_receipt_templates.sql")).unwrap(); // lent for the sale (F05-B), dropped below
         let _ = s.charge_confirm(&w, &actor("u1"), &id(5), &json!([{ "method": "CASH", "tendered": "33.33" }]), &json!({}), 1, 21);
+        s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version;").unwrap();
         s.job_enqueue(&who("u1"), "TEST", None, "TEST", None, 22).unwrap();
         for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); }
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();

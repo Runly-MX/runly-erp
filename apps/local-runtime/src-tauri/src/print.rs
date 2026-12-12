@@ -276,12 +276,13 @@ mod win {
                         StretchDIBits(dc.0, margin + (target - dest_w) / 2, y, dest_w, dest_h, 0, 0, lw as i32, lh_px as i32, bits.as_ptr().cast(), (&bmi as *const MonoInfo).cast(), DIB_RGB_COLORS, SRCCOPY);
                         y += dest_h + lh / 2;
                     }
-                    Line::Text { t, b } => {
+                    // F05-B: the Windows driver path prints a code's text form; double height prints at normal size.
+                    Line::Text { t, b } | Line::Code { t, b, .. } => {
                         if y + lh > vert {
                             if EndPage(dc.0) <= 0 || StartPage(dc.0) <= 0 { return fail("PAGE_FAILED".into()); }
                             y = 0;
                         }
-                        SelectObject(dc.0, if *b == 1 { bold.0 } else { normal.0 } as HGDIOBJ);
+                        SelectObject(dc.0, if *b & 1 == 1 { bold.0 } else { normal.0 } as HGDIOBJ);
                         let text: Vec<u16> = t.encode_utf16().collect();
                         if !text.is_empty() && TextOutW(dc.0, margin, y, text.as_ptr(), text.len() as i32) == 0 { return fail(format!("DRAW_FAILED:{}", GetLastError())); }
                         y += lh;

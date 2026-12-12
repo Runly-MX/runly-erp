@@ -19,6 +19,7 @@ pub mod peripherals_cmd;
 pub mod pos_docs;
 pub mod print;
 pub mod receipt;
+pub mod receipt_template;
 pub mod runtime;
 pub mod scale;
 pub mod store;

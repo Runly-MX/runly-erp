@@ -161,7 +161,8 @@ impl Store {
         let totals = json!({ "netBase": prepared["totals"]["netBase"], "taxAmount": prepared["totals"]["taxAmount"], "totalAmount": prepared["totals"]["totalAmount"] });
         // F02-D snapshot v2: the receipt profile and local wall-clock time in force NOW are copied in, so a later
         // profile change or reprint never alters what this sale's document says.
-        let (header, presentation, profile_version) = self.doc_header(&tx, who.company)?;
+        let (header, mut presentation, profile_version) = self.doc_header(&tx, who.company)?;
+        presentation["template"] = self.template_ref(&tx, who.company, "SALE")?; // F05-B: the version this document prints with, forever
         let mut receipt = json!({ "contract": "runly.receipt-snapshot/v2", "schemaVersion": 2, "saleId": sale_id, "folio": { "series": folio.code, "number": folio.number, "text": folio.text },
             "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "issuedAt": now, "localTime": crate::localtime::local_text(now),
             "currency": prepared["currency"], "header": header, "presentation": presentation, "profileVersion": profile_version,

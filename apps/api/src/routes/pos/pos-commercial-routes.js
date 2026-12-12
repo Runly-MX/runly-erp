@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { createPosFolioService } from './pos-folio-service.js';
 import { createPosQuotaService } from './pos-quota-service.js';
 import { createPosReceiptProfileService } from './pos-receipt-profile-service.js';
+import { createPosReceiptTemplateRouter } from './pos-receipt-template-routes.js';
 import { getActorId, getCompanyId } from './service-helpers.js';
 import { CommerceError } from './pos-contracts.js';
 import { createOfflineDeviceService } from '../../services/offline-device-service.js';
@@ -62,6 +63,7 @@ export function createPosCommercialRouter({ prisma, requirePermission, offlineDe
   // F02-D: receipt profile (basic ticket customization). Edits only affect documents issued afterwards.
   app.get('/pos/commercial/receipt-profile', requirePermission('pos.admin.read'), run((c, x) => profiles.get(x)));
   app.put('/pos/commercial/receipt-profile', requirePermission('pos.admin.update'), run(async (c, x) => profiles.update({ ...x, input: await body(c) })));
+  app.route('', createPosReceiptTemplateRouter({ prisma, requirePermission }));
   app.post('/pos/commercial/receipt-profile/preview', requirePermission('pos.admin.read'), run(async (c) => { const b = await body(c); return profiles.preview({ input: b, logoPngBase64: b.logoPngBase64 ?? null }); }));
   return app;
 }

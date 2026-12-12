@@ -255,7 +255,7 @@ impl Store {
             "summary": s.json(), "counted": fmt_minor(counted), "difference": fmt_minor(diff), "denominations": body["count"]["denominations"], "countedBy": body["count"]["countedBy"],
             "closedBy": who.user, "approvedBy": approver, "reason": reason, "openedAt": body["openedAt"], "closedAt": now,
             "openedBy": opened_by, "openedLocal": body["openedAt"].as_i64().map(crate::localtime::local_text), "closedLocal": crate::localtime::local_text(now),
-            "names": names, "header": header, "profileVersion": profile_version });
+            "names": names, "header": header, "profileVersion": profile_version, "template": self.template_ref(&tx, who.company, "CASH_CLOSE")? });
         close["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": sha_hex(&close) });
         body["close"] = close.clone();
         let (b, m) = self.seal_json(&aad("till", who.company, &sid), &body)?;

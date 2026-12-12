@@ -19,6 +19,7 @@ pub mod edge_refund;
 pub mod sale;
 pub mod sim;
 pub mod sync;
+pub mod templates;
 pub mod till;
 
 use rusqlite::{Connection, ErrorCode};

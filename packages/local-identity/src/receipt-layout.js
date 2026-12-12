@@ -31,10 +31,10 @@ export function wrap(v, w) {
   if (cur) out.push(cur)
   return out
 }
-const right = (s, w) => ' '.repeat(Math.max(0, w - len(s))) + s
-const center = (s, w) => ' '.repeat(Math.floor(Math.max(0, w - len(s)) / 2)) + s
+export const right = (s, w) => ' '.repeat(Math.max(0, w - len(s))) + s
+export const center = (s, w) => ' '.repeat(Math.floor(Math.max(0, w - len(s)) / 2)) + s
 /** "Label ........ value" on one line when it fits; otherwise the label wraps and the value goes right-aligned below. */
-function pair(label, value, w) {
+export function pair(label, value, w) {
   // Labels are built here (user text inside them is already cleaned), so their leading indent is kept.
   const l = String(label), v = clean(value)
   if (len(l) + 1 + len(v) <= w) return [l + ' '.repeat(w - len(l) - len(v)) + v]
@@ -47,9 +47,9 @@ export function groupAmount(v) {
   if (!m) return clean(v)
   return `${m[1]}${m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${m[3]}`
 }
-const withSymbol = (v, currency) => (SYMBOL[currency] ? `${SYMBOL[currency]}${groupAmount(v)}` : `${groupAmount(v)}${currency ? ` ${currency}` : ''}`)
-const toCents = (v) => { const m = MONEY.exec(String(v ?? '')); return m ? (m[1] ? -1n : 1n) * (BigInt(m[2]) * 100n + BigInt(m[3])) : null }
-const fromCents = (c) => { const n = c < 0n ? -c : c; return `${c < 0n ? '-' : ''}${n / 100n}.${String(n % 100n).padStart(2, '0')}` }
+export const withSymbol = (v, currency) => (SYMBOL[currency] ? `${SYMBOL[currency]}${groupAmount(v)}` : `${groupAmount(v)}${currency ? ` ${currency}` : ''}`)
+export const toCents = (v) => { const m = MONEY.exec(String(v ?? '')); return m ? (m[1] ? -1n : 1n) * (BigInt(m[2]) * 100n + BigInt(m[3])) : null }
+export const fromCents = (c) => { const n = c < 0n ? -c : c; return `${c < 0n ? '-' : ''}${n / 100n}.${String(n % 100n).padStart(2, '0')}` }
 /** "16.0000" -> "16", "8.5000" -> "8.5" (rates are percentages, as in the catalog). */
 export function ratePercent(v) {
   const s = String(v ?? '')
@@ -130,7 +130,7 @@ export function modelFromDeviceSnapshot(r, { copy = false, copyNote = null, loca
     lines: (r.lines ?? []).map((l) => ({ quantity: l.quantity, name: l.snapshot?.name, variantLabel: l.snapshot?.variantLabel ?? null, sku: l.snapshot?.sku ?? null, unitPrice: l.snapshot?.unitPrice, discountAmount: l.discountAmount, taxRate: l.snapshot?.tax?.rate, taxAmount: l.taxAmount, totalAmount: l.totalAmount })),
     totals: { netBase: r.totals?.netBase, taxAmount: r.totals?.taxAmount, totalAmount: r.totals?.totalAmount, currency: r.currency ?? null, extra: [] },
     payments: (r.payments ?? []).map((x) => ({ label: x.method === 'CASH' ? 'Efectivo' : x.method, amount: x.applied, tendered: x.tendered ?? null, change: x.change ?? null })),
-    messages: [p.thanks, p.promo, p.returnPolicy].filter(Boolean), notice: r.notice ?? null, documentId: r.saleId ?? null,
+    messages: [p.thanks, p.promo, p.returnPolicy].filter(Boolean), texts: { thanks: p.thanks ?? null, promo: p.promo ?? null, returnPolicy: p.returnPolicy ?? null }, notice: r.notice ?? null, documentId: r.saleId ?? null,
     options: { showLogo: p.showLogo !== false, showSku: Boolean(p.showSku), showTaxBreakdown: Boolean(p.showTaxBreakdown), showCashier: p.showCashier !== false },
   }
 }
@@ -149,7 +149,7 @@ export function modelFromDeviceRefund(r, { copy = false, copyNote = null, localT
     lines: (r.lines ?? []).map((l) => ({ quantity: l.quantity, name: l.snapshot?.name, variantLabel: l.snapshot?.variantLabel ?? null, sku: l.snapshot?.sku ?? null, unitPrice: l.snapshot?.unitPrice, discountAmount: '0.00', taxRate: l.snapshot?.tax?.rate, taxAmount: l.taxAmount, totalAmount: l.amount })),
     totals: { netBase: r.totals?.netBase, taxAmount: r.totals?.taxAmount, totalAmount: r.totals?.totalAmount, currency: r.currency ?? null, extra: [] },
     payments: (r.payments ?? []).map((x) => ({ label: x.method === 'CASH' ? 'Reembolso en efectivo' : x.method, amount: x.amount, tendered: null, change: null })),
-    messages: [], notice: r.notice ?? null, documentId: r.refundId ?? null,
+    messages: [], texts: { thanks: p.thanks ?? null, promo: p.promo ?? null, returnPolicy: p.returnPolicy ?? null }, notice: r.notice ?? null, documentId: r.refundId ?? null,
     options: { showLogo: p.showLogo !== false, showSku: Boolean(p.showSku), showTaxBreakdown: Boolean(p.showTaxBreakdown), showCashier: p.showCashier !== false },
   }
 }
@@ -169,7 +169,7 @@ export function modelFromServerDocument(doc, { copy = false, profile = null } = 
     totals: { netBase: doc.totals?.subtotalAmount, taxAmount: doc.totals?.taxAmount, totalAmount: doc.totals?.totalAmount, currency: h.currency ?? null,
       extra: doc.kind === 'SALE' ? [['Capturado', doc.totals.capturedAmount], ['Devuelto', doc.totals.refundedAmount], ['Aplicado neto', doc.totals.netPaidAmount]] : [] },
     payments: (doc.payments ?? []).map((x) => ({ label: x.name ?? x.kind, amount: x.amount, tendered: x.tenderedAmount, change: x.changeAmount })),
-    messages: [p.thanks, p.promo, p.returnPolicy].filter(Boolean), notice: doc.notice ?? null, documentId: null,
+    messages: [p.thanks, p.promo, p.returnPolicy].filter(Boolean), texts: { thanks: p.thanks ?? null, promo: p.promo ?? null, returnPolicy: p.returnPolicy ?? null }, notice: doc.notice ?? null, documentId: null,
     options: { showLogo: false, showSku: Boolean(p.showSku), showTaxBreakdown: false, showCashier: false },
   }
 }
@@ -177,9 +177,11 @@ export function modelFromServerDocument(doc, { copy = false, profile = null } = 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 /** Static HTML (no scripts, no remote resources). The logo, if any, must be a data: URL the caller already validated. */
 export function receiptHtml(lines, { title = 'Comprobante', columns = 32, logoDataUrl = null } = {}) {
-  const body = lines.map((l) => (l.logo ? (logoDataUrl && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl) ? `<img alt="" src="${logoDataUrl}">` : '') : l.b ? `<b>${esc(l.t)}</b>` : esc(l.t))).join('\n')
+  // b is a bit set: 1 bold, 2 double height (F05-B). A code line prints its text form; the code itself is ESC/POS only.
+  const text = (l) => { const t = l.b & 1 ? `<b>${esc(l.t)}</b>` : esc(l.t); return l.b & 2 ? `<span class="t">${t}</span>` : l.code ? `<span class="c">${t}</span>` : t }
+  const body = lines.map((l) => (l.logo ? (logoDataUrl && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl) ? `<img alt="" src="${logoDataUrl}">` : '') : text(l))).join('\n')
   return `<!doctype html><html lang="es"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${esc(clean(title))}</title>`
-    + `<style>body{margin:0;padding:8px;background:#fff;color:#000}pre{font:13px/1.25 Consolas,"Courier New",monospace;width:${columns}ch;margin:0;white-space:pre}img{display:block;max-width:${columns}ch;margin:0 auto 4px}</style><body><pre>${body}</pre></body></html>`
+    + `<style>body{margin:0;padding:8px;background:#fff;color:#000}pre{font:13px/1.25 Consolas,"Courier New",monospace;width:${columns}ch;margin:0;white-space:pre}img{display:block;max-width:${columns}ch;margin:0 auto 4px}.t{display:inline-block;transform:scaleY(2);transform-origin:bottom;margin-top:1.25em}.c{text-decoration:underline dotted}</style><body><pre>${body}</pre></body></html>`
 }
 /** Plain text; `ascii` transliterates for transports that cannot carry UTF-8 (accents dropped, others become '?'). */
 export function receiptText(lines, { ascii = false } = {}) {
@@ -192,9 +194,9 @@ export function receiptEscPos(lines) {
   for (const l of lines) {
     if (l.logo) continue
     const text = receiptText([l], { ascii: true })
-    if (l.b) bytes.push(0x1b, 0x45, 1)
+    if (l.b & 1) bytes.push(0x1b, 0x45, 1)
     for (const ch of text) bytes.push(ch.charCodeAt(0))
-    if (l.b) bytes.push(0x1b, 0x45, 0)
+    if (l.b & 1) bytes.push(0x1b, 0x45, 0)
     bytes.push(0x0a)
   }
   bytes.push(0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0)

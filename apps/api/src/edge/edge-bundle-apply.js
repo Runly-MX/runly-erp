@@ -54,6 +54,18 @@ export async function applyBundle({ prisma, bundle, folioRanges = [] }) {
     if (c.settings) await up(tx, 'posSettings', c.settings)
     for (const m of c.paymentMethods) await up(tx, 'posPaymentMethod', m)
     if (c.receiptProfile) await up(tx, 'posReceiptProfile', c.receiptProfile)
+    // F05-B: templates as published centrally. Versions are immutable: insert the missing ones, never rewrite one.
+    for (const t of c.receiptTemplates ?? []) await up(tx, 'posReceiptTemplate', t)
+    for (const v of c.receiptTemplateVersions ?? []) {
+      const have = await tx.posReceiptTemplateVersion.findUnique({ where: { id: v.id } })
+      if (!have) await tx.posReceiptTemplateVersion.create({ data: v })
+      else if (have.sha256 !== v.sha256) throw new Error('EDGE_BUNDLE_TEMPLATE_VERSION_CONFLICT')
+      else if (have.state !== v.state) await tx.posReceiptTemplateVersion.update({ where: { id: v.id }, data: { state: v.state } })
+    }
+    if (c.receiptTemplateAssignments) {
+      await tx.posReceiptTemplateAssignment.deleteMany({ where: { companyId: c.companyId, id: { notIn: c.receiptTemplateAssignments.map((a) => a.id) } } })
+      for (const a of c.receiptTemplateAssignments) await up(tx, 'posReceiptTemplateAssignment', a)
+    }
     // Categories: parents may come after children; link them in a second pass.
     for (const k of c.categories) await up(tx, 'catalogCategory', { ...k, parentId: null }, { omit: ['parentId'] })
     for (const k of c.categories.filter((x) => x.parentId)) await tx.catalogCategory.update({ where: { id: k.id }, data: { parentId: k.parentId } })

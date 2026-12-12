@@ -18,5 +18,6 @@ export { lineTotals, percentDiscount, refundLineAmounts, parseScaled, formatMino
 export { AVAILABILITY, STOCK_POLICIES, validateQuota, remainingQuota, decideLine } from './stock-contracts.js'
 export { UNITS, UNITS_ENABLED, assertQuantity } from './units-contract.js'
 export { TRUST_UPDATE_VERSION, trustUpdateMessage, initialTrust, applyTrustUpdate, grantAcceptable, signTrustUpdate, cascade } from './trust-recovery.js'
-export { RECEIPT_LAYOUT_VERSION, PAPER, layoutReceipt, modelFromDeviceSnapshot, modelFromServerDocument, modelFromCashClose, receiptHtml, receiptText, receiptEscPos, groupAmount, ratePercent, wrap as wrapReceiptText } from './receipt-layout.js'
+export { RECEIPT_LAYOUT_VERSION, PAPER, layoutReceipt, modelFromDeviceSnapshot, modelFromDeviceRefund, modelFromServerDocument, modelFromCashClose, receiptHtml, receiptText, receiptEscPos, groupAmount, ratePercent, wrap as wrapReceiptText } from './receipt-layout.js'
+export { TEMPLATE_SCHEMA, TEMPLATE_DOC_TYPES, RESERVED_DOC_TYPES, TEMPLATE_LIMITS, CONDITIONS, BLOCKS, STARTER_DESIGNS, TEMPLATE_EXPORT, validateTemplate, layoutTemplate, starterTemplate, newBlock, exportTemplate, parseTemplateImport } from './receipt-template.js'
 export { TOPOLOGIES, RESOURCES, OPERATIONS, AUTHORITY_MATRIX, EDGE_IMPLEMENTED, authorityFor, edgeMay, EDGE_IDENTITY_VERSION, EDGE_DELEGATION_VERSION, signEdgeIdentity, verifyEdgeIdentity, signDelegation, verifyDelegation, fenced, formatFingerprint, normalizeFingerprint } from './edge-authority.js'

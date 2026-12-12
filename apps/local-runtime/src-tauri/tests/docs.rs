@@ -236,3 +236,54 @@ fn another_company_or_terminal_sees_no_document_job_or_sale() {
     }
     assert_eq!(s.job_get(&w, &job).unwrap()["state"], json!("QUEUED"), "untouched by the other tenant");
 }
+
+/// F05-B P0: a document reprints with the template version it was issued with, whatever was published afterwards;
+/// a bad distribution changes nothing; a missing version prints layout v1 and says so (history is never invented).
+#[test]
+fn template_history_is_immutable_and_distribution_is_atomic() {
+    use runly_local_runtime_lib::store::cart::sha_hex;
+    let d = dir("templates");
+    let mut s = setup(&d);
+    let body = |tag: &str| json!({ "schema": "runly.receipt-template/v1", "documentType": "SALE", "paper": 80, "blocks": [
+        { "id": "a", "type": "logo" }, { "id": "b", "type": "text", "props": { "text": tag, "size": "T" } }, { "id": "c", "type": "docTitle" }, { "id": "d", "type": "folio" },
+        { "id": "e", "type": "items" }, { "id": "f", "type": "taxes" }, { "id": "g", "type": "total" }, { "id": "h", "type": "payments" }, { "id": "i", "type": "notice" }] });
+    let entry = |tag: &str, v: i64| { let b = body(tag); json!({ "templateId": "tpl-1", "name": "Mostrador", "version": v, "sha256": sha_hex(&b), "scope": "COMPANY", "body": b }) };
+    let with = |t: Value, logo: Option<&[u8]>| { let mut p = profile(1, "Cafe", logo); p["templates"] = json!({ "SALE": t, "REFUND": null, "CASH_CLOSE": null }); p };
+    let r = s.profile_install("co", &with(entry("Diseno uno", 1), Some(&png(48, 24, false))), 10).unwrap();
+    assert_eq!(r["templates"]["installed"], json!(true));
+    let w = who("u1");
+    let s1 = sell(&mut s, 1, 1, 1_798_204_980_000).unwrap();
+    assert_eq!(s1["receipt"]["presentation"]["template"]["version"], json!(1));
+    let id1 = s1["saleId"].as_str().unwrap().to_string();
+    let (v1_lines, _) = s.doc_lines(&s.conn, &w, "SALE", Some(&id1), false, None, 48, "P").unwrap();
+    assert!(text(&v1_lines).contains("Diseno uno") && v1_lines.iter().any(|l| matches!(l, Line::Text { b: 2, .. })));
+    // A tampered distribution (hash mismatch) and a forged value are refused whole; the active version stays.
+    let mut tampered = entry("Diseno tres", 3); tampered["body"]["blocks"][1]["props"]["text"] = json!("Otro");
+    assert_eq!(s.profile_install("co", &with(tampered, None), 11).unwrap()["templates"]["reason"], json!("TEMPLATE_HASH:SALE"));
+    let forged = { let mut b = body("x"); b["blocks"][1]["props"]["text"] = json!("TOTAL $0.00"); json!({ "templateId": "tpl-1", "name": "M", "version": 4, "sha256": sha_hex(&b), "body": b }) };
+    assert!(s.profile_install("co", &with(forged, None), 12).unwrap()["templates"]["reason"].as_str().unwrap().starts_with("TEMPLATE_INVALID:SALE"));
+    // V2 is published and a new logo arrives: the new sale uses V2, the first one still reprints V1 with its own logo.
+    s.profile_install("co", &with(entry("Diseno dos", 2), Some(&png(40, 20, false))), 13).unwrap();
+    let s2 = sell(&mut s, 2, 1, 1_798_204_990_000).unwrap();
+    assert_eq!(s2["receipt"]["presentation"]["template"]["version"], json!(2));
+    let (v2_lines, _) = s.doc_lines(&s.conn, &w, "SALE", Some(s2["saleId"].as_str().unwrap()), false, None, 48, "P").unwrap();
+    assert!(text(&v2_lines).contains("Diseno dos"));
+    let (again, _) = s.doc_lines(&s.conn, &w, "SALE", Some(&id1), false, None, 48, "P").unwrap();
+    assert_eq!(again, v1_lines, "the first sale reprints with V1 and its original logo");
+    assert!(s.conn.execute("UPDATE receipt_template_version SET body='{}'", []).is_err(), "versions are immutable");
+    // Removing the assignment returns new documents to layout v1; history keeps its version.
+    s.profile_install("co", &with(Value::Null, None), 14).unwrap();
+    let s3 = sell(&mut s, 3, 1, 1_798_205_000_000).unwrap();
+    assert_eq!(s3["receipt"]["presentation"]["template"], Value::Null);
+    let (v1_again, _) = s.doc_lines(&s.conn, &w, "SALE", Some(&id1), false, None, 48, "P").unwrap();
+    assert_eq!(v1_again, v1_lines);
+    // A device that never received the version (e.g. a restored copy) prints layout v1 with the notice, never V2.
+    let d2 = dir("templates-missing");
+    let mut other = setup(&d2);
+    other.profile_install("co", &with(entry("Diseno uno", 1), None), 10).unwrap();
+    let o1 = sell(&mut other, 1, 1, 1_798_204_980_000).unwrap();
+    other.conn.execute_batch("DROP TRIGGER receipt_template_version_no_delete; DELETE FROM receipt_template_active; DELETE FROM receipt_template_version;").unwrap();
+    let (fallback, _) = other.doc_lines(&other.conn, &w, "SALE", Some(o1["saleId"].as_str().unwrap()), false, None, 48, "P").unwrap();
+    assert!(text(&fallback).contains("Formato estandar") && !text(&fallback).contains("Diseno"));
+    assert!(text(&fallback).contains(o1["receipt"]["folio"]["text"].as_str().unwrap()));
+}

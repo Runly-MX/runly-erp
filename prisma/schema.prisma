@@ -3418,6 +3418,67 @@ model PosReceiptProfile {
   @@map("pos_receipt_profile")
 }
 
+// F05-B: Ticket Designer. A template is the editable draft; each publication freezes an immutable version (body +
+// sha256) that documents reference forever. Assignments pick a template per document type and scope.
+model PosReceiptTemplate {
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId        String   @db.Uuid @map("company_id")
+  name             String
+  description      String?
+  documentType     String   @map("document_type")
+  status           String   @default("DRAFT")
+  draftBody        Json     @map("draft_body")
+  draftRevision    Int      @default(1) @map("draft_revision")
+  publishedVersion Int?     @map("published_version")
+  origin           String?
+  createdById      String?  @db.Uuid @map("created_by_id")
+  updatedById      String?  @db.Uuid @map("updated_by_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  versions PosReceiptTemplateVersion[]
+
+  @@index([companyId, documentType])
+  @@map("pos_receipt_template")
+}
+
+model PosReceiptTemplateVersion {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String   @db.Uuid @map("company_id")
+  templateId    String   @db.Uuid @map("template_id")
+  version       Int
+  documentType  String   @map("document_type")
+  paper         Int
+  body          Json
+  sha256        String
+  state         String   @default("PUBLISHED")
+  publishedById String?  @db.Uuid @map("published_by_id")
+  publishedAt   DateTime @default(now()) @map("published_at")
+
+  template PosReceiptTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, version])
+  @@index([companyId, sha256])
+  @@map("pos_receipt_template_version")
+}
+
+model PosReceiptTemplateAssignment {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId     String   @db.Uuid @map("company_id")
+  documentType  String   @map("document_type")
+  scope         String
+  scopeId       String   @default("") @map("scope_id")
+  templateId    String   @db.Uuid @map("template_id")
+  pinnedVersion Int?     @map("pinned_version")
+  revision      Int      @default(1)
+  updatedById   String?  @db.Uuid @map("updated_by_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@unique([companyId, documentType, scope, scopeId])
+  @@map("pos_receipt_template_assignment")
+}
+
 model PosOutlet {
   id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   companyId           String   @db.Uuid @map("company_id")

@@ -1482,6 +1482,60 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 260,
   },
+  "pos.receiptDesign.view": {
+    displayNameEs: "Ver diseños de comprobante",
+    descriptionEs: "Permite consultar las plantillas de comprobante y sus versiones.",
+    groupKey: "pos",
+    order: 270,
+  },
+  "pos.receiptDesign.create": {
+    displayNameEs: "Crear diseños de comprobante",
+    descriptionEs: "Permite crear plantillas desde un diseño base o duplicando otra.",
+    groupKey: "pos",
+    order: 275,
+  },
+  "pos.receiptDesign.edit": {
+    displayNameEs: "Editar diseños de comprobante",
+    descriptionEs: "Permite editar el borrador de una plantilla de comprobante.",
+    groupKey: "pos",
+    order: 280,
+  },
+  "pos.receiptDesign.publish": {
+    displayNameEs: "Publicar diseños de comprobante",
+    descriptionEs: "Permite publicar una nueva versión inmutable de una plantilla.",
+    groupKey: "pos",
+    order: 285,
+  },
+  "pos.receiptDesign.assign": {
+    displayNameEs: "Asignar diseños de comprobante",
+    descriptionEs: "Permite asignar plantillas publicadas a la empresa, sucursales y cajas.",
+    groupKey: "pos",
+    order: 290,
+  },
+  "pos.receiptDesign.archive": {
+    displayNameEs: "Archivar diseños de comprobante",
+    descriptionEs: "Permite archivar plantillas que no están asignadas.",
+    groupKey: "pos",
+    order: 295,
+  },
+  "pos.receiptDesign.import": {
+    displayNameEs: "Importar diseños de comprobante",
+    descriptionEs: "Permite importar plantillas de comprobante como borrador.",
+    groupKey: "pos",
+    order: 300,
+  },
+  "pos.receiptDesign.export": {
+    displayNameEs: "Exportar diseños de comprobante",
+    descriptionEs: "Permite descargar una plantilla de comprobante sin datos privados.",
+    groupKey: "pos",
+    order: 305,
+  },
+  "pos.receiptDesign.testPrint": {
+    displayNameEs: "Imprimir prueba de diseño",
+    descriptionEs: "Permite imprimir una prueba de la plantilla en la caja, sin venta ni folio.",
+    groupKey: "pos",
+    order: 310,
+  },
 
   "canvas.access": {
     displayNameEs: "Acceder a Canvas", descriptionEs: "Permite abrir el módulo Runly Canvas.", groupKey: "canvas", order: 10,

@@ -16,12 +16,15 @@ pub const COLUMNS_80: usize = 48;
 #[serde(untagged)]
 pub enum Line {
     Logo { logo: String },
+    /// b is a bit set: 1 bold, 2 double height (F05-B templates).
     Text { t: String, b: u8 },
+    /// F05-B: a QR / Code 128 of `code`; `t` is its printed text form (every renderer prints it, ESC/POS adds the code).
+    Code { code: String, kind: String, t: String, b: u8 },
 }
 
 impl Line {
     pub fn text(&self) -> Option<(&str, bool)> {
-        match self { Line::Text { t, b } => Some((t.as_str(), *b == 1)), Line::Logo { .. } => None }
+        match self { Line::Text { t, b } | Line::Code { t, b, .. } => Some((t.as_str(), *b & 1 == 1)), Line::Logo { .. } => None }
     }
 }
 
@@ -34,15 +37,15 @@ pub struct DocOpts {
 }
 
 /// JS `String(v ?? '')`.
-fn s(v: &Value) -> String {
+pub(crate) fn s(v: &Value) -> String {
     match v { Value::Null => String::new(), Value::String(x) => x.clone(), other => other.to_string() }
 }
 /// JS `v ?? null` for a value printed later.
-fn opt(v: &Value) -> Option<String> { if v.is_null() { None } else { Some(s(v)) } }
+pub(crate) fn opt(v: &Value) -> Option<String> { if v.is_null() { None } else { Some(s(v)) } }
 fn truthy(v: &Value) -> bool {
     match v { Value::Null => false, Value::Bool(b) => *b, Value::String(x) => !x.is_empty(), Value::Number(n) => n.as_f64() != Some(0.0), _ => true }
 }
-fn nz(v: &Option<String>) -> Option<&str> { v.as_deref().filter(|x| !x.is_empty()) }
+pub(crate) fn nz(v: &Option<String>) -> Option<&str> { v.as_deref().filter(|x| !x.is_empty()) }
 fn len(x: &str) -> usize { x.chars().count() }
 
 fn bad(c: char) -> bool {
@@ -76,9 +79,9 @@ pub fn wrap(v: &str, w: usize) -> Vec<String> {
     if !cur.is_empty() { out.push(cur); }
     out
 }
-fn right(x: &str, w: usize) -> String { format!("{}{x}", " ".repeat(w.saturating_sub(len(x)))) }
+pub(crate) fn right(x: &str, w: usize) -> String { format!("{}{x}", " ".repeat(w.saturating_sub(len(x)))) }
 pub fn center(x: &str, w: usize) -> String { format!("{}{x}", " ".repeat(w.saturating_sub(len(x)) / 2)) }
-fn pair(label: &str, value: &str, w: usize) -> Vec<String> {
+pub(crate) fn pair(label: &str, value: &str, w: usize) -> Vec<String> {
     let v = clean(value);
     if len(label) + 1 + len(&v) <= w { return vec![format!("{label}{}{v}", " ".repeat(w - len(label) - len(&v)))]; }
     let mut out = wrap(label, w);
@@ -103,7 +106,7 @@ pub fn group_amount(v: &str) -> String {
     }
     format!("{}{g}.{f}", if neg { "-" } else { "" })
 }
-fn with_symbol(v: &str, currency: Option<&str>) -> String {
+pub(crate) fn with_symbol(v: &str, currency: Option<&str>) -> String {
     match currency {
         Some("MXN") => format!("${}", group_amount(v)),
         Some("USD") => format!("US${}", group_amount(v)),
@@ -111,12 +114,12 @@ fn with_symbol(v: &str, currency: Option<&str>) -> String {
         _ => group_amount(v),
     }
 }
-fn to_cents(v: &str) -> Option<i128> {
+pub(crate) fn to_cents(v: &str) -> Option<i128> {
     let (neg, i, f) = money(v)?;
     let n = i.parse::<i128>().ok()? * 100 + f.parse::<i128>().ok()?;
     Some(if neg { -n } else { n })
 }
-fn from_cents(c: i128) -> String { let n = c.abs(); format!("{}{}.{:02}", if c < 0 { "-" } else { "" }, n / 100, n % 100) }
+pub(crate) fn from_cents(c: i128) -> String { let n = c.abs(); format!("{}{}.{:02}", if c < 0 { "-" } else { "" }, n / 100, n % 100) }
 /// "16.0000" -> "16", "8.5000" -> "8.5".
 pub fn rate_percent(v: &str) -> String {
     let ok = match v.split_once('.') {
@@ -130,17 +133,21 @@ pub fn rate_percent(v: &str) -> String {
 }
 
 #[derive(Default)]
-struct Header { business: Option<String>, address: Option<String>, phone: Option<String>, tax_id: Option<String>, outlet: Option<String>, terminal: Option<String>, cashier: Option<String>, logo: Option<String> }
-struct Item { quantity: String, name: String, variant: Option<String>, sku: Option<String>, unit_price: String, discount: String, tax_rate: String, tax: String, total: String }
-struct Pay { label: Option<String>, amount: String, tendered: Option<String>, change: Option<String> }
+pub(crate) struct Header { pub(crate) business: Option<String>, pub(crate) address: Option<String>, pub(crate) phone: Option<String>, pub(crate) tax_id: Option<String>, pub(crate) outlet: Option<String>, pub(crate) terminal: Option<String>, pub(crate) cashier: Option<String>, pub(crate) logo: Option<String> }
+pub(crate) struct Item { pub(crate) quantity: String, pub(crate) name: String, pub(crate) variant: Option<String>, pub(crate) sku: Option<String>, pub(crate) unit_price: String, pub(crate) discount: String, pub(crate) tax_rate: String, pub(crate) tax: String, pub(crate) total: String }
+pub(crate) struct Pay { pub(crate) label: Option<String>, pub(crate) amount: String, pub(crate) tendered: Option<String>, pub(crate) change: Option<String> }
 #[derive(Default)]
 struct Opts { show_logo: bool, show_sku: bool, show_tax_breakdown: bool, show_cashier: bool }
-struct Model {
-    close: bool, title: &'static str, refs: Vec<(String, String)>, copy: bool, copy_note: Option<String>, folio: String, local_time: Option<String>, header: Header, items: Vec<Item>,
-    net_base: String, tax: String, total: String, currency: Option<String>, payments: Vec<Pay>, rows: Vec<(String, String)>,
-    messages: Vec<String>, notice: Option<String>, document_id: Option<String>, opts: Opts,
+pub(crate) struct Model {
+    pub(crate) close: bool, pub(crate) title: &'static str, pub(crate) refs: Vec<(String, String)>, pub(crate) copy: bool, pub(crate) copy_note: Option<String>, pub(crate) folio: String,
+    pub(crate) local_time: Option<String>, pub(crate) header: Header, pub(crate) items: Vec<Item>, pub(crate) net_base: String, pub(crate) tax: String, pub(crate) total: String,
+    pub(crate) currency: Option<String>, pub(crate) payments: Vec<Pay>, pub(crate) rows: Vec<(String, String)>, messages: Vec<String>, pub(crate) notice: Option<String>,
+    pub(crate) document_id: Option<String>, opts: Opts,
+    /// F05-B: the profile texts by name (thanks, promo, return policy), for template blocks.
+    pub(crate) texts: [Option<String>; 3],
 }
 
+pub(crate) fn layout_model(m: &Model, columns: usize) -> Vec<Line> { layout(m, columns) }
 fn layout(m: &Model, columns: usize) -> Vec<Line> {
     let w = if columns == 0 { COLUMNS_58 } else { columns }.clamp(MIN_COLUMNS, MAX_COLUMNS);
     let (h, o, cur) = (&m.header, &m.opts, nz(&m.currency));
@@ -195,13 +202,16 @@ fn layout(m: &Model, columns: usize) -> Vec<Line> {
     out
 }
 
+fn texts_of(p: &Value) -> [Option<String>; 3] { [opt(&p["thanks"]), opt(&p["promo"]), opt(&p["returnPolicy"])] }
+
 fn header_of(h: &Value, cashier: Option<String>) -> Header {
     Header { business: opt(&h["businessName"]), address: opt(&h["address"]), phone: opt(&h["phone"]), tax_id: opt(&h["taxId"]), outlet: opt(&h["outletName"]),
         terminal: opt(&h["terminalName"]), cashier, logo: opt(&h["logoSha256"]) }
 }
 
 /// Device sale snapshot (runly.receipt-snapshot/v1 or v2) laid out at `columns`.
-pub fn layout_sale(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
+pub fn layout_sale(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> { layout(&model_sale(r, o), columns) }
+pub(crate) fn model_sale(r: &Value, o: &DocOpts) -> Model {
     let p = &r["presentation"];
     let items = r["lines"].as_array().map(|a| a.iter().map(|l| {
         let sn = &l["snapshot"];
@@ -217,14 +227,15 @@ pub fn layout_sale(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
         close: false, title: "VENTA", refs: vec![], copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),
         local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: header_of(&r["header"], opt(&r["cashier"]["name"])), items,
         net_base: s(&r["totals"]["netBase"]), tax: s(&r["totals"]["taxAmount"]), total: s(&r["totals"]["totalAmount"]), currency: opt(&r["currency"]),
-        payments, rows: vec![], messages, notice: opt(&r["notice"]), document_id: opt(&r["saleId"]),
+        payments, rows: vec![], messages, notice: opt(&r["notice"]), document_id: opt(&r["saleId"]), texts: texts_of(p),
         opts: Opts { show_logo: p["showLogo"] != Value::Bool(false), show_sku: truthy(&p["showSku"]), show_tax_breakdown: truthy(&p["showTaxBreakdown"]), show_cashier: p["showCashier"] != Value::Bool(false) },
     };
-    layout(&m, columns)
+    m
 }
 
 /// F02-E2: device refund snapshot (runly.refund-snapshot/v1): its own folio, naming the original sale.
-pub fn layout_refund(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
+pub fn layout_refund(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> { layout(&model_refund(r, o), columns) }
+pub(crate) fn model_refund(r: &Value, o: &DocOpts) -> Model {
     let p = &r["presentation"];
     let items = r["lines"].as_array().map(|a| a.iter().map(|l| {
         let sn = &l["snapshot"];
@@ -242,14 +253,15 @@ pub fn layout_refund(r: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
         close: false, title: "DEVOLUCION", refs, copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),
         local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: header_of(&r["header"], opt(&r["cashier"]["name"])), items,
         net_base: s(&r["totals"]["netBase"]), tax: s(&r["totals"]["taxAmount"]), total: s(&r["totals"]["totalAmount"]), currency: opt(&r["currency"]),
-        payments, rows: vec![], messages: vec![], notice: opt(&r["notice"]), document_id: opt(&r["refundId"]),
+        payments, rows: vec![], messages: vec![], notice: opt(&r["notice"]), document_id: opt(&r["refundId"]), texts: texts_of(p),
         opts: Opts { show_logo: p["showLogo"] != Value::Bool(false), show_sku: truthy(&p["showSku"]), show_tax_breakdown: truthy(&p["showTaxBreakdown"]), show_cashier: p["showCashier"] != Value::Bool(false) },
     };
-    layout(&m, columns)
+    m
 }
 
 /// Cash close snapshot (runly.cash-close/v1 or v2). v1 closes print ids where v2 has names; nothing is invented.
-pub fn layout_close(c: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
+pub fn layout_close(c: &Value, o: &DocOpts, columns: usize) -> Vec<Line> { layout(&model_close(c, o), columns) }
+pub(crate) fn model_close(c: &Value, o: &DocOpts) -> Model {
     let sm = &c["summary"];
     let who = |id: &Value| -> Option<String> {
         if !truthy(id) { return None; }
@@ -280,10 +292,10 @@ pub fn layout_close(c: &Value, o: &DocOpts, columns: usize) -> Vec<Line> {
         close: true, title: "CORTE DE CAJA", refs: vec![], copy: o.copy, copy_note: o.copy_note.clone(), folio: format!("CORTE-{}", s(&c["sessionId"]).chars().take(8).collect::<String>()),
         local_time: opt(&c["closedLocal"]), header: header_of(h, None), items: vec![], net_base: String::new(), tax: String::new(), total: String::new(),
         currency: None, payments: vec![], rows: rows.into_iter().filter_map(|(l, v)| v.filter(|x| !x.is_empty()).map(|v| (l, v))).collect(),
-        messages: vec![], notice: Some("Documento interno de caja. No es un comprobante fiscal.".into()), document_id: None,
+        messages: vec![], notice: Some("Documento interno de caja. No es un comprobante fiscal.".into()), document_id: None, texts: [None, None, None],
         opts: Opts { show_logo: truthy(&h["logoSha256"]), ..Opts::default() },
     };
-    layout(&m, columns)
+    m
 }
 
 fn esc(x: &str) -> String {
@@ -297,11 +309,13 @@ pub fn receipt_html(lines: &[Line], title: &str, columns: usize, logo_png_b64: O
     let logo_ok = logo_png_b64.filter(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/' || c == b'='));
     let body: Vec<String> = lines.iter().map(|l| match l {
         Line::Logo { .. } => logo_ok.map(|b| format!("<img alt=\"\" src=\"data:image/png;base64,{b}\">")).unwrap_or_default(),
-        Line::Text { t, b: 1 } => format!("<b>{}</b>", esc(t)),
-        Line::Text { t, .. } => esc(t),
+        Line::Text { t, b } | Line::Code { t, b, .. } => {
+            let x = if b & 1 == 1 { format!("<b>{}</b>", esc(t)) } else { esc(t) };
+            if b & 2 == 2 { format!("<span class=\"t\">{x}</span>") } else if matches!(l, Line::Code { .. }) { format!("<span class=\"c\">{x}</span>") } else { x }
+        }
     }).collect();
     format!("<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\"><title>{}</title>\
-<style>body{{margin:0;padding:8px;background:#fff;color:#000}}pre{{font:13px/1.25 Consolas,\"Courier New\",monospace;width:{columns}ch;margin:0;white-space:pre}}img{{display:block;max-width:{columns}ch;margin:0 auto 4px}}</style><body><pre>{}</pre></body></html>",
+<style>body{{margin:0;padding:8px;background:#fff;color:#000}}pre{{font:13px/1.25 Consolas,\"Courier New\",monospace;width:{columns}ch;margin:0;white-space:pre}}img{{display:block;max-width:{columns}ch;margin:0 auto 4px}}.t{{display:inline-block;transform:scaleY(2);transform-origin:bottom;margin-top:1.25em}}.c{{text-decoration:underline dotted}}</style><body><pre>{}</pre></body></html>",
         esc(&clean(title)), body.join("\n"))
 }
 pub fn receipt_text(lines: &[Line]) -> String { lines.iter().filter_map(|l| l.text().map(|x| x.0)).collect::<Vec<_>>().join("\n") }

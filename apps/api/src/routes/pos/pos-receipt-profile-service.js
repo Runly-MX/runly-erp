@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { layoutReceipt, modelFromServerDocument, receiptHtml } from '@runly/local-identity';
 import { createPosCommandService } from './pos-command-service.js';
+import { createPosReceiptTemplateService } from './pos-receipt-template-service.js';
 import { fail } from './pos-contracts.js';
 
 export const LOGO_MAX_BYTES = 64 * 1024;
@@ -105,7 +106,9 @@ export function createPosReceiptProfileService({ prisma }) {
       outletId ? prisma.posOutlet.findFirst({ where: { id: outletId, companyId }, select: { name: true } }) : null,
       terminalId ? prisma.posTerminal.findFirst({ where: { id: terminalId, companyId }, select: { name: true } }) : null,
     ]);
-    return { profile: { ...dto(row, company?.name ?? null), outletName: outlet?.name ?? null, terminalName: terminal?.name ?? null }, serverTime: Date.now() };
+    // F05-B: the published template version each document type resolves to for this register (null = layout v1).
+    const templates = await createPosReceiptTemplateService({ prisma }).resolve({ companyId, outletId, terminalId });
+    return { profile: { ...dto(row, company?.name ?? null), outletName: outlet?.name ?? null, terminalName: terminal?.name ?? null, templates }, serverTime: Date.now() };
   }
 
   /** Preview of a draft (unsaved) profile on a fixed sample sale, at both paper widths. */

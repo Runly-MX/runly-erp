@@ -324,6 +324,10 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
       settings: await prisma.posSettings.findFirst({ where: { companyId } }),
       paymentMethods: await prisma.posPaymentMethod.findMany({ where: { companyId }, orderBy: { id: 'asc' } }),
       receiptProfile: await prisma.posReceiptProfile.findFirst({ where: { companyId } }),
+      // F05-B: published templates only (never drafts) with every version, and the assignments; the Edge serves them read-only.
+      receiptTemplates: (await prisma.posReceiptTemplate.findMany({ where: { companyId, publishedVersion: { not: null } }, orderBy: { id: 'asc' } })).map((t) => ({ ...t, draftBody: {}, draftRevision: 0 })),
+      receiptTemplateVersions: await prisma.posReceiptTemplateVersion.findMany({ where: { companyId }, orderBy: [{ templateId: 'asc' }, { version: 'asc' }] }),
+      receiptTemplateAssignments: await prisma.posReceiptTemplateAssignment.findMany({ where: { companyId }, orderBy: { id: 'asc' } }),
       permissions: permissions.map((p) => ({ ...p, moduleId: null })), roles, rolePermissions, // Minimum operator identity only: no address, phone, birth date or avatar leaves the central instance.
       users: users.map((u) => ({ id: u.id, authUserId: u.authUserId, displayName: u.displayName, firstName: u.firstName, lastName: u.lastName, email: u.email, username: u.username, isBot: u.isBot, enabled: u.enabled })), memberships,
       categories: await prisma.catalogCategory.findMany({ where: { companyId }, orderBy: { id: 'asc' } }),
