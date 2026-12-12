@@ -1,11 +1,12 @@
 // F03-D checkpoint 1: local administration of a PERMANENT Edge (no central instance exists). Operators and supervisors
 // (profile + membership + POS role), terminals, products with price and tax, and stock by ledger adjustment through the
 // catalog's own idempotent command (MANUAL_ADJUSTMENT), never by writing balances. Every route is gated by the authority
-// matrix: a hybrid Edge receives all of this from its central instance and is refused here.
+// matrix: a hybrid Edge receives all of this from its central instance and is refused here. F05-B adds receipt designs.
 import { Hono } from 'hono'
 import { edgeMay } from '@runly/local-identity'
 import { createCatalogCommerceStock } from '../routes/catalog/catalog-commerce-stock.js'
 import { EDGE_ROLES } from './edge-bootstrap.js'
+import { createPosReceiptTemplateService } from '../routes/pos/pos-receipt-template-service.js'
 
 const UUID = /^[0-9a-f-]{36}$/i
 const bad = (c, error, code = 'VALIDATION_ERROR', status = 400) => c.json({ error, code }, status)
@@ -22,6 +23,7 @@ export function createEdgeLocalAdminRouter({ prisma, admin, scope, topology, del
     return next()
   }
   const body = (c) => c.req.json().catch(() => ({}))
+  const templates = createPosReceiptTemplateService({ prisma })
 
   app.get('/edge/admin/operators', admin, may(['identity', 'read']), async (c) => {
     const rows = await prisma.membership.findMany({ where: { companyId: scope.companyId }, include: { user: { select: { id: true, displayName: true, email: true } }, role: { select: { key: true, name: true } } } })
@@ -94,5 +96,29 @@ export function createEdgeLocalAdminRouter({ prisma, admin, scope, topology, del
       throw err
     }
   })
+
+  // F05-B: receipt designs of a PERMANENT Edge (documentConfig/configure). Same service, validator and immutable versions as
+  // the central instance; the terminals receive them through the Edge's receipt-profile sync. A hybrid Edge only reads
+  // what its central instance published (the delegation never names documentConfig/configure).
+  const T = '/edge/admin/receipt-templates'
+  const tpl = (fn, event) => async (c) => {
+    const x = { companyId: scope.companyId, actorId: c.get('actorId') ?? null }
+    try {
+      const data = await fn(c, x)
+      if (event) await audit(event, x.actorId, { templateId: data?.id ?? c.req.param('id') ?? null, version: data?.published?.version ?? null, documentType: data?.documentType ?? null })
+      return c.json({ data: JSON.parse(JSON.stringify(data)) })
+    } catch (err) {
+      if (err?.code && err.status && err.status < 500) return c.json({ error: err.message, code: err.code }, err.status)
+      throw err
+    }
+  }
+  const id = (c) => c.req.param('id')
+  app.get(T, admin, may(['documentConfig', 'read']), tpl((c, x) => templates.list(x)))
+  app.get(`${T}/:id`, admin, may(['documentConfig', 'read']), tpl((c, x) => templates.get({ ...x, id: id(c) })))
+  app.post(T, admin, may(['documentConfig', 'configure']), tpl(async (c, x) => templates.create({ ...x, input: await body(c) }), 'edge.receipt-template.created'))
+  app.put(`${T}/:id`, admin, may(['documentConfig', 'configure']), tpl(async (c, x) => templates.update({ ...x, id: id(c), input: await body(c) })))
+  app.post(`${T}/:id/publish`, admin, may(['documentConfig', 'configure']), tpl(async (c, x) => templates.publish({ ...x, id: id(c), draftRevision: (await body(c)).draftRevision }), 'edge.receipt-template.published'))
+  app.post(`${T}/:id/archive`, admin, may(['documentConfig', 'configure']), tpl((c, x) => templates.archive({ ...x, id: id(c) }), 'edge.receipt-template.archived'))
+  app.put(`${T}-assignments`, admin, may(['documentConfig', 'configure']), tpl(async (c, x) => templates.assign({ ...x, input: await body(c) }), 'edge.receipt-template.assigned'))
   return app
 }

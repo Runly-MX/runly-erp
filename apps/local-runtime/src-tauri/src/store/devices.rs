@@ -337,7 +337,10 @@ impl Store {
             Some(p) => { let mut j = p.json(); j["target"] = json!(p.target); j }
             None => { let mut j = d.json(); j["target"] = json!(d.target); j }
         }).collect();
-        Ok(json!({ "devices": devices, "jobs": jobs, "actions": actions, "roles": self.roles_json(who)? }))
+        // F05-B: which design version each document type uses (ids, versions and hashes only; never the design text).
+        let t = self.templates_state(who.company)?;
+        let templates = json!({ "active": t["active"], "versions": t["versions"].as_array().map(|v| v.len()).unwrap_or(0) });
+        Ok(json!({ "devices": devices, "jobs": jobs, "actions": actions, "roles": self.roles_json(who)?, "templates": templates }))
     }
 
     /// Sanitized diagnostic: configuration, counters, hashes and sizes. No ticket content, reasons, PINs, tokens or amounts.

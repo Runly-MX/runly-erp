@@ -132,6 +132,7 @@ pub fn report(inv: &Value, seen: &Seen, app: Value, now: i64) -> Value {
         "recentJobs": jobs.iter().take(50).map(|j| json!({ "deviceId": j["deviceId"], "docKind": j["docKind"], "origin": j["origin"], "state": j["state"], "adapter": j["adapter"],
             "payloadBytes": j["payloadBytes"], "payloadSha256": j["payloadSha256"], "attempts": j["attempts"], "error": j["error"].as_str().map(code_of), "createdAt": j["createdAt"] })).collect::<Vec<_>>(),
         "recentErrors": errors.into_iter().take(10).map(|(code, n)| json!({ "code": code, "count": n })).collect::<Vec<_>>(),
+        "templates": inv["templates"],
         "physicallyCertified": [],
         "note": "Sin contenido de comprobantes ni etiquetas, codigos leidos, motivos, claves, PIN, tokens, importes, direcciones ni puertos. El diagnostico no abre dispositivos ni envia comandos.",
     })

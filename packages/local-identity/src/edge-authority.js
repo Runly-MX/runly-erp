@@ -46,7 +46,7 @@ export function authorityFor({ topology, resource, op, delegation = null }) {
 // (authorityFor), so none of this is reachable by a hybrid Edge until the central instance delegates it (F03-C).
 export const EDGE_IMPLEMENTED = Object.freeze({
   identity: ['read', 'configure', 'issue'], catalog: ['read', 'configure'], prices: ['read', 'configure'], taxes: ['read', 'configure'],
-  documentConfig: ['read'], audit: ['read', 'issue'],
+  documentConfig: ['read', 'configure'], audit: ['read', 'issue'], // F05-B: receipt designs on a permanent Edge
   folios: ['reserve'], inventory: ['read', 'configure', 'reserve', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
   refunds: ['read', 'return', 'consolidate'],
 })

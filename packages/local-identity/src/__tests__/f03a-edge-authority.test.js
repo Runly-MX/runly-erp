@@ -24,9 +24,11 @@ test('authority matrix: one holder per operation, terminals only inside their le
     assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource, op }).code, 'NOT_EDGE_AUTHORITY', `hybrid ${resource}.${op}`)
     assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource, op, delegation }).code, 'NOT_EDGE_AUTHORITY')
   }
-  // F03-D: reserving stock for contingency quotas is implemented; document configuration still is not.
+  // F03-D: reserving stock for contingency quotas is implemented. F05-B: a permanent Edge configures receipt designs; a
+  // hybrid one never does unless delegated (the central bundle only names documentConfig/read).
   assert.deepEqual(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'inventory', op: 'reserve' }), { ok: true })
-  assert.equal(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'documentConfig', op: 'configure' }).code, 'EDGE_AUTHORITY_NOT_IMPLEMENTED')
+  assert.deepEqual(edgeMay({ topology: 'EDGE_PERMANENT', resource: 'documentConfig', op: 'configure' }), { ok: true })
+  assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource: 'documentConfig', op: 'configure', delegation: { resources: { documentConfig: ['read'] } } }).code, 'NOT_EDGE_AUTHORITY')
   assert.deepEqual(edgeMay({ topology: 'EDGE_HYBRID', resource: 'sales', op: 'consolidate', delegation: { resources: { sales: ['consolidate'] } } }), { ok: true })
   assert.equal(edgeMay({ topology: 'EDGE_HYBRID', resource: 'catalog', op: 'configure', delegation }).code, 'NOT_EDGE_AUTHORITY')
 })

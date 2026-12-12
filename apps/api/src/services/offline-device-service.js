@@ -35,6 +35,7 @@ export const CAPABILITY_PERMISSION = Object.freeze({
   'pos.cash.movement': 'pos.cash.manage',
   'pos.receipt.read': 'pos.orders.read',
   'pos.printer.manage': 'pos.settings.manage',
+  'pos.receipt.designTest': 'pos.receiptDesign.testPrint',
   'pos.return.create': 'pos.refunds.create',
   'inventory.items.read': 'inventory.items.read',
   'inventory.count.create': 'inventory.items.update',

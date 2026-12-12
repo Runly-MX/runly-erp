@@ -36,6 +36,9 @@ impl Runtime {
             // F04-C: configuring how readers deliver codes is device configuration; every operator reads the profile in use.
             "scanProfileSave" | "scanProfileDisable" | "scanTest" => ("printer.manage", "create"),
             "scanProfiles" => ("receipt.read", "read"),
+            // F05-B: templates installed on this register; a test print of one needs its own capability.
+            "templates" => ("receipt.read", "read"),
+            "templateTest" => ("receipt.designTest", "create"),
             "reassign" | "retry" | "actionResolve" => ("receipt.read", "create"),
             "enqueue" => (Self::doc_cap(kind), "create"),
             "resolve" => ("receipt.read", "create"),
@@ -79,6 +82,14 @@ impl Runtime {
             }
             // A person's decision about a drawer pulse of unknown result: only a supervisor, never the system.
             "actionResolve" => { if !who.is_supervisor { return Ok(json!({ "ok": false, "reason": "SUPERVISOR_REQUIRED" })); } st.action_resolve(&who, arg(a, "actionId")?, arg(a, "outcome")?, now)? }
+            "templates" => json!({ "ok": true, "templates": st.templates_state(&c.company)? }),
+            "templateTest" => {
+                let sha = arg(a, "sha256")?;
+                if st.template_body(&st.conn, &c.company, sha)?.is_none() { return Ok(json!({ "ok": false, "reason": "TEMPLATE_NOT_INSTALLED" })); }
+                let job = st.job_enqueue(&who, "TEST", Some(sha), "TEST", None, now)?;
+                if let Some(dev) = a["deviceId"].as_str() { st.job_route_attach(&st.conn, &who, &job, "TEST", Some(dev))?; }
+                json!({ "ok": true, "jobId": job })
+            }
             "jobs" => st.print_jobs(&who, a)?,
             "job" => json!({ "ok": true, "job": st.job_get(&who, arg(a, "jobId")?)? }),
             "history" => st.sales_list(&who, a)?,
@@ -101,14 +112,16 @@ impl Runtime {
                 let reason = a["reason"].as_str().map(str::trim).filter(|r| !r.is_empty() && r.len() <= 120);
                 // A reprint says when and by whom, on the paper itself; it creates no sale, folio, payment or movement.
                 let note = (origin == "REPRINT").then(|| format!("Reimpresion {} por {}{}", crate::localtime::local_text(now), c.name(&c.user).unwrap_or_else(|| c.user.chars().take(8).collect()), reason.map(|r| format!(" ({r})")).unwrap_or_default()));
-                let job = st.job_enqueue(&who, kind, a["id"].as_str(), origin, note.as_deref(), now)?;
+                // A design test goes only through templateTest (its own capability): a plain test page never names a template.
+                let id = if kind == "TEST" { None } else { a["id"].as_str() };
+                let job = st.job_enqueue(&who, kind, id, origin, note.as_deref(), now)?;
                 // A test page may target one registered printer (any other document follows its purpose).
                 if kind == "TEST" { if let Some(dev) = a["deviceId"].as_str() { st.job_route_attach(&st.conn, &who, &job, "TEST", Some(dev))?; } }
                 json!({ "ok": true, "jobId": job })
             }
             _ => unreachable!(),
         };
-        if matches!(action, "printerSet" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve" | "scanProfileSave" | "scanProfileDisable") || (action == "enqueue" && a["origin"] == "REPRINT") {
+        if matches!(action, "printerSet" | "templateTest" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve" | "scanProfileSave" | "scanProfileDisable") || (action == "enqueue" && a["origin"] == "REPRINT") {
             let event = if action == "enqueue" { "receipt-reprint".to_string() } else { format!("print-{action}") };
             self.audit(now, &event, Some(&c.user))?;
         }

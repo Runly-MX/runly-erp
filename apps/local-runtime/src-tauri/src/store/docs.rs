@@ -390,7 +390,11 @@ impl Store {
                 let r = self.open_json(&aad("refund", who.company, id), &b, &m)?;
                 Ok((self.snapshot_lines(conn, who.company, "REFUND", &r, &opts(None, None), columns)?, folio))
             }
-            "TEST" => Ok((test_page(columns, printer), "Prueba de impresion".into())),
+            // F05-B: a TEST job naming a template version prints that design over demonstration data.
+            "TEST" => match doc.map(|sha| self.template_body(conn, who.company, sha)).transpose()?.flatten() {
+                Some(body) => Ok((self.template_test_lines(conn, who.company, &body, columns)?, "Prueba de diseno".into())),
+                None => Ok((test_page(columns, printer), "Prueba de impresion".into())),
+            },
             _ => Err("INVALID_ARG:kind".into()),
         }
     }

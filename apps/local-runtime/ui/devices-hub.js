@@ -81,8 +81,8 @@
   }
 
   // ---- printers -------------------------------------------------------------------------------------------------
-  async function printTest(deviceId, box) {
-    const q = await call(() => doc('enqueue', { kind: 'TEST', origin: 'TEST', deviceId })); if (!q) return
+  async function printTest(deviceId, box, enqueue = () => doc('enqueue', { kind: 'TEST', origin: 'TEST', deviceId })) {
+    const q = await call(enqueue); if (!q) return
     const st = el('span'); box.append(st)
     const r = await window.runlyDocs.dispatch(q.jobId, st)
     if (r?.error) return
@@ -154,6 +154,25 @@
         btn('Guardar', async () => { if (await call(() => doc('roleSet', { purpose, deviceId: main.value || null, alternateDeviceId: alt.value || null }), 'Finalidad guardada')) render() })))
     }
     out.append(pbox); return out
+  }
+
+  // ---- receipt designs (F05-B) ----------------------------------------------------------------------------------
+  // Designs this register holds, as the instance or the Edge distributed them; a test prints one over demonstration data
+  // (no sale, folio, payment, drawer pulse or stock). Designing happens in the administration, never here.
+  const DOC = { SALE: 'Venta', REFUND: 'Devolucion', CASH_CLOSE: 'Corte de caja' }
+  async function designsTab() {
+    const out = el('div'), r = await call(() => doc('templates')); if (!r) return out
+    out.append(el('div', { className: 'sub', textContent: 'Los disenos se crean y publican en la administracion. Aqui ves cuales tiene esta caja y puedes imprimir una prueba con datos de demostracion.' }))
+    const ul = el('ul')
+    for (const [kind, label] of Object.entries(DOC)) {
+      const a = r.templates.active[kind]
+      const li = el('li', {}, el('div', { className: 'row' }, el('strong', { textContent: label }), a ? pill(`${a.name} · V${a.version}`, 'ok') : pill('Formato estandar de Runly')))
+      if (a) { const box = el('div'); li.append(el('div', { className: 'row' }, btn('Imprimir prueba del diseno', () => printTest(null, box, () => doc('templateTest', { sha256: a.sha256 })))), box) }
+      ul.append(li)
+    }
+    const older = r.templates.versions.filter((v) => !Object.values(r.templates.active).some((a) => a?.sha256 === v.sha256))
+    out.append(ul, el('div', { className: 'sub', textContent: older.length ? `Versiones anteriores guardadas para reimprimir: ${older.map((v) => `${v.name} V${v.version}`).join(', ')}` : 'No hay versiones anteriores guardadas.' }))
+    return out
   }
 
   // ---- drawer ---------------------------------------------------------------------------------------------------
@@ -241,6 +260,8 @@
     }
     if (!ul.children.length) ul.append(el('li', { className: 'sub', textContent: 'No hay dispositivos configurados en esta caja.' }))
     out.append(ul)
+    const tp = r.templates?.active ?? {}
+    out.append(el('div', { className: 'sub', textContent: `Disenos de comprobante: ${Object.entries(DOC).map(([k, t]) => `${t} ${tp[k] ? `V${tp[k].version}` : 'estandar'}`).join(' · ')} · ${r.templates?.versions ?? 0} versiones guardadas` }))
     if (r.recentErrors.length) out.append(el('div', { className: 'sub', textContent: `Errores recientes: ${r.recentErrors.map((e) => `${P.explain(e.code)} (${e.count})`).join(' · ')}` }))
     out.append(el('div', { className: 'sub', textContent: 'El diagnostico no abre dispositivos ni envia comandos. El archivo exportado no incluye contenido de comprobantes ni etiquetas, codigos leidos, motivos, claves, PIN, importes, direcciones ni puertos.' }))
     const out2 = el('div', { className: 'sub' })
@@ -255,10 +276,10 @@
     // Evidence needs printer.manage; an operator without it simply sees no evidence rows (no error message).
     evidenceById = Object.fromEntries(((await printCmd('diagnostics').catch(() => null))?.devices ?? []).map((d) => [d.deviceId, d]))
     // F04-D: devices first (tickets, drawer, readers, scales, customer display, labels), then activity and diagnostics.
-    const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['scan', 'Lectores'], ['scales', 'Basculas'], ['display', 'Pantalla del cliente'], ['labels', 'Etiquetas'], ['jobs', 'Trabajos e incidencias'], ['diag', 'Diagnostico']]
+    const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['scan', 'Lectores'], ['scales', 'Basculas'], ['display', 'Pantalla del cliente'], ['labels', 'Etiquetas'], ['designs', 'Disenos de comprobante'], ['jobs', 'Trabajos e incidencias'], ['diag', 'Diagnostico']]
     const body = el('div', { className: 'hubpanel' })
     hub.replaceChildren(el('strong', { textContent: 'Dispositivos de la caja' }), el('div', { className: 'row', role: 'tablist' }, ...tabs.map(([k, t]) => { const b = btn(t, () => { tab = k; render() }, tab !== k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); return b })), body)
-    body.append(tab === 'printers' ? printersTab(data) : tab === 'drawer' ? drawerTab(data) : tab === 'jobs' ? await jobsTab(data) : tab === 'scan' ? await window.runlyHubScan.tab(render) : tab === 'scales' ? await window.runlyHubScale.tab(render) : tab === 'display' ? await window.runlyHubDisplay.tab(render) : tab === 'labels' ? await window.runlyHubLabels.tab(render) : await diagTab())
+    body.append(tab === 'printers' ? printersTab(data) : tab === 'drawer' ? drawerTab(data) : tab === 'jobs' ? await jobsTab(data) : tab === 'scan' ? await window.runlyHubScan.tab(render) : tab === 'scales' ? await window.runlyHubScale.tab(render) : tab === 'display' ? await window.runlyHubDisplay.tab(render) : tab === 'labels' ? await window.runlyHubLabels.tab(render) : tab === 'designs' ? await designsTab() : await diagTab())
     void keep
   }
   function mount(container) { hub = container; tab = 'printers'; return render() }

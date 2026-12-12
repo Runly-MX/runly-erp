@@ -70,6 +70,30 @@ impl Store {
         Ok(json!({ "active": active, "versions": versions }))
     }
 
+    /// A design printed over demonstration data marked as such (folio PRUEBA, no amounts of any real sale). The header is
+    /// the company's own profile, so the paper shows how the real ticket will look.
+    pub fn template_test_lines(&self, conn: &Connection, company: &str, body: &Value, columns: usize) -> Result<Vec<Line>, String> {
+        let (header, mut presentation, _) = self.doc_header(conn, company)?;
+        presentation["template"] = Value::Null;
+        let notice = "PRUEBA DE DISENO. Sin valor comercial.";
+        let doc = body["documentType"].as_str().unwrap_or("SALE");
+        let item = |name: &str, qty: &str, price: &str, total: &str, tax: &str, disc: &str| json!({ "quantity": qty, "discountAmount": disc, "taxAmount": tax, "totalAmount": total, "amount": total,
+            "snapshot": { "name": name, "sku": "PRUEBA-1", "variantLabel": null, "unitPrice": price, "tax": { "rate": "16.0000" } } });
+        let snap = match doc {
+            "CASH_CLOSE" => json!({ "sessionId": "PRUEBA00", "header": header, "openedLocal": "PRUEBA", "closedLocal": "PRUEBA", "counted": "0.00", "difference": "0.00",
+                "summary": { "opening": "0.00", "cashSales": "0.00", "salesCount": 0, "cashIn": "0.00", "cashOut": "0.00", "expected": "0.00", "movements": 0 } }),
+            "REFUND" => json!({ "refundId": "PRUEBA", "saleFolio": "PRUEBA-00000000", "folio": { "text": "PRUEBA-00000001" }, "cashier": { "name": "Prueba" }, "currency": "MXN", "localTime": "PRUEBA",
+                "header": header, "presentation": presentation, "reason": { "label": "Prueba" }, "lines": [item("Articulo de prueba", "1", "0.00", "0.00", "0.00", "0.00")],
+                "totals": { "netBase": "0.00", "taxAmount": "0.00", "totalAmount": "0.00" }, "payments": [{ "method": "CASH", "amount": "0.00" }], "notice": notice }),
+            _ => json!({ "saleId": "PRUEBA", "folio": { "text": "PRUEBA-00000000" }, "cashier": { "name": "Prueba" }, "currency": "MXN", "localTime": "PRUEBA", "header": header, "presentation": presentation,
+                "lines": [item("Articulo de prueba con nombre largo para ver el ajuste de linea", "1", "0.00", "0.00", "0.00", "0.00")], "totals": { "netBase": "0.00", "taxAmount": "0.00", "totalAmount": "0.00" },
+                "payments": [{ "method": "CASH", "applied": "0.00", "tendered": "0.00", "change": "0.00" }], "notice": notice }),
+        };
+        let (lines, err) = layout_doc(doc, &snap, &DocOpts::default(), columns, Some(body));
+        if let Some(e) = err { return Err(format!("TEMPLATE_INVALID:{e}")); }
+        Ok(lines)
+    }
+
     /// Lines of an issued document: with the template version its snapshot names, or layout v1 (no template, or the
     /// version is missing here, in which case the paper says so). Amounts always come from the snapshot.
     pub fn snapshot_lines(&self, conn: &Connection, company: &str, kind: &str, snapshot: &Value, o: &DocOpts, columns: usize) -> Result<Vec<Line>, String> {

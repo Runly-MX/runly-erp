@@ -271,6 +271,16 @@ fn template_history_is_immutable_and_distribution_is_atomic() {
     let (again, _) = s.doc_lines(&s.conn, &w, "SALE", Some(&id1), false, None, 48, "P").unwrap();
     assert_eq!(again, v1_lines, "the first sale reprints with V1 and its original logo");
     assert!(s.conn.execute("UPDATE receipt_template_version SET body='{}'", []).is_err(), "versions are immutable");
+    // A design test print: demonstration data and the design, never a sale, folio, payment or stock change.
+    let sales_before: i64 = s.conn.query_row("SELECT count(*) FROM sale", [], |r| r.get(0)).unwrap();
+    let v2sha = sha_hex(&body("Diseno dos"));
+    let (test_lines, title) = s.doc_lines(&s.conn, &w, "TEST", Some(&v2sha), false, None, 48, "P").unwrap();
+    assert_eq!(title, "Prueba de diseno");
+    let t = text(&test_lines);
+    assert!(t.contains("Diseno dos") && t.contains("PRUEBA DE DISENO") && t.contains("PRUEBA-00000000") && !t.contains(s2["receipt"]["folio"]["text"].as_str().unwrap_or("-")));
+    let (plain, _) = s.doc_lines(&s.conn, &w, "TEST", Some("no-such-sha"), false, None, 48, "P").unwrap();
+    assert!(!text(&plain).contains("Diseno dos"), "an unknown version prints the plain test page");
+    assert_eq!(s.conn.query_row::<i64, _, _>("SELECT count(*) FROM sale", [], |r| r.get(0)).unwrap(), sales_before);
     // Removing the assignment returns new documents to layout v1; history keeps its version.
     s.profile_install("co", &with(Value::Null, None), 14).unwrap();
     let s3 = sell(&mut s, 3, 1, 1_798_205_000_000).unwrap();

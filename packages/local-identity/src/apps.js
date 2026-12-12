@@ -33,6 +33,8 @@ export const RUNLY_APPS = Object.freeze({
       'pos.session.open': MODES.OFFLINE_AUTHORIZED, 'pos.session.close': MODES.OFFLINE_AUTHORIZED, 'pos.cash.movement': MODES.OFFLINE_AUTHORIZED,
       // F02-D: read/print/reprint/export local documents; configure this terminal's printer.
       'pos.receipt.read': MODES.OFFLINE_AUTHORIZED, 'pos.printer.manage': MODES.OFFLINE_AUTHORIZED, 'device.recover': MODES.OFFLINE_AUTHORIZED,
+      // F05-B: print a test of an installed receipt design (demo data; no sale, folio, payment, drawer or stock).
+      'pos.receipt.designTest': MODES.OFFLINE_AUTHORIZED,
       // F02-E2: cash refunds of this terminal's own sales (supervisor PIN, policy in the grant). Never added to an existing grant automatically.
       'pos.return.create': MODES.OFFLINE_AUTHORIZED },
   }),
