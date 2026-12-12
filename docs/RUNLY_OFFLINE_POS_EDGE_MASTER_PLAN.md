@@ -1097,3 +1097,14 @@ Informe: `docs/RUNLY_LAB_HYGIENE_PRINT_DESTINATION_SAFETY.md`. Commits locales `
 - **Corregido.** Destino reservado `Runly Lab RAW sink` (solo receptor, sin respaldo); spooler real solo con `RUNLY_LAB_SPOOLER_PRINTER` autorizado (nunca OneNote ni la predeterminada; sin él, NO EJECUTADO); selector de Windows del Device Hub sin preselección; impresoras virtuales etiquetadas.
 - **Evidencia.** 0 procesos OneNote nuevos en las repeticiones; F04-A 20 OK + 1 SKIP, F04-B 33/33, híbrido 18/18, perf PF1/PF2, cargo 117/0.
 - **Dictámenes.** Higiene de impresión: APTO. Spooler RAW real: NO EJECUTADO hasta autorizar una impresora de laboratorio. F04-D solo con autorización explícita.
+
+## 43. Anexo F04-D (cierre 2026-12-11): básculas, pantalla del cliente y etiquetas
+
+Informe: `docs/RUNLY_DEVICE_HUB_F04D_SCALES_CUSTOMER_DISPLAY_LABELS.md`. SHA final de código `367a44728`, todo local. Número de anexo y migración local 16 tomados tras comprobar que no había anexos ni migraciones de F05-A.
+
+- **Entregado.** CP0: corrección de lecturas truncadas en el ensamblador de teclado, marcadores de propiedad de labs, auditoría de TEMP en simulación (4508 carpetas / 2431 MB; nada borrado). Básculas MT-SICS nivel 0 por COM con evento `runly.weight-event/v1` (decimales exactos, fuentes separadas, estados y errores, tara documentada). Pantalla del cliente como segunda ventana nativa sin capacidades con proyección cerrada desde Rust. Etiquetas ZPL y TSPL con seis plantillas, saneamiento, perfiles declarados frente a verificados y cola persistente de F04-B. Device Hub con ocho pestañas.
+- **No entregado.** Venta por peso (bloqueada: el POS local maneja enteros; migraciones necesarias en la sección 3.7 del informe), logotipo y rotación por elemento en etiquetas, otros protocolos de báscula, hardware físico.
+- **Regresiones (secuenciales, código final).** cargo 126/0, core 35/35, local-identity 45/45, pos 57/57, till 31/31, receipt 21/21, refund 21/21, https 21/21, edge-pos 48/49 (solo B3-19), edge-hybrid 18/18, F04-A 20/20, F04-B 33/33, scan 35/35, básculas 25/25, pantalla 27/27, etiquetas 18/18, build web y lint correctos; 0 procesos de OneNote.
+- **Mediciones (release-lab).** Confirmación comercial p95 6.2 / 6.3 / 8.4 ms (objetivo 300 ms). Carrito a pantalla del cliente p95 15 ms solo en debug. Ningún tiempo de hardware físico.
+- **Abierto.** B3-19 / S8 sin cambios.
+- **Dictámenes.** Básculas: APTO CON CONDICIONES (simulador). Venta por peso: NO APTO, bloqueada. Pantalla del cliente: APTO CON CONDICIONES (segundo monitor simulado). Etiquetas: APTO CON CONDICIONES (receptor y sumidero controlados); cola y reenvíos: APTO. Organización del Hub: APTO. Rendimiento: APTO CON CONDICIONES. Hardware físico: NO APTO. Cierre de F04-D: APTO CON CONDICIONES. Piloto y producción: NO APTO. F04-E solo con autorización explícita.
