@@ -35,6 +35,27 @@
   const JOB = { QUEUED: 'En espera', SENDING: 'Enviando', SUBMITTED: 'Enviado (falta confirmar papel)', FAILED: 'No se envio', UNKNOWN: 'Resultado desconocido', CANCELLED: 'Cancelada', PRINTED_CONFIRMED: 'Papel confirmado por una persona' }
   const tone = (s) => (['PRINTED_CONFIRMED', 'CONFIRMED'].includes(s) ? 'ok' : ['FAILED', 'UNKNOWN'].includes(s) ? 'bad' : ['SUBMITTED', 'DELIVERED', 'QUEUED', 'SENDING'].includes(s) ? 'warn' : '')
   const last = { probe: {} }
+  // F04-E: evidence ladder per device from Rust (device_evidence.rs). Each fact is its own chip; only a person's
+  // confirmation is green, and "certificado fisicamente" never appears because no model is certified.
+  let evidenceById = {}
+  const ago = (ms) => (ms == null ? 'sin comprobacion registrada' : ms < 60000 ? 'hace menos de un minuto' : ms < 3600000 ? `hace ${Math.round(ms / 60000)} min` : ms < 86400000 ? `hace ${Math.round(ms / 3600000)} h` : `hace ${Math.round(ms / 86400000)} d`)
+  function evidenceRow(ev) {
+    if (!ev) return el('span')
+    const chips = [pill('Configurado')]
+    chips.push(ev.detected === true ? pill('Detectado por Windows') : ev.detected === false ? pill('No detectado ahora', 'bad') : pill('Sin deteccion automatica'))
+    if (ev.reachable) chips.push(pill('Accesible'))
+    if (ev.simulated) chips.push(pill('Simulado (laboratorio)', 'warn'))
+    if (ev.sent) chips.push(pill('Trabajo enviado', 'warn'))
+    if (ev.pending) chips.push(pill(`${ev.pending} en espera`, 'warn'))
+    if (ev.unknown) chips.push(pill(`${ev.unknown} con resultado desconocido`, 'bad'))
+    if (ev.confirmedByPerson) chips.push(pill('Confirmado por una persona', 'ok'))
+    chips.push(pill('Sin certificacion fisica'))
+    const box = el('div', { className: 'evidence' }, el('div', { className: 'row' }, ...chips),
+      el('div', { className: 'sub', textContent: `Ultima comprobacion: ${ago(ev.lastCheckAgeMs)}${ev.restrictions?.length ? ` · ${ev.restrictions.join(' · ')}` : ''}` }))
+    box.setAttribute('aria-label', 'Nivel de evidencia')
+    return box
+  }
+  const evidence = (deviceId) => evidenceRow(evidenceById[deviceId]?.evidence)
   let hub // container
   let tab = 'printers'
 
@@ -112,7 +133,7 @@
       const when = last.probe[d.host] ? ` · acceso comprobado ${last.probe[d.host].toLocaleTimeString('es-MX')}` : ''
       const li = el('li', {}, el('div', { className: 'row' }, el('strong', { textContent: d.name }), pill(TRANSPORT[d.transport] ?? d.transport), pill('Compatible segun perfil, no certificada', 'warn')),
         el('div', { className: 'sub', textContent: `${d.profileInfo?.label ?? 'Sin perfil'} · ${d.paper} mm · ${d.columns} col · ${caps} · finalidad: ${uses.join(', ') || 'ninguna'}` }),
-        el('div', { className: 'sub', textContent: `${testLevel(d, data.jobs)}${when}` }))
+        el('div', { className: 'sub', textContent: `${testLevel(d, data.jobs)}${when}` }), evidence(d.deviceId))
       const box = el('div'); li.append(el('div', { className: 'row' }, btn('Imprimir prueba', () => printTest(d.deviceId, box)),
         ...(d.transport === 'TCP' ? [btn('Comprobar acceso', async () => { const r = await call(() => printCmd('probe', { host: d.host, port: d.port })); if (r) { last.probe[d.host] = new Date(); P.say(r.reachable ? 'Alcanzable (solo conexion; no prueba papel)' : `No alcanzable: ${P.explain(r.code)}`, r.reachable ? 'ok' : 'bad'); render() } })] : []),
         btn('Editar', () => { hub.querySelector('.hubpanel').replaceChildren(wizard(data, d)) }), btn('Quitar', async () => { if (await call(() => doc('deviceDisable', { deviceId: d.deviceId, version: d.version }), 'Impresora quitada')) render() })), box)
@@ -139,6 +160,7 @@
   function drawerTab(data) {
     const out = el('div'), d = data.reg.devices.find((x) => x.kind === 'DRAWER')
     out.append(el('div', { className: 'sub', textContent: 'El cajon se abre con un pulso por la impresora ESC/POS. No hay sensor: el sistema solo sabe que envio el comando, nunca que el cajon se abrio.' }))
+    if (d) out.append(evidence(d.deviceId))
     const parents = data.reg.devices.filter((x) => x.kind === 'PRINTER' && x.transport !== 'WINDOWS_GDI')
     const parent = el('select'); parent.append(el('option', { value: '', textContent: 'Impresora de la caja (ESC/POS directo)', selected: !d?.parentDeviceId })); for (const p of parents) parent.append(el('option', { value: p.deviceId, textContent: p.name, selected: d?.parentDeviceId === p.deviceId }))
     const name = el('input', { value: d?.name ?? 'Cajon de dinero', maxLength: 60 })
@@ -203,11 +225,24 @@
     out.append(ul2, el('div', { className: 'sub', textContent: 'Resolver una apertura dudosa requiere un supervisor. El sistema nunca repite un pulso por su cuenta.' })); return out
   }
 
+  const KIND = { PRINTER: 'Impresora', DRAWER: 'Cajon', SCALE: 'Bascula', DISPLAY: 'Pantalla del cliente', LABEL_PRINTER: 'Impresora de etiquetas' }
   async function diagTab() {
-    const out = el('div'), r = await call(() => doc('diagnostics')); if (!r) return out
-    const byState = {}; for (const j of r.jobs) byState[j.state] = (byState[j.state] ?? 0) + 1
-    out.append(el('div', { className: 'sub', textContent: `Dispositivos: ${r.devices.length} · trabajos recientes: ${Object.entries(byState).map(([k, v]) => `${JOB[k] ?? k} ${v}`).join(', ') || 'ninguno'} · aperturas: ${r.actions.length}` }),
-      el('div', { className: 'sub', textContent: 'El diagnostico exportado no incluye el contenido de los comprobantes, motivos, claves ni importes: solo configuracion, estados, tamanos y huellas.' }))
+    const out = el('div'), r = await call(() => printCmd('diagnostics')); if (!r) return out
+    const q = r.queue
+    out.append(el('div', { className: 'sub', textContent: `${r.app?.product ?? 'Runly POS'} ${r.app?.version ?? ''} (${r.app?.build ?? '-'}, esquema local ${r.app?.localSchema ?? '-'}) · ${r.os?.family}/${r.os?.arch} · Windows muestra ${r.systemSeen.windowsPrinters} impresoras, ${r.systemSeen.comPorts} puertos COM y ${r.systemSeen.monitors} monitores` }),
+      el('div', { className: 'sub', textContent: `Cola: ${q.jobsPending} trabajos en espera, ${q.jobsUnknown} con resultado desconocido, ${q.jobsFailed} fallidos · aperturas de cajon: ${q.actionsPending} en espera, ${q.actionsUnknown} desconocidas` }),
+      el('div', { className: 'sub', textContent: `Adaptadores: ${r.adapters.map((a) => a.id).join(', ')}. Todos verificados solo en software; ningun modelo certificado fisicamente.` }))
+    const ul = el('ul')
+    for (const d of r.devices) {
+      const uses = d.purposes.map((p) => `${PURPOSE[p.purpose] ?? p.purpose}${p.role === 'ALTERNATE' ? ' (alterna)' : ''}`)
+      ul.append(el('li', {}, el('div', { className: 'row' }, el('strong', { textContent: d.name }), pill(KIND[d.kind] ?? d.kind), pill(TRANSPORT[d.transport] ?? d.transport ?? 'Sin transporte propio')),
+        el('div', { className: 'sub', textContent: `Finalidad: ${uses.join(', ') || (d.kind === 'DRAWER' ? `abre en ${(d.openOn ?? []).join(', ') || 'nada'}` : 'ninguna')} · perfil: ${d.profile ?? d.options?.language ?? d.options?.protocol ?? '-'} · capacidades: ${d.evidence.capabilities.join(', ')}` }),
+        evidenceRow(d.evidence)))
+    }
+    if (!ul.children.length) ul.append(el('li', { className: 'sub', textContent: 'No hay dispositivos configurados en esta caja.' }))
+    out.append(ul)
+    if (r.recentErrors.length) out.append(el('div', { className: 'sub', textContent: `Errores recientes: ${r.recentErrors.map((e) => `${P.explain(e.code)} (${e.count})`).join(' · ')}` }))
+    out.append(el('div', { className: 'sub', textContent: 'El diagnostico no abre dispositivos ni envia comandos. El archivo exportado no incluye contenido de comprobantes ni etiquetas, codigos leidos, motivos, claves, PIN, importes, direcciones ni puertos.' }))
     const out2 = el('div', { className: 'sub' })
     out.append(btn('Exportar diagnostico', async () => { const e = await call(() => printCmd('diagnosticsExport')); if (e) out2.textContent = `Guardado en: ${e.path}` }, false), out2); return out
   }
@@ -217,6 +252,8 @@
     if (!hub) return
     const data = await load(); if (!data) return
     if (!window.__profiles) window.__profiles = (await call(() => doc('devices')))?.profiles ?? []
+    // Evidence needs printer.manage; an operator without it simply sees no evidence rows (no error message).
+    evidenceById = Object.fromEntries(((await printCmd('diagnostics').catch(() => null))?.devices ?? []).map((d) => [d.deviceId, d]))
     // F04-D: devices first (tickets, drawer, readers, scales, customer display, labels), then activity and diagnostics.
     const tabs = [['printers', 'Impresoras'], ['drawer', 'Cajon de dinero'], ['scan', 'Lectores'], ['scales', 'Basculas'], ['display', 'Pantalla del cliente'], ['labels', 'Etiquetas'], ['jobs', 'Trabajos e incidencias'], ['diag', 'Diagnostico']]
     const body = el('div', { className: 'hubpanel' })
@@ -233,5 +270,5 @@
   }, 30) }
   // Commercial results call watch(): a confirmed one schedules the flush (the invoke bridge itself is never replaced).
   const watch = (p) => { p.then((r) => { if (r?.ok !== false) flush() }, () => {}); return p }
-  window.runlyHub = { mount, render, flush, watch }
+  window.runlyHub = { mount, render, flush, watch, evidence }
 })()

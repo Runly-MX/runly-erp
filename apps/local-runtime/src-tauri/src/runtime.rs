@@ -336,7 +336,10 @@ impl Runtime {
         self.save_identity(&id)?;
         // Downloaded data is rebuildable and goes; the journal, outbox and receipts are never touched.
         if let Some(st) = self.store.as_ref() {
-            st.conn.execute_batch("DELETE FROM catalog_item; DELETE FROM sync_cursor; DELETE FROM stock_quota;").map_err(crate::store::db_err)?;
+            // F04-E: the projection's bookkeeping goes with its rows; a kept "seen"/state made the next provisioning's full
+            // pass skip every product and fail its manifest forever (catalog empty after a terminal change).
+            st.conn.execute_batch("DELETE FROM catalog_item; DELETE FROM sync_cursor; DELETE FROM stock_quota; DELETE FROM catalog_product_seen; \
+                DELETE FROM catalog_stage_item; DELETE FROM catalog_stage_seen; DELETE FROM catalog_stage; DELETE FROM projection_state;").map_err(crate::store::db_err)?;
             // Open cash sessions keep every sale and movement; they can no longer operate and need reconciliation.
             st.till_mark_reconciliation()?;
         }

@@ -79,7 +79,7 @@
         btn('Tarar', async () => { const r = await call(() => printCmd('scaleTare', { deviceId: d.deviceId })); if (r) res.replaceChildren(el('div', { className: 'sub', textContent: `${TARE[r.tare?.status] ?? r.tare?.status}${r.tare?.value ? `: ${r.tare.value} ${r.tare.unit}` : ''}` }), reading(r.event, r.raw)) }),
         btn('Editar', () => area.replaceChildren(wizard(meta?.ports ?? [], meta ?? { protocols: [], bauds: [], units: [] }, d, reopen))),
         btn('Quitar', async () => { if (await call(() => doc('deviceDisable', { deviceId: d.deviceId, version: d.version }), 'Bascula quitada')) render() }))
-      out.append(el('div', { className: 'panel' }, row, res))
+      out.append(el('div', { className: 'panel' }, row, window.runlyHub.evidence(d.deviceId), res))
     }
     if (!scales.length) out.append(el('div', { className: 'sub', textContent: 'Sin basculas configuradas.' }))
     if (meta) out.append(btn('Agregar bascula', () => area.replaceChildren(wizard(meta.ports, meta, null, reopen)), false))

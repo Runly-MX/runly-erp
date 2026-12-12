@@ -94,6 +94,25 @@ fn f01c_pending_queue_moves_into_the_journal_without_loss() {
 }
 
 #[test]
+fn f04e_revocation_drops_the_whole_catalog_projection() {
+    let d = dir("revoke-projection");
+    std::fs::create_dir_all(&d).unwrap();
+    let id = serde_json::json!({ "deviceId": "dev1", "companyId": "co", "trust": { "instanceId": "inst", "keys": [] }, "highestSerial": 1, "highWater": 10, "revoked": false, "credentials": {}, "attempts": {} });
+    seal_file(&d, "identity.json", id.to_string().as_bytes());
+    let mut rt = Runtime::new(d.clone()).unwrap();
+    rt.store.as_ref().unwrap().conn.execute_batch("INSERT INTO catalog_product_seen VALUES('co','p1',1); \
+        INSERT INTO projection_state(company_id,resource,state,gen,updated_at) VALUES('co','catalog','COMPLETE',1,1);").unwrap();
+    rt.apply_revocation(2).unwrap();
+    let c = &rt.store.as_ref().unwrap().conn;
+    // A kept "seen" set or COMPLETE state made the next provisioning's full pass skip every product (empty catalog).
+    for t in ["catalog_product_seen", "projection_state", "catalog_item", "sync_cursor"] {
+        assert_eq!(c.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap(), 0, "{t}");
+    }
+    drop(rt);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
 fn storage_fails_closed_when_the_master_key_cannot_be_opened() {
     let d = dir("nokey");
     let rt = Runtime::new(d.clone()).unwrap();

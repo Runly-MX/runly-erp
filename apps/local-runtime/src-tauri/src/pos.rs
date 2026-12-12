@@ -9,6 +9,14 @@ fn s<'a>(a: &'a Value, k: &str) -> Result<&'a str, String> { a[k].as_str().filte
 fn op(a: &Value) -> Result<&str, String> { let o = s(a, "opId")?; if is_uuid(o) { Ok(o) } else { Err("INVALID_OP_ID".into()) } }
 fn int(a: &Value, k: &str) -> Result<i64, String> { a[k].as_i64().ok_or_else(|| format!("INVALID_ARG:{k}")) }
 
+/// A lease is due when this terminal has no series, or none of its ACTIVE series has 100 folios left. F04-E: only this
+/// terminal's series count; a previous terminal's series (kept as evidence after a terminal change) must not hide that
+/// the new one has none, or no lease is ever requested and the register cannot sell.
+fn lease_due(status: &Value, terminal: Option<&str>) -> bool {
+    let mine: Vec<&Value> = status["series"].as_array().map(|s| s.iter().filter(|x| terminal.map_or(true, |t| x["terminalId"] == t)).collect()).unwrap_or_default();
+    mine.is_empty() || mine.iter().all(|x| x["status"] != "ACTIVE" || x["remaining"].as_i64().unwrap_or(0) < 100)
+}
+
 impl Runtime {
     /// The terminal this device was provisioned for (None for apps/grants without one).
     pub fn pos_terminal(&self) -> Result<Option<String>, String> {
@@ -18,12 +26,12 @@ impl Runtime {
     }
     /// Whether a lease request is due, with the request id that must be reused until the instance's answer is installed.
     pub fn folio_lease_need(&mut self, company: &str) -> Result<(bool, String, i64), String> {
+        let terminal = self.pos_terminal()?;
         let st = self.store_mut()?;
         let status = st.folio_status(company)?;
-        let have_series = status["series"].as_array().is_some_and(|s| !s.is_empty());
-        let low = status["series"].as_array().map_or(true, |s| s.iter().all(|x| x["status"] != "ACTIVE" || x["remaining"].as_i64().unwrap_or(0) < 100));
-        let req = match st.meta("folio_lease_req")? { Some(r) => r, None => { let r = crate::runtime::uuid_v4()?; if low || !have_series { st.set_meta("folio_lease_req", &r)?; } r } };
-        Ok((low || !have_series, req, st.restore_epoch()?))
+        let due = lease_due(&status, terminal.as_deref());
+        let req = match st.meta("folio_lease_req")? { Some(r) => r, None => { let r = crate::runtime::uuid_v4()?; if due { st.set_meta("folio_lease_req", &r)?; } r } };
+        Ok((due, req, st.restore_epoch()?))
     }
     pub fn folio_lease_install(&mut self, company: &str, body: &Value, now: i64) -> Result<Value, String> {
         let st = self.store_mut()?;
@@ -175,5 +183,19 @@ impl Runtime {
             self.audit(now, &format!("till-{action}{}", if after_expiry { "-after-expiry" } else { "" }), Some(&user))?;
         }
         Ok(r)
+    }
+}
+
+#[cfg(test)]
+mod lease_tests {
+    use super::lease_due;
+    use serde_json::json;
+    #[test]
+    fn another_terminals_series_does_not_hide_a_missing_one() {
+        let st = json!({ "series": [{ "terminalId": "T2", "status": "ACTIVE", "remaining": 500 }] });
+        assert!(lease_due(&st, Some("T1")), "the new terminal has no series");
+        assert!(!lease_due(&st, Some("T2")));
+        let low = json!({ "series": [{ "terminalId": "T1", "status": "ACTIVE", "remaining": 99 }] });
+        assert!(lease_due(&low, Some("T1")));
     }
 }

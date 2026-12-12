@@ -3,7 +3,7 @@
 //! socket or port works. Scales, label printers and the customer display live in peripheral_device_cmd.rs.
 use crate::commands::{guard, lock, now, Rt};
 use serde_json::{json, Value};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 
 /// F02-D: the actions that talk to Windows printing. The runtime lock is NEVER held while the spooler works:
 /// claim (lock) -> print (blocking thread, no lock) -> record the outcome (lock).
@@ -81,15 +81,30 @@ pub async fn pos_print(window: WebviewWindow, rt: Rt<'_>, action: String, args: 
             let id = req["actionId"].as_str().ok_or("ACTION_ID")?.to_string();
             run_action(&rt, &id).await
         }
-        "diagnosticsExport" => {
-            let d = lock(&rt)?.pos_doc("diagnostics", &Value::Null, now())?;
-            if d["ok"] == json!(false) { return Ok(d); }
+        // F04-E: unified, sanitized Device Hub diagnostic (device_evidence.rs). Lists printers, ports and monitors; opens nothing.
+        "diagnostics" | "diagnosticsExport" => {
+            let inv = match lock(&rt)?.device_inventory(now())? { Ok(v) => v, Err(d) => return Ok(d) };
+            let app = window.app_handle().clone();
+            let monitors: Vec<(String, bool)> = crate::display::monitors(&app).into_iter().map(|m| (m.name, m.simulated)).collect();
+            let os = blocking(Box::new(|| {
+                let printers = crate::print::printers()?["printers"].as_array().cloned().unwrap_or_default();
+                let mut com: Vec<Value> = crate::transport::com_ports().iter().map(|p| json!([p.name, p.simulated])).collect();
+                com.extend(crate::scale::ports().iter().filter(|p| p["simulated"] == json!(true)).map(|p| json!([p["name"], true])));
+                Ok(json!({ "printers": printers.iter().map(|p| json!([p["name"], p["virtual"] == json!(true)])).collect::<Vec<_>>(), "com": com }))
+            })).await?;
+            let pairs = |v: &Value| v.as_array().map(|a| a.iter().filter_map(|x| Some((x[0].as_str()?.to_string(), x[1].as_bool().unwrap_or(false)))).collect()).unwrap_or_default();
+            let seen = crate::device_evidence::Seen { printers: pairs(&os["printers"]), com: pairs(&os["com"]), monitors, sink: crate::print::lab_raw_sink().is_some() };
+            let p = app.package_info();
+            let info = json!({ "product": p.name, "version": p.version.to_string(), "runtime": env!("CARGO_PKG_VERSION"), "build": crate::net::BUILD_KIND, "buildMark": crate::commands::BUILD_MARK, "localSchema": crate::store::migrations::MIGRATIONS.last().map(|m| m.version) });
+            let mut report = crate::device_evidence::report(&inv, &seen, info, now());
+            report["ok"] = json!(true);
+            if action == "diagnostics" { return Ok(report); }
             let dir = export_dir(&window)?.parent().map(|p| p.join("Diagnosticos")).ok_or("EXPORT_DIR")?;
             let dir = if cfg!(debug_assertions) && std::env::var("RUNLY_LR_EXPORT_DIR").is_ok() { export_dir(&window)? } else { dir };
             std::fs::create_dir_all(&dir).map_err(|_| "EXPORT_DIR")?;
             let path = dir.join(format!("diagnostico-dispositivos-{}.json", now()));
-            std::fs::write(&path, serde_json::to_vec_pretty(&d).map_err(|_| "EXPORT_WRITE")?).map_err(|_| "EXPORT_WRITE")?;
-            Ok(json!({ "ok": true, "path": path.to_string_lossy() }))
+            std::fs::write(&path, serde_json::to_vec_pretty(&report).map_err(|_| "EXPORT_WRITE")?).map_err(|_| "EXPORT_WRITE")?;
+            Ok(json!({ "ok": true, "path": path.to_string_lossy(), "contract": crate::device_evidence::CONTRACT }))
         }
         "actionsFlush" => {
             let ids = match lock(&rt)?.actions_pending(now())? { Ok(v) => v, Err(d) => return Ok(d) };

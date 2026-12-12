@@ -52,6 +52,15 @@ impl Runtime {
         Ok(json!({ "ok": true, "devices": list.iter().map(|p| { let mut j = p.json(); if p.kind == "SCALE" { j["last"] = crate::scale::last(&p.id, now).unwrap_or(Value::Null); } j }).collect::<Vec<_>>() }))
     }
 
+    /// F04-E: raw device inventory for the unified diagnostic (printer.manage, audited). Scale readings are attached.
+    pub fn device_inventory(&mut self, now: i64) -> Result<Result<Value, Value>, String> {
+        let c = match self.doc_ctx("printer.manage", "read", now)? { Ok(c) => c, Err(d) => return Ok(Err(d)) };
+        self.audit(now, "device-diagnostics", Some(&c.user))?;
+        let mut inv = self.store_mut()?.device_inventory(&c.who())?;
+        if let Some(list) = inv["devices"].as_array_mut() { for d in list.iter_mut().filter(|d| d["kind"] == json!("SCALE")) { if let Some(id) = d["deviceId"].as_str().map(String::from) { d["last"] = crate::scale::last(&id, now).unwrap_or(Value::Null); } } }
+        Ok(Ok(inv))
+    }
+
     /// The terminal's customer display, if one is configured: ((company, terminal), options + monitor). Not gated on purpose:
     /// it is only used to mirror the result of a call Rust already authorized, or to clear the screen.
     pub fn display_cfg(&mut self) -> Option<((String, String), Value)> {

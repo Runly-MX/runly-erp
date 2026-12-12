@@ -6,6 +6,7 @@ pub mod recovery_cmd;
 pub mod sync_cmd;
 pub mod commerce_cmd;
 pub mod contingency_cmd;
+pub mod device_evidence;
 pub mod display;
 pub mod escpos;
 pub mod identity;

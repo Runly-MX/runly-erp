@@ -116,6 +116,7 @@
       out.append(el('div', { className: 'panel' },
         el('div', { className: 'row' }, el('strong', { textContent: d.name }), pill({ TCP: 'Red', WINDOWS_RAW: 'Windows', BLUETOOTH_COM: 'Bluetooth' }[d.transport] ?? d.transport), pill(`${o.language} · ${o.dpi} dpi · ${o.widthMm}x${o.heightMm} mm`),
           ...(o.declared ?? []).map((c) => pill(`${CAP[c]}: ${verified.has(c) ? 'verificada por una persona' : 'declarada'}`, verified.has(c) ? 'ok' : 'warn')), pill('Sin certificacion fisica', 'warn')),
+        window.runlyHub.evidence(d.deviceId),
         el('div', { className: 'row' },
           ...(o.declared ?? []).filter((c) => !verified.has(c)).map((c) => btn(`Vi la prueba: ${CAP[c]} funciona`, async () => { if (await call(() => printCmd('labelConfirm', { deviceId: d.deviceId, capability: c }), 'Capacidad confirmada')) render() })),
           btn('Editar', () => area.replaceChildren(printerForm(win?.printers ?? [], ports?.ports ?? [], d, render))),

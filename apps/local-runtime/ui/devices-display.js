@@ -33,6 +33,7 @@
       const [label, kind] = STATUS[s.status] ?? [s.status ?? 'Desconocido', 'warn']
       out.append(el('div', { className: 'panel' },
         el('div', { className: 'row' }, el('strong', { textContent: d.target }), pill(label, kind), pill(o.mode === 'FULLSCREEN' ? 'Pantalla completa' : 'Ventana'), s.phase ? pill(`Muestra: ${PHASE[s.phase] ?? s.phase}`) : '', st && st.monitorPresent === false ? pill('Monitor no conectado', 'bad') : '', d.target?.startsWith('LAB-MONITOR-') ? pill('Monitor simulado (laboratorio)', 'warn') : ''),
+        window.runlyHub.evidence(d.deviceId),
         el('div', { className: 'row' },
           btn('Abrir', async () => { if (await call(() => printCmd('displayOpen'), 'Pantalla del cliente abierta')) render() }, false),
           btn('Cerrar', async () => { if (await call(() => printCmd('displayClose'), 'Pantalla del cliente cerrada')) render() }),

@@ -45,7 +45,9 @@ fn grant(rt: &Rt<'_>, company: &str) -> Result<Value, String> {
     let r = lock(rt)?;
     let st = r.store.as_ref().ok_or("STORE_UNAVAILABLE")?;
     let quotas = st.quota_status(company, now())?;
-    let folio = st.folio_status(company)?;
+    let mut folio = st.folio_status(company)?;
+    // F04-E: only this terminal's series (a previous terminal's lease is evidence, not a grant for this one).
+    if let (Some(t), Some(list)) = (r.pos_terminal()?, folio["series"].as_array_mut()) { list.retain(|s| s["terminalId"] == t.as_str()); }
     let lease_left: i64 = folio["series"].as_array().into_iter().flatten().filter(|s| s["status"] == "ACTIVE").map(|s| s["contingencyRemaining"].as_i64().unwrap_or(0)).sum();
     let live = quotas["quotas"].as_array().into_iter().flatten().filter(|q| q["expired"] != json!(true) && q["available"].as_i64().unwrap_or(0) > 0).count();
     let restore_blocked = folio["series"].as_array().into_iter().flatten().flat_map(|s| s["leases"].as_array().cloned().unwrap_or_default()).any(|l| l["purpose"] == "CONTINGENCY" && l["status"] == "ACTIVE" && l["usable"] == json!(false));

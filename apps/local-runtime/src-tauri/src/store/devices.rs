@@ -324,6 +324,22 @@ impl Store {
         self.action_get(who, id)
     }
 
+    /// F04-E: raw inventory for device_evidence::report (targets kept for OS detection; the report sanitizes them). Only
+    /// reachable through Runtime::device_inventory, never as a pos_doc action.
+    pub fn device_inventory(&self, who: &Who) -> Result<Value, String> {
+        let mut st = self.conn.prepare("SELECT device_id,doc_kind,state,error,created_at,origin,adapter,payload_bytes,payload_sha,attempts FROM print_job WHERE company_id=?1 AND terminal_id=?2 ORDER BY created_at DESC LIMIT 200").map_err(db_err)?;
+        let jobs: Vec<Value> = st.query_map([who.company, who.terminal], |r| Ok(json!({ "deviceId": r.get::<_, Option<String>>(0)?, "docKind": r.get::<_, String>(1)?, "state": r.get::<_, String>(2)?, "error": r.get::<_, Option<String>>(3)?, "createdAt": r.get::<_, i64>(4)?,
+            "origin": r.get::<_, String>(5)?, "adapter": r.get::<_, Option<String>>(6)?, "payloadBytes": r.get::<_, Option<i64>>(7)?, "payloadSha256": r.get::<_, Option<String>>(8)?, "attempts": r.get::<_, i64>(9)? }))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+        let mut st = self.conn.prepare("SELECT device_id,state,error,created_at FROM device_action WHERE company_id=?1 AND terminal_id=?2 ORDER BY created_at DESC LIMIT 200").map_err(db_err)?;
+        let actions: Vec<Value> = st.query_map([who.company, who.terminal], |r| Ok(json!({ "deviceId": r.get::<_, String>(0)?, "state": r.get::<_, String>(1)?, "error": r.get::<_, Option<String>>(2)?, "createdAt": r.get::<_, i64>(3)? }))).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
+        let peripherals = self.peripherals_list(who)?;
+        let devices: Vec<Value> = self.devices_list(&self.conn, who)?.iter().map(|d| match peripherals.iter().find(|p| p.id == d.id) {
+            Some(p) => { let mut j = p.json(); j["target"] = json!(p.target); j }
+            None => { let mut j = d.json(); j["target"] = json!(d.target); j }
+        }).collect();
+        Ok(json!({ "devices": devices, "jobs": jobs, "actions": actions, "roles": self.roles_json(who)? }))
+    }
+
     /// Sanitized diagnostic: configuration, counters, hashes and sizes. No ticket content, reasons, PINs, tokens or amounts.
     pub fn device_diagnostics(&self, who: &Who, now: i64) -> Result<Value, String> {
         let mut st = self.conn.prepare("SELECT job_id,doc_kind,origin,state,adapter,device_id,payload_bytes,payload_sha,attempts,error,created_at FROM print_job WHERE company_id=?1 AND terminal_id=?2 ORDER BY created_at DESC LIMIT 100").map_err(db_err)?;
