@@ -366,8 +366,12 @@ fn restart_recovers_session_and_sales_and_revocation_keeps_them() {
     assert_eq!(s.till_mark_reconciliation().unwrap(), 1);
     assert_eq!(s.till_current(&w, true).unwrap()["state"], "NONE");
     assert_eq!(count(&s, "sale"), 1);
-    let exported: Vec<String> = s.pending_export().unwrap().iter().map(|o| o["type"].as_str().unwrap().to_string()).collect();
+    let exported: Vec<String> = s.pending_export(w.company).unwrap().iter().map(|o| o["type"].as_str().unwrap().to_string()).collect();
     assert_eq!(exported, vec!["commerce.session.open", "commerce.sale.commit"]);
+    // F05-B CP0: another company never sees them, and a move to another company waits for them.
+    assert!(s.pending_export("another-company").unwrap().is_empty());
+    assert_eq!(s.foreign_pending(w.company).unwrap(), 0);
+    assert_eq!(s.foreign_pending("another-company").unwrap(), 2);
     // Amounts are sealed: not in the file or its WAL.
     s.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)").unwrap();
     for f in ["store.db", "store.db-wal"] { if let Ok(b) = std::fs::read(d.join(f)) { let t = String::from_utf8_lossy(&b); for a in ["285.50", "14.50", "200.00"] { assert!(!t.contains(a), "{a} in clear in {f}"); } } }

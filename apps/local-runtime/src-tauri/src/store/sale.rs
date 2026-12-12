@@ -350,9 +350,9 @@ impl Store {
     }
 
     /// Carts that were never paid, for the supervised export: clearly drafts, never sales.
-    pub fn draft_export(&self) -> Result<Vec<Value>, String> {
-        let mut st = self.conn.prepare("SELECT cart_id,company_id,terminal_id,operator_id,state,updated_at,body FROM cart WHERE state IN ('DRAFT','SUSPENDED','READY_FOR_PAYMENT') ORDER BY updated_at").map_err(db_err)?;
-        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, i64>(5)?, r.get::<_, Vec<u8>>(6)?))).map_err(db_err)?;
+    pub fn draft_export(&self, company: &str) -> Result<Vec<Value>, String> {
+        let mut st = self.conn.prepare("SELECT cart_id,company_id,terminal_id,operator_id,state,updated_at,body FROM cart WHERE state IN ('DRAFT','SUSPENDED','READY_FOR_PAYMENT') AND company_id=?1 ORDER BY updated_at").map_err(db_err)?;
+        let rows = st.query_map([company], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, i64>(5)?, r.get::<_, Vec<u8>>(6)?))).map_err(db_err)?;
         let mut out = vec![];
         for r in rows {
             let (id, co, t, op, state, at, sealed) = r.map_err(db_err)?;

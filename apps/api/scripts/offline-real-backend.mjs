@@ -83,17 +83,35 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
     await db.catalogProduct.update({ where: { id: ids.simple[1] }, data: { enabled: false } }) // inactive from the start
     await db.catalogPosAvailability.create({ data: { companyId: company.id, productId: ids.simple[2], outletId: outletA.id, enabled: false } }) // hidden at outlet A only
 
+    // F05-B CP0: a second synthetic company on the same instance; `tenant.companyId` says which one the stubbed
+    // session (administrator login, admin surface) acts in. Defaults keep every existing lab on the first company.
+    const tenant = { companyId: company.id }
+    const addCompany = async (name, n = 6) => {
+      const co = await db.company.create({ data: { id: await uuid(), name, slug: `lab-${Date.now()}-${n}` } })
+      const roleIn = async (key, keys) => { const r = await db.role.create({ data: { id: await uuid(), companyId: co.id, key, name: key } }); for (const k of keys) await db.rolePermission.create({ data: { roleId: r.id, permissionId: perm[k].id } }); return r }
+      const a = await roleIn('lab-admin', Object.keys(perm)), cr = await roleIn('lab-cashier', ['pos.terminal.use', 'pos.orders.create', 'pos.caja.operate', 'pos.caja.close', 'pos.cash.manage', 'pos.orders.read', 'pos.refunds.create'])
+      const userIn = async (displayName, r) => { const p = await db.userProfile.create({ data: { id: await uuid(), authUserId: await uuid(), email: `${displayName}-${Date.now()}@example.test`, displayName } }); await db.membership.create({ data: { companyId: co.id, userId: p.id, roleId: r.id } }); return p.id }
+      const coUsers = { supervisor: await userIn(`Supervisor ${name}`, a), cashier: await userIn(`Cajero ${name}`, cr) }
+      await db.membership.create({ data: { companyId: co.id, userId: users.admin, roleId: a.id } })
+      const outlet = await db.posOutlet.create({ data: { id: await uuid(), companyId: co.id, name: `Sucursal ${name}`, mode: 'RETAIL' } })
+      await db.posSettings.create({ data: { companyId: co.id, mode: 'RETAIL', currency: 'MXN', defaultTaxRate: 16, pricesIncludeTax: true } })
+      const c2 = await db.catalogCategory.create({ data: { id: await uuid(), companyId: co.id, name: 'General', slug: 'general' } })
+      const pids = []
+      for (let i = 0; i < n; i++) { const id = await uuid(); pids.push(id); await db.catalogProduct.create({ data: { id, companyId: co.id, categoryId: c2.id, productType: 'SIMPLE', name: `Articulo ${name} ${i}`, slug: `b-${i}`, sku: `BSKU-${pad(i)}`, barcode: `760${String(i).padStart(10, '0')}`, price: 50 + i, comparePrice: 99, currency: 'MXN', stock: 9, trackStock: false, attributes: [] } }) }
+      return { company: co, users: coUsers, outlet: outlet.id, ids: pids }
+    }
+
     // The real routers; only the session is replaced.
     const clock = { offset: 0 }, now = () => Date.now() + clock.offset
     const service = createOfflineDeviceService({ prisma: db, now, env: { RUNLY_OFFLINE_ALLOW_DB_KEY: 'true' } })
     const app = new Hono()
-    const api = createOfflineDevicesRouter({ prisma: db, service, getUserContext: async () => ({ profile: { id: users.admin } }), resolveTenantContext: async () => ({ ok: true, tenant: { companyId: company.id } }) })
+    const api = createOfflineDevicesRouter({ prisma: db, service, getUserContext: async () => ({ profile: { id: users.admin } }), resolveTenantContext: async () => ({ ok: true, tenant: { companyId: tenant.companyId } }) })
     const guarded = new Hono()
     guarded.use('*', async (c, next) => (c.req.header('authorization') === 'Bearer lab-token' ? next() : c.json({ error: 'No autorizado.' }, 401)))
     guarded.route('/', api)
     // F02-B admin surface (series, leases, quotas) as the administrator; the lab stubs only the session.
     const posAdmin = new Hono()
-    posAdmin.use('*', async (c, next) => { c.set('companyId', company.id); c.set('userId', users.admin); c.set('userContext', { isAdmin: true, permissionSet: new Set() }); return next() })
+    posAdmin.use('*', async (c, next) => { c.set('companyId', tenant.companyId); c.set('userId', users.admin); c.set('userContext', { isAdmin: true, permissionSet: new Set() }); return next() })
     posAdmin.route('/', createPosCommercialRouter({ prisma: db, requirePermission: () => async (c, next) => next(), offlineDevices: service }))
     guarded.route('/', posAdmin)
     app.post('/auth/login', async (c) => { const b = await c.req.json().catch(() => ({})); return b.identifier === 'admin@example.test' && b.password === 'lab-pass' ? c.json({ data: { access_token: 'lab-token' } }) : c.json({}, 401) })
@@ -110,6 +128,6 @@ export async function startRealBackend({ products = 300, variableEvery = 10, emp
       res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()))
     })
     await new Promise((r) => server.listen(0, '127.0.0.1', r))
-    return { apiUrl: `http://127.0.0.1:${server.address().port}`, databaseUrl: `postgresql://postgres@${port}/f01e`, db, service, company, users, outletA: outletA.id, outletB: outletB.id, ids, vrows, faults, clock, uuid, stop, sql: psql }
+    return { apiUrl: `http://127.0.0.1:${server.address().port}`, databaseUrl: `postgresql://postgres@${port}/f01e`, db, service, company, users, outletA: outletA.id, outletB: outletB.id, ids, vrows, faults, clock, uuid, stop, sql: psql, tenant, addCompany }
   } catch (err) { await stop(); throw err }
 }

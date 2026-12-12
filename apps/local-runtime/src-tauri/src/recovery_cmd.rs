@@ -47,8 +47,9 @@ pub fn identity_recover_export(window: WebviewWindow, rt: Rt) -> Result<Value, S
     }
     let user = r.session.as_ref().map(|s| s.user_id.clone());
     r.audit(t, "recover-export", user.as_deref())?;
-    let items = match r.store.as_ref() { Some(st) => st.pending_export()?, None => vec![] };
+    let company = r.identity()?.company_id.ok_or("NOT_PROVISIONED")?;
+    let items = match r.store.as_ref() { Some(st) => st.pending_export(&company)?, None => vec![] };
     // Unpaid carts travel apart from confirmed operations: they are drafts and never become sales by being recovered.
-    let drafts = match r.store.as_ref() { Some(st) => st.draft_export()?, None => vec![] };
+    let drafts = match r.store.as_ref() { Some(st) => st.draft_export(&company)?, None => vec![] };
     Ok(json!({ "ok": true, "reason": reason, "items": items, "unpaidDrafts": drafts }))
 }

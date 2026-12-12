@@ -133,10 +133,16 @@ impl Store {
 }
 
 impl Store {
-    /// Supervised recovery export: every not-yet-acknowledged operation with its opened payload.
-    pub fn pending_export(&self) -> Result<Vec<Value>, String> {
-        let mut st = self.conn.prepare("SELECT j.seq,j.op_id,j.company_id,j.op_type,j.actor_id,j.local_at,j.payload,o.state FROM journal j JOIN outbox o USING(op_id) WHERE o.state<>'ACKNOWLEDGED' ORDER BY j.seq").map_err(db_err)?;
-        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, i64>(5)?, r.get::<_, Vec<u8>>(6)?, r.get::<_, String>(7)?))).map_err(db_err)?;
+    /// Undelivered operations of companies other than `company`: a company change waits for them (F05-B CP0).
+    pub fn foreign_pending(&self, company: &str) -> Result<i64, String> {
+        self.conn.query_row("SELECT COUNT(*) FROM journal j JOIN outbox o USING(op_id) WHERE o.state<>'ACKNOWLEDGED' AND j.company_id<>?1", [company], |r| r.get(0)).map_err(db_err)
+    }
+
+    /// Supervised recovery export: every not-yet-acknowledged operation of `company` with its opened payload
+    /// (F05-B CP0: never another company's operations).
+    pub fn pending_export(&self, company: &str) -> Result<Vec<Value>, String> {
+        let mut st = self.conn.prepare("SELECT j.seq,j.op_id,j.company_id,j.op_type,j.actor_id,j.local_at,j.payload,o.state FROM journal j JOIN outbox o USING(op_id) WHERE o.state<>'ACKNOWLEDGED' AND j.company_id=?1 ORDER BY j.seq").map_err(db_err)?;
+        let rows = st.query_map([company], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, i64>(5)?, r.get::<_, Vec<u8>>(6)?, r.get::<_, String>(7)?))).map_err(db_err)?;
         let mut out = vec![];
         for row in rows {
             let (seq, op_id, company, op_type, actor, at, sealed, state) = row.map_err(db_err)?;

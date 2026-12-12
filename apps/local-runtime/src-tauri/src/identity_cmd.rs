@@ -110,6 +110,14 @@ pub fn identity_status(window: WebviewWindow, rt: Rt) -> Result<Value, String> {
 #[tauri::command]
 pub async fn identity_provision(window: WebviewWindow, rt: Rt<'_>, input: ProvisionInput) -> Result<Value, String> {
     guard(&window)?;
+    // F05-B CP0: moving to another company never strands or mixes the previous one's work. While any of its operations
+    // is undelivered the move is refused (nothing is deleted): deliver them, or finish the supervised recovery first.
+    {
+        let r = lock(&rt)?;
+        if let Some(st) = r.store.as_ref() {
+            if st.foreign_pending(&input.company_id)? > 0 { return Err("COMPANY_CHANGE_PENDING_WORK".into()); }
+        }
+    }
     // Another company or terminal may follow: nothing of the previous one stays on a customer screen.
     crate::display::close(window.app_handle(), false);
     crate::display::forget();
