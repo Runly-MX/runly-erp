@@ -162,6 +162,7 @@ const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation?.(); e.s
 function attachKeyboard({ target, engine, profile, now = () => performance.now(), paused = () => false, setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (t) => clearTimeout(t) }) {
   let burst = null
   let idle = null
+  let lastChar = null // last printable key of ANY burst, cleared by Enter/Tab/other keys
   const restore = (b) => { if (b && editable(b.target) && b.snapshot != null) b.target.value = b.snapshot }
   const send = (b, body, prefixed, p) => engine.submit({ raw: body, origin: prefixed ? 'KEYBOARD_PROFILE' : 'KEYBOARD_INFERRED', transport: 'KEYBOARD_WEDGE', profileId: p.profileId ?? null })
   const split = (b, p) => { const prefixed = !!p.prefix && b.chars.startsWith(p.prefix); return { prefixed, body: prefixed ? b.chars.slice(p.prefix.length) : b.chars } }
@@ -169,7 +170,7 @@ function attachKeyboard({ target, engine, profile, now = () => performance.now()
   function finishIdle() {
     idle = null
     const b = burst, p = profile(); burst = null
-    if (!b || p.suffix !== 'NONE') return
+    if (!b || b.hiccup || p.suffix !== 'NONE') return
     const { prefixed, body } = split(b, p)
     if (body.length >= p.minLength && body.length <= p.maxLength) { restore(b); send(b, body, prefixed, p) }
   }
@@ -178,20 +179,22 @@ function attachKeyboard({ target, engine, profile, now = () => performance.now()
     if (paused() || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) { burst = null; return }
     const t = now(), p = profile()
     if (typeof e.key === 'string' && e.key.length === 1) {
-      if (!burst || t - burst.last > p.maxGapMs) burst = { chars: '', last: t, target: e.target, snapshot: editable(e.target) ? e.target.value : null }
-      burst.chars += e.key; burst.last = t
+      // F04-D: a burst that starts right after another key (one gap a little over maxGapMs) is the tail of something longer:
+      // inferring it as a read would deliver a TRUNCATED code ("KU25X1" for "SKU25X1"). It is left to the person's path.
+      if (!burst || t - burst.last > p.maxGapMs) burst = { chars: '', last: t, target: e.target, snapshot: editable(e.target) ? e.target.value : null, hiccup: lastChar !== null && t - lastChar <= p.maxGapMs * 4 }
+      burst.chars += e.key; burst.last = t; lastChar = t
       // A configured prefix identifies the profile: from then on the reader's characters never reach a field.
       if (p.prefix && burst.chars.length >= p.prefix.length && burst.chars.startsWith(p.prefix)) swallow(e)
       if (p.suffix === 'NONE') { if (idle) clearTimer(idle); idle = setTimer(finishIdle, p.maxGapMs * 3) }
       return
     }
     if (e.key === 'Enter' || e.key === 'Tab') {
-      const b = burst; burst = null
+      const b = burst; burst = null; lastChar = null
       const fast = !!b && t - b.last <= p.maxGapMs * 2
       const suffixOk = (e.key === 'Enter' && p.suffix === 'ENTER') || (e.key === 'Tab' && p.suffix === 'TAB')
       if (b && fast) {
         const { prefixed, body } = split(b, p)
-        if ((prefixed || suffixOk) && body.length >= p.minLength && body.length <= p.maxLength) { swallow(e); restore(b); send(b, body, prefixed, p); return }
+        if ((prefixed || (suffixOk && !b.hiccup)) && body.length >= p.minLength && body.length <= p.maxLength) { swallow(e); restore(b); send(b, body, prefixed, p); return }
         // Cannot tell a short code from fast typing: where an action is sensitive, the Enter never goes through.
         if (b.chars.length >= 3 && engine.isBlocked()) { swallow(e); restore(b); send(b, body, prefixed, p); return }
       }
@@ -206,9 +209,9 @@ function attachKeyboard({ target, engine, profile, now = () => performance.now()
       }
       return
     }
-    if (e.key !== 'Shift' && e.key !== 'CapsLock') burst = null
+    if (e.key !== 'Shift' && e.key !== 'CapsLock') { burst = null; lastChar = null }
   }
-  const reset = () => { burst = null }
+  const reset = () => { burst = null; lastChar = null }
   target.addEventListener('keydown', handle, true)
   target.addEventListener('blur', reset)
   return { handle, detach() { target.removeEventListener('keydown', handle, true); target.removeEventListener('blur', reset); if (idle) clearTimer(idle) } }

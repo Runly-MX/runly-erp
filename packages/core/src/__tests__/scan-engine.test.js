@@ -125,3 +125,24 @@ test('the POS UI copy of the engine is generated from this source', async () => 
   const { OUT, generated } = await import('../../scripts/sync-scan-engine.mjs')
   assert.equal(readFileSync(OUT, 'utf8'), generated(), 'run node packages/core/scripts/sync-scan-engine.mjs')
 })
+
+test('F04-D: one gap a little over maxGapMs never yields a truncated read; the person path gets the whole text', async () => {
+  const e = createScanEngine({ uuid: () => 'u' })
+  const got = []
+  e.acquire({ id: 'inv', kind: 'INVENTORY_LOOKUP', onScan: (ev) => { got.push(ev.value) } })
+  let t = 0
+  const input = { tagName: 'INPUT', value: '' }
+  const kb = attachKeyboard({ target: { addEventListener() {}, removeEventListener() {} }, engine: e, profile: () => DEFAULT_PROFILE, now: () => t })
+  const key = (k, gap) => { t += gap; const ev = { key: k, target: input, prevented: false, preventDefault() { this.prevented = true } }; kb.handle(ev); if (k.length === 1 && !ev.prevented) input.value += k; return ev }
+  void [...'SKU25X1'].forEach((c, i) => key(c, i === 1 ? 40 : 10))
+  const enter = key('Enter', 10)
+  await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(got, [], 'no read of "KU25X1"')
+  assert.equal(enter.prevented, false, 'the Enter reaches the field')
+  assert.equal(input.value, 'SKU25X1', 'the whole code stays for the field logic')
+  // A clean fast burst after the person's Enter is still a read, and a pause far longer than 4x maxGapMs starts a clean burst.
+  input.value = ''; [...'ABC12345'].forEach((c) => key(c, 5)); key('Enter', 5)
+  input.value = ''; key('Z', 500); [...'99887766'].forEach((c) => key(c, 5)); key('Enter', 5)
+  await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(got, ['ABC12345', 'Z99887766'])
+})
