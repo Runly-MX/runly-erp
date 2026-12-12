@@ -20,8 +20,10 @@ import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
 import { LAB_SINK_PRINTER, authorizedSpoolerPrinter } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(DEBUG_EXE, { kind: 'debug' })
 const ROOT = join(tmpdir(), `runly-f04a-lab-${process.pid}`)
 const DATA = join(ROOT, 'data'), SINK = join(ROOT, 'sink'), PRINT_OUT = join(ROOT, 'printed'), EXPORT_OUT = join(ROOT, 'exported')
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f04a-shots')

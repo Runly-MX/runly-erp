@@ -20,7 +20,7 @@ import { createServer } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
+import { RELEASE_LAB_EXE, freeLabPort, requireReleaseLab } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { edgeCall, adminLogin, provisionDevice, deviceGet } from '../../api/scripts/edge-device-client.mjs'
@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 async function until(fn, ms = 30000, every = 150) { const t = Date.now(); for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() - t > ms) return null; await sleep(every) } }
 const timedMs = async (fn) => { const t = performance.now(); const v = await fn(); return [v, Math.round(performance.now() - t)] }
 
-if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/build-pos.mjs lab (${RELEASE_LAB_EXE})`)
+requireReleaseLab()
 
 /** One Runly POS release-lab process driven over CDP. */
 function pos(name, cdp) {

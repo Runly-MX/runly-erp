@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createServer } from 'node:net'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 export async function freeLabPort() {
   const server=createServer()
@@ -17,7 +18,12 @@ export async function freeLabPort() {
 
 export const RELEASE_LAB_EXE = resolve('apps/local-runtime/src-tauri/target-pos-lab/release/runly_local_runtime.exe')
 
+/** F04-E: refuses a release-lab binary older than the code or schema before any lab step runs. */
+export function requireReleaseLab() { return preflightOrExit(RELEASE_LAB_EXE, { kind: 'release-lab' }) }
+
 export function releaseRun(lab) {
+  // LAB_SKIP_RELEASE runs no release pass, so it needs no release binary.
+  if (!process.env.LAB_SKIP_RELEASE) requireReleaseLab()
   const root = join(tmpdir(), `runly-${lab}-release-${process.pid}-${randomUUID().slice(0, 8)}`)
   const data = join(root, 'data')
   // Tauri creates the identifier folder on start, empty when the data dir is overridden.

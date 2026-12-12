@@ -29,9 +29,11 @@ import { LAB_SINK_PRINTER, authorizedSpoolerPrinter } from './lab-print-targets.
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 
 import { releaseRun, RELEASE_LAB_EXE } from './lab-release.mjs'
+import { preflightOrExit } from './lab-preflight.mjs'
 let CUR_EXE
 let REL
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(DEBUG_EXE, { kind: 'debug' })
 const ROOT = join(tmpdir(), `runly-f04b-lab-${process.pid}`)
 const DATA = join(ROOT, 'data'), SINK = join(ROOT, 'sink'), PRINT_OUT = join(ROOT, 'printed'), EXPORT_OUT = join(ROOT, 'exported')
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f04b-shots')

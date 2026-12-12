@@ -1,6 +1,6 @@
 //! F02-D: document, printer and print-queue actions of the POS. Rust authorizes every call (capabilities
 //! pos.receipt.read, pos.printer.manage, pos.session.close for cut documents). Printing itself happens in the async
-//! command (commands::pos_print) between `doc_claim` and `doc_finish`, never under the runtime lock.
+//! command (print_cmd::pos_print) between `doc_claim` and `doc_finish`, never under the runtime lock.
 use crate::identity::has_cap;
 use crate::receipt::{receipt_html, Line};
 use crate::runtime::{cap, Runtime, APP_ID};

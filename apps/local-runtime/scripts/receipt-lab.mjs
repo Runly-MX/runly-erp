@@ -17,8 +17,10 @@ import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(DEBUG_EXE, { kind: 'debug' })
 // Release pass: the release-lab build in its own marked per-run folder (scripts/lab-release.mjs, F02-F).
 const RELEASE_EXE = RELEASE_LAB_EXE
 const REL = releaseRun('receipt-lab')

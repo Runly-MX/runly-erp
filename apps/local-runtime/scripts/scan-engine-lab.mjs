@@ -13,8 +13,10 @@ import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const DEBUG_EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(DEBUG_EXE, { kind: 'debug' })
 // Provisioning needs the debug build (plain-HTTP lab backend); everything after it runs on LAB_EXE (e.g. the release-lab build).
 const EXE = resolve(process.env.LAB_EXE ?? DEBUG_EXE)
 let exe = DEBUG_EXE

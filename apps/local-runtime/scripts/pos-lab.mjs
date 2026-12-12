@@ -14,9 +14,11 @@ import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { provisionMessage, b64urlEncode, lineTotals } from '../../../packages/local-identity/src/index.js'
 import { generateKeyPair, signerFor } from '../../../packages/local-identity/src/node-crypto.js'
 import { lineTotals as serverLineTotals } from '../../api/src/routes/pos/pos-contracts.js'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const REL = process.env.LAB_RELEASE === '1'
 const EXE = resolve(process.env.LAB_EXE ?? `apps/local-runtime/src-tauri/target-pos/${REL ? 'release' : 'debug'}/runly_local_runtime.exe`)
+preflightOrExit(EXE, { kind: REL ? 'release' : 'debug' })
 const DATA = join(tmpdir(), `runly-f02b-lab-${process.pid}`)
 const CDP = await freeLabPort()
 const N = Number(process.env.LAB_PRODUCTS ?? 1000)

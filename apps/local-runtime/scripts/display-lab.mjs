@@ -14,8 +14,10 @@ import { chromium } from 'playwright'
 import { freeLabPort } from './lab-release.mjs'
 import { claimLabRoot, releaseLabRoot } from './lab-owner.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const EXE = resolve('apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(EXE, { kind: 'debug' })
 const ROOT = join(tmpdir(), `runly-f04d-display-lab-${process.pid}`), DATA = join(ROOT, 'data'), MONS = join(ROOT, 'monitors.json')
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f04d-shots')
 const CDP = await freeLabPort()

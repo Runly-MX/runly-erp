@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import net from 'node:net'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
-import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
+import { RELEASE_LAB_EXE, freeLabPort, requireReleaseLab } from './lab-release.mjs'
 import { LAB_SINK_PRINTER } from './lab-print-targets.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
@@ -36,7 +36,7 @@ const projection = () => readFileSync(resolve('prisma/migrations/20261101180000_
 const linkCli = (args) => new Promise((res, rej) => execFile(process.execPath, [resolve('apps/api/scripts/edge.mjs'), 'link', ...args], { cwd: resolve('apps/api'), encoding: 'utf8' },
   (err, stdout, stderr) => { const out = (stdout || stderr || '').trim().split('\n').pop(); try { res(JSON.parse(out)) } catch { rej(err ?? new Error(out)) } }))
 
-if (!existsSync(RELEASE_LAB_EXE)) throw new Error(`Build first: node scripts/build-pos.mjs lab (${RELEASE_LAB_EXE})`)
+requireReleaseLab()
 
 /** One Runly POS release-lab process driven over CDP (same driver as edge-pos-lab.mjs). */
 function pos(name, cdp) {

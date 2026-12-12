@@ -1,4 +1,9 @@
 pub mod commands;
+pub mod identity_cmd;
+pub mod peripheral_device_cmd;
+pub mod print_cmd;
+pub mod recovery_cmd;
+pub mod sync_cmd;
 pub mod commerce_cmd;
 pub mod contingency_cmd;
 pub mod display;
@@ -49,29 +54,29 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::identity_status,
+            identity_cmd::identity_status,
             commands::app_info,
-            commands::identity_provision,
-            commands::edge_probe,
-            commands::identity_provision_options,
-            commands::identity_login,
-            commands::identity_logout,
-            commands::identity_authorize,
-            commands::identity_renew,
+            identity_cmd::identity_provision,
+            identity_cmd::edge_probe,
+            identity_cmd::identity_provision_options,
+            identity_cmd::identity_login,
+            identity_cmd::identity_logout,
+            identity_cmd::identity_authorize,
+            identity_cmd::identity_renew,
             commands::local_catalog_search,
             commands::local_sim_create,
             commands::pos_cart,
             commands::pos_till,
             commands::pos_doc,
-            commands::pos_print,
+            print_cmd::pos_print,
             commands::local_history,
             commands::local_pending,
-            commands::sync_run,
-            commands::sync_status,
-            commands::storage_backup,
-            commands::storage_restore,
-            commands::storage_verify,
-            commands::identity_recover_export,
+            sync_cmd::sync_run,
+            sync_cmd::sync_status,
+            recovery_cmd::storage_backup,
+            recovery_cmd::storage_restore,
+            recovery_cmd::storage_verify,
+            recovery_cmd::identity_recover_export,
             commerce_cmd::commerce_recovery,
             commerce_cmd::commerce_status,
             commerce_cmd::edge_sale_commit,

@@ -21,3 +21,7 @@ test('evidence, links and markers', () => {
   assert.equal(classify({ name: 'runly-x', mtime: old, marker: { pid: 4242, expires: '2020-01-01' } }, ctx), 'ACTIVE')
   assert.equal(classify({ name: 'runly-x', mtime: old, marker: { pid: 1, expires: '2020-01-01' } }, ctx), 'MARKED')
 })
+test('a folder with a link or junction inside is never deletable', () => {
+  assert.equal(classify({ name: 'runly-f04a-lab-1234', mtime: old, innerLinks: 1 }, ctx), 'UNKNOWN')
+  assert.equal(classify({ name: 'runly-x', mtime: old, innerLinks: 2, marker: { pid: 1, expires: '2020-01-01' } }, ctx), 'UNKNOWN')
+})

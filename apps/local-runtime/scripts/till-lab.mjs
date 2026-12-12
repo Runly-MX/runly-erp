@@ -18,8 +18,10 @@ import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { validateEnvelopeV2 } from '../../../packages/local-identity/src/commerce-v2.js'
 import { lineTotals as serverLineTotals } from '../../api/src/routes/pos/pos-contracts.js'
 import { createPosSessionService } from '../../api/src/routes/pos/pos-session-service.js'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(DEBUG_EXE, { kind: 'debug' })
 // Release pass: the release-lab build in its own marked per-run folder (scripts/lab-release.mjs, F02-F).
 const RELEASE_EXE = RELEASE_LAB_EXE
 const REL = releaseRun('till-lab')

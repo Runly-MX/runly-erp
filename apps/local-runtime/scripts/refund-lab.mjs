@@ -18,8 +18,10 @@ import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { createPosRouter } from '../../api/src/routes/pos/pos-routes.js'
 import { createCatalogRouter } from '../../api/src/routes/catalog/index.js'
 import { createRunlyClient } from '../../../packages/sdk/src/index.js'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(EXE, { kind: 'debug' })
 const ROOT = join(tmpdir(), `runly-f02e2-lab-${process.pid}`)
 // Release pass (offline, latency): the release-lab build on a copy of terminal 2 in a marked per-run folder.
 //   node apps/local-runtime/scripts/build-pos.mjs lab   (release-lab build; release pass in a marked per-run folder, scripts/lab-release.mjs)

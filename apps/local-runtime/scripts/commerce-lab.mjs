@@ -20,8 +20,10 @@ import { createCatalogRouter } from '../../api/src/routes/catalog/index.js'
 import { createPosCommerceImportService } from '../../api/src/routes/pos/pos-commerce-import-service.js'
 import { createPosCommerceReconciliationService } from '../../api/src/routes/pos/pos-commerce-reconciliation-service.js'
 import { createRunlyClient } from '../../../packages/sdk/src/index.js'
+import { preflightOrExit } from './lab-preflight.mjs'
 
 const DEBUG_EXE = resolve(process.env.LAB_EXE ?? 'apps/local-runtime/src-tauri/target-pos/debug/runly_local_runtime.exe')
+preflightOrExit(DEBUG_EXE, { kind: 'debug' })
 const ROOT = join(tmpdir(), `runly-f02e-lab-${process.pid}`)
 const DATA = { t1: join(ROOT, 't1'), t2: join(ROOT, 't2') }
 const SHOTS = process.env.LAB_SHOTS ?? join(tmpdir(), 'runly-f02e-shots')
