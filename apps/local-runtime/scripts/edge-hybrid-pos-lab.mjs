@@ -19,6 +19,7 @@ import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { startCentral } from '../../api/scripts/verify-edge-central.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
+import { createPosReceiptTemplateService } from '../../api/src/routes/pos/pos-receipt-template-service.js'
 
 const RUN = `f03c-hybrid-pos-${process.pid}-${randomUUID().slice(0, 8)}`
 const ROOT = join(tmpdir(), `runly-${RUN}`)
@@ -111,6 +112,11 @@ try {
   let token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
   const adminCall = (method, path, body) => edgeCall(`${URL_}${path}`, { method, ca, body, headers: { authorization: `Bearer ${token}`, 'x-runly-company-id': A } })
   const sync = async () => (await adminCall('POST', '/edge/sync/run')).body?.data
+  // F05-B: the central publishes a receipt design and assigns it before the Edge's first bundle (real service, real DB).
+  const tplSvc = createPosReceiptTemplateService({ prisma: B.db })
+  const ct = await tplSvc.create({ companyId: A, actorId: B.users.admin, input: { design: 'detallado', documentType: 'SALE', paper: 80, name: 'Central detallado' } })
+  await tplSvc.publish({ companyId: A, actorId: B.users.admin, id: ct.id, draftRevision: ct.draftRevision })
+  await tplSvc.assign({ companyId: A, actorId: B.users.admin, input: { documentType: 'SALE', scope: 'COMPANY', templateId: ct.id, pinnedVersion: null, revision: 0 } })
   const s1 = await sync()
   step('H1. hybrid Edge linked over pinned HTTPS and approved by fingerprint; it holds a delegation, the signed bundle, 30 + 1 delegated units and one folio range per register (central free stock 50 - 30 - 1 committed)',
     init.ok && link.linkState === 'AWAITING_APPROVAL' && s1?.linkState === 'ACTIVE' && s1.delegation && (await local(BULK)) === 30 && (await local(LAST)) === 1 && (await central(BULK)) === 50,
@@ -178,6 +184,17 @@ try {
   const folioNo = Number(String(h3.charge?.v?.folio ?? '').split('-').pop())
   step('H3. central DISCONNECTED: register 1 sells 2 under the delegation; the Edge confirms it with a folio inside the range the central delegated (Edge stock 30 -> 28)',
     h3.commit?.state === 'CONFIRMED_EDGE' && folioNo >= Number(fol.t1.rangeFrom) && folioNo <= Number(fol.t1.rangeTo) && (await local(BULK)) === 28, `${h3.commit?.state} folio=${h3.charge?.v?.folio} range=${fol.t1.rangeFrom}-${fol.t1.rangeTo} edge=${await local(BULK)} ${why(h3.commitRaw ?? h3.charge ?? {})}`)
+  // ---- HT1. F05-B: the central's design reaches the register through the hybrid Edge; the Edge cannot author designs ----
+  const posDoc = (t, a, x) => t.ev(([a, x]) => window.__TAURI_INTERNALS__.invoke('pos_doc', { action: a, args: x ?? {} }).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const htState = (await posDoc(T1, 'templates')).v?.templates
+  const h3Sale = (await posDoc(T1, 'sale', { saleId: h3.saleId })).v
+  const edgeList = await adminCall('GET', '/edge/admin/receipt-templates')
+  const edgeCreate = await adminCall('POST', '/edge/admin/receipt-templates', { design: 'moderno', documentType: 'SALE', paper: 80 })
+  const edgeAssign = await adminCall('PUT', '/edge/admin/receipt-templates-assignments', { documentType: 'SALE', scope: 'COMPANY', templateId: null, revision: 1 })
+  const edgeVersions = await E.db.posReceiptTemplateVersion.count(), edgeDrafts = await E.db.posReceiptTemplate.findMany({ select: { draftBody: true } })
+  step('HT1. F05-B under a HYBRID Edge: the design the central published reaches the Edge in its signed bundle (published version only, no draft content) and register 1 through the Edge; the Edge sale names that version; the Edge refuses to create or assign designs (central authority)',
+    htState?.active?.SALE?.version === 1 && htState.active.SALE.templateId === ct.id && h3Sale?.receipt?.presentation?.template?.version === 1 && edgeList.status === 200 && edgeCreate.status === 409 && edgeAssign.status === 409 && edgeVersions === 1 && edgeDrafts.every((d) => !d.draftBody?.blocks?.length),
+    `register=${JSON.stringify(htState?.active?.SALE ?? null).slice(0, 90)} sale=v${h3Sale?.receipt?.presentation?.template?.version} list=${edgeList.status} create=${edgeCreate.status}/${edgeCreate.body?.code} assign=${edgeAssign.status} versions=${edgeVersions}`)
   const hx1 = await T1.waitPhase('CONFIRMED')
   step('HX1. F04-E Edge sale on the customer display: the screen leaves "processing" only with the Edge verdict and shows success with the totals and change Rust confirmed (CONFIRMED_EDGE)',
     dispSave.v?.ok !== false && dispOpen.v?.ok === true && !!hx1 && hx1.text.includes(h3.commit?.sale?.change ?? '-') && hx1.text.includes(h3.commit?.sale?.total ?? '-'), `save=${why(dispSave)} open=${why(dispOpen)} view=${JSON.stringify(hx1 || await T1.customer()).slice(0, 200)}`)
@@ -239,6 +256,8 @@ try {
   const hc = [await sellLocal(T1, [[BULK.sku, 1]]), await sellLocal(T1, [[BULK.sku, 1]])]
   step('HC2. Edge down: register 1 enters CONTINGENCY_ACTIVE with the supervisor PIN and sells 2 units CONFIRMED_LOCAL from its contingency folios',
     hAct.v?.state === 'CONTINGENCY_ACTIVE' && hc.every((r) => r.charge?.v?.state === 'CONFIRMED_LOCAL'), `act=${hAct.v?.state ?? why(hAct)} ${hc.map((r) => r.charge?.v?.state ?? why(r.charge ?? r.prepared)).join(',')}`)
+  const hcSale = (await posDoc(T1, 'sale', { saleId: hc[0].charge?.v?.saleId })).v
+  step('HT2. F05-B in contingency under the hybrid Edge (Edge down): the CONFIRMED_LOCAL sale is issued with the design the register holds (central V1)', hcSale?.receipt?.presentation?.template?.version === 1, JSON.stringify(hcSale?.receipt?.presentation?.template ?? null).slice(0, 120))
   // ---- F04-B: Device Hub printer + drawer on register 1 through a supervised contingency (real binary, controlled receiver) ----
   const rc = { conns: [] }
   const rcSrv = net.createServer((so) => { const c = { chunks: [] }; rc.conns.push(c); so.on('data', (d) => c.chunks.push(d)); const fin = () => { c.buf ??= Buffer.concat(c.chunks) }; so.on('end', fin); so.on('close', fin); so.on('error', () => {}) }).listen(9105, '127.0.0.1')

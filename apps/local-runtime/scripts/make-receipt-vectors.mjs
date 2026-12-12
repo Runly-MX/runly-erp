@@ -96,6 +96,14 @@ const bad = {
   'too-many': { ...tb, blocks: [...tb.blocks, ...Array.from({ length: 40 }, (_, i) => ({ id: `s${i}`, type: 'spacer' }))] },
   'ok-text-digits': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Abierto de 9 a 18 h, tel. 55 1234' } }] },
   'ok-totalmente': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Totalmente artesanal' } }] },
+  // F05-B security: printer commands, NUL and bidi overrides never reach paper; a logo cannot point anywhere; a URL or
+  // braces are literal text (nothing is fetched, nothing is substituted).
+  'nul-char': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'a\u0000b' } }] },
+  'gs-cut': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'corte\u001dV\u0000' } }] },
+  'bidi-override': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'abc\u202edef' } }] },
+  'logo-src': { ...tb, blocks: [...tb.blocks.filter((b) => b.type !== 'logo'), { id: 'l', type: 'logo', props: { src: 'https://x.example/logo.png' } }] },
+  'ok-url-literal': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Visitanos en tienda.example' } }] },
+  'ok-braces-literal': { ...tb, blocks: [...tb.blocks, { id: 't', type: 'text', props: { text: 'Pide {{codigo}} en caja' } }] },
 }
 const validation = Object.entries(bad).map(([name, body]) => { const v = validateTemplate(body); return { name, body, ok: v.ok, codes: v.errors.map((e) => e.code) } })
 writeFileSync(new URL('../src-tauri/tests/receipt_template_vectors.json', import.meta.url), `${JSON.stringify({ layout: tvectors, validation }, null, 1)}\n`)

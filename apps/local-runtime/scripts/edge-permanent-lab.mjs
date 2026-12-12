@@ -179,6 +179,26 @@ try {
     s1.commit?.state === 'CONFIRMED_EDGE' && s2.commit?.state === 'CONFIRMED_EDGE' && String(o1?.taxAmount) === '6.9' && String(o1?.totalAmount) === '50' && String(o2?.taxAmount) === '0' && String(s1.charge?.v?.folio ?? '').startsWith('EA') && String(s2.charge?.v?.folio ?? '').startsWith('EB') && (await level(BULK)) === 38 && race === 'CONFIRMED_EDGE,VOIDED' && (await level(LAST)) === 0,
     `${s1.commit?.state}/${s2.commit?.state} tax=${o1?.taxAmount}/${o2?.taxAmount} total=${o1?.totalAmount} folios=${s1.charge?.v?.folio},${s2.charge?.v?.folio} stock=${await level(BULK)} race=${race} ${why(s1.commitRaw ?? s1.charge ?? s1.prepared ?? {})}`)
 
+  // ---- PT1. F05-B: receipt designs administered on the PERMANENT Edge (no central anywhere) ----
+  const posDoc = (t, a, x) => t.ev(([a, x]) => window.__TAURI_INTERNALS__.invoke('pos_doc', { action: a, args: x ?? {} }).then((v) => ({ ok: v?.ok !== false, v }), (e) => ({ ok: false, e: String(e) })), [a, x])
+  const TPL = '/edge/admin/receipt-templates'
+  const tc = await call('POST', TPL, { design: 'minimalista', documentType: 'SALE', paper: 80, name: 'Esquina' })
+  const tg = (await call('GET', `${TPL}/${tc.body?.data?.id}`)).body?.data
+  const forged = await call('PUT', `${TPL}/${tg?.id}`, { draftRevision: tg?.draftRevision, draftBody: { ...tg?.draftBody, blocks: [...(tg?.draftBody?.blocks ?? []), { id: 'forge', type: 'text', props: { text: 'TOTAL $0.00' } }] } })
+  const tgu = (await call('GET', `${TPL}/${tg?.id}`)).body?.data
+  const forgedPublish = await call('POST', `${TPL}/${tg?.id}/publish`, { draftRevision: tgu?.draftRevision })
+  const fixed = await call('PUT', `${TPL}/${tg?.id}`, { draftRevision: tgu?.draftRevision, draftBody: { ...tg?.draftBody, blocks: [{ id: 'mark', type: 'text', props: { text: 'DISENO EDGE V1' } }, ...tg.draftBody.blocks] } })
+  const tp = await call('POST', `${TPL}/${tg?.id}/publish`, { draftRevision: fixed.body?.data?.draftRevision })
+  const ta = await call('PUT', `${TPL}-assignments`, { documentType: 'SALE', scope: 'COMPANY', templateId: tg?.id, pinnedVersion: null, revision: 0 })
+  const ts = await T1.sync(URL_)
+  const pt = await sell(T1, [[BULK.sku, 1]])
+  const ptSale = (await posDoc(T1, 'sale', { saleId: pt.saleId })).v
+  const ptText = ((await posDoc(T1, 'preview', { kind: 'SALE', id: pt.saleId, paper: 80 })).v?.lines ?? []).map((l) => l.t ?? '').join('\n')
+  const tAudit = await db.auditLog.count({ where: { companyId: b.companyId, action: 'edge.receipt-template.published' } })
+  step('PT1. F05-B on the PERMANENT Edge with no central: the administrator creates a design from the Minimalista starter, a forged amount is saved as an invalid draft but cannot be published, the fixed draft publishes V1 (audited) and is assigned; register 1 installs it from the Edge and its Edge-confirmed sale names V1 and prints the design',
+    tc.status === 200 && forged.status === 200 && forgedPublish.status === 400 && tp.body?.data?.published?.version === 1 && ta.status === 200 && ts.v?.summary?.commercial?.receiptProfile?.templates?.installed === true && pt.commit?.state === 'CONFIRMED_EDGE' && ptSale?.receipt?.presentation?.template?.version === 1 && ptText.includes('DISENO EDGE V1') && tAudit === 1,
+    `create=${tc.status} forged=${forged.status}/${forgedPublish.status}:${forgedPublish.body?.code} publish=${tp.status} v${tp.body?.data?.published?.version} assign=${ta.status} install=${JSON.stringify(ts.v?.summary?.commercial?.receiptProfile?.templates ?? null)} sale=${pt.commit?.state} tpl=${JSON.stringify(ptSale?.receipt?.presentation?.template ?? null).slice(0, 80)} audit=${tAudit}`)
+
   // ---- P5. renewal with no cloud, restart, sessions ----
   const ren = await T1.inv('identity_renew', { apiUrl: URL_, identifier: ADMIN[0], password: ADMIN[1] })
   await edge.stop(); edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env })
@@ -276,6 +296,10 @@ try {
   step('C3. in contingency register 1 sells 2 units CONFIRMED_LOCAL with a folio from its contingency range, cannot exceed its quota (4 more of the 3 left), cannot refund; after a register restart it is still CONTINGENCY_ACTIVE and sells 1 more',
     c1.charge?.v?.state === 'CONFIRMED_LOCAL' && cFolio >= p1.v.lease.from && cFolio <= p1.v.lease.to && !beyond.charge?.ok && refund.v?.reason === 'REFUND_BLOCKED_IN_CONTINGENCY' && afterRelaunch.v?.state === 'CONTINGENCY_ACTIVE' && c2.charge?.v?.state === 'CONFIRMED_LOCAL',
     `${c1.charge?.v?.state} folio=${c1.charge?.v?.folio} beyond=${why(beyond.charge ?? beyond.prepared)} refund=${refund.v?.reason} relaunch=${afterRelaunch.v?.state} c2=${c2.charge?.v?.state ?? why(c2.charge ?? c2.prepared)}`)
+
+  const ctSale = (await posDoc(T1, 'sale', { saleId: c2.charge?.v?.saleId })).v
+  step('PT2. F05-B in contingency (Edge down): the contingency sale is issued with the design the register already holds (V1), never blocked by the missing Edge',
+    c2.charge?.v?.state === 'CONFIRMED_LOCAL' && ctSale?.receipt?.presentation?.template?.version === 1, JSON.stringify(ctSale?.receipt?.presentation?.template ?? why(c2.charge ?? {})).slice(0, 160))
 
   edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env })
   token = await adminLogin(URL_, ca, ADMIN[0], NEW_PASSWORD)

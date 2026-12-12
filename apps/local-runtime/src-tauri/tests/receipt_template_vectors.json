@@ -78047,6 +78047,748 @@
    },
    "ok": true,
    "codes": []
+  },
+  {
+   "name": "nul-char",
+   "body": {
+    "schema": "runly.receipt-template/v1",
+    "documentType": "SALE",
+    "paper": 58,
+    "blocks": [
+     {
+      "id": "logo-1",
+      "type": "logo"
+     },
+     {
+      "id": "businessName-2",
+      "type": "businessName"
+     },
+     {
+      "id": "address-3",
+      "type": "address"
+     },
+     {
+      "id": "contact-4",
+      "type": "contact"
+     },
+     {
+      "id": "taxId-5",
+      "type": "taxId"
+     },
+     {
+      "id": "branch-6",
+      "type": "branch"
+     },
+     {
+      "id": "separator-7",
+      "type": "separator"
+     },
+     {
+      "id": "docTitle-8",
+      "type": "docTitle"
+     },
+     {
+      "id": "folio-9",
+      "type": "folio"
+     },
+     {
+      "id": "refundReference-10",
+      "type": "refundReference"
+     },
+     {
+      "id": "dateTime-11",
+      "type": "dateTime"
+     },
+     {
+      "id": "register-12",
+      "type": "register"
+     },
+     {
+      "id": "operator-13",
+      "type": "operator"
+     },
+     {
+      "id": "separator-14",
+      "type": "separator"
+     },
+     {
+      "id": "items-15",
+      "type": "items"
+     },
+     {
+      "id": "separator-16",
+      "type": "separator"
+     },
+     {
+      "id": "subtotal-17",
+      "type": "subtotal"
+     },
+     {
+      "id": "taxes-18",
+      "type": "taxes"
+     },
+     {
+      "id": "total-19",
+      "type": "total"
+     },
+     {
+      "id": "separator-20",
+      "type": "separator"
+     },
+     {
+      "id": "payments-21",
+      "type": "payments"
+     },
+     {
+      "id": "separator-22",
+      "type": "separator"
+     },
+     {
+      "id": "thanks-23",
+      "type": "thanks"
+     },
+     {
+      "id": "promo-24",
+      "type": "promo"
+     },
+     {
+      "id": "policies-25",
+      "type": "policies"
+     },
+     {
+      "id": "notice-26",
+      "type": "notice"
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "text": "a\u0000b"
+      }
+     }
+    ]
+   },
+   "ok": false,
+   "codes": [
+    "TEXT_CONTROL"
+   ]
+  },
+  {
+   "name": "gs-cut",
+   "body": {
+    "schema": "runly.receipt-template/v1",
+    "documentType": "SALE",
+    "paper": 58,
+    "blocks": [
+     {
+      "id": "logo-1",
+      "type": "logo"
+     },
+     {
+      "id": "businessName-2",
+      "type": "businessName"
+     },
+     {
+      "id": "address-3",
+      "type": "address"
+     },
+     {
+      "id": "contact-4",
+      "type": "contact"
+     },
+     {
+      "id": "taxId-5",
+      "type": "taxId"
+     },
+     {
+      "id": "branch-6",
+      "type": "branch"
+     },
+     {
+      "id": "separator-7",
+      "type": "separator"
+     },
+     {
+      "id": "docTitle-8",
+      "type": "docTitle"
+     },
+     {
+      "id": "folio-9",
+      "type": "folio"
+     },
+     {
+      "id": "refundReference-10",
+      "type": "refundReference"
+     },
+     {
+      "id": "dateTime-11",
+      "type": "dateTime"
+     },
+     {
+      "id": "register-12",
+      "type": "register"
+     },
+     {
+      "id": "operator-13",
+      "type": "operator"
+     },
+     {
+      "id": "separator-14",
+      "type": "separator"
+     },
+     {
+      "id": "items-15",
+      "type": "items"
+     },
+     {
+      "id": "separator-16",
+      "type": "separator"
+     },
+     {
+      "id": "subtotal-17",
+      "type": "subtotal"
+     },
+     {
+      "id": "taxes-18",
+      "type": "taxes"
+     },
+     {
+      "id": "total-19",
+      "type": "total"
+     },
+     {
+      "id": "separator-20",
+      "type": "separator"
+     },
+     {
+      "id": "payments-21",
+      "type": "payments"
+     },
+     {
+      "id": "separator-22",
+      "type": "separator"
+     },
+     {
+      "id": "thanks-23",
+      "type": "thanks"
+     },
+     {
+      "id": "promo-24",
+      "type": "promo"
+     },
+     {
+      "id": "policies-25",
+      "type": "policies"
+     },
+     {
+      "id": "notice-26",
+      "type": "notice"
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "text": "corte\u001dV\u0000"
+      }
+     }
+    ]
+   },
+   "ok": false,
+   "codes": [
+    "TEXT_CONTROL"
+   ]
+  },
+  {
+   "name": "bidi-override",
+   "body": {
+    "schema": "runly.receipt-template/v1",
+    "documentType": "SALE",
+    "paper": 58,
+    "blocks": [
+     {
+      "id": "logo-1",
+      "type": "logo"
+     },
+     {
+      "id": "businessName-2",
+      "type": "businessName"
+     },
+     {
+      "id": "address-3",
+      "type": "address"
+     },
+     {
+      "id": "contact-4",
+      "type": "contact"
+     },
+     {
+      "id": "taxId-5",
+      "type": "taxId"
+     },
+     {
+      "id": "branch-6",
+      "type": "branch"
+     },
+     {
+      "id": "separator-7",
+      "type": "separator"
+     },
+     {
+      "id": "docTitle-8",
+      "type": "docTitle"
+     },
+     {
+      "id": "folio-9",
+      "type": "folio"
+     },
+     {
+      "id": "refundReference-10",
+      "type": "refundReference"
+     },
+     {
+      "id": "dateTime-11",
+      "type": "dateTime"
+     },
+     {
+      "id": "register-12",
+      "type": "register"
+     },
+     {
+      "id": "operator-13",
+      "type": "operator"
+     },
+     {
+      "id": "separator-14",
+      "type": "separator"
+     },
+     {
+      "id": "items-15",
+      "type": "items"
+     },
+     {
+      "id": "separator-16",
+      "type": "separator"
+     },
+     {
+      "id": "subtotal-17",
+      "type": "subtotal"
+     },
+     {
+      "id": "taxes-18",
+      "type": "taxes"
+     },
+     {
+      "id": "total-19",
+      "type": "total"
+     },
+     {
+      "id": "separator-20",
+      "type": "separator"
+     },
+     {
+      "id": "payments-21",
+      "type": "payments"
+     },
+     {
+      "id": "separator-22",
+      "type": "separator"
+     },
+     {
+      "id": "thanks-23",
+      "type": "thanks"
+     },
+     {
+      "id": "promo-24",
+      "type": "promo"
+     },
+     {
+      "id": "policies-25",
+      "type": "policies"
+     },
+     {
+      "id": "notice-26",
+      "type": "notice"
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "text": "abc‮def"
+      }
+     }
+    ]
+   },
+   "ok": false,
+   "codes": [
+    "TEXT_CONTROL"
+   ]
+  },
+  {
+   "name": "logo-src",
+   "body": {
+    "schema": "runly.receipt-template/v1",
+    "documentType": "SALE",
+    "paper": 58,
+    "blocks": [
+     {
+      "id": "businessName-2",
+      "type": "businessName"
+     },
+     {
+      "id": "address-3",
+      "type": "address"
+     },
+     {
+      "id": "contact-4",
+      "type": "contact"
+     },
+     {
+      "id": "taxId-5",
+      "type": "taxId"
+     },
+     {
+      "id": "branch-6",
+      "type": "branch"
+     },
+     {
+      "id": "separator-7",
+      "type": "separator"
+     },
+     {
+      "id": "docTitle-8",
+      "type": "docTitle"
+     },
+     {
+      "id": "folio-9",
+      "type": "folio"
+     },
+     {
+      "id": "refundReference-10",
+      "type": "refundReference"
+     },
+     {
+      "id": "dateTime-11",
+      "type": "dateTime"
+     },
+     {
+      "id": "register-12",
+      "type": "register"
+     },
+     {
+      "id": "operator-13",
+      "type": "operator"
+     },
+     {
+      "id": "separator-14",
+      "type": "separator"
+     },
+     {
+      "id": "items-15",
+      "type": "items"
+     },
+     {
+      "id": "separator-16",
+      "type": "separator"
+     },
+     {
+      "id": "subtotal-17",
+      "type": "subtotal"
+     },
+     {
+      "id": "taxes-18",
+      "type": "taxes"
+     },
+     {
+      "id": "total-19",
+      "type": "total"
+     },
+     {
+      "id": "separator-20",
+      "type": "separator"
+     },
+     {
+      "id": "payments-21",
+      "type": "payments"
+     },
+     {
+      "id": "separator-22",
+      "type": "separator"
+     },
+     {
+      "id": "thanks-23",
+      "type": "thanks"
+     },
+     {
+      "id": "promo-24",
+      "type": "promo"
+     },
+     {
+      "id": "policies-25",
+      "type": "policies"
+     },
+     {
+      "id": "notice-26",
+      "type": "notice"
+     },
+     {
+      "id": "l",
+      "type": "logo",
+      "props": {
+       "src": "https://x.example/logo.png"
+      }
+     }
+    ]
+   },
+   "ok": false,
+   "codes": [
+    "UNKNOWN_PROP"
+   ]
+  },
+  {
+   "name": "ok-url-literal",
+   "body": {
+    "schema": "runly.receipt-template/v1",
+    "documentType": "SALE",
+    "paper": 58,
+    "blocks": [
+     {
+      "id": "logo-1",
+      "type": "logo"
+     },
+     {
+      "id": "businessName-2",
+      "type": "businessName"
+     },
+     {
+      "id": "address-3",
+      "type": "address"
+     },
+     {
+      "id": "contact-4",
+      "type": "contact"
+     },
+     {
+      "id": "taxId-5",
+      "type": "taxId"
+     },
+     {
+      "id": "branch-6",
+      "type": "branch"
+     },
+     {
+      "id": "separator-7",
+      "type": "separator"
+     },
+     {
+      "id": "docTitle-8",
+      "type": "docTitle"
+     },
+     {
+      "id": "folio-9",
+      "type": "folio"
+     },
+     {
+      "id": "refundReference-10",
+      "type": "refundReference"
+     },
+     {
+      "id": "dateTime-11",
+      "type": "dateTime"
+     },
+     {
+      "id": "register-12",
+      "type": "register"
+     },
+     {
+      "id": "operator-13",
+      "type": "operator"
+     },
+     {
+      "id": "separator-14",
+      "type": "separator"
+     },
+     {
+      "id": "items-15",
+      "type": "items"
+     },
+     {
+      "id": "separator-16",
+      "type": "separator"
+     },
+     {
+      "id": "subtotal-17",
+      "type": "subtotal"
+     },
+     {
+      "id": "taxes-18",
+      "type": "taxes"
+     },
+     {
+      "id": "total-19",
+      "type": "total"
+     },
+     {
+      "id": "separator-20",
+      "type": "separator"
+     },
+     {
+      "id": "payments-21",
+      "type": "payments"
+     },
+     {
+      "id": "separator-22",
+      "type": "separator"
+     },
+     {
+      "id": "thanks-23",
+      "type": "thanks"
+     },
+     {
+      "id": "promo-24",
+      "type": "promo"
+     },
+     {
+      "id": "policies-25",
+      "type": "policies"
+     },
+     {
+      "id": "notice-26",
+      "type": "notice"
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "text": "Visitanos en tienda.example"
+      }
+     }
+    ]
+   },
+   "ok": true,
+   "codes": []
+  },
+  {
+   "name": "ok-braces-literal",
+   "body": {
+    "schema": "runly.receipt-template/v1",
+    "documentType": "SALE",
+    "paper": 58,
+    "blocks": [
+     {
+      "id": "logo-1",
+      "type": "logo"
+     },
+     {
+      "id": "businessName-2",
+      "type": "businessName"
+     },
+     {
+      "id": "address-3",
+      "type": "address"
+     },
+     {
+      "id": "contact-4",
+      "type": "contact"
+     },
+     {
+      "id": "taxId-5",
+      "type": "taxId"
+     },
+     {
+      "id": "branch-6",
+      "type": "branch"
+     },
+     {
+      "id": "separator-7",
+      "type": "separator"
+     },
+     {
+      "id": "docTitle-8",
+      "type": "docTitle"
+     },
+     {
+      "id": "folio-9",
+      "type": "folio"
+     },
+     {
+      "id": "refundReference-10",
+      "type": "refundReference"
+     },
+     {
+      "id": "dateTime-11",
+      "type": "dateTime"
+     },
+     {
+      "id": "register-12",
+      "type": "register"
+     },
+     {
+      "id": "operator-13",
+      "type": "operator"
+     },
+     {
+      "id": "separator-14",
+      "type": "separator"
+     },
+     {
+      "id": "items-15",
+      "type": "items"
+     },
+     {
+      "id": "separator-16",
+      "type": "separator"
+     },
+     {
+      "id": "subtotal-17",
+      "type": "subtotal"
+     },
+     {
+      "id": "taxes-18",
+      "type": "taxes"
+     },
+     {
+      "id": "total-19",
+      "type": "total"
+     },
+     {
+      "id": "separator-20",
+      "type": "separator"
+     },
+     {
+      "id": "payments-21",
+      "type": "payments"
+     },
+     {
+      "id": "separator-22",
+      "type": "separator"
+     },
+     {
+      "id": "thanks-23",
+      "type": "thanks"
+     },
+     {
+      "id": "promo-24",
+      "type": "promo"
+     },
+     {
+      "id": "policies-25",
+      "type": "policies"
+     },
+     {
+      "id": "notice-26",
+      "type": "notice"
+     },
+     {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "text": "Pide {{codigo}} en caja"
+      }
+     }
+    ]
+   },
+   "ok": true,
+   "codes": []
   }
  ]
 }
