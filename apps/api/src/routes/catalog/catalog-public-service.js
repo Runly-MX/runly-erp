@@ -16,7 +16,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
     const rows = await prisma.$queryRawUnsafe(
       `SELECT p.id, p.name, p.slug, p.description, p.product_type,
               p.price, p.compare_price, p.currency,
-              p.stock, p.track_stock, p.cover_asset_id, p.images,
+              p.stock::float8 AS stock, p.track_stock, p.cover_asset_id, p.images,
               p.category_id, c.name AS category_name, c.slug AS category_slug
        FROM catalog_product p
        LEFT JOIN catalog_category c ON c.id = p.category_id AND c.company_id = p.company_id
@@ -55,7 +55,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
     const rows = await prisma.$queryRawUnsafe(`
       SELECT p.id, p.name, p.slug, p.description, p.product_type,
              p.price, p.compare_price, p.currency, p.weight,
-             p.stock, p.track_stock, p.attributes, p.cover_asset_id, p.images,
+             p.stock::float8 AS stock, p.track_stock, p.attributes, p.cover_asset_id, p.images,
              p.category_id, p.created_at,
              c.name AS category_name, c.slug AS category_slug
       FROM catalog_product p
@@ -72,7 +72,7 @@ export function createCatalogPublicService({ prisma, supabaseAdmin = null }) {
     const [product] = await images.resolveImageUrls(rows, { companyId })
     if (product.product_type === 'VARIABLE') {
       product.variants = await prisma.$queryRaw`
-        SELECT id, option_values, CASE WHEN price_inherited THEN (SELECT p.price FROM catalog_product p WHERE p.id=product_id AND p.company_id=${companyId}::uuid) ELSE price END AS price, compare_price, stock, cover_asset_id, sku
+        SELECT id, option_values, CASE WHEN price_inherited THEN (SELECT p.price FROM catalog_product p WHERE p.id=product_id AND p.company_id=${companyId}::uuid) ELSE price END AS price, compare_price, stock::float8 AS stock, cover_asset_id, sku
         FROM catalog_product_variant
         WHERE product_id = ${product.id}::uuid
           AND company_id = ${companyId}::uuid

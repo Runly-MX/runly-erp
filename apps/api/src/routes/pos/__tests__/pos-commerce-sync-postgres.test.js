@@ -66,7 +66,7 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     const service = (quantity = '1') => ({ productId: free.id, quantity, unitPrice: '50.00', taxRate: '0', tracked: false, sku: 'SRV-1', name: 'Servicio' });
     return { company, actor, outlet, terminal, product, free, device, keys, term, line, service, series: s, lease };
   }
-  const outlet = async (f) => (await db.catalogStockBalance.findFirst({ where: { productId: f.product.id, outletId: f.outlet.id } })).quantity;
+  const outlet = async (f) => (await db.catalogStockBalance.findFirst({ where: { productId: f.product.id, outletId: f.outlet.id } })).quantity.toNumber();
   const quotaOf = (f) => db.posTerminalStockQuota.findFirst({ where: { terminalId: f.terminal.id, productId: f.product.id } });
 
   it('a full offline day (open, sales, movements, close) consolidates once; a lost reply replays without duplicates', async () => {

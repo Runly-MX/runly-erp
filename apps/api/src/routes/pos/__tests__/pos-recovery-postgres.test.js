@@ -102,7 +102,7 @@ describe('Commerce phase 1 — real PostgreSQL transactions', { skip: !url }, ()
     const full = await f.run('refund',{...input,expectedVersion:a.order.version,lines:[{orderLineId:f.order.lines[0].id,quantity:'2',restock:true}],payments:[{paymentId:paid.payment.id,amount:'66.66'}]}, {orderId:f.order.id});
     assert.equal(full.order.status,'REFUNDED'); assert.equal(full.order.paidAmount,'99.99');
     assert.equal(await db.catalogStockMovement.count({where:{companyId:f.company.id,sourceType:{in:['POS_SALE','POS_REFUND']}}}),0);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,1);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),1);
     assert.equal((await svc.expectedCash(f.company.id,f.session.id)).expectedCashAmount,'0.00');
     await assert.rejects(f.run('refund',{...input,expectedVersion:full.order.version},{orderId:f.order.id}),code('INVALID_TRANSITION'));
   });
@@ -142,7 +142,7 @@ describe('Commerce phase 1 — real PostgreSQL transactions', { skip: !url }, ()
     const h=await fixture({tracked:true});
     await assert.rejects(pay(h),code('INSUFFICIENT_STOCK'));
     assert.equal(await db.posPayment.count({where:{orderId:h.order.id}}),0);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:h.product.id}})).stock,1);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:h.product.id}})).stock),1);
   });
 
   it('freezes included/excluded tax and catalog price, with authorized explicit discounts', async () => {

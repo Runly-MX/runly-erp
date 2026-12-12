@@ -76,7 +76,7 @@ describe('F02-E2 offline refunds on PostgreSQL', { skip: !url }, () => {
     const service = (quantity = '1') => ({ productId: free.id, quantity, unitPrice: '50.00', taxRate: '0', tracked: false, sku: 'SRV-1', name: 'Servicio' });
     return { company, actor, boss, outlet, product, device, term, line, service };
   }
-  const outletStock = async (f) => (await db.catalogStockBalance.findFirst({ where: { productId: f.product.id, outletId: f.outlet.id } })).quantity;
+  const outletStock = async (f) => (await db.catalogStockBalance.findFirst({ where: { productId: f.product.id, outletId: f.outlet.id } })).quantity.toNumber();
 
   it('successive partial refunds consolidate once with exact amounts, own folios, REFUND_OUT, stock by disposition and the close', async () => {
     const f = await tenant();

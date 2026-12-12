@@ -151,7 +151,7 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
         await prisma.$transaction(async (tx) => {
           await commands.lock(tx, `catalog:item:${identity.companyId}:${s.productId}:${s.variantId ?? 'base'}`)
           const bal = await tx.catalogStockBalance.findFirst({ where: { companyId: identity.companyId, productId: s.productId, variantId: s.variantId ?? null, outletId: identity.outletId } })
-          const quantity = Math.min(s.releaseRequested, Math.max(bal?.quantity ?? 0, 0))
+          const quantity = Math.min(s.releaseRequested, Math.max(Number(bal?.quantity ?? 0), 0))
           if (quantity < 1) return
           const [{ id: requestId }] = await tx.$queryRaw`SELECT uuidv7()::text AS id`
           await stock.move(tx, { companyId: identity.companyId, actorId: null, productId: s.productId, variantId: s.variantId, outletId: identity.outletId, delta: -quantity,
@@ -277,7 +277,7 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
     const balances = applied.length ? await prisma.catalogStockBalance.findMany({ where: { companyId: identity.companyId, outletId: identity.outletId, productId: { in: applied.map((a) => a.productId) } } }) : []
     const series = await prisma.posReceiptSeries.findMany({ where: { companyId: identity.companyId, outletId: identity.outletId }, select: { code: true, status: true, nextNumber: true, maxNumber: true } })
     return { linkState: up.linkState,
-      stock: applied.map((a) => ({ productId: a.productId, variantId: a.variantId, assigned: a.appliedAssigned, onHand: balances.find((b) => b.productId === a.productId && (b.variantId ?? null) === (a.variantId ?? null))?.quantity ?? 0 })),
+      stock: applied.map((a) => ({ productId: a.productId, variantId: a.variantId, assigned: a.appliedAssigned, onHand: balances.find((b) => b.productId === a.productId && (b.variantId ?? null) === (a.variantId ?? null))?.quantity?.toNumber() ?? 0 })),
       folios: series.map((s) => ({ code: s.code, status: s.status, available: s.status === 'ACTIVE' ? Math.max(0, Number(s.maxNumber) - Number(s.nextNumber) + 1) : 0 })), url: up.url, centralInstanceId: up.centralInstanceId, installationId: up.installationId,
       delegation: d ? { generation: d.generation, notBefore: d.notBefore, notAfter: d.notAfter } : null, delegationRefusal: st.lastDelegationRefusal ?? null,
       trust: { version: up.pinnedTrust.trustVersion, keys: up.pinnedTrust.keys.map((k) => k.kid), retired: up.pinnedTrust.retired, recoveryPinned: !!up.pinnedTrust.recoveryKey }, minGeneration: up.minGeneration ?? 0,

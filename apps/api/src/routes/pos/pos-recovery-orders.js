@@ -1,5 +1,6 @@
 import { createCatalogSellablesService } from '../catalog/catalog-sellables-service.js';
 import { fail, json } from './pos-contracts.js';
+import { assertSaleQuantity } from '../../lib/commerce-quantity.js';
 import { createPosScopeService } from './pos-scope-service.js';
 import { createPosModifierService } from './pos-modifier-service.js';
 import { occupyTable } from './pos-bookings-adapter.js';
@@ -55,7 +56,7 @@ export function createPosRecoveryOrders({ commands, store }) {
     if (product.productType === 'VARIABLE' && !data.variantId) fail('VARIANT_REQUIRED', 'Selecciona una variante.');
     const variant = data.variantId ? await store.row(tx, 'catalogProductVariant', ctx.companyId, data.variantId, { productId: product.id, enabled: true }) : null;
     await store.assertAvailable(tx, ctx.companyId, product.id, variant?.id, value.outletId);
-    if (product.trackStock && !store.decimal(data.quantity).isInteger()) fail('VALIDATION_ERROR', 'El artículo controlado requiere unidades enteras.', 400);
+    assertSaleQuantity(product, data.quantity, fail);
     await createPosScopeService({ prisma: tx }).guest(ctx.companyId, orderId, data.guestSeatId);
     const optionIds = (data.modifiers ?? []).map((m) => m.optionId);
     if (new Set(optionIds).size !== optionIds.length) fail('VALIDATION_ERROR', 'No repitas modificadores.', 400);
@@ -68,7 +69,7 @@ export function createPosRecoveryOrders({ commands, store }) {
     const totals = store.lineTotals({ quantity: data.quantity, unitPrice, taxRate, taxIncluded: commercial.tax.included });
     const line = await tx.posOrderLine.create({ data: {
       orderId, productId: product.id, variantId: variant?.id ?? null, productName: product.name,
-      sku: variant?.sku ?? product.sku, variantLabel:commercial.variantLabel, guestSeatId: data.guestSeatId, quantity: data.quantity,
+      sku: variant?.sku ?? product.sku, variantLabel:commercial.variantLabel, guestSeatId: data.guestSeatId, quantity: data.quantity, quantityUnit: product.quantityUnit,
       baseUnitPrice, unitPrice, priceVersion: commercial.priceVersion, taxIncluded: commercial.tax.included,
       taxRate, taxAmount: totals.taxAmount, totalAmount: totals.totalAmount, note: data.note, preparationTracked:true,
     } });
@@ -105,7 +106,7 @@ export function createPosRecoveryOrders({ commands, store }) {
     await createPosScopeService({ prisma: tx }).guest(ctx.companyId, orderId, data.guestSeatId);
     if (data.quantity && before.productId) {
       const product = await store.row(tx, 'catalogProduct', ctx.companyId, before.productId);
-      if (product.trackStock && !store.decimal(data.quantity).isInteger()) fail('VALIDATION_ERROR', 'El artículo controlado requiere unidades enteras.', 400);
+      assertSaleQuantity(product, data.quantity, fail);
     }
     const quantity = data.quantity ?? before.quantity;
     const discountAmount = mode === 'discount' ? data.amount : before.discountAmount;

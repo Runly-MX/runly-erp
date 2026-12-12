@@ -283,7 +283,7 @@ describe('Restaurant phase 4: same commerce engine, real PostgreSQL/API/SDK',{sk
     await f.api.updateKitchenLine(t.id,t.lines[0].id,{expectedVersion:r.data.line.version,status:'DELIVERED'},'token',opt());
     assert.equal((await f.api.getOrder(restaurant.id,'token')).data.status,'PAID');
     assert.equal(await db.catalogStockMovement.count({where:{sourceId:restaurant.id,sourceType:'POS_SALE'}}),1);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,0);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),0);
     assert.equal(await db.posPayment.count({where:{orderId:retail.id}}),0);assert.ok(paid.receiptId);
   });
 
@@ -373,6 +373,6 @@ describe('Restaurant phase 4: same commerce engine, real PostgreSQL/API/SDK',{sk
     const rs=await Promise.allSettled([pay(f,restaurant,s),pay(f,retail,s2,{},api(f,{prisma:peer}))]);
     assert.equal(rs.filter(r=>r.status==='fulfilled').length,1);assert.equal(rs.find(r=>r.status==='rejected').reason.code,'INSUFFICIENT_STOCK');
     assert.equal(await db.posPayment.count({where:{companyId:f.company.id}}),1);assert.equal(await db.catalogStockMovement.count({where:{companyId:f.company.id,sourceType:'POS_SALE'}}),1);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,0);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),0);
   });
 });

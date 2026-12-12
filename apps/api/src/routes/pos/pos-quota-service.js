@@ -41,6 +41,8 @@ export function createPosQuotaService({ prisma }) {
     for (const [v, w] of [[outletId, 'Sucursal'], [terminalId, 'Terminal'], [productId, 'Producto'], [requestId, 'Solicitud']]) need(v, w);
     if (variantId) need(variantId, 'Variante');
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) fail('VALIDATION_ERROR', 'Cantidad entera positiva requerida.', 400);
+    const unitRow = await prisma.catalogProduct.findFirst({ where: { id: productId, companyId }, select: { quantityUnit: true } });
+    if (unitRow && unitRow.quantityUnit !== 'PIECE') fail('FRACTIONAL_NOT_SUPPORTED', 'Los cupos de terminal aún no admiten artículos por peso, volumen o longitud (F05-C0 CP2).', 409);
     return prisma.$transaction(async (tx) => {
       const terminal = await tx.posTerminal.findFirst({ where: { id: terminalId, companyId, outletId, enabled: true } });
       if (!terminal) fail('NOT_FOUND', 'Terminal no encontrada en la sucursal.', 404);
@@ -54,7 +56,7 @@ export function createPosQuotaService({ prisma }) {
       const dup = await tx.posTerminalStockQuotaEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } });
       if (dup) return { replayed: true, quota: await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: dup.quotaId } }) };
       const bal = await tx.catalogStockBalance.findFirst({ where: { companyId, productId, variantId, outletId } });
-      const free = (bal?.quantity ?? 0) - await committedQuota(tx, companyId, outletId, productId, variantId);
+      const free = Number(bal?.quantity ?? 0) - await committedQuota(tx, companyId, outletId, productId, variantId);
       if (free < quantity) fail('INSUFFICIENT_STOCK', 'La sucursal no tiene existencias libres suficientes para este cupo.');
       let quota = (await tx.$queryRaw`SELECT id::text AS id FROM pos_terminal_stock_quota WHERE terminal_id = ${terminalId}::uuid AND product_id = ${productId}::uuid
         AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) AND status = 'ACTIVE' FOR UPDATE`)[0];

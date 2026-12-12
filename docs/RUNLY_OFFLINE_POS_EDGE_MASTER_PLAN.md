@@ -1131,3 +1131,11 @@ Informe: `docs/RUNLY_COMMERCE_F05B_TICKET_DESIGNER.md`; ADR `docs/superpowers/sp
 - **Mediciones (release-lab, diseño activo).** Confirmación desde la UI p50 14 / p95 41 ms (F04-E 16 / 18 ms, n = 10), invocación p95 10 ms, recibo con diseño p95 4 ms; objetivo 300 ms cumplido.
 - **Abierto.** B3-19 / S8 sin cambios. Migración Prisma `20270216000000_pos_receipt_templates` aplicada solo en bases desechables.
 - **Dictámenes.** Aislamiento de empresa, plantillas, versiones, operación sin conexión y seguridad: APTO. Editor, impresión, Edge y rendimiento: APTO CON CONDICIONES. Cierre de F05-B: APTO CON CONDICIONES. Piloto y producción: NO APTO. F05-C solo con autorización explícita.
+
+## 46. Anexo F05-C0 (parcial, 2026-12-12): unidades y cantidades fraccionarias, CP1 en línea
+
+Número de anexo provisional: coordinar con F05-A. Detalle, ADR, matriz de impacto y dictámenes: `docs/RUNLY_COMMERCE_F05C0_UNITS_WEIGHTED_SALES.md`.
+
+- **Hecho (CP1).** Cantidades exactas con escala 3 (`numeric`, aritmética Decimal), unidades `PIECE/KG/L/M` con mínimo e incremento por artículo, existencias y devoluciones fraccionarias exactas en el motor comercial en línea, migración aditiva `20270217000000_commerce_units_exact_quantities` que conserva los valores históricos. Verificado con PostgreSQL real desechable y oráculo entero independiente (recorrido 25 kg / 0.850 kg / devolución 0.300 kg, idempotencia, últimas existencias, acumulación), más 89 pruebas PostgreSQL de Commerce/POS existentes.
+- **Bloqueado explícitamente.** Cupos de terminal, delegaciones Edge y proyección sin conexión rechazan artículos no `PIECE` hasta CP2/CP3.
+- **Pendiente.** CP0, CP2 (SQLite/Rust, básculas, UI), CP3 (Edge, contingencia), CP4 (devoluciones sin conexión, documentos, Analytics, rendimiento) y pantalla de unidades en el catálogo. F05-C0 no está cerrada; producción y piloto siguen NO APTO.

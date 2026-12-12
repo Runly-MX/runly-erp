@@ -3253,6 +3253,9 @@ model CatalogProduct {
   commercialTaxRate Decimal? @db.Decimal(8, 4) @map("commercial_tax_rate")
   commercialTaxIncluded Boolean? @map("commercial_tax_included")
   priceVersion Int @default(1) @map("price_version")
+  quantityUnit String @default("PIECE") @map("quantity_unit")
+  quantityMin Decimal @default(1) @db.Decimal(12, 3) @map("quantity_min")
+  quantityStep Decimal @default(1) @db.Decimal(12, 3) @map("quantity_step")
   id              String   @id @default(uuid(7)) @db.Uuid
   companyId       String   @db.Uuid @map("company_id")
   categoryId      String?  @db.Uuid @map("category_id")
@@ -3266,7 +3269,7 @@ model CatalogProduct {
   comparePrice    Decimal? @db.Decimal(12, 4) @map("compare_price")
   currency        String   @default("USD")
   weight          Decimal? @db.Decimal(10, 3)
-  stock           Int      @default(0)
+  stock           Decimal  @default(0) @db.Decimal(14, 3)
   trackStock      Boolean  @default(false) @map("track_stock")
   attributes      Json     @default("[]")
   coverAssetId    String?  @db.Uuid @map("cover_asset_id")
@@ -3333,7 +3336,7 @@ model CatalogProductVariant {
   barcode       String?
   price         Decimal  @db.Decimal(12, 4)
   comparePrice  Decimal? @db.Decimal(12, 4) @map("compare_price")
-  stock         Int      @default(0)
+  stock         Decimal  @default(0) @db.Decimal(14, 3)
   coverAssetId  String?  @db.Uuid @map("cover_asset_id")
   enabled       Boolean  @default(true)
   createdAt     DateTime @default(now()) @map("created_at")
@@ -3358,7 +3361,7 @@ model CatalogStockMovement {
   companyId     String   @db.Uuid @map("company_id")
   productId     String   @db.Uuid @map("product_id")
   variantId     String?  @db.Uuid @map("variant_id")
-  quantityDelta Int      @map("quantity_delta")
+  quantityDelta Decimal  @db.Decimal(14, 3) @map("quantity_delta")
   reason        String?
   note          String?
   userId        String?  @db.Uuid @map("user_id")
@@ -3673,6 +3676,7 @@ model PosOrderLine {
   baseUnitPrice Decimal? @db.Decimal(12, 2) @map("base_unit_price")
   taxIncluded Boolean? @map("tax_included")
   priceVersion Int? @map("price_version")
+  quantityUnit String @default("PIECE") @map("quantity_unit")
   returnedQuantity Decimal @default(0) @db.Decimal(12, 3) @map("returned_quantity")
   sourceLineId String? @map("source_line_id")
   voided Boolean @default(false)
@@ -7255,7 +7259,7 @@ model CatalogStockBalance {
   variantId String? @db.Uuid @map("variant_id")
   outletId String? @db.Uuid @map("outlet_id")
   scope String
-  quantity Int @default(0)
+  quantity Decimal @default(0) @db.Decimal(14, 3)
   updatedAt DateTime @default(now()) @map("updated_at")
   @@index([companyId, productId])
   @@map("catalog_stock_balance")

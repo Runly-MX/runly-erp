@@ -90,7 +90,7 @@ export function createEdgeLocalAdminRouter({ prisma, admin, scope, topology, del
       const r = await stock.write({ companyId: scope.companyId, actorId: c.get('actorId') }, productId, { outletId: scope.outletId, variantId: null, quantityDelta: delta, reason: String(b.reason).trim().slice(0, 200), note: b.note ? String(b.note).slice(0, 500) : null }, String(b.requestId))
       const balance = (r.balances ?? []).find((x) => x.outletId === scope.outletId)
       await audit('edge.stock.adjusted', c.get('actorId'), { productId, delta })
-      return c.json({ data: { productId, quantity: balance?.quantity ?? null } })
+      return c.json({ data: { productId, quantity: balance ? Number(balance.quantity) : null } })
     } catch (err) {
       if (err?.code && err.status && err.status < 500) return c.json({ error: err.message, code: err.code }, err.status)
       throw err

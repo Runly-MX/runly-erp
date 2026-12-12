@@ -25,7 +25,7 @@ export function createCatalogSellablesService({ prisma, supabaseAdmin }) {
     // F02-B: units held by terminal quotas are not available to the outlet's online sales.
     const quotas = typeof tx.posTerminalStockQuota?.findMany === 'function' ? await tx.posTerminalStockQuota.findMany({ where: { companyId: current.companyId, outletId: current.outletId, productId: { in: ids }, status: 'ACTIVE' } }) : [];
     const held = (b) => quotas.filter((q) => q.productId === b.productId && (q.variantId ?? null) === (b.variantId ?? null)).reduce((n, q) => n + q.assigned - q.consumed, 0);
-    return { ...current, policies, configs, balances: balances.map((b) => (b.outletId === current.outletId ? { ...b, quantity: b.quantity - held(b) } : b)) };
+    return { ...current, policies, configs, balances: balances.map((b) => (b.outletId === current.outletId ? { ...b, quantity: decimal(b.quantity).minus(held(b)) } : b)) };
   }
 
   function dto(product, variant, current) {
@@ -33,10 +33,10 @@ export function createCatalogSellablesService({ prisma, supabaseAdmin }) {
     const config = variant ? current.configs.find((c) => c.productId === product.id && c.variantId === variant.id) : parent;
     const policy = current.policies.find((p) => p.productId === product.id);
     const enabled = policy?.enabled ?? (product.posEnabled && parent?.availableInPos !== false);
-    const stock = current.balances.find((b) => b.productId === product.id && b.variantId === (variant?.id ?? null) && b.outletId === current.outletId)?.quantity ?? 0;
-    const unallocatedStock = current.balances.find((b) => b.productId === product.id && b.variantId === (variant?.id ?? null) && b.outletId === null)?.quantity ?? 0;
+    const stock = current.balances.find((b) => b.productId === product.id && b.variantId === (variant?.id ?? null) && b.outletId === current.outletId)?.quantity ?? decimal(0);
+    const unallocatedStock = current.balances.find((b) => b.productId === product.id && b.variantId === (variant?.id ?? null) && b.outletId === null)?.quantity ?? decimal(0);
     const reason = !product.enabled || variant?.enabled === false ? 'DISABLED' : !enabled || (variant && config?.availableInPos === false) ? 'NOT_AVAILABLE_AT_OUTLET'
-      : product.currency !== current.settings.currency ? 'CURRENCY_MISMATCH' : product.trackStock && stock <= 0 ? 'OUT_OF_STOCK_AT_OUTLET' : null;
+      : product.currency !== current.settings.currency ? 'CURRENCY_MISMATCH' : product.trackStock && decimal(stock).lte(0) ? 'OUT_OF_STOCK_AT_OUTLET' : null;
     return { id: variant?.id ?? product.id, productId: product.id, variantId: variant?.id ?? null,
       productType: product.productType, name: product.name, categoryId: product.categoryId, categoryName: product.category?.companyId===current.companyId ? product.category.name : null,
       optionValues: variant?.optionValues ?? {}, variantLabel: variant ? Object.values(variant.optionValues ?? {}).join(' / ') || null : null,
@@ -45,10 +45,11 @@ export function createCatalogSellablesService({ prisma, supabaseAdmin }) {
       priceInherited: Boolean(variant?.priceInherited), priceVersion: variant && !variant.priceInherited ? variant.priceVersion : product.priceVersion,
       tax: { rate: decimal(product.commercialTaxRate ?? current.settings.defaultTaxRate).toFixed(4), included: product.commercialTaxIncluded ?? current.settings.pricesIncludeTax },
       requiresVariant: product.productType === 'VARIABLE' && !variant, trackStock: product.trackStock,
-      stock: product.trackStock ? stock : null, unallocatedStock: product.trackStock ? unallocatedStock : null,
-      stockState: !product.trackStock ? 'UNTRACKED' : stock > 0 ? 'AVAILABLE' : unallocatedStock > 0 ? 'UNALLOCATED' : 'OUT_OF_STOCK',
+      stock: product.trackStock ? decimal(stock).toNumber() : null, unallocatedStock: product.trackStock ? decimal(unallocatedStock).toNumber() : null,
+      quantityUnit: product.quantityUnit, quantityMin: decimal(product.quantityMin).toFixed(3), quantityStep: decimal(product.quantityStep).toFixed(3),
+      stockState: !product.trackStock ? 'UNTRACKED' : decimal(stock).gt(0) ? 'AVAILABLE' : decimal(unallocatedStock).gt(0) ? 'UNALLOCATED' : 'OUT_OF_STOCK',
       available: !reason, unavailableReason: reason,
-      unavailableMessage: reason === 'OUT_OF_STOCK_AT_OUTLET' && unallocatedStock > 0 ? 'Hay existencias «Sin asignar»; asígnalas a esta sucursal.' : messages[reason] ?? null,
+      unavailableMessage: reason === 'OUT_OF_STOCK_AT_OUTLET' && decimal(unallocatedStock).gt(0) ? 'Hay existencias «Sin asignar»; asígnalas a esta sucursal.' : messages[reason] ?? null,
       requiresPreparation: config?.requiresPreparation ?? parent?.requiresPreparation ?? true,
       imageUrl: null,
     };
@@ -129,8 +130,11 @@ export function createCatalogSellablesService({ prisma, supabaseAdmin }) {
       const current = await scope(tx, companyId, outletId);
       const products = await tx.catalogProduct.findMany({ where: { companyId, id: { in: productIds } }, include: { variants: { where: { companyId } }, category: true }, orderBy: { id: 'asc' } });
       const support = await context(tx, products, current);
+      // F05-C0: the offline engines (SQLite/Rust, Edge) still count whole pieces, so non-piece items stay blocked there until CP2/CP3.
+      const blocked = (p, row) => (p.quantityUnit === 'PIECE' ? row : { ...row, available: false, unavailableReason: 'UNIT_NOT_SUPPORTED_OFFLINE',
+        unavailableMessage: 'Este artículo se vende por peso, volumen o longitud: solo se cobra con conexión a la instancia.' });
       return { currency: current.settings.currency, products: products.map((p) => ({ productId: p.id,
-        rows: p.productType === 'VARIABLE' ? p.variants.map((v) => dto(p, v, support)) : [dto(p, null, support)] })) };
+        rows: (p.productType === 'VARIABLE' ? p.variants.map((v) => dto(p, v, support)) : [dto(p, null, support)]).map((row) => blocked(p, row)) })) };
     }, { isolationLevel: 'RepeatableRead', timeout: 20000 });
   }
 

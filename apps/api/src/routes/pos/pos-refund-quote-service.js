@@ -9,7 +9,7 @@ export function createPosRefundQuoteService({prisma}) {
       if(!line)fail('NOT_FOUND','Línea no encontrada.',404);
       const qty=decimal(input.quantity),remaining=decimal(line.quantity).minus(line.returnedQuantity);
       const stockSource=await tx.catalogStockMovement.findFirst({where:{companyId:value.companyId,sourceType:'POS_SALE',sourceId:value.id,sourceLineId:line.id,balanceApplied:true}});
-      if(qty.lte(0) || (stockSource && !qty.isInteger()))fail('VALIDATION_ERROR','La devolución controlada requiere unidades enteras positivas.',400);
+      if(qty.lte(0) || qty.decimalPlaces()>3 || (line.quantityUnit==='PIECE' && stockSource && !qty.isInteger()))fail('VALIDATION_ERROR','Cantidad de devolución inválida para la unidad de la venta.',400);
       if(qty.gt(remaining))fail('VALIDATION_ERROR','La cantidad excede lo pendiente de devolución.',400);
       const previous=await tx.posRefundLine.findMany({where:{orderLineId:line.id}});
       const total=qty.eq(remaining)?decimal(line.totalAmount).minus(sum(previous,'amount')):money(decimal(line.totalAmount).times(qty).div(line.quantity));
@@ -46,7 +46,7 @@ export function createPosRefundQuoteService({prisma}) {
       for(const d of documents){
         const original=await tx.catalogStockMovement.findFirst({where:{companyId,sourceType:'POS_SALE',sourceId:orderId,sourceLineId:d.line.id,balanceApplied:true}});
         result.push({orderLineId:d.line.id,quantity:d.quantity,amount:d.amount,subtotalAmount:d.subtotalAmount,taxAmount:d.taxAmount,
-          restock:d.restock,stockRestorable:Boolean(original)&&decimal(d.quantity).isInteger(),stockMessage:original?null:'Sin salida comercial registrada: no se crearán existencias.'});
+          restock:d.restock,stockRestorable:Boolean(original),stockMessage:original?null:'Sin salida comercial registrada: no se crearán existencias.'});
       }
       return commerceDto({orderId,expectedVersion:order.version,currency:order.currency,lines:result,totalAmount:amount(total),
         taxAmount:amount(sum(documents,'taxAmount')),subtotalAmount:amount(sum(documents,'subtotalAmount')),payments});

@@ -58,19 +58,19 @@ describe('Commerce phase 2 - real branch ledger and sellables',{skip:!url},()=>{
     const f=await fixture();const rows=await stock.balances(f.company.id,f.product.id);
     assert.equal(rows[0].outletName,'Sin asignar');assert.equal(rows[0].quantity,5);
     const attempt=key();const a=await allocate(f,3,undefined,undefined,attempt),b=await allocate(f,3,undefined,undefined,attempt);
-    assert.deepEqual(a,b);assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,5);
+    assert.deepEqual(a,b);assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),5);
     const balances=await stock.balances(f.company.id,f.product.id);assert.equal(balances.reduce((s,b)=>s+b.quantity,0),5);
     assert.equal(balances.find((b)=>b.outletId===null).quantity,2);
     await assert.rejects(allocate(f,3),code('INSUFFICIENT_STOCK'));
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,5);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),5);
   });
   it('sells a controlled simple product only on final capture, including retry after partial payments',async()=>{
     const f=await fixture();await allocate(f,3);const o=await order(f);
     const partial=await pay(f,o,'20.00');assert.equal(await db.catalogStockMovement.count({where:{sourceType:'POS_SALE',sourceId:o.id}}),0);
     const attempt=key();const a=await pay(f,partial.order,'80.00',attempt),b=await pay(f,partial.order,'80.00',attempt,other);
-    assert.deepEqual(a,b);assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,4);
+    assert.deepEqual(a,b);assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),4);
     assert.equal(await db.catalogStockMovement.count({where:{sourceType:'POS_SALE',sourceId:o.id}}),1);
-    assert.equal((await db.catalogStockBalance.findFirst({where:{productId:f.product.id,outletId:f.outlet.id}})).quantity,2);
+    assert.equal(Number((await db.catalogStockBalance.findFirst({where:{productId:f.product.id,outletId:f.outlet.id}})).quantity),2);
   });
   it('sells a specific variant, inherits price only when requested and never touches another variant',async()=>{
     const f=await fixture({variable:true});
@@ -87,9 +87,9 @@ describe('Commerce phase 2 - real branch ledger and sellables',{skip:!url},()=>{
     assert.equal(Number(web.variants.find((v)=>v.id===b.id).price),100);
     assert.equal(Number((await createCatalogProductService({prisma:db}).getFullProductById({companyId:f.company.id,id:f.product.id})).variants.find((v)=>v.id===b.id).price),100);
     const o=await order(f,{variantId:a.id});assert.equal(o.lines[0].unitPrice,'50.00');await pay(f,o);
-    assert.equal((await db.catalogProductVariant.findUnique({where:{id:a.id}})).stock,1);
-    assert.equal((await db.catalogProductVariant.findUnique({where:{id:b.id}})).stock,3);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,0);
+    assert.equal(Number((await db.catalogProductVariant.findUnique({where:{id:a.id}})).stock),1);
+    assert.equal(Number((await db.catalogProductVariant.findUnique({where:{id:b.id}})).stock),3);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),0);
     const match=(await sellables.scan(f.company.id,{outletId:f.outlet.id,code:'00111'})).matches[0];
     assert.equal(match.variantId,a.id);assert.equal(match.sku,'CAFE-S');assert.equal(match.variantLabel,'Chico');assert.equal(match.categoryName,'Bebidas');
   });
@@ -146,7 +146,7 @@ describe('Commerce phase 2 - real branch ledger and sellables',{skip:!url},()=>{
     const b=await order(f,{terminal,session});
     const races=await Promise.allSettled([pay(f,a),pay(f,b,b.remainingAmount,key(),other,session)]);
     assert.equal(races.filter((r)=>r.status==='fulfilled').length,1);assert.equal(races.find((r)=>r.status==='rejected').reason.code,'INSUFFICIENT_STOCK');
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,0);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),0);
     assert.equal(await db.posPayment.count({where:{companyId:f.company.id}}),1);
     const g=await fixture({initial:1});await allocate(g,1);let o=await order(g);
     o=await g.run('addLine',{expectedVersion:o.version,productId:g.product.id,quantity:'1'},{orderId:o.id});
@@ -164,7 +164,7 @@ describe('Commerce phase 2 - real branch ledger and sellables',{skip:!url},()=>{
     const request={...input,reason:'Regreso comprobado',sessionId:f.session.id,payments:quote.payments.filter((p)=>Number(p.amount)>0).map(({paymentId,amount})=>({paymentId,amount}))},attempt=key();
     const [a,b]=await Promise.all([f.run('refund',request,{orderId:o.id},attempt),f.run('refund',request,{orderId:o.id},attempt,other)]);
     assert.deepEqual(a,b);assert.equal(a.refund.lines[0].stockRestored,true);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,1);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),1);
     const original=await db.catalogStockMovement.findFirst({where:{sourceId:o.id,sourceType:'POS_SALE'}});
     assert.equal(await db.catalogStockMovement.count({where:{reversalOfId:original.id}}),1);
     const movement=(await admin.movements(f.company.id,f.product.id)).data.find((m)=>m.sourceType==='POS_REFUND');
@@ -175,19 +175,19 @@ describe('Commerce phase 2 - real branch ledger and sellables',{skip:!url},()=>{
     const f=await fixture({initial:-3});
     assert.equal((await stock.balances(f.company.id,f.product.id))[0].quantity,-3);
     await stock.write(f.ctx,f.product.id,{outletId:null,quantityDelta:3,reason:'Conteo del saldo anterior'},key());
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,0);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),0);
     const input={outletId:f.outlet.id,quantityDelta:2,reason:'Compra comprobada'},attempt=key();
     const [a,b]=await Promise.all([stock.write(f.ctx,f.product.id,input,attempt),stock.write(f.ctx,f.product.id,input,attempt)]);
-    assert.deepEqual(a,b);assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,2);
+    assert.deepEqual(a,b);assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),2);
     await assert.rejects(stock.write(f.ctx,f.product.id,{...input,quantityDelta:-3},key()),code('INSUFFICIENT_STOCK'));
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,2);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),2);
     assert.equal(await db.auditLog.count({where:{companyId:f.company.id,action:'catalog.stock.adjust'}}),2);
   });
   it('rolls back stock, aggregate, payment, receipt, audit and attempt response together',async()=>{
     const f=await fixture({initial:1});await allocate(f,1);const o=await order(f),attempt=key();
     const failing=db.$extends({query:{auditLog:{async create(){throw new Error('stock-audit-failure');}}}});
     await assert.rejects(pay(f,o,o.remainingAmount,attempt,createPosRecoveryService({prisma:failing})),/stock-audit-failure/);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,1);assert.equal(await db.posPayment.count({where:{orderId:o.id}}),0);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),1);assert.equal(await db.posPayment.count({where:{orderId:o.id}}),0);
     assert.equal(await db.catalogStockMovement.count({where:{sourceId:o.id}}),0);assert.equal(await db.posCommand.count({where:{companyId:f.company.id,key:attempt}}),0);
     await pay(f,o,o.remainingAmount,attempt);
   });

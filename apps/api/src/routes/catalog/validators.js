@@ -15,6 +15,10 @@ export const updateCategorySchema = z.object({
   position: z.number().int().min(0),
 }).partial().strict()
 
+// F05-C0: unit of sale and its minimum/increment, as decimal strings with up to three decimals.
+const qtyText = z.string().regex(/^\d{1,9}(?:\.\d{1,3})?$/).refine((v) => Number(v) > 0)
+const quantityRule = { quantity_unit: z.enum(['PIECE', 'KG', 'L', 'M']).optional(), quantity_min: qtyText.optional(), quantity_step: qtyText.optional() }
+
 export const createProductSchema = z.object({
   name:             z.string().min(1).max(200),
   slug:             z.string().min(1).max(200).regex(/^[a-z0-9-]+$/),
@@ -35,6 +39,7 @@ export const createProductSchema = z.object({
   meta_title:       z.string().max(160).optional().nullable(),
   meta_description: z.string().max(320).optional().nullable(),
   published:        z.boolean().default(false),
+  ...quantityRule,
 })
 
 export const updateProductSchema = z.object({
@@ -56,6 +61,7 @@ export const updateProductSchema = z.object({
   meta_title:       z.string().max(160).optional().nullable(),
   meta_description: z.string().max(320).optional().nullable(),
   published:        z.boolean(),
+  ...quantityRule,
   expectedVersion:  z.number().int().positive().optional(),
 }).partial().strict()
 

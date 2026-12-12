@@ -139,7 +139,7 @@ describe('Retail phase 3: real API, SDK, receipts and print attempts',{skip:!url
     await assert.rejects(pay(f,b),{code:'NOT_FOUND'});
     const responses=await Promise.allSettled([pay(f,a),pay(f,b,api,options(),{sessionId:s.id})]);
     assert.equal(responses.filter((r)=>r.status==='fulfilled').length,1);assert.equal(responses.find((r)=>r.status==='rejected').reason.code,'INSUFFICIENT_STOCK');
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,0);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),0);
   });
 
   it('previews partial refunds, restores once, preserves sale snapshot, and closes a reconciled cash box',async()=>{
@@ -149,7 +149,7 @@ describe('Retail phase 3: real API, SDK, receipts and print attempts',{skip:!url
     const quote=(await f.client.commerce.refundPreview(o.id,input,'token')).data;assert.equal(quote.totalAmount,'100.00');
     const body={...input,sessionId:f.session.id,reason:'Regreso',payments:quote.payments.filter((p)=>Number(p.amount)>0).map(({paymentId,amount})=>({paymentId,amount}))},attempt=options();
     const refunded=await f.client.commerce.refund(o.id,body,'token',attempt);assert.deepEqual(await f.client.commerce.refund(o.id,body,'token',attempt),refunded);
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,1);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),1);
     assert.deepEqual((await f.client.commerce.getReceipt(paid.receiptId,'token')).data,before);
     const refundReceipt=(await f.client.commerce.getReceipt(refunded.data.receiptId,'token')).data;assert.equal(refundReceipt.document.kind,'REFUND');assert.equal(refundReceipt.document.totals.totalAmount,'100.00');
     assert.equal((await f.client.commerce.expectedCash(f.session.id,'token')).data.expectedCashAmount,'100.00');
@@ -219,7 +219,7 @@ describe('Retail phase 3: real API, SDK, receipts and print attempts',{skip:!url
     assert.equal((await request('POST',`/pos/orders/${o.id}/payments`,{...payment,sessionId:f.session.id})).status,404);
     assert.equal(await db.posPayment.count({where:{orderId:o.id}}),0);
     assert.equal((await db.posOrder.findUnique({where:{id:o.id}})).status,'OPEN');
-    assert.equal((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock,2);
+    assert.equal(Number((await db.catalogProduct.findUnique({where:{id:f.product.id}})).stock),2);
   });
 
   it('keeps the counter with Caja: a table-service role can neither open a retail sale nor edit its cart',async()=>{

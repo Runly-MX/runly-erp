@@ -269,7 +269,7 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
 
     const rows = await prisma.$queryRawUnsafe(
       `SELECT p.id, p.name, p.slug, p.sku, p.barcode, p.category_id, p.pos_enabled, p.price_version, p.product_type, p.price, p.compare_price, p.currency,
-              p.stock, p.track_stock, p.cover_asset_id, p.published,
+              p.stock::float8 AS stock, p.quantity_unit, p.quantity_min::text AS quantity_min, p.quantity_step::text AS quantity_step, p.track_stock, p.cover_asset_id, p.published,
               p.created_at, c.name AS category_name,
               CASE
                 WHEN p.track_stock = false THEN 'ok'
@@ -399,7 +399,7 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
         (id, company_id, category_id, product_type, name, slug, description,
          sku, barcode, price, compare_price, currency, weight,
          stock, track_stock, attributes, cover_asset_id, images,
-         meta_title, meta_description, published)
+         meta_title, meta_description, published, quantity_unit, quantity_min, quantity_step)
       VALUES (
         COALESCE(${id}::uuid, uuidv7()),
         ${companyId}::uuid,
@@ -421,7 +421,10 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
         ${JSON.stringify(data.images ?? [])}::jsonb,
         ${data.meta_title ?? null},
         ${data.meta_description ?? null},
-        ${data.published ?? false}
+        ${data.published ?? false},
+        ${data.quantity_unit ?? 'PIECE'},
+        ${data.quantity_min ?? '1'}::numeric,
+        ${data.quantity_step ?? '1'}::numeric
       )
       RETURNING *
     `
@@ -452,6 +455,9 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
       meta_title:       data.meta_title,
       meta_description: data.meta_description,
       published:        data.published,
+      quantity_unit:    data.quantity_unit,
+      quantity_min:     data.quantity_min,
+      quantity_step:    data.quantity_step,
     }
     const entries = Object.entries(map).filter(([, v]) => v !== undefined)
     if (!entries.length) return getProductById({ companyId, id })
@@ -460,7 +466,11 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
     const sql = `UPDATE catalog_product SET ${setParts}, updated_at = now()
                  WHERE id = $1::uuid AND company_id = $${values.length + 2}::uuid AND enabled = true
                  RETURNING *`
-    const rows = await prisma.$queryRawUnsafe(sql, id, ...values, companyId)
+    const rows = await prisma.$queryRawUnsafe(sql, id, ...values, companyId).catch((e) => {
+      if (String(e?.message).includes('commerce_unit_locked')) fail('UNIT_LOCKED', 'La unidad no puede cambiar: el artículo ya tiene movimientos o ventas. Crea un artículo nuevo.', 409)
+      if (String(e?.message).includes('catalog_product_quantity_')) fail('VALIDATION_ERROR', 'Mínimo e incremento inválidos para la unidad elegida.', 400)
+      throw e
+    })
     return rows[0] ?? null
   }
 
