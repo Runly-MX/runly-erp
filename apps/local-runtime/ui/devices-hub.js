@@ -76,7 +76,9 @@
     const method = el('select'); for (const [v, t] of [['WINDOWS', 'Impresora instalada en Windows'], ['TCP', 'Red local: Ethernet o Wi-Fi (direccion IP)'], ['BLUETOOTH_COM', 'Bluetooth Classic (emparejada en Windows)']]) method.append(el('option', { value: v, textContent: t, selected: edit && (edit.transport.startsWith('WINDOWS') ? 'WINDOWS' : edit.transport) === v }))
     const name = el('input', { value: edit?.name ?? '', maxLength: 60, placeholder: 'Nombre (ej. Cocina)' })
     const profile = el('select'); for (const p of window.__profiles ?? []) profile.append(el('option', { value: p.id, textContent: p.label, selected: edit?.profile === p.id }))
-    const win = el('select'); for (const p of data.win) win.append(el('option', { value: p.name, textContent: `${p.name}${p.needsDialog ? ' - pide archivo, no apta' : ''}`, disabled: p.needsDialog, selected: edit?.target === p.name }))
+    // Nothing is preselected: without this option the browser would pick the first enabled printer (often a virtual one).
+    const win = el('select'); win.append(el('option', { value: '', textContent: 'Elige una impresora', selected: !edit?.target }))
+    for (const p of data.win) win.append(el('option', { value: p.name, textContent: `${p.name}${p.needsDialog ? ' - pide archivo, no apta' : p.virtual ? ' - virtual, no es de tickets' : ''}`, disabled: p.needsDialog, selected: edit?.target === p.name }))
     const winMode = el('select'); for (const [v, t] of [['WINDOWS_GDI', 'Controlador de Windows'], ['WINDOWS_RAW', 'ESC/POS directo']]) winMode.append(el('option', { value: v, textContent: t, selected: edit?.transport === v }))
     const paper = el('select'); for (const v of [58, 80]) paper.append(el('option', { value: v, textContent: `${v} mm`, selected: (edit?.paper ?? 80) === v }))
     const host = el('input', { value: edit?.host ?? '', placeholder: '192.168.1.50', maxLength: 253 }), port = el('input', { type: 'number', value: edit?.port ?? 9100, min: 9100, max: 9109, style: 'width:90px' })

@@ -35,7 +35,7 @@
     const sel = el('select')
     sel.append(el('option', { value: '', textContent: 'Sin impresora' }))
     const found = lst?.printers ?? []
-    for (const p of found) sel.append(el('option', { value: p.name, textContent: `${p.name}${p.default ? ' (predeterminada de Windows)' : ''}${p.needsDialog ? ' - pide archivo, no apta para tickets' : ''}${p.problem ? ` - ${P.explain(p.problem)}` : ''}`, selected: p.name === cfg.printer, disabled: p.needsDialog }))
+    for (const p of found) sel.append(el('option', { value: p.name, textContent: `${p.name}${p.default ? ' (predeterminada de Windows)' : ''}${p.needsDialog ? ' - pide archivo, no apta para tickets' : p.virtual ? ' - virtual, no es de tickets' : ''}${p.problem ? ` - ${P.explain(p.problem)}` : ''}`, selected: p.name === cfg.printer, disabled: p.needsDialog }))
     if (cfg.printer && !found.some((p) => p.name === cfg.printer)) sel.append(el('option', { value: cfg.printer, textContent: `${cfg.printer} (no encontrada en Windows)`, selected: true }))
     const alias = el('input', { value: cfg.alias ?? '', maxLength: 60, placeholder: 'Nombre corto (opcional)' })
     const adapter = el('select')

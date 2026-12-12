@@ -18,6 +18,32 @@ pub fn lab_raw_sink() -> Option<std::path::PathBuf> {
     std::env::var("RUNLY_LR_RAW_SINK_DIR").ok().filter(|v| !v.is_empty()).map(std::path::PathBuf::from)
 }
 
+/// Lab hygiene: the destination name labs configure for raw ESC/POS. It is not a Windows printer, so the lab never needs
+/// (or discovers) one of the user's printers; it resolves only while the controlled sink is active, otherwise
+/// PRINTER_NOT_FOUND like any missing printer. Never a fallback.
+pub const LAB_SINK_PRINTER: &str = "Runly Lab RAW sink";
+
+/// Raw jobs addressed to the lab destination while the sink is active (lab builds only).
+fn lab_sink_dispatch(task: &PrintTask) -> Option<Result<i64, String>> {
+    if task.adapter != "ESCPOS_RAW" || task.printer != LAB_SINK_PRINTER { return None; }
+    let dir = lab_raw_sink()?;
+    let r = (|| {
+        let b = task.bytes.as_ref().ok_or("RAW_PAYLOAD_MISSING")?;
+        if b.is_empty() || b.len() > crate::escpos::MAX_BYTES { return Err("RAW_PAYLOAD_SIZE".to_string()); }
+        std::fs::write(dir.join(format!("{}.bin", task.job_id)), b).map_err(|_| "RAW_SINK_WRITE".to_string())?;
+        if fault().as_deref() == Some("abort-after") { std::process::abort(); }
+        Ok(-1)
+    })();
+    Some(r)
+}
+
+/// Virtual printers that hand the job to an application or a file (OneNote, Print to PDF, XPS Writer, Fax). They stay
+/// selectable on purpose, but are labelled so nobody takes them for a ticket printer.
+pub fn is_virtual(driver: &str, port: &str) -> bool {
+    let d = driver.to_ascii_lowercase();
+    ["onenote", "print to pdf", "xps document writer", "fax"].iter().any(|k| d.contains(k)) || port.eq_ignore_ascii_case("PORTPROMPT:") || port.eq_ignore_ascii_case("nul:")
+}
+
 /// Debug builds only: the lab sends virtual-PDF jobs to its own folder instead of a dialog.
 pub fn lab_output_dir() -> Option<std::path::PathBuf> {
     if !crate::net::LAB_OVERRIDES { return None; }
@@ -42,7 +68,7 @@ pub fn net_dispatch(task: &PrintTask) -> Option<Result<i64, String>> {
 #[cfg(not(windows))]
 pub fn printers() -> Result<Value, String> { Ok(json!({ "ok": true, "supported": false, "printers": [], "default": null })) }
 #[cfg(not(windows))]
-pub fn print(task: &PrintTask, _output: Option<&Path>) -> Result<i64, String> { net_dispatch(task).unwrap_or_else(|| Err("PRINTING_UNSUPPORTED_PLATFORM".into())) }
+pub fn print(task: &PrintTask, _output: Option<&Path>) -> Result<i64, String> { net_dispatch(task).or_else(|| lab_sink_dispatch(task)).unwrap_or_else(|| Err("PRINTING_UNSUPPORTED_PLATFORM".into())) }
 #[cfg(not(windows))]
 pub fn job_status(_printer: &str, _job: i64) -> Value { json!({ "known": false }) }
 
@@ -51,7 +77,7 @@ pub use win::{job_status, print, printers};
 
 #[cfg(windows)]
 mod win {
-    use super::{fault, json, Path, PrintTask, Value};
+    use super::{fault, is_virtual, json, Path, PrintTask, Value};
     use crate::receipt::Line;
     use windows_sys::Win32::Foundation::{GetLastError, SIZE};
     use windows_sys::Win32::Graphics::Gdi::*;
@@ -114,7 +140,7 @@ mod win {
     pub fn printers() -> Result<Value, String> {
         let default = default_name();
         let list: Vec<Value> = enumerate()?.iter().map(|i| json!({ "name": i.name, "port": i.port, "driver": i.driver, "default": default.as_deref() == Some(i.name.as_str()),
-            "needsDialog": needs_dialog(i), "virtualPdf": i.driver.to_ascii_lowercase().contains("print to pdf"), "problem": problem(i) })).collect();
+            "needsDialog": needs_dialog(i), "virtualPdf": i.driver.to_ascii_lowercase().contains("print to pdf"), "virtual": is_virtual(&i.driver, &i.port), "problem": problem(i) })).collect();
         Ok(json!({ "ok": true, "supported": true, "printers": list, "default": default }))
     }
 
@@ -196,6 +222,7 @@ mod win {
             _ => {}
         }
         if let Some(r) = super::net_dispatch(task) { return r; }
+        if let Some(r) = super::lab_sink_dispatch(task) { return r; }
         let info = enumerate()?.into_iter().find(|i| i.name == task.printer).ok_or("PRINTER_NOT_FOUND")?;
         if let Some(p) = problem(&info) { return Err(p.into()); }
         if task.adapter == "ESCPOS_RAW" { return raw(task, &info); }
