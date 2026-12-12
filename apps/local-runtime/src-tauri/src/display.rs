@@ -57,8 +57,9 @@ fn project(phase: &str, lines: &Value, totals: &Value, currency: &Value, payment
 }
 fn welcome() -> Value { json!({ "phase": "WELCOME", "lines": [], "totals": {}, "payment": null }) }
 
-struct State { owner: Option<(String, String)>, last: Value, cart: Option<Value>, seq: u64, cfg: Value, closed_by_operator: bool, status: &'static str }
-static STATE: Mutex<State> = Mutex::new(State { owner: None, last: Value::Null, cart: None, seq: 0, cfg: Value::Null, closed_by_operator: false, status: "CLOSED" });
+/// `pending_sale`: the sale shown as PROCESSING (sent to the Edge, verdict pending); only ITS verdict may replace it.
+struct State { owner: Option<(String, String)>, last: Value, cart: Option<Value>, seq: u64, cfg: Value, closed_by_operator: bool, status: &'static str, pending_sale: Option<String> }
+static STATE: Mutex<State> = Mutex::new(State { owner: None, last: Value::Null, cart: None, seq: 0, cfg: Value::Null, closed_by_operator: false, status: "CLOSED", pending_sale: None });
 fn state() -> std::sync::MutexGuard<'static, State> { STATE.lock().unwrap_or_else(|e| e.into_inner()) }
 
 /// Records the next projection for (company, terminal). A different owner (company or terminal change) starts clean.
@@ -71,6 +72,7 @@ fn set(owner: (&str, &str), cfg: Value, p: Value) {
     p["welcome"] = json!({ "title": cfg["welcomeTitle"], "message": cfg["welcomeMessage"] }); p["returnAfterMs"] = cfg["returnAfterMs"].clone();
     if matches!(p["phase"].as_str(), Some("CART" | "REVIEW" | "PENDING")) { s.cart = Some(p.clone()); }
     if matches!(p["phase"].as_str(), Some("WELCOME" | "CONFIRMED")) { s.cart = None; }
+    if p["phase"] != "PROCESSING" { s.pending_sale = None; }
     s.cfg = cfg; s.last = p;
 }
 
@@ -98,9 +100,23 @@ pub fn after_till(owner: (&str, &str), cfg: Value, action: &str, r: Result<&Valu
                 Some("VOIDED") => again("El pago no se completo"),
                 _ => project("PROCESSING", &rec["lines"], &rec["totals"], &rec["currency"], Value::Null, None),
             };
-            set(owner, cfg, p)
+            let processing = p["phase"] == "PROCESSING";
+            set(owner, cfg, p);
+            if processing { state().pending_sale = sale["saleId"].as_str().map(String::from); }
         }
         ("charge", Err(_)) => set(owner, cfg, again("El pago no se completo")),
+        _ => {}
+    }
+}
+/// F04-E: the Edge's verdict on a sale the customer is watching as PROCESSING (edge_sale_commit). CONFIRMED_EDGE shows
+/// success with Rust's totals and change; VOIDED returns to the cart; anything else (still pending, reconciliation) keeps
+/// PROCESSING. A verdict for any other sale (a later recovery from the Edge workspace) never touches the screen.
+pub fn after_edge(owner: (&str, &str), cfg: Value, r: &Value) {
+    let Some(id) = r["saleId"].as_str() else { return };
+    if state().pending_sale.as_deref() != Some(id) { return; }
+    match r["state"].as_str() {
+        Some("CONFIRMED_EDGE") if r["sale"]["receipt"].is_object() => after_till(owner, cfg, "charge", Ok(&json!({ "state": "CONFIRMED_EDGE", "receipt": r["sale"]["receipt"], "tendered": r["sale"]["tendered"], "change": r["sale"]["change"] }))),
+        Some("VOIDED") => after_till(owner, cfg, "charge", Ok(&json!({ "state": "VOIDED" }))),
         _ => {}
     }
 }
@@ -217,6 +233,24 @@ mod tests {
         after_till(("co", "t1"), cfg.clone(), "charge", Ok(&sale("CONFIRMED_LOCAL")));
         let l = state().last.clone();
         assert_eq!((l["phase"].as_str(), l["payment"]["change"].as_str()), (Some("CONFIRMED"), Some("2.00")));
+        // F04-E: the Edge's verdict replaces PROCESSING only for the sale being shown.
+        let edge = |id: &str, st: &str| json!({ "saleId": id, "state": st, "sale": { "receipt": cart, "tendered": "20.00", "change": "2.00" } });
+        after_cart(("co", "t1"), cfg.clone(), "add", &cart);
+        after_till(("co", "t1"), cfg.clone(), "charge", Ok(&json!({ "state": "PENDING_EDGE", "saleId": "s1", "receipt": cart })));
+        after_edge(("co", "t1"), cfg.clone(), &edge("s0", "CONFIRMED_EDGE"));
+        assert_eq!(state().last["phase"], json!("PROCESSING"), "another sale's verdict never touches the screen");
+        after_edge(("co", "t1"), cfg.clone(), &json!({ "saleId": "s1", "state": "PENDING_VERIFICATION" }));
+        assert_eq!(state().last["phase"], json!("PROCESSING"));
+        after_edge(("co", "t1"), cfg.clone(), &edge("s1", "CONFIRMED_EDGE"));
+        let l = state().last.clone();
+        assert_eq!((l["phase"].as_str(), l["payment"]["change"].as_str()), (Some("CONFIRMED"), Some("2.00")));
+        after_edge(("co", "t1"), cfg.clone(), &edge("s1", "VOIDED"));
+        assert_eq!(state().last["phase"], json!("CONFIRMED"), "a verdict applies once: the screen moved on");
+        after_cart(("co", "t1"), cfg.clone(), "add", &cart);
+        after_till(("co", "t1"), cfg.clone(), "charge", Ok(&json!({ "state": "PENDING_EDGE", "saleId": "s2", "receipt": cart })));
+        after_edge(("co", "t1"), cfg.clone(), &edge("s2", "VOIDED"));
+        let l = state().last.clone();
+        assert_eq!((l["phase"].as_str(), l["note"].as_str()), (Some("CART"), Some("El pago no se completo")));
         reset(("co2", "t1"), cfg);
         assert_eq!(state().last["phase"], json!("WELCOME"));
         assert!(check_options(&json!({ "mode": "KIOSK" })).is_err() && check_options(&json!({ "returnAfterMs": 10 })).is_err() && check_options(&json!({ "welcomeTitle": "a\nb" })).is_err());

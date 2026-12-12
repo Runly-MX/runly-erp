@@ -4,7 +4,7 @@ use crate::commands::{guard, https_or_debug, lock, now, Rt};
 use crate::identity;
 use crate::store::commerce_sync::{package_message, seal_recovery, RECOVERY_PACKAGE_VERSION, RECOVERY_TOKEN_VERSION};
 use serde_json::{json, Value};
-use tauri::WebviewWindow;
+use tauri::{Manager, WebviewWindow};
 
 const BATCH: i64 = 100;
 const MAX_BATCHES: usize = 50;
@@ -220,6 +220,9 @@ pub async fn edge_sale_commit(window: WebviewWindow, rt: Rt<'_>, sale_id: String
     let push = commerce_push(&rt, &http, &base, &device_id, &instance_id).await;
     let mut out = lock(&rt)?.pos_till("edgeResolve", &json!({ "saleId": sale_id }), now())?;
     out["push"] = json!({ "error": push["error"], "acknowledged": push["acknowledged"], "waiting": push["waiting"], "reconcile": push["reconcile"] });
+    // F04-E: the customer display follows the Edge's verdict for the sale it shows as PROCESSING.
+    let cfg = lock(&rt)?.display_cfg();
+    if let Some(((co, t), cfg)) = cfg { crate::display::after_edge((&co, &t), cfg, &out); crate::display::flush(window.app_handle()); }
     Ok(out)
 }
 

@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, freeLabPort, requireReleaseLab } from './lab-release.mjs'
 import { LAB_SINK_PRINTER } from './lab-print-targets.mjs'
+import { closeMainWindow, exited, windowsOf } from './lab-window.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { startCentral } from '../../api/scripts/verify-edge-central.mjs'
@@ -43,10 +44,12 @@ function pos(name, cdp) {
   const t = { name, cdp, data: join(ROOT, name), app: null, browser: null, page: null }
   t.launch = async () => {
     t.sink = join(ROOT, `sink-${name}`); mkdirSync(t.sink, { recursive: true })
-    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, RUNLY_LR_RAW_SINK_DIR: t.sink, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
+    // F04-E: a lab-only simulated monitor for the customer display (no physical monitor of the owner is used).
+    if (!existsSync(join(ROOT, 'monitors.json'))) writeFileSync(join(ROOT, 'monitors.json'), JSON.stringify(['LAB-MONITOR-2']))
+    t.app = spawn(RELEASE_LAB_EXE, [], { env: { ...process.env, RUNLY_LR_DISPLAY_SIM_FILE: join(ROOT, 'monitors.json'), RUNLY_LR_DATA_DIR: t.data, RUNLY_LR_LAB_CA_PEM: '', RUNLY_LR_PRINT_OUTPUT_DIR: EVIDENCE, RUNLY_LR_RAW_SINK_DIR: t.sink, WEBVIEW2_USER_DATA_FOLDER: join(ROOT, `wv2-${name}`), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdp}` }, stdio: 'ignore' })
     await until(async () => (await fetch(`http://127.0.0.1:${cdp}/json/version`)).ok, 60000)
     t.browser = await until(() => chromium.connectOverCDP(`http://127.0.0.1:${cdp}`), 30000, 300)
-    t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost')), 30000)
+    t.page = await until(async () => t.browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().includes('tauri.localhost') && !p.url().includes('customer.html')), 30000)
     t.page.setDefaultTimeout(20000)
     await t.page.waitForFunction(() => Boolean(window.runly && window.runlySetup), null, { timeout: 30000 })
   }
@@ -59,6 +62,10 @@ function pos(name, cdp) {
   t.ev = (fn, a) => t.page.evaluate(fn, a).catch((e) => ({ ok: false, e: `EVAL:${String(e).slice(0, 160)}` }))
   t.inv = (c, a) => t.ev(([c, a]) => window.runly.invoke(c, a ?? {}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e: String(e) })), [c, a])
   t.sync = (base) => t.inv('sync_run', { baseUrl: base, real: true })
+  // F04-E customer display: windows seen by DevTools and what the customer reads.
+  t.customers = async () => (await (await fetch(`http://127.0.0.1:${cdp}/json/list`)).json()).filter((x) => x.type === 'page' && x.url.includes('customer.html')).length
+  t.customer = async () => { const p = t.browser.contexts().flatMap((c) => c.pages()).find((x) => x.url().includes('customer.html') && !x.isClosed()); return p ? p.evaluate(() => ({ phase: document.getElementById('screen').dataset.phase, text: document.body.innerText })).catch(() => ({})) : {} }
+  t.waitPhase = (phase, ms = 8000) => until(async () => { const v = await t.customer(); return v.phase === phase && v }, ms, 30)
   return t
 }
 
@@ -158,6 +165,12 @@ try {
   await T1.sync(URL_); await T2.sync(URL_)
   const openTill = async (t, amount) => { await t.page.evaluate(() => window.runly.refresh()); await t.page.locator('#tillOpen').click(); const input = t.page.getByLabel('Fondo inicial (ej. 500.00)', { exact: true }); await input.fill(amount); await input.press('Enter'); return until(async () => { const r = await till(t, 'current'); return r.v?.state === 'OPEN' ? r : null }) }
   await openTill(T1, '500.00'); await openTill(T2, '300.00')
+  // ---- F04-E: customer display on register 1 (supervisor configures it; lab-only simulated monitor) ----
+  await T1.inv('identity_login', { userId: B.users.supervisor, pin: PIN.supervisor })
+  const dispSave = await T1.inv('pos_print', { action: 'peripheralSave', args: { kind: 'DISPLAY', name: 'Pantalla del cliente', target: 'LAB-MONITOR-2', options: { mode: 'WINDOW', welcomeTitle: 'Bienvenido', welcomeMessage: '', returnAfterMs: 60000 } } })
+  const dispOpen = await T1.inv('pos_print', { action: 'displayOpen', args: {} })
+  await T1.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
+  await until(async () => (await T1.customers()) === 1, 8000)
 
   // ---- central disconnected: the Edge alone, bounded by its delegation ----
   C.faults.offline = true
@@ -165,12 +178,17 @@ try {
   const folioNo = Number(String(h3.charge?.v?.folio ?? '').split('-').pop())
   step('H3. central DISCONNECTED: register 1 sells 2 under the delegation; the Edge confirms it with a folio inside the range the central delegated (Edge stock 30 -> 28)',
     h3.commit?.state === 'CONFIRMED_EDGE' && folioNo >= Number(fol.t1.rangeFrom) && folioNo <= Number(fol.t1.rangeTo) && (await local(BULK)) === 28, `${h3.commit?.state} folio=${h3.charge?.v?.folio} range=${fol.t1.rangeFrom}-${fol.t1.rangeTo} edge=${await local(BULK)} ${why(h3.commitRaw ?? h3.charge ?? {})}`)
+  const hx1 = await T1.waitPhase('CONFIRMED')
+  step('HX1. F04-E Edge sale on the customer display: the screen leaves "processing" only with the Edge verdict and shows success with the totals and change Rust confirmed (CONFIRMED_EDGE)',
+    dispSave.v?.ok !== false && dispOpen.v?.ok === true && !!hx1 && hx1.text.includes(h3.commit?.sale?.change ?? '-') && hx1.text.includes(h3.commit?.sale?.total ?? '-'), `save=${why(dispSave)} open=${why(dispOpen)} view=${JSON.stringify(hx1 || await T1.customer()).slice(0, 200)}`)
   const h4 = await sell(T2, [[BULK.sku, 29]])
   step('H4. register 2 tries 29 units: more than the Edge holds (28) although the central outlet has 50; the Edge refuses it (VOIDED INSUFFICIENT_STOCK), nothing moves',
     h4.commit?.state === 'VOIDED' && h4.commit?.code === 'INSUFFICIENT_STOCK' && (await local(BULK)) === 28, `${h4.commit?.state} ${h4.commit?.code} ${why(h4.commitRaw ?? h4.charge ?? {})}`)
   const [r1, r2] = await Promise.all([sell(T1, [[LAST.sku, 1]]), sell(T2, [[LAST.sku, 1]])])
   const verdicts = [r1.commit?.state, r2.commit?.state].sort()
   step('H5. both registers race for the single delegated unit: exactly one CONFIRMED_EDGE, the other VOIDED', verdicts.join() === 'CONFIRMED_EDGE,VOIDED' && (await local(LAST)) === 0, `${verdicts} edge=${await local(LAST)}`)
+  const t1v = r1.commit?.state === 'CONFIRMED_EDGE' ? await T1.waitPhase('CONFIRMED') : await until(async () => { const v = await T1.customer(); return v.phase === 'CART' && /El pago no se completo/.test(v.text) && v }, 8000, 30)
+  step('HX2. the race verdict reaches register 1\'s customer: CONFIRMED_EDGE shows success, VOIDED shows the cart again with "El pago no se completo" (never success)', !!t1v, `${r1.commit?.state} ${JSON.stringify(await T1.customer()).slice(0, 160)}`)
   const sellTimes = []
   for (let i = 0; i < 15; i++) { const r = await sell(i % 2 ? T2 : T1, [[BULK.sku, 1]]); if (r.commit?.state !== 'CONFIRMED_EDGE') throw new Error(`perf sale ${why(r.commitRaw ?? r.charge)}`); sellTimes.push(r.commitMs) }
   metrics.hybridRegisterConfirmMs = { n: 15, p50: pctl(sellTimes, 0.5), p95: pctl(sellTimes, 0.95) }
@@ -193,6 +211,17 @@ try {
     `lost=${lost?.lastError} back=${back?.lastError} pending=${back?.pendingEvents} orders=${edgeOrders}/${centralOrders} consumed=${held?.consumed} central=${await central(BULK)} receipts=${JSON.stringify(receipts)}`)
   const after = await sell(T1, [[BULK.sku, 1]])
   step('H8. after reconnection the registers keep selling through the Edge with no change on their side', after.commit?.state === 'CONFIRMED_EDGE', why(after.commitRaw ?? after.charge ?? {}))
+  // F04-E: customer display update measured on the release-lab binary (cart change -> Rust push -> render, observed over CDP).
+  const dc = (await cart(T1, 'create')).v, first = await cart(T1, 'add', { cartId: dc.cartId, code: BULK.sku, qty: 1 }), lineId = first.v?.lines?.[0]?.lineId
+  const dLat = []
+  for (let i = 0; i < 20; i++) {
+    const q = i % 2 ? 1 : 2
+    const t0 = performance.now(); await cart(T1, 'setQty', { cartId: dc.cartId, lineId, qty: q })
+    if (await until(async () => { const v = await T1.customer(); return v.phase === 'CART' && v.text.includes(`${q} x`) }, 3000, 5)) dLat.push(Math.round(performance.now() - t0))
+  }
+  await cart(T1, 'cancel', { cartId: dc.cartId })
+  metrics.customerDisplayUpdateReleaseMs = { n: dLat.length, p50: pctl(dLat, 0.5), p95: pctl(dLat, 0.95), note: 'release-lab, setQty invoke + Rust push + render, observed over CDP' }
+  step('HX3. customer display update on the release-lab binary: 20/20 cart changes reached the customer screen, p95 under 300 ms', dLat.length === 20 && pctl(dLat, 0.95) < 300 && !!await T1.waitPhase('WELCOME'), JSON.stringify(metrics.customerDisplayUpdateReleaseMs))
 
   // ---- F03-D: supervised contingency under a HYBRID Edge, consolidated at the central afterwards ----
   const sellLocal = async (t, lines) => {
@@ -244,9 +273,12 @@ try {
   const hpJobs = hpSale ? (await D1('jobs', { docId: hpSale.saleId, limit: 20 })).v?.jobs ?? [] : []
   const hpActs = ((await D1('actionsList', { limit: 20 })).v?.actions ?? []).filter((a) => a.triggerKind === 'SALE')
   const hpAll = await salesN()
+  const hx4 = await T1.waitPhase('CONFIRMED')
   step('HP2. a cash sale through the screen under contingency (double Enter): exactly one sale CONFIRMED_LOCAL; exactly ONE drawer pulse at the moment of the sale; the receipt (its folio) reached the LAN receiver once, job SUBMITTED (sent, not "printed")',
     !!hpSale && hpAll.length === hpBefore + 1 && pulses() === 1 && hpActs.length === 1 && hpActs[0].state === 'DELIVERED' && docsWith(hpSale.folio) === 1 && hpJobs.length === 1 && hpJobs[0].state === 'SUBMITTED',
     `sale=${hpSale?.folio} state=${hpSale?.state ?? '-'} n=${hpAll.length - hpBefore} pulses=${pulses()} acts=${hpActs.map((a) => a.state)} docs=${docsWith(hpSale?.folio ?? '-')} jobs=${hpJobs.map((j) => j.state)}`)
+  step('HX4. contingency sale (Edge down, CONFIRMED_LOCAL through the screen) on the customer display: success with the total and change of that sale, one customer window',
+    !!hx4 && !!hpSale && hx4.text.includes(hpSale.total ?? '-') && (await T1.customers()) === 1, `${JSON.stringify(hx4 || await T1.customer()).slice(0, 200)} total=${hpSale?.total}`)
   edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
   token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
   const hRet = await until(async () => { const r = await T1.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 90000, 3000)
@@ -281,6 +313,9 @@ try {
   await T1.sync(URL_)
   const postSale = await sell(T1, [[BULK.sku, 2]])
   await sync()
+  const hx5 = await T1.waitPhase('CONFIRMED')
+  step('HX5. display recovery after the Edge returned from contingency: the same single window follows the first Edge sale (CONFIRMED_EDGE with its change)',
+    postSale.commit?.state === 'CONFIRMED_EDGE' && !!hx5 && hx5.text.includes(postSale.commit?.sale?.change ?? '-') && (await T1.customers()) === 1, JSON.stringify(hx5 || await T1.customer()).slice(0, 200))
   const centralOrdersAtLoss = await B.db.posOrder.count({ where: { companyId: A } }), consumedAtLoss = (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed
   step('HD1. encrypted backup of the hybrid Edge; a sale made after it reaches the central before the server is lost',
     bk.ok && postSale.commit?.state === 'CONFIRMED_EDGE' && consumedAtLoss === total + 2, `backup=${bk.ok ? bk.bytes : why(bk)} sale=${postSale.commit?.state} ${why(postSale.commitRaw ?? postSale.charge ?? postSale.prepared ?? {})} consumed=${consumedAtLoss}`)
@@ -319,6 +354,14 @@ try {
     !!oldSync?.lastError && fresh.commit?.state === 'CONFIRMED_EDGE' && end?.lastError === null && (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed === consumedAtLoss + 1,
     `old=${oldSync?.linkState}/${oldSync?.lastError} sale=${fresh.commit?.state} ${why(fresh.commitRaw ?? fresh.charge ?? {})} end=${end?.lastError}`)
   await rdb.$disconnect()
+  // F04-E: the person closes the POS window (WM_CLOSE to this lab's own process, like the title bar X): the customer window
+  // goes with it and the process ends; nothing is left on the customer monitor.
+  const winsBefore = windowsOf(T1.app.pid)
+  await T1.browser?.close().catch(() => {})
+  closeMainWindow(T1.app.pid)
+  const gone = await until(async () => exited(T1.app.pid), 20000, 300)
+  step('HX6. the operator closes the POS window: the customer display is destroyed with it and the process exits (no orphan window)',
+    winsBefore.some((w) => w.title === 'Pantalla del cliente') && winsBefore.some((w) => /Runly POS/.test(w.title)) && !!gone && windowsOf(T1.app.pid).length === 0, `before=${JSON.stringify(winsBefore.map((w) => w.title))} exited=${!!gone}`)
 
   console.log(`METRICS ${JSON.stringify(metrics)}`)
   writeFileSync(join(EVIDENCE, 'result.json'), JSON.stringify({ sha: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), binarySha256: createHash('sha256').update(readFileSync(RELEASE_LAB_EXE)).digest('hex'), metrics, checks }, null, 2))
