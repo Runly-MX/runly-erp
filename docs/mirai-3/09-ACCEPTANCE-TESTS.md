@@ -1,0 +1,60 @@
+# Diagnósticos y aceptación MI00
+
+Requisitos: dependencias del workspace ya instaladas, Node compatible con el repositorio. No ejecutar `pnpm install`, Docker ni migraciones para estos diagnósticos. Ejecutar desde raíz. Ningún comando siguiente llama a proveedores externos; el test inyecta `fetchImpl` y el corpus no ejecuta SQL.
+
+```powershell
+node --test scripts/mirai-mi00/diagnostic.test.mjs
+node scripts/mirai-mi00/baseline.mjs
+node scripts/mirai-mi00/capabilities.mjs
+node scripts/mirai-mi00/regression.mjs
+node scripts/mirai-mi00/sources.mjs --check
+pnpm check:privacy
+```
+
+`baseline.mjs` imprime resultados sintéticos; `capabilities.mjs` regenera la matriz versionada. `sources --check` no altera hashes: denuncia deriva del código desde la captura. `config-presence.mjs` inspecciona solo presencia de variables en archivos locales; nunca imprime valores ni carga `.env` en el proceso.
+
+Para la factura privada, sin guardar originales ni texto:
+
+```powershell
+node scripts/mirai-mi00/private-pdf.mjs $env:MI00_PRIVATE_PDF
+```
+
+El operador configura `MI00_PRIVATE_PDF` fuera de archivos versionados. Ese script imprime únicamente métricas agregadas. No redirigir una extracción de texto completa a archivos públicos. No repetir diagnósticos privados con providers; el script solo usa el worker Node local.
+
+## Resultados ejecutados
+
+**REPRODUCIDA EN LABORATORIO**:
+
+| Grupo | Resultado y evidencia |
+|---|---|
+| Diagnóstico nuevo | 24/24; [TAP](evidence/diagnostic.tap) |
+| Regresión existente dirigida, 16 archivos | 82/82, cero omitidas; [resumen](evidence/regression.json) |
+| NLP | 120 expresiones evaluadas, 108 independientes + 12 continuaciones; métricas en [02](02-AUDIT-FINDINGS.md), resultados no equivalen a 120 aprobadas |
+| Inventario de contratos | 71 herramientas, 21 módulos adaptadores, 309 filas; 17 módulos MirAI instanciados, sin fallas |
+| Factura real | Seis páginas digitales, 229 candidatos, no truncado; validación limitada al lector compartido por Home |
+| Fixture sintético | Seis páginas, 165/165 series artificiales recuperadas; ruido detectado |
+| Conciliación | 100/1k/10k entradas en memoria, exactas, sin IA |
+
+La primera ejecución del diagnóstico tuvo 21/22 por un acceso incorrecto del propio test a `hits` en lugar de `matches`; se corrigió el test. Se añadieron después dos regresiones para las brechas de modelo custom/circuito. No se modificó producción para hacer pasar la suite. El TAP final corresponde a la versión entregada.
+
+La suite nueva prueba comportamiento actual, incluidas deficiencias. Son tests de caracterización: en MI01 algunos deberán cambiar de expectativa cuando se corrija el contrato. No aceptar una corrección que simplemente borre una prueba adversarial.
+
+## Gates posteriores verificables
+
+**PENDIENTE DE VERIFICACIÓN**; MI00 no acredita estos resultados:
+
+| Gate | Recurso / procedimiento necesario |
+|---|---|
+| Configuración efectiva | Vista administrativa sin secretos: instance/company settings, clave disponible sí/no, plan de destinos y razón de exclusión, overrides, política y perfil |
+| Exactitud de consultas | Dataset sintético autorizado por módulo/empresa/área, resultados anotados, ejecutar planes desde endpoint y verificar SQL/servicio real |
+| UI extremo a extremo | Cuenta y empresa de prueba coordinadas; reproducir los ocho recorridos en navegador con permisos reales y sin llamadas de pago |
+| Factura visual y semántica | Etiquetas privadas de series/partidas/producto; comparación visual por página; no publicar RFC ni identificadores |
+| Worker OCR/HEIC | Servicio aislado o ventana autorizada, fixtures controlados, digital/mixto/escaneado y fidelidad/tiempos |
+| Cobertura histórica | Totales autorizados por estado/revisión; pendientes/unsupported/failed; no usar count global sin ACL |
+| Presupuesto DB | Concurrencia/reserva/reconciliación en DB desechable coordinada; ningún cambio sobre base compartida |
+| Capabilities completas | Cada operación priorizada probada desde UI, Home/MirAI y MCP con mismos filtros/alcance; matriz declarada no basta |
+| Política documentos en chat | Tool devuelve documento privado, empresa documents=local/business=external; verificar cero envíos externos no permitidos |
+| Recuperación parcial | Provocar agotamiento tras herramienta con resultBlocks; verificar tarjeta, razón de parada, export y reanudación sin nuevo gasto |
+| Precios/modelos/retención externos | Verificar catálogos/documentación vigentes antes de habilitar; no enviar requests pagados para MI00 |
+
+No arrancar un laboratorio de Storage/Postgres/OCR mientras otra sesión mantenga la reserva activa. Esta limitación operativa no bloquea el desarrollo local de MI01, pero sí la declaración de disponibilidad productiva.

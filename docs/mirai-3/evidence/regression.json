@@ -1,0 +1,29 @@
+﻿{
+  "command": "node --test <files>",
+  "files": [
+    "apps/api/src/services/ai/__tests__/ai-route-plan.test.js",
+    "apps/api/src/services/ai/__tests__/ai-multicompany.test.js",
+    "apps/api/src/services/ai/__tests__/context-builder.test.js",
+    "apps/api/src/services/home-query/__tests__/home-query.test.js",
+    "apps/api/src/services/home-query/__tests__/home-sources.test.js",
+    "apps/api/src/services/home-query/__tests__/home-attachments.test.js",
+    "apps/api/src/services/home-conversations/__tests__/memory-access.test.js",
+    "apps/api/src/services/home-conversations/__tests__/service.test.js",
+    "apps/api/src/routes/chat/__tests__/mirai-tool-loop-privacy.test.js",
+    "apps/api/src/routes/chat/__tests__/mirai-history-access.test.js",
+    "apps/api/src/routes/chat/__tests__/mirai-cancel.test.js",
+    "apps/api/src/routes/chat/__tests__/mirai-vision.test.js",
+    "apps/api/src/mcp/__tests__/universal-registry.test.js",
+    "apps/api/src/mcp/__tests__/intelligence-transport.test.js",
+    "apps/api/src/mcp/__tests__/intelligence-matching.test.js",
+    "apps/api/src/mcp/__tests__/intelligence-reconcile.test.js"
+  ],
+  "exitCode": 0,
+  "tests": 82,
+  "pass": 82,
+  "fail": 0,
+  "skipped": 0,
+  "failures": [],
+  "runnerError": null,
+  "scope": "Targeted existing tests; no PostgreSQL/Storage/worker/real providers."
+}

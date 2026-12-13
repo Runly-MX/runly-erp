@@ -1,0 +1,52 @@
+﻿{
+  "layer": "Home inspectAttachment, real PDF worker; no authenticated HTTP/UI/OCR/provider",
+  "elapsedMs": 165,
+  "kind": "document",
+  "docKind": "digital",
+  "pages": 6,
+  "pagesRead": 6,
+  "truncated": false,
+  "textCharacters": 9028,
+  "identifierCandidates": 229,
+  "candidateDeltaFromReferenceSerialCount": 64,
+  "reconstructedTables": 3,
+  "pageMetrics": [
+    {
+      "page": 1,
+      "status": "ok",
+      "characters": 1810,
+      "tables": 1
+    },
+    {
+      "page": 2,
+      "status": "ok",
+      "characters": 1151,
+      "tables": 0
+    },
+    {
+      "page": 3,
+      "status": "ok",
+      "characters": 1167,
+      "tables": 0
+    },
+    {
+      "page": 4,
+      "status": "ok",
+      "characters": 1194,
+      "tables": 0
+    },
+    {
+      "page": 5,
+      "status": "ok",
+      "characters": 2228,
+      "tables": 2
+    },
+    {
+      "page": 6,
+      "status": "ok",
+      "characters": 1413,
+      "tables": 0
+    }
+  ],
+  "referenceGroundTruth": "User-supplied 165 unique serials; precision/recall require independent private annotation, not inferred from count."
+}

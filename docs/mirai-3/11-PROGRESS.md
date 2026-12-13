@@ -1,0 +1,50 @@
+# Progreso y traspaso
+
+Fecha: 2026-12-12. Estado de entrega: **APTO PARA MI01 CON CONDICIONES**. MI00 deja auditoría estática y laboratorio Node completos para el alcance ejecutable; no certifica el entorno productivo. No se implementó ninguna fase funcional posterior.
+
+## Completado
+
+- Se leyó solicitud completa/AGENTS y se inspeccionó Git antes de editar. Main conservado; sin ramas/worktrees/clones/PR/push.
+- Se registró sesión privada `codex-mirai3-mi00` y se respetó la reserva activa sobre MCP/intelligence; solo documentación y scripts nuevos propios.
+- Se trazaron ocho recorridos UI → rutas/servicios → DB/proveedor → respuesta, con Mermaid y distinción cliente/servidor.
+- Se caracterizaron límites, overrides, error/context fallback, capacidades custom, circuitos, cancelación y costo con proveedores simulados.
+- Se evaluaron 120 expresiones; se persistieron oráculos, planes, catálogo sintético y métricas con denominadores y limitaciones.
+- Se instanciaron registros reales: 71 tools, 21 módulos adaptadores, 17 módulos MirAI, 309 filas de matriz por modo/operación.
+- Se reprodujeron seis páginas/229 candidatos de factura real mediante lector Home; no se conservó contenido privado. Se generó y consumió fixture PDF equivalente en memoria.
+- Se documentaron capacidades OCR/batch/reconcile existentes, arquitectura objetivo, backlog, roadmap y gates futuros.
+- Se ejecutaron 24 diagnósticos y 82 pruebas dirigidas existentes, todos aprobados. Privacy final: 9,638 archivos, cero hallazgos con los archivos propios de documentación staged. Los 13 documentos tienen enlaces locales válidos; los hashes de las 63 fuentes seguían iguales al cierre.
+- Se capturaron hashes/anclas de 63 fuentes en `evidence/sources.json`; comprobar deriva antes de continuar.
+
+## Commits y Git
+
+| Bloque propio | Commit |
+|---|---|
+| Diagnósticos, corpus y generadores | `aecb12b69` — test(mirai): add MI00 reproducible audit diagnostics |
+| Documentación y evidencia MI00 | Commit de documentación que incorpora este archivo; consultar `git log --oneline -- docs/mirai-3` |
+
+Cambios ajenos iniciales: lockfile y artefactos Bump. Durante sesión aparecieron modificaciones en MCP/intelligence, files-service y harness de readiness, más un test sin seguimiento. No se alteraron ni incluyeron. El repositorio no se declara limpio globalmente; el cierre exige que no queden cambios propios sin commit.
+
+## Pendientes que no se acreditan
+
+**PENDIENTE DE VERIFICACIÓN**: estado efectivo SQL de proveedores/empresa, saldo, políticas vigentes del proceso, catálogos reales, extensiones/índices de DB, worker/Storage/OCR activos, cobertura histórica, verdad terreno empresarial y ruta UI autenticada. La factura queda pendiente de anotación visual/serie-producto y prueba conversacional completa. Ver [gates](09-ACCEPTANCE-TESTS.md).
+
+No se usaron recursos compartidos para demostrar funcionamiento operativo. Hay una sesión MCP activa que debe coordinarse antes de modificar sus componentes o iniciar infraestructura. El archivo runtime de MCP fue fotografiado mediante hash como fuente local; si su sesión cambia el código, el check debe fallar hasta revisar la deriva, no regenerar evidencia para ocultarla.
+
+## Recursos y retención
+
+| Recurso | Creado / reutilizado / retirado / conservado |
+|---|---|
+| Servicios/API/workers/servidores | Ninguno iniciado o reutilizado como servicio por MI00 |
+| Docker: imágenes, contenedores, redes, volúmenes | Ninguno construido, creado, usado ni eliminado por MI00 |
+| Dependencias | Reutilizadas las instaladas; ninguna instalación ni duplicación |
+| PDF sintético | Generado en memoria, liberado al salir Node; fuente del fixture conservada en test |
+| PDF privado | Original leído sin cambio; sigue en ubicación del propietario, no se copia ni se incorpora a Git |
+| Evidencia final | JSON, TAP, matriz Markdown y fuentes con hashes; menos de 1MiB junto a docs/scripts al cierre; conservar por reproducibilidad |
+| Temporales desechables | Ningún archivo de laboratorio creado; hilos PDF del proceso terminaron; no quedaron procesos auxiliares propios |
+| Registro de sesión | Pequeño archivo en .git, marcado cerrado al terminar, no versionado |
+
+No hubo operaciones pesadas. Medición preventiva inicial: C libre 410,571,874,304 bytes; D 350,502,350,848 bytes. Variaciones posteriores pertenecen también a otras sesiones: no se atribuyen a esta tarea como espacio liberado. No se compactó VHDX ni se limpió Docker/WSL.
+
+## Siguiente sesión: MI01
+
+Leer en orden 00, 03, 07, 09 y 12; ejecutar `sources.mjs --check`; revisar Git y registros de sesiones; reproducir diagnóstico. Coordinar la propiedad de archivos reservados antes de editar. Implementar únicamente el lote MI01 de [informe ejecutivo](12-EXECUTIVE-REPORT.md), con guardas de privacidad/costo y pruebas simuladas antes de pedir una ventana de integración. No regenerar matriz/benchmarks automáticamente como si las cifras anteriores siguieran vigentes.

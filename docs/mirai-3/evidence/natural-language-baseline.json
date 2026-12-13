@@ -1,0 +1,3544 @@
+﻿{
+  "methodology": "Desired module/entity/op oracle, synthetic catalogs; parser and direct gate only. No database correctness or actual paid-call metric.",
+  "expressions": 120,
+  "independent": 108,
+  "sources": [
+    {
+      "module": "runly.inventory",
+      "entity": "item"
+    },
+    {
+      "module": "runly.fleet",
+      "entity": "vehicle"
+    },
+    {
+      "module": "runly.fleet",
+      "entity": "service"
+    },
+    {
+      "module": "runly.purchases",
+      "entity": "order"
+    },
+    {
+      "module": "runly.purchases",
+      "entity": "invoice"
+    },
+    {
+      "module": "runly.projects",
+      "entity": "task"
+    },
+    {
+      "module": "runly.calendar",
+      "entity": "event"
+    },
+    {
+      "module": "runly.files",
+      "entity": "file"
+    }
+  ],
+  "metrics": {
+    "moduleEntity": 79,
+    "operation": 96,
+    "semanticShape": 72,
+    "clarificationProxy": 31,
+    "filterOracleCases": 20,
+    "filtersCorrect": 12,
+    "directGateEligible": 71,
+    "directWrongModuleOrShape": 31,
+    "continuationsParsed": 11,
+    "exactDatabaseResult": null,
+    "actualUnnecessaryAiCalls": null
+  },
+  "rows": [
+    {
+      "id": "NL001",
+      "group": "inventory",
+      "text": "¿Cuántos switches tengo?",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "categoryId": "demo-switch"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "switches"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "categoryId": {
+            "id": "demo-switch",
+            "label": "Switch"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL002",
+      "group": "inventory",
+      "text": "Cuantos switches tenemos.",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "categoryId": "demo-switch"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "switches"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "categoryId": {
+            "id": "demo-switch",
+            "label": "Switch"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL003",
+      "group": "inventory",
+      "text": "Dime cuántos equipos Cisco hay.",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "brandId": "demo-cisco"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "cisco"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "brandId": {
+            "id": "demo-cisco",
+            "label": "Cisco"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL004",
+      "group": "inventory",
+      "text": "¿Cuántos son Catalyst 9300?",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "modelId": "demo-model"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "catalyst",
+          "9300"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "modelId": {
+            "id": "demo-model",
+            "label": "Catalyst 9300"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL005",
+      "group": "inventory",
+      "text": "¿Cuántas computadoras tenemos?",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "categoryId": "demo-computer"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "computadoras"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "categoryId": {
+            "id": "demo-computer",
+            "label": "Computadora"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL006",
+      "group": "inventory",
+      "text": "Total de activos",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL007",
+      "group": "inventory",
+      "text": "Cuenta los dispositivos",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL008",
+      "group": "inventory",
+      "text": "Cuántos artículos hay",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL009",
+      "group": "inventory",
+      "text": "cuantos equipos disponibles",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "status": "available"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "status": "available"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL010",
+      "group": "inventory",
+      "text": "cuántos equipos asignados",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "status": "assigned"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "status": "assigned"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL011",
+      "group": "inventory",
+      "text": "cuantos equipos en mantenimiento",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "status": "maintenance"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "status": "maintenance"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL012",
+      "group": "inventory",
+      "text": "cuantos equipos sin serie",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "missingSerial": true
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "missingSerial": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL013",
+      "group": "inventory-language",
+      "text": "cuantos switch",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "switch"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "categoryId": {
+            "id": "demo-switch",
+            "label": "Switch"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL014",
+      "group": "inventory-language",
+      "text": "cuantos switches",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "switches"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "categoryId": {
+            "id": "demo-switch",
+            "label": "Switch"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL015",
+      "group": "inventory-language",
+      "text": "cuantos switch de red",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "categoryId": "demo-switch"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "switch",
+          "red"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "categoryId": {
+            "id": "demo-switch",
+            "label": "Switch"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": [
+          "red"
+        ]
+      },
+      "filtersCorrect": false,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL016",
+      "group": "inventory-language",
+      "text": "cuantos conmutadores",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "categoryId": "demo-switch"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "conmutadores"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "conmutadores"
+        ]
+      },
+      "filtersCorrect": false,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL017",
+      "group": "inventory-language",
+      "text": "cuantos conmutadores de red",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "conmutadores",
+          "red"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "conmutadores",
+          "red"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL018",
+      "group": "inventory-language",
+      "text": "cuantos Cisco",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "cisco"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "brandId": {
+            "id": "demo-cisco",
+            "label": "Cisco"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL019",
+      "group": "inventory-language",
+      "text": "cuantos Catalyst",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "catalyst"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [
+          {
+            "term": "catalyst",
+            "reason": "similar",
+            "options": [
+              {
+                "filterKey": "modelId",
+                "id": "demo-model",
+                "label": "Catalyst 9300",
+                "dimension": "Modelo"
+              }
+            ]
+          }
+        ],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL020",
+      "group": "inventory-language",
+      "text": "cuantos C9300",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "modelId": "demo-model"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "c9300"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "c9300"
+        ]
+      },
+      "filtersCorrect": false,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL021",
+      "group": "inventory-language",
+      "text": "cuantos 9300",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "modelId": "demo-model"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "9300"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "9300"
+        ]
+      },
+      "filtersCorrect": false,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL022",
+      "group": "inventory-language",
+      "text": "cuantos swiches",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "swiches"
+        ]
+      },
+      "readings": 8,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [
+          {
+            "term": "swiches",
+            "reason": "similar",
+            "options": [
+              {
+                "filterKey": "categoryId",
+                "id": "demo-switch",
+                "label": "Switch",
+                "dimension": "Tipo"
+              }
+            ]
+          }
+        ],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL023",
+      "group": "inventory-language",
+      "text": "cuantos eqipos",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL024",
+      "group": "inventory-language",
+      "text": "cuantos dispositivos Cisco disponibles",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "brandId": "demo-cisco",
+        "status": "available"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "status": "available"
+        },
+        "terms": [
+          "cisco"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {
+          "brandId": {
+            "id": "demo-cisco",
+            "label": "Cisco"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL025",
+      "group": "fleet",
+      "text": "cuantos vehículos tenemos",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL026",
+      "group": "fleet",
+      "text": "cuantos vehiculos activos",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "status": "active"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL027",
+      "group": "fleet",
+      "text": "cuantas camionetas están en mantenimiento",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "status": "maintenance"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "status": "maintenance"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL028",
+      "group": "fleet",
+      "text": "cuantos autos sin conductor",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "expectedFilters": {
+        "withoutDriver": true
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "withoutDriver": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": true,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL029",
+      "group": "fleet",
+      "text": "cuantos coches inactivos",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "status": "active"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL030",
+      "group": "fleet",
+      "text": "cuantas motos tenemos",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL031",
+      "group": "fleet",
+      "text": "cuantos camiones retirados",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "status": "retired"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL032",
+      "group": "fleet",
+      "text": "total de flota",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL033",
+      "group": "fleet",
+      "text": "cuantos automóviles activos",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "status": "active"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL034",
+      "group": "fleet",
+      "text": "cuantos carros hay",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL035",
+      "group": "fleet",
+      "text": "cuantas unidades en taller",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "status": "maintenance"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL036",
+      "group": "fleet",
+      "text": "cuantos vehiculos con seguro por vencer",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "count",
+        "filters": {
+          "insuranceExpiring": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL037",
+      "group": "purchases",
+      "text": "Qué compramos este mes",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {},
+        "period": "month"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL038",
+      "group": "purchases",
+      "text": "muestra compras de hoy",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {},
+        "period": "today"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL039",
+      "group": "purchases",
+      "text": "listar compras esta semana",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {},
+        "period": "week"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL040",
+      "group": "purchases",
+      "text": "ver compras este año",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {},
+        "period": "year"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL041",
+      "group": "purchases",
+      "text": "cuales compras hay",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL042",
+      "group": "purchases",
+      "text": "dame listado de compras",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL043",
+      "group": "purchases",
+      "text": "muestra compras pendientes",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {
+          "open": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL044",
+      "group": "purchases",
+      "text": "listar compras recibidas",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {
+          "status": "RECEIVED"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL045",
+      "group": "purchases",
+      "text": "compras en borrador",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {
+          "status": "DRAFT"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL046",
+      "group": "purchases",
+      "text": "lista compras del ultimo mes",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {},
+        "period": "last30"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL047",
+      "group": "purchases",
+      "text": "ver compras de los últimos 30 días",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {},
+        "period": "last30"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL048",
+      "group": "purchases",
+      "text": "muéstrame compras",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "list",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL049",
+      "group": "tasks",
+      "text": "cuáles son mis tareas pendientes",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {
+          "mine": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL050",
+      "group": "tasks",
+      "text": "lista tareas vencidas",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {
+          "overdue": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL051",
+      "group": "tasks",
+      "text": "muestra tareas de hoy",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {},
+        "period": "today"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL052",
+      "group": "tasks",
+      "text": "ver tareas esta semana",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {},
+        "period": "week"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL053",
+      "group": "tasks",
+      "text": "mis tareas pendientes",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {
+          "mine": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL054",
+      "group": "tasks",
+      "text": "listar tareas completadas",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {
+          "done": true
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL055",
+      "group": "tasks",
+      "text": "tareas sin responsable",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "terms": [
+          "sin"
+        ],
+        "groupBy": "assignee"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL056",
+      "group": "tasks",
+      "text": "tareas para mañana",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {},
+        "period": "tomorrow"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL057",
+      "group": "tasks",
+      "text": "ver tareas próximas",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {},
+        "period": "next7"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL058",
+      "group": "tasks",
+      "text": "lista tareas por hacer",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": true,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL059",
+      "group": "tasks",
+      "text": "muestra tareas en progreso",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {},
+        "terms": [
+          "progreso"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL060",
+      "group": "tasks",
+      "text": "dame tareas del proyecto Alfa",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {},
+        "terms": [
+          "alfa"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL061",
+      "group": "projects",
+      "text": "cuantos proyectos hay",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL062",
+      "group": "projects",
+      "text": "total de proyectos",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL063",
+      "group": "projects",
+      "text": "cuantos proyectos activos",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "proyectos"
+        ]
+      },
+      "readings": 1,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "proyectos"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL064",
+      "group": "projects",
+      "text": "cuantos proyectos terminados",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "count",
+        "filters": {
+          "done": true
+        }
+      },
+      "readings": 1,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL065",
+      "group": "projects",
+      "text": "cuantos proyectos este mes",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "period": "month",
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL066",
+      "group": "projects",
+      "text": "cuantos proyectos hoy",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "count",
+        "filters": {},
+        "period": "today"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL067",
+      "group": "projects",
+      "text": "cuantos proyectos esta semana",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "period": "week",
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL068",
+      "group": "projects",
+      "text": "cuantos proyectos este año",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "period": "year",
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL069",
+      "group": "projects",
+      "text": "cuantos proyectos pendientes",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "count",
+        "filters": {}
+      },
+      "readings": 1,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL070",
+      "group": "projects",
+      "text": "cuantos proyectos archivados",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.files",
+        "entity": "file",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "proyectos"
+        ]
+      },
+      "readings": 1,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL071",
+      "group": "projects",
+      "text": "cuantos proyctos hay",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL072",
+      "group": "projects",
+      "text": "cuántos proyectos tenemos",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "project",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL073",
+      "group": "notes",
+      "text": "cuantas notas tengo",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL074",
+      "group": "notes",
+      "text": "total de notas",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL075",
+      "group": "notes",
+      "text": "cuantas notas hoy",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "period": "today",
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL076",
+      "group": "notes",
+      "text": "cuantas notas este mes",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "period": "month",
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL077",
+      "group": "notes",
+      "text": "cuantas notas esta semana",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "period": "week",
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL078",
+      "group": "notes",
+      "text": "cuantas notas este año",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "period": "year",
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL079",
+      "group": "notes",
+      "text": "cuantas notas pendientes",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 1,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL080",
+      "group": "notes",
+      "text": "cuantas notas compartidas",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "notas",
+          "compartidas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas",
+          "compartidas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL081",
+      "group": "notes",
+      "text": "cuantas notas sin etiquetas",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "notas",
+          "sin",
+          "etiquetas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas",
+          "sin",
+          "etiquetas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": false
+    },
+    {
+      "id": "NL082",
+      "group": "notes",
+      "text": "cuantas notas personales",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "terms": [
+          "notas"
+        ],
+        "groupBy": "assignee"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL083",
+      "group": "notes",
+      "text": "cuantas nots tengo",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "nots"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "nots"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL084",
+      "group": "notes",
+      "text": "cuántas notas tenemos",
+      "expected": {
+        "module": "runly.notes",
+        "entity": "note",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "notas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "notas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL085",
+      "group": "calendar",
+      "text": "muestra eventos de hoy",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "today"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL086",
+      "group": "calendar",
+      "text": "lista eventos mañana",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "tomorrow"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL087",
+      "group": "calendar",
+      "text": "ver eventos esta semana",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "week"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL088",
+      "group": "calendar",
+      "text": "eventos próximos siete días",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "next7"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL089",
+      "group": "calendar",
+      "text": "lista eventos este mes",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "month"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL090",
+      "group": "calendar",
+      "text": "muestra reuniones hoy",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "today"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL091",
+      "group": "calendar",
+      "text": "ver citas mañana",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "tomorrow"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL092",
+      "group": "calendar",
+      "text": "lista eventos este año",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "year"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL093",
+      "group": "calendar",
+      "text": "eventos de la próxima semana",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "next7"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL094",
+      "group": "calendar",
+      "text": "muestra eventos pendientes",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "list",
+        "filters": {},
+        "terms": [
+          "eventos"
+        ]
+      },
+      "readings": 2,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": false
+    },
+    {
+      "id": "NL095",
+      "group": "calendar",
+      "text": "lista reuniones próximas",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list",
+        "filters": {},
+        "period": "next7"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL096",
+      "group": "calendar",
+      "text": "dame eventos",
+      "expected": {
+        "module": "runly.calendar",
+        "entity": "event",
+        "op": "list"
+      },
+      "plan": null,
+      "readings": 0,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": false
+    },
+    {
+      "id": "NL97",
+      "group": "semantics",
+      "text": "cuantos equipos sin fotografía",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "missingPhoto": true
+        }
+      },
+      "expectedFilters": {
+        "missingPhoto": true
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "sin",
+          "fotografia"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "sin",
+          "fotografia"
+        ]
+      },
+      "filtersCorrect": false,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL98",
+      "group": "semantics",
+      "text": "cuantos equipos no son Cisco",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "excludeBrand": "Cisco"
+        }
+      },
+      "expectedFilters": {
+        "excludeBrand": "Cisco"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "no",
+          "cisco"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {
+          "brandId": {
+            "id": "demo-cisco",
+            "label": "Cisco"
+          }
+        },
+        "ambiguities": [],
+        "unmatched": [
+          "no"
+        ]
+      },
+      "filtersCorrect": false,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL99",
+      "group": "semantics",
+      "text": "cuantos equipos tengo asignados a mí",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "assignedToMe": true
+        }
+      },
+      "expectedFilters": {
+        "assignedToMe": true
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "status": "assigned"
+        }
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": false,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL100",
+      "group": "semantics",
+      "text": "cuantos equipos entre enero y marzo",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "dateRange": "jan-mar"
+        }
+      },
+      "expectedFilters": {
+        "dateRange": "jan-mar"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "entre",
+          "enero",
+          "marzo"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "entre",
+          "enero",
+          "marzo"
+        ]
+      },
+      "filtersCorrect": false,
+      "clarification": true,
+      "direct": false
+    },
+    {
+      "id": "NL101",
+      "group": "semantics",
+      "text": "equipos por marca",
+      "expected": {
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "group",
+        "groupBy": "brand"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "group",
+        "filters": {},
+        "groupBy": "brand"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": []
+      },
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL102",
+      "group": "semantics",
+      "text": "vehiculos por estado",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "group",
+        "groupBy": "status"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "group",
+        "filters": {},
+        "groupBy": "status"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL103",
+      "group": "semantics",
+      "text": "tareas por proyecto",
+      "expected": {
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "groupBy": "project"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.projects",
+        "entity": "task",
+        "op": "group",
+        "filters": {},
+        "groupBy": "project"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL104",
+      "group": "semantics",
+      "text": "compras por proveedor",
+      "expected": {
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "group",
+        "groupBy": "supplier"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.purchases",
+        "entity": "order",
+        "op": "group",
+        "filters": {},
+        "groupBy": "supplier"
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": true,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL105",
+      "group": "semantics",
+      "text": "cuanto hemos gastado en mantenimiento",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "service",
+        "op": "count",
+        "measure": "cost"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "service",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "hemos",
+          "gastado"
+        ]
+      },
+      "readings": 1,
+      "module": true,
+      "operation": true,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL106",
+      "group": "semantics",
+      "text": "qué vehículos tienen documentación pendiente",
+      "expected": {
+        "module": "runly.fleet",
+        "entity": "vehicle",
+        "op": "list",
+        "filters": {
+          "documentsPending": true
+        }
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.fleet",
+        "entity": "service",
+        "op": "group",
+        "filters": {
+          "upcoming": true
+        },
+        "terms": [
+          "documentacion"
+        ],
+        "groupBy": "vehicle"
+      },
+      "readings": 1,
+      "module": false,
+      "operation": false,
+      "semantics": false,
+      "terms": null,
+      "filtersCorrect": null,
+      "clarification": false,
+      "direct": true
+    },
+    {
+      "id": "NL107",
+      "group": "semantics",
+      "text": "cuantos empleados tenemos",
+      "expected": {
+        "module": "runly.hr",
+        "entity": "employee",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "terms": [
+          "empleados"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "empleados"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    },
+    {
+      "id": "NL108",
+      "group": "semantics",
+      "text": "cuanto gastamos en finanzas este mes",
+      "expected": {
+        "module": "runly.ledger",
+        "entity": "expense",
+        "op": "count"
+      },
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {},
+        "period": "month",
+        "terms": [
+          "gastamos",
+          "finanzas"
+        ]
+      },
+      "readings": 8,
+      "module": false,
+      "operation": true,
+      "semantics": false,
+      "terms": {
+        "filters": {},
+        "ambiguities": [],
+        "unmatched": [
+          "gastamos",
+          "finanzas"
+        ]
+      },
+      "filtersCorrect": null,
+      "clarification": true,
+      "direct": true
+    }
+  ],
+  "followups": [
+    {
+      "id": "NL109",
+      "text": "¿Y cuántos son Cisco?",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "cisco"
+        ]
+      }
+    },
+    {
+      "id": "NL110",
+      "text": "De esos, ¿cuáles son 9300?",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "list",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "esos",
+          "9300"
+        ]
+      }
+    },
+    {
+      "id": "NL111",
+      "text": "¿Cuáles no tienen fotografía?",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "list",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "no",
+          "fotografia"
+        ]
+      }
+    },
+    {
+      "id": "NL112",
+      "text": "solo Cisco",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "cisco"
+        ]
+      }
+    },
+    {
+      "id": "NL113",
+      "text": "ahora por marca",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "group",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "groupBy": "brand"
+      }
+    },
+    {
+      "id": "NL114",
+      "text": "exportar a Excel",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch"
+        }
+      }
+    },
+    {
+      "id": "NL115",
+      "text": "los mismos en tabla",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "mismos"
+        ],
+        "present": "table"
+      }
+    },
+    {
+      "id": "NL116",
+      "text": "solo disponibles",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch",
+          "status": "available"
+        }
+      }
+    },
+    {
+      "id": "NL117",
+      "text": "los de ayer",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "ayer"
+        ]
+      }
+    },
+    {
+      "id": "NL118",
+      "text": "sin los Cisco",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "sin",
+          "cisco"
+        ]
+      }
+    },
+    {
+      "id": "NL119",
+      "text": "Compáralos con esta factura",
+      "group": "continuation",
+      "plan": null
+    },
+    {
+      "id": "NL120",
+      "text": "Genera un Excel con los que faltan",
+      "group": "continuation",
+      "plan": {
+        "v": 1,
+        "module": "runly.inventory",
+        "entity": "item",
+        "op": "count",
+        "filters": {
+          "categoryId": "demo-switch"
+        },
+        "terms": [
+          "faltan"
+        ]
+      }
+    }
+  ]
+}

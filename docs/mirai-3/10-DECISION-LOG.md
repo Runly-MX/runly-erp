@@ -1,0 +1,34 @@
+# Registro de decisiones
+
+Fecha de todas las entradas iniciales: 2026-12-12. Las decisiones objetivo son **HIPÓTESIS / propuestas** hasta implementación y gates; las observaciones de base tienen clasificación en documentos respectivos.
+
+| ID | Decisión | Motivo / evidencia | Estado |
+|---|---|---|---|
+| D01 | Ejecutar solo MI00 | Instrucción explícita: auditoría sin cambios funcionales | Aplicada |
+| D02 | Main existente; commits locales por rutas propias | AGENTS; cambios de lock y artefactos ajenos presentes | Aplicada, sin push |
+| D03 | Sin laboratorios de servicios ni proveedores reales | Hay reserva MCP/intelligence y recursos compartidos; pruebas puras suficientes para hallazgos principales | Aplicada |
+| D04 | Reutilizar registro universal existente | capability-registry + adapters + schemas ya implementados | Recomendada para MI02 |
+| D05 | No conectar MirAI a su propio MCP por HTTP | La reutilización debe estar en servicio/guard; evita dos consentimientos y transporte | Recomendada |
+| D06 | Separar cuatro causas de rechazo | Contexto, entrada acumulada, rate y dinero ocurren en capas distintas | Prioridad MI01 |
+| D07 | No subir perfil global ni cambiar modelo durante auditoría | Puede incrementar consumo sin resolver fallback/semántica | Aplicada |
+| D08 | Conservar original/valor crudo y normalización explícita | Extracción y matching no deben corregir series reales | Aplicada |
+| D09 | Interpretar 229 como candidatos, no series | Reproducido con lector Home; regex inespecífica | Confirmada para diagnóstico |
+| D10 | No versionar factura ni datos privados de referencia | Política pública del repositorio | Aplicada; métricas agregadas solamente |
+| D11 | No introducir base vectorial ni servicios | PostgreSQL/índices/batch/matching/reconcile ya cubren buena parte del objetivo | Recomendada hasta benchmark |
+| D12 | MI13 desde MI01 y MI08 mínimo antes del planner | Costos/ACL y referencias de conjuntos son dependencias, no acabado final | Roadmap propuesto |
+| D13 | No eliminar parsers superpuestos todavía | Fidelidad visual/tabular y límites difieren; comparación incompleta | Conservar y medir |
+| D14 | Preferir código fresco frente a grafo incompleto | Índice omitía archivos recientes; trace sin llamadores pese a importación real | Aplicada, fallback documentado |
+
+## Intervención del propietario
+
+No se solicita permiso retroactivo ni se detiene MI00 por estas decisiones futuras:
+
+1. Antes de operar una instancia, designar empresa/cuenta de prueba y ventana coordinada para comprobar configuración/ACL/OCR/Storage. No es necesario elegir el destino de publicación: esta tarea no publica.
+2. Confirmar política de salida por clase documental/financiera/imágenes y retención externa antes de habilitar el envío de originales. Presupuesto objetivo USD 5–10 ya está dado; no hace falta reconfirmarlo para diseñar límites.
+3. Decidir el tratamiento de overrides heredados: conservar fijación explícita o migrarla con explicación. No limpiar variables de producción automáticamente.
+4. Para validar factura completa, disponer de anotación privada independiente por serie/partida y permitir su uso local en el entorno de prueba. El permiso actual no se interpreta como autorización de subirla a proveedores.
+5. Publicación y despliegue quedan fuera de MI00; requerirán una solicitud concreta tras candidato verificado.
+
+## Decisiones que no requieren sustitución del producto
+
+La arquitectura existente puede sostener consultas exactas, OCR local, batches y exportadores. No se justifica sustituir el framework, servicios de permisos, PostgreSQL ni MCP. La corrección principal es integrar contratos y admisión con la experiencia conversacional, conservando funciones ya implementadas.

@@ -1,0 +1,2449 @@
+[
+  {
+    "path": "apps/api/src/index.js",
+    "sha256": "b5fd3e3a0e920efa5cf2840e6149f727be11d796110ff819a62002d0256b29cc",
+    "lines": 2858,
+    "anchors": [
+      {
+        "symbol": "translateSupabaseCreateUserError",
+        "line": 339
+      },
+      {
+        "symbol": "mapSetupError",
+        "line": 357
+      },
+      {
+        "symbol": "getUserContextByAuthId",
+        "line": 405
+      },
+      {
+        "symbol": "_loadUserContext",
+        "line": 422
+      },
+      {
+        "symbol": "getOrLoadUserContext",
+        "line": 527
+      },
+      {
+        "symbol": "resolveTenantContext",
+        "line": 556
+      },
+      {
+        "symbol": "forbiddenMessage",
+        "line": 611
+      },
+      {
+        "symbol": "activeMembershipFirst",
+        "line": 621
+      },
+      {
+        "symbol": "requirePermission",
+        "line": 627
+      },
+      {
+        "symbol": "establishTenant",
+        "line": 653
+      },
+      {
+        "symbol": "requireActiveCompany",
+        "line": 673
+      },
+      {
+        "symbol": "requireAnyPermission",
+        "line": 679
+      },
+      {
+        "symbol": "getModuleRequiredPermission",
+        "line": 697
+      },
+      {
+        "symbol": "filterModuleNavigation",
+        "line": 706
+      },
+      {
+        "symbol": "userCanAccessModule",
+        "line": 746
+      },
+      {
+        "symbol": "requireModuleAccess",
+        "line": 754
+      },
+      {
+        "symbol": "syncAdminRolesPermissions",
+        "line": 791
+      },
+      {
+        "symbol": "ensureBuckets",
+        "line": 819
+      },
+      {
+        "symbol": "ensureBucket",
+        "line": 831
+      },
+      {
+        "symbol": "serializeModulesForResponse",
+        "line": 855
+      },
+      {
+        "symbol": "resolveCanvasEntityLink",
+        "line": 906
+      },
+      {
+        "symbol": "createCachedFileSigner",
+        "line": 1032
+      },
+      {
+        "symbol": "serveRunlySdk",
+        "line": 2496
+      },
+      {
+        "symbol": "mountWithAuth",
+        "line": 2654
+      }
+    ]
+  },
+  {
+    "path": "apps/desktop/src/app/home/WorkspaceHome.jsx",
+    "sha256": "3960fc82714b349bbf40140784448626491da5780999e05d4422c7d35959b435",
+    "lines": 543,
+    "anchors": [
+      {
+        "symbol": "preloadConversation",
+        "line": 46
+      },
+      {
+        "symbol": "HistoryButton",
+        "line": 56
+      },
+      {
+        "symbol": "ViewHeader",
+        "line": 76
+      },
+      {
+        "symbol": "SpaceView",
+        "line": 88
+      },
+      {
+        "symbol": "AppsView",
+        "line": 106
+      },
+      {
+        "symbol": "MobileDock",
+        "line": 144
+      },
+      {
+        "symbol": "WorkspaceHome",
+        "line": 188
+      },
+      {
+        "symbol": "withReply",
+        "line": 268
+      },
+      {
+        "symbol": "replyToMessage",
+        "line": 273
+      },
+      {
+        "symbol": "regenerate",
+        "line": 278
+      },
+      {
+        "symbol": "enterConversation",
+        "line": 286
+      },
+      {
+        "symbol": "sendQuery",
+        "line": 292
+      },
+      {
+        "symbol": "runQuery",
+        "line": 297
+      },
+      {
+        "symbol": "askMirai",
+        "line": 313
+      },
+      {
+        "symbol": "runSearch",
+        "line": 325
+      },
+      {
+        "symbol": "openRecord",
+        "line": 336
+      },
+      {
+        "symbol": "attachFiles",
+        "line": 342
+      },
+      {
+        "symbol": "newConversation",
+        "line": 358
+      },
+      {
+        "symbol": "pickConversation",
+        "line": 363
+      },
+      {
+        "symbol": "toggleHistory",
+        "line": 369
+      },
+      {
+        "symbol": "onPaste",
+        "line": 424
+      },
+      {
+        "symbol": "changeView",
+        "line": 443
+      }
+    ]
+  },
+  {
+    "path": "apps/desktop/src/app/home/HomeComposer.jsx",
+    "sha256": "b73c1d44e33b80e311f92179d19a8db206035bcd133bb44ec66eed51d87c6d98",
+    "lines": 542,
+    "anchors": [
+      {
+        "symbol": "AttachmentChip",
+        "line": 34
+      },
+      {
+        "symbol": "ResultRow",
+        "line": 60
+      },
+      {
+        "symbol": "searchRow",
+        "line": 118
+      },
+      {
+        "symbol": "withSearchRow",
+        "line": 125
+      },
+      {
+        "symbol": "HomeComposer",
+        "line": 134
+      },
+      {
+        "symbol": "enterMirai",
+        "line": 158
+      },
+      {
+        "symbol": "leaveMirai",
+        "line": 164
+      },
+      {
+        "symbol": "sendMirai",
+        "line": 168
+      },
+      {
+        "symbol": "onKeyDown",
+        "line": 204
+      },
+      {
+        "symbol": "runItem",
+        "line": 231
+      },
+      {
+        "symbol": "setPrefix",
+        "line": 274
+      },
+      {
+        "symbol": "onKeyDown",
+        "line": 279
+      }
+    ]
+  },
+  {
+    "path": "apps/desktop/src/app/home/HomeAttachmentWorkspace.jsx",
+    "sha256": "7f5ee7fc21bbe730881baea230da72cd3415ea1042eb1a9d4b023c7d60f2c80c",
+    "lines": 347,
+    "anchors": [
+      {
+        "symbol": "SheetDetail",
+        "line": 42
+      },
+      {
+        "symbol": "DocumentDetail",
+        "line": 131
+      },
+      {
+        "symbol": "NeedsRecognition",
+        "line": 171
+      },
+      {
+        "symbol": "save",
+        "line": 176
+      },
+      {
+        "symbol": "processOne",
+        "line": 236
+      },
+      {
+        "symbol": "processAll",
+        "line": 251
+      },
+      {
+        "symbol": "cancel",
+        "line": 257
+      },
+      {
+        "symbol": "remove",
+        "line": 262
+      }
+    ]
+  },
+  {
+    "path": "apps/desktop/src/app/home/conversation/useHomeConversation.js",
+    "sha256": "dc8a07180ac7aaae2a2cf131e89f12227e7ec226900e1485113b2561dd8d4c44",
+    "lines": 198,
+    "anchors": [
+      {
+        "symbol": "useHomeConversation",
+        "line": 34
+      }
+    ]
+  },
+  {
+    "path": "apps/desktop/src/lib/universal/query/grammar.js",
+    "sha256": "dd0ab3d11e3dd3830a5936cd991d06c962b244ae8edf9d376f0b93b7deaad093",
+    "lines": 322,
+    "anchors": [
+      {
+        "symbol": "tokenMatches",
+        "line": 61
+      },
+      {
+        "symbol": "compileSources",
+        "line": 72
+      },
+      {
+        "symbol": "scan",
+        "line": 92
+      },
+      {
+        "symbol": "describePlan",
+        "line": 144
+      },
+      {
+        "symbol": "planFor",
+        "line": 169
+      },
+      {
+        "symbol": "parseQueries",
+        "line": 199
+      },
+      {
+        "symbol": "directQuery",
+        "line": 215
+      },
+      {
+        "symbol": "querySuggestions",
+        "line": 223
+      },
+      {
+        "symbol": "continueQuery",
+        "line": 245
+      }
+    ]
+  },
+  {
+    "path": "apps/desktop/src/lib/universal/intents.js",
+    "sha256": "39f396f88b90006b48766f1294405838b24dee7a304327e79e255001f60c542a",
+    "lines": 122,
+    "anchors": [
+      {
+        "symbol": "scoreIntent",
+        "line": 39
+      },
+      {
+        "symbol": "resolveIntents",
+        "line": 71
+      },
+      {
+        "symbol": "draftActions",
+        "line": 90
+      },
+      {
+        "symbol": "classifyQuery",
+        "line": 109
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/home-query-routes.js",
+    "sha256": "568902b99b834ebb464d996ea07238399026cc47814d96a8b4aefa425657d47e",
+    "lines": 165,
+    "anchors": [
+      {
+        "symbol": "createHomeQueryRouter",
+        "line": 21
+      },
+      {
+        "symbol": "guarded",
+        "line": 33
+      },
+      {
+        "symbol": "contentWorkerOnline",
+        "line": 121
+      },
+      {
+        "symbol": "comparison",
+        "line": 140
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/home-conversations-routes.js",
+    "sha256": "657c9033f41e8d84d9c86c1d601e31d37e91413ba02d14ec6a4f51d09ae6b355",
+    "lines": 125,
+    "anchors": [
+      {
+        "symbol": "createHomeConversationsRouter",
+        "line": 18
+      },
+      {
+        "symbol": "handle",
+        "line": 24
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/index.js",
+    "sha256": "ee1744b9c2302cec88f06d0fafb9d666fe4243e8a539cf03cb70b25a7941dceb",
+    "lines": 189,
+    "anchors": [
+      {
+        "symbol": "describeSource",
+        "line": 24
+      },
+      {
+        "symbol": "vocabularyOf",
+        "line": 38
+      },
+      {
+        "symbol": "createHomeQueryService",
+        "line": 42
+      },
+      {
+        "symbol": "available",
+        "line": 47
+      },
+      {
+        "symbol": "authorize",
+        "line": 54
+      },
+      {
+        "symbol": "access",
+        "line": 66
+      },
+      {
+        "symbol": "key",
+        "line": 79
+      },
+      {
+        "symbol": "catalogOf",
+        "line": 98
+      },
+      {
+        "symbol": "prepare",
+        "line": 104
+      },
+      {
+        "symbol": "execute",
+        "line": 160
+      },
+      {
+        "symbol": "run",
+        "line": 174
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/plan.js",
+    "sha256": "9a3feadabe480e409444e39012382d6a9ac01cb74d045e126a4a1fae9c485b87",
+    "lines": 69,
+    "anchors": [
+      {
+        "symbol": "parsePlan",
+        "line": 35
+      },
+      {
+        "symbol": "periodDays",
+        "line": 50
+      },
+      {
+        "symbol": "periodRange",
+        "line": 65
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/inventory-terms.js",
+    "sha256": "02b6b4ef1e0d9a084915f39fbf5f2536d708c4d01a11f9bea75b78452d3b945a",
+    "lines": 127,
+    "anchors": [
+      {
+        "symbol": "normalizeWords",
+        "line": 19
+      },
+      {
+        "symbol": "stem",
+        "line": 25
+      },
+      {
+        "symbol": "distance",
+        "line": 35
+      },
+      {
+        "symbol": "matchTerms",
+        "line": 47
+      },
+      {
+        "symbol": "loadCatalogEntries",
+        "line": 91
+      },
+      {
+        "symbol": "labelIdFilters",
+        "line": 114
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/attachments.js",
+    "sha256": "894c352e37f3b5b9ac8b7071f14e1566f885ea715860292b077ff2adf829a525",
+    "lines": 169,
+    "anchors": [
+      {
+        "symbol": "sniff",
+        "line": 27
+      },
+      {
+        "symbol": "runSheetWorker",
+        "line": 41
+      },
+      {
+        "symbol": "extractIdentifiers",
+        "line": 61
+      },
+      {
+        "symbol": "inspectAttachment",
+        "line": 81
+      },
+      {
+        "symbol": "compareSerials",
+        "line": 109
+      },
+      {
+        "symbol": "comparisonTable",
+        "line": 158
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/sources/index.js",
+    "sha256": "2ac20025045ce3d8322b10645932199b28401f27625bafcedf4ecc9d79f50035",
+    "lines": 55,
+    "anchors": [
+      {
+        "symbol": "createHomeSources",
+        "line": 14
+      },
+      {
+        "symbol": "sourceCapabilities",
+        "line": 25
+      },
+      {
+        "symbol": "createHomeQueryCatalog",
+        "line": 40
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/sources/inventory.js",
+    "sha256": "fee94bf458a667342a8495de9358b9e08d40022fc5f5447c74ae77e5f17f66a7",
+    "lines": 154,
+    "anchors": [
+      {
+        "symbol": "createInventorySource",
+        "line": 34
+      },
+      {
+        "symbol": "scopeOf",
+        "line": 35
+      },
+      {
+        "symbol": "prepare",
+        "line": 45
+      },
+      {
+        "symbol": "execute",
+        "line": 79
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/sources/fleet.js",
+    "sha256": "51e31295e753a4d3b763bb5d64e6bffc47ba6872cca6d306c7e58aa485049583",
+    "lines": 155,
+    "anchors": [
+      {
+        "symbol": "namesById",
+        "line": 12
+      },
+      {
+        "symbol": "createFleetSources",
+        "line": 19
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/sources/purchases.js",
+    "sha256": "9c18eae801141e7a2255202d7468f1fbf673ad4a8251d2481e43b36dada6eef4",
+    "lines": 130,
+    "anchors": [
+      {
+        "symbol": "createPurchasesSources",
+        "line": 21
+      },
+      {
+        "symbol": "supplierNames",
+        "line": 30
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/sources/work.js",
+    "sha256": "ba8a17291b1764fd3c52f70ff50cec6a39914c89ac5db6527997918a143c05a1",
+    "lines": 196,
+    "anchors": [
+      {
+        "symbol": "createWorkSources",
+        "line": 26
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-query/sources/builder.js",
+    "sha256": "ef161f25c9e4f38574c4e2c9cea01c5fca9afd14117efb0e9698d1d87aee8827",
+    "lines": 202,
+    "anchors": [
+      {
+        "symbol": "builderSource",
+        "line": 31
+      },
+      {
+        "symbol": "assertLive",
+        "line": 79
+      },
+      {
+        "symbol": "prepare",
+        "line": 85
+      },
+      {
+        "symbol": "whereOf",
+        "line": 100
+      },
+      {
+        "symbol": "execute",
+        "line": 117
+      },
+      {
+        "symbol": "loadBuilderSources",
+        "line": 182
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-conversations/service.js",
+    "sha256": "a63f95894255f11408c27044fc922eb41826ceef48899a0ee78b5222a77cbc3a",
+    "lines": 661,
+    "anchors": [
+      {
+        "symbol": "encodeCursor",
+        "line": 35
+      },
+      {
+        "symbol": "decodeCursor",
+        "line": 39
+      },
+      {
+        "symbol": "receiptOf",
+        "line": 48
+      },
+      {
+        "symbol": "summaryOf",
+        "line": 63
+      },
+      {
+        "symbol": "messageOf",
+        "line": 76
+      },
+      {
+        "symbol": "replyForQuery",
+        "line": 88
+      },
+      {
+        "symbol": "userMessageOf",
+        "line": 112
+      },
+      {
+        "symbol": "modelTextOf",
+        "line": 131
+      },
+      {
+        "symbol": "referenceTextOf",
+        "line": 151
+      },
+      {
+        "symbol": "contextsOfReply",
+        "line": 161
+      },
+      {
+        "symbol": "createHomeConversationsService",
+        "line": 171
+      },
+      {
+        "symbol": "actor",
+        "line": 175
+      },
+      {
+        "symbol": "conversationOf",
+        "line": 184
+      },
+      {
+        "symbol": "owned",
+        "line": 199
+      },
+      {
+        "symbol": "accessOf",
+        "line": 206
+      },
+      {
+        "symbol": "list",
+        "line": 213
+      },
+      {
+        "symbol": "readStoredMemory",
+        "line": 242
+      },
+      {
+        "symbol": "memoryView",
+        "line": 248
+      },
+      {
+        "symbol": "get",
+        "line": 254
+      },
+      {
+        "symbol": "messages",
+        "line": 262
+      },
+      {
+        "symbol": "storedTurn",
+        "line": 283
+      },
+      {
+        "symbol": "referenceOf",
+        "line": 297
+      },
+      {
+        "symbol": "withReferences",
+        "line": 316
+      },
+      {
+        "symbol": "canUseMirai",
+        "line": 334
+      },
+      {
+        "symbol": "miraiPieces",
+        "line": 344
+      },
+      {
+        "symbol": "miraiReply",
+        "line": 392
+      },
+      {
+        "symbol": "replyFor",
+        "line": 422
+      },
+      {
+        "symbol": "insertMessage",
+        "line": 465
+      },
+      {
+        "symbol": "updateMemory",
+        "line": 475
+      },
+      {
+        "symbol": "runTurn",
+        "line": 492
+      },
+      {
+        "symbol": "turn",
+        "line": 572
+      },
+      {
+        "symbol": "update",
+        "line": 585
+      },
+      {
+        "symbol": "remove",
+        "line": 614
+      },
+      {
+        "symbol": "restore",
+        "line": 628
+      },
+      {
+        "symbol": "purge",
+        "line": 636
+      },
+      {
+        "symbol": "answerOf",
+        "line": 647
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-conversations/memory.js",
+    "sha256": "284fa71ac236afbee8235a20e8528610588ec748443e0851f00e3c00b2458fe4",
+    "lines": 142,
+    "anchors": [
+      {
+        "symbol": "readMemory",
+        "line": 12
+      },
+      {
+        "symbol": "contextOf",
+        "line": 23
+      },
+      {
+        "symbol": "applyTurn",
+        "line": 35
+      },
+      {
+        "symbol": "revalidateMemory",
+        "line": 57
+      },
+      {
+        "symbol": "memoryLine",
+        "line": 79
+      },
+      {
+        "symbol": "digestOf",
+        "line": 93
+      },
+      {
+        "symbol": "selectFragments",
+        "line": 121
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/home-conversations/access.js",
+    "sha256": "5e18564958dd8bae2d0be1f4081e402b899b8a063ce20ae3c55bf0ea3b12b9dd",
+    "lines": 50,
+    "anchors": [
+      {
+        "symbol": "accessView",
+        "line": 19
+      },
+      {
+        "symbol": "viewOf",
+        "line": 25
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/chat/mirai-home-turn.js",
+    "sha256": "c393667d6949e5e5b9d910238b499c4d7b954aa782e0328d355bc760c240522a",
+    "lines": 239,
+    "anchors": [
+      {
+        "symbol": "homeSystemPrompt",
+        "line": 31
+      },
+      {
+        "symbol": "createMiraiHomeTurn",
+        "line": 65
+      },
+      {
+        "symbol": "homeTools",
+        "line": 75
+      },
+      {
+        "symbol": "readDocument",
+        "line": 87
+      },
+      {
+        "symbol": "runHomeTool",
+        "line": 101
+      },
+      {
+        "symbol": "homeTurn",
+        "line": 123
+      },
+      {
+        "symbol": "recordRun",
+        "line": 231
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/chat/mirai-tool-loop.js",
+    "sha256": "077af45bfb3787beb73eb2e4a04956ff3fcae69d02185a856713459a435b646b",
+    "lines": 47,
+    "anchors": [
+      {
+        "symbol": "runMiraiToolLoop",
+        "line": 7
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/chat/mirai-module-tools.js",
+    "sha256": "5c3f946422aa9f363bf85875e99f9e498f808a262b250d30e7bfcde00694b0b0",
+    "lines": 142,
+    "anchors": [
+      {
+        "symbol": "parseMiraiPageContext",
+        "line": 29
+      },
+      {
+        "symbol": "compactSchema",
+        "line": 43
+      },
+      {
+        "symbol": "createModuleToolset",
+        "line": 59
+      },
+      {
+        "symbol": "activate",
+        "line": 61
+      },
+      {
+        "symbol": "startTurn",
+        "line": 72
+      },
+      {
+        "symbol": "modulesLine",
+        "line": 81
+      },
+      {
+        "symbol": "getTools",
+        "line": 91
+      },
+      {
+        "symbol": "run",
+        "line": 131
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/chat/mirai-actions-wiring.js",
+    "sha256": "0b50dfa9b468c4d435f660c319aa2ac14a170687cf6c2b52c1674a9072f044fa",
+    "lines": 118,
+    "anchors": [
+      {
+        "symbol": "createActionNotePoster",
+        "line": 34
+      },
+      {
+        "symbol": "createMiraiActionsStack",
+        "line": 67
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/chat/mirai-service.js",
+    "sha256": "4358e57bec3f39c33cc9768a03d185ab9bf6d3b5b82cbd031b599442a06cfd42",
+    "lines": 971,
+    "anchors": [
+      {
+        "symbol": "matchMiraiMention",
+        "line": 70
+      },
+      {
+        "symbol": "trimHistoryRows",
+        "line": 79
+      },
+      {
+        "symbol": "__systemPromptForTest",
+        "line": 97
+      },
+      {
+        "symbol": "__liveSystemPromptForTest",
+        "line": 101
+      },
+      {
+        "symbol": "__channelSystemPromptForTest",
+        "line": 105
+      },
+      {
+        "symbol": "__panelSystemPromptForTest",
+        "line": 109
+      },
+      {
+        "symbol": "createMiraiService",
+        "line": 113
+      },
+      {
+        "symbol": "isConfigured",
+        "line": 174
+      },
+      {
+        "symbol": "checkRate",
+        "line": 178
+      },
+      {
+        "symbol": "checkChannelCooldown",
+        "line": 192
+      },
+      {
+        "symbol": "checkLiveRate",
+        "line": 202
+      },
+      {
+        "symbol": "getOrCreateMiraiProfile",
+        "line": 236
+      },
+      {
+        "symbol": "ensureMiraiConversation",
+        "line": 267
+      },
+      {
+        "symbol": "clampToolResult",
+        "line": 272
+      },
+      {
+        "symbol": "callGroqRaw",
+        "line": 287
+      },
+      {
+        "symbol": "visibleRows",
+        "line": 305
+      },
+      {
+        "symbol": "loadHistory",
+        "line": 310
+      },
+      {
+        "symbol": "classifyTurn",
+        "line": 336
+      },
+      {
+        "symbol": "loadWebHistory",
+        "line": 374
+      },
+      {
+        "symbol": "callWeb",
+        "line": 394
+      },
+      {
+        "symbol": "requestMeter",
+        "line": 427
+      },
+      {
+        "symbol": "runTurn",
+        "line": 435
+      },
+      {
+        "symbol": "emitTyping",
+        "line": 544
+      },
+      {
+        "symbol": "handleUserMessage",
+        "line": 552
+      },
+      {
+        "symbol": "runChannelTurn",
+        "line": 621
+      },
+      {
+        "symbol": "handleChannelMention",
+        "line": 681
+      },
+      {
+        "symbol": "getOrCreatePanelThread",
+        "line": 732
+      },
+      {
+        "symbol": "getPanelThread",
+        "line": 748
+      },
+      {
+        "symbol": "clearPanelThread",
+        "line": 761
+      },
+      {
+        "symbol": "focusMessageContext",
+        "line": 769
+      },
+      {
+        "symbol": "handlePanelMessage",
+        "line": 783
+      },
+      {
+        "symbol": "answerWithTools",
+        "line": 892
+      },
+      {
+        "symbol": "moduleToolLoop",
+        "line": 900
+      },
+      {
+        "symbol": "cancelTurn",
+        "line": 926
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/chat/mirai-vision.js",
+    "sha256": "6b3f602897533195e65df5a85cfd82eb5f7d3197bbc45a4564f2f04591b1e08a",
+    "lines": 99,
+    "anchors": [
+      {
+        "symbol": "normalizeVision",
+        "line": 25
+      },
+      {
+        "symbol": "imageParts",
+        "line": 58
+      },
+      {
+        "symbol": "lookAtImage",
+        "line": 83
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/routes/chat/mirai-federated-search.js",
+    "sha256": "153eb94f55bc5e90d3a5e3bef69b63dfeab90ec271f76580109e7c9f6d13f905",
+    "lines": 119,
+    "anchors": [
+      {
+        "symbol": "placeOf",
+        "line": 42
+      },
+      {
+        "symbol": "createFederatedSearch",
+        "line": 53
+      },
+      {
+        "symbol": "search",
+        "line": 58
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-route-plan.js",
+    "sha256": "ceb4830f3f364247d1f663ac4e8862e799ea5e711bc17a56b6650f54a404f413",
+    "lines": 92,
+    "anchors": [
+      {
+        "symbol": "envOverride",
+        "line": 12
+      },
+      {
+        "symbol": "groqTarget",
+        "line": 18
+      },
+      {
+        "symbol": "privacyAllows",
+        "line": 25
+      },
+      {
+        "symbol": "planRoute",
+        "line": 34
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-router.js",
+    "sha256": "628d6ae725e16b2366dd7d796b1030e5983090bf4d1d6dcd66f0a789ef79b303",
+    "lines": 177,
+    "anchors": [
+      {
+        "symbol": "createLocalCircuits",
+        "line": 32
+      },
+      {
+        "symbol": "createAiRouter",
+        "line": 48
+      },
+      {
+        "symbol": "plan",
+        "line": 52
+      },
+      {
+        "symbol": "runTask",
+        "line": 59
+      },
+      {
+        "symbol": "runFree",
+        "line": 123
+      },
+      {
+        "symbol": "runPaid",
+        "line": 129
+      },
+      {
+        "symbol": "withRoute",
+        "line": 173
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-task-profiles.js",
+    "sha256": "8603ff23ef98d64d6ebb652a479a242c9ea6b8576d7efc379517d02e88cab68e",
+    "lines": 105,
+    "anchors": []
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-runtime.js",
+    "sha256": "0dac00cb579872915e7c2b7e657dde0cd79ec3b7a6373062ce2d6f7abe2f74b3",
+    "lines": 166,
+    "anchors": [
+      {
+        "symbol": "createAiRuntime",
+        "line": 28
+      },
+      {
+        "symbol": "reload",
+        "line": 41
+      },
+      {
+        "symbol": "ensureFresh",
+        "line": 60
+      },
+      {
+        "symbol": "refreshSoon",
+        "line": 64
+      },
+      {
+        "symbol": "saveConfig",
+        "line": 69
+      },
+      {
+        "symbol": "saveSettings",
+        "line": 75
+      },
+      {
+        "symbol": "saveSnapshot",
+        "line": 76
+      },
+      {
+        "symbol": "saveCompanyConfig",
+        "line": 78
+      },
+      {
+        "symbol": "configFor",
+        "line": 89
+      },
+      {
+        "symbol": "circuitKey",
+        "line": 97
+      },
+      {
+        "symbol": "circuitOpen",
+        "line": 98
+      },
+      {
+        "symbol": "noteResult",
+        "line": 103
+      },
+      {
+        "symbol": "plan",
+        "line": 113
+      },
+      {
+        "symbol": "status",
+        "line": 128
+      },
+      {
+        "symbol": "aiUnavailableText",
+        "line": 150
+      },
+      {
+        "symbol": "isAiAvailable",
+        "line": 160
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-effective.js",
+    "sha256": "ece201dbed424624491be5ee3e92299952cac0ec6d5679d8ec7cf0aa8f18bc2e",
+    "lines": 54,
+    "anchors": [
+      {
+        "symbol": "parseCompanySettings",
+        "line": 14
+      },
+      {
+        "symbol": "clampCustom",
+        "line": 21
+      },
+      {
+        "symbol": "resolveCompanyConfig",
+        "line": 43
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-settings.js",
+    "sha256": "cd0bb081d2d4f831bfdad0edca2184f5a2078bbe4a738af7189d0a878b2f6189",
+    "lines": 73,
+    "anchors": [
+      {
+        "symbol": "readSettings",
+        "line": 63
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-client.js",
+    "sha256": "f9db947700e791bf0923686edde36b6ff0a9100d768d08aa81de062dbf05fb80",
+    "lines": 215,
+    "anchors": [
+      {
+        "symbol": "failureOf",
+        "line": 40
+      },
+      {
+        "symbol": "chatComplete",
+        "line": 51
+      },
+      {
+        "symbol": "readStream",
+        "line": 168
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/context-builder.js",
+    "sha256": "1375220363d8de9729a7475fe608db18dc07a67903511729a4e40624b01b41bd",
+    "lines": 153,
+    "anchors": [
+      {
+        "symbol": "resolveContextProfile",
+        "line": 24
+      },
+      {
+        "symbol": "buildContext",
+        "line": 39
+      },
+      {
+        "symbol": "createOperationBudget",
+        "line": 127
+      },
+      {
+        "symbol": "clampToolResultFor",
+        "line": 146
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/budget.js",
+    "sha256": "3beea4927152f06c8855e46ff63510c04027fef31cc622f3e80dff3ab8ccecea",
+    "lines": 163,
+    "anchors": [
+      {
+        "symbol": "periodOf",
+        "line": 28
+      },
+      {
+        "symbol": "createAiBudget",
+        "line": 35
+      },
+      {
+        "symbol": "config",
+        "line": 37
+      },
+      {
+        "symbol": "totals",
+        "line": 52
+      },
+      {
+        "symbol": "state",
+        "line": 68
+      },
+      {
+        "symbol": "reserve",
+        "line": 78
+      },
+      {
+        "symbol": "charge",
+        "line": 104
+      },
+      {
+        "symbol": "settle",
+        "line": 122
+      },
+      {
+        "symbol": "sweep",
+        "line": 130
+      },
+      {
+        "symbol": "toReconcile",
+        "line": 137
+      },
+      {
+        "symbol": "reconciled",
+        "line": 144
+      },
+      {
+        "symbol": "createOperation",
+        "line": 159
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/ai-usage.js",
+    "sha256": "7af602de595c3390ceee50288953c418a089605c0ba87febf0269d5bafb53524",
+    "lines": 108,
+    "anchors": [
+      {
+        "symbol": "estimateTextTokens",
+        "line": 10
+      },
+      {
+        "symbol": "contentTokens",
+        "line": 18
+      },
+      {
+        "symbol": "estimateMessageTokens",
+        "line": 23
+      },
+      {
+        "symbol": "estimateRequestTokens",
+        "line": 28
+      },
+      {
+        "symbol": "normalizeUsage",
+        "line": 39
+      },
+      {
+        "symbol": "createAiMeter",
+        "line": 51
+      },
+      {
+        "symbol": "routeFields",
+        "line": 68
+      },
+      {
+        "symbol": "runUsageColumns",
+        "line": 81
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/gateway/model-catalog.js",
+    "sha256": "7cdddbe2972bfc154b680c6e44fbbe39da19b3d44146c5dffbe6bf41f5b8a5cc",
+    "lines": 101,
+    "anchors": [
+      {
+        "symbol": "priceFor",
+        "line": 55
+      },
+      {
+        "symbol": "availabilityOf",
+        "line": 64
+      },
+      {
+        "symbol": "maxCallCostMicro",
+        "line": 75
+      },
+      {
+        "symbol": "callCostMicro",
+        "line": 81
+      },
+      {
+        "symbol": "pickModel",
+        "line": 88
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/ai/attachment-reader.js",
+    "sha256": "45cbe8d5314106e39c6c6c2fa622d86e79dd79005d968109f64da8cd4b6898d7",
+    "lines": 99,
+    "anchors": [
+      {
+        "symbol": "readDocument",
+        "line": 29
+      },
+      {
+        "symbol": "createAttachmentReader",
+        "line": 57
+      },
+      {
+        "symbol": "read",
+        "line": 58
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/search/index.js",
+    "sha256": "7d1820de6d644a1b9bfc4f8335ed6173acb56853364f098a4b4d30c55a774fa6",
+    "lines": 68,
+    "anchors": []
+  },
+  {
+    "path": "apps/api/src/services/search/run-search.js",
+    "sha256": "aaf544c47a98ec386807d2a8c3b34096c5428e177c47cc60976de9af973ff68e",
+    "lines": 97,
+    "anchors": [
+      {
+        "symbol": "parseLimit",
+        "line": 11
+      },
+      {
+        "symbol": "withTimeout",
+        "line": 17
+      },
+      {
+        "symbol": "callProvider",
+        "line": 25
+      },
+      {
+        "symbol": "runProviders",
+        "line": 32
+      },
+      {
+        "symbol": "runSearch",
+        "line": 59
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/content-intelligence/service.js",
+    "sha256": "9d0472ffa75d08ec1fd680b0f9bf0daa3cd48c2947addf41fbf396f9ed598436",
+    "lines": 882,
+    "anchors": [
+      {
+        "symbol": "createContentIntelligence",
+        "line": 77
+      },
+      {
+        "symbol": "encodeCursor",
+        "line": 84
+      },
+      {
+        "symbol": "decodeCursor",
+        "line": 89
+      },
+      {
+        "symbol": "policy",
+        "line": 100
+      },
+      {
+        "symbol": "effective",
+        "line": 104
+      },
+      {
+        "symbol": "audit",
+        "line": 108
+      },
+      {
+        "symbol": "savePolicy",
+        "line": 112
+      },
+      {
+        "symbol": "authorized",
+        "line": 127
+      },
+      {
+        "symbol": "enqueue",
+        "line": 133
+      },
+      {
+        "symbol": "request",
+        "line": 151
+      },
+      {
+        "symbol": "result",
+        "line": 171
+      },
+      {
+        "symbol": "cancel",
+        "line": 194
+      },
+      {
+        "symbol": "search",
+        "line": 202
+      },
+      {
+        "symbol": "eligible",
+        "line": 285
+      },
+      {
+        "symbol": "historySummary",
+        "line": 301
+      },
+      {
+        "symbol": "status",
+        "line": 311
+      },
+      {
+        "symbol": "backfill",
+        "line": 348
+      },
+      {
+        "symbol": "discover",
+        "line": 368
+      },
+      {
+        "symbol": "heartbeat",
+        "line": 433
+      },
+      {
+        "symbol": "claim",
+        "line": 439
+      },
+      {
+        "symbol": "leased",
+        "line": 527
+      },
+      {
+        "symbol": "renew",
+        "line": 538
+      },
+      {
+        "symbol": "download",
+        "line": 546
+      },
+      {
+        "symbol": "storedStream",
+        "line": 552
+      },
+      {
+        "symbol": "savePage",
+        "line": 577
+      },
+      {
+        "symbol": "checkpoint",
+        "line": 594
+      },
+      {
+        "symbol": "complete",
+        "line": 605
+      },
+      {
+        "symbol": "purge",
+        "line": 654
+      },
+      {
+        "symbol": "previewState",
+        "line": 674
+      },
+      {
+        "symbol": "previewUpload",
+        "line": 679
+      },
+      {
+        "symbol": "previewLink",
+        "line": 698
+      },
+      {
+        "symbol": "derivativeState",
+        "line": 712
+      },
+      {
+        "symbol": "requestSearchable",
+        "line": 718
+      },
+      {
+        "symbol": "searchableDownload",
+        "line": 744
+      },
+      {
+        "symbol": "removeDerivatives",
+        "line": 754
+      },
+      {
+        "symbol": "drainDerivativeObjects",
+        "line": 760
+      },
+      {
+        "symbol": "cleanStaleDerivatives",
+        "line": 775
+      },
+      {
+        "symbol": "claimDerivative",
+        "line": 782
+      },
+      {
+        "symbol": "leasedDerivative",
+        "line": 817
+      },
+      {
+        "symbol": "derivativeSource",
+        "line": 828
+      },
+      {
+        "symbol": "derivativePages",
+        "line": 833
+      },
+      {
+        "symbol": "derivativeRenew",
+        "line": 839
+      },
+      {
+        "symbol": "derivativeUpload",
+        "line": 846
+      },
+      {
+        "symbol": "derivativeComplete",
+        "line": 862
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/content-intelligence/policy.js",
+    "sha256": "18c016ddacdc712fb88695b2f35ff3abc5c072fc7120f7e08ea3a81342b69cda",
+    "lines": 126,
+    "anchors": [
+      {
+        "symbol": "effectivePolicy",
+        "line": 41
+      },
+      {
+        "symbol": "withinSchedule",
+        "line": 68
+      },
+      {
+        "symbol": "processingAllowed",
+        "line": 83
+      },
+      {
+        "symbol": "normalizeText",
+        "line": 92
+      },
+      {
+        "symbol": "genericImage",
+        "line": 102
+      },
+      {
+        "symbol": "isImageFile",
+        "line": 106
+      },
+      {
+        "symbol": "supportedFile",
+        "line": 110
+      },
+      {
+        "symbol": "operationalState",
+        "line": 115
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/content-intelligence/temp-jobs.js",
+    "sha256": "d052a4e35bd7f61fed5f017cb09c009551e461f4deb71895e9a9bdd58c762be6",
+    "lines": 229,
+    "anchors": [
+      {
+        "symbol": "detectMime",
+        "line": 17
+      },
+      {
+        "symbol": "createTempJobs",
+        "line": 35
+      },
+      {
+        "symbol": "sweep",
+        "line": 40
+      },
+      {
+        "symbol": "own",
+        "line": 59
+      },
+      {
+        "symbol": "create",
+        "line": 66
+      },
+      {
+        "symbol": "status",
+        "line": 96
+      },
+      {
+        "symbol": "cancel",
+        "line": 108
+      },
+      {
+        "symbol": "discard",
+        "line": 117
+      },
+      {
+        "symbol": "claim",
+        "line": 134
+      },
+      {
+        "symbol": "leased",
+        "line": 167
+      },
+      {
+        "symbol": "download",
+        "line": 176
+      },
+      {
+        "symbol": "renew",
+        "line": 180
+      },
+      {
+        "symbol": "savePage",
+        "line": 187
+      },
+      {
+        "symbol": "checkpoint",
+        "line": 197
+      },
+      {
+        "symbol": "complete",
+        "line": 206
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/content-intelligence/search-query.js",
+    "sha256": "260227afd238db070343f46e16fe3ee405a56ebbbebe3c79eb6e778225371785",
+    "lines": 21,
+    "anchors": [
+      {
+        "symbol": "searchQuery",
+        "line": 5
+      }
+    ]
+  },
+  {
+    "path": "apps/content-worker/worker.py",
+    "sha256": "5181bfb5bd737bb6c1ab2603108550c83b50ce17c38afe6f0daa3b636a49257b",
+    "lines": 1223,
+    "anchors": [
+      {
+        "symbol": "command",
+        "line": 34
+      },
+      {
+        "symbol": "safe_xml",
+        "line": 52
+      },
+      {
+        "symbol": "xml_text",
+        "line": 58
+      },
+      {
+        "symbol": "_numbered",
+        "line": 66
+      },
+      {
+        "symbol": "_paragraphs",
+        "line": 70
+      },
+      {
+        "symbol": "_sheet_names",
+        "line": 85
+      },
+      {
+        "symbol": "office_pages",
+        "line": 101
+      },
+      {
+        "symbol": "model_info",
+        "line": 155
+      },
+      {
+        "symbol": "page_result",
+        "line": 169
+      },
+      {
+        "symbol": "word_confidence",
+        "line": 187
+      },
+      {
+        "symbol": "tesseract",
+        "line": 192
+      },
+      {
+        "symbol": "recognition_score",
+        "line": 217
+      },
+      {
+        "symbol": "junk_count",
+        "line": 226
+      },
+      {
+        "symbol": "better",
+        "line": 230
+      },
+      {
+        "symbol": "analyze",
+        "line": 242
+      },
+      {
+        "symbol": "adaptive_binary",
+        "line": 251
+      },
+      {
+        "symbol": "analysis_of",
+        "line": 256
+      },
+      {
+        "symbol": "solve_homography",
+        "line": 260
+      },
+      {
+        "symbol": "project",
+        "line": 279
+      },
+      {
+        "symbol": "otsu",
+        "line": 285
+      },
+      {
+        "symbol": "find_quad",
+        "line": 301
+      },
+      {
+        "symbol": "find_labels",
+        "line": 360
+      },
+      {
+        "symbol": "read_labels",
+        "line": 416
+      },
+      {
+        "symbol": "rectify",
+        "line": 494
+      },
+      {
+        "symbol": "recognize",
+        "line": 506
+      },
+      {
+        "symbol": "recognize_tesseract",
+        "line": 520
+      },
+      {
+        "symbol": "extract_image",
+        "line": 655
+      },
+      {
+        "symbol": "extract",
+        "line": 703
+      },
+      {
+        "symbol": "_extract",
+        "line": 717
+      },
+      {
+        "symbol": "helvetica_width",
+        "line": 820
+      },
+      {
+        "symbol": "unicode_codes",
+        "line": 824
+      },
+      {
+        "symbol": "tounicode_cmap",
+        "line": 840
+      },
+      {
+        "symbol": "pdf_string",
+        "line": 851
+      },
+      {
+        "symbol": "ocr_page_pdf",
+        "line": 865
+      },
+      {
+        "symbol": "build_searchable_pdf",
+        "line": 914
+      },
+      {
+        "symbol": "searchable_pdf_job",
+        "line": 967
+      },
+      {
+        "symbol": "api",
+        "line": 981
+      },
+      {
+        "symbol": "cgroup_number",
+        "line": 1003
+      },
+      {
+        "symbol": "resources",
+        "line": 1011
+      },
+      {
+        "symbol": "stop_process",
+        "line": 1023
+      },
+      {
+        "symbol": "supervise",
+        "line": 1032
+      },
+      {
+        "symbol": "cpu_sample",
+        "line": 1067
+      },
+      {
+        "symbol": "next_cpu_debt",
+        "line": 1080
+      },
+      {
+        "symbol": "governor_decision",
+        "line": 1088
+      },
+      {
+        "symbol": "run_job",
+        "line": 1105
+      },
+      {
+        "symbol": "main",
+        "line": 1164
+      }
+    ]
+  },
+  {
+    "path": "apps/content-worker/media.py",
+    "sha256": "8d3eb64d2ad9f348ff79dd47c347bfacfba656807d160eaf5aa34c02712238d1",
+    "lines": 249,
+    "anchors": [
+      {
+        "symbol": "sniff",
+        "line": 41
+      },
+      {
+        "symbol": "heif_enabled",
+        "line": 73
+      },
+      {
+        "symbol": "capabilities",
+        "line": 77
+      },
+      {
+        "symbol": "check_dimensions",
+        "line": 92
+      },
+      {
+        "symbol": "flatten",
+        "line": 98
+      },
+      {
+        "symbol": "fit_size",
+        "line": 111
+      },
+      {
+        "symbol": "fit",
+        "line": 120
+      },
+      {
+        "symbol": "resize_rows",
+        "line": 131
+      },
+      {
+        "symbol": "classify_heif_error",
+        "line": 148
+      },
+      {
+        "symbol": "decode_heif",
+        "line": 159
+      },
+      {
+        "symbol": "open_raster",
+        "line": 196
+      },
+      {
+        "symbol": "frame_limit",
+        "line": 220
+      },
+      {
+        "symbol": "preview_webp",
+        "line": 226
+      },
+      {
+        "symbol": "oriented",
+        "line": 238
+      },
+      {
+        "symbol": "unknown_cause",
+        "line": 243
+      }
+    ]
+  },
+  {
+    "path": "apps/content-worker/neural.py",
+    "sha256": "f50ac9aa30df04e385ea8ff62b25d8b50ce582a567494b2aea51c800bf8bff85",
+    "lines": 320,
+    "anchors": [
+      {
+        "symbol": "model_info",
+        "line": 19
+      },
+      {
+        "symbol": "runtime",
+        "line": 32
+      },
+      {
+        "symbol": "box_of",
+        "line": 48
+      },
+      {
+        "symbol": "overlap",
+        "line": 53
+      },
+      {
+        "symbol": "read_codes",
+        "line": 59
+      },
+      {
+        "symbol": "detect",
+        "line": 77
+      },
+      {
+        "symbol": "crop_region",
+        "line": 94
+      },
+      {
+        "symbol": "foreground",
+        "line": 110
+      },
+      {
+        "symbol": "confirm_graphic_reading",
+        "line": 117
+      },
+      {
+        "symbol": "read_region",
+        "line": 148
+      },
+      {
+        "symbol": "select_regions",
+        "line": 204
+      },
+      {
+        "symbol": "reading_order",
+        "line": 226
+      },
+      {
+        "symbol": "confirmation_matches",
+        "line": 245
+      },
+      {
+        "symbol": "recognize",
+        "line": 253
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/mcp/registry.js",
+    "sha256": "f2783ff5564fc7e8dd48d5eafced99b264448f40702d7c83aba7a7886a6e8ea7",
+    "lines": 85,
+    "anchors": [
+      {
+        "symbol": "createCapabilityRegistry",
+        "line": 34
+      },
+      {
+        "symbol": "create",
+        "line": 35
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/mcp/capability-facade.js",
+    "sha256": "28d092f477f6e857054a656c09292e13cf93b6ce070d39d408b9085ab720bf90",
+    "lines": 95,
+    "anchors": [
+      {
+        "symbol": "createMcpCapabilities",
+        "line": 15
+      },
+      {
+        "symbol": "discovery",
+        "line": 21
+      },
+      {
+        "symbol": "run",
+        "line": 57
+      },
+      {
+        "symbol": "handler",
+        "line": 80
+      },
+      {
+        "symbol": "approve",
+        "line": 84
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/mcp/domain-runtime.js",
+    "sha256": "263992a6b29aa5d59373bef3ecb98ec7862e45934b48e7f94192bd3cc05e4ca0",
+    "lines": 153,
+    "anchors": [
+      {
+        "symbol": "canonical",
+        "line": 6
+      },
+      {
+        "symbol": "decided",
+        "line": 17
+      },
+      {
+        "symbol": "createDomainRuntime",
+        "line": 26
+      },
+      {
+        "symbol": "context",
+        "line": 27
+      },
+      {
+        "symbol": "operation",
+        "line": 36
+      },
+      {
+        "symbol": "prepareDefinition",
+        "line": 41
+      },
+      {
+        "symbol": "run",
+        "line": 50
+      },
+      {
+        "symbol": "proposalContext",
+        "line": 79
+      },
+      {
+        "symbol": "proposalInfo",
+        "line": 90
+      },
+      {
+        "symbol": "approve",
+        "line": 110
+      },
+      {
+        "symbol": "commit",
+        "line": 123
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/mcp/access.js",
+    "sha256": "3d92701d3fb5ba560e2700297b65dbc286861a84fbdb5e9a96fba201e5c1b480",
+    "lines": 68,
+    "anchors": [
+      {
+        "symbol": "createMcpAccess",
+        "line": 9
+      },
+      {
+        "symbol": "identity",
+        "line": 15
+      },
+      {
+        "symbol": "company",
+        "line": 26
+      },
+      {
+        "symbol": "modules",
+        "line": 40
+      },
+      {
+        "symbol": "module",
+        "line": 48
+      },
+      {
+        "symbol": "accessFor",
+        "line": 58
+      },
+      {
+        "symbol": "liveGrant",
+        "line": 64
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/mcp/intelligence-runtime.js",
+    "sha256": "ec05a49199c023637e371348a641f02eabe5b986e2de305fdce34ae634e475fc",
+    "lines": 236,
+    "anchors": [
+      {
+        "symbol": "createIntelligenceRuntime",
+        "line": 18
+      },
+      {
+        "symbol": "context",
+        "line": 25
+      },
+      {
+        "symbol": "authorizedFile",
+        "line": 36
+      },
+      {
+        "symbol": "load",
+        "line": 46
+      },
+      {
+        "symbol": "analyze",
+        "line": 70
+      },
+      {
+        "symbol": "run",
+        "line": 136
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/mcp/intelligence-tools.js",
+    "sha256": "fbd40cab5595beccf0039d30ac4309510018c7105334566fcbbb2d9a8f35c8b4",
+    "lines": 77,
+    "anchors": [
+      {
+        "symbol": "intelligenceTools",
+        "line": 66
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/mcp/adapters/module-actions.js",
+    "sha256": "cd09d05e96beff1749df251cb27386b21f6ac45927562baf4b361e943579736a",
+    "lines": 134,
+    "anchors": [
+      {
+        "symbol": "createModuleActionsAdapter",
+        "line": 17
+      },
+      {
+        "symbol": "entities",
+        "line": 18
+      },
+      {
+        "symbol": "entry",
+        "line": 31
+      },
+      {
+        "symbol": "descriptor",
+        "line": 36
+      },
+      {
+        "symbol": "prepare",
+        "line": 81
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/intelligence/capability-registry.js",
+    "sha256": "faff426e9d79115a805a74ebad5c554053a7afbf63bb1ec2c2372e7244027b88",
+    "lines": 30,
+    "anchors": [
+      {
+        "symbol": "createUniversalRegistry",
+        "line": 8
+      },
+      {
+        "symbol": "register",
+        "line": 10
+      },
+      {
+        "symbol": "list",
+        "line": 18
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/intelligence/extract-document.js",
+    "sha256": "aa2029ff9e557216b12b04eaa77580996d945e4660971f3a769552f07bb77772",
+    "lines": 140,
+    "anchors": [
+      {
+        "symbol": "flattenXml",
+        "line": 13
+      },
+      {
+        "symbol": "extractDocument",
+        "line": 24
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/intelligence/file-search.js",
+    "sha256": "327b5ecfa3f6198bc2392c0d2ecedbc33d17db6cdde6e852192b2e812e479d59",
+    "lines": 111,
+    "anchors": [
+      {
+        "symbol": "createFileSearch",
+        "line": 7
+      },
+      {
+        "symbol": "jobs",
+        "line": 8
+      },
+      {
+        "symbol": "capture",
+        "line": 14
+      },
+      {
+        "symbol": "revalidate",
+        "line": 69
+      },
+      {
+        "symbol": "search",
+        "line": 79
+      },
+      {
+        "symbol": "duplicateFiles",
+        "line": 106
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/intelligence/matching.js",
+    "sha256": "39b6dd8e6aff6d0a1a2db9268c4efb25fea1860cd69c94dce7bde46f571d3bcd",
+    "lines": 63,
+    "anchors": [
+      {
+        "symbol": "findEvidence",
+        "line": 5
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/intelligence/reconcile.js",
+    "sha256": "78f5bbb70d0e54725d95774743a4293a9c878068d510bc76156cf07c222c11f8",
+    "lines": 50,
+    "anchors": [
+      {
+        "symbol": "group",
+        "line": 3
+      },
+      {
+        "symbol": "reconcileRows",
+        "line": 14
+      }
+    ]
+  },
+  {
+    "path": "apps/api/src/services/intelligence/store.js",
+    "sha256": "10e3cb71eb1fcd37d80134db1b830b84ffdd552239564ad4353c4c7561c5f428",
+    "lines": 30,
+    "anchors": [
+      {
+        "symbol": "createIntelligenceStore",
+        "line": 5
+      },
+      {
+        "symbol": "put",
+        "line": 6
+      },
+      {
+        "symbol": "get",
+        "line": 20
+      },
+      {
+        "symbol": "remove",
+        "line": 27
+      }
+    ]
+  }
+]

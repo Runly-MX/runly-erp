@@ -1,0 +1,44 @@
+# RUNLY MIRAI 3.0 — Enterprise Intelligence
+
+MI00: auditoría y arquitectura objetivo. Fecha: 2026-12-12 (México). Base inspeccionada: `d3ee3caa4e0b48d99e277e1e7957981988958642`, rama `main`.
+
+Estado: **APTO PARA MI01 CON CONDICIONES**. La implementación de producción de MI01–MI14 no forma parte de esta entrega.
+
+La evidencia demuestra un producto con consultas deterministas, conversaciones persistentes, OCR, búsqueda y proveedores intercambiables. Sus superficies siguen contratos distintos: una capacidad existente en MCP no queda automáticamente disponible en Home o MirAI. Los límites de contexto previos al router y la selección incompleta de herramientas explican parte importante de los problemas reportados. La disponibilidad real de servicios, permisos, saldos y configuración SQL requiere una verificación operativa separada.
+
+## Navegación y continuidad
+
+| Documento | Propósito |
+|---|---|
+| [01](01-CURRENT-ARCHITECTURE.md) | Rutas actuales y ocho recorridos Mermaid |
+| [02](02-AUDIT-FINDINGS.md) | Hallazgos, prioridades, línea base lingüística |
+| [03](03-AI-ROUTING.md) | Proveedores, configuración, fallos y límites |
+| [04](04-CAPABILITY-MATRIX.md) | Cobertura por módulo y matriz de 309 filas |
+| [05](05-DOCUMENT-INTELLIGENCE.md) | Documentos, factura privada, formatos |
+| [06](06-SEARCH-AND-RECONCILIATION.md) | Búsqueda y conciliación masiva existente |
+| [07](07-TARGET-ARCHITECTURE.md) | Contratos objetivo y seguridad |
+| [08](08-ROADMAP.md) | MI01–MI14, dependencias y gates |
+| [09](09-ACCEPTANCE-TESTS.md) | Reproducción, alcance de pruebas y pendientes |
+| [10](10-DECISION-LOG.md) | Decisiones técnicas y pendientes del propietario |
+| [11](11-PROGRESS.md) | Entrega, recursos y siguiente sesión |
+| [Informe ejecutivo](12-EXECUTIVE-REPORT.md) | Resultado de MI00 y arranque concreto de MI01 |
+
+## Método y fuerza de la evidencia
+
+Toda afirmación factual de esta carpeta usa una de estas categorías, indicada por fila o por sección:
+
+- **CONFIRMADA EN CÓDIGO**: ruta inspeccionada y enlazada; no prueba activación en una instancia.
+- **REPRODUCIDA EN LABORATORIO**: funciones reales invocadas en Node con datos sintéticos o `fetch` simulado, sin servicios nuevos. No equivale a una prueba integrada de despliegue.
+- **CONFIRMADA EN CONFIGURACIÓN EFECTIVA**: solo observaciones efectivamente leídas; el inventario local acredita presencia de variables, no carga del proceso ni configuración en SQL.
+- **HIPÓTESIS**: explicación o propuesta que requiere validación adicional.
+- **PENDIENTE DE VERIFICACIÓN**: se conoce el requisito, falta recurso/entorno/evidencia.
+
+El grafo MCP fue la primera vía de descubrimiento. Ya existía índice del repositorio; devolvió el registro MCP pero no los archivos recientes del router/Home, y `trace_path(createCapabilityRegistry)` no devolvió llamadores a pesar del cableado real. Se recurrió a fuentes y búsquedas acotadas. El inventario de código y sus hashes está en [evidencia de fuentes](evidence/sources.md); detecta deriva entre sesiones.
+
+No se consultaron proveedores ni sus catálogos externos. Precios, modelos y contextos descritos son declaraciones del código, sin certificación comercial vigente. No se gastaron créditos, migraron bases, modificaron configuraciones ni ejecutaron acciones empresariales.
+
+## Criterios para continuar
+
+MI01 puede comenzar por pruebas y cambios locales del router. Antes de habilitarlo en una instancia: coordinar la reserva activa de MCP/intelligence; capturar configuración SQL efectiva y política de privacidad; probar preservación de resultados, cancelación y aislamiento; aprobar expresamente cualquier envío de la factura real a un proveedor externo. El presupuesto deseado de USD 5–10 se mantiene como requisito configurable, no se ha cambiado ningún presupuesto.
+
+Recursos privados: el original de referencia quedó en su ubicación inicial; Git contiene únicamente métricas agregadas. No conservar texto, series, RFC ni rutas personales en las siguientes evidencias.

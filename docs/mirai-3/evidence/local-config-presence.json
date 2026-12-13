@@ -1,0 +1,38 @@
+﻿{
+  "classification": "CONFIRMADA EN CONFIGURACIÓN EFECTIVA solo para presencia en archivos locales; no acredita carga del proceso ni configuración SQL",
+  "effectiveRuntime": "PENDIENTE DE VERIFICACIÓN: instance_config + ai_company_config + credenciales + entorno del proceso",
+  "observations": [
+    {
+      "source": ".env",
+      "present": {
+        "GROQ_API_KEY": true,
+        "CHAT_MIRAI_MODEL": false,
+        "CHAT_MIRAI_ROUTER_MODEL": true,
+        "MIRAI_CONTEXT_PROFILE": false,
+        "AI_LOCAL_ENABLED": false,
+        "OLLAMA_BASE_URL": true,
+        "AI_CREDENTIAL_KEYS": false,
+        "OPENROUTER_API_KEY": false,
+        "VERCEL_AI_GATEWAY_API_KEY": false
+      }
+    },
+    {
+      "source": "apps/api/.env",
+      "readable": false
+    },
+    {
+      "source": "infra/installer/.env",
+      "present": {
+        "GROQ_API_KEY": false,
+        "CHAT_MIRAI_MODEL": false,
+        "CHAT_MIRAI_ROUTER_MODEL": false,
+        "MIRAI_CONTEXT_PROFILE": false,
+        "AI_LOCAL_ENABLED": false,
+        "OLLAMA_BASE_URL": false,
+        "AI_CREDENTIAL_KEYS": false,
+        "OPENROUTER_API_KEY": false,
+        "VERCEL_AI_GATEWAY_API_KEY": false
+      }
+    }
+  ]
+}

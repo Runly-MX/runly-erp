@@ -1,0 +1,154 @@
+﻿TAP version 13
+# Subtest: router real con fetch simulado: 429/rate fallback=true
+ok 1 - router real con fetch simulado: 429/rate fallback=true
+  ---
+  duration_ms: 16.2708
+  type: 'test'
+  ...
+# Subtest: router real con fetch simulado: 503/server fallback=true
+ok 2 - router real con fetch simulado: 503/server fallback=true
+  ---
+  duration_ms: 0.8094
+  type: 'test'
+  ...
+# Subtest: router real con fetch simulado: 413/too large fallback=false
+ok 3 - router real con fetch simulado: 413/too large fallback=false
+  ---
+  duration_ms: 0.7084
+  type: 'test'
+  ...
+# Subtest: router real con fetch simulado: 400/context_length_exceeded fallback=false
+ok 4 - router real con fetch simulado: 400/context_length_exceeded fallback=false
+  ---
+  duration_ms: 0.5659
+  type: 'test'
+  ...
+# Subtest: router real con fetch simulado: 400/tools unsupported fallback=false
+ok 5 - router real con fetch simulado: 400/tools unsupported fallback=false
+  ---
+  duration_ms: 0.4938
+  type: 'test'
+  ...
+# Subtest: router real con fetch simulado: 400/image unsupported fallback=false
+ok 6 - router real con fetch simulado: 400/image unsupported fallback=false
+  ---
+  duration_ms: 0.3353
+  type: 'test'
+  ...
+# Subtest: override impide incluso considerar OpenRouter; balanced conserva Groq primero
+ok 7 - override impide incluso considerar OpenRouter; balanced conserva Groq primero
+  ---
+  duration_ms: 0.279
+  type: 'test'
+  ...
+# Subtest: gateway apagado, privacidad local y visión apagada no se eluden
+ok 8 - gateway apagado, privacidad local y visión apagada no se eluden
+  ---
+  duration_ms: 0.3858
+  type: 'test'
+  ...
+# Subtest: brecha: modelo custom nombrado no se filtra por visión requerida
+ok 9 - brecha: modelo custom nombrado no se filtra por visión requerida
+  ---
+  duration_ms: 1.1464
+  type: 'test'
+  ...
+# Subtest: brecha: circuito Groq registrado no lo excluye del plan
+ok 10 - brecha: circuito Groq registrado no lo excluye del plan
+  ---
+  duration_ms: 0.3042
+  type: 'test'
+  ...
+# Subtest: gateway sin saldo/cuota HTTP 402 puede volver a Groq
+ok 11 - gateway sin saldo/cuota HTTP 402 puede volver a Groq
+  ---
+  duration_ms: 1.202
+  type: 'test'
+  ...
+# Subtest: gateway sin saldo/cuota HTTP 403 puede volver a Groq
+ok 12 - gateway sin saldo/cuota HTTP 403 puede volver a Groq
+  ---
+  duration_ms: 0.6497
+  type: 'test'
+  ...
+# Subtest: presupuesto mensual agotado conserva ruta gratuita permitida
+ok 13 - presupuesto mensual agotado conserva ruta gratuita permitida
+  ---
+  duration_ms: 0.4588
+  type: 'test'
+  ...
+# Subtest: contexto obligatorio desbordado no produce mensajes; acumulado se agota antes del router
+ok 14 - contexto obligatorio desbordado no produce mensajes; acumulado se agota antes del router
+  ---
+  duration_ms: 0.3959
+  type: 'test'
+  ...
+# Subtest: resultado grande pierde su contenido completo en el contexto reducido
+ok 15 - resultado grande pierde su contenido completo en el contexto reducido
+  ---
+  duration_ms: 0.0988
+  type: 'test'
+  ...
+# Subtest: seis iteraciones permiten cinco llamadas al modelo; varias herramientas caben por ronda
+ok 16 - seis iteraciones permiten cinco llamadas al modelo; varias herramientas caben por ronda
+  ---
+  duration_ms: 0.4132
+  type: 'test'
+  ...
+# Subtest: cancelación previa no envía peticiones ni activa fallback
+ok 17 - cancelación previa no envía peticiones ni activa fallback
+  ---
+  duration_ms: 0.2209
+  type: 'test'
+  ...
+# Subtest: candidatos no son series: fecha, importe y folio pasan la heurística
+ok 18 - candidatos no son series: fecha, importe y folio pasan la heurística
+  ---
+  duration_ms: 0.1951
+  type: 'test'
+  ...
+# Subtest: PDF sintético seis páginas: lector Home conserva todas las series y detecta ruido
+ok 19 - PDF sintético seis páginas: lector Home conserva todas las series y detecta ruido
+  ---
+  duration_ms: 418.2533
+  type: 'test'
+  ...
+# Subtest: búsqueda exacta distingue candidato OCR de coincidencia
+ok 20 - búsqueda exacta distingue candidato OCR de coincidencia
+  ---
+  duration_ms: 1.5106
+  type: 'test'
+  ...
+# Subtest: conciliación real en memoria 100 identificadores sin IA
+ok 21 - conciliación real en memoria 100 identificadores sin IA
+  ---
+  duration_ms: 1.1288
+  type: 'test'
+  ...
+# Subtest: conciliación real en memoria 1000 identificadores sin IA
+ok 22 - conciliación real en memoria 1000 identificadores sin IA
+  ---
+  duration_ms: 4.2116
+  type: 'test'
+  ...
+# Subtest: conciliación real en memoria 10000 identificadores sin IA
+ok 23 - conciliación real en memoria 10000 identificadores sin IA
+  ---
+  duration_ms: 36.9113
+  type: 'test'
+  ...
+# Subtest: corpus y oráculo contienen 120 expresiones distintas; resultados auditables
+ok 24 - corpus y oráculo contienen 120 expresiones distintas; resultados auditables
+  ---
+  duration_ms: 185.0224
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1100.604
