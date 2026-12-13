@@ -252,7 +252,7 @@ test('MCP integrado: OAuth, SDK oficial y datos reales de Inventario', { skip: !
       assert.deepEqual(actual, { ...inspectorMetadata, redirect_uris: [callback], scope: config.scopes.join(' ') });
       const output = await runInspector('tools/list', ['--stored-auth-only']);
       const tools = JSON.parse(output).tools;
-      assert.equal(tools.length, 50);
+      assert.equal(tools.length, 71);
       for (const mode of ['prepare', 'commit']) {
         const tool = tools.find(tool => tool.name === `runly_files_import_${mode}`);
         assert.deepEqual(tool._meta['openai/fileParams'], ['files']);
