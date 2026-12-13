@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createUniversalRegistry } from '../../services/intelligence/capability-registry.js';
+import { createCapabilityRegistry } from '../registry.js';
+
+test('universal registry requires authorization, isolates descriptions and versions trusted schemas', () => {
+  const r = createUniversalRegistry();
+  const d = { id: 'test.read', moduleKey: 'custom.test', permission: 'test.read', scope: 'test:read',
+    operation: 'read', inputSchema: { type: 'object', properties: { serial: { type: 'string' } } }, outputSchema: { type: 'object' },
+    entities: [{ key: 'item', fields: { serial: { type: 'string' } } }], limits: { maxPageSize: 50 } };
+  r.register(d);
+  assert.throws(() => r.register(d));
+  assert.throws(() => r.list({ moduleKey: 'custom.test' }));
+  const ctx = { moduleKey: 'custom.test', can: p => p === 'test.read', scopes: ['test:read'] };
+  assert.deepEqual(r.list({ ...ctx, scopes: [] }), []);
+  assert.deepEqual(r.list({ ...ctx, can: () => false }), []);
+  const compact = r.list(ctx)[0];
+  assert.equal(compact.inputSchema, undefined);
+  assert.match(compact.contractHash, /^[a-f0-9]{64}$/);
+  const full = r.list({ ...ctx, detail: true })[0];
+  full.inputSchema.properties.serial.type = 'number';
+  assert.equal(r.list({ ...ctx, detail: true })[0].inputSchema.properties.serial.type, 'string');
+  assert.equal(r.list({ ...ctx, available: new Set() }).length, 0);
+});
+
+test('all existing transport tools remain and inventory is described without execution', () => {
+  const r = createCapabilityRegistry({ prisma: {} });
+  assert.equal(r.tools.length, 67);
+  const capabilities = r.universal.list({ moduleKey: 'runly.inventory', can: () => true, scopes: ['inventory:read'] });
+  assert.equal(capabilities.length, 4);
+  assert.ok(capabilities.every(c => c.approvalPolicy === 'none' && c.effectivePermission));
+});

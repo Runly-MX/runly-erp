@@ -22,7 +22,8 @@ export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, br
     const rows = await access.modules(actx), modules = [];
     for (const row of rows) {
       if (['runly.inventory', 'atlas.inventory'].includes(row.key)) {
-        modules.push(await inventory.run('runly_module_schema', { ...args, moduleKey: row.key }, auth));
+        modules.push({ ...await inventory.run('runly_module_schema', { ...args, moduleKey: row.key }, auth), contractVersion: 1,
+          capabilities: registry.universal.list({ moduleKey: 'runly.inventory', can: actx.can, scopes: auth.scopes, detail: name === 'runly_module_schema' }) });
         continue;
       }
       const canonicalKey = row.key.replace(/^atlas\./, 'runly.');
@@ -34,7 +35,8 @@ export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, br
           scope: tool.scope, permission: operation.permission, readPermission: operation.readPermission, approvalPolicy: tool.approvalPolicy, mode: tool.mode,
           inputSchema: z.toJSONSchema(tool.mode === 'commit' ? tool.inputSchema : operation.inputSchema ?? parameterSchema(operation.definition?.parameters ?? operation.parameters), { io: 'input' }),
         })));
-        if (operations.length) modules.push({ moduleKey: row.key, name: row.name, operations });
+        if (operations.length) modules.push({ moduleKey: row.key, name: row.name, operations, contractVersion: 1,
+          capabilities: registry.universal.list({ moduleKey: canonicalKey, can: actx.can, scopes: auth.scopes, available, detail: name === 'runly_module_schema' }) });
         continue;
       }
       const parsed = rme3McpContract.safeParse(row.manifest?.mcp);

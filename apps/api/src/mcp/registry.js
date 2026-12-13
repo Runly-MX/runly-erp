@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { companyInput, operationRequest, resultSchema, proposalSchema } from './contracts.js';
+import { companyInput, operationRequest, resultSchema, proposalSchema, parameterSchema } from './contracts.js';
 import { createHrAdapter } from './adapters/hr.js';
 import { createFleetAdapter } from './adapters/fleet.js';
 import { createNotesAdapter } from './adapters/notes.js';
@@ -22,6 +22,7 @@ import { createAutomationsAdapter } from './adapters/automations.js';
 import { createDocumentsAdapter } from './adapters/documents.js';
 import { createStudioAdapter } from './adapters/studio.js';
 import { createModuleActionsAdapter } from './adapters/module-actions.js';
+import { createUniversalRegistry } from '../services/intelligence/capability-registry.js';
 
 const factories = new Map(Object.entries({ hr: createHrAdapter, fleet: createFleetAdapter, notes: createNotesAdapter, pfm: createPfmAdapter, ledger: createLedgerAdapter, projects: createProjectsAdapter, calendar: createCalendarAdapter,
   contacts: createContactsAdapter, purchases: createPurchasesAdapter, canvas: createCanvasAdapter, attendance: createAttendanceAdapter, files: createFilesAdapter, documents: createDocumentsAdapter, identity: createIdentityAdapter, activity: createActivityAdapter, chat: createChatAdapter, website: createWebsiteAdapter, catalog: createCatalogAdapter, lms: createLmsAdapter,
@@ -66,5 +67,16 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
       approvalPolicy: mode === 'query' ? 'none' : 'web-session-explicit',
     }));
   })];
-  return { create, tools, moduleKeys: [...factories.keys()] };
+  const universal = createUniversalRegistry();
+  for (const tool of tools) for (const operation of tool.operations.length ? tool.operations : tool.permission ? [{ name: tool.name, permission: tool.permission, inputSchema: tool.inputSchema }] : []) {
+    universal.register({ id: `${tool.name}:${operation.name ?? operation.key}`, moduleKey: tool.moduleKey,
+      operation: operation.name ?? operation.key, mode: tool.mode, transportTool: tool.name, scope: tool.scope,
+      permission: operation.permission, readPermission: operation.readPermission,
+      approvalPolicy: tool.approvalPolicy, inputSchema: z.toJSONSchema(operation.inputSchema ?? parameterSchema(operation.definition?.parameters ?? operation.parameters), { io: 'input' }),
+      outputSchema: z.toJSONSchema(tool.outputSchema, { io: 'output' }),
+      entities: operation.entities ?? [], relationships: operation.relationships ?? [], limits: operation.limits ?? {},
+      attachments: operation.attachments ?? [], effects: operation.effects ?? [],
+    });
+  }
+  return { create, tools, moduleKeys: [...factories.keys()], universal };
 }
