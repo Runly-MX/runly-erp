@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-12",
+  "bootstrap": "Prisma schema plus actual chat search function prelude; synthetic loopback PostgreSQL",
+  "results": [
+    {
+      "scope": "current-mcp",
+      "exitCode": 1,
+      "summary": [
+        "# consultas por runly_inventory_search: 16",
+        "# tests 17",
+        "# pass 12",
+        "# fail 3",
+        "# skipped 2",
+        "# duration_ms 12576.1708"
+      ],
+      "failures": [
+        "not ok 7 - dominios oficiales con servicios y datos reales",
+        "not ok 9 - consultas reales, catálogos, resumen y aislamiento multiempresa",
+        "not ok 1 - MCP integrado: OAuth, SDK oficial y datos reales de Inventario"
+      ]
+    },
+    {
+      "scope": "baseline-mcp-1412c61ef-current-services",
+      "exitCode": 1,
+      "summary": [
+        "# consultas por runly_inventory_search: 16",
+        "# tests 17",
+        "# pass 12",
+        "# fail 3",
+        "# skipped 2",
+        "# duration_ms 17404.6503"
+      ],
+      "failures": [
+        "not ok 7 - dominios oficiales con servicios y datos reales",
+        "not ok 9 - consultas reales, catálogos, resumen y aislamiento multiempresa",
+        "not ok 1 - MCP integrado: OAuth, SDK oficial y datos reales de Inventario"
+      ]
+    }
+  ]
+}

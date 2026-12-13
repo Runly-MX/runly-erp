@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-12",
+  "scope": "PostgreSQL 18 + HTTP MCP SDK; synthetic data",
+  "summary": [
+    "# tests 3",
+    "# pass 3",
+    "# fail 0",
+    "# skipped 0",
+    "# duration_ms 19225.2572"
+  ],
+  "measurements": [
+    {
+      "cohort": 300,
+      "identifiers": 165,
+      "searchAndReportMs": 2686,
+      "mcpCalls": 10,
+      "parsedResponseBytes": 383892,
+      "sqlQueries": 890,
+      "source": "real-db-seeded-publications",
+      "storage": "in-memory-boundary",
+      "ocrAccuracy": "not-certified"
+    }
+  ],
+  "worker": "publications and readiness seeded; see separate offline worker verification",
+  "storage": "in-memory SDK boundary; not real Supabase Storage",
+  "clients": "SDK only; accounts not certified"
+}

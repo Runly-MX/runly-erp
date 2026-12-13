@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-12",
+  "scope": "targeted file intelligence, transport, registry, domain and RME3 contracts",
+  "summary": [
+    "# tests 36",
+    "# pass 36",
+    "# fail 0",
+    "# skipped 0",
+    "# duration_ms 16802.6727"
+  ],
+  "measurements": [
+    {
+      "engine": "literal-index",
+      "identifiers": 165,
+      "elapsedMs": 5,
+      "cpu": {
+        "user": 0,
+        "system": 0
+      },
+      "rssDelta": 303104,
+      "resultBytes": 53866
+    },
+    {
+      "engine": "literal-index",
+      "identifiers": 1000,
+      "elapsedMs": 38,
+      "cpu": {
+        "user": 15000,
+        "system": 0
+      },
+      "rssDelta": 2711552,
+      "resultBytes": 328639
+    },
+    {
+      "engine": "literal-index",
+      "identifiers": 10000,
+      "elapsedMs": 194,
+      "cpu": {
+        "user": 172000,
+        "system": 31000
+      },
+      "rssDelta": 22069248,
+      "resultBytes": 3296929
+    },
+    {
+      "identifiers": 165,
+      "elapsedMs": 22,
+      "cpu": {
+        "user": 0,
+        "system": 0
+      },
+      "rssDelta": 991232,
+      "resultBytes": 36617
+    },
+    {
+      "identifiers": 1000,
+      "elapsedMs": 61,
+      "cpu": {
+        "user": 15000,
+        "system": 0
+      },
+      "rssDelta": 4333568,
+      "resultBytes": 221156
+    },
+    {
+      "identifiers": 10000,
+      "elapsedMs": 853,
+      "cpu": {
+        "user": 828000,
+        "system": 63000
+      },
+      "rssDelta": 44494848,
+      "resultBytes": 2228160
+    }
+  ],
+  "database": "separate PostgreSQL verification; transport test uses DB boundary double"
+}

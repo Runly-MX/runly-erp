@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-12",
+  "scope": "synthetic-offline-worker",
+  "workerSha256": "5181bfb5bd737bb6c1ab2603108550c83b50ce17c38afe6f0daa3b636a49257b",
+  "peakRssKiB": 246424,
+  "cpuSeconds": 5.192266,
+  "rows": [
+    {
+      "format": "PNG",
+      "bytes": 13107,
+      "elapsedMs": 1072,
+      "state": "done",
+      "literalSerial": true,
+      "words": 4,
+      "geometryValid": true,
+      "units": 1
+    },
+    {
+      "format": "JPEG",
+      "bytes": 20506,
+      "elapsedMs": 335,
+      "state": "done",
+      "literalSerial": true,
+      "words": 4,
+      "geometryValid": true,
+      "units": 1
+    },
+    {
+      "format": "WEBP",
+      "bytes": 7652,
+      "elapsedMs": 382,
+      "state": "done",
+      "literalSerial": true,
+      "words": 4,
+      "geometryValid": true,
+      "units": 1
+    },
+    {
+      "format": "TIFF",
+      "bytes": 1152140,
+      "elapsedMs": 351,
+      "state": "done",
+      "literalSerial": true,
+      "words": 4,
+      "geometryValid": true,
+      "units": 1
+    },
+    {
+      "format": "HEIF",
+      "bytes": 38284,
+      "elapsedMs": 1260,
+      "state": "done",
+      "literalSerial": true,
+      "words": 18,
+      "geometryValid": true,
+      "units": 1
+    },
+    {
+      "format": "AVIF",
+      "bytes": 5235,
+      "elapsedMs": 587,
+      "state": "done",
+      "literalSerial": true,
+      "words": 4,
+      "geometryValid": true,
+      "units": 1
+    },
+    {
+      "format": "PDF",
+      "bytes": 21397,
+      "elapsedMs": 1219,
+      "state": "done",
+      "literalSerial": true,
+      "words": 4,
+      "geometryValid": true,
+      "units": 1
+    }
+  ]
+}
