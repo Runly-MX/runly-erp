@@ -1,9 +1,9 @@
 // F03-E checkpoint 0: folio grant evidence and the clock-free quarantine decision.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { initEdge, loadEdge, recoverKey } from '../edge-runtime.js'
 import { createGrantSigner, verifyGrantEvidence, createEdgeRecovery, RECOVERY_CONFIG } from '../edge-recovery.js'
@@ -28,8 +28,9 @@ async function edgeAt(root, companyId = randomUUID(), outletId = randomUUID()) {
   return { edge: await loadEdge({ dataDir, prisma }), prisma, dataDir, custodyFile }
 }
 
-test('grant evidence: genuine verifies; manipulated, invented, foreign, other terminal and stale are refused', async () => {
+test('grant evidence: genuine verifies; manipulated, invented, foreign, other terminal and stale are refused', async t => {
   const root = mkdtempSync(join(tmpdir(), 'edge-f03e-'))
+  t.after(() => { assert.equal(dirname(root), tmpdir()); rmSync(root, { recursive: true }) })
   const a = await edgeAt(join(root, 'a'))
   const other = await edgeAt(join(root, 'b'), a.edge.identity.companyId, a.edge.identity.outletId)
   const device = { id: randomUUID(), companyId: a.edge.identity.companyId, terminalId: randomUUID() }

@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..','src-tauri')
 const target=resolve(process.env.CARGO_TARGET_DIR??join(root,'target-pos-lab'))
-const tests=process.argv.slice(2)
+const args=process.argv.slice(2)
+const tests=args.includes('--all')
+  ? readdirSync(join(root,'tests'),{withFileTypes:true}).filter(entry=>entry.isFile()&&entry.name.endsWith('.rs')).map(entry=>entry.name.slice(0,-3)).sort()
+  : args.filter(arg=>arg!=='--online')
+if(args.includes('--all')&&args.some(arg=>!['--all','--online'].includes(arg)))throw new Error('--all cannot be combined with target names')
 if(!tests.length||tests.some((t)=>!/^[a-z][a-z0-9_]*$/.test(t)||!existsSync(join(root,'tests',`${t}.rs`))))throw new Error('Pass the affected integration target names, e.g. edge_refund store refund')
 const suffix=`-owned-${process.pid}-${randomUUID().slice(0,8)}`
 const temp=mkdtempSync(join(tmpdir(),'runly-native-tests-'))
@@ -17,7 +21,7 @@ const env={...process.env,RUNLY_LR_APP_ID:'runly.pos',CARGO_TARGET_DIR:target}
 let failed=false
 try{
   for(const test of tests){
-    const build=spawnSync('cargo',['rustc','--features','lab','--offline','--test',test,'--','-C',`extra-filename=${suffix}`],{cwd:root,env,stdio:'inherit'})
+    const build=spawnSync('cargo',['rustc','--locked','--features','lab',...(args.includes('--online')?[]:['--offline']),'--test',test,'--','-C',`extra-filename=${suffix}`],{cwd:root,env,stdio:'inherit'})
     if(build.error||build.status!==0){failed=true;console.error(`BUILD FAILED ${test}`);continue}
     const exe=join(target,'debug','deps',`${test}${suffix}${process.platform==='win32'?'.exe':''}`)
     const r=spawnSync(exe,['--test-threads=1'],{cwd:root,env:{...env,TEMP:temp,TMP:temp,TMPDIR:temp},stdio:'inherit'})
@@ -26,7 +30,7 @@ try{
 }finally{
   // Only files from this invocation are removed; old locked executables and other sessions' targets are untouched.
   const deps=resolve(target,'debug','deps')
-  for(const name of readdirSync(deps).filter((n)=>tests.some((t)=>n.startsWith(`${t}${suffix}.`)))){
+  for(const name of (existsSync(deps)?readdirSync(deps):[]).filter((n)=>tests.some((t)=>n.startsWith(`${t}${suffix}.`)))){
     const file=resolve(deps,name);if(!file.startsWith(deps+sep))throw new Error('CLEANUP_SCOPE')
     rmSync(file,{force:true,maxRetries:10,retryDelay:500})
   }

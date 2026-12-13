@@ -1,9 +1,9 @@
 // F03-D checkpoint 3: backup format. Round trip, and every refusal happens before anything is decrypted or written.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { initEdge, loadEdge } from '../edge-runtime.js'
 import { createBackup, openBackup, pruneBackups, generateRecoveryKey } from '../edge-backup.js'
@@ -20,8 +20,9 @@ async function edgeAt(root) {
   return { edge: await loadEdge({ dataDir, prisma }), dataDir, custody: JSON.parse(readFileSync(custodyFile, 'utf8')) }
 }
 
-test('backup round trip; damaged, foreign, wrong recovery key and retention', async () => {
+test('backup round trip; damaged, foreign, wrong recovery key and retention', async t => {
   const root = mkdtempSync(join(tmpdir(), 'edge-backup-')), out = join(root, 'backups')
+  t.after(() => { assert.equal(dirname(root), tmpdir()); rmSync(root, { recursive: true }) })
   const a = await edgeAt(join(root, 'a')), other = await edgeAt(join(root, 'b'))
   const rk = generateRecoveryKey(), wrong = generateRecoveryKey()
   const dump = Buffer.from('PGDMP synthetic database bytes')

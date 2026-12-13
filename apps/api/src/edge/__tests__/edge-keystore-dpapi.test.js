@@ -2,9 +2,9 @@
 // Cross-account refusal needs a second Windows account (not created here: see the F03-E report, blocked evidence).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { initEdge, loadEdge } from '../edge-runtime.js'
 import { createKeyStore, createFileKeyStore } from '../edge-keystore.js'
@@ -12,8 +12,9 @@ import { createBackup, openBackup, generateRecoveryKey } from '../edge-backup.js
 
 const win = process.platform === 'win32'
 
-test('DPAPI store: keys protected at rest, bound to their entry, and backups stay recoverable without DPAPI', { skip: !win && 'Windows only' }, async () => {
+test('DPAPI store: keys protected at rest, bound to their entry, and backups stay recoverable without DPAPI', { skip: !win && 'Windows only' }, async context => {
   const root = mkdtempSync(join(tmpdir(), 'edge-dpapi-'))
+  context.after(() => { assert.equal(dirname(root), tmpdir()); rmSync(root, { recursive: true }) })
   const cfg = new Map()
   const prisma = { instanceConfig: { findUnique: async ({ where }) => (cfg.has(where.key) ? { value: cfg.get(where.key) } : null), upsert: async ({ where, create }) => cfg.set(where.key, create.value) }, $queryRaw: async () => [{ id: randomUUID() }] }
   const dataDir = join(root, 'data'), custodyFile = join(root, 'custody.json')
