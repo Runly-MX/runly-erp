@@ -33,8 +33,8 @@ const PS = 'Add-Type -AssemblyName System.Security; $s=[Security.Cryptography.Da
   + 'foreach($l in [Console]::In.ReadToEnd().Split("`n")){ $l=$l.Trim(); if(!$l){continue}; $p=$l.Split("|"); $e=[Text.Encoding]::UTF8.GetBytes($p[1]); $b=[Convert]::FromBase64String($p[2]); '
   + 'if($p[0] -eq "P"){$r=[Security.Cryptography.ProtectedData]::Protect($b,$e,$s)}else{$r=[Security.Cryptography.ProtectedData]::Unprotect($b,$e,$s)}; [Console]::Out.WriteLine([Convert]::ToBase64String($r)) }'
 export function dpapi(ops) {
-  if (process.platform !== 'win32') throw Object.assign(new Error('DPAPI solo existe en Windows.'), { code: 'KEYSTORE_UNAVAILABLE' })
   if (!ops.length) return []
+  if (process.platform !== 'win32') throw Object.assign(new Error('DPAPI solo existe en Windows.'), { code: 'KEYSTORE_UNAVAILABLE' })
   const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS], { input: ops.map(([op, name, bytes]) => `${op}|${ENTROPY(name)}|${Buffer.from(bytes).toString('base64')}`).join('\n'), encoding: 'utf8', windowsHide: true, timeout: 60_000 })
   const out = String(r.stdout ?? '').split(/\r?\n/).filter(Boolean)
   if (r.status !== 0 || out.length !== ops.length) throw Object.assign(new Error('No se pudo abrir la clave protegida con la cuenta actual de Windows.'), { code: 'KEYSTORE_DPAPI_FAILED' })
