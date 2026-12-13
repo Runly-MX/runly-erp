@@ -25,6 +25,7 @@ import { createModuleActionsAdapter } from './adapters/module-actions.js';
 import { withRme3Intelligence } from './adapters/rme3-intelligence.js';
 import { withOperationPlans } from './adapters/operation-plans.js';
 import { createUniversalRegistry } from '../services/intelligence/capability-registry.js';
+import { annotateTransportCatalog } from '../services/intelligence/capability-catalog.js';
 import { intelligenceTools } from './intelligence-tools.js';
 import { createInventoryOperationsAdapter } from './adapters/inventory-operations.js';
 
@@ -87,5 +88,6 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
       guarantee: operation.guarantee ?? tool.executionGuarantee ?? 'read-only',
     });
   }
+  annotateTransportCatalog(universal, tools);
   return { create, tools, moduleKeys: [...factories.keys()], universal };
 }

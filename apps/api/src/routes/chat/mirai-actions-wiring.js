@@ -64,12 +64,10 @@ function createActionNotePoster({ prisma, broadcaster }) {
   };
 }
 
-export function createMiraiActionsStack({ prisma, broadcaster = null, notificationService = null, resolveUserContext, calendarEventService, listMessages = null, signAttachmentUrl = null }) {
-  // Lets capabilities read chat attachments with the caller's own access (ledger statement import).
-  const attachments = listMessages && signAttachmentUrl
-    ? createChatAttachmentAccess({ prisma, listMessages, signAttachmentUrl })
-    : null;
-  const capabilities = [
+// The existing declarations are also consumed by the neutral discovery catalog.
+// No tool is activated or executed by constructing these contracts.
+export function createMiraiModuleCapabilities({prisma,broadcaster=null,notificationService=null,calendarEventService,attachments=null}) {
+  return [
     createCalendarMiraiCapabilities({
       prisma,
       eventService: calendarEventService,
@@ -100,6 +98,14 @@ export function createMiraiActionsStack({ prisma, broadcaster = null, notificati
     createGrowthMiraiCapabilities({ prisma }),
     createCallsMiraiCapabilities({ prisma }),
   ];
+}
+
+export function createMiraiActionsStack({ prisma, broadcaster = null, notificationService = null, resolveUserContext, calendarEventService, listMessages = null, signAttachmentUrl = null }) {
+  // Lets capabilities read chat attachments with the caller's own access (ledger statement import).
+  const attachments = listMessages && signAttachmentUrl
+    ? createChatAttachmentAccess({ prisma, listMessages, signAttachmentUrl })
+    : null;
+  const capabilities=createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments});
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
   const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities });
   const proposalService = createMiraiProposalService({
