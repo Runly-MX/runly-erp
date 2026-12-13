@@ -1,5 +1,7 @@
 # RUNLY MIRAI 3.0 — Enterprise Intelligence
 
+Actualización 2026-12-13: **MI01-C implementada localmente; APTO PARA MI01-D CON CONDICIONES**. [ResultSet/persistencia/autorización](19-MI01C-SPEC.md), [informe C](20-MI01C-REPORT.md), [aceptación y límites](21-MI01C-TEST-MATRIX.md). MI00/A/B permanecen completadas. No se declaran MI01, MI02 ni MI08 completas; los cierres siguientes son históricos.
+
 Actualización 2026-12-13: **MI01-B implementada localmente; APTO PARA MI01-C CON CONDICIONES**. [Contrato y recuperación](15-MI01B-SPEC.md), [alcance empresarial ampliado](16-ENTERPRISE-JOURNEYS.md), [informe](17-MI01B-REPORT.md) y [matriz de pruebas](18-MI01B-TEST-MATRIX.md). MI00/MI01-A permanecen completadas; MI01 completa y fases posteriores siguen pendientes. Los cierres anteriores conservan su fecha y alcance histórico.
 
 Actualización 2026-12-12: **MI01-A implementada localmente; APTO PARA MI01-B CON CONDICIONES**. [Especificación](13-MI01A-SPEC.md) y [resultado de implementación](14-MI01A-REPORT.md). MI01 no se declara completa. El resto de este programa conserva la fotografía histórica y el alcance de MI00.

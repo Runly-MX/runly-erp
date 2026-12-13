@@ -89,6 +89,8 @@ Evidencia: [362 pruebas](evidence/mi01a-verification.json), [20 escenarios sint�
 
 ## Estado después de MI01-B — 2026-12-13
 
+Actualización C: F10/F15 se corrigen para consultas compatibles de Inventario/Compras mediante referencias persistentes, páginas y selecciones estables; se conserva la receta/recibo sin filas en historial. El recorte de herramientas/documentos no adaptados sigue pendiente y no se declara resuelto universalmente. F19 añade validación de conjunto antes de divulgar receipt, texto histórico y recuperación determinista, además del acceso de página. [Informe C](20-MI01C-REPORT.md), [matriz](21-MI01C-TEST-MATRIX.md).
+
 F01/F02: límites estrictos con procedencia diferenciada, preferencia adaptable solo por opt-in, recuperación de contexto/capacidades conocida y acotada. F09: evaluación común de custom y rechazo de requisitos desconocidos externos; excepciones iniciales de compatibilidad local/visión explícitas. Circuito Groq ya afecta al plan. F16: diagnóstico de perfil/pin/capacidad/selección/recuperación en selection/v2, sin contenido. F19: guard de autorización y frescura antes de enviar, intersección de clases y bloqueo de expansión por historial desconocido. No se acredita clasificación retroactiva universal ni revocación productiva con caches reales.
 
 F10/F15 siguen para MI01-C/MI08: tarjetas y transcript conservados no equivalen a ResultSets persistentes o reanudación completa. Los hallazgos lingüísticos, CRUD universal, documentos y conciliación no se declaran resueltos por routing. Evidencia: [426 pruebas](evidence/mi01b-verification.json), [31 escenarios pareados](evidence/mi01b-profile.json) e [informe B](17-MI01B-REPORT.md).

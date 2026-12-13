@@ -63,6 +63,10 @@ No arrancar un laboratorio de Storage/Postgres/OCR mientras otra sesión manteng
 
 426/426 en 52 archivos, sin omitidas; 64 pruebas nuevas y matriz obligatoria completa. [Matriz B](18-MI01B-TEST-MATRIX.md), [verificación y hashes](evidence/mi01b-verification.json), [comparación pareada](evidence/mi01b-profile.json). Reproducir con `node scripts/mirai-mi01b/verify.mjs` y `node scripts/mirai-mi01b/profile.mjs`; no sobrescribir evidencia A/MI00 ni interpretar simulación como certificación de una instancia.
 
+## Verificación MI01-C — 2026-12-13
+
+[Matriz C](21-MI01C-TEST-MATRIX.md): 485/485 pruebas dirigidas, cinco SQL reales en bloque fundacional y seis recorridos Chromium con autenticación sintética. 10k IDs recuperables sin filas en contexto; selección original no se amplía con registros nuevos. Gates pendientes: UI+SQL+login de instancia juntos y concurrencia real final, sujetos a reserva de infraestructura. No interpretar el 48.39% bruto de B como precisión: [clasificación de sus 400 negativas](evidence/mi01c-mi01b-analysis.json), 775/775 expectativas del guion cumplidas.
+
 ## Aceptación empresarial futura
 
 Los [journeys A–E](16-ENTERPRISE-JOURNEYS.md) son obligatorios y distinguen semántica temporal/personal, conjuntos estables, propuestas masivas, conciliación y compras desde documentos. Cada gate de la tabla ampliada requiere pruebas de efectos reales autorizados en su fase; una herramienta de escritura simulada de MI01-B solo acredita que recovery no la repite.

@@ -1,5 +1,7 @@
 # Arquitectura actual
 
+Actualización C (2026-12-13): Home Query/show_query_result compatibles producen referencias persistentes a IDs/revisiones. [Contrato C](19-MI01C-SPEC.md), [resultado](20-MI01C-REPORT.md). La selección observada no se ensancha al reabrir y requiere autorización actual; las tablas siguientes conservan la fotografía histórica. UI/SQL/login de instancia juntos siguen pendientes.
+
 Fotografía MI00. Para el flujo de admisión y medición implementado después, consultar [MI01-A](13-MI01A-SPEC.md); no interpretar estos diagramas históricos como evidencia de despliegue del código nuevo.
 
 **CONFIRMADA EN CÓDIGO** salvo los resultados de laboratorio expresamente enlazados. Referencias de líneas y hashes: [sources.md](evidence/sources.md).

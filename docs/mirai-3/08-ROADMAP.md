@@ -1,5 +1,7 @@
 # Roadmap validado contra el repositorio
 
+Estado C, 2026-12-13: ResultSets/persistencia mínima y selección preparatoria implementados; **APTO PARA MI01-D CON CONDICIONES**. [Contrato](19-MI01C-SPEC.md), [informe](20-MI01C-REPORT.md). Próximo MI01-D: diagnóstico/administración de modelos sin añadir CRUD ni aumentar topes. MI01-E conserva certificación integral; MI02 y memoria MI08 avanzada siguen pendientes.
+
 Estado 2026-12-13: MI00, MI01-A y MI01-B completadas para su alcance local documentado; B queda APTO PARA MI01-C CON CONDICIONES. Próximo lote autorizado solo al solicitarse: MI01-C, ResultSet mínimo y preservación de conjuntos. El [desglose ampliado](16-ENTERPRISE-JOURNEYS.md) es normativo; las secciones antiguas conservan su carácter histórico/propuesto.
 
 **HIPÓTESIS / planificación**: rutas previstas, no autorización de cambios futuros. Conservar nombres MI00–MI14. Seguridad MI13 es un gate continuo desde MI01, no una fase aplazada al final. Adelantar contratos mínimos de memoria MI08 antes de planificación MI07 y conciliación durable MI06; entregar ampliación completa de memoria después. No bloquear mejoras de MI01 por todo el programa.

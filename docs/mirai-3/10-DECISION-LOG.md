@@ -69,3 +69,20 @@ Decisión del propietario: [journeys A–E y roadmap](16-ENTERPRISE-JOURNEYS.md)
 | D34 | Comparación A/B en memoria con fuentes Git y runtime sintético compartido, percentiles locales puros y costos teóricos explícitos; ninguna afirmación productiva |
 
 Contratos, excepciones y rollback: [15](15-MI01B-SPEC.md). Resultados y condiciones: [17](17-MI01B-REPORT.md).
+
+## Decisiones MI01-C — 2026-12-13
+
+| ID | Decisión / consecuencia |
+|---|---|
+| D35 | Reutilizar tabla core mcp_state con kinds propios, TTL/cuotas/chunks; no nuevo servidor ni migración |
+| D36 | Guardar IDs/revisiones y consulta normalizada, nunca documentos/filas arbitrarias en historial |
+| D37 | Resultado observado conserva membresía; refresh crea otro ID; derive intersecta padre |
+| D38 | Selección stable nueva e inmutable, prueba backend y revalidación de versiones; no escritura ni permiso implícito |
+| D39 | Invalidar vista completa ante acceso/revisión cambiado; ocultar también receipt/texto histórico y recuperación determinista |
+| D40 | Recuperación tipada conserva consultas completas/parciales y canceladas autorizadas, sin volver a ejecutar tools |
+| D41 | Reusar fuentes Inventario/Compras y componentes UI; archivos y tools sin contrato siguen explícitamente pendientes |
+| D42 | Medir fragmentos de contexto con fixture y probar SQL real por separado; no confundir tamaño lógico, disco, proveedor o autenticación simulada |
+| D43 | Las 400 negativas B cumplían el guion; 48.39% es finalización bruta, no precisión empresarial |
+| D44 | Respetar reserva pesada M06; certificación conjunta/concurrencia final queda pendiente, no usar ni duplicar su DB/Storage |
+
+Especificación, evidencias, cuotas y rollback: [19](19-MI01C-SPEC.md), [20](20-MI01C-REPORT.md), [21](21-MI01C-TEST-MATRIX.md).

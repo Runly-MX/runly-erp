@@ -1,5 +1,23 @@
 # Progreso y traspaso
 
+## Entrega de MI01-C — 2026-12-13
+
+**Implementada localmente. APTO PARA MI01-D CON CONDICIONES.** No MI01/MI02/MI08 completas. Leer [19](19-MI01C-SPEC.md), [20](20-MI01C-REPORT.md), [21](21-MI01C-TEST-MATRIX.md). Los cierres siguientes son históricos.
+
+- Funcional: ResultSet core por header/chunks; Inventario/Compras; páginas autorizadas; derivación por intersección; referencias de conversación; selección stable por IDs/revisiones; recuperación tipada y UI mínima. Sin CRUD ni adaptadores documentales nuevos.
+- Commits propios: `f21d47cf9` persistencia/adaptadores/selección + SQL; `b5487d5b3` API/conversaciones/recovery/guardas; `515abdfd0` SDK/UI; `ff48572b9` conteos/orden/muestras; `a572a4c1a` procedencia financiera; `58395da4a` runners/evidencia. El commit del informe20 cierra documentación.
+- Pruebas: **485/485**, 58 archivos, sin omitidas, 37 fuentes estables, 48 nuevas C. PostgreSQL real fundacional **5/5**, bloque `f21d47cf9`; Chromium **6 recorridos** con componente/Hono reales y sesión/datos sintéticos. No certificación completa de instancia. ESLint/diff/enlaces aprobados; privacidad final: **9,746 archivos, cero hallazgos**.
+- Contexto: 10/100/1k/10k filas canónicas estiman 831/8,331/84,231/852,231 tokens frente a91/92/92/93 del resumen,39–40 agregado y342–344 con muestra. Los contadores/tamaños/tiempos del fixture no se presentan como SQL/disco/proveedor reales ni ahorro económico.
+- Interpretación B: seguridad50, privacidad50, presupuesto75, cancelación50, incompatible25, negativa deliberada100 y contexto50 explican sus400 negativas;775/775 expectativas. Finalización375/775 no es precisión.
+- Infra: un PostgreSQL18 cacheado propio, tmpfs/RAM512MiB y1CPU, y un puente loopback, creados/retirados y verificados. Cero imágenes construidas, volúmenes/redes nuevos o Storage/OCR/ERP duplicados. Reserva liberada; M06 tomó después la ventana pesada y no se usó su laboratorio. Vite/Chromium cerrados; contenedores propios remanentes verificados0.
+- Limpieza bloqueada: revisión automática rechazó borrar caché Vite y nueve logs/PNG/output propios, motivo «blocked by policy». No se borraron ni se probó otra vía. Permanecen53,101,987 bytes lógicos de cache y105,490 de intermedios en el registro privado Git; no son evidencia necesaria. Cinco JSON finales18577 bytes conservados por reproducibilidad. Implementación entregada; cierre administrativo pendiente de limpieza manual/autorizada.
+- Espacio: inicio general C398,285,242,368 D350,462,898,176 bytes; antes del laboratorio C403,280,269,312 D350,462,746,624; después C403,319,472,128 D350,462,705,664. Variaciones incluyen otras sesiones, no espacio recuperado atribuible a C. Ningún VHDX compactado.
+- Espacio observado final: C403,263,373,312 D350,405,791,744 bytes; no equivale a bytes exclusivos consumidos/liberados por esta sesión.
+- Git: main/base113b856da, sin ramas/worktrees/clones/push/PR/publicación/despliegue. Cambios MCP/intelligence/M06, lock y Bump preservados. No configuración efectiva, DB compartida, Prisma schema ni migración modificados.
+- Pendientes: login/UI/SQL juntos y concurrencia/quotas finales en ventana coordinada; frescura/cache de autorización y updatedAt del dominio. Archivos/evidencia avanzada, >20k, campos personalizados y escritura siguen fuera del alcance.
+
+MI01-D: distinguir fallo de modelo de estado del conjunto (complete/partial/stale/expired/revoked), conservando contratos A/B/C. MI02 consumirá validateSelection bajo autorización/confirmación/transacción; nunca reejecutar una consulta dinámica para ampliar el lote aprobado. No iniciar otra fase automáticamente.
+
 ## Cierre de MI01-B — 2026-12-13
 
 **Implementada localmente. APTO PARA MI01-C CON CONDICIONES.** MI01 completa sigue pendiente. Leer [15](15-MI01B-SPEC.md), [16](16-ENTERPRISE-JOURNEYS.md), [17](17-MI01B-REPORT.md) y [18](18-MI01B-TEST-MATRIX.md). Los cierres A/MI00 siguientes son históricos.

@@ -1,5 +1,7 @@
 # Arquitectura objetivo
 
+MI01-C implementó el [contrato mínimo de ResultSets](19-MI01C-SPEC.md): IDs/revisiones persistentes en PostgreSQL core, selección estable, parent/derived, paginación y recuperación determinista. No son copias históricas de filas ni un ejecutor de escrituras. El [resultado C](20-MI01C-REPORT.md) separa pruebas reales por capa de certificación de instancia pendiente; las propuestas siguientes mantienen su alcance futuro.
+
 **HIPÓTESIS / propuesta**, sin implementación de producción en MI00. El punto de partida es el registro universal existente y sus servicios; no se propone reemplazar ORM, búsqueda, OCR ni MCP.
 
 ```mermaid

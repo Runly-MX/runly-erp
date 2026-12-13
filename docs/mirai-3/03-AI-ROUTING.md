@@ -1,5 +1,7 @@
 # Router de IA
 
+MI01-C mantiene el router B y añade [resultados independientes del modelo](19-MI01C-SPEC.md): un stop de generación puede coexistir con consulta completada y conjunto vigente. Un handle no concede autorización ni presupuesto; nueva explicación vuelve a pasar por A/B. Stale/expired/partial no son causas de capacidad insuficiente del modelo.
+
 Estado 2026-12-13: [MI01-B](15-MI01B-SPEC.md) añade evaluación común de capacidades, política adaptable explícita, selección anticipada y recuperación acotada. Groq abierto ya se excluye; 400 conocidos de contexto/capacidad pueden recuperar, 413 genérico no. Los pins heredados conservan su efecto. [Resultado y métricas](17-MI01B-REPORT.md), [matriz](18-MI01B-TEST-MATRIX.md). El inventario anterior conserva la fotografía MI00 y no certifica configuración real.
 
 Fotografía MI00. [MI01-A](13-MI01A-SPEC.md) implementó admisión estricta, ledger y causas tipadas, sin ampliar fallbacks. La tolerancia 1.5× descrita aquí y el diagnóstico exclusivamente invalid son históricos; failure invalid permanece por compatibilidad junto al stopReason específico.
