@@ -3,6 +3,18 @@ import { parseMentionIds } from '../lib/mention-utils.js';
 import { createActivityService } from './activity-service.js';
 import { createInventoryAccess } from './inventory-access.js';
 import { canViewItem, canWriteArea } from './inventory-scope.js';
+import { createCompanyModuleService } from './company-module-service.js';
+
+const NATIVE_COMMENT_TARGETS = {
+  PurchaseRequest: ['purchaseRequest', 'purchases.request.read', 'purchases.request.update', 'purchases'],
+  PurchaseQuote: ['purchaseQuote', 'purchases.quote.read', 'purchases.quote.manage', 'purchases'],
+  PurchaseOrder: ['purchaseOrder', 'purchases.order.read', 'purchases.order.update', 'purchases'],
+  PurchaseInvoice: ['purchaseInvoice', 'purchases.invoice.read', 'purchases.invoice.update', 'purchases'],
+  PurchaseReceipt: ['purchaseReceipt', 'purchases.receipt.read', 'purchases.receipt.create', 'purchases'],
+  FleetVehicle: ['fleetVehicle', 'fleet.vehicles.read', 'fleet.vehicles.update', 'fleet'],
+  FleetDriver: ['fleetDriver', 'fleet.drivers.read', 'fleet.drivers.update', 'fleet'],
+  FleetReport: ['fleetReport', 'fleet.reports.read', 'fleet.reports.update', 'fleet'],
+};
 
 export class CommentsServiceError extends Error {
   constructor(message, status = 500) {
@@ -44,6 +56,17 @@ export function createCommentsService({ prisma, activityService = null, inventor
   }
   async function assertEntity(entityType, entityId, companyId, userId, { write = false } = {}) {
     await access.assertCompanyMember(companyId, userId, entityPermission(entityType));
+    const native = NATIVE_COMMENT_TARGETS[entityType];
+    if (native) {
+      await access.assertCompanyMember(companyId, userId, native[1]);
+      if (write) await access.assertCompanyMember(companyId, userId, native[2]);
+      const installed = await prisma.runlyModule.findMany({ where: { key: { in: [`runly.${native[3]}`, `atlas.${native[3]}`] }, enabled: true, status: 'INSTALLED' } });
+      const disabled = await createCompanyModuleService({ prisma }).listDisabledModuleIds(companyId, { installedModules: installed });
+      if (!installed.some(m => !disabled.has(m.id))) throw new CommentsServiceError('Módulo no disponible.', 403);
+      const record = await prisma[native[0]].findFirst({ where: { id: entityId, companyId } });
+      if (record && record.enabled !== false) return null;
+      throw new CommentsServiceError('Recurso no encontrado.', 404);
+    }
     if (entityType === 'GrowthLead') {
       if (await prisma.growthLead.findFirst({ where: { id: entityId, companyId }, select: { id: true } })) return null;
     } else if (entityType === 'InvItem') {

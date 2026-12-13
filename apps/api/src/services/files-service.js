@@ -9,6 +9,7 @@ import { toLocalIso, getOfficeFormat, OFFICE_FORMATS } from "@runly/core";
 import { IMAGE_VARIANTS, imageTransformsEnabled, signedUrlWithVariant, publicUrlWithVariant } from "../lib/image-variants.js";
 import { escapeLike, normalizeSearchText, splitSearchTerms } from '../lib/search-tokens.js';
 import { createFilePreviews } from './files/previews.js';
+import { createPurchaseFilesService, PURCHASE_FILE_KINDS } from './purchase-files-service.js';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const SIGNED_URL_SECONDS = 3600;
@@ -591,6 +592,15 @@ export function createFilesService({ prisma, supabaseAdmin }) {
           path: ["sourceEntityId"],
           equals: sourceEntityId,
         };
+      }
+
+      if (['runly.purchases', 'atlas.purchases'].includes(moduleKey) && sourceEntityId && PURCHASE_FILE_KINDS[entityType]) {
+        const ids = await createPurchaseFilesService({ prisma }).existingIds({ companyId, entityType, recordId: sourceEntityId, can: key => context.admin || context.permissions.has(key) });
+        // Company, ACL, workspace and format filters remain outside the origin
+        // union; linking never moves or shares the original file.
+        const origin = { moduleKey: where.moduleKey, entityType: where.entityType, metadata: where.metadata };
+        delete where.moduleKey; delete where.metadata; where.entityType = { in: LISTED_FILE_ENTITY_TYPES };
+        where.AND.push({ OR: [origin, { id: { in: ids } }] });
       }
 
       if (q) {

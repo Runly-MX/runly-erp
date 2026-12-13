@@ -4,7 +4,7 @@ import { createContentIntelligence } from '../content-intelligence/service.js';
 import { createFileSearch } from './file-search.js';
 import { requireIntelligence as check } from './canonical.js';
 
-export function createInventoryEvidence({ prisma, supabaseAdmin }) {
+export function createInventoryEvidence({ prisma, supabaseAdmin, originModules = ['runly.inventory', 'atlas.inventory'] }) {
   const files = createFilesService({ prisma, supabaseAdmin }), discovery = createFileDiscovery({ prisma, files });
   const content = createContentIntelligence({ prisma, filesService: files, supabaseAdmin });
   const searcher = createFileSearch({ prisma, discovery, content });
@@ -17,13 +17,14 @@ export function createInventoryEvidence({ prisma, supabaseAdmin }) {
   async function file(ctx, id) {
     await ctx.assertModule?.('runly.files');
     const row = await files.getById({ ...args(ctx), id });
-    check(row.enabled && (!row.moduleKey || ['runly.files', 'atlas.files', 'runly.inventory', 'atlas.inventory'].includes(row.moduleKey)), 'file_unavailable', 'Archivo no disponible para esta capacidad.', 404);
+    check(row.enabled && (!row.moduleKey || ['runly.files', 'atlas.files', ...originModules].includes(row.moduleKey)), 'file_unavailable', 'Archivo no disponible para esta capacidad.', 404);
+    if (row.moduleKey && !['runly.files', 'atlas.files'].includes(row.moduleKey)) { const key = row.moduleKey.replace(/^atlas\./, 'runly.'); check(ctx.readScopes.includes(`${key.slice(6)}:read`), 'permission_denied', 'Se requiere consentimiento del módulo de origen.', 403); await ctx.assertModule?.(key); }
     return row;
   }
-  async function search(ctx, { terms, folderId, approximate = false, after = null }) {
+  async function search(ctx, { terms, folderId, approximate = false, after = null, evidenceClass = 'image' }) {
     await ctx.assertModule?.('runly.files');
     check(terms.length > 0 && terms.length <= 1000, 'query_budget', 'Consulta de 1 a 1,000 series por lote.');
-    return searcher.search(fileContext(ctx), { scope: { ...(folderId ? { folderId, recursive: true } : {}), evidenceClass: 'image' }, match: 'exact', approximate, rules: {}, searchIn: 'content', contentSources: ['ocr', 'codes'], combine: 'OR', order: 'input' }, terms, after);
+    return searcher.search(fileContext(ctx), { scope: { ...(folderId ? { folderId, recursive: true } : {}), evidenceClass }, match: 'exact', approximate, rules: {}, searchIn: 'content', contentSources: ['ocr', 'digital', 'codes'], combine: 'OR', order: 'input' }, terms, after);
   }
   async function ocrWhere(ctx, term) {
     const found = await search(ctx, { terms: [term] });

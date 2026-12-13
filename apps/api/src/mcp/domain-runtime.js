@@ -132,7 +132,8 @@ export function createDomainRuntime({ prisma, config, registry }) {
       const db = transactionClient(tx), store = createMcpState(db);
       await store.lock('grant', auth.grantId);
       await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mcp:${moduleKey}:${args.companyId}`}, 0))::text AS locked`;
-      const persistent = registry.create(moduleKey, db).persistentReceipt ? await store.get('inventory-receipt', `inventory-receipt:${args.proposalId}`, { expired: true }) : null;
+      const receiptAdapter = registry.create(moduleKey, db), receiptKind = receiptAdapter.receiptKind ?? 'inventory-receipt';
+      const persistent = receiptAdapter.persistentReceipt || receiptAdapter.receiptKind ? await store.get(receiptKind, `${receiptKind}:${args.proposalId}`, { expired: true }) : null;
       if (persistent) {
         const receipt = persistent.payload;
         insist(receipt.moduleKey === moduleKey && receipt.scope === scope && receipt.companyId === args.companyId && receipt.authUserId === auth.authUserId && receipt.grantId === auth.grantId, 'proposal_mismatch', 'Recibo no disponible.', 403);
@@ -149,10 +150,11 @@ export function createDomainRuntime({ prisma, config, registry }) {
       const fresh = await prepareDefinition(adapter, definition, p.input, actx);
       insist(fingerprint(fresh) === p.fingerprint, 'proposal_stale', 'El recurso o sus relaciones cambiaron. Prepara otra propuesta.', 409);
       const result = { operation: p.operation, result: wire(await definition.execute(fresh.input, actx)) };
-      if (adapter.persistentReceipt) result.result.operationId = args.proposalId;
+      const persistentReceipt = definition.persistentReceipt ?? adapter.persistentReceipt;
+      if (persistentReceipt) result.result.operationId = args.proposalId;
       await db.auditLog.create({ data: { companyId: p.companyId, actorId: actx.actorProfileId, moduleKey, action: `mcp.${p.operation}`, metadata: { proposalHash: digest(args.proposalId), clientId: auth.clientId }, after: result } });
       await store.save(row, { ...p, result });
-      if (adapter.persistentReceipt) await store.put('inventory-receipt', `inventory-receipt:${args.proposalId}`, { version: 2, moduleKey, scope, companyId: p.companyId, authUserId: p.authUserId, grantId: p.grantId, operation: p.operation, targets: adapter.receiptTargets(fresh), result }, 31536000000);
+      if (persistentReceipt) await store.put(receiptKind, `${receiptKind}:${args.proposalId}`, { version: 2, moduleKey, scope, companyId: p.companyId, authUserId: p.authUserId, grantId: p.grantId, operation: p.operation, targets: adapter.receiptTargets(fresh), result }, 31536000000);
       return adapter.presentResult ? adapter.presentResult(result) : result;
       }, { timeout: 30000, isolationLevel: 'Serializable' });
     } catch (error) {

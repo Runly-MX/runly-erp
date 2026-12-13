@@ -16,6 +16,7 @@ import { ATTACHMENT_TARGETS, createAttachmentTargets } from './attachment-target
 import { createInventorySchema } from '../services/intelligence/inventory-schema.js';
 import { createInventoryQuery } from '../services/intelligence/inventory-query.js';
 import { createInventorySelections } from '../services/intelligence/inventory-selections.js';
+import { nativeEntityService } from '../services/intelligence/native-domain.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, download = readCatalogBytes }) {
@@ -66,6 +67,13 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
       const selections = createInventorySelections({ prisma, metadata, query: scopedQuery, sourceReader: async (_a, id) => { const v = await load(ctx, id, { depth: depth + 1 }); return { ...v.source, document: v.document }; } });
       const b = await selections.batch({ ...ctx.a, selectionBinding: ctx.scope }, s.inventorySelection.selectionId, s.inventorySelection.offset, s.inventorySelection.limit);
       insist(b.row.payload.selectionHash === s.inventorySelection.selectionHash, 'source_changed', 'La selección de Inventarios cambió.', 409);
+    }
+    if (s.nativeSelection) {
+      const n = s.nativeSelection;
+      insist(['purchases', 'fleet'].includes(n.domain) && ctx.auth.scopes.includes(`${n.domain}:read`), 'insufficient_scope', 'Se requiere consentimiento del dominio de la fuente.', 403);
+      const service = nativeEntityService({ prisma, domain: n.domain, entity: n.entity, sourceReader: async (_a, id) => { const r = await load(ctx, id, { depth: depth + 1 }); return { ...r.source, document: r.document }; } });
+      const b = await service.selections.batch({ ...ctx.a, readScopes: ctx.auth.scopes, selectionBinding: ctx.scope, assertModule: key => ctx.access.module(ctx.a, key) }, n.selectionId, n.offset, n.limit);
+      insist(b.row.payload.selectionHash === n.selectionHash, 'source_changed', 'La selección cambió.', 409);
     }
     let document = s.document;
     if (s.tempJobId) document = { ...document, ...await content.temp.status({ companyId: ctx.scope.companyId, profileId: ctx.a.actorProfileId }, hash(ctx.auth.grantId), s.tempJobId, { unit, includeGeometry: unit != null }) };
