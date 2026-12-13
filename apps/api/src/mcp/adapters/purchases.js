@@ -4,8 +4,10 @@ import { createPurchasesServices } from '../../routes/purchases/index.js';
 import { insist } from '../config.js';
 import { createPurchasesImportAction } from './purchases-import.js';
 import { createPurchaseEconomicMode } from '../../services/purchase-economic-mode.js';
+import { withNativeDomain } from './native-domain.js';
 
-export function createPurchasesAdapter({ prisma }) {
+export function createPurchasesAdapter(dependencies) {
+  const { prisma } = dependencies;
   const capability = createPurchasesMiraiCapabilities({ prisma });
   const importAction = createPurchasesImportAction({ prisma, ...createPurchasesServices({ prisma }) });
   const workflow = companyId => prisma.purchaseWorkflow.findFirst({ where: { companyId, enabled: true, isDefault: true }, orderBy: { createdAt: 'asc' } });
@@ -20,7 +22,7 @@ export function createPurchasesAdapter({ prisma }) {
     if (hasCapability(current.capabilities, 'approvals')) { keys.add('purchases_list_approvals'); keys.add('purchases.approval.decide'); }
     return keys;
   }
-  return { moduleKey: capability.moduleKey, label: capability.label, queries: capability.tools.filter(tool => !tool.name.includes('_public_')),
+  return withNativeDomain({ moduleKey: capability.moduleKey, label: capability.label, queries: capability.tools.filter(tool => !tool.name.includes('_public_')),
     // Keep procurement workflow transitions explicit. No automatic payment,
     // inventory receipt, invoice mutation, or external supplier communication.
     // The import only creates drafts / reuses documents and adds relations.
@@ -31,5 +33,5 @@ export function createPurchasesAdapter({ prisma }) {
     // Spend requests and approval decisions.
     sensitive: true,
     effects: ['Crear solicitud en borrador, decidir una aprobación pendiente, o registrar órdenes/facturas en borrador (y proveedores nuevos) con sus relaciones a inventario, con el permiso ERP específico. Sin pagos, emisión ni recepción automática de inventario.'],
-  };
+  }, dependencies, 'purchases');
 }

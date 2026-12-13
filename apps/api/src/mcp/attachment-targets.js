@@ -27,6 +27,7 @@ import { createFileAccess } from '../services/files/access.js';
 import { createMcpAccess } from './access.js';
 import { wire } from './state.js';
 import { insist } from './config.js';
+import { createPurchaseFilesService } from '../services/purchase-files-service.js';
 
 // Explicit destinations, not caller-selected tables/columns. Native entries
 // match existing ERP attachment panels; references remain private Files assets.
@@ -214,6 +215,7 @@ export function createAttachmentTargets({ prisma }) {
     if (target.spec.type === 'fleet.vehicle') await createFleetService({ prisma }).addVehicleDocument({ companyId: a.companyId, actorId: a.actorProfileId, vehicleId: id, payload });
     if (target.spec.type === 'fleet.driver') await createDriverService({ prisma }).addDriverDocument({ companyId: a.companyId, actorId: a.actorProfileId, driverId: id, payload });
     if (target.spec.type === 'fleet.report') await createReportsService({ prisma }).addReportDocument({ companyId: a.companyId, actorId: a.actorProfileId, reportId: id, payload });
+    if (target.moduleKey === 'runly.purchases') await createPurchaseFilesService({ prisma }).link({ companyId: a.companyId, entityType: target.entityType, recordId: id, file: asset, actorId: a.actorProfileId, can: a.can });
     if (target.spec.type === 'catalog.product') {
       // First image becomes the cover; the rest join the product gallery.
       const products = createCatalogProductService({ prisma }), product = await products.getProductById({ companyId: a.companyId, id });
@@ -234,6 +236,12 @@ export function createAttachmentTargets({ prisma }) {
     const target = await resolve(spec, a, { write: false });
     const access = createFileAccess({ prisma }).readWhere({ profileId: a.actorProfileId, admin: false });
     const where = { entityId: a.companyId, enabled: true, ...(target.mode === 'native' ? { moduleKey: target.moduleKey, entityType: target.entityType, metadata: { path: ['sourceEntityId'], equals: spec.id }, AND: [access] } : { moduleKey: 'runly.files', entityType: 'AtlasFile', AND: [{ metadata: { path: ['mcpTarget', 'type'], equals: spec.type } }, { metadata: { path: ['mcpTarget', 'id'], equals: spec.id } }, access] }) };
+    if (target.moduleKey === 'runly.purchases') {
+      const ids = await createPurchaseFilesService({ prisma }).existingIds({ companyId: a.companyId, entityType: target.entityType, recordId: spec.id, can: a.can });
+      const origin = { moduleKey: where.moduleKey, entityType: where.entityType, metadata: where.metadata };
+      delete where.moduleKey; delete where.entityType; delete where.metadata;
+      where.AND.push({ OR: [origin, { id: { in: ids } }] });
+    }
     const rows = await prisma.fileAsset.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit });
     return { mode: target.mode, target: spec, items: rows.map(file => ({ id: file.id, name: file.originalName, mimeType: file.mimeType, sizeBytes: Number(file.sizeBytes), link: `/app/m/runly.files?fileId=${file.id}` })), page, limit, hasMore: rows.length === limit };
   }

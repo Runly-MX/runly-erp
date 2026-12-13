@@ -357,7 +357,7 @@ export async function officialDomainTests(t, { prisma, url, config, company, oth
     // Native Inventory's source/selection/receipt operations use the dedicated
     // real-Storage fixtures in inventory.postgres.test.js. This loop preserves
     // the pre-M06 native-domain regression with its original business inputs.
-    for (const moduleKey of registry.moduleKeys.filter(key => !['runly.chat', 'runly.inventory'].includes(key))) for (const query of registry.create(moduleKey).queries) await t.test(query.name, async () => {
+    for (const moduleKey of registry.moduleKeys.filter(key => !['runly.chat', 'runly.inventory'].includes(key))) for (const query of registry.create(moduleKey).queries.filter(q => !q.native)) await t.test(query.name, async () => {
       if (query.name === 'module_action_eligible') {
         await assert.rejects(run(moduleKey.slice(6), 'query', { request: { operation: query.name, input: { moduleKey: 'custom.mcp.uninstalled', entity: 'record', action: 'approve' } } }), { code: 'not_found' });
         return; // No custom module is installed in this native-domain fixture; denial is the required contract.

@@ -67,7 +67,7 @@ test('sensibilidad declarada por adaptador: misma matriz que la confirmación we
           for (const status of ['published', 'archived']) assert.equal(isSensitive(adapter, definition, { status }), true, `${status} es sensible`);
           assert.equal(isSensitive(adapter, definition, { status: 'draft' }), false);
         }
-      } else assert.equal(isSensitive(adapter, definition, { data: {} }), expected, `${moduleKey} ${definition.key}`);
+      } else assert.equal(isSensitive(adapter, definition, { data: {} }), definition.native ? true : expected, `${moduleKey} ${definition.key}`);
     }
   }
   assert.equal(isSensitive({}, {}, {}), false);
