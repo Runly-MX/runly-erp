@@ -1,5 +1,8 @@
 # Runly MCP integrado
 
+Entrega local M09–M10: [módulos universales](RUNLY_MCP_M09.md),
+[planes entre dominios](RUNLY_MCP_M10.md) y [matriz de cobertura](RUNLY_MCP_M09_M10_COVERAGE.md).
+
 La ampliación transversal de módulos oficiales se describe en
 [RUNLY_MCP_OFFICIAL_MODULES.md](RUNLY_MCP_OFFICIAL_MODULES.md), con su
 [catálogo de capacidades](RUNLY_MCP_CATALOG.md). Las doce herramientas

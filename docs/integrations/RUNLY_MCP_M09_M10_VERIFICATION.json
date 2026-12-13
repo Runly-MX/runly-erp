@@ -1,0 +1,272 @@
+{
+    "date":  "2026-12-13",
+    "scope":  "Local M09-M10 development acceptance; not production or commercial-client certification",
+    "toolCount":  74,
+    "toolsAdded":  0,
+    "universalWrite":  false,
+    "sourceCommits":  [
+                          "46678830e",
+                          "fe9694635",
+                          "f95bb0418",
+                          "5def8262c"
+                      ],
+    "tests":  {
+                  "uniqueExecuted":  565,
+                  "passed":  565,
+                  "failed":  0,
+                  "skipped":  0,
+                  "groups":  [
+                                 {
+                                     "name":  "Previous real MCP/OAuth/SDK/Inspector",
+                                     "passed":  205
+                                 },
+                                 {
+                                     "name":  "MCP unit contracts and plans",
+                                     "passed":  107
+                                 },
+                                 {
+                                     "name":  "Compiler regression",
+                                     "passed":  178
+                                 },
+                                 {
+                                     "name":  "Files units",
+                                     "passed":  41
+                                 },
+                                 {
+                                     "name":  "Module Files ACL units",
+                                     "passed":  8
+                                 },
+                                 {
+                                     "name":  "M06 real regression",
+                                     "passed":  8
+                                 },
+                                 {
+                                     "name":  "M07-M08 real regression",
+                                     "passed":  6
+                                 },
+                                 {
+                                     "name":  "M09 real install/publish/revision/CRUD/bulk",
+                                     "passed":  1
+                                 },
+                                 {
+                                     "name":  "M10 flows and M09-F Contacts source",
+                                     "passed":  3
+                                 },
+                                 {
+                                     "name":  "Files real PostgreSQL security",
+                                     "passed":  8
+                                 }
+                             ],
+                  "counting":  "Distinct Node test cases including subtests. Repeated targeted acceptance runs counted once. Group composition differs from historical 447; no claim of that many new cases.",
+                  "sequence":  "Previous 205-case regression passed. Legacy fixtures had left Purchases disabled; its explicit synthetic definition was restored. M06 eight and M07-M08 six then passed together. Final RME3/cross-domain/Files gate passed after Files bootstrap applied real existing migration checks and unaccent. No product authorization was changed."
+              },
+    "checkpoints":  {
+                        "M09":  [
+                                    "compiler ZIP published and company-installed by actual services, routes dynamically loaded",
+                                    "entity schemas, installed physical fields, effective permissions and operations",
+                                    "typed filters, sums/groups, original service validations and exact immutable IDs",
+                                    "relations, CSV exact/discrepancy/missing, source import and explicit soft archive",
+                                    "original authorized evidence association and declared state action",
+                                    "actual revision 1.1 adds field, discovers it and invalidates prior approved proposal/selection",
+                                    "200-record create and update with compact commit and 50-result receipt page",
+                                    "independent neutral identity: reads allowed, writes and MCP handle denied",
+                                    "hidden rollup projection/sort/group/filter rejected; revoked consent; module disabled"
+                                ],
+                        "M09_F":  [
+                                      "exact registered contracts and live effective coverage",
+                                      "Contacts source capture, changed-data rejection, partial 30/31 coverage, retained-result permission revocation"
+                                  ],
+                        "M10":  [
+                                    "PDF plus identical certified OCR photo and real folder resolution",
+                                    "existing and missing Inventory, approved creation, photo link and explicit recapture",
+                                    "separate approved Purchases invoice with order and Inventory relations",
+                                    "Fleet vehicle/document/report, original vehicle unchanged",
+                                    "durable steps and dependencies, receipt recovery and no duplicate effects",
+                                    "unit uncertain lost response, concurrent claim, forbidden binding and other-grant rejection",
+                                    "permissions on both endpoints, no textual inference as relation",
+                                    "neutral injected services and independent identity/consent, no MirAI conversation edits"
+                                ]
+                    },
+    "gates":  {
+                  "eslint":  "passed owned sources",
+                  "privacy":  "passed zero findings",
+                  "gitleaks":  "passed whole snapshot zero findings",
+                  "uuidPolicy":  "passed",
+                  "remoteCI":  "not run; no push",
+                  "fullERP":  "not run; directed regression",
+                  "companyScope":  "passed 2007 module files",
+                  "documentationLinks":  "passed"
+              },
+    "resources":  {
+                      "latestRun":  "RUNLY_MCP_M09_M10_RESOURCES.json",
+                      "measurements":  "RUNLY_MCP_M09_M10_RESULTS.json",
+                      "finalOwnerInventory":  {
+                                                  "containers":  0,
+                                                  "networks":  0,
+                                                  "volumes":  0
+                                              },
+                      "windowsFreeInitialBytes":  {
+                                                      "C":  402803810304,
+                                                      "D":  349871984640
+                                                  },
+                      "windowsFreeFinalObservedBytes":  {
+                                                            "C":  402384715776,
+                                                            "D":  349869465600
+                                                        },
+                      "budgetBytes":  2147483648,
+                      "imagesBuilt":  0,
+                      "imagesPulled":  0,
+                      "ocrWorkers":  0,
+                      "temporaryModules":  "owned published source, staging, backups and bundles removed in verified-root finally",
+                      "notes":  [
+                                    "Cached PostgreSQL18 and Storage only, sequential labs with cleanup after successes and failures.",
+                                    "Second Files database in the same bounded PostgreSQL tmpfs process; no duplicate server.",
+                                    "No Docker/WSL restart, global purge, compaction or cleanup of prior blocked resources.",
+                                    "Free-space change is shared and does not prove exclusive usage or physical VHDX reclamation."
+                                ],
+                      "discardedOwnRegenerableLogBytes":  695085
+                  },
+    "regressionMeasurements":  {
+                                   "m06":  [
+                                               {
+                                                   "name":  "165-one-approval-create",
+                                                   "sql":  2561,
+                                                   "mcpCalls":  2,
+                                                   "responseBytes":  3938,
+                                                   "elapsedMs":  3067,
+                                                   "rssBefore":  527327232,
+                                                   "rssAfter":  524865536,
+                                                   "approvalCount":  1,
+                                                   "actualOriginalsParsed":  [
+                                                                                 "pdf",
+                                                                                 "csv"
+                                                                             ]
+                                               },
+                                               {
+                                                   "name":  "165-existing-option-update-preserves-other-properties",
+                                                   "sql":  4581,
+                                                   "mcpCalls":  2,
+                                                   "responseBytes":  4190,
+                                                   "elapsedMs":  3535,
+                                                   "rssBefore":  525455360,
+                                                   "rssAfter":  559050752,
+                                                   "approvalCount":  1
+                                               },
+                                               {
+                                                   "name":  "1000-xlsx-reconcile-import-recovery",
+                                                   "sql":  16991,
+                                                   "mcpCalls":  35,
+                                                   "responseBytes":  42462,
+                                                   "elapsedMs":  22556,
+                                                   "rssBefore":  669413376,
+                                                   "rssAfter":  925372416,
+                                                   "maxBatch":  200,
+                                                   "approvedImportBatches":  5,
+                                                   "imported":  897,
+                                                   "existing":  100,
+                                                   "duplicateOrInvalid":  3,
+                                                   "concurrency":  5,
+                                                   "rowsInSource":  1000
+                                               },
+                                               {
+                                                   "name":  "10000-snapshot-page-aggregate-renew",
+                                                   "sql":  118,
+                                                   "mcpCalls":  4,
+                                                   "responseBytes":  23664,
+                                                   "elapsedMs":  1375,
+                                                   "rssBefore":  620007424,
+                                                   "rssAfter":  703504384,
+                                                   "captured":  10000,
+                                                   "maxBatch":  200,
+                                                   "batches":  50,
+                                                   "pageSize":  50
+                                               }
+                                           ],
+                                   "m07-m08":  [
+                                                   {
+                                                       "name":  "M07-PDF-order-one-approved-effect-concurrent-recovery",
+                                                       "sql":  617,
+                                                       "mcpCalls":  6,
+                                                       "responseBytes":  8518,
+                                                       "elapsedMs":  681,
+                                                       "rssBefore":  316473344,
+                                                       "rssAfter":  331218944,
+                                                       "originalFormat":  "pdf",
+                                                       "lines":  3,
+                                                       "approvals":  1
+                                                   },
+                                                   {
+                                                       "name":  "M08-photo-draft-repair-preserved-vehicle-lost-response-recovery",
+                                                       "sql":  316,
+                                                       "mcpCalls":  6,
+                                                       "responseBytes":  7338,
+                                                       "elapsedMs":  313,
+                                                       "rssBefore":  444440576,
+                                                       "rssAfter":  444870656,
+                                                       "approvals":  1,
+                                                       "newOcrWorkers":  0,
+                                                       "physicalVerification":  false
+                                                   },
+                                                   {
+                                                       "name":  "fleet-200-native-create",
+                                                       "sql":  3721,
+                                                       "mcpCalls":  3,
+                                                       "responseBytes":  13610,
+                                                       "elapsedMs":  2982,
+                                                       "rssBefore":  538689536,
+                                                       "rssAfter":  585777152,
+                                                       "approvals":  1,
+                                                       "rows":  200
+                                                   },
+                                                   {
+                                                       "name":  "fleet-200-snapshot-update",
+                                                       "sql":  3539,
+                                                       "mcpCalls":  2,
+                                                       "responseBytes":  4122,
+                                                       "elapsedMs":  4087,
+                                                       "rssBefore":  590049280,
+                                                       "rssAfter":  643473408,
+                                                       "approvals":  1,
+                                                       "rows":  200,
+                                                       "excludedLateInsertion":  true
+                                                   },
+                                                   {
+                                                       "name":  "purchases-50-native-create",
+                                                       "sql":  2031,
+                                                       "mcpCalls":  3,
+                                                       "responseBytes":  13926,
+                                                       "elapsedMs":  1550,
+                                                       "rssBefore":  643538944,
+                                                       "rssAfter":  675336192,
+                                                       "approvals":  1,
+                                                       "rows":  50
+                                                   },
+                                                   {
+                                                       "name":  "purchases-50-snapshot-update",
+                                                       "sql":  1558,
+                                                       "mcpCalls":  2,
+                                                       "responseBytes":  4438,
+                                                       "elapsedMs":  1392,
+                                                       "rssBefore":  681156608,
+                                                       "rssAfter":  685162496,
+                                                       "approvals":  1,
+                                                       "rows":  50,
+                                                       "excludedLateInsertion":  true
+                                                   }
+                                               ]
+                               },
+    "limitations":  [
+                        "POS/unregistered modules have no invented adapter.",
+                        "Native scalar response sources are bounded; no generic native SQL/CRUD.",
+                        "Custom generic writes exclude global entities, automations and file fields. Other effects require declared safe actions.",
+                        "Cross-domain graph is bounded and uses supported declared/persisted relations only.",
+                        "Per-service atomicity, no automatic redispatch of uncertain effects.",
+                        "OCR is identical certified raster replay, not new accuracy/physical verification.",
+                        "Thousands of SQL queries in priority flow retained in measurement; no production SLA.",
+                        "MirAI must adopt neutral services using its own identity/consent; conversational integration unchanged.",
+                        "Pilot digests/deployment/live OAuth/commercial ChatGPT remain the separate final certification checkpoint."
+                    ],
+    "deployed":  false,
+    "commercialClientCertified":  false,
+    "physicalVerification":  false
+}

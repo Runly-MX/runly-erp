@@ -1,0 +1,1594 @@
+{
+  "date": "2026-12-13",
+  "meaning": "Static registered contracts, not a claim of deployment, installation, effective consent or exhaustive native entity coverage. Live core.native_coverage narrows by current installed modules and authorization.",
+  "toolCount": 74,
+  "universalWrite": false,
+  "modules": [
+    {
+      "moduleKey": "runly.hr",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "hr_employees_search",
+          "permission": "hr.employee.read"
+        },
+        {
+          "name": "hr_employee_detail",
+          "permission": "hr.employee.read"
+        },
+        {
+          "name": "hr_headcount_summary",
+          "permission": "hr.employee.read"
+        },
+        {
+          "name": "hr_users_eligible",
+          "permission": "hr.employee.read"
+        },
+        {
+          "name": "hr_departments",
+          "permission": "hr.employee.read"
+        },
+        {
+          "name": "hr_positions",
+          "permission": "hr.employee.read"
+        },
+        {
+          "name": "hr_employees_page",
+          "permission": "hr.employee.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "hr.employee.create",
+          "permission": "hr.employee.create",
+          "readPermission": "hr.employee.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "hr.employee.update",
+          "permission": "hr.employee.update",
+          "readPermission": "hr.employee.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.fleet",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "fleet_vehicles_search",
+          "permission": "fleet.vehicles.read"
+        },
+        {
+          "name": "fleet_vehicle_detail",
+          "permission": "fleet.vehicles.read"
+        },
+        {
+          "name": "fleet_summary",
+          "permission": "fleet.vehicles.read"
+        },
+        {
+          "name": "fleet_drivers_search",
+          "permission": "fleet.drivers.read"
+        },
+        {
+          "name": "fleet_vehicles_page",
+          "permission": "fleet.vehicles.read"
+        },
+        {
+          "name": "fleet_vehicle_documents",
+          "permission": "fleet.vehicles.read"
+        },
+        {
+          "name": "fleet_reports_page",
+          "permission": "fleet.reports.read"
+        },
+        {
+          "name": "fleet_schema",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_deep_search",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_aggregate",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_select",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_selection_from_source",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_selection_read",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_selection_derive",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_selection_renew",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_selection_release",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_source",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_reconcile",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_result_read",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_result_source",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_select_result",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_receipt_read",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_files",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_history",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_content_search",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_evidence_read",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_content_read",
+          "permission": "fleet.access"
+        },
+        {
+          "name": "fleet_file_versions",
+          "permission": "fleet.access"
+        }
+      ],
+      "actions": [
+        {
+          "name": "fleet.vehicle.create",
+          "permission": "fleet.vehicles.create",
+          "readPermission": "fleet.vehicles.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "fleet.vehicle.update",
+          "permission": "fleet.vehicles.update",
+          "readPermission": "fleet.vehicles.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "fleet.insurance.create",
+          "permission": "fleet.insurance.create",
+          "readPermission": "fleet.insurance.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "fleet.insurance.update",
+          "permission": "fleet.insurance.update",
+          "readPermission": "fleet.insurance.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "fleet.records.create",
+          "permission": "fleet.access",
+          "readPermission": "fleet.access",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "fleet.records.update",
+          "permission": "fleet.access",
+          "readPermission": "fleet.access",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "fleet.records.command",
+          "permission": "fleet.access",
+          "readPermission": "fleet.access",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.notes",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "notes_search",
+          "permission": "notes.notes.read"
+        },
+        {
+          "name": "notes_get",
+          "permission": "notes.notes.read"
+        },
+        {
+          "name": "notes_folders",
+          "permission": "notes.notes.read"
+        },
+        {
+          "name": "notes_tags",
+          "permission": "notes.notes.read"
+        },
+        {
+          "name": "notes_page",
+          "permission": "notes.notes.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "notes.note.create",
+          "permission": "notes.notes.create",
+          "readPermission": "notes.notes.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "notes.note.rename_move",
+          "permission": "notes.notes.update",
+          "readPermission": "notes.notes.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "notes.note.append",
+          "permission": "notes.notes.update",
+          "readPermission": "notes.notes.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.pfm",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "pfm_overview",
+          "permission": "pfm.wallets.read"
+        },
+        {
+          "name": "pfm_list_wallets",
+          "permission": "pfm.wallets.read"
+        },
+        {
+          "name": "pfm_search_movements",
+          "permission": "pfm.movements.read"
+        },
+        {
+          "name": "pfm_spending_summary",
+          "permission": "pfm.movements.read"
+        },
+        {
+          "name": "pfm_budgets",
+          "permission": "pfm.movements.read"
+        },
+        {
+          "name": "pfm_upcoming",
+          "permission": "pfm.movements.read"
+        },
+        {
+          "name": "pfm_categories",
+          "permission": "pfm.categories.read"
+        },
+        {
+          "name": "pfm_native_movements_page",
+          "permission": "pfm.movements.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "pfm.movement.create",
+          "permission": "pfm.movements.create",
+          "readPermission": "pfm.movements.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "pfm.movement.update",
+          "permission": "pfm.movements.update",
+          "readPermission": "pfm.movements.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "pfm.budget.create",
+          "permission": "pfm.budgets.manage",
+          "readPermission": "pfm.wallets.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "pfm.budget.update",
+          "permission": "pfm.budgets.manage",
+          "readPermission": "pfm.wallets.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.ledger",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "ledger_accounts",
+          "permission": "ledger.accounts.read"
+        },
+        {
+          "name": "ledger_search_transactions",
+          "permission": "ledger.transactions.read"
+        },
+        {
+          "name": "ledger_summary",
+          "permission": "ledger.transactions.read"
+        },
+        {
+          "name": "ledger_categories",
+          "permission": "ledger.categories.read"
+        },
+        {
+          "name": "ledger_transactions_page",
+          "permission": "ledger.transactions.read"
+        },
+        {
+          "name": "ledger_groups",
+          "permission": "ledger.accounts.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "ledger.transaction.create",
+          "permission": "ledger.transactions.create",
+          "readPermission": "ledger.transactions.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "ledger.transaction.update",
+          "permission": "ledger.transactions.update",
+          "readPermission": "ledger.transactions.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.projects",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "projects_list_tasks",
+          "permission": "projects.task.read"
+        },
+        {
+          "name": "projects_task_summary",
+          "permission": "projects.task.read"
+        },
+        {
+          "name": "projects_list_projects",
+          "permission": "projects.project.read"
+        },
+        {
+          "name": "projects_workload",
+          "permission": "projects.task.read"
+        },
+        {
+          "name": "projects_time_summary",
+          "permission": "projects.task.read"
+        },
+        {
+          "name": "projects_detail",
+          "permission": "projects.project.read"
+        },
+        {
+          "name": "projects_page",
+          "permission": "projects.project.read"
+        },
+        {
+          "name": "projects_task_detail",
+          "permission": "projects.task.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "projects.task.create",
+          "permission": "projects.task.create",
+          "readPermission": "projects.task.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "projects.task.update",
+          "permission": "projects.task.update",
+          "readPermission": "projects.task.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "projects.time.log",
+          "permission": "projects.task.update",
+          "readPermission": "projects.task.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "projects.project.create",
+          "permission": "projects.project.create",
+          "readPermission": "projects.project.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "projects.project.update",
+          "permission": "projects.project.update",
+          "readPermission": "projects.project.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.calendar",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "calendar_list_events",
+          "permission": "calendar.events.read"
+        },
+        {
+          "name": "calendar_summary",
+          "permission": "calendar.events.read"
+        },
+        {
+          "name": "calendar_free_slots",
+          "permission": "calendar.events.read"
+        },
+        {
+          "name": "calendar_calendars",
+          "permission": "calendar.calendars.read"
+        },
+        {
+          "name": "calendar_events_page",
+          "permission": "calendar.events.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "calendar.event.create",
+          "permission": "calendar.events.create",
+          "readPermission": "calendar.events.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "calendar.event.update",
+          "permission": "calendar.events.update",
+          "readPermission": "calendar.events.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "calendar.event.attendees.add",
+          "permission": "calendar.events.update",
+          "readPermission": "calendar.events.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.contacts",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "contacts_search",
+          "permission": "contacts.contacts.read"
+        },
+        {
+          "name": "contacts_detail",
+          "permission": "contacts.contacts.read"
+        },
+        {
+          "name": "contacts_summary",
+          "permission": "contacts.contacts.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "contacts.contact.create",
+          "permission": "contacts.contacts.create",
+          "readPermission": "contacts.contacts.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "contacts.contact.update",
+          "permission": "contacts.contacts.update",
+          "readPermission": "contacts.contacts.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.purchases",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "purchases_pending",
+          "permission": "purchases.read"
+        },
+        {
+          "name": "purchases_search_documents",
+          "permission": "purchases.read"
+        },
+        {
+          "name": "purchases_list_approvals",
+          "permission": "purchases.approval.decide"
+        },
+        {
+          "name": "purchases_spend_summary",
+          "permission": "purchases.read"
+        },
+        {
+          "name": "purchases_schema",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_deep_search",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_aggregate",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_select",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_selection_from_source",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_selection_read",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_selection_derive",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_selection_renew",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_selection_release",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_source",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_reconcile",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_result_read",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_result_source",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_select_result",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_receipt_read",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_files",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_history",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_content_search",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_evidence_read",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_content_read",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_file_versions",
+          "permission": "purchases.access"
+        },
+        {
+          "name": "purchases_relations",
+          "permission": "purchases.access"
+        }
+      ],
+      "actions": [
+        {
+          "name": "purchases.request.create",
+          "permission": "purchases.request.create",
+          "readPermission": "purchases.request.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "purchases.approval.decide",
+          "permission": "purchases.approval.decide",
+          "readPermission": "purchases.approval.decide",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "purchases.documents.import",
+          "permission": "purchases.relation.read",
+          "readPermission": "purchases.relation.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "purchases.records.create",
+          "permission": "purchases.access",
+          "readPermission": "purchases.access",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "purchases.records.update",
+          "permission": "purchases.access",
+          "readPermission": "purchases.access",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "purchases.records.append_lines",
+          "permission": "purchases.access",
+          "readPermission": "purchases.access",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "purchases.documents.create_from_source",
+          "permission": "purchases.access",
+          "readPermission": "purchases.access",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "purchases.records.command",
+          "permission": "purchases.access",
+          "readPermission": "purchases.access",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.canvas",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "canvas_board_types",
+          "permission": "canvas.view"
+        },
+        {
+          "name": "canvas_boards",
+          "permission": "canvas.view"
+        },
+        {
+          "name": "canvas_board_summary",
+          "permission": "canvas.view"
+        },
+        {
+          "name": "canvas_hotspots",
+          "permission": "canvas.view"
+        }
+      ],
+      "actions": [
+        {
+          "name": "canvas.board.create",
+          "permission": "canvas.create",
+          "readPermission": "canvas.view",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "canvas.hotspot.update",
+          "permission": "canvas.edit",
+          "readPermission": "canvas.view",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.attendance",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "attendance_person_status",
+          "permission": "attendance.view"
+        },
+        {
+          "name": "attendance_presence_now",
+          "permission": "attendance.view"
+        },
+        {
+          "name": "attendance_quota_compliance",
+          "permission": "attendance.view"
+        },
+        {
+          "name": "attendance_hours",
+          "permission": "attendance.view"
+        },
+        {
+          "name": "attendance_overtime",
+          "permission": "attendance.view"
+        }
+      ],
+      "actions": []
+    },
+    {
+      "moduleKey": "runly.files",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "files_attachment_targets",
+          "permission": "files.assets.read"
+        },
+        {
+          "name": "files_record_attachments",
+          "permission": "files.assets.read"
+        },
+        {
+          "name": "files_search",
+          "permission": "files.assets.read"
+        },
+        {
+          "name": "files_metadata",
+          "permission": "files.assets.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "files.content.process",
+          "permission": "files.assets.update",
+          "readPermission": "files.assets.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.documents",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "documents_search",
+          "permission": "files.assets.read"
+        },
+        {
+          "name": "documents_metadata",
+          "permission": "files.assets.read"
+        },
+        {
+          "name": "documents_kinds",
+          "permission": "documents.templates.read"
+        },
+        {
+          "name": "documents_templates",
+          "permission": "documents.templates.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "documents.document.generate",
+          "permission": "documents.templates.read",
+          "readPermission": "documents.templates.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.identity",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "identity_candidates",
+          "permission": "identity.users.read"
+        }
+      ],
+      "actions": []
+    },
+    {
+      "moduleKey": "runly.activity",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "activity_mine",
+          "permission": "activity.read"
+        }
+      ],
+      "actions": []
+    },
+    {
+      "moduleKey": "runly.chat",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "chat_my_conversations",
+          "permission": "chat.conversations.read"
+        },
+        {
+          "name": "chat_recordings",
+          "permission": "chat.conversations.read"
+        },
+        {
+          "name": "chat_transcripts",
+          "permission": "chat.conversations.read"
+        },
+        {
+          "name": "chat_transcript_read",
+          "permission": "chat.conversations.read"
+        },
+        {
+          "name": "chat_transcript_search",
+          "permission": "chat.conversations.read"
+        },
+        {
+          "name": "chat_transcript_documents",
+          "permission": "chat.conversations.read"
+        }
+      ],
+      "actions": []
+    },
+    {
+      "moduleKey": "runly.website",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "website_releases",
+          "permission": "website.pages.read"
+        },
+        {
+          "name": "website_overview",
+          "permission": "website.site.read"
+        },
+        {
+          "name": "website_block_catalog",
+          "permission": "website.pages.read"
+        },
+        {
+          "name": "website_page_detail",
+          "permission": "website.pages.read"
+        },
+        {
+          "name": "website_media",
+          "permission": "website.pages.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "website.site.setup",
+          "permission": "website.site.update",
+          "readPermission": "website.site.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "website.pages.draft",
+          "permission": "website.pages.update",
+          "readPermission": "website.pages.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "website.pages.publish",
+          "permission": "website.pages.publish",
+          "readPermission": "website.pages.publish",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "website.publication.rollback",
+          "permission": "website.pages.publish",
+          "readPermission": "website.pages.publish",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "website.publication.unpublish",
+          "permission": "website.pages.publish",
+          "readPermission": "website.pages.publish",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.catalog",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "catalog_products_page",
+          "permission": "catalog.products.read"
+        },
+        {
+          "name": "catalog_product_detail",
+          "permission": "catalog.products.read"
+        },
+        {
+          "name": "catalog_categories",
+          "permission": "catalog.categories.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "catalog.product.create",
+          "permission": "catalog.products.create",
+          "readPermission": "catalog.products.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "catalog.product.update",
+          "permission": "catalog.products.update",
+          "readPermission": "catalog.products.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "catalog.category.create",
+          "permission": "catalog.categories.create",
+          "readPermission": "catalog.categories.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.lms",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "lms_courses",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_course_detail",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_lesson_detail",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_quiz_questions",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_enrollments",
+          "permission": "lms.enrollment.manage"
+        },
+        {
+          "name": "lms_certificate_templates",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_assessments",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_assessment_detail",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_assessment_activity_detail",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_assessment_questions",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_assessment_participants",
+          "permission": "lms.enrollment.manage"
+        },
+        {
+          "name": "lms_assessment_results",
+          "permission": "lms.assessment.results"
+        },
+        {
+          "name": "lms_assessment_review",
+          "permission": "lms.assessment.results"
+        },
+        {
+          "name": "lms_assessment_graders",
+          "permission": "lms.course.manage"
+        },
+        {
+          "name": "lms_assessment_share",
+          "permission": "lms.course.manage"
+        }
+      ],
+      "actions": [
+        {
+          "name": "lms.course.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.course.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.course.status",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.section.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.section.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.section.delete",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.course.reorder",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.section.build",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.lesson.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.lesson.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.lesson.disable",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.question.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.question.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.question.delete",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.question.reorder",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.certificate_template.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.status",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.build",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.activity.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.activity.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.activity.delete",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.activity.reorder",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.rubric.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.question.create",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.question.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.question.delete",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.question.reorder",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.material.attach",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.material.remove",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.share.update",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.share.rotate",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.grader.assign",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "lms.assessment.grader.remove",
+          "permission": "lms.course.manage",
+          "readPermission": "lms.course.manage",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.studio",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "studio_overview",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_designs",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_design_detail",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_templates",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_template_detail",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_icon_search",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_media",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_composition_guide",
+          "permission": "studio.view"
+        },
+        {
+          "name": "studio_review_design",
+          "permission": "studio.view"
+        }
+      ],
+      "actions": [
+        {
+          "name": "studio_create_design",
+          "permission": "studio.create",
+          "readPermission": "studio.view",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "studio_update_design",
+          "permission": "studio.edit",
+          "readPermission": "studio.view",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "studio_apply_changes",
+          "permission": "studio.edit",
+          "readPermission": "studio.view",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "studio_template_save",
+          "permission": "studio.view",
+          "readPermission": "studio.view",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "studio_template_update",
+          "permission": "studio.view",
+          "readPermission": "studio.view",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "studio_template_publish",
+          "permission": "studio.templates.publish",
+          "readPermission": "studio.view",
+          "guarantee": "transactional-database"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.core",
+      "guarantee": "durable-dispatch",
+      "queries": [
+        {
+          "name": "operations_contract",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_record_set_create",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_record_set_read",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_record_set_release",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_actions_list",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_action_eligible",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_schema",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_deep_search",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_select",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_selection_read",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_selection_derive",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_selection_renew",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_selection_release",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_selection_from_source",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_source",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_reconcile",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_result_read",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_result_source",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_select_result",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_files",
+          "permission": "core.access"
+        },
+        {
+          "name": "module_receipt_read",
+          "permission": "core.access"
+        },
+        {
+          "name": "operation_plan_create",
+          "permission": "core.access"
+        },
+        {
+          "name": "operation_plan_read",
+          "permission": "core.access"
+        },
+        {
+          "name": "operation_plan_advance",
+          "permission": "core.access"
+        },
+        {
+          "name": "operation_plan_recover",
+          "permission": "core.access"
+        },
+        {
+          "name": "operation_plan_release",
+          "permission": "core.access"
+        },
+        {
+          "name": "cross_domain_relations",
+          "permission": "core.access"
+        },
+        {
+          "name": "native_coverage",
+          "permission": "core.access"
+        },
+        {
+          "name": "native_source",
+          "permission": "core.access"
+        }
+      ],
+      "actions": [
+        {
+          "name": "module_action_run",
+          "permission": "core.access",
+          "readPermission": "core.access",
+          "guarantee": "durable-dispatch"
+        },
+        {
+          "name": "module_records",
+          "permission": "core.access",
+          "readPermission": "core.access",
+          "guarantee": "durable-dispatch"
+        },
+        {
+          "name": "operation_plan_run",
+          "permission": "core.access",
+          "readPermission": "core.access",
+          "guarantee": "durable-dispatch"
+        }
+      ]
+    },
+    {
+      "moduleKey": "runly.inventory",
+      "guarantee": "transactional-database",
+      "queries": [
+        {
+          "name": "inventory_schema",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_resolve",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_catalog",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_deep_search",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_aggregate",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_select",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_selection_read",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_selection_derive",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_selection_renew",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_selection_release",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_selection_from_source",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_source",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_reconcile",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_result_read",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_result_source",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_receipt_read",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_select_result",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_evidence",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_ocr_search",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_ocr_result_read",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_content_read",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_file_versions",
+          "permission": "inventory.item.read"
+        },
+        {
+          "name": "inventory_procurement",
+          "permission": "inventory.item.read"
+        }
+      ],
+      "actions": [
+        {
+          "name": "inventory.bulk_update",
+          "permission": "inventory.item.update",
+          "readPermission": "inventory.item.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "inventory.bulk_create",
+          "permission": "inventory.item.create",
+          "readPermission": "inventory.item.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "inventory.attach",
+          "permission": "inventory.item.update",
+          "readPermission": "inventory.item.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "inventory.relate_purchase",
+          "permission": "inventory.item.update",
+          "readPermission": "inventory.item.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "inventory.comment",
+          "permission": "inventory.item.update",
+          "readPermission": "inventory.item.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "inventory.assign",
+          "permission": "inventory.assignment.manage",
+          "readPermission": "inventory.item.read",
+          "guarantee": "transactional-database"
+        },
+        {
+          "name": "inventory.return",
+          "permission": "inventory.assignment.manage",
+          "readPermission": "inventory.item.read",
+          "guarantee": "transactional-database"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-13",
+  "environment": "owned PostgreSQL18, private Storage, actual services and MCP SDK HTTP",
+  "measurements": [
+    {
+      "name": "M10-PDF-OCR-Inventory-Purchases-independent-approvals-and-recovery",
+      "mcpCalls": 19,
+      "responseBytes": 63873,
+      "sql": 6302,
+      "elapsedMs": 5482,
+      "rssBefore": 334323712,
+      "rssAfter": 460840960
+    },
+    {
+      "name": "M10-Fleet-document-report-plan-and-unchanged-vehicle",
+      "mcpCalls": 7,
+      "responseBytes": 22018,
+      "sql": 786,
+      "elapsedMs": 698,
+      "rssBefore": 466079744,
+      "rssAfter": 466890752
+    }
+  ],
+  "ocr": "Only identical M05C-certified raster publication replay. No new OCR worker or accuracy certificate.",
+  "physicalVerification": false,
+  "deployed": false,
+  "commercialClientCertified": false
+}
