@@ -7,7 +7,6 @@ use serde_json::{json, Value};
 
 fn s<'a>(a: &'a Value, k: &str) -> Result<&'a str, String> { a[k].as_str().filter(|v| !v.is_empty() && v.len() <= 200).ok_or_else(|| format!("INVALID_ARG:{k}")) }
 fn op(a: &Value) -> Result<&str, String> { let o = s(a, "opId")?; if is_uuid(o) { Ok(o) } else { Err("INVALID_OP_ID".into()) } }
-fn int(a: &Value, k: &str) -> Result<i64, String> { a[k].as_i64().ok_or_else(|| format!("INVALID_ARG:{k}")) }
 
 /// A lease is due when this terminal has no series, or none of its ACTIVE series has 100 folios left. F04-E: only this
 /// terminal's series count; a previous terminal's series (kept as evidence after a terminal change) must not hide that
@@ -57,11 +56,21 @@ impl Runtime {
         let r = match action {
             "create" => { let cid = crate::runtime::uuid_v4()?; st.cart_create(&who, op(a)?, &cid, now) }
             "add" => {
-                // Pieces only: a fractional or non-numeric quantity is an error, never silently rounded to 1.
-                let qty = if a["qty"].is_null() { 1 } else { a["qty"].as_i64().ok_or("INVALID_QTY")? };
-                st.cart_add(&who, s(a, "cartId")?, op(a)?, a["code"].as_str(), a["itemId"].as_str(), qty, now)
+                // No quantity = one piece, and only for a piece item: a measured item (kg, L, m) must be given its quantity.
+                let qty = qty_arg(a)?;
+                st.cart_add_qty(&who, s(a, "cartId")?, op(a)?, a["code"].as_str(), a["itemId"].as_str(), qty.as_deref(), now)
             }
-            "setQty" => st.cart_set_qty(&who, s(a, "cartId")?, op(a)?, s(a, "lineId")?, int(a, "qty")?, now),
+            "quoteLine" => st.cart_quote_line(&who, s(a, "itemId")?, &qty_arg(a)?.ok_or("INVALID_QTY")?),
+            "addWeight" => {
+                // The operator saw this reading and confirmed it (readingId); Rust re-checks it against the scale's own last reading.
+                let (dev, rid) = (s(a, "deviceId")?, s(a, "readingId")?);
+                let w = crate::scale::check_for_sale(dev, rid, now)?;
+                let src = json!({ "kind": "SCALE", "unit": w.unit, "deviceId": dev, "readingId": rid, "seq": w.seq, "simulated": w.simulated });
+                let r = st.cart_add_weight(&who, s(a, "cartId")?, op(a)?, s(a, "itemId")?, &w.net, &src, now)?;
+                crate::scale::mark_applied(rid);
+                Ok(r)
+            }
+            "setQty" => st.cart_set_qty_text(&who, s(a, "cartId")?, op(a)?, s(a, "lineId")?, &qty_arg(a)?.ok_or("INVALID_QTY")?, now),
             "discount" => st.cart_discount(&who, s(a, "cartId")?, op(a)?, s(a, "lineId")?, s(a, "kind")?, a["value"].as_str().unwrap_or(""), approver.as_deref(), now),
             "suspend" => st.cart_suspend(&who, s(a, "cartId")?, op(a)?, now),
             "resume" => st.cart_resume(&who, s(a, "cartId")?, op(a)?, now),
@@ -197,5 +206,14 @@ mod lease_tests {
         assert!(!lease_due(&st, Some("T2")));
         let low = json!({ "series": [{ "terminalId": "T1", "status": "ACTIVE", "remaining": 99 }] });
         assert!(lease_due(&low, Some("T1")));
+    }
+}
+
+/// A quantity argument: a whole JSON number or a canonical decimal string. A JSON fraction (0.85) is refused: floats never carry a quantity.
+fn qty_arg(a: &Value) -> Result<Option<String>, String> {
+    match &a["qty"] {
+        Value::Null => Ok(None),
+        Value::String(t) => Ok(Some(t.clone())),
+        v => v.as_i64().map(|n| Some(n.to_string())).ok_or_else(|| "INVALID_QTY".to_string()),
     }
 }

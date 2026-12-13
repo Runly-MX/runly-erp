@@ -53,6 +53,9 @@ fn bad(c: char) -> bool {
     u <= 0x1f || (0x7f..=0x9f).contains(&u) || (0x202a..=0x202e).contains(&u) || (0x2066..=0x2069).contains(&u) || u == 0xfeff
 }
 /// Control, C1, bidi-override and BOM characters become spaces; runs of spaces collapse; then trim.
+/// F05-C0: the unit a measured quantity is shown with ("0.85 kg x 89.90"); a piece shows no unit, as before.
+pub(crate) fn unit_suffix(unit: &str) -> &'static str { match unit { "KG" => " kg", "L" => " L", "M" => " m", _ => "" } }
+
 pub fn clean(v: &str) -> String {
     let mut out = String::with_capacity(v.len());
     for c in v.chars().map(|c| if bad(c) { ' ' } else { c }) {
@@ -134,7 +137,7 @@ pub fn rate_percent(v: &str) -> String {
 
 #[derive(Default)]
 pub(crate) struct Header { pub(crate) business: Option<String>, pub(crate) address: Option<String>, pub(crate) phone: Option<String>, pub(crate) tax_id: Option<String>, pub(crate) outlet: Option<String>, pub(crate) terminal: Option<String>, pub(crate) cashier: Option<String>, pub(crate) logo: Option<String> }
-pub(crate) struct Item { pub(crate) quantity: String, pub(crate) name: String, pub(crate) variant: Option<String>, pub(crate) sku: Option<String>, pub(crate) unit_price: String, pub(crate) discount: String, pub(crate) tax_rate: String, pub(crate) tax: String, pub(crate) total: String }
+pub(crate) struct Item { pub(crate) quantity: String, pub(crate) unit: String, pub(crate) name: String, pub(crate) variant: Option<String>, pub(crate) sku: Option<String>, pub(crate) unit_price: String, pub(crate) discount: String, pub(crate) tax_rate: String, pub(crate) tax: String, pub(crate) total: String }
 pub(crate) struct Pay { pub(crate) label: Option<String>, pub(crate) amount: String, pub(crate) tendered: Option<String>, pub(crate) change: Option<String> }
 #[derive(Default)]
 struct Opts { show_logo: bool, show_sku: bool, show_tax_breakdown: bool, show_cashier: bool }
@@ -175,7 +178,7 @@ fn layout(m: &Model, columns: usize) -> Vec<Line> {
         for l in &m.items {
             let variant = nz(&l.variant).map(|v| format!(" ({})", clean(v))).unwrap_or_default();
             push(&mut out, wrap(&format!("{}{variant}", clean(&l.name)), w), 0);
-            push(&mut out, pair(&format!("  {} x {}", clean(&l.quantity), group_amount(&l.unit_price)), &group_amount(&l.total), w), 0);
+            push(&mut out, pair(&format!("  {}{} x {}", clean(&l.quantity), unit_suffix(&l.unit), group_amount(&l.unit_price)), &group_amount(&l.total), w), 0);
             if o.show_sku { if let Some(sku) = nz(&l.sku) { push(&mut out, wrap(&format!("SKU {}", clean(sku)), w - 2).iter().map(|x| format!("  {x}")).collect(), 0); } }
             if to_cents(&l.discount).is_some_and(|d| d != 0) { push(&mut out, pair("  Descuento", &format!("-{}", group_amount(&l.discount)), w), 0); }
         }
@@ -215,7 +218,7 @@ pub(crate) fn model_sale(r: &Value, o: &DocOpts) -> Model {
     let p = &r["presentation"];
     let items = r["lines"].as_array().map(|a| a.iter().map(|l| {
         let sn = &l["snapshot"];
-        Item { quantity: s(&l["quantity"]), name: s(&sn["name"]), variant: opt(&sn["variantLabel"]), sku: opt(&sn["sku"]), unit_price: s(&sn["unitPrice"]),
+        Item { quantity: s(&l["quantity"]), unit: s(&l["unit"]), name: s(&sn["name"]), variant: opt(&sn["variantLabel"]), sku: opt(&sn["sku"]), unit_price: s(&sn["unitPrice"]),
             discount: s(&l["discountAmount"]), tax_rate: s(&sn["tax"]["rate"]), tax: s(&l["taxAmount"]), total: s(&l["totalAmount"]) }
     }).collect()).unwrap_or_default();
     let payments = r["payments"].as_array().map(|a| a.iter().map(|x| Pay {
@@ -239,7 +242,7 @@ pub(crate) fn model_refund(r: &Value, o: &DocOpts) -> Model {
     let p = &r["presentation"];
     let items = r["lines"].as_array().map(|a| a.iter().map(|l| {
         let sn = &l["snapshot"];
-        Item { quantity: s(&l["quantity"]), name: s(&sn["name"]), variant: opt(&sn["variantLabel"]), sku: opt(&sn["sku"]), unit_price: s(&sn["unitPrice"]),
+        Item { quantity: s(&l["quantity"]), unit: String::new(), name: s(&sn["name"]), variant: opt(&sn["variantLabel"]), sku: opt(&sn["sku"]), unit_price: s(&sn["unitPrice"]),
             discount: "0.00".into(), tax_rate: s(&sn["tax"]["rate"]), tax: s(&l["taxAmount"]), total: s(&l["amount"]) }
     }).collect()).unwrap_or_default();
     let payments = r["payments"].as_array().map(|a| a.iter().map(|x| Pay {

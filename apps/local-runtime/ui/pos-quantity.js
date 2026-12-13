@@ -1,0 +1,94 @@
+// F05-C0 CP2-C: quantity capture for items sold by weight, volume or length, and the confirmed scale weight. All authority is in Rust
+// (pos_cart: add / addWeight / quoteLine); this file shows state, asks for an explicit quantity and sends intents. A scan or a scale
+// reading never adds a quantity or confirms a charge by itself: the operator presses "Agregar" (or applies a shown weight).
+(() => {
+  const P = window.runlyPos
+  const $ = (id) => document.getElementById(id)
+  const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args)
+  const UNIT = { PIECE: { short: 'pz', name: 'pieza' }, KG: { short: 'kg', name: 'kilogramo' }, L: { short: 'L', name: 'litro' }, M: { short: 'm', name: 'metro' } }
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+  const btn = (text, onclick, secondary = true) => el('button', { type: 'button', textContent: text, onclick, className: secondary ? 'secondary' : '' })
+  Object.assign(P.ERR, {
+    QUANTITY_REQUIRED: 'Este articulo se vende por peso, volumen o longitud: captura la cantidad', QTY_BELOW_MINIMUM: 'La cantidad es menor que el minimo del articulo', QTY_NOT_MULTIPLE_OF_STEP: 'La cantidad debe ser multiplo del incremento del articulo',
+    QTY_FRACTION_NOT_ALLOWED: 'Este articulo se vende por pieza entera', FRACTIONAL_NOT_AVAILABLE_IN_MODE: 'Este modo aun no vende por peso, volumen o longitud',
+    WEIGHT_NOT_CURRENT: 'Esa lectura ya no es la actual: lee de nuevo', WEIGHT_STALE: 'La lectura caduco: lee de nuevo', WEIGHT_UNSTABLE: 'El peso no esta estable: espera y lee de nuevo', WEIGHT_ZERO: 'La bascula marca cero',
+    WEIGHT_UNIT_MISMATCH: 'La unidad de la bascula no coincide con la del articulo: no se convierte', WEIGHT_DISCONNECTED: 'Bascula desconectada: no hay peso', WEIGHT_TIMEOUT: 'La bascula no respondio', WEIGHT_MALFORMED: 'Respuesta invalida de la bascula',
+    WEIGHT_ALREADY_APPLIED: 'Esa lectura ya se uso: pesa de nuevo', WEIGHT_PRECISION: 'El peso trae mas decimales de los que admite la venta: no se redondea', WEIGHT_NEGATIVE: 'Peso negativo: revisa la tara', WEIGHT_BUSY: 'La bascula esta ocupada',
+    WEIGHT_OVERLOAD: 'Sobrecarga de la bascula', WEIGHT_UNDERLOAD: 'Peso por debajo del rango', WEIGHT_UNIT_UNKNOWN: 'Unidad de la bascula no reconocida', WEIGHT_DEVICE_ERROR: 'La bascula informo un error',
+  })
+  const isMeasured = (it) => it && it.quantityUnit && it.quantityUnit !== 'PIECE'
+  const clean = (v) => String(v).trim().replace(',', '.')
+
+  /** The scales this terminal has configured (read only): [{ deviceId, name }]. */
+  async function scales() {
+    const r = await invoke('pos_print', { action: 'peripherals', args: {} }).catch(() => null)
+    return (r?.devices ?? []).filter((d) => d.kind === 'SCALE' && d.enabled !== false)
+  }
+
+  /** Opens the capture row for `item` (a catalog row). Resolves when the line was added or the operator cancelled. */
+  async function capture(item) {
+    const c = await P.ensureCart?.() ?? P.current
+    if (!c) return null
+    const unit = UNIT[item.quantityUnit] ?? UNIT.PIECE
+    const [q, ss] = await Promise.all([P.cart('quotas', {}).catch(() => null), scales()])
+    const quota = (q?.quotas ?? []).find((x) => x.itemId === item.id)
+    return new Promise((resolve) => {
+      const row = el('div', { className: 'panel' }); row.dataset.scanSensitive = '1' // a reader never types into, nor answers, this row
+      const input = el('input', { type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: `Cantidad en ${unit.short}` }); input.setAttribute('aria-label', `Cantidad de ${item.name} en ${unit.name}s`)
+      const info = el('div', { className: 'sub', textContent: `${item.name} · $${item.price ?? (item.priceMinor / 100).toFixed(2)} por ${unit.short} · minimo ${item.quantityMin ?? '1'} ${unit.short} · incremento ${item.quantityStep ?? '1'} ${unit.short}` })
+      const avail = el('div', { className: 'sub', textContent: quota ? `Disponible en esta caja: ${quota.availableText} ${unit.short}` : 'Disponible: sin cupo vigente' })
+      const amount = el('div', { className: 'sub', textContent: 'Importe: --' })
+      const msg = el('div', { className: 'sub' })
+      const done = (v) => { row.remove(); resolve(v) }
+      let timer = null
+      const preview = () => { clearTimeout(timer); timer = setTimeout(async () => {
+        const t = clean(input.value); if (!t) { amount.textContent = 'Importe: --'; return }
+        const r = await P.cart('quoteLine', { itemId: item.id, qty: t }).catch((e) => ({ ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') }))
+        if (r?.ok === false) { amount.textContent = 'Importe: --'; msg.textContent = P.explain(r); msg.className = 'sub bad' } else { amount.textContent = `Importe: $${r.total}`; msg.textContent = ''; msg.className = 'sub' }
+      }, 120) }
+      input.oninput = preview
+      const add = async () => {
+        const t = clean(input.value); if (!t) { msg.textContent = 'Captura la cantidad'; msg.className = 'sub bad'; return }
+        const r = await P.run('add', { cartId: c.cartId, itemId: item.id, qty: t }); if (r) { P.render(r); done(r) }
+      }
+      input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add() } if (e.key === 'Escape') done(null) }
+      const keys = el('div', { className: 'row' })
+      for (const k of ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '<']) keys.append(btn(k === '<' ? 'Borrar' : k, () => { input.value = k === '<' ? input.value.slice(0, -1) : input.value + k; preview(); input.focus() }))
+      const actions = el('div', { className: 'row' }, btn('Agregar', add, false), btn('Cancelar', () => done(null)))
+      row.append(info, avail, input, amount, msg, keys, actions)
+      if (item.quantityUnit === 'KG' && ss.length) row.append(weighing(c, item, ss, (r) => { P.render(r); done(r) }, msg))
+      $('lines').after(row); input.focus()
+    })
+  }
+
+  /** "Leer bascula" shows the reading and where it comes from; only "Aplicar peso" (a second, deliberate press) adds it. */
+  function weighing(c, item, ss, applied, msg) {
+    const box = el('div', { className: 'panel' })
+    const pick = el('select'); pick.setAttribute('aria-label', 'Bascula'); for (const d of ss) pick.append(el('option', { value: d.deviceId, textContent: d.name }))
+    const out = el('div', { className: 'sub', textContent: 'Sin lectura' })
+    let ev = null
+    const apply = btn('Aplicar peso', async () => {
+      const r = await P.run('addWeight', { cartId: c.cartId, itemId: item.id, deviceId: pick.value, readingId: ev.readingId }); if (r) applied(r); else { ev = null; apply.disabled = true }
+    }, false)
+    apply.disabled = true
+    const read = btn('Leer bascula', async () => {
+      apply.disabled = true; ev = null
+      const r = await invoke('pos_print', { action: 'scaleRead', args: { deviceId: pick.value } }).catch((e) => ({ ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') }))
+      if (r?.ok === false) { out.textContent = P.explain(r); return }
+      ev = r.event
+      const ok = ev.status === 'OK' && ev.stability === 'STABLE' && !ev.stale
+      out.textContent = `${ev.net != null ? `${ev.net} ${ev.unit}` : '--'} · ${ev.stability === 'STABLE' ? 'estable' : ev.stability === 'UNSTABLE' ? 'en movimiento' : 'sin dato'} · ${ev.status}${ev.simulated ? ' · SIMULADA (laboratorio)' : ' · reportada por la bascula'}`
+      out.className = `sub ${ok ? 'ok' : 'bad'}`; apply.disabled = !ok
+      if (!ok) { msg.textContent = 'La lectura no se puede aplicar: ' + (ev.status !== 'OK' ? ev.status : 'peso no estable'); msg.className = 'sub bad' }
+    }, true)
+    box.append(el('div', { className: 'row' }, pick, read, apply), out)
+    return box
+  }
+
+  /** Scan or pick result: a measured item asks for its quantity; anything else keeps the fast path. */
+  async function byCode(code) {
+    const r = await invoke('local_catalog_search', { query: code, limit: 5 }).catch(() => null)
+    return (r?.items ?? []).find((i) => i.sku === code || i.barcode === code) ?? null
+  }
+  window.runlyPosQty = { capture, byCode, isMeasured, UNIT }
+})()

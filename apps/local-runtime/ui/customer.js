@@ -4,6 +4,7 @@
   const screen = document.getElementById('screen')
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e }
   let lastSeq = 0, timer = null, welcome = { title: 'Bienvenido', message: '' }
+  const UNIT = { KG: 'kg', L: 'L', M: 'm' }
   const money = (v, cur) => (v == null ? '' : `$${v}${cur ? ` ${cur}` : ''}`)
 
   function showWelcome() {
@@ -21,7 +22,7 @@
       const name = el('div', '', l.name ?? '')
       if (l.variant) name.append(el('div', 'sub', l.variant))
       if (l.discount) name.append(el('div', 'sub', `Descuento -${money(l.discount)}`))
-      row.append(name, el('div', 'qty num', `${l.qty} x ${money(l.unitPrice)}`), el('div', 'num', money(l.total)))
+      row.append(name, el('div', 'qty num', `${l.qty}${UNIT[l.unit] ? ` ${UNIT[l.unit]}` : ''} x ${money(l.unitPrice)}`), el('div', 'num', money(l.total)))
       box.append(row)
     }
     const t = p.totals ?? {}

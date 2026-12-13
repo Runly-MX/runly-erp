@@ -6,7 +6,7 @@
   const cart = (action, args) => invoke('pos_cart', { action, args: { opId: crypto.randomUUID(), ...args } })
   const ERR = {
     NO_VALID_QUOTA: 'Sin cupo vigente para este articulo en esta caja', QUOTA_EXCEEDED: 'No hay mas unidades en el cupo de esta caja', STOCK_UNKNOWN: 'Existencias desconocidas: no se puede vender sin conexion',
-    ITEM_NOT_FOUND: 'Articulo no encontrado', ITEM_INACTIVE: 'Articulo inactivo', ITEM_NOT_COMMERCIAL: 'Articulo sin datos comerciales', INVALID_QTY: 'Cantidad invalida (solo piezas enteras)',
+    ITEM_NOT_FOUND: 'Articulo no encontrado', ITEM_INACTIVE: 'Articulo inactivo', ITEM_NOT_COMMERCIAL: 'Articulo sin datos comerciales', INVALID_QTY: 'Cantidad invalida (usa hasta tres decimales)',
     REVIEW_REQUIRED: 'El catalogo cambio: revisa y acepta los cambios', PROJECTION_INCOMPLETE: 'Catalogo no utilizable: sincroniza primero', CART_NOT_EDITABLE: 'La venta ya esta preparada o suspendida',
     CART_OWNED_BY_OTHER: 'Esta venta pertenece a otro operador', DISCOUNT_NOT_AUTHORIZED: 'No tienes permiso para dar descuentos', SUPERVISOR_REQUIRED: 'Descuento mayor al limite: requiere supervisor',
     SUPERVISOR_MUST_DIFFER: 'El supervisor debe ser otra persona', DISCOUNT_EXCEEDS_LINE: 'El descuento excede la linea', INVALID_DISCOUNT: 'Descuento invalido', CART_EMPTY: 'La venta esta vacia',
@@ -19,13 +19,21 @@
   let current = null // the cart shown
   let seq = 0
 
-  async function run(action, args, ok) {
+  async function run(action, args, ok, itemId) {
     try {
       const r = await cart(action, args)
       if (r?.ok === false) { say(explain(r), 'bad'); return null }
       if (ok) say(ok, 'ok')
       return r
-    } catch (e) { say(explain(e), 'bad'); return null }
+    } catch (e) {
+      // A measured item scanned or picked without a quantity: ask for it explicitly, never assume one kilogram.
+      if (action === 'add' && String(e?.reason ?? e).includes('QUANTITY_REQUIRED') && window.runlyPosQty) { say(explain(e), 'warn'); captureFor(args, itemId); return null }
+      say(explain(e), 'bad'); return null
+    }
+  }
+  async function captureFor(args, itemId) {
+    const item = args.code ? await window.runlyPosQty.byCode(args.code) : null
+    if (item) await window.runlyPosQty.capture(item); focusScan()
   }
 
   function render(c) {
@@ -41,8 +49,10 @@
       const meta = document.createElement('small'); meta.className = 'sub'
       meta.textContent = ` ${l.sku} · ${l.unitPrice}${l.discount?.amount && l.discount.amount !== '0' && l.discount.amount !== '0.00' ? ` · desc. -${l.discount.amount}` : ''}`
       name.append(meta)
-      const qty = document.createElement('input'); qty.className = 'qty'; qty.type = 'number'; qty.min = '0'; qty.step = '1'; qty.value = l.qty; qty.disabled = !editable; qty.setAttribute('aria-label', `Cantidad de ${l.name}`)
-      qty.onchange = async () => { const r = await run('setQty', { cartId: c.cartId, lineId: l.lineId, qty: Number(qty.value) }); if (r) render(r); else await reload(); focusScan() }
+      const unit = window.runlyPosQty?.UNIT[l.unit]; const measured = unit && l.unit !== 'PIECE'
+      const qty = document.createElement('input'); qty.className = 'qty'; qty.type = measured ? 'text' : 'number'; if (measured) qty.inputMode = 'decimal'; else { qty.min = '0'; qty.step = '1' } qty.value = l.qtyText ?? l.qty; qty.disabled = !editable; qty.setAttribute('aria-label', `Cantidad de ${l.name}${measured ? ` en ${unit.name}s` : ''}`)
+      qty.onchange = async () => { const r = await run('setQty', { cartId: c.cartId, lineId: l.lineId, qty: String(qty.value).trim().replace(',', '.') }); if (r) render(r); else await reload(); focusScan() }
+      if (measured) { const u = document.createElement('small'); u.className = 'sub'; u.textContent = `${unit.short}${l.qtySource?.kind === 'SCALE' ? (l.qtySource.simulated ? ' (bascula simulada)' : ' (bascula)') : l.qtySource?.kind === 'MIXED' ? ' (mixto)' : ''}`; name.append(u) }
       const tot = document.createElement('strong'); tot.textContent = l.totalAmount
       const disc = document.createElement('button'); disc.type = 'button'; disc.className = 'secondary'; disc.textContent = '%'; disc.title = 'Descuento'; disc.disabled = !editable
       disc.onclick = () => discount(l)
@@ -71,7 +81,7 @@
   function addCode(code, itemId) {
     const job = (async () => {
       const c = await ensureCart(); if (!c) return
-      const r = await run('add', { cartId: c.cartId, ...(itemId ? { itemId } : { code }), qty: 1 })
+      const r = await run('add', { cartId: c.cartId, ...(itemId ? { itemId } : { code }) }, null, itemId)
       if (r) { render(r); $('scan').value = ''; $('found').textContent = ''; say(`Agregado: ${r.lines.at(-1)?.name ?? ''}`.trim(), 'ok') }
       return r
     })()
@@ -98,7 +108,7 @@
       const m = document.createElement('small'); m.className = 'sub'; m.textContent = ` ${it.sku}`; n.append(m)
       const p = document.createElement('strong'); p.textContent = `${it.price ?? (it.priceMinor / 100).toFixed(2)}${it.active === false ? ' INACTIVO' : ''}`
       li.append(n, p)
-      const pick = () => addCode(null, it.id).then(focusScan)
+      const pick = () => (window.runlyPosQty?.isMeasured(it) ? window.runlyPosQty.capture(it) : addCode(null, it.id)).then(focusScan)
       li.onclick = pick; li.onkeydown = (e) => { if (e.key === 'Enter') pick(); if (e.key === 'ArrowDown') li.nextElementSibling?.focus(); if (e.key === 'ArrowUp') (li.previousElementSibling ?? $('scan')).focus() }
       ul.append(li)
     }
@@ -152,7 +162,7 @@
       const before = new Map((current?.lines ?? []).map((l) => [l.lineId, l.qty]))
       const c = await ensureCart(); if (!c) return { status: 'REJECTED', message: 'No se pudo abrir la venta' }
       let r
-      try { r = await cart('add', { cartId: c.cartId, code: ev.value, qty: 1 }) } catch (e) { r = { ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') } }
+      try { r = await cart('add', { cartId: c.cartId, code: ev.value }) } catch (e) { r = { ok: false, reason: String(e?.reason ?? e).replace(/^Error: /, '') } }
       if (r?.ok !== false) {
         render(r); $('scan').value = ''
         const l = r.lines.find((x) => (before.get(x.lineId) ?? 0) < x.qty) ?? r.lines.at(-1)
@@ -160,6 +170,7 @@
         return { status: 'ADDED' }
       }
       const code = String(r.reason).split(':')[0]
+      if (code === 'QUANTITY_REQUIRED' && window.runlyPosQty) { say(ERR.QUANTITY_REQUIRED, 'warn'); const item = await window.runlyPosQty.byCode(ev.value); if (item) { await window.runlyPosQty.capture(item); $('scan').value = '' } return { status: 'ADDED', silent: true } }
       if (code === 'ITEM_NOT_FOUND' || code === 'CODE_AMBIGUOUS') {
         $('scan').value = ev.value; await search(ev.value)
         const message = code === 'CODE_AMBIGUOUS' ? ERR.CODE_AMBIGUOUS : ev.origin === 'MANUAL' ? 'Sin coincidencia exacta: elige de la lista' : `Codigo desconocido: ${ev.value}`
@@ -198,5 +209,5 @@
     if (!s.operator) { current = null; render(null) }
   })
   render(null)
-  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, get current() { return current }, clear() { current = null; render(null) } }
+  window.runlyPos = { cart, render, run, ask, say, explain, focusScan, ERR, ensureCart, get current() { return current }, clear() { current = null; render(null) } }
 })()

@@ -14,6 +14,9 @@ const SYMBOL = { MXN: '$', USD: 'US$' }
 const cp = (s) => [...s]
 const len = (s) => cp(s).length
 /** Control, C1 and bidi-override characters become spaces; runs of spaces collapse. */
+/** F05-C0: the unit a measured quantity is shown with ("0.85 kg x 89.90"); a piece shows none. Same table as receipt.rs. */
+export const unitSuffix = (u) => ({ KG: ' kg', L: ' L', M: ' m' })[u] ?? ''
+
 export function clean(v) {
   return String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufeff]/g, ' ').replace(/ {2,}/g, ' ').trim()
 }
@@ -94,7 +97,7 @@ export function layoutReceipt(model, columns) {
   } else {
     for (const l of model.lines ?? []) {
       push(wrap(`${clean(l.name)}${l.variantLabel ? ` (${clean(l.variantLabel)})` : ''}`, w))
-      push(pair(`  ${clean(l.quantity)} x ${groupAmount(l.unitPrice)}`, groupAmount(l.totalAmount), w))
+      push(pair(`  ${clean(l.quantity)}${unitSuffix(l.unit)} x ${groupAmount(l.unitPrice)}`, groupAmount(l.totalAmount), w))
       if (o.showSku && l.sku) push(wrap(`SKU ${clean(l.sku)}`, w - 2).map((x) => `  ${x}`))
       const d = toCents(l.discountAmount)
       if (d !== null && d !== 0n) push(pair('  Descuento', `-${groupAmount(l.discountAmount)}`, w))
@@ -127,7 +130,7 @@ export function modelFromDeviceSnapshot(r, { copy = false, copyNote = null, loca
   return {
     kind: 'SALE', copy, copyNote, folio: { text: r.folio?.text ?? '', legacyRef: null }, localTime: r.localTime ?? localTime,
     header: { businessName: h.businessName ?? null, address: h.address ?? null, phone: h.phone ?? null, taxId: h.taxId ?? null, outletName: h.outletName ?? null, terminalName: h.terminalName ?? null, cashierName: r.cashier?.name ?? null, logo: h.logoSha256 ?? null },
-    lines: (r.lines ?? []).map((l) => ({ quantity: l.quantity, name: l.snapshot?.name, variantLabel: l.snapshot?.variantLabel ?? null, sku: l.snapshot?.sku ?? null, unitPrice: l.snapshot?.unitPrice, discountAmount: l.discountAmount, taxRate: l.snapshot?.tax?.rate, taxAmount: l.taxAmount, totalAmount: l.totalAmount })),
+    lines: (r.lines ?? []).map((l) => ({ quantity: l.quantity, unit: l.unit, name: l.snapshot?.name, variantLabel: l.snapshot?.variantLabel ?? null, sku: l.snapshot?.sku ?? null, unitPrice: l.snapshot?.unitPrice, discountAmount: l.discountAmount, taxRate: l.snapshot?.tax?.rate, taxAmount: l.taxAmount, totalAmount: l.totalAmount })),
     totals: { netBase: r.totals?.netBase, taxAmount: r.totals?.taxAmount, totalAmount: r.totals?.totalAmount, currency: r.currency ?? null, extra: [] },
     payments: (r.payments ?? []).map((x) => ({ label: x.method === 'CASH' ? 'Efectivo' : x.method, amount: x.applied, tendered: x.tendered ?? null, change: x.change ?? null })),
     messages: [p.thanks, p.promo, p.returnPolicy].filter(Boolean), texts: { thanks: p.thanks ?? null, promo: p.promo ?? null, returnPolicy: p.returnPolicy ?? null }, notice: r.notice ?? null, documentId: r.saleId ?? null,

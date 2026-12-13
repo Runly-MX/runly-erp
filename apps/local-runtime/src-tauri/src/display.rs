@@ -39,7 +39,7 @@ fn lines_of(lines: &Value) -> (Vec<Value>, usize, i128) {
     let out = all.iter().map(|l| {
         let d = l["discount"]["amount"].as_str().and_then(|s| cents(s).ok()).unwrap_or(0);
         discount += d;
-        json!({ "name": clean(&l["name"], 80), "variant": clean(&l["variantLabel"], 40), "qty": l["qty"].as_i64(), "unitPrice": amount(&l["unitPrice"]),
+        json!({ "name": clean(&l["name"], 80), "variant": clean(&l["variantLabel"], 40), "qty": if l["qtyText"].is_string() { l["qtyText"].clone() } else { json!(l["qty"].as_i64()) }, "unit": l["unit"].as_str().filter(|u| *u != "PIECE"), "unitPrice": amount(&l["unitPrice"]),
             "discount": if d > 0 { amount(&l["discount"]["amount"]) } else { Value::Null }, "total": amount(&l["totalAmount"]) })
     }).collect::<Vec<_>>();
     let hidden = out.len().saturating_sub(MAX_LINES);

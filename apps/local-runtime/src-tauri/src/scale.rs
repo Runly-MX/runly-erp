@@ -182,7 +182,7 @@ pub fn event(device_id: &str, port: &str, expected_unit: &str, weight: Result<Fr
     let mut ev = json!({ "version": WEIGHT_EVENT_VERSION, "readingId": crate::runtime::uuid_v4().unwrap_or_default(), "deviceId": device_id, "protocol": "MT_SICS", "seq": seq, "at": now, "validUntil": now + READING_TTL_MS,
         "context": context, "simulated": is_simulated(port), "evidence": if is_simulated(port) { "SIMULATED" } else { "DEVICE_REPORTED" }, "expectedUnit": expected_unit,
         "unit": null, "net": null, "netSource": null, "tare": null, "tareSource": null, "gross": null, "grossSource": null, "stability": "UNKNOWN", "stabilitySource": "NONE",
-        "status": "", "error": null, "usable": false, "saleable": false, "saleBlockedReason": "FRACTIONAL_QUANTITY_NOT_SUPPORTED" });
+        "status": "", "error": null, "usable": false, "saleable": false, "saleBlockedReason": "OPERATOR_CONFIRMATION_REQUIRED" });
     match weight {
         Ok(Frame::Weight { stable, value, unit }) => {
             ev["unit"] = json!(unit); ev["net"] = json!(value.text()); ev["netSource"] = json!("SCALE");
@@ -206,6 +206,35 @@ pub fn event(device_id: &str, port: &str, expected_unit: &str, weight: Result<Fr
     last.retain(|(d, _)| d != device_id);
     last.push((device_id.to_string(), ev.clone()));
     ev
+}
+
+static APPLIED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// A weight cleared to become the quantity of a sale line.
+#[derive(Debug)]
+pub struct SaleWeight { pub net: String, pub unit: String, pub seq: u64, pub simulated: bool }
+
+/// F05-C0: may reading `reading_id` of scale `device_id` be applied to a sale line NOW? Only the scale's own last reading, valid, stable,
+/// not expired, not applied before, with at most three decimals (never rounded). A disconnection, a timeout or a zero is never a weight.
+/// The caller still needs the operator's confirmation, the item's unit rule and the quota; this never touches a cart or a charge.
+pub fn check_for_sale(device_id: &str, reading_id: &str, now: i64) -> Result<SaleWeight, String> {
+    let ev = last(device_id, now).ok_or("WEIGHT_NOT_CURRENT")?;
+    if ev["readingId"].as_str() != Some(reading_id) { return Err("WEIGHT_NOT_CURRENT".into()); }
+    if ev["stale"] == json!(true) { return Err("WEIGHT_STALE".into()); }
+    match ev["status"].as_str() { Some("OK") => {} Some(s) => return Err(format!("WEIGHT_{s}")), None => return Err("WEIGHT_MALFORMED".into()) }
+    if ev["stability"] != json!("STABLE") { return Err("WEIGHT_UNSTABLE".into()); }
+    if APPLIED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|r| r == reading_id) { return Err("WEIGHT_ALREADY_APPLIED".into()); }
+    let text = ev["net"].as_str().ok_or("WEIGHT_MALFORMED")?;
+    // The scale reports up to six decimals; the sale keeps three. Only trailing zeros may go: anything else would be rounding.
+    let net = match text.split_once('.') { Some((w, f)) if f.len() > 3 => { if f[3..].bytes().all(|b| b == b'0') { format!("{w}.{}", &f[..3]) } else { return Err("WEIGHT_PRECISION".into()); } } _ => text.to_string() };
+    crate::quantity::parse_milli(&net).ok_or("WEIGHT_MALFORMED")?;
+    Ok(SaleWeight { net, unit: ev["unit"].as_str().unwrap_or("").to_string(), seq: ev["seq"].as_u64().unwrap_or(0), simulated: ev["simulated"] == json!(true) })
+}
+/// Marks a reading as used: one weighing becomes one line quantity.
+pub fn mark_applied(reading_id: &str) {
+    let mut a = APPLIED.lock().unwrap_or_else(|e| e.into_inner());
+    a.push(reading_id.to_string());
+    if a.len() > 256 { a.remove(0); }
 }
 
 /// The last reading of a scale, marked stale once its validity passed: a stale weight is never "current".

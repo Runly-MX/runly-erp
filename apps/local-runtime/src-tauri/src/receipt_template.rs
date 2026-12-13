@@ -162,7 +162,7 @@ pub(crate) fn layout_blocks(m: &Model, body: &Value, columns: usize) -> Vec<Line
             "items" => for l in &m.items {
                 let variant = nz(&l.variant).map(|v| format!(" ({})", clean(v))).unwrap_or_default();
                 push(&mut out, wrap(&format!("{}{variant}", clean(&l.name)), w), 0);
-                push(&mut out, pair(&format!("  {} x {}", clean(&l.quantity), group_amount(&l.unit_price)), &group_amount(&l.total), w), 0);
+                push(&mut out, pair(&format!("  {}{} x {}", clean(&l.quantity), crate::receipt::unit_suffix(&l.unit), group_amount(&l.unit_price)), &group_amount(&l.total), w), 0);
                 if prop(blk, "showSku") == true { if let Some(sku) = nz(&l.sku) { push(&mut out, wrap(&format!("SKU {}", clean(sku)), w - 2).iter().map(|x| format!("  {x}")).collect(), 0); } }
                 if to_cents(&l.discount).is_some_and(|d| d != 0) { push(&mut out, pair("  Descuento", &format!("-{}", group_amount(&l.discount)), w), 0); }
             },

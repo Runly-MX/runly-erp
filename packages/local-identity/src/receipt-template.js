@@ -5,7 +5,7 @@
 // ONE algorithm lays a template out as fixed-width lines; the Rust runtime (src-tauri/src/receipt_template.rs) is a
 // line-for-line port pinned by tests/receipt_template_vectors.json (scripts/make-receipt-vectors.mjs).
 // ADR: docs/RUNLY_COMMERCE_F05B_TICKET_DESIGNER.md.
-import { clean, wrap, center, right, pair, groupAmount, withSymbol, toCents, fromCents, ratePercent, MIN_COLUMNS, MAX_COLUMNS, PAPER } from './receipt-layout.js'
+import { unitSuffix, clean, wrap, center, right, pair, groupAmount, withSymbol, toCents, fromCents, ratePercent, MIN_COLUMNS, MAX_COLUMNS, PAPER } from './receipt-layout.js'
 
 export const TEMPLATE_SCHEMA = 'runly.receipt-template/v1'
 /** Document types with a layout engine today; the rest are reserved contracts (validated as NOT available). */
@@ -170,7 +170,7 @@ export function layoutTemplate(model, body, columns) {
       case 'items':
         for (const l of model.lines ?? []) {
           push(wrap(`${clean(l.name)}${l.variantLabel ? ` (${clean(l.variantLabel)})` : ''}`, w))
-          push(pair(`  ${clean(l.quantity)} x ${groupAmount(l.unitPrice)}`, groupAmount(l.totalAmount), w))
+          push(pair(`  ${clean(l.quantity)}${unitSuffix(l.unit)} x ${groupAmount(l.unitPrice)}`, groupAmount(l.totalAmount), w))
           if (prop(blk, 'showSku') && l.sku) push(wrap(`SKU ${clean(l.sku)}`, w - 2).map((s) => `  ${s}`))
           const d = toCents(l.discountAmount)
           if (d !== null && d !== 0n) push(pair('  Descuento', `-${groupAmount(l.discountAmount)}`, w))
