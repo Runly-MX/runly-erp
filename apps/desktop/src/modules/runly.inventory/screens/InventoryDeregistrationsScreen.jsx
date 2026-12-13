@@ -10,6 +10,7 @@ import { DEREGISTRATION_REASONS, reasonLabel } from '../lib/admin-status.js'
 import { useAuth } from '../../../auth/AuthProvider'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
 import { getApiUrl } from '../../../lib/runtimeConfig.js'
+import { companyFetch } from '../../../lib/companyFetch.js'
 import { saveBlob } from '../lib/save-blob.js'
 
 const PAGE_SIZE = 25
@@ -75,7 +76,7 @@ export default function InventoryDeregistrationsScreen() {
     try {
       const { page: _page, pageSize: _size, ...filtersOnly } = params
       const query = new URLSearchParams({ ...filtersOnly, ...(images ? {} : { images: 'false' }) })
-      const res = await fetch(`${getApiUrl()}/inventory/deregistrations/export?${query}`, {
+      const res = await companyFetch(`${getApiUrl()}/inventory/deregistrations/export?${query}`, {
         headers: { Authorization: `Bearer ${session?.access_token}`, 'X-Runly-Company-Id': activeCompanyId },
       })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'No se pudo exportar las bajas.')
