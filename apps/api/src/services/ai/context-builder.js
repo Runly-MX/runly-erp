@@ -37,9 +37,9 @@ const clip = (text, max) => {
 //   documents?: [{ label, text }], tools?: [toolDef] ordered by importance }
 // reserve: tokens kept free for the later rounds of a tool loop (tool results and tools a module activates mid-turn).
 // Without it the history fills the window in round 1 and the next round goes over the operation budget.
-export function buildContext({ profile = "reduced", instructions = [], current = "", references = [], memory = null, digest = null, recent = [], retrieved = [], documents = [], tools = [], reserve = 0, requiredTools = false } = {}) {
+export function buildContext({ profile = "reduced", inputLimit = null, instructions = [], current = "", references = [], memory = null, digest = null, recent = [], retrieved = [], documents = [], tools = [], reserve = 0, requiredTools = false } = {}) {
   const p = CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced;
-  const full = p.input;
+  const full = Number.isSafeInteger(inputLimit) && inputLimit > 0 ? inputLimit : p.input;
   const sections = { instructions: 0, current: 0, tools: 0, references: 0, memory: 0, recent: 0, digest: 0, retrieved: 0, documents: 0 };
   const dropped = { tools: 0, references: 0, memory: 0, recent: 0, digest: 0, retrieved: 0, documents: 0 };
 

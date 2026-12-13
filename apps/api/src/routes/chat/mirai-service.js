@@ -91,7 +91,7 @@ export function trimHistoryRows(rows) {
 }
 
 import { createMiraiHistoryAccess, RESTRICTED_HISTORY_TEXT } from "./mirai-history-access.js";
-import { createScopedErpContextResolver } from "./mirai-scoped-context.js";
+import { createScopedErpContextResolver, createMiraiRoutingGuard } from "./mirai-scoped-context.js";
 import { ROUTER_SYSTEM, chatSystemPrompt, liveSystemPrompt, channelSystemPrompt, panelSystemPrompt, sanitizeAssistantText, turnErrorText } from "./mirai-prompts.js";
 
 export { sanitizeAssistantText };
@@ -155,7 +155,9 @@ export function createMiraiService({
   const tavilySearch = publicLookup.search;
 
   // What a reply read is kept with it; the history is shown to the model and to the reader only while that access holds.
-  const historyAccess = createMiraiHistoryAccess({ prisma, resolveScope: createScopedErpContextResolver({ prisma, resolveUserContext }) });
+  const resolveRoutingScope = createScopedErpContextResolver({ prisma, resolveUserContext });
+  const historyAccess = createMiraiHistoryAccess({ prisma, resolveScope: resolveRoutingScope });
+  const routingGuard = ctx => createMiraiRoutingGuard(resolveRoutingScope, ctx);
 
   const runners = buildToolRunners({
     prisma, listMessages, chatSearchService, visionService, resolveUserContext,
@@ -286,12 +288,12 @@ export function createMiraiService({
   // to respect the provider's rate limit (answerWithTools's respectRateLimit).
   // `meter` (ai-usage.js) records every call of the operation: provider, model, reported usage, attempts and the
   // conservative input estimate. No content is recorded.
-  async function callGroqRaw({ task, model: m, messages, tools, toolChoice, maxTokens = 1000, timeoutMs = GROQ_TIMEOUT_MS, respectRateLimit = false, signal = null, meter = null, onDelta = null, jsonMode = false }) {
+  async function callGroqRaw({ task, model: m, messages, tools, toolChoice, maxTokens = 1000, timeoutMs = GROQ_TIMEOUT_MS, respectRateLimit = false, signal = null, meter = null, onDelta = null, jsonMode = false, requirements = {} }) {
     const started = Date.now();
     const estimatedInput = estimateRequestTokens(messages, tools);
     try {
       // meter.operation (Block D): one budget reservation for every round of the turn.
-      const out = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal, onDelta, jsonMode, operation: meter?.operation ?? null, feature: meter?.operation?.feature ?? "mirai" });
+      const out = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal, onDelta, jsonMode, requirements, operation: meter?.operation ?? null, feature: meter?.operation?.feature ?? "mirai" });
       meter?.record({ task, provider: out.provider, model: out.model, usage: out.usage, ms: Date.now() - started, attempts: out.attempts,
         estimatedInput: out.admission?.estimatedInputTokens ?? estimatedInput, route: out.route, stop: out.stop,
         reservedOutput: out.admission?.reservedOutputTokens ?? maxTokens, compaction: out.compaction });
@@ -316,6 +318,7 @@ export function createMiraiService({
   }
 
   async function loadHistory(conversationId, ctx = null) {
+    if (typeof resolveUserContext === 'function' && ctx?.operation && ctx.actorAuthUserId && !ctx.operation.revalidate) ctx.operation.revalidate = await routingGuard(ctx);
     const rows = await prisma.$queryRaw`
       SELECT m.sender_type, m.body, m.message_type, m.metadata->'miraiSources' AS sources
       FROM chat_messages m
@@ -348,6 +351,7 @@ export function createMiraiService({
     if (routerFailStreak >= ROUTER_BREAKER_MAX) return { route: "chat", ms: 0, mode: "breaker" };
     const started = Date.now();
     try {
+      if (typeof resolveUserContext === 'function' && reader?.actorAuthUserId && meter?.operation && !meter.operation.revalidate) meter.operation.revalidate = await routingGuard(reader);
       const rows = history
         ? history.slice(-ROUTER_HISTORY_LIMIT).map((m) => ({ sender_type: m.role === "assistant" ? "assistant" : "user", body: m.content }))
         : (await visibleRows(await prisma.$queryRaw`
@@ -916,10 +920,13 @@ export function createMiraiService({
 
   // Module surfaces reuse MirAI's transport and limits without constructing
   // fake chat conversations or granting access to Chat's tool registry.
-  async function answerWithTools({ messages, tools, executeTool, actorProfileId, finishAfterTools, companyId = null }) {
+  async function answerWithTools({ messages, tools, executeTool, actorProfileId, actorAuthUserId = null, revalidate = null, finishAfterTools, companyId = null }) {
     if (!isConfigured()) throw new ChatServiceError('La IA no está configurada.', 503);
     if (!checkRate(actorProfileId)) throw new ChatServiceError('Espera un momento antes de volver a consultar.', 429);
     const meter = requestMeter("module", companyId);
+    meter.operation.unknownHistory = true; // Arbitrary legacy module transcripts have no complete provenance contract.
+    meter.operation.revalidate = revalidate ?? (actorAuthUserId && typeof resolveUserContext === 'function'
+      ? await routingGuard({companyId,actorProfileId,actorAuthUserId}) : null);
     try { return await moduleToolLoop({ messages, tools, executeTool, finishAfterTools, meter }); }
     finally { await settleMeter(meter); }
   }
@@ -977,7 +984,9 @@ export function createMiraiService({
   return {
     answerWithTools,
     cancelTurn,
-    homeTurn: home.homeTurn,
+    routingGuard,
+    homeTurn: async args => home.homeTurn({ ...args, ctx: { ...args.ctx,
+      revalidateAi: args.ctx.revalidateAi ?? (args.ctx.actorAuthUserId && typeof resolveUserContext === 'function' ? await routingGuard(args.ctx) : null) } }),
     recordRun: home.recordRun,
     publicLookup,
     isConfigured,

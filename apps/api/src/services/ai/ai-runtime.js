@@ -59,7 +59,9 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
     .then((r) => `${r[0]?.s}|${r[0]?.c}`).catch(() => null);
   async function ensureFresh() {
     const now = await readStamp();
-    if (now !== null && now !== stamp) await reload().catch(() => null);
+    if (now === null) return false;
+    if (now !== stamp) await reload().catch(() => null);
+    return stamp !== null && now === stamp;
   }
   function refreshSoon() {
     if (Date.now() - loadedAt < REFRESH_MS || loading) return;

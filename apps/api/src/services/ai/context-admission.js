@@ -6,6 +6,7 @@ export const DATA_CLASSES = ['documents', 'financial', 'images', 'transcripts'];
 export function noteHistoryData(operation, rows) {
   if (!operation) return;
   operation.dataClasses ??= new Set();
+  if (rows.some(row => !row.restricted && !(row.sources?.length))) operation.unknownHistory = true;
   for (const row of rows) if (!row.restricted) for (const source of row.sources ?? []) {
     for (const value of source.dataClasses ?? []) if (DATA_CLASSES.includes(value)) operation.dataClasses.add(value);
     if (/^runly\.(pfm|ledger|purchases)$/.test(source.m ?? '')) operation.dataClasses.add('financial');
@@ -48,7 +49,7 @@ export function createTokenBudget({ requestInputLimit = null, operationInputLimi
   const preview = (request, extra = {}) => evaluateAdmission({ ...request, requestInputLimit, operationInputLimit, outputLimit,
     operationInputUsed: used + pending, ...extra });
   return {
-    profile, get spent() { return used; }, get rounds() { return dispatched; }, limit: operationInputLimit,
+    profile, get spent() { return used; }, get rounds() { return dispatched; }, limit: operationInputLimit, inputLimit: requestInputLimit,
     preview,
     begin(request, extra = {}) {
       const decision = preview(request, extra);

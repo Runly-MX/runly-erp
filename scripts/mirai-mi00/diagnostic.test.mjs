@@ -25,7 +25,8 @@ function runtime({ exhausted = false, advanced = false } = {}) {
     budget: { reserve: async () => { if (exhausted) throw new BudgetError('agotado', 'exhausted'); return 'synthetic'; }, charge: async () => {}, settle: async () => {} } };
 }
 
-for (const [status, detail, shouldFallback] of [[429, 'rate', true], [503, 'server', true], [413, 'too large', false], [400, 'context_length_exceeded', false], [400, 'tools unsupported', false], [400, 'image unsupported', false]]) {
+// MI01-B explicitly transforms the three known context/capability expectations; historical TAP remains unchanged.
+for (const [status, detail, shouldFallback] of [[429, 'rate', true], [503, 'server', true], [413, 'too large', false], [400, 'context_length_exceeded', true], [400, 'tools unsupported', true], [400, 'image unsupported', true]]) {
   test(`router real con fetch simulado: ${status}/${detail} fallback=${shouldFallback}`, async () => {
     const calls = [];
     const router = createAiRouter({ runtime: runtime(), fetchImpl: async url => {
@@ -52,8 +53,8 @@ test('brecha: modelo custom nombrado no se filtra por visión requerida', () => 
   const target = planRoute({ task: 'mirai_vision', settings: custom, env, gatewayKey: () => true }).targets[0];
   assert.equal(target.provider, 'gateway'); assert.equal(target.entry.vision, false);
 });
-test('brecha: circuito Groq registrado no lo excluye del plan', () => {
-  assert.equal(planRoute({ task: 'mirai_chat', env, settings, gatewayKey: () => true, circuitOpen: () => true }).targets[0].provider, 'groq');
+test('MI01-B: circuito Groq abierto lo excluye del plan igual que los otros destinos', () => {
+  assert.equal(planRoute({ task: 'mirai_chat', env, settings, gatewayKey: () => true, circuitOpen: () => true }).targets.length, 0);
 });
 for (const status of [402, 403]) test(`gateway sin saldo/cuota HTTP ${status} puede volver a Groq`, async () => {
   const calls = [];

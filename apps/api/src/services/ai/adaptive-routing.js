@@ -24,7 +24,7 @@ export function candidateCapabilities(target, settings) {
 
 export function requestRequirements({ tools, jsonMode, onDelta, measurement, requirements = {} }) {
   const needs = { tools: Boolean(tools?.length), structured: Boolean(jsonMode), vision: measurement.sections.images > 0,
-    streaming: Boolean(onDelta), multimodal: requirements.multimodal === true };
+    streaming: Boolean(onDelta), multimodal: requirements.multimodal === true, reasoning: requirements.advancedReasoning === true };
   return { needs, advanced: requirements.advancedReasoning === true || requirements.crossModulePlanning === true
     || Number.isSafeInteger(requirements.structuralComplexity) && requirements.structuralComplexity >= 3,
     minOutputTokens: Number.isSafeInteger(requirements.minOutputTokens) ? Math.max(0, requirements.minOutputTokens) : 0 };
@@ -36,10 +36,13 @@ export function evaluateCandidate({ target, settings, measurement, needs = {}, o
   const decision = evaluateAdmission({ ...measurement, requestInputLimit: policy.requestInputLimit,
     operationInputLimit: policy.operationInputLimit, operationInputUsed, candidate, needs, policyAllowed, cancelled, task });
   if (!decision.admitted) return decision;
+  if (candidate?.contextMax == null && policy.adaptable && measurement.estimatedInputTokens > policy.preferredInput) {
+    return { ...decision, admitted: false, stopReason: 'context_window', capabilityState: 'unknown' };
+  }
   const unknown = Object.entries(needs).filter(([k,v]) => v && candidate?.[k] == null).map(([k]) => k);
   // Local legacy models may be probed once in their configured position. Unknown external custom capabilities
   // cannot authorize a transfer. Legacy image-only tasks keep their initial transport, never an unknown recovery.
-  const legacyImage = !recovery && ['pfm_vision','mirai_vision'].includes(task) && !needs.tools && !needs.structured;
+  const legacyImage = !recovery && ['pfm_vision','mirai_vision'].includes(task) && !needs.tools;
   if (unknown.length && (recovery || target.provider !== 'ollama' && !legacyImage)) {
     return { ...decision, admitted: false, stopReason: 'unsupported_capability', capabilityState: 'unknown' };
   }

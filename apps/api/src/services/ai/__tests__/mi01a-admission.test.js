@@ -153,20 +153,22 @@ test('a company switch rejects an operation bound to the previous company before
     .runTask({task:'mirai_chat',messages:user('hola'),operation:op})),e=>e.stop.stopReason==='permission_denied');
   assert.equal(calls,0);
 });
-test('a retry refused by technical admission preserves uncertain paid charges from the first send',async()=>{
+test('MI01-B: no nested paid retry; next call admission preserves the first uncertain charge',async()=>{
   const charges=[];let fetches=0;
   const rt=runtime({settings:{gateway:{enabled:true,variant:'openrouter'},groq:{enabled:false},budget:{monthlyUsd:'5'}},
     budget:{reserve:async()=> 's',charge:async(_id,value)=>{charges.push(value);},settle:async()=>{}}});
   const op=createOperation({rounds:2,inputTokens:500});op.tokenBudget=createTokenBudget({operationInputLimit:500});
-  await assert.rejects(()=>createAiRouter({runtime:rt,fetchImpl:async()=>{fetches++;throw new Error('private-network-detail');}})
-    .runTask({task:'mirai_chat',messages:user('x'.repeat(1000)),operation:op,retryDelayMs:0}),e=>e.stop.stopReason==='operation_input');
+  const router=createAiRouter({runtime:rt,fetchImpl:async()=>{fetches++;throw new Error('private-network-detail');}});
+  const run=()=>router.runTask({task:'mirai_chat',messages:user('x'.repeat(1000)),operation:op,retryDelayMs:0});
+  await assert.rejects(run,e=>e.stop.stopReason==='provider_unavailable');
+  await assert.rejects(run,e=>e.stop.stopReason==='operation_input');
   assert.equal(fetches,1);assert.ok(charges[0].uncertainMicro>0n);assert.ok(op.spentMicro>0n);assert.equal(op.tokenBudget.rounds,1);
 });
-test('known model admission happens before a paid reserve and does not add provider fallback',async()=>{
+test('MI01-B: known capacity refusal selects a compatible free alternative before paid reserve',async()=>{
   let reserves=0,fetches=0;const rt=runtime({settings:{gateway:{enabled:true,variant:'openrouter'},profile:'advanced',budget:{monthlyUsd:'5'}},budget:{reserve:async()=>{reserves++;return 's';}}});
   const plan=rt.plan;rt.plan=(...args)=>{const p=plan(...args);p.targets[0].entry={...p.targets[0].entry,contextMax:1};return p;};
-  await assert.rejects(()=>createAiRouter({runtime:rt,fetchImpl:async()=>{fetches++;return reply();}}).runTask({task:'mirai_chat',messages:user('hola')}),e=>e.stop.stopReason==='context_window');
-  assert.equal(reserves,0);assert.equal(fetches,0);
+  const out=await createAiRouter({runtime:rt,fetchImpl:async()=>{fetches++;return reply();}}).runTask({task:'mirai_chat',messages:user('hola')});
+  assert.equal(out.provider,'groq');assert.equal(reserves,0);assert.equal(fetches,1);
 });
 test('output finish length preserves the response and identifies output_limit',async()=>{
   const out=await createAiRouter({env,fetchImpl:async()=>reply(null,'length')}).runTask({task:'mirai_chat',messages:user('hola')});

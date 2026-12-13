@@ -10,6 +10,7 @@ import { buildContext, clampToolResultFor, createOperationBudget, resolveContext
 import { createAiMeter, estimateRequest, IMAGE_TOKENS, runUsageColumns } from "../../services/ai/ai-usage.js";
 import { abortReason, AiStopError, reasonOf, stopDiagnostic, stopText } from '../../services/ai/ai-stop.js';
 import { DATA_CLASSES } from '../../services/ai/context-admission.js';
+import { contextPolicy } from '../../services/ai/adaptive-routing.js';
 import { createOperation } from "../../services/ai/budget.js";
 import { contextProfileFor, currentAiRuntime } from "../../services/ai/ai-runtime.js";
 import { selectFragments } from "../../services/home-conversations/memory.js";
@@ -128,6 +129,9 @@ export function createMiraiHomeTurn({
     meter.operation = createOperation({ feature: "home", companyId: ctx.companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 1, inputTokens: limits.operation + Math.min(images.length, MAX_IMAGES) * IMAGE_TOKENS });
     const budget = createOperationBudget(profile);
     meter.operation.tokenBudget = budget;
+    meter.operation.revalidate = ctx.revalidateAi;
+    meter.operation.unknownHistory = Boolean(pieces.recent?.length || pieces.retrieved?.length || pieces.digest);
+    const policy = contextPolicy(currentAiRuntime()?.configFor(ctx.companyId)?.settings, env);
     meter.operation.dataClasses = new Set(pieces.documents?.length ? ['documents'] : []);
     for (const c of pieces.dataClasses ?? []) if (DATA_CLASSES.includes(c)) meter.operation.dataClasses.add(c);
     if (pieces.references?.length) meter.operation.dataClasses.add('documents'); // Quotes can carry document text.
@@ -172,7 +176,7 @@ export function createMiraiHomeTurn({
         if (moduleTools) await moduleTools.toolset.startTurn(tctx).catch(() => null);
         const modulesLine = moduleTools ? await moduleTools.toolset.modulesLine(tctx).catch(() => null) : null;
         const built = buildContext({
-          profile,
+          profile, inputLimit: Math.min(policy.requestInputLimit, policy.operationInputLimit - budget.spent),
           instructions: [homeSystemPrompt({ web: webEnabled }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null],
           current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
@@ -186,7 +190,7 @@ export function createMiraiHomeTurn({
         } else {
           const out = await runMiraiToolLoop({
             callModel: async (messages, tools) => {
-              const decision = budget.preview(estimateRequest({ messages, tools, maxTokens: limits.output }), { task: 'mirai_chat', cancelled: signal?.aborted === true });
+              const decision = budget.preview(estimateRequest({ messages, tools, maxTokens: limits.output }), { task: 'mirai_chat', requestInputLimit: policy.requestInputLimit, cancelled: signal?.aborted === true });
               if (!decision.admitted) throw new AiStopError(decision.stopReason, decision);
               emit({ type: "stage", stage: "thinking" });
               let streamed = false;

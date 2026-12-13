@@ -61,3 +61,12 @@ export function createScopedErpContextResolver({ prisma, resolveUserContext }) {
 export function hasScopedPermission(scope, permissionKey) {
   return Boolean(scope?.isAdmin || scope?.permissionSet?.has(permissionKey));
 }
+
+// Capture authorization before preparing context; re-resolve at every model dispatch. No fingerprint is logged.
+export async function createMiraiRoutingGuard(resolveScope, ctx) {
+  const fingerprint = scope => !scope || scope.error || scope.companyId !== ctx.companyId || scope.userId !== ctx.actorProfileId
+    || !hasScopedPermission(scope, 'chat.mirai.use') ? null : JSON.stringify([scope.companyId, scope.userId, scope.isAdmin,
+      [...scope.permissionSet].sort(), scope.uctx?.memberships?.filter(m => m.companyId === ctx.companyId)]);
+  const initial = fingerprint(await resolveScope(ctx));
+  return async () => initial !== null && fingerprint(await resolveScope(ctx)) === initial;
+}
