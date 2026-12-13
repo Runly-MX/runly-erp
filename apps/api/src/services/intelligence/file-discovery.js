@@ -1,5 +1,6 @@
 import { folderVisibleWhere } from '../files/visibility.js';
 import { createCompanyModuleService } from '../company-module-service.js';
+import { canReadModule } from './module-access.js';
 
 const fail = (message = 'Carpeta no disponible.', status = 404) => { throw Object.assign(new Error(message), { status, code: status === 409 ? 'ambiguous_path' : status === 404 ? 'not_found' : 'invalid_scope' }); };
 const safeMetadata = f => ({ id: f.id, name: f.originalName, mimeType: f.mimeType, sizeBytes: Number(f.sizeBytes),
@@ -52,7 +53,8 @@ export function createFileDiscovery({ prisma, files }) {
     const moduleRows = ctx.access ? await ctx.access.modules(ctx.a) : await prisma.runlyModule.findMany({ where: { enabled: true, status: 'INSTALLED' }, select: { id: true, key: true, manifest: true } });
     const disabled = ctx.access ? new Set() : await createCompanyModuleService({ prisma }).listDisabledModuleIds(ctx.scope.companyId);
     const allowed = moduleRows.filter(m => !disabled.has(m.id) && ctx.auth.scopes.includes(`${m.key.replace(/^atlas\./, 'runly.').slice(6)}:read`) && typeof m.manifest?.acl?.module === 'string' && ctx.a.can(m.manifest.acl.module)).map(m => m.key);
-    const constraints = [await files.visibility.listWhere(fc), { OR: [{ moduleKey: null }, { moduleKey: { in: [...new Set(['runly.files', 'atlas.files', ...allowed])] } }] }];
+    const custom = ctx.auth.scopes.includes('core:read') ? moduleRows.filter(m => m.key.startsWith('custom.') && !disabled.has(m.id) && canReadModule(m, ctx.a.can)).map(m => ({ moduleKey: m.key, entityType: { in: (m.manifest.permissions ?? []).filter(p => typeof p.key === 'string' && p.key.endsWith('.read') && ctx.a.can(p.key)).map(p => p.key.slice(0, -5)) } })) : [];
+    const constraints = [await files.visibility.listWhere(fc), { OR: [{ moduleKey: null }, { moduleKey: { in: [...new Set(['runly.files', 'atlas.files', ...allowed])] } }, ...custom] }];
     if (input.folderId) constraints.push({ folderId: { in: await folderIds(ctx, input.folderId, input.recursive) } });
     if (input.mimePrefix) constraints.push({ mimeType: { startsWith: input.mimePrefix } });
     if (input.evidenceClass === 'image') constraints.push({ mimeType: { startsWith: 'image/' } }, { mimeType: { not: 'image/svg+xml' } });

@@ -6,6 +6,7 @@ import { isSameModuleRelation } from '../relations.js'
 import { recordAutomationsFor } from './automations.js'
 import { restrictedFields } from '../computed.js'
 import { hasActions } from './actions-module.js'
+import { generateIntelligenceRoutes } from './intelligence.js'
 
 export function generateRoutes(config, entity) {
   const slug = moduleSlug(config.key)
@@ -57,6 +58,7 @@ function maskRollups(c, rows) {
   if (filterServiceParams) listParams.push(filterServiceParams.trim().replace(/,$/, ''))
 
   return `import { Hono } from 'hono'
+import { createEntityIntelligence } from '@runly/module-engine'
 import { z } from 'zod'
 import { create${pascal}Schema, update${pascal}Schema } from '../validators/index.js'
 import { create${pascal}Service } from './${entity.name}-service.js'
@@ -97,11 +99,12 @@ function handleRouteError(c, err, { fallbackError, route, moduleKey, operation }
   return c.json({ error: fallbackError }, 500)
 }
 
-export function create${pascal}Router({ prisma, requirePermission, moduleContext }) {
+export function create${pascal}Router({ prisma, requirePermission, moduleContext, intelligenceEnabled = true }) {
   const app = new Hono()
   const service = create${pascal}Service({ prisma })
 ${withActions ? `  const actions = create${pascal}Actions({ prisma, moduleContext })
 ` : ''}  const moduleKey = moduleContext?.moduleKey ?? '${config.key}'
+${generateIntelligenceRoutes(config, entity, { base, pascal, rollups: rollups.length > 0 })}
 ${withFiles ? `  app.route('', create${pascal}FileRouter({ requirePermission, moduleContext }))
 ` : ''}
   app.get('${base}', requirePermission('${permKey(slug, entity.name, 'read')}'), async (c) => {

@@ -5,6 +5,7 @@ import { isExternalRelation } from '../external-relations.js'
 import { displayType, isComputed } from '../computed.js'
 import { hasActions } from './actions-module.js'
 import { listColumns, listSchemaExtras, isListSortableField } from '../list-config.js'
+import { intelligenceDefinition } from './intelligence.js'
 
 export function generateTableView(config, entity) {
   const slug = moduleSlug(config.key)
@@ -34,6 +35,7 @@ export default defineView({
   version: '0.1.0',
   schema: {
     entity: '${entity.name}',
+    intelligenceRevision: '${intelligenceDefinition(config, entity).installedRevision}',
     component: 'RunlyTable',
     apiPath: '${apiPath}',
     searchable: true,

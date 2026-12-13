@@ -18,11 +18,11 @@ export function nativeEntityService({ prisma, domain, entity, sourceReader, rela
   const selections = createNativeSelections({ prisma, query, metadata: { schema: query.schema }, sourceReader, boundedRows: query.boundedRows, kind: `${domain}:${entity}-selection`, namespace: `${domain}.${entity}`, link: query.spec.link });
   return { query, selections, spec: query.spec };
 }
-export function createNativeDomainIntelligence({ prisma, domain, supabaseAdmin, sourceReader = async () => { check(false, 'source_unavailable', 'No hay lector autorizado de fuentes.'); }, withinTransaction = false }) {
+export function createNativeDomainIntelligence({ prisma, domain, supabaseAdmin, sourceReader = async () => { check(false, 'source_unavailable', 'No hay lector autorizado de fuentes.'); }, withinTransaction = false, entityServiceFactory = null, evidenceOrigins = null }) {
   const store = createIntelligenceStore(prisma), provider = createNativeDomainProvider({ prisma, domain });
-  const evidence = createInventoryEvidence({ prisma, supabaseAdmin, originModules: [`runly.${domain}`, `atlas.${domain}`] });
+  const evidence = createInventoryEvidence({ prisma, supabaseAdmin, originModules: evidenceOrigins ?? [`runly.${domain}`, `atlas.${domain}`] });
   const entityCache = new Map();
-  const entityService = entity => { if (!entityCache.has(entity)) entityCache.set(entity, nativeEntityService({ prisma, domain, entity, sourceReader, relatedWhere })); return entityCache.get(entity); };
+  const entityService = entity => { if (!entityCache.has(entity)) entityCache.set(entity, entityServiceFactory ? entityServiceFactory(entity) : nativeEntityService({ prisma, domain, entity, sourceReader, relatedWhere })); return entityCache.get(entity); };
   async function schema(ctx, { entity } = {}) {
     const entities = domainEntities(domain).filter(e => ctx.can(entityService(e).spec.permission));
     const schemas = [];

@@ -4,7 +4,7 @@ import { createContentIntelligence } from '../content-intelligence/service.js';
 import { createFileSearch } from './file-search.js';
 import { requireIntelligence as check } from './canonical.js';
 
-export function createInventoryEvidence({ prisma, supabaseAdmin, originModules = ['runly.inventory', 'atlas.inventory'] }) {
+export function createInventoryEvidence({ prisma, supabaseAdmin, originModules = ['runly.inventory', 'atlas.inventory'], allowCustomModules = false }) {
   const files = createFilesService({ prisma, supabaseAdmin }), discovery = createFileDiscovery({ prisma, files });
   const content = createContentIntelligence({ prisma, filesService: files, supabaseAdmin });
   const searcher = createFileSearch({ prisma, discovery, content });
@@ -17,8 +17,9 @@ export function createInventoryEvidence({ prisma, supabaseAdmin, originModules =
   async function file(ctx, id) {
     await ctx.assertModule?.('runly.files');
     const row = await files.getById({ ...args(ctx), id });
-    check(row.enabled && (!row.moduleKey || ['runly.files', 'atlas.files', ...originModules].includes(row.moduleKey)), 'file_unavailable', 'Archivo no disponible para esta capacidad.', 404);
-    if (row.moduleKey && !['runly.files', 'atlas.files'].includes(row.moduleKey)) { const key = row.moduleKey.replace(/^atlas\./, 'runly.'); check(ctx.readScopes.includes(`${key.slice(6)}:read`), 'permission_denied', 'Se requiere consentimiento del módulo de origen.', 403); await ctx.assertModule?.(key); }
+    const custom = allowCustomModules && row.moduleKey?.startsWith('custom.');
+    check(row.enabled && (!row.moduleKey || custom || ['runly.files', 'atlas.files', ...originModules].includes(row.moduleKey)), 'file_unavailable', 'Archivo no disponible para esta capacidad.', 404);
+    if (row.moduleKey && !['runly.files', 'atlas.files'].includes(row.moduleKey)) { const key = row.moduleKey.replace(/^atlas\./, 'runly.'); check(custom ? ctx.readScopes.includes('core:read') && ctx.can(`${row.entityType}.read`) : ctx.readScopes.includes(`${key.slice(6)}:read`), 'permission_denied', 'Se requiere consentimiento del módulo de origen.', 403); await ctx.assertModule?.(key); }
     return row;
   }
   async function search(ctx, { terms, folderId, approximate = false, after = null, evidenceClass = 'image' }) {

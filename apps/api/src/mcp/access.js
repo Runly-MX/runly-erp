@@ -2,6 +2,7 @@ import { computeScopedPermissions, isSystemAdminMembership } from '../lib/tenant
 import { createCompanyModuleService } from '../services/company-module-service.js';
 import { insist } from './config.js';
 import { createMcpState } from './state.js';
+import { canReadModule } from '../services/intelligence/module-access.js';
 
 // With a cache, identity/company/module lookups are computed once per MCP HTTP
 // request. Transactions (approval, commit, consent) build an uncached access so
@@ -43,7 +44,7 @@ export function createMcpAccess(prisma, cache = null) {
       const disabled = await createCompanyModuleService({ prisma }).listDisabledModuleIds(actx.companyId, { installedModules: installed });
       return installed.filter(m => !disabled.has(m.id));
     });
-    return rows.filter(m => typeof m.manifest?.acl?.module === 'string' && actx.can(m.manifest.acl.module));
+    return rows.filter(m => canReadModule(m, actx.can));
   }
   async function module(actx, moduleKey) {
     const row = (await modules(actx)).find(m => m.key === moduleKey || m.key === moduleKey.replace(/^runly\./, 'atlas.'));

@@ -56,6 +56,7 @@ export { normalizeModelSchema,
 export { columnConversion }             from './schema-conversions.js'
 export { actionFieldTypes, actionContext, evaluateCondition, renderTemplate, validateActionParams, uuidv7 } from './action-runtime.js'
 export { createActionRunner, ActionError, HARD_BULK_LIMIT } from './action-runner.js'
+export { createEntityIntelligence, entityRevision } from './entity-intelligence.js'
 export { EXPRESSION_VERSION, EXPRESSION_LIMITS, EXPRESSION_TYPES, FIELD_EXPRESSION_TYPE, OPS as EXPRESSION_OPS,
          ExpressionError, parseExpression, printExpression, analyzeExpression, validateExpression,
          compileExpressionSource, fieldTypeMap, expressionDependencies, renameFieldInExpression,
