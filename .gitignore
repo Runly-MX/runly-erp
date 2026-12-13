@@ -166,3 +166,6 @@ apps/api/public/website-runtime/
 .artifacts/website-integration/
 # Local Content Intelligence corpus, native models and build diagnostics.
 .artifacts/content-intelligence/
+
+# F05-B Ticket Designer lab screenshots (regenerable); the JSON results stay tracked
+.artifacts/f05b/*.png

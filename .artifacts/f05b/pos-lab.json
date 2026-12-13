@@ -1,0 +1,98 @@
+{
+  "at": "2026-12-12T15:49:19.739Z",
+  "results": [
+    {
+      "name": "T0. setup on the real routes: receipt profile v1 with a logo; design \"Mostrador laboratorio\" from the Moderno starter with a marker, published V1 (immutable) and assigned to the company for sales",
+      "ok": true,
+      "detail": "200 200 v1 assign 200 {\"data\":{\"id\":\"01a26af1-69df-75c7-b766-3eac41a414b3\",\"companyId\":\"01a26af1-68ec-"
+    },
+    {
+      "name": "T1. provisioning + first sync: the profile and the SALE design V1 install in one transaction (hash, validator and document type checked on the device); REFUND and CASH_CLOSE stay on the standard format",
+      "ok": true,
+      "detail": "{\"installed\":true}"
+    },
+    {
+      "name": "T2. the device hub lists the design (Venta: Mostrador laboratorio V1); a cashier cannot print a design test; the supervisor's test is a TEST job sent to the lab PDF printer, an unknown version is refused, and a plain test page never names a design",
+      "ok": true,
+      "detail": "cashier CAPABILITY_DENIED | {\"adapter\":\"WINDOWS_GDI\",\"attempts\":1,\"copy\":false,\"createdAt\":1797090541541,\"createdBy\":\"01a26af1-6914-76c7-9a17-abfaac | unknown TEMPLATE_NOT_INSTALLED | plain doc null"
+    },
+    {
+      "name": "T3. the design test changed nothing commercial: same rows in sale, payment, stock, cash, journal, folio, outbox and drawer actions",
+      "ok": true,
+      "detail": "{\"sale\":0,\"sale_payment\":0,\"stock_consumption\":0,\"cash_movement\":0,\"journal\":0,\"folio_issued\":0,\"outbox\":0,\"device_action\":0} vs {\"sale\":0,\"sale_payment\":0,\"stock_consumption\":0,\"cash_movement\":0,\"journal\":0,\"folio_issued\":0,\"outbox\":0,\"device_action\":0}"
+    },
+    {
+      "name": "T4. a sale issued with V1: its immutable snapshot names the template and version; the receipt is laid out with the design (marker, folio, total)",
+      "ok": true,
+      "detail": "{\"name\":\"Mostrador laboratorio\",\"sha256\":\"1d6d8a7e2242818fb71ba84ae038b7e5b5e4a81017572937e5989d187e705f0f\",\"templateId\""
+    },
+    {
+      "name": "T5. V2 and a new logo are published while the register is offline: the sync fails, the register keeps V1 and sells (V1 on the new sale); nothing blocks",
+      "ok": true,
+      "detail": "sync null | s2 {\"name\":\"Mostrador laboratorio\",\"sha256\":\"1d6d8a7e2242818fb71ba84ae038b7e5b5e4a8"
+    },
+    {
+      "name": "T6. back online V2 and the new logo install; a new sale uses V2; the first sale reprints with V1 and its ORIGINAL logo (byte-identical document), on paper as a copy",
+      "ok": true,
+      "detail": "s3 v2 same=true logo1=true logo2=true"
+    },
+    {
+      "name": "T7. rollback: pinning V1 makes new sales use V1 again; removing the assignment returns new sales to the standard Runly format; the V2 sale still reprints with V2",
+      "ok": true,
+      "detail": "pin 200 s4 v1 none 200 s5 null"
+    },
+    {
+      "name": "T8. after a restart the register still holds V1 and V2 for reprints (no active design), every document reprints as issued and storage verifies",
+      "ok": true,
+      "detail": "2 versions, verify true"
+    },
+    {
+      "name": "T3b. a design test of a stored (not active) version, with 5 sales, a cash session and folios on the device: printed to the lab PDF and not one commercial row changed",
+      "ok": true,
+      "detail": "{\"sale\":5,\"sale_payment\":5,\"stock_consumption\":0,\"cash_movement\":6,\"journal\":6,\"folio_issued\":5,\"outbox\":6,\"device_action\":0} vs {\"sale\":5,\"sale_payment\":5,\"stock_consumption\":0,\"cash_movement\":6,\"journal\":6,\"folio_issued\":5,\"outbox\":6,\"device_action\":0} {\"error\":null,\"job\":{\"adapter\":\"WINDOWS_GDI\","
+    },
+    {
+      "name": "T9. release, design active: full commercial confirmation from the UI p95 under 300 ms (F04-E reference 18 ms p95), charge invoke and receipt render with a design measured; the sale names V2",
+      "ok": true,
+      "detail": "{\"ui\":{\"n\":10,\"p50\":14,\"p95\":41,\"max\":41,\"note\":\"release-lab, Enter on the charge dialog to the sale listed by the till, design active (F04-E method)\"},\"invoke\":{\"n\":15,\"p50\":8,\"p95\":10,\"max\":10,\"note\":\"release-lab, pos_till charge invoke round trip with a design active (snapshot names the version)\""
+    }
+  ],
+  "metrics": {
+    "releaseColdStartMs": 416,
+    "f8ToConfirmedUiMs": {
+      "n": 10,
+      "p50": 70,
+      "p95": 235,
+      "max": 235,
+      "note": "release-lab, F8 (dialog opening included) to \"Venta confirmada\""
+    },
+    "commercialConfirmInvokeMs": {
+      "n": 15,
+      "p50": 8,
+      "p95": 10,
+      "max": 10,
+      "note": "release-lab, pos_till charge invoke round trip with a design active (snapshot names the version)"
+    },
+    "commercialConfirmFromUiMs": {
+      "n": 10,
+      "p50": 14,
+      "p95": 41,
+      "max": 41,
+      "note": "release-lab, Enter on the charge dialog to the sale listed by the till, design active (F04-E method)"
+    },
+    "receiptRenderWithDesignMs": {
+      "n": 20,
+      "p50": 3,
+      "p95": 4,
+      "max": 4,
+      "note": "pos_doc preview: current design (V2) and a historical V1 sale"
+    },
+    "templatesStateMs": {
+      "n": 10,
+      "p50": 3,
+      "p95": 3,
+      "max": 3,
+      "note": "pos_doc templates (device hub list)"
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "at": "2026-12-12T15:50:01.002Z",
+  "results": [
+    {
+      "name": "E1 empty list (light, desktop)",
+      "ok": true,
+      "note": "2317 ms"
+    },
+    {
+      "name": "E2 create Moderno 80 mm for sales from the dialog and land in the editor",
+      "ok": true,
+      "note": "141 ms al editor"
+    },
+    {
+      "name": "E3 add a custom text, edit it in the inspector and see it in the preview",
+      "ok": true,
+      "note": "vista previa en 54 ms"
+    },
+    {
+      "name": "E4 a forged amount is refused in place and blocks publishing",
+      "ok": true
+    },
+    {
+      "name": "E5 reorder with the keyboard (grip, space, arrow), undo and redo",
+      "ok": true
+    },
+    {
+      "name": "E6 protected blocks: no delete or duplicate, Delete key does nothing, conditions hidden",
+      "ok": true
+    },
+    {
+      "name": "E7 fix the text, publish V1 with compatibility warnings, assign it to the company",
+      "ok": true
+    },
+    {
+      "name": "E8 dark theme and graphic vs ESC/POS text at 58 mm",
+      "ok": true
+    },
+    {
+      "name": "E9 small screen (390x844): sections as tabs, library adds and returns to the document",
+      "ok": true
+    },
+    {
+      "name": "E10 view-only user sees no editing; a cashier without the permission is refused",
+      "ok": true
+    },
+    {
+      "name": "E11 no console errors across the session",
+      "ok": true
+    }
+  ],
+  "metrics": {
+    "listLoadMs": 2317,
+    "editorLoadMs": 141,
+    "previewUpdateMs": 54
+  }
+}
