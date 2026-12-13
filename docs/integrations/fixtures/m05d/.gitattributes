@@ -1,0 +1,7 @@
+# These bytes are the acceptance originals; their SHA must survive checkout.
+identifiers.txt -text
+observed.csv -text
+*.pdf -text
+*.xlsx -text
+*.png -text
+*.heic -text
