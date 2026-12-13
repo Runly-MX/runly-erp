@@ -9,7 +9,7 @@ import { evidenceQuality } from '../../services/intelligence/evidence-quality.js
 
 // Fault injection doubles: independent domain commits survive rollback of MCP
 // state. A separate PostgreSQL test verifies the real advisory lock/claim race.
-export async function safetyFixture({ beforeEffect = false, lostDomainResponse = false, receiptFailure = false, partial = false } = {}) {
+export async function safetyFixture({ beforeEffect = false, lostDomainResponse = false, receiptFailure = false, partial = false, revokeAfterEffect = false } = {}) {
   const companyId = '00000000-0000-4000-8000-000000000001', uid = '00000000-0000-4000-8000-000000000002';
   const rows = [], controls = { allowed: true, revoked: false, revision: 1, effects: 0, executions: 0, failReceipt: receiptFailure };
   let tail = Promise.resolve(), domainReceipt = null;
@@ -36,7 +36,7 @@ export async function safetyFixture({ beforeEffect = false, lostDomainResponse =
   const definition = {
     key: 'test', permission: 'core.access', parameters: { type: 'object', properties: {} },
     prepare: async () => ({ input: { ids: ['one', 'two'] }, versions: controls.revision, preview: { title: 'Test', fields: [] } }),
-    execute: async () => { controls.executions++; if (beforeEffect) throw new Error('before effect'); controls.effects += partial ? 1 : 2; domainReceipt = { total: 2, succeeded: partial ? 1 : 2, failed: partial ? 1 : 0 }; if (lostDomainResponse) throw new Error('connection lost after domain commit'); return domainReceipt; },
+    execute: async () => { controls.executions++; if (beforeEffect) throw new Error('before effect'); controls.effects += partial ? 1 : 2; domainReceipt = { total: 2, succeeded: partial ? 1 : 2, failed: partial ? 1 : 0 }; if (revokeAfterEffect) rows.find(r => r.kind === 'grant').payload.revoked = true; if (lostDomainResponse) throw new Error('connection lost after domain commit'); return domainReceipt; },
   };
   const adapter = { execution: 'durable-dispatch', sensitive: true, queries: [], actions: [definition], authorizeRecovery: async () => { assert.ok(controls.allowed); }, recover: async () => domainReceipt };
   const config = { resource: 'https://pilot.example/mcp', web: 'https://pilot.example' };
@@ -82,6 +82,15 @@ test('completed receipt remains company/grant/identity isolated and revalidates 
   f.auth.grantId = nonce(); await assert.rejects(f.commit(), /Operación no disponible/);
   f.auth.grantId = f.rows.find(r => r.kind === 'operation').payload.grantId;
   f.controls.allowed = false; await assert.rejects(f.commit()); assert.equal(f.controls.executions, 1);
+});
+
+test('revocation during independent effect retains receipt but does not deliver revoked data', async () => {
+  const f = await safetyFixture({ revokeAfterEffect: true }); await f.approve();
+  const result = await f.commit();
+  assert.equal(result.result.state, 'reconciliation_required');
+  assert.equal(f.rows.find(r => r.kind === 'operation').payload.state, 'completed');
+  await assert.rejects(f.commit(), /revocada/);
+  assert.equal(f.controls.executions, 1);
 });
 
 test('snapshot selects exactly captured records, checks revisions, TTL and ownership; dynamic cannot write', async () => {

@@ -158,6 +158,11 @@ export function createDomainRuntime({ prisma, config, registry }) {
       ctx.actx.mcpOperationId = args.proposalId;
       return ctx;
     };
+    const deliver = async (p, result) => {
+      const { adapter, actx } = await authorize(p);
+      await adapter.authorizeRecovery(p.prepared.input, actx);
+      return result;
+    };
     const existing = await durable.get(args.proposalId, binding);
     if (existing) {
       const { adapter, actx } = await authorize(existing.value);
@@ -165,7 +170,7 @@ export function createDomainRuntime({ prisma, config, registry }) {
       await adapter.authorizeRecovery(existing.value.prepared.input, actx);
       if (existing.value.state === 'completed') return existing.value.result;
       const recovered = await adapter.recover(existing.value.prepared.input, actx);
-      return recovered ? durable.finish(args.proposalId, binding, { operation: existing.value.operation, result: wire({ ...recovered, operationId: args.proposalId, recovered: true }) }) : durable.pending(existing.value);
+      return recovered ? deliver(existing.value, await durable.finish(args.proposalId, binding, { operation: existing.value.operation, result: wire({ ...recovered, operationId: args.proposalId, recovered: true }) })) : durable.pending(existing.value);
     }
     const claim = await durable.reserve(args.proposalId, binding, async db => {
       const state = createMcpState(db);
@@ -185,7 +190,8 @@ export function createDomainRuntime({ prisma, config, registry }) {
       const result = await definition.execute(claim.value.prepared.input, actx);
       // Failure here leaves a durable claim. A retry reads the domain receipt;
       // it never calls execute again, even when the inner transaction committed.
-      return await durable.finish(args.proposalId, binding, { operation: claim.value.operation, result: wire({ ...result, operationId: args.proposalId }) });
+      const completed = await durable.finish(args.proposalId, binding, { operation: claim.value.operation, result: wire({ ...result, operationId: args.proposalId }) });
+      return await deliver(claim.value, completed);
     } catch {
       return durable.pending(claim.value);
     }
