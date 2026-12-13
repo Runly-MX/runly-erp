@@ -22,7 +22,7 @@ export function useAiSettingsForm(data, token, onData, api = runly.aiAdmin) {
       if(!preview){await inspect.mutateAsync(settings);return null;}
       return api.save(settings, token,base.diagnostics?.revision);
     },
-    onSuccess: (next) => { if(!next)return;onData(next);setBase(next);setPreview(null);setForm(structuredClone(next.settings));toast.success("Configuración guardada. Revisa la configuración efectiva y los pins de infraestructura."); },
+    onSuccess: (next) => { if(!next)return;const limited=preview?.changes.some(c=>c.restricted||['profile','advanced'].includes(c.property)&&next.diagnostics?.tasks.some(t=>t.pin));onData(next);setBase(next);setPreview(null);setForm(structuredClone(next.settings));if(limited)toast.warning('Configuración guardada con restricciones: revisa la política efectiva y los pins que conservan prioridad.');else toast.success("Configuración guardada. Revisa la configuración efectiva y los pins de infraestructura."); },
     onError: (err) => toast.error(err.message),
   });
   // set("gateway.variant", "vercel")

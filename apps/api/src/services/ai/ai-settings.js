@@ -78,6 +78,7 @@ export const administrativeSettingsSchema = aiSettingsSchema.superRefine((s,ctx)
     if(pref.provider==='gateway'&&!spec.gateway)ctx.addIssue({code:'custom',path:['advanced','tasks',task],message:'La tarea no admite Gateway.'});
     if(pref.provider==='ollama'&&!spec.localCapable)ctx.addIssue({code:'custom',path:['advanced','tasks',task],message:'La tarea no admite procesamiento local.'});
     if(entry&&Object.entries(spec.needs).some(([k,v])=>v&&entry[k]!==true))ctx.addIssue({code:'custom',path:['advanced','tasks',task,'model'],message:'El modelo no admite las capacidades de la tarea.'});
+    if(pref.model&&s.advanced.allowedModels&&!s.advanced.allowedModels.includes(pref.model))ctx.addIssue({code:'custom',path:['advanced','tasks',task,'model'],message:'El modelo no está autorizado en el catálogo permitido.'});
     if(pref.pinned&&pref.provider==='auto')ctx.addIssue({code:'custom',path:['advanced','tasks',task],message:'Selecciona un proveedor antes de fijar el destino.'});
   }
 });

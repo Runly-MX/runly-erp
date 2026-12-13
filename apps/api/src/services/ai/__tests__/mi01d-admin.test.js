@@ -7,6 +7,7 @@ import {estimateRequest} from '../ai-usage.js';
 import {operationView} from '../ai-admin-activity.js';
 import {aiSettingsSchema,administrativeSettingsSchema,DEFAULT_SETTINGS} from '../ai-settings.js';
 import {clampCustom} from '../ai-effective.js';
+import {periodOf} from '../budget.js';
 
 for(const role of ['instance','company','user',''])test(`MI01-D administrative route scope ${role||'anonymous'}`,async()=>{
   const f=await adminFixture();
@@ -72,6 +73,7 @@ test('MI01-D activity pagination/detail hide other company and private payloads'
 
 test('MI01-D invalid task capabilities, provider restrictions and invalid budget reject',()=>{
   assert.equal(administrativeSettingsSchema.safeParse({profile:'custom',advanced:{tasks:{pfm_vision:{provider:'gateway'}}}}).success,false);
+  assert.equal(administrativeSettingsSchema.safeParse({profile:'custom',advanced:{allowedModels:['gpt-5-mini'],tasks:{mirai_chat:{provider:'gateway',model:'gpt-5-nano'}}}}).success,false);
   assert.equal(aiSettingsSchema.safeParse({budget:{monthlyUsd:'-5'}}).success,false);
   for(const value of ['5','10'])assert.equal(aiSettingsSchema.parse({budget:{monthlyUsd:value}}).budget.monthlyUsd,value);
 });
@@ -108,6 +110,12 @@ test('MI01-D unverifiable freshness returns unavailable instead of claiming effe
 });
 
 test('MI01-D recovery in an earlier round and fractional telemetry costs remain distinguishable',()=>{
-  const op=operationView({id:COMPANY_A,context:{selection:{mode:'profile'},outcome:{queryState:'completed',resultState:'available'},stop:{stopReason:'context_window'}},aiCalls:[{provider:'gateway',fallbackFrom:'groq',costEstimatedMicro:'1',costReportedMicro:'2'}]});
-  assert.equal(op.recovered,true);assert.equal(op.initialProvider,'groq');assert.equal(op.estimatedCostUsd,'0.000001');assert.equal(op.reportedCostUsd,'0.000002');assert.equal(op.costUsd,null);assert.equal(op.queryState,'completed');assert.equal(op.generationState,'interrupted');
+  const op=operationView({id:COMPANY_A,provider:'gateway',context:{selection:{mode:'profile'},outcome:{queryState:'completed',resultState:'available'},stop:{stopReason:'context_window'}},aiCalls:[{provider:'gateway',gateway:'openrouter',fallbackFrom:'groq',costEstimatedMicro:'1',costReportedMicro:'2'}]});
+  assert.equal(op.recovered,true);assert.equal(op.gateway,'openrouter');assert.equal(op.initialProvider,'groq');assert.equal(op.estimatedCostUsd,'0.000001');assert.equal(op.reportedCostUsd,'0.000002');assert.equal(op.costUsd,null);assert.equal(op.queryState,'completed');assert.equal(op.generationState,'interrupted');
+});
+
+test('MI01-D monetary period follows the configured zone at the year boundary',()=>{
+  assert.equal(periodOf(new Date('2027-01-01T05:59:59Z'),'America/Mexico_City'),'2026-12');
+  assert.equal(periodOf(new Date('2027-01-01T06:00:00Z'),'America/Mexico_City'),'2027-01');
+  assert.equal(periodOf(new Date('2027-01-01T05:59:59Z'),'UTC'),'2027-01');
 });
