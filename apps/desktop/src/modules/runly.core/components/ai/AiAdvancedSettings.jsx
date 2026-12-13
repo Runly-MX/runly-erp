@@ -1,3 +1,4 @@
+import { AiSaveBar } from "./AiSaveBar.jsx";
 import { useMutation } from "@tanstack/react-query";
 import { Button, CheckboxField, DataTable, SectionCard, SelectField, StatusPill, SwitchField, TextField } from "@runly/ui";
 import { BookOpen, ListChecks, Route, ShieldCheck } from "lucide-react";
@@ -5,10 +6,6 @@ import { toast } from "sonner";
 import { runly } from "../../../../lib/runly.js";
 import { useAiSettingsForm, VARIANT_LABEL } from "./useAiAdmin.js";
 
-const TASKS = [
-  ["mirai_chat", "MirAI: conversación"], ["mirai_classify", "MirAI: clasificador"], ["mirai_vision", "MirAI: leer fotos"], ["help_assistant", "Ayuda de módulos"],
-  ["transcript_analysis", "Análisis de transcripciones"], ["builder_draft", "Crear módulo con IA"], ["ledger_import_text", "Importación contable"],
-];
 const CLASSES = [
   ["general", "Texto general"], ["business", "Datos de la empresa (inventario, registros)"], ["financial", "Información financiera"],
   ["documents", "Documentos"], ["images", "Imágenes"], ["transcripts", "Transcripciones de llamadas"],
@@ -22,7 +19,8 @@ const AVAIL = { available: ["success", "Disponible"], unverified: ["neutral", "S
 const caps = (m) => [m.tools && "herramientas", m.vision && "visión", m.structured && "JSON", m.reasoning && "razonamiento"].filter(Boolean).join(", ");
 
 export function AiAdvancedSettings({ data, token, onData, api = runly.aiAdmin, company = false }) {
-  const { form, set, save, dirty, reset } = useAiSettingsForm(data, token, onData, api);
+  const editor = useAiSettingsForm(data, token, onData, api);
+  const { form, set } = editor;
   const locked = company ? data.locked : null;
   const variant = form.gateway.variant;
   const models = data.catalog.models;
@@ -46,14 +44,14 @@ export function AiAdvancedSettings({ data, token, onData, api = runly.aiAdmin, c
     <div className="space-y-4">
       <SectionCard title="Rutas por funcionalidad" icon={Route} description="Se aplican con el perfil Personalizado. Automático usa el perfil; un modelo elegido aquí debe estar autorizado abajo.">
         <div className="space-y-3">
-          {TASKS.map(([task, label]) => {
+          {(data.diagnostics?.tasks ?? []).map(({key:task,label,pin,needs}) => {
             const t = form.advanced.tasks?.[task] ?? { provider: "auto", model: null };
             return (
               <div key={task} className="grid gap-2 sm:grid-cols-[1fr_180px_220px] sm:items-end">
-                <p className="text-sm font-medium pb-2">{label}</p>
+                <div className="text-sm pb-2"><p className="font-medium">{label}</p><p className="text-xs text-[hsl(var(--muted-foreground))]">{pin?`${pin.variable} fuerza Groq; cambiar requiere infraestructura.`:Object.keys(needs).filter(k=>needs[k]).join(', ')||'Sin requisito adicional'}</p></div>
                 <SelectField label="Proveedor" value={t.provider} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, provider: v })} disabled={form.profile !== "custom"}
                   options={[{ value: "auto", label: "Automático" }, { value: "groq", label: "Groq" }, { value: "ollama", label: "Ollama" }, { value: "gateway", label: "Gateway" }]} />
-                <SelectField label="Modelo del Gateway" value={t.model ?? "auto"} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, model: v === "auto" ? null : v })} disabled={form.profile !== "custom"} options={modelOptions} />
+                <div className="space-y-2"><SelectField label="Modelo del Gateway" value={t.model ?? "auto"} onValueChange={(v) => set(`advanced.tasks.${task}`, { ...t, model: v === "auto" ? null : v })} disabled={form.profile !== "custom"} options={modelOptions.map(o=>({...o,disabled:o.value!=='auto'&&Object.entries(needs).some(([k,v])=>v&&models.find(m=>m.key===o.value)?.[k]!==true)}))} /><SwitchField id={`pin-${task}`} label="Fijar destino sin fallback" checked={t.pinned===true} disabled={form.profile!=="custom"} onChange={v=>set(`advanced.tasks.${task}`,{...t,pinned:v})}/></div>
               </div>
             );
           })}
@@ -63,6 +61,10 @@ export function AiAdvancedSettings({ data, token, onData, api = runly.aiAdmin, c
       <SectionCard title="Límites y respaldo" icon={ListChecks}>
         <div className="space-y-4">
           <SwitchField id="ai-fallback" label="Usar otro proveedor autorizado si el primero falla" description="Nunca después de cancelar, nunca con una clave inválida y nunca hacia un proveedor que la política de privacidad no permite." checked={form.advanced.fallback} onChange={(v) => set("advanced.fallback", v)} />
+          <SwitchField id="ai-adaptive" label="Selección adaptativa autorizada" description="Puede preferir el gateway para requisitos avanzados; conserva presupuesto y privacidad." checked={form.advanced.routing.adaptive} onChange={v=>set('advanced.routing.adaptive',v)}/>
+          <SelectField label="Política de contexto" value={form.advanced.routing.contextMode} onValueChange={v=>set('advanced.routing.contextMode',v)} options={[{value:'strict',label:'Límite estricto'},{value:'adaptive',label:'Adaptable dentro del máximo autorizado'}]}/>
+          <div className="grid gap-3 sm:grid-cols-2"><TextField id="ai-adaptive-input" label="Máximo de entrada adaptable (tokens)" type="number" min="4000" max="48000" value={form.advanced.routing.adaptiveInputTokens} onChange={e=>set('advanced.routing.adaptiveInputTokens',Number(e.target.value))}/><TextField id="ai-attempts-call" label="Máximo de intentos por llamada" type="number" min="1" max="3" value={form.advanced.routing.maxAttemptsPerCall} onChange={e=>set('advanced.routing.maxAttemptsPerCall',Number(e.target.value))}/></div>
+          <p className="text-xs text-[hsl(var(--muted-foreground))]">Un perfil de contexto explícito sigue siendo estricto. El trabajo acumulado y el presupuesto nunca se amplían con esta opción.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField id="ai-maxout" label="Máximo de tokens de salida por consulta" inputMode="numeric" value={form.advanced.maxOutputTokens ?? ""} placeholder="Sin límite adicional" onChange={(e) => set("advanced.maxOutputTokens", e.target.value === "" ? null : Number(e.target.value.replace(/\D/g, "")) || null)} />
             <SelectField label="Contexto de MirAI" value={form.advanced.contextProfile ?? "default"} onValueChange={(v) => set("advanced.contextProfile", v === "default" ? null : v)}
@@ -95,10 +97,7 @@ export function AiAdvancedSettings({ data, token, onData, api = runly.aiAdmin, c
         </div>
       </SectionCard>
 
-      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))] py-3">
-        <Button type="button" variant="outline" onClick={reset} disabled={!dirty || save.isPending}>Descartar cambios</Button>
-        <Button type="submit" onClick={() => save.mutate(form)} disabled={!dirty || save.isPending}>{save.isPending ? "Guardando..." : "Guardar configuración"}</Button>
-      </div>
+      <AiSaveBar editor={editor} />
     </div>
   );
 }

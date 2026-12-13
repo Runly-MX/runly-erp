@@ -4,13 +4,14 @@ import { Building2 } from "lucide-react";
 import { toast } from "sonner";
 import { runly } from "../../../../lib/runly.js";
 import { usd } from "./useAiAdmin.js";
+import {guardNavigation} from '../../../../lib/navigation-guard.js';
 
 // How the active company uses generative AI (MirAI 2.0 D-MT): the instance's shared configuration, its own
 // keys/budget/models, or none. Changing it applies to new requests at once; history, search, OCR and queries stay.
 export function AiCompanyMode({ data, token, onData }) {
   const p = data.policy;
   const save = useMutation({
-    mutationFn: (mode) => runly.aiAdmin.company.save(mode, mode === "custom" ? data.settings : undefined, token),
+    mutationFn: (mode) => runly.aiAdmin.company.save(mode, mode === "custom" ? data.settings : undefined, token,data.diagnostics?.revision),
     onSuccess: (next) => { onData(next); toast.success("Modo de IA de la empresa actualizado."); },
     onError: (e) => toast.error(e.message),
   });
@@ -25,11 +26,11 @@ export function AiCompanyMode({ data, token, onData }) {
     <SectionCard title="IA generativa de esta empresa" icon={Building2} description="Sin IA generativa, Runly conserva todas sus funciones: consultas, historial, archivos y reconocimiento de texto.">
       <div className="space-y-3">
         <StatusPill tone={effective.source === "disabled" ? "neutral" : "success"}>{effective.source === "custom" ? "Configuración propia" : effective.source === "inherit" ? "Configuración heredada de la instancia" : "IA generativa desactivada"}</StatusPill>
-        <SegmentedControl ariaLabel="Modo de IA de la empresa" value={mode} onChange={(v) => v !== mode && save.mutate(v)} options={options} variant="subtle" />
+        <SegmentedControl ariaLabel="Modo de IA de la empresa" value={mode} onChange={(v) => v !== mode && guardNavigation(()=>save.mutate(v))} options={options} variant="subtle" />
         {!p.instanceEnabled && <Alert variant="warning"><AlertDescription>La instancia tiene la IA generativa apagada: ninguna empresa puede usarla.</AlertDescription></Alert>}
         {mode === "inherit" && (
           <p className="text-sm text-[hsl(var(--muted-foreground))]">
-            Esta empresa usa la configuración compartida de la instancia{data.inherited.gatewayLabel ? ` (${data.inherited.gatewayLabel}, perfil ${data.inherited.profile})` : ""}.
+            Esta empresa usa la configuración compartida de la instancia{data.inherited.gatewayLabel ? ` (${data.inherited.gatewayLabel}, perfil ${({economy:"Económico",balanced:"Equilibrado",advanced:"Avanzado",custom:"Personalizado"}[data.inherited.profile] ?? data.inherited.profile)})` : ""}.
             {data.inherited.quotaUsd ? ` Cuota mensual asignada: ${usd(data.inherited.quotaUsd)}.` : " Sin cuota propia: se aplica solo el presupuesto compartido."} Las claves, el presupuesto y las políticas las administra la instancia.
           </p>
         )}

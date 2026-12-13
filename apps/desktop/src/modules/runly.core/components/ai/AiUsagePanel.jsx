@@ -58,10 +58,10 @@ const recentColumns = (withCompany) => [
 
 // Usage of the instance: budget of the current period and the chosen range. Empty ranges show no invented figures.
 // load: usage fetcher (instance by default, or the company's own).
-export function AiUsagePanel({ token, load = (r, t) => runly.aiAdmin.usage(r, t), scope = "instance" }) {
+export function AiUsagePanel({ token, load = (r, t) => runly.aiAdmin.usage(r, t), scope = "instance", scopeKey=[] }) {
   const [preset, setPreset] = useState("month");
   const range = rangeOf(preset);
-  const query = useQuery({ queryKey: ["ai-admin-usage", scope, preset], queryFn: () => load(range, token), enabled: Boolean(token) });
+  const query = useQuery({ queryKey: ["ai-admin-usage", scope,...scopeKey, preset], queryFn: () => load(range, token), enabled: Boolean(token),gcTime:0,staleTime:0,retry:false });
   if (query.isError) return <ErrorState description={query.error?.message || "No se pudo cargar el consumo."} onRetry={() => query.refetch()} />;
   const d = query.data;
   const b = d?.budget;

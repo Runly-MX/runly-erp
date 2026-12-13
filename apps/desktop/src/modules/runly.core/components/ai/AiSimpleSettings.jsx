@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AiSaveBar } from "./AiSaveBar.jsx";
 import { useMutation } from "@tanstack/react-query";
 import { Alert, AlertDescription, Button, ConfirmDialog, PasswordField, SectionCard, SegmentedControl, StatusPill, SwitchField, TextField } from "@runly/ui";
 import { Bot, Building2, Gauge, KeyRound, PlugZap, Server } from "lucide-react";
@@ -72,7 +73,8 @@ export function GatewayKey({ data, variant, token, onData, api = runly.aiAdmin, 
 }
 
 export function AiSimpleSettings({ data, token, onData, api = runly.aiAdmin, company = false }) {
-  const { form, set, save, dirty, reset } = useAiSettingsForm(data, token, onData, api);
+  const editor = useAiSettingsForm(data, token, onData, api);
+  const { form, set } = editor;
   const st = data.status;
   const variant = form.gateway.variant;
   const b = data.budget;
@@ -139,10 +141,7 @@ export function AiSimpleSettings({ data, token, onData, api = runly.aiAdmin, com
         </SectionCard>
       )}
 
-      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-[hsl(var(--border))] bg-[hsl(var(--background))] py-3">
-        <Button type="button" variant="outline" onClick={reset} disabled={!dirty || save.isPending}>Descartar cambios</Button>
-        <Button type="submit" onClick={() => save.mutate(form)} disabled={!dirty || save.isPending}>{save.isPending ? "Guardando..." : "Guardar configuración"}</Button>
-      </div>
+      <AiSaveBar editor={editor} />
     </div>
   );
 }

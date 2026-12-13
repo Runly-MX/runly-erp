@@ -14,7 +14,7 @@ export function AiInstanceCompanies({ token }) {
   const list = useQuery({ queryKey: ["ai-admin-companies"], queryFn: () => runly.aiAdmin.companies(token), enabled: Boolean(token) });
   const [edit, setEdit] = useState(null); // { id, mode, quotaUsd }
   const save = useMutation({
-    mutationFn: (p) => runly.aiAdmin.setCompanyPolicy(p.id, { mode: p.mode, quotaUsd: p.quotaUsd === "" ? null : p.quotaUsd }, token),
+    mutationFn: (p) => runly.aiAdmin.setCompanyPolicy(p.id, { mode: p.mode, quotaUsd: p.quotaUsd === "" ? null : p.quotaUsd,revision:p.revision }, token),
     onSuccess: () => { toast.success("Política de la empresa guardada."); setEdit(null); list.refetch(); },
     onError: (e) => toast.error(e.message),
   });
@@ -25,12 +25,12 @@ export function AiInstanceCompanies({ token }) {
     { id: "mode", header: "Modo", cell: ({ row }) => <StatusPill tone={row.original.source === "disabled" ? "neutral" : "success"} size="sm">{MODE[row.original.mode] ?? row.original.mode}</StatusPill> },
     { id: "keys", header: "Claves propias", cell: ({ row }) => (row.original.ownKeys.length ? row.original.ownKeys.map((k) => KEYS[k] ?? k).join(", ") : "—") },
     { id: "quota", header: "Cuota mensual (USD)", cell: ({ row }) => (row.original.quotaUsd ?? "Sin cuota") },
-    { id: "act", header: "", cell: ({ row }) => <Button type="button" size="sm" variant="outline" onClick={() => setEdit({ id: row.original.id, name: row.original.name, mode: row.original.mode === "custom" ? "custom" : row.original.mode, quotaUsd: row.original.quotaUsd ?? "" })}>Editar</Button> },
+    { id: "act", header: "", cell: ({ row }) => <Button type="button" size="sm" variant="outline" onClick={() => setEdit({ id: row.original.id, revision:row.original.revision, name: row.original.name, mode: row.original.mode === "custom" ? "custom" : row.original.mode, quotaUsd: row.original.quotaUsd ?? "" })}>Editar</Button> },
   ];
   return (
     <SectionCard title="Empresas" icon={Building2} description="Autoriza o desactiva la IA por empresa y asigna una cuota mensual del presupuesto compartido. Las empresas con claves propias llevan su propio presupuesto.">
       <div className="space-y-4">
-        <DataTable columns={columns} data={rows} getRowId={(r) => r.id} emptyTitle="Sin empresas" />
+        <DataTable columns={columns} data={rows} getRowId={(r) => r.id} mobileCards emptyTitle="Sin empresas" />
         {edit && (
           <div className="grid gap-3 rounded-md border border-[hsl(var(--border))] p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <SelectField label={`Modo de ${edit.name}`} value={edit.mode} onValueChange={(v) => setEdit({ ...edit, mode: v })}
