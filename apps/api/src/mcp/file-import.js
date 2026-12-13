@@ -8,6 +8,7 @@ import { createMcpState, digest, transactionClient } from './state.js';
 import { fingerprint, decided } from './domain-runtime.js';
 import { companyInput, proposalSchema, resultSchema } from './contracts.js';
 import { insist } from './config.js';
+import { inspectZip } from '../services/intelligence/safe-zip.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const fileRef = z.strictObject({ download_url: z.url().max(8192), file_id: z.string().min(1).max(200), mime_type: z.string().max(100).optional(), file_name: z.string().min(1).max(255).optional() });
@@ -36,6 +37,7 @@ function textType(buffer, declared, name) {
 }
 export function officeType(buffer) {
   if (buffer.subarray(0, 4).toString('hex') !== '504b0304') return null;
+  inspectZip(buffer);
   let zip;
   try { zip = new PizZip(buffer); } catch { return null; }
   const types = zip.file('[Content_Types].xml')?.asText() ?? '';
