@@ -5,7 +5,7 @@ import { recordAutomationsFor } from './automations.js';
 
 export function intelligenceDefinition(config, entity) {
   const slug = moduleSlug(config.key);
-  const fields = entity.fields.map(f => Object.fromEntries(['name', 'label', 'type', 'required', 'readonly', 'options', 'default', 'min', 'max', 'minLength', 'maxLength', 'pattern', 'relation', 'relatedEntity', 'relatedModule', 'targetEntity', 'targetModule'].filter(k => f[k] !== undefined).map(k => [k, f[k]])));
+  const fields = entity.fields.map(f => ({ ...Object.fromEntries(['name', 'label', 'type', 'required', 'readonly', 'resultType', 'options', 'default', 'min', 'max', 'minLength', 'maxLength', 'pattern', 'relation', 'relatedEntity', 'relatedModule', 'targetEntity', 'targetModule', 'targetExternal'].filter(k => f[k] !== undefined).map(k => [k, f[k]])), ...(['formula', 'rollup'].includes(f.type) ? { readonly: true } : {}) }));
   const definition = { moduleKey: config.key, entity: entity.name, table: `${slug}_${entity.name}`, companyScoped: entity.companyScoped !== false, softDelete: entity.softDelete !== false,
     fields, permissions: Object.fromEntries(['read', 'create', 'update', 'delete'].map(a => [a, permKey(slug, entity.name, a)])), attachments: hasFileSupport(entity),
     safeWrites: entity.companyScoped !== false && !recordAutomationsFor(config, entity.name).length && !entity.fields.some(f => f.type === 'file'), version: config.version };
@@ -32,11 +32,12 @@ export function generateIntelligenceRoutes(config, entity, { base, pascal, rollu
           const wrapper = new Hono()
           wrapper.use('*', async (nested, next) => { for (const [key, value] of Object.entries(c.var)) nested.set(key, value); await next() })
           wrapper.route('/', inner)
-          const path = action === 'create' ? '${base}' : action === 'archive' ? '${base}/' + id + '/enabled' : '${base}/' + id
-          const response = await wrapper.request(path, { method: action === 'create' ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action === 'archive' ? { enabled: false } : values) })
+          const path = action === 'create' ? '${base}' : action === 'archive' ? '${base}/' + id + '/enabled' : action === 'attach' ? '${base}/' + id + '/files/link' : '${base}/' + id
+          const response = await wrapper.request(path, { method: ['create', 'attach'].includes(action) ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action === 'archive' ? { enabled: false } : values) })
           const result = await response.json()
           // Native enabled routes return ok instead of the disabled record.
           if (action === 'archive' && response.ok && !result.data) result.data = { id }
+          if (action === 'attach' && response.ok) result.data = { id }
           return { status: response.status, body: result }
         } })
     }))

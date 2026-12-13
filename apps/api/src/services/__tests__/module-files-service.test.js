@@ -8,7 +8,7 @@ function ctx(values = {}) {
   return { get: (key) => map[key] };
 }
 
-function setup(assets) {
+function setup(assets, readable = true) {
   const calls = { updates: [], uploads: [], findMany: [] };
   const matches = (asset, where) => Object.entries(where).every(([key, value]) => key === "metadata" || asset[key] === value);
   const prisma = {
@@ -18,7 +18,7 @@ function setup(assets) {
       update: async (args) => { calls.updates.push(args); return { id: args.where.id, ...args.data }; },
     },
   };
-  const filesService = { upload: async (args) => { calls.uploads.push(args); return { id: "new" }; } };
+  const filesService = { upload: async (args) => { calls.uploads.push(args); return { id: "new" }; }, getById: async ({ id }) => { if (!readable) throw Object.assign(new Error('Private file'), { status: 404 }); return assets.find(a => a.id === id); } };
   const supabaseAdmin = { storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: "https://signed" } }) }) } };
   return { files: createModuleFilesCapability({ prisma, filesService, supabaseAdmin })("custom.taller"), calls };
 }
@@ -62,6 +62,12 @@ test("remove disables only files of the given record", async () => {
   assert.deepEqual(calls.updates[0].data, { enabled: false });
 });
 
+test('link checks the original Files ACL before attaching or returning an existing association', async () => {
+  const { files, calls } = setup([OWN], false);
+  await assert.rejects(files.link(ctx(), { fileId: OWN.id, entityType: OWN.entityType, sourceEntityId: 'r1' }), { status: 404 });
+  assert.equal(calls.updates.length, 0);
+});
+
 test("signedUrl requires an owned asset and an active company", async () => {
   const { files } = setup([OWN]);
   await assert.rejects(files.signedUrl(ctx(), { fileId: "nope", entityType: "taller.orden" }), { status: 404 });
@@ -72,10 +78,17 @@ test("file-field uploads are tagged and excluded from the attachments list", asy
   const assets = [{ id: "a1", metadata: { sourceEntityId: "r1" } }, { id: "a2", metadata: { sourceEntityId: "r1", field: "foto" } }];
   const prisma = { fileAsset: { findMany: async () => assets } };
   const uploads = [];
-  const filesService = { upload: async (args) => { uploads.push(args); return { id: "x" }; } };
+  const filesService = { getById: async ({ id }) => assets.find(a => a.id === id), upload: async (args) => { uploads.push(args); return { id: "x" }; } };
   const files = createModuleFilesCapability({ prisma, filesService, supabaseAdmin: null })("custom.taller");
   const list = await files.list(ctx(), { entityType: "taller.orden", sourceEntityId: "r1" });
   assert.deepEqual(list.map((asset) => asset.id), ["a1"]);
   await files.upload(ctx(), { file: {}, entityType: "taller.orden", field: "foto" });
   assert.deepEqual(uploads[0].fields.metadata, { field: "foto" });
+});
+
+test('private module files cannot be signed or removed through entity routes', async () => {
+ const { files, calls } = setup([{ ...OWN, metadata: { sourceEntityId: 'r1' } }], false);
+ await assert.rejects(files.signedUrl(ctx(), { fileId: OWN.id, entityType: OWN.entityType }), { status: 404 });
+ await assert.rejects(files.remove(ctx(), { fileId: OWN.id, entityType: OWN.entityType, sourceEntityId: 'r1' }), { status: 404 });
+ assert.equal(calls.updates.length, 0);
 });

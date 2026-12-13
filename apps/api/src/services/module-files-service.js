@@ -33,11 +33,12 @@ export function createModuleFilesCapability({ prisma, filesService, supabaseAdmi
       return companyId;
     }
 
-    async function findOwned(c, fileId, entityType) {
-      const asset = await prisma.fileAsset.findFirst({
+    async function findOwned(c, fileId, entityType, client = prisma) {
+      const asset = await client.fileAsset.findFirst({
         where: { id: String(fileId ?? ""), moduleKey, entityType, entityId: companyOf(c), enabled: true },
       });
       if (!asset) throw new ModuleFilesError("Archivo no encontrado.", 404);
+      await filesService.getById({ authUserId: c.get('authUserId'), activeContext: tenantActiveContext(c), id: asset.id });
       return asset;
     }
 
@@ -87,15 +88,20 @@ export function createModuleFilesCapability({ prisma, filesService, supabaseAdmi
           },
           orderBy: { createdAt: "asc" },
         });
-        return assets.filter((asset) => !asset.metadata?.field);
+        const readable = [];
+        for (const asset of assets.filter(asset => !asset.metadata?.field)) {
+          try { await filesService.getById({ authUserId: c.get('authUserId'), activeContext: tenantActiveContext(c), id: asset.id }); readable.push(asset); }
+          catch (error) { if (![403, 404].includes(error.status)) throw error; }
+        }
+        return readable;
       },
 
-      async link(c, { fileId, entityType, sourceEntityId }) {
-        const asset = await findOwned(c, fileId, entityType);
+      async link(c, { fileId, entityType, sourceEntityId }, client = prisma) {
+        const asset = await findOwned(c, fileId, entityType, client);
         const current = sourceOf(asset);
         if (current === String(sourceEntityId)) return asset;
         if (current) throw new ModuleFilesError("El archivo pertenece a otro registro.", 409);
-        return prisma.fileAsset.update({
+        return client.fileAsset.update({
           where: { id: asset.id },
           data: { metadata: { ...(asset.metadata ?? {}), sourceEntityId: String(sourceEntityId) } },
         });

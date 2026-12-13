@@ -63,10 +63,22 @@ export async function link${pascal}FileFields(c, moduleContext, record) {
   }
 }
 
-export function create${pascal}FileRouter({ requirePermission, moduleContext }) {
+export function create${pascal}FileRouter({ prisma, requirePermission, moduleContext, getRecord }) {
   const app = new Hono()
   const files = moduleContext?.files ?? null
   const unavailable = (c) => c.json({ error: 'Los archivos no estan disponibles en esta instancia.' }, 501)
+
+  app.post('${base}/:id/files/link', requirePermission('${update}'), async c => {
+    if (!files || !getRecord) return unavailable(c)
+    try {
+      const { fileId } = await c.req.json()
+      const tenant = c.get('tenantContext')
+      if (!tenant?.isAdmin && (!tenant?.permissionSet?.has('files.assets.read') || !tenant?.permissionSet?.has('files.assets.create'))) return c.json({ error: 'Falta permiso de Archivos.' }, 403)
+      await getRecord(c.get('companyId'), c.req.param('id'))
+      await files.link(c, { fileId, entityType: FILE_ENTITY_TYPE, sourceEntityId: c.req.param('id') }, prisma)
+      return c.json({ data: { id: c.req.param('id') } })
+    } catch (err) { return fileError(c, err, 'No se pudo asociar el archivo.') }
+  })
 
   app.post('${base}/files', requirePermission('${read}'), async (c) => {
     if (!files) return unavailable(c)

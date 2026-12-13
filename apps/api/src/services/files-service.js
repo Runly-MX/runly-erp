@@ -10,6 +10,8 @@ import { IMAGE_VARIANTS, imageTransformsEnabled, signedUrlWithVariant, publicUrl
 import { escapeLike, normalizeSearchText, splitSearchTerms } from '../lib/search-tokens.js';
 import { createFilePreviews } from './files/previews.js';
 import { createPurchaseFilesService, PURCHASE_FILE_KINDS } from './purchase-files-service.js';
+import { createCompanyModuleService } from './company-module-service.js';
+import { canReadModule } from './intelligence/module-access.js';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const SIGNED_URL_SECONDS = 3600;
@@ -225,6 +227,14 @@ function getUniqueZipEntryName(originalName, usedNames) {
 }
 
 export function createFilesService({ prisma, supabaseAdmin }) {
+  async function customOrigins(context) {
+    if (typeof prisma.runlyModule?.findMany !== 'function') return [];
+    const modules = (await prisma.runlyModule.findMany({ where: { key: { startsWith: 'custom.' }, enabled: true, status: 'INSTALLED' } })).filter(m => m.key?.startsWith('custom.'));
+    if (!modules.length) return [];
+    const disabled = await createCompanyModuleService({ prisma }).listDisabledModuleIds(context.companyId, { installedModules: modules });
+    const can = key => context.admin || context.permissions.has(key);
+    return modules.filter(m => !disabled.has(m.id) && canReadModule(m, can)).map(m => ({ moduleKey: m.key, entityType: { in: (m.manifest?.permissions ?? []).filter(p => p.key?.endsWith('.read') && can(p.key)).map(p => p.key.slice(0, -5)) } }));
+  }
   const previews = createFilePreviews({ supabaseAdmin });
   const access = createFileAccess({ prisma });
   const visibility = createFileVisibility({ prisma });
@@ -306,7 +316,6 @@ export function createFilesService({ prisma, supabaseAdmin }) {
     const where = {
       id: fileId,
       entityId: companyId,
-      entityType: { in: ALLOWED_FILE_ENTITY_TYPES },
     };
 
     if (!includeDisabled) {
@@ -319,6 +328,10 @@ export function createFilesService({ prisma, supabaseAdmin }) {
     }
 
     if (!context) throw new FilesServiceError("No tienes acceso al archivo.", 403);
+    if (!ALLOWED_FILE_ENTITY_TYPES.includes(file.entityType)) {
+      const origins = await customOrigins(context);
+      if (!origins.some(o => o.moduleKey === file.moduleKey && o.entityType.in.includes(file.entityType))) throw new FilesServiceError('Archivo no encontrado.', 404);
+    }
     // Unreadable files answer 404 so their existence is not revealed.
     if (!(await visibility.canRead(file, context))) {
       throw new FilesServiceError("Archivo no encontrado.", 404);
@@ -557,10 +570,9 @@ export function createFilesService({ prisma, supabaseAdmin }) {
 
       const where = {
         entityId: companyId,
-        entityType: { in: LISTED_FILE_ENTITY_TYPES },
       };
 
-      where.AND = [await visibility.listWhere(context), { NOT: LEGACY_CANVAS_COVER }];
+      where.AND = [{ OR: [{ entityType: { in: LISTED_FILE_ENTITY_TYPES } }, ...await customOrigins(context)] }, await visibility.listWhere(context), { NOT: LEGACY_CANVAS_COVER }];
       // Internal consumers can narrow formats before pagination without changing visibility.
       if (mimeTypes) where.AND.push({ mimeType: { in: mimeTypes } });
       const workspace = String(query.workspace ?? "");

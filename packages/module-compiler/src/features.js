@@ -3,6 +3,7 @@
 // Consumers (Developer Hub validate/import/install, MCP, Marketplace) compare instead of letting a
 // generic compile error say "unsupported type": the gap names the feature, the place and the remedy.
 export const FEATURE_REMEDIES = Object.freeze({
+  entityIntelligence: 'Actualiza el motor de la instancia para ejecutar consultas y operaciones de entidad certificadas; los módulos antiguos conservan sus rutas anteriores.',
   expressions: 'Actualiza el toolchain del ERP o quita las expresiones.',
   customEvents: 'Quita customEvents y los pasos emit, o usa un toolchain con customEvents.',
   automationRefs: 'Quita las referencias steps.<id>, las condiciones por expresión y los disparadores de acción, o usa un toolchain con automationRefs.',
@@ -21,6 +22,7 @@ export const FEATURE_REMEDIES = Object.freeze({
 export function requiredFeatures(definition) {
   const needs = []
   const add = (feature, path) => needs.push({ feature, path, version: 1 })
+  if (definition?.entities?.length) add('entityIntelligence', 'entities')
   ;(definition?.entities ?? []).forEach((entity, entityIndex) => {
     const base = `entities[${entityIndex}]`
     ;(entity.fields ?? []).forEach((field, fieldIndex) => {

@@ -69,5 +69,5 @@ test('a toolchain without homeSearch or homeWidgetPulse is told so instead of ig
   def.homeSearch = { intents: [{ id: 'abiertas', title: 'Abiertas', terms: ['orden'], action: { type: 'open' } }] }
   const gaps = featureGaps(def, { expressions: 1 }).map((gap) => gap.feature)
   assert.ok(gaps.includes('homeSearch') && gaps.includes('homeWidgetPulse'))
-  assert.deepEqual(featureGaps(def, { homeSearch: 1, homeWidgetPulse: 1, expressions: 1 }), [])
+  assert.deepEqual(featureGaps(def, { homeSearch: 1, homeWidgetPulse: 1, expressions: 1, entityIntelligence: 1 }), [])
 })

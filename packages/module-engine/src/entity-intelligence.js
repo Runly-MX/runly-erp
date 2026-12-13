@@ -12,9 +12,12 @@ export function createEntityIntelligence({ prisma, definition, createSchema, upd
   const table = identifier(definition.table), declared = new Map(definition.fields.map(f => [f.name, f]));
   const systems = [{ name: 'id', type: 'relation' }, { name: 'created_at', type: 'datetime' }, { name: 'updated_at', type: 'datetime' }];
   async function describe({ can, hidden = [] }) {
+    const columns = await prisma.$queryRawUnsafe('SELECT column_name FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2', 'public', definition.table);
+    const installed = new Set(columns.map(c => c.column_name));
+    if ([...systems, ...definition.fields].some(f => !installed.has(f.name))) fail('El esquema instalado no coincide con el contrato de la entidad. Publica o migra la revisión antes de usarla.', 503, 'ENTITY_SCHEMA_DRIFT');
     const fields = [...systems, ...definition.fields].filter(f => !hidden.includes(f.name));
     return { version: 1, moduleKey: definition.moduleKey, entity: definition.entity, fields, revision: entityRevision({ definition, hidden }),
-      operations: { read: can(definition.permissions.read), create: definition.safeWrites && can(definition.permissions.create), update: definition.safeWrites && can(definition.permissions.update), archive: definition.safeWrites && definition.softDelete && can(definition.permissions.delete) },
+      operations: { read: can(definition.permissions.read), create: definition.safeWrites && can(definition.permissions.create), update: definition.safeWrites && can(definition.permissions.update), archive: definition.safeWrites && definition.softDelete && can(definition.permissions.delete), attach: definition.attachments && can(definition.permissions.update) && can('files.assets.read') && can('files.assets.create') },
       permissions: definition.permissions, attachments: definition.attachments, companyScoped: definition.companyScoped,
       guarantee: definition.safeWrites ? 'transactional-database-domain-receipt' : 'declared-actions-only', limits: { maxPage: 50, maxSelection: 10000, maxBytes: 33554432, maxBatch: 200 },
       restrictions: definition.safeWrites ? [] : ['CRUD no certificado para campos de archivo, automatizaciones o entidades globales; usar acciones declaradas seguras.'] };
@@ -64,9 +67,11 @@ export function createEntityIntelligence({ prisma, definition, createSchema, upd
     return { items: rows.map(row => ({ ...Object.fromEntries(['id', ...projection].map(k => [k, row[k]])), _revision: entityRevision(row) })), total: Number(counts[0].count), nextOffset: offset + rows.length < Number(counts[0].count) ? offset + rows.length : null, schemaRevision: schema.revision };
   }
   async function validate({ can, action, values, hidden = [] }) {
+    if (action === 'attach') { if (!definition.attachments || !can(definition.permissions.update) || !can('files.assets.read') || !can('files.assets.create')) fail('Adjunto no autorizado.', 403); own(values, ['fileId']); if (!/^[a-f0-9-]{36}$/i.test(values.fileId ?? '')) fail('Archivo inválido.'); return values; }
     if (!definition.safeWrites || !['create', 'update', 'archive'].includes(action) || !can(definition.permissions[action === 'archive' ? 'delete' : action])) fail('Escritura no disponible.', 403);
     if (action === 'archive') { if (!definition.softDelete || Object.keys(values ?? {}).length) fail('Archivado no disponible.'); return {}; }
     own(values, [...declared.values()].filter(f => !f.readonly && !hidden.includes(f.name)).map(f => f.name));
+    for (const f of definition.fields) if (f.targetEntity && values[f.name] != null && !can(`${definition.moduleKey.slice(7)}.${f.targetEntity}.read`)) fail('Falta lectura de una entidad relacionada.', 403);
     return (action === 'create' ? createSchema : updateSchema).parse(values);
   }
   async function operate({ companyId, actorId, can, hidden = [], operationId, action, rows, schemaRevision, invoke }) {
@@ -90,7 +95,7 @@ export function createEntityIntelligence({ prisma, definition, createSchema, upd
       const result = { operationId, action, applied: results.length, results };
       await tx.auditLog.create({ data: { companyId, actorId, moduleKey: definition.moduleKey, entityType: 'EntityOperationReceipt', action: 'entity.operation.completed', metadata: { scope, signature }, after: result } });
       return result;
-    });
+    }, { timeout: 30000, isolationLevel: 'Serializable' });
   }
   return { describe, query, validate, operate };
 }

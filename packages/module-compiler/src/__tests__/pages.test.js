@@ -27,7 +27,7 @@ test('a composed page compiles into a manifest-listed view file and needs the pa
   assert.ok(files.includes('views/resumen.page-composed.js'))
   assert.match(result.files.find((f) => f.path === 'module.manifest.js').content, /resumen\.page-composed\.js/)
   assert.ok(featureGaps(definition, {}).some((g) => g.feature === 'pages'))
-  assert.deepEqual(featureGaps(definition, { pages: 1, expressions: 1, actions: 1 }), [])
+  assert.deepEqual(featureGaps(definition, { pages: 1, expressions: 1, actions: 1, entityIntelligence: 1 }), [])
 })
 
 test('references are checked: entity, field, action, placement, page link and parameter', () => {

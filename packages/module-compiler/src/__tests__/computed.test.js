@@ -77,17 +77,17 @@ test('feature gaps name the feature, the place and the remedy; the manifest decl
   const { featureGaps, requiredFeatures } = await import('../features.js')
   const { validateManifest } = await import('@runly/module-engine')
   const definition = compras()
-  assert.deepEqual([...new Set(requiredFeatures(definition).map((n) => n.feature))].sort(), ['checks', 'expressions', 'formulas', 'uniqueConstraints'])
+  assert.deepEqual([...new Set(requiredFeatures(definition).map((n) => n.feature))].sort(), ['checks', 'entityIntelligence', 'expressions', 'formulas', 'uniqueConstraints'])
   const gaps = featureGaps(definition, {})
   assert.ok(gaps.every((gap) => gap.code === 'TOOLCHAIN_FEATURE_MISSING' && gap.path && gap.message.includes(gap.feature)))
   assert.ok(gaps.some((gap) => gap.path === 'entities[0].fields[4]' && gap.feature === 'formulas'))
-  assert.deepEqual(featureGaps(definition, { expressions: 1, formulas: 1, uniqueConstraints: 1, checks: 1 }), [])
-  assert.equal(featureGaps(definition, { expressions: 1, formulas: 1, uniqueConstraints: 1, checks: 0 })[0].feature, 'checks')
+  assert.deepEqual(featureGaps(definition, { expressions: 1, formulas: 1, uniqueConstraints: 1, checks: 1, entityIntelligence: 1 }), [])
+  assert.equal(featureGaps(definition, { expressions: 1, formulas: 1, uniqueConstraints: 1, checks: 0, entityIntelligence: 1 })[0].feature, 'checks')
 
   const manifest = compileModule(definition).files.find((f) => f.path === 'module.manifest.js').content
   assert.match(manifest, /requires: \{ engineFeatures: \{[^}]*"formulas":1/)
   const plain = compileModule(compras({ uniques: undefined, checks: undefined, fields: [field('folio', 'text')] })).files.find((f) => f.path === 'module.manifest.js').content
-  assert.doesNotMatch(plain, /requires:/)
+  assert.match(plain, /requires: \{ engineFeatures: \{"entityIntelligence":1\}/)
 
   const base = { key: 'custom.x', name: 'X', version: '1.0.0', kind: 'FEATURE', icon: 'Package', color: '#2563EB', pwa: { shortName: 'X', startPath: '/x' }, dependencies: [], models: [], views: [], permissions: [], navigation: [] }
   assert.equal(validateManifest({ ...base, requires: { engineFeatures: { formulas: 1 } } }).valid, true)

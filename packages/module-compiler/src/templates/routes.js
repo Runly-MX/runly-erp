@@ -105,7 +105,7 @@ export function create${pascal}Router({ prisma, requirePermission, moduleContext
 ${withActions ? `  const actions = create${pascal}Actions({ prisma, moduleContext })
 ` : ''}  const moduleKey = moduleContext?.moduleKey ?? '${config.key}'
 ${generateIntelligenceRoutes(config, entity, { base, pascal, rollups: rollups.length > 0 })}
-${withFiles ? `  app.route('', create${pascal}FileRouter({ requirePermission, moduleContext }))
+${withFiles ? `  app.route('', create${pascal}FileRouter({ prisma, requirePermission, moduleContext, getRecord: (companyId, id) => service.get${pascal}ById({ companyId, id }) }))
 ` : ''}
   app.get('${base}', requirePermission('${permKey(slug, entity.name, 'read')}'), async (c) => {
     try {
