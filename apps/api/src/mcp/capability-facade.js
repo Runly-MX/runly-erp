@@ -10,12 +10,14 @@ import { createFileImport } from './file-import.js';
 import { createMcpActivity } from './activity.js';
 import { waitForApproval } from './approval-wait.js';
 import { createStudioAccess } from '../routes/studio/studio-access.js';
+import { createIntelligenceRuntime } from './intelligence-runtime.js';
 
 export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, broadcaster, downloadFile, approvalWaitMs = 0, invokeModule = null }) {
   const inventory = createInventoryMcpCapabilities({ prisma, config, oauth });
   const registry = createCapabilityRegistry({ prisma, supabaseAdmin, invokeModule });
   const runtime = createDomainRuntime({ prisma, config, registry });
   const imports = createFileImport({ prisma, config, supabaseAdmin, download: downloadFile });
+  const intelligence = createIntelligenceRuntime({ prisma, config, supabaseAdmin, download: downloadFile });
   async function discovery(name, args, auth) {
     insist(auth.companyIds.includes(args.companyId), 'company_not_granted', 'Empresa no autorizada.', 403);
     const access = accessFor(auth, prisma, prisma), actx =await access.company(auth.authUserId, args.companyId);
@@ -23,7 +25,7 @@ export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, br
     for (const row of rows) {
       if (['runly.inventory', 'atlas.inventory'].includes(row.key)) {
         modules.push({ ...await inventory.run('runly_module_schema', { ...args, moduleKey: row.key }, auth), contractVersion: 1,
-          capabilities: registry.universal.list({ moduleKey: 'runly.inventory', can: actx.can, scopes: auth.scopes, detail: name === 'runly_module_schema' }) });
+          capabilities: registry.universal.list({ moduleKey: 'runly.inventory', can: actx.can, scopes: auth.scopes }) });
         continue;
       }
       const canonicalKey = row.key.replace(/^atlas\./, 'runly.');
@@ -36,7 +38,7 @@ export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, br
           inputSchema: z.toJSONSchema(tool.mode === 'commit' ? tool.inputSchema : operation.inputSchema ?? parameterSchema(operation.definition?.parameters ?? operation.parameters), { io: 'input' }),
         })));
         if (operations.length) modules.push({ moduleKey: row.key, name: row.name, operations, contractVersion: 1,
-          capabilities: registry.universal.list({ moduleKey: canonicalKey, can: actx.can, scopes: auth.scopes, available, detail: name === 'runly_module_schema' }) });
+          capabilities: registry.universal.list({ moduleKey: canonicalKey, can: actx.can, scopes: auth.scopes, available }) });
         continue;
       }
       const parsed = rme3McpContract.safeParse(row.manifest?.mcp);
@@ -45,11 +47,17 @@ export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, br
     if (name === 'runly_modules_list') return { modules: modules.map(module => ({ ...module, operations: module.operations.map(({ inputSchema, ...operation }) => operation) })) };
     const result = modules.find(module => module.moduleKey === args.moduleKey);
     insist(result, 'not_found', 'Módulo no expuesto a MCP.', 404);
+    if (args.capabilityId) {
+      insist(result.capabilities?.some(c => c.id === args.capabilityId), 'not_found', 'Capacidad no disponible.', 404);
+      const capability = registry.universal.list({ moduleKey: args.moduleKey.replace(/^atlas\./, 'runly.'), can: actx.can, scopes: auth.scopes, detail: true }).find(c => c.id === args.capabilityId);
+      return { ...result, operations: result.operations.filter(o => o.operation === capability.operation), capabilities: [capability] };
+    }
     return result;
   }
   async function run(name, args, auth) {
     const tool = registry.tools.find(tool => tool.name === name);
     insist(tool, 'not_found', 'Herramienta no disponible.', 404);
+    if (tool.intelligence) return intelligence.run(name, args, auth);
     if (name.endsWith('_commit')) {
       const state = createMcpState(prisma);
       await waitForApproval(id => state.get('proposal', id), args?.proposalId, auth, { waitMs: approvalWaitMs });

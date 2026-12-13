@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createUniversalRegistry } from '../../services/intelligence/capability-registry.js';
 import { createCapabilityRegistry } from '../registry.js';
 
@@ -29,6 +30,9 @@ test('universal registry requires authorization, isolates descriptions and versi
 test('all existing transport tools remain and inventory is described without execution', () => {
   const r = createCapabilityRegistry({ prisma: {} });
   assert.equal(r.tools.filter(t => !t.intelligence && !['runly_files_prepare', 'runly_files_commit'].includes(t.name)).length, 67);
+  const baseline = JSON.parse(readFileSync(new URL('./legacy-tool-names.json', import.meta.url), 'utf8'));
+  assert.deepEqual(r.tools.filter(t => baseline.names.includes(t.name)).map(t => t.name).sort(), baseline.names);
+  assert.equal(r.tools.length, 71);
   const capabilities = r.universal.list({ moduleKey: 'runly.inventory', can: () => true, scopes: ['inventory:read'] });
   assert.equal(capabilities.length, 4);
   assert.ok(capabilities.every(c => c.approvalPolicy === 'none' && c.effectivePermission));

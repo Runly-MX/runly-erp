@@ -23,6 +23,7 @@ import { createDocumentsAdapter } from './adapters/documents.js';
 import { createStudioAdapter } from './adapters/studio.js';
 import { createModuleActionsAdapter } from './adapters/module-actions.js';
 import { createUniversalRegistry } from '../services/intelligence/capability-registry.js';
+import { intelligenceTools } from './intelligence-tools.js';
 
 const factories = new Map(Object.entries({ hr: createHrAdapter, fleet: createFleetAdapter, notes: createNotesAdapter, pfm: createPfmAdapter, ledger: createLedgerAdapter, projects: createProjectsAdapter, calendar: createCalendarAdapter,
   contacts: createContactsAdapter, purchases: createPurchasesAdapter, canvas: createCanvasAdapter, attendance: createAttendanceAdapter, files: createFilesAdapter, documents: createDocumentsAdapter, identity: createIdentityAdapter, activity: createActivityAdapter, chat: createChatAdapter, website: createWebsiteAdapter, catalog: createCatalogAdapter, lms: createLmsAdapter,
@@ -46,7 +47,7 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
     ['runly_whoami', 'Identidad de la conexión', {}, 'runly:read'],
     ['runly_companies_list', 'Empresas autorizadas', {}, 'runly:read'],
     ['runly_modules_list', 'Capacidades ejecutables de los módulos autorizados', companyInput, 'runly:read'],
-    ['runly_module_schema', 'Contrato de capacidades de un módulo', { ...companyInput, moduleKey: z.string().min(1).max(120) }, 'runly:read'],
+    ['runly_module_schema', 'Contrato de capacidades de un módulo; capabilityId selecciona un contrato detallado', { ...companyInput, moduleKey: z.string().min(1).max(120), capabilityId: z.string().min(1).max(240).optional() }, 'runly:read'],
     ...inventoryDescriptors(),
   ].map(([name, description, shape, scope]) => ({ name, description, scope, moduleKey: name.startsWith('runly_inventory_') ? 'runly.inventory' : null,
     inputSchema: z.object(shape).strict(), outputSchema: toolOutputFor(name),
@@ -54,7 +55,7 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
     operations: [], approvalPolicy: name.endsWith('_prepare') || name.endsWith('_commit') ? 'web-session-explicit' : 'none',
     annotations: { readOnlyHint: !name.endsWith('_commit') && !name.endsWith('_prepare'), destructiveHint: name.includes('_update_commit'), idempotentHint: !name.endsWith('_prepare'), openWorldHint: false },
   }));
-  const tools = [...legacy, ...fileImportTools, ...adapters.flatMap(adapter => {
+  const tools = [...legacy, ...fileImportTools, ...intelligenceTools(), ...adapters.flatMap(adapter => {
     const domain = adapter.moduleKey.slice(6);
     return (adapter.actions.length ? ['query', 'prepare', 'commit'] : ['query']).map(mode => ({
       name: `runly_${domain}_${mode}`, moduleKey: adapter.moduleKey, mode, domain,
@@ -65,6 +66,7 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
       operations: mode === 'query' ? adapter.queries : adapter.actions,
       annotations: { readOnlyHint: mode === 'query', destructiveHint: mode === 'commit', idempotentHint: mode !== 'prepare', openWorldHint: false },
       approvalPolicy: mode === 'query' ? 'none' : 'web-session-explicit',
+      effects: adapter.effects ?? [],
     }));
   })];
   const universal = createUniversalRegistry();
@@ -75,7 +77,7 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
       approvalPolicy: tool.approvalPolicy, inputSchema: z.toJSONSchema(operation.inputSchema ?? parameterSchema(operation.definition?.parameters ?? operation.parameters), { io: 'input' }),
       outputSchema: z.toJSONSchema(tool.outputSchema, { io: 'output' }),
       entities: operation.entities ?? [], relationships: operation.relationships ?? [], limits: operation.limits ?? {},
-      attachments: operation.attachments ?? [], effects: operation.effects ?? [],
+      attachments: operation.attachments ?? [], effects: operation.effects ?? tool.effects ?? [], schemaRef: `${tool.name}:${operation.name ?? operation.key}`,
     });
   }
   return { create, tools, moduleKeys: [...factories.keys()], universal };
