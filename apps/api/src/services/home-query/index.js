@@ -11,6 +11,9 @@ import { countOf, filterSchema, groupOf, listOf, loadRows, memoryResult, whereOf
 import { createHomeSources, sourceKey, sourceTool } from './sources/index.js';
 import { SourceInputError } from './sources/inventory.js';
 import { SEARCH_PROVIDERS } from '../search-providers.js';
+import { analyticsWhere, listItems, groupItems } from '../capabilities/inventory-analytics.js';
+import { createResultSets, ResultSetError } from '../result-sets/index.js';
+import { digest } from '../result-sets/store.js';
 
 export class HomeQueryError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -184,5 +187,44 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
     return { status: 'ok', plan: prepared.plan, chips: prepared.chips, result, source: describeSource(prepared.source) };
   }
 
-  return { run, prepare, available, authorize, access, sourceOf: (module, entity) => byKey.get(`${module}:${entity}`), periods: PERIODS };
+  async function resultSetSource(raw, rawCtx) {
+    const p=await prepare(raw,rawCtx);
+    if(p.needsInput)throw new ResultSetError('Aclara los filtros antes de conservar el resultado.',400);
+    const {source,ctx,plan}=p;
+    const inventory=source.module==='runly.inventory'&&source.entity==='item';
+    if(!inventory&&source.module!=='runly.purchases')throw new ResultSetError('Esta fuente todavía no admite conjuntos persistentes.',400,'unsupported_result_source');
+    const where=inventory?analyticsWhere(ctx.companyId,p.filters,p.scope):await whereOf(source,ctx,p.filters,plan.period);
+    const model=inventory?'invItem':source.model;
+    const restricted=ids=>ids==null?where:{AND:[where,{id:{in:ids}}]};
+    async function identities(ids=null,max=20001){
+      const out=[];
+      // Keyset pages bound both database work and transient row payload. Never query one record at a time.
+      let after=null;
+      while(out.length<max){
+        const take=Math.min(500,max-out.length);
+        const rows=await prisma[model].findMany({where:after?{AND:[restricted(ids),{id:{gt:after}}]}:restricted(ids),
+          orderBy:{id:'asc'},take,select:{id:true,updatedAt:true}});
+        for(const r of rows)out.push({id:r.id,revision:digest([r.id,r.updatedAt??null])});
+        if(rows.length<take)break;
+        after=rows.at(-1)?.id;if(!after)break;
+      }
+      return out;
+    }
+    async function page(ids){
+      const result=inventory?await listItems(prisma,{where:restricted(ids),page:1,limit:50})
+        :await listOf(prisma,source,ctx,{where:restricted(ids),page:1,limit:50});
+      return {status:'ok',plan,source:describeSource(source),result};
+    }
+    async function aggregate(ids,page=1,limit=20){
+      const w=restricted(ids);
+      const result=plan.op!=='group'?{kind:'number',total:ids.length}:inventory
+        ?await groupItems(prisma,{companyId:ctx.companyId,where:w,groupBy:plan.groupBy,filters:p.filters,page,limit})
+        :await groupOf(prisma,source,ctx,{where:w,groupBy:plan.groupBy,filters:p.filters,period:plan.period,measure:plan.measure,page,limit});
+      return {status:'ok',plan,source:describeSource(source),result};
+    }
+    return {plan,sort:[{id:'asc'}],identities,page,aggregate};
+  }
+  const service={ run, prepare, available, authorize, access, resultSetSource, sourceOf: (module, entity) => byKey.get(`${module}:${entity}`), periods: PERIODS };
+  service.resultSets=prisma.mcpState?createResultSets({prisma,getQueryService:async()=>service}):null;
+  return service;
 }
