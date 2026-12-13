@@ -52,8 +52,9 @@ export function evaluateCandidate({ target, settings, measurement, needs = {}, o
 
 // A stop reason is evidence, not permission. The next candidate must still pass admission and live guards.
 export function recoveryDecision({ reason, partial = false, cancelled = false, fallback = true, contextRecoveries = 0,
-  nextPaid = false, unknownHistory = false, exposureChanges = false }) {
+  nextPaid = false, unknownHistory = false, exposureChanges = false, nextAvailable = true }) {
   if (cancelled || partial || !fallback) return { allowed: false, reason: cancelled ? 'cancelled' : partial ? 'partial_stream' : 'pinned' };
+  if (!nextAvailable) return { allowed: false, reason: 'no_eligible_fallback' };
   if (unknownHistory && exposureChanges) return { allowed: false, reason: 'unknown_provenance' };
   if (reason === 'context_window') return { allowed: contextRecoveries < 1, reason: contextRecoveries < 1 ? 'context_window' : 'context_recovery_limit' };
   if (['unsupported_capability', 'rate', 'provider_unavailable', 'timeout', 'provider_credits', 'provider_budget'].includes(reason)) return { allowed: true, reason };

@@ -8,6 +8,7 @@ import {operationView} from '../ai-admin-activity.js';
 import {aiSettingsSchema,administrativeSettingsSchema,DEFAULT_SETTINGS} from '../ai-settings.js';
 import {clampCustom} from '../ai-effective.js';
 import {periodOf} from '../budget.js';
+import {createAiUsageReport} from '../ai-usage-report.js';
 
 for(const role of ['instance','company','user',''])test(`MI01-D administrative route scope ${role||'anonymous'}`,async()=>{
   const f=await adminFixture();
@@ -19,13 +20,16 @@ for(const role of ['instance','company','user',''])test(`MI01-D administrative r
 for(const profile of ['economy','balanced','advanced','custom'])test(`MI01-D simulator matches actual router dispatch ${profile}`,async()=>{
   const f=await adminFixture({settings:{profile}}),messages=[{role:'user',content:'Consulta sintética'}];
   const measure=estimateRequest({messages,maxTokens:1000});
-  const sim=simulateRouting({runtime:f.runtime,input:{task:'mirai_chat',inputTokens:measure.estimatedInputTokens,outputTokens:1000}});
+  const sim=simulateRouting({runtime:f.runtime,input:{task:'mirai_chat',inputTokens:measure.estimatedInputTokens,outputTokens:1000,tools:false,vision:false,structured:false}});
+  const originalPlan=f.runtime.plan;let actualRequirements;
+  f.runtime.plan=(task,opts)=>{actualRequirements=opts.requirements;return originalPlan(task,opts);};
   let model;
   const router=createAiRouter({runtime:f.runtime,env:f.runtime.env,fetchImpl:async(_url,init)=>{model=JSON.parse(init.body).model;return new Response(JSON.stringify({choices:[{message:{content:'ok'}}],usage:{prompt_tokens:10,completion_tokens:1}}));}});
   // Paid execution is stubbed at the financial boundary; real planner/admission/transport are retained.
   f.runtime.budget.reserve=async()=> 'synthetic';f.runtime.budget.charge=async()=>{};f.runtime.budget.settle=async()=>{};
   const out=await router.runTask({task:'mirai_chat',messages,maxTokens:1000,companyId:COMPANY_A});
   assert.equal(model,sim.selected.model);assert.equal(out.provider,sim.selected.provider);
+  assert.deepEqual(sim.requirements,actualRequirements);
 });
 
 for(const [input,expected] of [[{inputTokens:5000},'request_input'],[{operationInputUsed:12000},'operation_input'],[{dataClasses:['documents']},'privacy_restricted']])test(`MI01-D admission ${expected}`,async()=>{
@@ -44,6 +48,8 @@ test('MI01-D simulation has no reserve, circuit or persisted side effects',async
   const f=await adminFixture();const before=JSON.stringify(f.runtime.settings());
   for(const failure of ['rate','provider_unavailable','provider_credits','monthly_budget','timeout','context_window'])simulateRouting({runtime:f.runtime,input:{failure,availableUsd:'0',proposed:aiSettingsSchema.parse({profile:'advanced'})}});
   assert.deepEqual(f.effects,{network:0,writes:0,reserves:0});assert.equal(JSON.stringify(f.runtime.settings()),before);assert.equal(f.runtime.circuitOpen('groq'),false);
+  const noFallback=simulateRouting({runtime:f.runtime,input:{failure:'rate',proposed:aiSettingsSchema.parse({gateway:{enabled:false}})}});
+  assert.deepEqual(noFallback.recovery,{allowed:false,reason:'no_eligible_fallback'});
 });
 
 test('MI01-D concurrent preview/save accepts one revision and rejects stale save',async()=>{
@@ -60,6 +66,10 @@ test('MI01-D company cannot bypass instance privacy or select another company th
   const sim=simulateRouting({runtime:f.runtime,company:true,companyId:COMPANY_A,input:{dataClasses:['documents'],proposed:aiSettingsSchema.parse({privacy:{classes:{documents:'external'}}})}});assert.equal(sim.selected,null);
   const response=await f.request('/ai/company/simulate',{role:'company',method:'POST',body:{companyId:COMPANY_B}});assert.equal(response.status,400);
   const diag=await (await f.request('/ai/company/effective',{role:'company'})).json();assert.equal(diag.data.privacy.documents,'local');assert.ok(!JSON.stringify(diag).includes('monthlyUsd'));
+  const cfg=f.runtime.configFor(COMPANY_A);for(let i=0;i<3;i++)f.runtime.noteResult('groq',false,cfg);
+  assert.equal(simulateRouting({runtime:f.runtime,company:true,companyId:COMPANY_A,input:{}}).unavailable.groq,'circuit_open');
+  const disabled=await adminFixture({settings:{companies:{allowCustom:false}}});disabled.companies.set(COMPANY_A,{company_id:COMPANY_A,mode:'custom',settings:aiSettingsSchema.parse({})});await disabled.runtime.reload();for(let i=0;i<3;i++)disabled.runtime.noteResult('groq',false);
+  const privateScope=await effectiveDiagnostics({runtime:disabled.runtime,company:true,companyId:COMPANY_A});const groq=privateScope.providers.find(p=>p.key==='groq');assert.equal(groq.configured,false);assert.equal(groq.circuitOpen,false);
 });
 
 test('MI01-D activity pagination/detail hide other company and private payloads',async()=>{
@@ -118,4 +128,16 @@ test('MI01-D monetary period follows the configured zone at the year boundary',(
   assert.equal(periodOf(new Date('2027-01-01T05:59:59Z'),'America/Mexico_City'),'2026-12');
   assert.equal(periodOf(new Date('2027-01-01T06:00:00Z'),'America/Mexico_City'),'2027-01');
   assert.equal(periodOf(new Date('2027-01-01T05:59:59Z'),'UTC'),'2027-01');
+});
+
+test('MI01-D inherited company without quota has unknown budget, distinct from zero measured spend',async()=>{
+  const f=await adminFixture();
+  const prisma={$queryRawUnsafe:async sql=>{
+    if(sql.includes('AS operations, COALESCE')&&!sql.includes('GROUP BY'))return [{operations:0,charged:0n,reported:0n,estimated:0n,reconciled:0n,uncertain:0n,failures:0}];
+    if(sql.includes('AS requests, SUM(input_tokens)')&&!sql.includes('GROUP BY'))return [{requests:0,errors:0,cancelled:0,fallbacks:0,retries:0}];
+    return [];
+  }};
+  f.runtime.budget.state=async()=>{throw new Error('Do not read instance budget for an unquoted company');};
+  const result=await createAiUsageReport({prisma,runtime:f.runtime})(undefined,undefined,{companyId:COMPANY_A});
+  assert.equal(result.budget.committedUsd,null);assert.equal(result.budget.reservedUsd,null);assert.equal(result.budget.availableUsd,null);assert.equal(result.spend.costUsd,'0.000000');
 });

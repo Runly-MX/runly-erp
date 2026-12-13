@@ -34,16 +34,17 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
   const instance = runtime.settings();
   const row = company ? runtime.companyRow(companyId) : null;
   // A proposal cannot remove instance governance, or turn a disabled company into an enabled one.
-  const cfg = company ? resolveCompanyConfig(instance, args.proposed && row?.mode === 'custom' ? {...row,settings:args.proposed} : row) : {settings:args.proposed ?? instance,source:'instance'};
+  const cfg = company ? {...resolveCompanyConfig(instance, args.proposed && row?.mode === 'custom' ? {...row,settings:args.proposed} : row),companyId} : {settings:args.proposed ?? instance,source:'instance'};
+  const operationalScope=company&&cfg.mode==='custom'?{...cfg,source:'custom',companyId}:cfg;
   const settings = cfg.settings;
-  const cc = cfg.source === 'custom' ? companyId : null;
+  const cc = operationalScope.source === 'custom' ? companyId : null;
   const profile = TASK_PROFILES[args.task];
   const requirements = requestRequirements({tools:(args.tools ?? profile.needs.tools)?[{}]:[],jsonMode:args.structured ?? profile.needs.structured,measurement:{sections:{images:(args.vision ?? profile.needs.vision)?1:0}},requirements:{advancedReasoning:args.advanced}});
   const {needs}=requirements;
   const measurement = {estimatedInputTokens:args.inputTokens,reservedOutputTokens:Math.min(args.outputTokens,settings.advanced.maxOutputTokens ?? args.outputTokens)};
   const policy = contextPolicy(settings,runtime.env);
   if (!args.task.startsWith('mirai_')) { policy.requestInputLimit=null; policy.operationInputLimit=null; }
-  const circuit = p => args.unavailable.includes(p) || runtime.circuitOpen(p,cfg);
+  const circuit = p => args.unavailable.includes(p) || runtime.circuitOpen(p,operationalScope);
   const route = planRoute({task:args.task,env:runtime.env,settings,snapshot:runtime.snapshot(),groqKey:runtime.credentials.keyForSync('groq',cc) ?? (cc ? null : undefined),gatewayKey:v=>runtime.credentials.hasKeySync(v,cc),circuitOpen:circuit,contextTokens:args.inputTokens,reservedOutputTokens:measurement.reservedOutputTokens,requirements});
   const exclusions=['groq','ollama','gateway'].map(provider=>{
     const reasons=[];
@@ -82,7 +83,7 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
   const fallback=selected && !route.pin && settings.advanced.fallback ? candidates.slice(candidates.indexOf(selected)+1).filter(c=>c.admitted) : [];
   return {v:1,simulation:true,sideEffects:false,task:args.task,profile:settings.profile,source:cfg.source,selection:route.selection ?? null,pin:route.pin===true,override:route.override ?? 'none',reason:route.reason,policy,measurement,requirements,candidates,preferred,selected,fallback,
     unavailable:route.diagnostics ?? {},exclusions,models,
-    recovery:args.failure ? recoveryDecision({reason:args.failure,fallback:!route.pin&&settings.advanced.fallback,nextPaid:fallback[0]?.paid===true}) : null,
+    recovery:args.failure ? recoveryDecision({reason:args.failure,fallback:!route.pin&&settings.advanced.fallback,nextPaid:fallback[0]?.paid===true,nextAvailable:fallback.length>0}) : null,
     budgetEvidence:args.availableUsd!==undefined?'hypothetical':'not_checked',
     warning:'Simulación determinista: no verifica saldo, disponibilidad remota ni contenido empresarial.'};
 }
@@ -90,12 +91,14 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
 export async function effectiveDiagnostics({runtime,companyId=null,company=false,budgetState=undefined}) {
   const instance=runtime.settings(), row=company?runtime.companyRow(companyId):null;
   const cfg=company?runtime.configFor(companyId):{settings:instance,source:'instance'};
+  const operationalScope=company&&cfg.mode==='custom'?{...cfg,source:'custom',companyId}:cfg;
   const settings=cfg.settings;
   let available=null;
   try {
-    if(company&&cfg.source==='inherit') {
+    if(company&&cfg.source==='disabled') available=null;
+    else if(company&&cfg.source==='inherit') {
       const shared=await runtime.budget.state();available=shared.availableMicro ?? 0n;
-      if(cfg.quotaUsd){const quota=budgetState ?? await runtime.budget.state({kind:'quota',companyId,limit:{limitMicro:usdToMicro(cfg.quotaUsd),timeZone:instance.budget.timeZone}});if(quota.availableMicro<available)available=quota.availableMicro;}
+      if(cfg.quotaUsd){const quota=budgetState ?? await runtime.budget.state({kind:'quota',companyId,limit:{limitMicro:usdToMicro(cfg.quotaUsd),timeZone:instance.budget.timeZone}});const quotaAvailable=quota.availableMicro??0n;if(quotaAvailable<available)available=quotaAvailable;}
     }else {
       const b=budgetState ?? (company&&cfg.source==='custom'?await runtime.budget.state({kind:'company',companyId,limit:{limitMicro:settings.budget.monthlyUsd?usdToMicro(settings.budget.monthlyUsd):null,timeZone:settings.budget.timeZone}}):await runtime.budget.state());
       available=b.availableMicro ?? 0n;
@@ -110,10 +113,10 @@ export async function effectiveDiagnostics({runtime,companyId=null,company=false
   const providers=['groq','ollama','gateway:openrouter','gateway:vercel'].map(key=>{
     const provider=key.split(':')[0],variant=key.split(':')[1];
     const enabled=provider==='gateway'?settings.gateway.enabled&&settings.gateway.variant===variant:settings[provider].enabled;
-    const cc=cfg.source==='custom'?companyId:null;
+    const cc=operationalScope.source==='custom'?companyId:null;
     const configured=provider==='ollama'?runtime.status().ollama.configured:runtime.credentials.hasKeySync(variant ?? provider,cc);
-    const open=runtime.circuitOpen(key,cfg);
-    return {key,enabled,configured,circuitOpen:open,operational:open?'temporarily_unavailable':'unverified',budgetState:provider==='gateway'?(available===null?'unknown':available===0n?'blocked':'available'):'not_applicable',lastVerifiedAt:null,externalBalanceUsd:null,tasks:tasks.filter(t=>t.candidates.some(c=>c.provider===provider&&(!variant||c.gateway===variant))).map(t=>t.key)};
+    const open=runtime.circuitOpen(key,operationalScope);
+    return {key,enabled,configured,circuitOpen:open,operational:open?'temporarily_unavailable':'unverified',budgetState:provider==='gateway'&&settings.enabled?(available===null?'unknown':available===0n?'blocked':'available'):'not_applicable',lastVerifiedAt:null,externalBalanceUsd:null,tasks:tasks.filter(t=>t.candidates.some(c=>c.provider===provider&&(!variant||c.gateway===variant))).map(t=>t.key)};
   });
   // Company view reveals effective routing and governing restrictions, never the shared budget, keys or endpoints.
   return {v:1,at:new Date().toISOString(),scope:company?'company':'instance',revision:settingsRevision(instance,row),source:cfg.source,profile:settings.profile,enabled:settings.enabled,context:contextPolicy(settings,runtime.env),execution:{homeToolRounds:HOME_TOOL_ROUNDS,chatToolRounds:CHAT_TOOL_ROUNDS,policy:'strict'},fallback:settings.advanced.fallback,routing:settings.advanced.routing,privacy:settings.privacy.classes,tasks,providers,resultSets:{ttlSeconds:86400,maxMembers:20000,perOwner:32,perCompany:128,revalidation:'all_members',certification:'MI01-E'},telemetry:{source:'best_effort',coverage:'MirAI runs only; historical fields may be unknown'}};

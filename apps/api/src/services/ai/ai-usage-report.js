@@ -78,7 +78,7 @@ export function createAiUsageReport({ prisma, runtime }) {
       const cfg = runtime.configFor(companyId);
       if (cfg.source === "custom") b = await runtime.budget.state({ kind: "company", companyId, limit: { limitMicro: cfg.settings.budget.monthlyUsd ? usdToMicro(cfg.settings.budget.monthlyUsd) : null, timeZone: cfg.settings.budget.timeZone } });
       else if (cfg.quotaUsd) b = await runtime.budget.state({ kind: "quota", companyId, limit: { limitMicro: usdToMicro(cfg.quotaUsd), timeZone } });
-      else b = { period: null, limitMicro: null, committed: 0n, reserved: 0n, uncertain: 0n, pending: 0n, reconciled: 0n, availableMicro: null };
+      else b = { period: null, limitMicro: null, committed: null, reserved: null, uncertain: null, pending: null, reconciled: null, availableMicro: null };
     }
     const groupOut = (rows) => rows.map((r) => ({ key: r.key, operations: r.operations, costUsd: usd(r.charged), inputTokens: num(r.input_tokens), outputTokens: num(r.output_tokens), failures: r.failures }));
     return {

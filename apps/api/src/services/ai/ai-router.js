@@ -210,7 +210,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
           const next = targets[i + 1];
           const recovery = recoveryDecision({ reason: stopReason, partial: err?.partial !== undefined, cancelled: signal?.aborted === true,
             fallback: !routePlan.pin && cfg?.settings?.advanced?.fallback !== false, contextRecoveries: op.routing.contextRecoveries,
-            nextPaid: next?.paid === true, unknownHistory: op.unknownHistory === true,
+            nextPaid: next?.paid === true, nextAvailable: Boolean(next), unknownHistory: op.unknownHistory === true,
             exposureChanges: Boolean(next && next.provider !== target.provider && next.privacy !== 'local') });
           // Preflight capability selection consumes no context recovery; a confirmed provider context error does.
           const preflight = err instanceof AiStopError && ['context_window','unsupported_capability','output_limit','privacy_restricted'].includes(stopReason) && decision.admitted === false
