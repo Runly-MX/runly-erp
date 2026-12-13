@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { inspectMotionInventory } from './motion-inventory.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const KB = 1024
@@ -101,7 +102,15 @@ if (distArg > 0) {
   ok(`login static JS closure within ${kb(BUDGET.closureJsGzipBytes)} gzip`, jsGzip <= BUDGET.closureJsGzipBytes, kb(jsGzip))
   const closureText = [...seen].map((f) => readFileSync(join(dist, f), 'utf8')).join('\n')
   const closureNames = [...seen].map((f) => f.replace('assets/', ''))
+  let inventory = null
+  try { inventory = JSON.parse(readFileSync(join(dist, 'bundle-module-inventory.json'), 'utf8')) } catch { /* missing or malformed: fail closed */ }
+  const motion = inspectMotionInventory(inventory, seen)
+  ok('bundler module inventory covers the login closure', motion.valid, motion.valid ? '' : 'build with RUNLY_PERF_GRAPH=1')
   for (const [name, { chunk, content }] of Object.entries(HEAVY)) {
+    if (name === 'motion/react') {
+      ok(`${name} is not in the login static closure`, motion.valid && motion.exists && motion.leaked.length === 0, motion.leaked.join(', ') || (!motion.exists ? 'no Motion package found in the build inventory' : 'verified package identities'))
+      continue
+    }
     // A rule that matches nothing anywhere in the build is stale and would make the guard vacuous.
     const exists = (chunk && assets.some((f) => chunk.test(f))) || (content && assets.some((f) => content.test(readFileSync(join(dist, 'assets', f), 'utf8'))))
     const leaked = [...(chunk ? closureNames.filter((f) => chunk.test(f)) : []), ...(content && content.test(closureText) ? ['(content signature)'] : [])]

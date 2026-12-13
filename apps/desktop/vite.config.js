@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "url";
 import { dirname, resolve } from "path";
+import { moduleInventoryPlugin } from './scripts/lib/module-inventory.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -87,6 +88,7 @@ export default defineConfig({
   // Read shared monorepo env vars from repository root (.env, .env.local, etc.).
   envDir: "../..",
   plugins: [
+    ...(process.env.RUNLY_PERF_GRAPH === '1' ? [moduleInventoryPlugin()] : []),
     nativeHostHeaders(),
     tailwindcss(),
     react(),
@@ -161,6 +163,8 @@ export default defineConfig({
       "@runly/module-engine": resolve(__dirname, "../../packages/module-engine/src/index.js"),
       "@runly/sdk": resolve(__dirname, "../../packages/sdk/src/index.js"),
       // Before "@runly/ui": aliases match by prefix, first entry wins.
+      "@runly/ui/dialogs/bug-report": resolve(__dirname, "../../packages/ui/src/components/BugReportDialog.jsx"),
+      "@runly/ui/dialogs/avatar-crop": resolve(__dirname, "../../packages/ui/src/components/AvatarCropDialog.jsx"),
       "@runly/ui/integration-blueprints": resolve(__dirname, "../../packages/ui/src/integrations/inventory/index.js"),
       "@runly/ui/connection-format": resolve(__dirname, "../../packages/ui/src/integrations/connectionFormat.js"),
       "@runly/ui/integrations": resolve(__dirname, "../../packages/ui/src/integrations/index.js"),

@@ -10,6 +10,8 @@
   "exports": {
     ".": "./src/index.js",
     "./icons": "./src/lib/icon-library/index.js",
+    "./dialogs/bug-report": "./src/components/BugReportDialog.jsx",
+    "./dialogs/avatar-crop": "./src/components/AvatarCropDialog.jsx",
     "./theme.css": "./src/tailwind-theme.css",
     "./primitives": "./src/primitives.js",
     "./runtime-adapters": "./src/lib/module-runtime/RuntimeAdapters.jsx",

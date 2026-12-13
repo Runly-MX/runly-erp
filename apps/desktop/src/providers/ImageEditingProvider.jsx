@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AvatarCropDialog, ViewerImageEditingContext } from "@runly/ui";
+import { ViewerImageEditingContext } from "@runly/ui";
 import { toast } from "sonner";
 import { useAuth } from "../auth/AuthProvider";
 import { runly } from "../lib/runly";
+const AvatarCropDialog = lazy(() => import('@runly/ui/dialogs/avatar-crop').then(module => ({ default: module.AvatarCropDialog })));
 
 // Turns on the image editor ("Editar") in every AdvancedFileViewer that shows a
 // FileAsset image. The API decides who may edit each file (per-module
@@ -66,7 +67,7 @@ export function ImageEditingProvider({ children }) {
   return (
     <ViewerImageEditingContext.Provider value={value}>
       {children}
-      <AvatarCropDialog open={Boolean(avatarFile)} onOpenChange={(next) => !next && setAvatarFile(null)} file={avatarFile} busy={avatarBusy} onConfirm={confirmAvatar} />
+      {avatarFile && <Suspense fallback={null}><AvatarCropDialog open onOpenChange={(next) => !next && setAvatarFile(null)} file={avatarFile} busy={avatarBusy} onConfirm={confirmAvatar} /></Suspense>}
     </ViewerImageEditingContext.Provider>
   );
 }

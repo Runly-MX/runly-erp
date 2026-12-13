@@ -278,6 +278,9 @@ function ImageGridTile({
   canMoveDown = false,
   onMoveUp,
   onMoveDown,
+  canRemove = false,
+  removing = false,
+  onRemove,
 }) {
   const [imgErr, setImgErr] = useState(false);
   const isVideo = String(mimeType ?? "").startsWith("video/");
@@ -314,6 +317,23 @@ function ImageGridTile({
           </div>
         ) : null}
       </button>
+
+      {canRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          disabled={removing}
+          title="Quitar"
+          aria-label={`Quitar ${item.fileName ?? "imagen"}`}
+          className="absolute bottom-1 right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-100 backdrop-blur-sm transition-opacity hover:bg-red-600 focus-visible:opacity-100 disabled:opacity-60 sm:opacity-0 sm:group-hover:opacity-100"
+        >
+          {removing ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Trash2 className="h-3.5 w-3.5" />
+          )}
+        </button>
+      )}
 
       {canManageCover && (
         <>
@@ -496,6 +516,9 @@ function AssociatedFilesList({
                     canMoveDown={canManageCover && index < images.length - 1}
                     onMoveUp={() => onMoveImage?.(item, -1)}
                     onMoveDown={() => onMoveImage?.(item, 1)}
+                    canRemove={canWrite && canRemoveItem(item)}
+                    removing={removingId === item.id}
+                    onRemove={() => onRemove(item)}
                   />
                 );
               })}

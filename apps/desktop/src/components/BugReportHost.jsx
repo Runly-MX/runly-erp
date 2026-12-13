@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { BugReportDialog, onBugReportRequest } from "@runly/ui";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { onBugReportRequest } from "@runly/ui";
 import { useAuth } from "../auth/AuthProvider";
 import { runly } from "../lib/runly";
 
 const MAX_SCREENSHOT_LENGTH = 2_800_000;
+const BugReportDialog = lazy(() => import('@runly/ui/dialogs/bug-report').then(module => ({ default: module.BugReportDialog })));
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -102,7 +103,9 @@ export function BugReportHost() {
     }
   }
 
+  if (!request) return null;
   return (
+    <Suspense fallback={null}>
     <BugReportDialog
       open={Boolean(request)}
       onOpenChange={(open) => { if (!open) close(); }}
@@ -117,5 +120,6 @@ export function BugReportHost() {
       submitting={submitting}
       error={error}
     />
+    </Suspense>
   );
 }
