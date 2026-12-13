@@ -37,6 +37,7 @@ async function harness(t, deployment, { isLinux = true, environment = {} } = {})
   await fs.copyFile(new URL(`../.env.${deployment}.example`, import.meta.url), envExampleFile);
   const context = vm.createContext({
     fs, path, crypto, ...livekit, ...envCompat, ...backupConfig, ...trustedProxies, parseOfficeEnv, OFFICE_ENV_KEYS,
+    ensureTrustedProxiesDefault: (file, options) => trustedProxies.ensureTrustedProxiesDefault(file, { ...options, cidrs: () => [] }),
     process: { env: { ...environment } }, console: { log() {}, warn() {} },
     isLinux, installerDir: root, localEnvFile: envFile, envExampleFile,
     liveKitConfigFile: yamlFile,

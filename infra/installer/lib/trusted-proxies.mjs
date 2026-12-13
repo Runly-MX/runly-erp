@@ -80,7 +80,7 @@ export async function restoreLatestEnvBackup(envFile, { root = path.dirname(envF
 
 // Docker networks of an existing container as network CIDRs (IPv4). Read-only.
 export function dockerNetworkCidrs(container) {
-  const r = spawnSync('docker', ['inspect', container, '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}/{{.IPPrefixLen}} {{end}}'], { encoding: 'utf8' });
+  const r = spawnSync('docker', ['inspect', container, '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}/{{.IPPrefixLen}} {{end}}'], { encoding: 'utf8', timeout: 5000, windowsHide: true });
   if (r.status !== 0) return [];
   return [...new Set(r.stdout.trim().split(/\s+/).map(entry => {
     const [ip, bits] = entry.split('/'), n = Number(bits), p = ip.split('.').map(Number);
