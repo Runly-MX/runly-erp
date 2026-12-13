@@ -24,6 +24,7 @@ export async function bootPurchasesStack({ keep = process.argv.includes('--keep'
     if (!keep) await stack.close()
   }
   try {
+    await stack.prepareImages()
     await stack.compose(['up', '-d', '--wait', '--wait-timeout', '180', 'supabase-db', 'supabase-auth', 'supabase-rest', 'supabase-realtime', 'supabase-storage', 'supabase-kong'], { log: join(stack.directory, 'startup.log') })
     await stack.verifyTarget()
     const prismaCli = createRequire(resolve('package.json')).resolve('prisma/build/index.js')

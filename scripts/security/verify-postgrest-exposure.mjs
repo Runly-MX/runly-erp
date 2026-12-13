@@ -21,6 +21,7 @@ const stack = await createStudioStack({ apiImage: 'runly-security-unused:local' 
 const q = (sql, params) => stack.pool.query(sql, params)
 const { check, report } = checks()
 try {
+  await stack.prepareImages()
   await stack.compose(['up', '-d', '--wait', '--wait-timeout', '180', 'supabase-db', 'supabase-auth', 'supabase-rest', 'supabase-realtime', 'supabase-storage', 'supabase-kong'], { log: join(stack.directory, 'startup.log') })
   await stack.verifyTarget()
   const dbUrl = `postgresql://postgres:${stack.secret.SUPABASE_POSTGRES_PASSWORD}@127.0.0.1:${stack.ports.db}/postgres`

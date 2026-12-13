@@ -44,7 +44,7 @@ export function createLabDocker({ owner, socket = process.env.RUNLY_LAB_ENGINE =
     const check = await request('GET', `/${type}/${id}${type === 'containers' ? '/json' : ''}`);
     if (check.status !== 404) throw new Error('Lab removal not verified');
   }
-  async function bridge(ip, port) {
+  async function bridge(ip, port, localPort = 0) {
     if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip) || !Number.isInteger(port)) throw new Error('Invalid owned lab endpoint');
     const children = new Set(), sockets = new Set();
     const server = net.createServer(client => {
@@ -59,7 +59,8 @@ export function createLabDocker({ owner, socket = process.env.RUNLY_LAB_ENGINE =
       child.on('error',()=>client.destroy()); child.on('close',()=>{children.delete(child);client.destroy();});
       client.on('close',()=>{sockets.delete(client);child.kill();});
     });
-    await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+    if (!Number.isInteger(localPort) || localPort < 0 || localPort > 65535) throw new Error('Invalid local lab port');
+    await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(localPort,'127.0.0.1',resolve);});
     return {port:server.address().port,close:async()=>{for(const s of sockets)s.destroy();for(const c of children)c.kill();await new Promise(resolve=>server.close(resolve));}};
   }
   return { request, remove, bridge };

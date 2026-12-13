@@ -22,6 +22,7 @@ export async function bootSecurityStack({ modulesDir = null, beforeApi = null, k
     if (!keep) await stack.close()
   }
   try {
+    await stack.prepareImages()
     await stack.compose(['up', '-d', '--wait', '--wait-timeout', '180', ...SERVICES], { log: join(stack.directory, 'startup.log') })
     await stack.verifyTarget()
     const dbUrl = `postgresql://postgres:${stack.secret.SUPABASE_POSTGRES_PASSWORD}@127.0.0.1:${stack.ports.db}/postgres`

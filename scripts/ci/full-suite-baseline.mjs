@@ -4,12 +4,17 @@
 // Baseline: docs/audits/evidence/suite-failures-baseline.txt (one failing test name per line; "[file] path" for a file that fails as a whole).
 // Known failures stay visible there; a NEW failure fails the gate, and a baseline entry that now passes is reported so the list shrinks.
 import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { tapDiagnostics } from './tap-diagnostics.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const baselinePath = join(root, 'docs/audits/evidence/suite-failures-baseline.txt')
+// Private diagnostics retain TAP locations, skip reasons and child failures.
+// No test output is silently discarded when the aggregate gate fails.
+const reportDir = process.env.RUNLY_SUITE_REPORT_DIR ? resolve(process.env.RUNLY_SUITE_REPORT_DIR) : null
+if (reportDir) mkdirSync(reportDir, { recursive: true })
 // Default test discovery from the repository root (node_modules excluded). Directory arguments are treated as files by `node --test`.
 // Same files `node --test` finds by default (tracked or new, not ignored), except the laboratory orchestrators in scripts/test-*.mjs:
 // they start Docker stacks and need RUNLY_HUB_REPO or other lab environment, so they are run by their own commands (docs/audits/RUNLY_RC_ACCEPTANCE_CHECKLIST.md), not as unit tests.
@@ -20,9 +25,12 @@ const files = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-s
 let output = ''
 const totals = { tests: 0, pass: 0, fail: 0, skipped: 0 }
 for (let i = 0; i < files.length; i += 100) {
-  const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files.slice(i, i + 100)], { cwd: root, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 })
+  const env = { ...process.env }
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[key]
+  const run = spawnSync(process.execPath, ['--test', '--test-concurrency=2', '--test-reporter=tap', ...files.slice(i, i + 100)], { cwd: root, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   const chunk = `${run.stdout ?? ''}
 ${run.stderr ?? ''}`
+  if (reportDir) writeFileSync(join(reportDir, `batch-${i / 100 + 1}.tap`), chunk)
   const seen = Object.fromEntries([...chunk.matchAll(/^# (tests|pass|fail|skipped) (\d+)/gm)].map((m) => [m[1], Number(m[2])]))
   if (run.error || seen.tests === undefined) { console.error(`Suite batch ${i / 100 + 1} produced no summary (${run.error?.message ?? `exit ${run.status}`}).`); process.exit(2) }
   for (const key of Object.keys(totals)) totals[key] += seen[key] ?? 0
@@ -39,6 +47,10 @@ for (const line of output.split(/\r?\n/)) {
   failing.add(/(?:^|[\\/])[\w.-]+\.(?:test\.)?(?:js|mjs)$/.test(name) && /[\\/]/.test(name) ? `[file] ${name.replaceAll('\\\\', '\\')}` : name)
 }
 console.log(`Suite: ${totals.tests ?? '?'} tests, ${totals.pass ?? '?'} pass, ${totals.fail ?? '?'} fail, ${totals.skipped ?? '?'} skipped; ${failing.size} distinct failing names`)
+if (reportDir) {
+  const sourceSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim()
+  writeFileSync(join(reportDir, 'summary.json'), JSON.stringify({ sourceSha, platform: process.platform, node: process.version, totals, failing: [...failing], ...tapDiagnostics(output) }, null, 2))
+}
 if (process.argv.includes('--write')) {
   writeFileSync(baselinePath, [...failing].sort().join('\n') + '\n')
   console.log(`Baseline written: ${failing.size} entries`)

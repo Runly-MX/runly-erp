@@ -62,3 +62,11 @@ jobs:
         run: node scripts/security/verify-postgrest-exposure.mjs
       - name: Home and MirAI security gate (tenant isolation, history after revocation, files, proposals, provider payloads)
         run: pnpm verify:home-security
+      - name: Retain redacted bootstrap diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: security-bootstrap-${{ github.sha }}
+          path: .artifacts/studio/*/startup-diagnostic.json
+          retention-days: 3
+          if-no-files-found: warn

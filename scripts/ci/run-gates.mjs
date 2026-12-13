@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const tier = process.argv[2]
@@ -61,14 +62,19 @@ const FAST = [
 
 const dist = join(tmpdir(), `runly-gates-dist-${process.pid}`)
 const RELEASE = [
-  ['web build', node, ['scripts/build-web.mjs', '--outDir', dist, '--emptyOutDir'], { cwd: join(root, 'apps/desktop') }],
+  ['web build', node, ['scripts/build-web.mjs', '--outDir', dist, '--emptyOutDir'], { cwd: join(root, 'apps/desktop'), env: { ...process.env, RUNLY_PERF_GRAPH: '1' } }],
   ['performance guards (built bundle)', node, ['scripts/ci/perf-guards.mjs', '--dist', dist]],
   ['security suites', 'pnpm', ['test:security'], { shell: process.platform === 'win32' }],
+  ['source secret scan', node, ['scripts/check-repository-privacy.mjs', '--secrets']],
 ]
 if (process.env.RUNLY_CONTRACT_API) {
   RELEASE.push(['HTTP payload and authorization contract', node, ['docs/audits/perf-f3/scripts/http-contract.mjs', process.env.RUNLY_CONTRACT_API]])
 }
-if (flag('--full-suite')) RELEASE.push(['full suite: no new failures against the baseline', node, ['scripts/ci/full-suite-baseline.mjs']])
+if (flag('--full-suite')) {
+  RELEASE.push(['storefront SDK published entrypoints', node, ['build.mjs'], { cwd: join(root, 'packages/storefront-sdk') }])
+  const browserModule = join(dirname(createRequire(import.meta.url).resolve('playwright/package.json')), 'index.mjs')
+  RELEASE.push(['full suite: no new failures against the baseline', node, ['scripts/ci/full-suite-baseline.mjs'], { env: { ...process.env, RUNLY_BROWSER_TEST_MODULE: browserModule, RUN_VISITOR_BROWSER_TESTS: '1' } }])
+}
 
 const steps = (tier === 'fast' ? FAST : [...FAST, ...RELEASE]).filter(([name]) => !only || name.includes(only))
 const failFast = flag('--fail-fast')
@@ -76,7 +82,7 @@ const rows = []
 for (const [name, cmd, args, options = {}] of steps) {
   const started = Date.now()
   console.log(`\n=== ${name}`)
-  const run = spawnSync(cmd, args, { cwd: options.cwd ?? root, stdio: 'inherit', shell: options.shell ?? (process.platform === 'win32' && cmd.endsWith('.cmd')), env: process.env })
+  const run = spawnSync(cmd, args, { cwd: options.cwd ?? root, stdio: 'inherit', shell: options.shell ?? (process.platform === 'win32' && cmd.endsWith('.cmd')), env: options.env ?? process.env })
   const pass = run.status === 0
   rows.push({ name, pass, seconds: Math.round((Date.now() - started) / 1000) })
   if (!pass && failFast) break

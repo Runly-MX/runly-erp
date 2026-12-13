@@ -29,11 +29,24 @@ const sim = createServer((req, res) => {
     const body = JSON.parse(raw || '{}')
     calls.push({ provider, text: raw, body })
     if (delayMs && !(body.messages ?? []).some((m) => m.role === 'tool')) await new Promise((r) => setTimeout(r, delayMs))
-    const toolDone = (body.messages ?? []).some((m) => m.role === 'tool')
-    const plan = scenario && (!toolDone || scenario.multi) ? scenario(body) : null
+    // Replayed history may contain tools from earlier turns. The simulator's
+    // state machine tracks this turn only; captured provider payloads stay intact.
+    const messages = body.messages ?? []
+    const lastUser = messages.findLastIndex(message => message.role === 'user')
+    const current = messages.filter((message, index) => message.role === 'system' || index >= lastUser)
+    const toolDone = current.some((m) => m.role === 'tool')
+    const plan = scenario && (!toolDone || scenario.multi) ? scenario({ ...body, messages: current }) : null
     const message = Array.isArray(plan)
       ? { role: 'assistant', content: '', tool_calls: plan.map((p, i) => ({ id: `call_${calls.length}_${i}`, type: 'function', function: { name: p.name, arguments: JSON.stringify(p.args ?? {}) } })) }
       : { role: 'assistant', content: typeof plan === 'string' ? plan : (toolDone && finalText ? finalText : 'Respuesta sintetica.') }
+    if (body.stream) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+      const delta = { ...message, ...(message.tool_calls ? { tool_calls: message.tool_calls.map((call, index) => ({ index, ...call })) } : {}) }
+      res.write(`data: ${JSON.stringify({ id: `gen-${calls.length}`, choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`)
+      res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: Array.isArray(plan) ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 900, completion_tokens: 20, total_tokens: 920, cost: 0.00002 } })}\n\n`)
+      res.end('data: [DONE]\n\n')
+      return
+    }
     json(res, 200, {
       id: `gen-${calls.length}`, object: 'chat.completion', model: body.model,
       choices: [{ index: 0, message, finish_reason: Array.isArray(plan) ? 'tool_calls' : 'stop' }],
