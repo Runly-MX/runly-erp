@@ -116,3 +116,32 @@ Plan concreto de CP2 (orden):
 ## 11. Plan de CP3 (Edge), sin iniciar
 
 Requiere CP2. Pasos: (1) delegaciones y cupos de Edge a milésimas con unidad y generación (migración de `edge_stock_delegation`/`edge_stock_release`, evento de protocolo versionado); (2) el motor comercial compartido del Edge ya valida con `commerce-quantity`: habilitar `project` para dos cajas reales con 1 kg y dos solicitudes simultáneas de 0.600; (3) contingencia con cupos fraccionarios (agotamiento exacto, no liberar por expiración, devoluciones bloqueadas); (4) sincronización Edge-central con acuses y paquetes de recuperación que conserven cantidad, unidad y precisión originales.
+
+## 12. CP2 - POS nativo fraccionario (2026-12-12)
+
+Commits locales: CP2-A `0d6ab8cdf`, CP2-B `972084962`, CP2-C `c782d2236`. Sin push, sin despliegue, sin bases compartidas.
+
+### CP2-A - SQLite y Rust: APTO en laboratorio
+- Migracion `018_exact_quantities`: cantidades de carrito, reservaciones, cupos y consumos pasan a milesimas enteras (`i64`), con columnas `quantity_unit/min/step` en catalogo y planificacion. Los triggers de inmutabilidad se recrean dentro de la misma transaccion; el runner conserva el snapshot `.pre-v18`, `foreign_key_check` y `SCHEMA_TOO_NEW`. Se agenda una descarga completa del catalogo (`catalog_force_full`).
+- Laboratorio `apps/local-runtime/scripts/f05c0-sqlite-history.mjs`: el runtime anterior (`571ed9d56`, v17) escribe un almacen poblado (ventas, devolucion, carrito suspendido, cupo, folios, operaciones pendientes, identidades, plantillas, trabajo UNKNOWN, configuracion de perifericos); el runtime actual lo migra. Verifica filas y bytes de cada tabla sin cambio salvo la escala x1000, operaciones firmadas intactas (payload y `consumption` numerico sin `quantityContract`), atomicidad ante fallo, y que el runtime anterior responde `SCHEMA_TOO_NEW`. Resultado: HISTORY LAB OK.
+- Vectores compartidos: 32 (25 + 7 de limites/forma canonica) con resultados identicos en JS y Rust.
+- Rust completo: 146 pasan, 0 fallan, 7 ignoradas (laboratorios que corren aparte).
+
+### CP2-B - Motor autonomo, cupos y consolidacion: APTO en laboratorio (PostgreSQL desechable)
+- Mismo motor: `cart_add_qty` (cantidad explicita; `None` solo para pieza), `cart_set_qty_text`, `cart_quote_line`, `cart_add_weight`. Importes en milesimas por centavos, mitad hacia arriba por linea. 0.850 kg x 89.90 = 76.42; cupo 5 -> 4.150. Doscientas ventas de 0.001 no derivan.
+- Excepcion historica conservada: pieza sin control de existencias acepta fracciones. Edge y contingencia rechazan medidos (`FRACTIONAL_NOT_AVAILABLE_IN_MODE`). Devoluciones fraccionarias sin conexion: `FRACTIONAL_REFUND_NOT_AVAILABLE` (CP4).
+- Central: `pos_terminal_stock_quota` y su bitacora a `numeric(14,3)` (migracion `20270218000000`), trigger que exige enteros para pieza. Capacidad `x-runly-quantity: exact-v1`: un cliente sin ella no recibe articulos ni cupos medidos; una venta medida sin `quantityContract` se rechaza `UNIT_NOT_SUPPORTED_OFFLINE` (GRAVE).
+- Suites PostgreSQL (`verify-f05c0-autonomous.mjs`): cupos, sincronizacion comercial, devoluciones, recorrido en linea CP1 y 6 pruebas nuevas de consolidacion fraccionaria (venta, reintento sin duplicado, dos terminales con cupos independientes, agotamiento exacto, consumidor incompatible).
+
+### CP2-C - Interfaz, bascula y documentos: NO VERIFICADO EN BINARIO
+Implementado: fila de captura (`ui/pos-quantity.js`) con unidad, precio por unidad, minimo, incremento, disponibilidad e importe previo; el escaneo de un articulo medido no agrega nada; Enter en la fila agrega la linea y no abre cobro; teclado numerico tactil; lectura de bascula en dos pasos ("Leer bascula", "Aplicar peso") con las reglas de `scale::check_for_sale` (autorizada, valida, estable, vigente 3 s, minimo e incremento, un uso por lectura). Comprobante estandar, plantilla, ESC/POS (`receipt.rs`, `receipt_template.rs`, `receipt-layout.js`) y pantalla de cliente muestran cantidad exacta y unidad. Las pruebas Rust cubren el motor y las reglas de peso (9 en `fractional.rs`); los renderizadores tienen sus vectores JS/Rust.
+Falta: ninguna de la interfaz se ejecuto en el binario real. La plantilla incompatible con aviso explicito en la UI no se agrego (se usa el formato estandar).
+
+### CP2-D - Laboratorio integrado y rendimiento: NO EJECUTADO
+`apps/local-runtime/scripts/f05c0-pos-lab.mjs` esta escrito (aprovisionamiento, descarga, escaneo, captura, bascula simulada estable/inestable/caducada, carrito mixto, cupo insuficiente y agotamiento, reinicio, consolidacion con reintento, oraculo independiente, medicion p50/p95 debug y release). Dos corridas quedaron colgadas antes de su primer paso porque el daemon de Docker dejo de responder (`docker ps` sin respuesta); no reinicie Docker Desktop del usuario. Sin esa corrida no hay evidencia de UI, de la prueba de Windows, ni mediciones de rendimiento (300 ms p95 sin medir). Reproducir: con Docker operativo, `cargo build` (target-pos), `node apps/local-runtime/scripts/build-pos.mjs lab`, `node apps/local-runtime/scripts/f05c0-pos-lab.mjs`. El laboratorio nunca ha pasado; es posible que requiera ajustes de selectores.
+
+### Coordinacion F05-A
+No se localizo Commerce Analytics: ningun commit ni documento de F05-A del dominio (el unico "F05-A" del historial es de Runly Bump, ajeno). El anexo 46 sigue provisional. Contratos afectados a coordinar: cantidades vendidas por unidad, costo por unidad, inventario.
+
+### Bloqueos vigentes
+Devoluciones fraccionarias sin conexion (CP4), Edge y contingencia fraccionarios (CP3), conversion entre unidad base y comercial, plantilla incompatible con aviso en pantalla, CP0 residual de Ticket Designer, certificacion fisica y metrologica. Produccion y piloto: NO APTO.
