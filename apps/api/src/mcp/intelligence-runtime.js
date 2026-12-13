@@ -31,7 +31,7 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
     insist(auth.scopes.includes('files:read') && row.payload.scopes.includes('files:read'), 'insufficient_scope', 'Se requiere files:read.', 403);
     const access = !fresh && auth.access ? auth.access : createMcpAccess(prisma, new Map()), a = await access.company(auth.authUserId, companyId, 'files.assets.read');
     await access.module(a, 'runly.files');
-    return { a, loadedSources: new Map(), loadedResults: new Map(), auth: { ...auth, scopes: auth.scopes.filter(s => row.payload.scopes.includes(s)) }, scope: { ownerId: auth.authUserId, grantId: auth.grantId, companyId }, args: { authUserId: auth.authUserId, activeContext: { companyId, profileId: a.actorProfileId, isAdmin: a.isAdmin, permissionSet: a.permissionSet } } };
+    return { a, access, loadedSources: new Map(), loadedResults: new Map(), auth: { ...auth, scopes: auth.scopes.filter(s => row.payload.scopes.includes(s)) }, scope: { ownerId: auth.authUserId, grantId: auth.grantId, companyId }, args: { authUserId: auth.authUserId, activeContext: { companyId, profileId: a.actorProfileId, isAdmin: a.isAdmin, permissionSet: a.permissionSet } } };
   }
   async function authorizedFile(ctx, id) {
     const f = await files.getById({ ...ctx.args, id });
@@ -59,7 +59,7 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
     let document = s.document;
     if (s.tempJobId) document = { ...document, ...await content.temp.status({ companyId: ctx.scope.companyId, profileId: ctx.a.actorProfileId }, hash(ctx.auth.grantId), s.tempJobId, { unit, includeGeometry: unit != null }) };
     if (s.indexed) document = { ...document, ...await content.result({ ...ctx.args, id: s.fileId }, { unit }) };
-    if (s.fileId) insist((await authorizedFile(ctx, s.fileId)).contentRevision === s.revision, 'source_changed', 'El archivo cambió.', 409);
+    if (s.fileId && (s.tempJobId || s.indexed)) insist((await authorizedFile(ctx, s.fileId)).contentRevision === s.revision, 'source_changed', 'El archivo cambió.', 409);
     const result = { row, source: s, document };
     ctx.loadedSources.set(cacheKey, result);
     return result;
@@ -137,7 +137,8 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
     const tool = intelligenceTools().find(t => t.name === name);
     insist(tool, 'not_found', 'Herramienta no disponible.', 404);
     args = tool.inputSchema.parse(args);
-    const ctx = await context(auth, args.companyId), op = args.request.operation, input = args.request.input;
+    const op = args.request.operation, input = args.request.input;
+    const ctx = await context(auth, args.companyId, { fresh: ['result_read','result_status','result_export'].includes(op) });
     insist(!args.files?.length || op === 'sources_analyze', 'invalid_sources', 'Los archivos solo se transfieren a sources_analyze.');
     if (op === 'intelligence_capabilities') {
       const policy = await content.effective(args.companyId);

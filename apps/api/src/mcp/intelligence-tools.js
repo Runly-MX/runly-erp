@@ -47,7 +47,7 @@ export const runOperations = [
     delimiter: z.enum([',', ';', '\t', '|']).default(','), rules: normalization.default({}),
   }) },
   { name: 'source_rows', permission: 'files.assets.read', inputSchema: z.strictObject({ rows: z.array(z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,59}$/), z.string().max(2000))).min(1).max(200) }) },
-  { name: 'search_start', permission: 'files.assets.read', inputSchema: z.strictObject({ scope: z.strictObject(fileScope),
+  { name: 'search_start', permission: 'files.assets.read', inputSchema: z.strictObject({ scope: z.strictObject(fileScope), continuationResultId: handle.optional(),
     terms: z.array(z.string().min(1).max(255)).min(1).max(250).optional(), termsSourceId: handle.optional(), termField: z.string().max(60).default('serial'),
     termsOffset: z.number().int().min(0).max(9999).default(0), termsLimit: z.number().int().min(1).max(10000).default(10000),
     match: z.enum(['exact', 'contains', 'phrase', 'fulltext']).default('exact'), approximate: z.boolean().default(false), rules: normalization.default({}),

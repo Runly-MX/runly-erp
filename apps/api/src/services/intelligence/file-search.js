@@ -11,10 +11,11 @@ export function createFileSearch({ prisma, discovery, content }) {
       FROM runly_content.job j JOIN file_asset f ON f.id=j.file_id
       WHERE j.file_id=ANY(${ids}::uuid[]) AND j.company_id=f.entity_id AND j.revision=f.content_revision AND j.object_key=f.object_key ORDER BY j.file_id`;
   }
-  async function capture(ctx, scope, searchIn = 'content') {
+  async function capture(ctx, scope, searchIn = 'content', after = null) {
     const filter = await discovery.where(ctx, scope);
     if (scope.evidenceClass === 'image') filter.AND.push({ mimeType: { startsWith: 'image/' } }, { mimeType: { not: 'image/svg+xml' } });
     if (scope.evidenceClass === 'document') filter.AND.push({ NOT: { mimeType: { startsWith: 'image/' } } });
+    if (after) filter.AND.push({ id: { gt: after } });
     const candidates = await prisma.fileAsset.findMany({ where: filter, orderBy: { id: 'asc' }, take: 1001 });
     const limited = candidates.length > 1000;
     let files = candidates.slice(0, 1000), ids = files.map(f => f.id);
@@ -58,16 +59,17 @@ export function createFileSearch({ prisma, discovery, content }) {
     // with published results too, so emptiness never falsely proves exhaustion.
     const publishedFiles = states.filter(j => j.published && !['empty'].includes(j.state)).length;
     const truncated = searchIn !== 'metadata' && (raw.length ? raw[0].allPages > raw.length : publishedFiles > 0);
-    const reasons = [...(limited ? ['SCOPE_LIMIT'] : []), ...(metadataLimited ? ['METADATA_BUDGET'] : []), ...(truncated ? ['CONTENT_BUDGET'] : []), ...(!enabled && searchIn !== 'metadata' ? ['INDEX_DISABLED'] : []),
+    const reasons = [...(limited ? ['SCOPE_LIMIT'] : []), ...(after ? ['SCOPE_CONTINUATION'] : []), ...(metadataLimited ? ['METADATA_BUDGET'] : []), ...(truncated ? ['CONTENT_BUDGET'] : []), ...(!enabled && searchIn !== 'metadata' ? ['INDEX_DISABLED'] : []),
       ...(scope.states?.length && searchIn !== 'metadata' ? ['PROCESSING_STATE_FILTER'] : []),
       ...(searchIn !== 'metadata' && files.some(f => !['done', 'empty'].includes(byId.get(f.id)?.state)) ? ['PROCESSING_INCOMPLETE'] : [])];
-    return { scope, searchIn, capturedAt: new Date().toISOString(), cohort: candidates.map(signature), cohortIds: candidates.slice(0, 1000).map(f => f.id), cohortJobs,
+    return { scope, searchIn, after, nextAfter: limited ? candidates[999].id : null, capturedAt: new Date().toISOString(), cohort: candidates.map(signature), cohortIds: candidates.slice(0, 1000).map(f => f.id), cohortJobs,
       policyEnabled: enabled, files: files.map(f => ({ id: f.id, signature: signature(f), revision: f.contentRevision,
       sha256: /^[a-f0-9]{64}$/i.test(f.checksum ?? '') ? f.checksum : null })), jobs: states, pages,
       coverage: { authorizedFilesEnumerated: files.length, examinedRecords: files.length, states: counts, exhaustive: reasons.length === 0, reasons, consistency: 'captured-current-revisions' } };
   }
   async function revalidate(ctx, snapshot) {
     const where = await discovery.where(ctx, snapshot.scope);
+    if (snapshot.after) where.AND.push({ id: { gt: snapshot.after } });
     const rows = await prisma.fileAsset.findMany({ where, orderBy: { id: 'asc' }, take: 1001 });
     if (JSON.stringify(rows.map(signature)) !== JSON.stringify(snapshot.cohort)) changed();
     if (snapshot.searchIn !== 'metadata' || snapshot.scope.states?.length) {
@@ -76,9 +78,9 @@ export function createFileSearch({ prisma, discovery, content }) {
       if ((await content.effective(ctx.scope.companyId)).searchEnabled !== snapshot.policyEnabled) changed();
     }
   }
-  async function search(ctx, input, terms) {
+  async function search(ctx, input, terms, after = null) {
     if (input.match !== 'exact' && terms.length > 50) throw Object.assign(new Error('Búsqueda parcial/frase/texto admite hasta 50 términos por lote.'), { status: 422, code: 'term_limit' });
-    const snapshot = await capture(ctx, input.scope, input.searchIn);
+    const snapshot = await capture(ctx, input.scope, input.searchIn, after);
     snapshot.channels = input.contentSources;
     const pages = snapshot.pages.filter(p => p.source === 'metadata' || input.contentSources.includes(p.source) || input.contentSources.includes('codes') && p.codes?.length).map(p => ({ ...p,
       text: p.source === 'metadata' || input.contentSources.includes(p.source) ? p.text : '', codes: input.contentSources.includes('codes') ? p.codes : [] }));
@@ -98,7 +100,7 @@ export function createFileSearch({ prisma, discovery, content }) {
     if (input.order === 'matches') rows.sort((a, b) => b.matches.length - a.matches.length || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
     await revalidate(ctx, snapshot);
     delete snapshot.pages;
-    return { snapshot, rows, coverage: { ...snapshot.coverage, resultsAvailable: rows.length }, duplicates: duplicateFiles(snapshot.files), terms: terms.length,
+    return { snapshot, rows, continuation: { more: Boolean(snapshot.nextAfter), nextAfter: snapshot.nextAfter, consistency: 'live-keyset-current-authorization' }, coverage: { ...snapshot.coverage, resultsAvailable: rows.length }, duplicates: duplicateFiles(snapshot.files), terms: terms.length,
       summary: Object.fromEntries(['found', 'possible_match', 'no_match_in_processed_sources', 'unverifiable'].map(s => [s, rows.filter(r => r.status === s).length])), algorithmVersion: 'literal-index-1' };
   }
   return { capture, search, revalidate };

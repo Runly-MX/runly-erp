@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createFileSearch } from '../services/intelligence/file-search.js';
 import { reconcileRows } from '../services/intelligence/reconcile.js';
 import { insist } from './config.js';
@@ -33,7 +34,7 @@ export function createIntelligenceJobs({ prisma, store, discovery, content, load
     ctx.loadedResults.set(resultId, row);
     return row;
   }
-  const resultSummary = (resultId, data) => ({ resultId, state: 'done', coverage: data.coverage, summary: data.summary ?? { terms: data.terms, resultsAvailable: data.rows.length }, batch: data.batch,
+  const resultSummary = (resultId, data) => ({ resultId, state: 'done', coverage: data.coverage, continuation: data.continuation ? { resultId, more: data.continuation.more, consistency: data.continuation.consistency } : undefined, summary: data.summary ?? { terms: data.terms, resultsAvailable: data.rows.length }, batch: data.batch,
     duplicateFiles: data.duplicates instanceof Array ? data.duplicates : undefined, untrusted: true, retainedMinutes: 45 });
   async function save(ctx, data, dependencies, parentResults = []) {
     const fresh = await context(ctx.auth, ctx.scope.companyId, { fresh: true });
@@ -57,7 +58,17 @@ export function createIntelligenceJobs({ prisma, store, discovery, content, load
       const allTerms = input.terms ?? source?.document.rows?.map(r => r.values[input.termField]);
       const terms = allTerms?.slice(input.termsOffset, input.termsOffset + input.termsLimit);
       insist(terms?.length && terms.length <= 10000 && terms.every(t => typeof t === 'string' && t.length > 0 && t.length <= 255), 'invalid_terms', 'Declara términos o una fuente estructurada válida.');
-      const data = await search.search(ctx, input, terms);
+      const { continuationResultId, ...binding } = input;
+      const fingerprint = createHash('sha256').update(JSON.stringify({ binding, terms })).digest('hex');
+      let after = null;
+      if (continuationResultId) {
+        const previous = (await get(ctx, continuationResultId)).payload.data;
+        insist(previous.searchFingerprint === fingerprint && previous.continuation?.more && previous.continuation.nextAfter,
+          'invalid_continuation', 'La continuaci?n debe conservar t?rminos, filtros y opciones de la b?squeda.');
+        after = previous.continuation.nextAfter;
+      }
+      const data = await search.search(ctx, input, terms, after);
+      data.searchFingerprint = fingerprint;
       data.batch = { termsOffset: input.termsOffset, termsTotal: allTerms.length,
         nextTermsOffset: input.termsOffset + terms.length < allTerms.length ? input.termsOffset + terms.length : null };
       if (input.termsOffset > 0 || data.batch.nextTermsOffset !== null) { data.coverage.exhaustive = false; data.coverage.reasons.push('TERMS_BATCH'); }
@@ -113,8 +124,8 @@ export function createIntelligenceJobs({ prisma, store, discovery, content, load
     // Stored reports are immutable. Validate their dependency graph once with
     // a fresh authorization snapshot immediately before delivery, rather than
     // doing the same traversal twice for every retained page.
-    const fresh = await context(ctx.auth, ctx.scope.companyId, { fresh: true });
-    const row = await get(fresh, input.resultId), data = row.payload.data;
+    // Runtime creates a fresh, uncached authorization context for these read operations.
+    const row = await get(ctx, input.resultId), data = row.payload.data;
     const result = { ...resultSummary(input.resultId, data), expiresAt: row.expiresAt };
     if (op !== 'result_status' && input.view !== 'summary') {
       const duplicates = Array.isArray(data.duplicates) ? data.duplicates : [...(data.duplicates?.expected ?? []).map(d => ({ ...d, side: 'expected' })), ...(data.duplicates?.observed ?? []).map(d => ({ ...d, side: 'observed' }))];

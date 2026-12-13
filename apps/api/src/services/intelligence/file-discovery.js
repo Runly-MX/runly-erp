@@ -49,8 +49,8 @@ export function createFileDiscovery({ prisma, files }) {
     if (input.fromDate && input.toDate && new Date(input.fromDate) > new Date(input.toDate)) fail('Rango de fechas no válido.', 422);
     const fc = await fileContext(ctx);
     // Scopes narrow the existing Files ACL; they never grant record access.
-    const moduleRows = await prisma.runlyModule.findMany({ where: { enabled: true, status: 'INSTALLED' }, select: { id: true, key: true, manifest: true } });
-    const disabled = await createCompanyModuleService({ prisma }).listDisabledModuleIds(ctx.scope.companyId);
+    const moduleRows = ctx.access ? await ctx.access.modules(ctx.a) : await prisma.runlyModule.findMany({ where: { enabled: true, status: 'INSTALLED' }, select: { id: true, key: true, manifest: true } });
+    const disabled = ctx.access ? new Set() : await createCompanyModuleService({ prisma }).listDisabledModuleIds(ctx.scope.companyId);
     const allowed = moduleRows.filter(m => !disabled.has(m.id) && ctx.auth.scopes.includes(`${m.key.replace(/^atlas\./, 'runly.').slice(6)}:read`) && typeof m.manifest?.acl?.module === 'string' && ctx.a.can(m.manifest.acl.module)).map(m => m.key);
     const constraints = [await files.visibility.listWhere(fc), { OR: [{ moduleKey: null }, { moduleKey: { in: [...new Set(['runly.files', 'atlas.files', ...allowed])] } }] }];
     if (input.folderId) constraints.push({ folderId: { in: await folderIds(ctx, input.folderId, input.recursive) } });
