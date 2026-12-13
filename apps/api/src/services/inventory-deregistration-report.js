@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { assertCompany } from './inventory-guards.js';
 import { scopeWhere } from './inventory-scope.js';
 import { createInventorySearch } from './inventory-search-service.js';
-import { tokenizeSearch } from '../lib/search-tokens.js';
+import { splitSearchTerms } from '../lib/search-tokens.js';
 import { DEREGISTRATION_REASONS } from './inventory-admin-service.js';
 
 const BAJA_ACTIONS = ['approve_deregistration', 'migrated'];
@@ -35,8 +35,8 @@ export function createInventoryDeregistrationReport({ prisma }) {
     if (f.reason) where.reason = f.reason;
     if (f.from || f.to) where.effectiveDate = { ...(f.from ? { gte: new Date(`${f.from}T00:00:00Z`) } : {}), ...(f.to ? { lte: new Date(`${f.to}T00:00:00Z`) } : {}) };
     if (term) {
-      const folioActs = await prisma.invDeregistrationAct.findMany({ where: { companyId, folio: { contains: term, mode: 'insensitive' } }, select: { id: true } });
-      const ids = tokenizeSearch(term).length ? await search.searchItemIds(companyId, term) : [];
+      const folioActs = await prisma.invDeregistrationAct.findMany({ where: { companyId, OR: splitSearchTerms(term).map((t) => ({ folio: { contains: t, mode: 'insensitive' } })) }, select: { id: true } });
+      const ids = await search.searchItemIds(companyId, term);
       where.OR = [{ itemId: { in: ids } }, ...(folioActs.length ? [{ actId: { in: folioActs.map((a) => a.id) } }] : [])];
     }
     const [total, events] = await Promise.all([

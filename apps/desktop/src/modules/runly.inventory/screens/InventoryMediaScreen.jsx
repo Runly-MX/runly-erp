@@ -113,7 +113,7 @@ export default function InventoryMediaScreen() {
           sortDir={sort}
           onSortDirChange={setSort}
           emptyDescription="Aquí aparecen las fotos y documentos que adjuntes a los activos."
-          toolbarStart={<SearchInput value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="Buscar por archivo, activo o número..." className="w-full sm:w-72" />}
+          toolbarStart={<SearchInput value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')} placeholder="Buscar por archivo, activo o serie (varios separados por coma)..." className="w-full sm:w-72" />}
         />
       )}
     </div>

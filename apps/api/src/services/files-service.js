@@ -6,7 +6,7 @@ import { publishDomainEvent } from "./domain-events/events.js";
 import { fileKindWhere } from "./files/query.js";
 import { toLocalIso, getOfficeFormat, OFFICE_FORMATS } from "@runly/core";
 import { IMAGE_VARIANTS, imageTransformsEnabled, signedUrlWithVariant, publicUrlWithVariant } from "../lib/image-variants.js";
-import { escapeLike, normalizeSearchText } from '../lib/search-tokens.js';
+import { escapeLike, normalizeSearchText, splitSearchTerms } from '../lib/search-tokens.js';
 import { createFilePreviews } from './files/previews.js';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
@@ -594,13 +594,13 @@ export function createFilesService({ prisma, supabaseAdmin }) {
       if (q) {
         // One company-scoped lookup avoids four searches per read and the
         // generic accent extension's 5,000-match truncation. ACL stays below.
-        const pattern = `%${escapeLike(normalizeSearchText(q))}%`;
+        const patterns = splitSearchTerms(q).map((t) => `%${escapeLike(normalizeSearchText(t))}%`);
         const matches = await prisma.$queryRaw`
           SELECT id FROM file_asset WHERE entity_id = ${companyId}::uuid AND (
-            atlas_unaccent(lower(coalesce(original_name, ''))) LIKE ${pattern} ESCAPE '\\' OR
-            atlas_unaccent(lower(coalesce(object_key, ''))) LIKE ${pattern} ESCAPE '\\' OR
-            atlas_unaccent(lower(coalesce(module_key, ''))) LIKE ${pattern} ESCAPE '\\' OR
-            atlas_unaccent(lower(coalesce(entity_type, ''))) LIKE ${pattern} ESCAPE '\\'
+            atlas_unaccent(lower(coalesce(original_name, ''))) LIKE ANY (${patterns}::text[]) OR
+            atlas_unaccent(lower(coalesce(object_key, ''))) LIKE ANY (${patterns}::text[]) OR
+            atlas_unaccent(lower(coalesce(module_key, ''))) LIKE ANY (${patterns}::text[]) OR
+            atlas_unaccent(lower(coalesce(entity_type, ''))) LIKE ANY (${patterns}::text[])
           )`;
         where.AND.push({ id: { in: matches.map(row => row.id) } });
       }

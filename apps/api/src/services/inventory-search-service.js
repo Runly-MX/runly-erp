@@ -4,7 +4,7 @@
 // helpers in lib/search-tokens.js. One raw query per search; per token a CTE
 // unions the id sets of all sources, then the token sets are intersected.
 import { Prisma } from '@prisma/client';
-import { tokenizeSearch, likeAny, buildTokenIntersectQuery } from '../lib/search-tokens.js';
+import { tokenizeSearch, splitSearchTerms, likeAny, buildTokenIntersectQuery } from '../lib/search-tokens.js';
 
 const EMPLOYEE_COLS = (a) => [`${a}.first_name`, `${a}.last_name`, `(${a}.first_name || ' ' || ${a}.last_name)`, `${a}.employee_code`, `${a}.work_email`, `${a}.personal_email`];
 const REL_ITEM_TYPE = 'inventory_item';
@@ -90,10 +90,15 @@ export function createInventorySearch({ prisma }) {
   // callers decide the fallback.
   async function searchItemIds(companyId, term, { limit = 5000 } = {}) {
     if (!companyId) throw new Error('Empresa requerida.');
-    const tokens = tokenizeSearch(term);
-    if (!tokens.length) return [];
-    const rows = await prisma.$queryRaw(buildInventorySearchQuery(companyId, tokens, limit));
-    return rows.map((row) => row.id);
+    // "A, B, C": every comma separated term is its own search; the ids are merged.
+    const found = new Set();
+    for (const part of splitSearchTerms(term)) {
+      const tokens = tokenizeSearch(part);
+      if (!tokens.length) continue;
+      const rows = await prisma.$queryRaw(buildInventorySearchQuery(companyId, tokens, limit));
+      for (const row of rows) found.add(row.id);
+    }
+    return [...found];
   }
   return { searchItemIds };
 }

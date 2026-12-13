@@ -1,9 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Prisma } from '@prisma/client';
-import { normalizeSearchText, tokenizeSearch, escapeLike, likePattern, likeAny, buildTokenIntersectQuery } from '../search-tokens.js';
+import { normalizeSearchText, tokenizeSearch, splitSearchTerms, escapeLike, likePattern, likeAny, buildTokenIntersectQuery } from '../search-tokens.js';
 
 describe('search-tokens', () => {
+  it('splits comma separated terms', () => assert.deepEqual(splitSearchTerms('A1, B2;;a1\nC3 d'), ['A1', 'B2', 'C3 d']));
   it('normalizes case and accents', () => assert.equal(normalizeSearchText('  JOSÉ Peña'), '  jose pena'));
   it('tokenizes with AND semantics rules', () => {
     assert.deepEqual(tokenizeSearch('Dell  Juan 2024'), ['dell', 'juan', '2024']);

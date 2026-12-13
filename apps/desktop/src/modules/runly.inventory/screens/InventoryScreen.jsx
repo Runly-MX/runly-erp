@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Activity, Boxes, CalendarPlus, Download, FolderInput, GitPullRequestArrow, FolderOpen, Link2, FolderTree, MapPin, PanelLeft, PanelLeftClose, Plus, QrCode, ShieldCheck, ShoppingCart, Sparkles, Tag, Upload, UserCheck, Wrench } from 'lucide-react'
+import { Activity, Boxes, CalendarPlus, Download, FolderInput, GitPullRequestArrow, FolderOpen, Link2, FolderTree, MapPin, PanelLeft, PanelLeftClose, Plus, QrCode, ShieldCheck, ShoppingCart, Tag, Upload, UserCheck, Wrench } from 'lucide-react'
 import { RunlyTable, Badge, Button, ConfirmDialog, EmptyState, PageHeader, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@runly/ui'
 import { useAuth } from '../../../auth/AuthProvider'
 import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
@@ -11,7 +11,7 @@ import { runly } from '../../../lib/runly.js'
 import { useInventoryCategories, useInventoryBrands, useInventoryLocations } from '../hooks/useInventoryCatalogs.js'
 import { useInventoryModels } from '../hooks/useInventoryModels.js'
 import { ITEM_STATUSES } from '../lib/inventory-constants.js'
-import { useMiraiRecordContext, openMiraiSidebar } from '../../runly.chat/lib/miraiPageContext.js'
+import { useMiraiRecordContext } from '../../runly.chat/lib/miraiPageContext.js'
 import { InventoryItemImportDialog } from '../components/InventoryItemImportDialog.jsx'
 import { InventoryExportDialog } from '../components/InventoryExportDialog.jsx'
 import { InventoryAdminKpis } from '../components/InventoryAdminKpis.jsx'
@@ -174,7 +174,7 @@ export default function InventoryScreen() {
       // List/grid cards show the tag under the item's name.
       subtitleField: 'assetTag',
       searchable: true,
-      searchPlaceholder: 'Buscar por serie, activo, nombre, colaborador, compra, comentario...',
+      searchPlaceholder: 'Buscar por serie, activo, nombre... (varios separados por coma)',
       columns: [
         {
           field: 'coverImageFileId',
@@ -288,10 +288,8 @@ export default function InventoryScreen() {
               {pendingProposals > 0 ? <Badge className="ml-2 px-1.5 py-0">{pendingProposals}</Badge> : null}
             </Button>
           ) : null}
-          <Button variant="outline" onClick={() => openMiraiSidebar()}><Sparkles className="mr-2 h-4 w-4" />Consultar con IA</Button>
           <Button variant="outline" onClick={() => setExportOpen(true)}><Download className="mr-2 h-4 w-4" />Exportar</Button>
           <Button variant="outline" onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />Importar</Button>
-          <Button variant="outline" onClick={() => navigate('/app/m/runly.inventory/inventory/intake')}><Sparkles className="mr-2 h-4 w-4" />Registro con IA</Button>
           <Button onClick={() => navigate('/app/m/runly.inventory/inventory/new')}>
             <Plus className="mr-2 h-4 w-4" />
             Nuevo item

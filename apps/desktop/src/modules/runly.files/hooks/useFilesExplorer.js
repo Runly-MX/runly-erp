@@ -46,10 +46,11 @@ export function useFilesExplorer(files = [], { server = false } = {}) {
 
   const filteredFiles = useMemo(() => {
     if (server) return files;
-    const q = search.trim().toLowerCase();
+    // "a, b": a file matches when it contains any comma separated term.
+    const terms = search.split(/[,;\n]+/).map((t) => t.trim().toLowerCase()).filter(Boolean);
 
     const base = files.filter((file) => {
-      if (q) {
+      if (terms.length) {
         const haystack = [
           file.originalName,
           file.mimeType,
@@ -58,7 +59,7 @@ export function useFilesExplorer(files = [], { server = false } = {}) {
         ]
           .map((item) => String(item ?? "").toLowerCase())
           .join(" ");
-        if (!haystack.includes(q)) return false;
+        if (!terms.some((term) => haystack.includes(term))) return false;
       }
 
       if (filters.enabled) {

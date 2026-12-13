@@ -8,6 +8,7 @@ import { createInventoryAdminService } from '../../services/inventory-admin-serv
 import { createInventoryDashboardService } from '../../services/inventory-dashboard-service.js';
 import { createDeregistrationActService } from '../../services/inventory-deregistration-act-service.js';
 import { createInventoryDeregistrationReport } from '../../services/inventory-deregistration-report.js';
+import { createInventoryDeregistrationExport } from '../../services/inventory-deregistration-export.js';
 import { scopeWhere } from '../../services/inventory-scope.js';
 import { createScopeGuards } from './scope-guard.js';
 
@@ -16,6 +17,7 @@ export function createInventoryAdminRouter({ prisma, requirePermission, Inventor
   const acts = createDeregistrationActService({ prisma, supabaseAdmin });
   const admin = createInventoryAdminService({ prisma, notifier: inventoryNotifSvc, acts });
   const report = createInventoryDeregistrationReport({ prisma });
+  const deregistrationExport = createInventoryDeregistrationExport({ prisma, supabaseAdmin, report });
   const dashboards = createInventoryDashboardService({ prisma });
   const fail = (c, err, fallback) => err instanceof InventoryServiceError
     ? c.json({ error: err.message }, err.status)
@@ -85,6 +87,22 @@ export function createInventoryAdminRouter({ prisma, requirePermission, Inventor
   router.get('/inventory/deregistrations', read, async (c) => {
     try { return c.json(await report.list(c.get('companyId'), c.req.query(), await scopeOf(c))); }
     catch (err) { return fail(c, err, err?.name === 'ZodError' ? 'Filtros no válidos.' : 'No se pudieron cargar las bajas.'); }
+  });
+
+  // Excel with every detail of the filtered bajas and the photos embedded (images=false skips them).
+  router.get('/inventory/deregistrations/export', read, async (c) => {
+    try {
+      const { images, ...filters } = c.req.query();
+      const file = await deregistrationExport.exportXlsx(c.get('companyId'), filters, await scopeOf(c), { images: images !== 'false' });
+      return c.body(file.buffer, 200, {
+        'Content-Type': file.contentType,
+        'Content-Disposition': `attachment; filename="${file.filename}"`,
+        'X-Export-Count': String(file.total),
+      });
+    } catch (err) {
+      if (!(err instanceof InventoryServiceError)) console.error('[inventory-bajas-export]', err?.message);
+      return fail(c, err, err?.name === 'ZodError' ? 'Filtros no válidos.' : 'No se pudo exportar las bajas.');
+    }
   });
 
   router.get('/inventory/deregistrations/summary', read, async (c) => {

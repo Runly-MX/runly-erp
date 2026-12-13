@@ -123,7 +123,7 @@ export function FilesToolbar({
           value={draft}
           onChange={(e) => changeSearch(e.target.value)}
           onClear={() => { clearTimeout(timer.current); setDraft(''); onSearchChange(''); }}
-          placeholder="Buscar archivo..."
+          placeholder="Buscar archivo (varios separados por coma)..."
         />
       }
       filterSpecs={specs}

@@ -1,4 +1,5 @@
 import { scopeWhere } from './inventory-scope.js'
+import { splitSearchTerms } from '../lib/search-tokens.js'
 
 // Company-wide list of the files attached to inventory items (photos and
 // documents), newest first, for the Multimedia gallery.
@@ -9,7 +10,7 @@ const IMAGE = { startsWith: 'image/' }
 // when given, any file of those items matches, on top of its own label/name.
 // scope (optional): only files of items in the caller's areas.
 export function mediaWhere(companyId, { kind, search, itemId, itemIds } = {}, scope = null) {
-  const term = String(search ?? '').trim()
+  const terms = splitSearchTerms(search)
   return {
     item: { companyId, enabled: true, ...(scopeWhere(scope) ?? {}) },
     ...(itemId ? { itemId } : {}),
@@ -18,12 +19,14 @@ export function mediaWhere(companyId, { kind, search, itemId, itemIds } = {}, sc
       ...(kind === 'image' ? { mimeType: IMAGE } : {}),
       ...(kind === 'file' ? { NOT: { mimeType: IMAGE } } : {}),
     },
-    ...(term ? {
+    ...(terms.length ? {
       OR: [
-        { label: { contains: term, mode: 'insensitive' } },
-        { fileAsset: { originalName: { contains: term, mode: 'insensitive' } } },
-        { item: { name: { contains: term, mode: 'insensitive' } } },
-        { item: { assetTag: { contains: term, mode: 'insensitive' } } },
+        ...terms.flatMap((term) => [
+          { label: { contains: term, mode: 'insensitive' } },
+          { fileAsset: { originalName: { contains: term, mode: 'insensitive' } } },
+          { item: { name: { contains: term, mode: 'insensitive' } } },
+          { item: { assetTag: { contains: term, mode: 'insensitive' } } },
+        ]),
         ...(itemIds?.length ? [{ itemId: { in: itemIds } }] : []),
       ],
     } : {}),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Columns3, Download, File as FileIcon, FileText, Film, Image as ImageIcon, Images, LayoutGrid, Music, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Columns3, Download, File as FileIcon, FileText, Film, Image as ImageIcon, Images, Layers, LayoutGrid, Music, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { useGridZoom } from "../hooks/useGridZoom.js";
 import { cachedUrl, createUrlBatcher, forgetUrl, useNearViewport } from "../lib/lazy-media.js";
@@ -11,6 +11,7 @@ import { Button } from "./Button.jsx";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "./ContextMenu.jsx";
 import { Checkbox } from "./Checkbox.jsx";
 import { EmptyState } from "./EmptyState.jsx";
+import { FilterMenu } from "./FilterMenu.jsx";
 import { Skeleton } from "./Skeleton.jsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./Table.jsx";
 import { ViewModeSwitch } from "./ViewModeSwitch.jsx";
@@ -441,20 +442,11 @@ export function MediaGallery({
   const resolveViewerUrl = useCallback(file => resolveSignedUrl(file?.fileAssetId), [resolveSignedUrl]);
   const resolveViewerVariant = useCallback((file, variant) => file?.fileAssetId ? thumbResolver(file.fileAssetId, variant) : null, [thumbResolver]);
 
-  const segmented = (options, value, onChange) => (
-    <div className="inline-flex shrink-0 overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-card">
-      {options.map((option) => (
-        <button
-          key={option.key}
-          type="button"
-          onClick={() => onChange(option.key)}
-          className={cn("px-3 py-1.5 text-xs font-medium transition-colors", value === option.key ? "bg-[hsl(var(--muted))] text-[hsl(var(--foreground))]" : "text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]")}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  // Same filter menu as the inventory list: "Tipo" and "Agrupar por" (default: by date, so it is not listed).
+  const filterSpecs = [
+    ...(showKindFilter ? [{ key: "kind", label: "Tipo", type: "select", icon: Images, options: KINDS.filter((k) => k.key !== "all").map((k) => ({ value: k.key, label: k.label })) }] : []),
+    { key: "grouping", label: "Agrupar por", type: "select", icon: Layers, options: groupingOptions.filter((o) => o.key !== "date").map((o) => ({ value: o.key, label: o.label })) },
+  ];
 
   // Tap = open (or toggle while a selection exists); long-press = select.
   const open = (item, event) => {
@@ -486,7 +478,8 @@ export function MediaGallery({
     </ItemContextMenu>
   );
   const dense = zoom.columns >= 7;
-  const renderTile = (item, fit = false) => withMenu(item, <MediaTile {...tileProps(item)} fit={fit} dense={dense} />);
+  // renderTile is also WindowedCollection's renderItem(item, index): `fit` must be an explicit boolean, never the index.
+  const renderTile = (item, fit = false) => withMenu(item, <MediaTile {...tileProps(item)} fit={fit === true} dense={dense} />);
   const gap = dense ? 4 : 8;
   // Mosaic: each tile is assigned to a column once (the shortest at that moment) and
   // never moves afterwards, so late-loading photos only grow in place instead of
@@ -611,8 +604,12 @@ export function MediaGallery({
       <div className="flex flex-wrap items-center gap-2">
         {toolbarStart}
         <div className="-mx-4 flex max-w-[calc(100%+2rem)] items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:max-w-full sm:flex-wrap sm:overflow-visible sm:px-0 max-sm:basis-full">
-          {showKindFilter ? segmented(KINDS, kind, (next) => { setKind(next); onKindChange?.(next); }) : null}
-          {segmented(groupingOptions, grouping, (next) => { setGrouping(next); write("grouping", next); })}
+          <FilterMenu filters={filterSpecs} value={{ kind: kind === "all" ? "" : kind, grouping: grouping === "date" ? "" : grouping }} onChange={(next) => {
+            const nextKind = next.kind || "all";
+            if (nextKind !== kind) { setKind(nextKind); onKindChange?.(nextKind); }
+            const nextGrouping = next.grouping || "date";
+            if (nextGrouping !== grouping) { setGrouping(nextGrouping); write("grouping", nextGrouping); }
+          }} />
           {onSortDirChange ? (
             <Button variant="outline" size="sm" className="shrink-0" onClick={() => onSortDirChange(sortDir === "asc" ? "desc" : "asc")} title="Cambiar el orden por fecha">
               {sortDir === "asc" ? <ArrowUpNarrowWide className="h-4 w-4 sm:mr-1.5" /> : <ArrowDownWideNarrow className="h-4 w-4 sm:mr-1.5" />}

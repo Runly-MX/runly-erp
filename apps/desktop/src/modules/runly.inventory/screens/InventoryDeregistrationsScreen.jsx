@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, FileText, PackageMinus, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileText, PackageMinus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge, Button, DataTable, ErrorState, FilterBar, MobileFiltersSheet, PageHeader, SearchInput } from '@runly/ui'
 import {
   useDeregistrationSummary, useInventoryCan, useInventoryDeregistrations, useOpenDeregistrationAct, useRegenerateDeregistrationAct,
 } from '../hooks/useInventoryAdmin.js'
 import { DEREGISTRATION_REASONS, reasonLabel } from '../lib/admin-status.js'
+import { useAuth } from '../../../auth/AuthProvider'
+import { useActiveCompany } from '../../../company/ActiveCompanyProvider'
+import { getApiUrl } from '../../../lib/runtimeConfig.js'
+import { saveBlob } from '../lib/save-blob.js'
 
 const PAGE_SIZE = 25
 const ITEM_PATH = '/app/m/runly.inventory/inventory'
@@ -44,6 +48,9 @@ function Tile({ label, value, hint }) {
 export default function InventoryDeregistrationsScreen() {
   const navigate = useNavigate()
   const can = useInventoryCan()
+  const { session } = useAuth()
+  const { activeCompanyId } = useActiveCompany()
+  const [exporting, setExporting] = useState(false)
   const openAct = useOpenDeregistrationAct()
   const regenerate = useRegenerateDeregistrationAct()
   const [search, setSearch] = useState('')
@@ -61,6 +68,22 @@ export default function InventoryDeregistrationsScreen() {
     ...(filters.to ? { to: filters.to } : {}),
   }
   const list = useInventoryDeregistrations(params)
+
+  // Same filters as the list, no paging; the API returns one .xlsx with the photos inside.
+  async function exportBajas(images) {
+    setExporting(true)
+    try {
+      const { page: _page, pageSize: _size, ...filtersOnly } = params
+      const query = new URLSearchParams({ ...filtersOnly, ...(images ? {} : { images: 'false' }) })
+      const res = await fetch(`${getApiUrl()}/inventory/deregistrations/export?${query}`, {
+        headers: { Authorization: `Bearer ${session?.access_token}`, 'X-Runly-Company-Id': activeCompanyId },
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'No se pudo exportar las bajas.')
+      saveBlob(await res.blob(), /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'bajas.xlsx')
+      toast.success(`${res.headers.get('X-Export-Count') ?? ''} bajas exportadas`.trim())
+    } catch (err) { toast.error(err?.message ?? 'No se pudo exportar las bajas.') }
+    finally { setExporting(false) }
+  }
   const summary = useDeregistrationSummary()
   const rows = list.data?.data ?? []
   const total = list.data?.total ?? 0
@@ -127,7 +150,13 @@ export default function InventoryDeregistrationsScreen() {
   return (
     <div className="min-h-dvh space-y-5 p-4 md:p-6">
       <PageHeader eyebrow="Runly Inventario" title="Bajas"
-        description="Cuándo salió cada activo del inventario, por qué motivo, quién propuso y autorizó la baja, y el acta firmada que la respalda." />
+        description="Cuándo salió cada activo del inventario, por qué motivo, quién propuso y autorizó la baja, y el acta firmada que la respalda."
+        actions={(
+          <>
+            <Button type="button" variant="outline" loading={exporting} disabled={!total} onClick={() => exportBajas(false)}><Download className="mr-2 h-4 w-4" />Exportar sin fotos</Button>
+            <Button type="button" loading={exporting} disabled={!total} onClick={() => exportBajas(true)}><Download className="mr-2 h-4 w-4" />Exportar con fotos</Button>
+          </>
+        )} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Activos en baja" value={s?.total} />
@@ -143,7 +172,7 @@ export default function InventoryDeregistrationsScreen() {
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} onClear={() => setSearch('')}
-          placeholder="Buscar por activo, serie, folio del acta o comentario" className="min-w-48 flex-1" />
+          placeholder="Buscar por activo, serie, acta o comentario (varios separados por coma)" className="min-w-48 flex-1" />
         <div className="hidden items-center gap-2 md:flex">
           <FilterBar filters={filterDefs} value={filters} onChange={setFilters} />
         </div>

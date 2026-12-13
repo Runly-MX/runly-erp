@@ -35,6 +35,14 @@ export function tokenizeSearch(raw, { maxTokens = SEARCH_MAX_TOKENS, maxLength =
   return unique.filter((t) => t.length >= SEARCH_MIN_TOKEN_LENGTH).slice(0, maxTokens);
 }
 
+// "A1, B2; C3" -> ["A1", "B2", "C3"]: each comma/semicolon/newline separated term is an
+// independent search (results are OR-ed). One term (no separator) returns that term.
+export const SEARCH_MAX_TERMS = 100;
+export function splitSearchTerms(raw, max = SEARCH_MAX_TERMS) {
+  const seen = new Set();
+  return String(raw ?? '').split(/[,;\n]+/).map((t) => t.trim()).filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, max);
+}
+
 const LIKE_ESCAPE_SQL = Prisma.raw("'" + String.fromCharCode(92) + "'");
 
 export function escapeLike(token) {

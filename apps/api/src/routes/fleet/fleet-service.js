@@ -1,3 +1,4 @@
+import { splitSearchTerms, normalizeSearchText } from "../../lib/search-tokens.js";
 import { buildVehiclePdfBuffer } from "./vehicle-pdf.js";
 import {
   normalizePagination,
@@ -209,7 +210,8 @@ export function createFleetService({ prisma, activityBridge }) {
     const pagination = normalizePagination({ page, pageSize });
     const normalizedStatus = normalizeOptionalString(status);
     const normalizedSearch = normalizeSearch(search);
-    const likeValue = normalizedSearch ? `%${normalizedSearch}%` : null;
+    const terms = splitSearchTerms(normalizedSearch);
+    const likeArr = terms.length ? terms.map((t) => `%${normalizeSearchText(t)}%`) : null;
 
     const [rows, totalRows] = await withDbErrorMapping(async () => {
       const dataRows = await prisma.$queryRaw`
@@ -290,13 +292,13 @@ export function createFleetService({ prisma, activityBridge }) {
           AND fv.enabled = true
           AND (${normalizedStatus}::text IS NULL OR fv.status = ${normalizedStatus})
           AND (
-            ${likeValue}::text IS NULL
-            OR atlas_unaccent(fv.plate) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(fv.brand) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(fv.model_name) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(vm.name) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(vb_m.name) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(fv.economic_individual_number) ILIKE atlas_unaccent(${likeValue})
+            ${likeArr}::text[] IS NULL
+            OR atlas_unaccent(fv.plate) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(fv.brand) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(fv.model_name) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(vm.name) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(vb_m.name) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(fv.economic_individual_number) ILIKE ANY (${likeArr}::text[])
             OR (
               CASE
                 WHEN COALESCE(vt_m.economic_group_number, vt.economic_group_number, fv.economic_group_number) IS NOT NULL
@@ -309,7 +311,7 @@ export function createFleetService({ prisma, activityBridge }) {
                     COALESCE(NULLIF(REGEXP_REPLACE(fv.economic_individual_number, '^0+', ''), ''), '0')
                 ELSE NULL
               END
-            ) ILIKE ${likeValue}
+            ) ILIKE ANY (${likeArr}::text[])
             OR (
               CASE
                 WHEN COALESCE(vt_m.economic_group_number, vt.economic_group_number, fv.economic_group_number) IS NOT NULL
@@ -322,8 +324,8 @@ export function createFleetService({ prisma, activityBridge }) {
                     COALESCE(NULLIF(REGEXP_REPLACE(fv.economic_individual_number, '^0+', ''), ''), '0')
                 ELSE NULL
               END
-            ) ILIKE ${likeValue}
-            OR atlas_unaccent(COALESCE(fd.first_name, '') || ' ' || COALESCE(fd.last_name, '')) ILIKE atlas_unaccent(${likeValue})
+            ) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(COALESCE(fd.first_name, '') || ' ' || COALESCE(fd.last_name, '')) ILIKE ANY (${likeArr}::text[])
           )
         ORDER BY fv.created_at DESC
         LIMIT ${pagination.pageSize}
@@ -342,13 +344,13 @@ export function createFleetService({ prisma, activityBridge }) {
           AND fv.enabled = true
           AND (${normalizedStatus}::text IS NULL OR fv.status = ${normalizedStatus})
           AND (
-            ${likeValue}::text IS NULL
-            OR atlas_unaccent(fv.plate) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(fv.brand) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(fv.model_name) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(vm.name) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(vb_m.name) ILIKE atlas_unaccent(${likeValue})
-            OR atlas_unaccent(fv.economic_individual_number) ILIKE atlas_unaccent(${likeValue})
+            ${likeArr}::text[] IS NULL
+            OR atlas_unaccent(fv.plate) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(fv.brand) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(fv.model_name) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(vm.name) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(vb_m.name) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(fv.economic_individual_number) ILIKE ANY (${likeArr}::text[])
             OR (
               CASE
                 WHEN COALESCE(vt_m.economic_group_number, vt.economic_group_number, fv.economic_group_number) IS NOT NULL
@@ -361,7 +363,7 @@ export function createFleetService({ prisma, activityBridge }) {
                     COALESCE(NULLIF(REGEXP_REPLACE(fv.economic_individual_number, '^0+', ''), ''), '0')
                 ELSE NULL
               END
-            ) ILIKE ${likeValue}
+            ) ILIKE ANY (${likeArr}::text[])
             OR (
               CASE
                 WHEN COALESCE(vt_m.economic_group_number, vt.economic_group_number, fv.economic_group_number) IS NOT NULL
@@ -374,8 +376,8 @@ export function createFleetService({ prisma, activityBridge }) {
                     COALESCE(NULLIF(REGEXP_REPLACE(fv.economic_individual_number, '^0+', ''), ''), '0')
                 ELSE NULL
               END
-            ) ILIKE ${likeValue}
-            OR atlas_unaccent(COALESCE(fd.first_name, '') || ' ' || COALESCE(fd.last_name, '')) ILIKE atlas_unaccent(${likeValue})
+            ) ILIKE ANY (${likeArr}::text[])
+            OR atlas_unaccent(COALESCE(fd.first_name, '') || ' ' || COALESCE(fd.last_name, '')) ILIKE ANY (${likeArr}::text[])
           )
       `;
       return [dataRows, countRows];
