@@ -87,7 +87,7 @@ export function AiAdvancedSettings({ data, token, onData, api = runly.aiAdmin, c
         action={company ? null : <Button type="button" variant="outline" size="sm" onClick={() => refresh.mutate()} disabled={!variant || refresh.isPending}>{refresh.isPending ? "Verificando..." : `Verificar en ${variant ? VARIANT_LABEL[variant] : "el Gateway"}`}</Button>}>
         <div className="space-y-3">
           {data.status.snapshot && <p className="text-xs text-[hsl(var(--muted-foreground))]">Última verificación: {new Date(data.status.snapshot.fetchedAt).toLocaleString("es-MX")} en {VARIANT_LABEL[data.status.snapshot.variant]}.</p>}
-          <DataTable columns={columns} data={models} getRowId={(r) => r.key} pageSize={20} emptyTitle="Sin modelos" />
+          <DataTable mobileCards columns={columns} data={models} getRowId={(r) => r.key} pageSize={20} emptyTitle="Sin modelos" />
           <div className="grid gap-2 sm:grid-cols-3">
             {models.map((m) => (
               <CheckboxField key={m.key} id={`ai-allow-${m.key}`} label={m.key} disabled={Boolean(locked?.allowedModels && !locked.allowedModels.includes(m.key))} checked={!allowed || allowed.includes(m.key)} onChange={(v) => toggleModel(m.key, Boolean(v?.target ? v.target.checked : v))} />

@@ -109,11 +109,11 @@ export function AiUsagePanel({ token, load = (r, t) => runly.aiAdmin.usage(r, t)
                   </div>
                 </div>
               </SectionCard>
-              <SectionCard title="Por proveedor (MirAI)"><DataTable columns={providerColumns} data={d.byProvider} getRowId={(r) => r.key} emptyTitle="Sin solicitudes" /></SectionCard>
-              <SectionCard title="Gateway por modelo"><DataTable columns={groupColumns("Modelo")} data={d.byModel} getRowId={(r) => r.key} emptyTitle="Sin consumo pagado" /></SectionCard>
-              {d.byCompany && <SectionCard title="Por empresa" description="Consumo con la clave compartida de la instancia o con la clave propia de cada empresa."><DataTable columns={companyColumns} data={d.byCompany} getRowId={(r) => `${r.companyId}-${r.credentialScope}`} emptyTitle="Sin consumo" /></SectionCard>}
-              <SectionCard title="Operaciones recientes" description="Cada fila es una operación pagada: empresa, proveedor, modelo, origen de la configuración y credencial (identificador no secreto)."><DataTable columns={recentColumns(Boolean(d.byCompany))} data={d.recent} getRowId={(r) => r.id} pageSize={10} emptyTitle="Sin operaciones" /></SectionCard>
-              <SectionCard title="Gateway por funcionalidad"><DataTable columns={groupColumns("Funcionalidad")} data={d.byFeature} getRowId={(r) => r.key} emptyTitle="Sin consumo pagado" /></SectionCard>
+              <SectionCard title="Por proveedor (MirAI)"><DataTable mobileCards columns={providerColumns} data={d.byProvider} getRowId={(r) => r.key} emptyTitle="Sin solicitudes" /></SectionCard>
+              <SectionCard title="Gateway por modelo"><DataTable mobileCards columns={groupColumns("Modelo")} data={d.byModel} getRowId={(r) => r.key} emptyTitle="Sin consumo pagado" /></SectionCard>
+              {d.byCompany && <SectionCard title="Por empresa" description="Consumo con la clave compartida de la instancia o con la clave propia de cada empresa."><DataTable mobileCards columns={companyColumns} data={d.byCompany} getRowId={(r) => `${r.companyId}-${r.credentialScope}`} emptyTitle="Sin consumo" /></SectionCard>}
+              <SectionCard title="Operaciones recientes" description="Cada fila es una operación pagada: empresa, proveedor, modelo, origen de la configuración y credencial (identificador no secreto)."><DataTable mobileCards columns={recentColumns(Boolean(d.byCompany))} data={d.recent} getRowId={(r) => r.id} pageSize={10} emptyTitle="Sin operaciones" /></SectionCard>
+              <SectionCard title="Gateway por funcionalidad"><DataTable mobileCards columns={groupColumns("Funcionalidad")} data={d.byFeature} getRowId={(r) => r.key} emptyTitle="Sin consumo pagado" /></SectionCard>
             </>
           )}
         </>
