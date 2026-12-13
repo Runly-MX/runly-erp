@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@import "@runly/ui/theme.css";
+@import "@runly/ui/runtime.css";
+@source "../../../apps/desktop/src/modules/runly.core/components/ai";
+@source "../../../apps/desktop/src/modules/runly.core/screens/AiSettingsScreen.jsx";
+@source "../../../apps/desktop/src/modules/runly.core/components/CoreSettingsTabs.jsx";
+@source "../../../packages/ui/src";
+body { margin:0; color:hsl(var(--foreground)); background:hsl(var(--background)); }

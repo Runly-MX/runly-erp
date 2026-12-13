@@ -1,0 +1,33 @@
+{
+  "kind": "bounded synthetic pure planning; module transpilation only, not production bundle or remote latency",
+  "modules": [
+    {
+      "name": "AiOperations",
+      "sourceBytes": 19597,
+      "minifiedModuleBytes": 18160,
+      "gzipModuleBytes": 6645
+    },
+    {
+      "name": "AiSaveBar",
+      "sourceBytes": 1558,
+      "minifiedModuleBytes": 1608,
+      "gzipModuleBytes": 858
+    }
+  ],
+  "planning": {
+    "samples": 450,
+    "p50Ms": 0.0292999999999779,
+    "p95Ms": 0.07540000000000191
+  },
+  "effectiveJsonBytes": 9928,
+  "effects": {
+    "network": 0,
+    "writes": 0,
+    "reserves": 0
+  },
+  "limitations": [
+    "module bytes exclude imported packages, CSS and bundler chunk sharing",
+    "no full ERP production build performed",
+    "planning excludes SQL/network/inference; real API page metrics are separate"
+  ]
+}

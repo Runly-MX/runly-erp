@@ -1,0 +1,10 @@
+{
+  "kind": "real Chromium editor/SDK/Hono; simulated auth and in-memory settings DB, not PostgreSQL",
+  "passed": [
+    "dirty draft survives successful background refetch and external configuration update",
+    "stale preview rejects409 and preserves draft",
+    "explicit reset loads current persisted settings"
+  ],
+  "providerCalls": 0,
+  "errors": []
+}

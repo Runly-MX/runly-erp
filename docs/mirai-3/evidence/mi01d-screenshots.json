@@ -1,0 +1,84 @@
+{
+  "kind": "real Chromium screenshots, synthetic data; originals retained locally outside Git",
+  "directory": ".git/agent-sessions/mi01d-review",
+  "images": [
+    {
+      "file": "01-resumen-escritorio.png",
+      "bytes": 78541,
+      "width": 1366,
+      "height": 950,
+      "sha256": "d9cd7215a3c4c43b75eaf852f81267e2335e941093643886c6bffae907b823d0"
+    },
+    {
+      "file": "02-resumen-oscuro.png",
+      "bytes": 79063,
+      "width": 1366,
+      "height": 950,
+      "sha256": "68c03d31d69096d49e4731d355f0545ef0fc320bab882d2d3628f206ab0a85b7"
+    },
+    {
+      "file": "03-proveedores.png",
+      "bytes": 86731,
+      "width": 1366,
+      "height": 950,
+      "sha256": "91fc9b0db9632e6490607641f00365baf224312202c5a75ca7b84cf28a403faf"
+    },
+    {
+      "file": "04-modelos.png",
+      "bytes": 96467,
+      "width": 1366,
+      "height": 950,
+      "sha256": "e21b9c79547ebdf2ad38729e4f094990f090be92578e5f48a7b1ebd45ce55fe0"
+    },
+    {
+      "file": "05-presupuesto.png",
+      "bytes": 78596,
+      "width": 1366,
+      "height": 950,
+      "sha256": "43a145eee92f51f71650737fa1e602113fe69ab121ea44cf8d47ddcc783f9ce2"
+    },
+    {
+      "file": "06-actividad.png",
+      "bytes": 86906,
+      "width": 1366,
+      "height": 950,
+      "sha256": "d9608187e88c823126c0f52b3625d15dfde64765b38c80eefaa4ec793091ad6e"
+    },
+    {
+      "file": "07-detalle.png",
+      "bytes": 255979,
+      "width": 1366,
+      "height": 950,
+      "sha256": "3f87b346bca095e801b4f001c368a1cf647393cf448d9baccc092985b8b4abcc"
+    },
+    {
+      "file": "08-simulador.png",
+      "bytes": 76451,
+      "width": 1366,
+      "height": 950,
+      "sha256": "6a494fa004c59166298c5604eea2066b685cf73b4116d08f7761503c3ebe75c5"
+    },
+    {
+      "file": "09-pin-groq.png",
+      "bytes": 76451,
+      "width": 1366,
+      "height": 950,
+      "sha256": "6a494fa004c59166298c5604eea2066b685cf73b4116d08f7761503c3ebe75c5"
+    },
+    {
+      "file": "10-movil.png",
+      "bytes": 55333,
+      "width": 375,
+      "height": 900,
+      "sha256": "b8d2a3f6fda1e75c5e77ad4afa868a7e92152697dad843a8e93a3e0a23c3f086"
+    },
+    {
+      "file": "11-configuracion-empresa.png",
+      "bytes": 79850,
+      "width": 1366,
+      "height": 950,
+      "sha256": "7a72a8076c07bd9a2850c11478e2b895879aea461a2c0a985cee199e1250196e"
+    }
+  ],
+  "totalBytes": 1050368
+}

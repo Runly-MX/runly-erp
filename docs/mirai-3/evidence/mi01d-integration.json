@@ -1,0 +1,151 @@
+{
+  "kind": "real Chromium + AI settings screen + Hono + Prisma + disposable PostgreSQL18 + production JWT verifier; fixture login/permission resolver, no Supabase GoTrue",
+  "passed": [
+    "real PostgreSQL advisory lock and stale revision: one concurrent save accepted",
+    "actual settings HTTP reload from PostgreSQL",
+    "10000 real PostgreSQL telemetry rows: backend page of 20",
+    "legacy null telemetry remains unknown",
+    "real API simulator without external calls",
+    "actual JWT + SQL fixture memberships: company cannot access instance or another company",
+    "revoked SQL identity denies previously valid JWT",
+    "revoked administrative role denies existing JWT",
+    "company revision detects concurrent policy/configuration updates in real PostgreSQL",
+    "real ledger distinguishes fractional confirmed/estimated/reserved/uncertain amounts",
+    "real PostgreSQL JSON task filter uses backend containment",
+    "actual AI settings screen + Hono/Prisma + production JWT verifier",
+    "browser preview/apply/reload stored budget USD5",
+    "cancel restores persisted draft",
+    "section navigation requires explicit draft discard",
+    "activity detail sheet and keyboard dismissal",
+    "browser simulator explains real legacy pin",
+    "Proveedores at375px without page overflow",
+    "Modelos y enrutamiento at375px without page overflow",
+    "Presupuesto at375px without page overflow",
+    "Actividad at375px without page overflow",
+    "Diagnóstico at375px without page overflow",
+    "responsive 320px dark no page overflow",
+    "responsive 375px dark no page overflow",
+    "responsive 390px dark no page overflow",
+    "responsive 768px dark no page overflow",
+    "company administrator browser scope excludes instance settings"
+  ],
+  "shots": [
+    "01-resumen-escritorio.png",
+    "02-resumen-oscuro.png",
+    "03-proveedores.png",
+    "04-modelos.png",
+    "05-presupuesto.png",
+    "06-actividad.png",
+    "07-detalle.png",
+    "08-simulador.png",
+    "09-pin-groq.png",
+    "10-movil.png",
+    "11-configuracion-empresa.png"
+  ],
+  "pageMetrics": {
+    "latencyMs": 39.20250000000033,
+    "bytes": 17536,
+    "sqlQueries": 2,
+    "sqlQueryScope": "Prisma activity queries only; fixture identity uses a separate pg pool"
+  },
+  "initialMetrics": {
+    "developmentLoadMs": 3557.2433999999994,
+    "apiRequests": 4,
+    "responseBytes": 31089
+  },
+  "requests": [
+    {
+      "path": "/fixture/login",
+      "status": 200,
+      "bytes": 291
+    },
+    {
+      "path": "/platform/owner",
+      "status": 200,
+      "bytes": 94
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "bytes": 15244
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "bytes": 15460
+    },
+    {
+      "path": "/ai/admin/companies",
+      "status": 200,
+      "bytes": 475
+    },
+    {
+      "path": "/ai/admin/preview",
+      "status": 200,
+      "bytes": 965
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "bytes": 15242
+    },
+    {
+      "path": "/ai/admin/companies",
+      "status": 200,
+      "bytes": 475
+    },
+    {
+      "path": "/ai/admin/usage?",
+      "status": 200,
+      "bytes": 3266
+    },
+    {
+      "path": "/ai/admin/activity?page=1&limit=20",
+      "status": 200,
+      "bytes": 17501
+    },
+    {
+      "path": "/ai/admin/activity/01a27029-3a20-7270-a2b8-d6b919711dfe",
+      "status": 200,
+      "bytes": 890
+    },
+    {
+      "path": "/ai/admin/simulate",
+      "status": 200,
+      "bytes": 2896
+    },
+    {
+      "path": "/ai/admin/companies",
+      "status": 200,
+      "bytes": 475
+    },
+    {
+      "path": "/ai/admin/usage?",
+      "status": 200,
+      "bytes": 3266
+    },
+    {
+      "path": "/ai/admin/activity?page=1&limit=20",
+      "status": 200,
+      "bytes": 17501
+    },
+    {
+      "path": "/fixture/login",
+      "status": 200,
+      "bytes": 291
+    },
+    {
+      "path": "/platform/owner",
+      "status": 200,
+      "bytes": 95
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "bytes": 15665
+    }
+  ],
+  "externalCalls": 0,
+  "errors": [],
+  "sourceBlock": "dc57d462e"
+}
