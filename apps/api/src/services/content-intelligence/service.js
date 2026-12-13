@@ -206,7 +206,8 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const q = String(query.q ?? '').trim().slice(0, 200);
     const { normalized,terms,exact:tsquery,expanded,partial } = searchQuery(q);
     if (!normalized) return { data: [], nextCursor: null };
-    const cursorScope=hash(JSON.stringify([companyId,args.activeContext.profileId,normalized,query.searchIn]));
+    const cursorScope=hash(JSON.stringify([companyId,args.activeContext.profileId,normalized,
+      ...['searchIn','folderId','mime','moduleKey','workspace','kind','record','limit'].map(key=>query[key]??null)]));
     const cursor=query.cursor?decodeCursor(query.cursor,cursorScope):null;
     const source = query.searchIn === 'ocr' ? 'ocr' : null;
     // Same name/metadata fields as the plain files list, so "all" is a superset of "metadata".
@@ -214,7 +215,26 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     const folderId = query.folderId && query.folderId !== 'root' ? uuid.parse(query.folderId) : null;
     // Optional smaller page (the Home composer asks a handful): fewer per-candidate ACL checks.
     const pageSize = Math.min(Math.max(Number.parseInt(query.limit, 10) || 50, 1), 50);
-    // Bounded candidates. Current ACL is still checked before returning any text.
+    // Apply the existing Files ACL and all list filters before ranking/pagination.
+    // Bound memory explicitly; an oversized authorized scope must be narrowed, never silently truncated.
+    const recordFilter = query.record ? await recordFilesWhere(prisma, companyId, String(query.record)) : null;
+    const context = { companyId, profileId: args.activeContext.profileId,
+      admin: Boolean(args.activeContext.isAdmin), permissions: args.activeContext.permissionSet };
+    const filters = [await filesService.visibility.listWhere(context), fileKindWhere(query.kind),
+      ...(recordFilter ? [recordFilter] : [])];
+    if (query.workspace === 'documents') filters.push({ entityType: 'AtlasFile', OR: [{ moduleKey: null }, { moduleKey: { in: ['runly.files','atlas.files'] } }] });
+    if (['modules','attachments'].includes(query.workspace)) filters.push({ NOT: { entityType: 'AtlasFile', OR: [{ moduleKey: null }, { moduleKey: { in: ['runly.files','atlas.files'] } }] } });
+    const visible = await prisma.fileAsset.findMany({ where: { entityId: companyId, enabled: true,
+      ...(query.folderId === 'root' ? { folderId: null } : folderId ? { folderId } : {}),
+      ...(query.mime ? { mimeType: { startsWith: query.mime } } : {}),
+      ...(query.moduleKey ? { moduleKey: query.moduleKey } : {}),
+      ...(query.workspace === 'mine' ? { uploadedById: context.profileId } : {}),
+      ...(query.workspace === 'shared' ? { shares: { some: { userId: context.profileId, status: 'ACCEPTED' } } } : {}),
+      AND: filters }, select: { id: true }, take: 50001 });
+    if (visible.length > 50000) throw new ContentError('Acota la b?squeda a una carpeta o tipo de archivo.', 422);
+    const visibleIds = visible.map(file => file.id);
+    if (!visibleIds.length) return { data: [], nextCursor: null, state: 'ok', ...(cursor ? {} : { pendingProcessing: false }) };
+
     const candidates = await prisma.$queryRaw`WITH matches AS (
       SELECT j.file_id AS id,max(CASE WHEN p.normalized ~ ${`\\m${normalized.replace(/ /g,'\\s+')}\\M`} THEN 100
         WHEN p.search_vector @@ to_tsquery('simple',${tsquery}) THEN 80 WHEN p.normalized LIKE ${partial ?? ''} THEN 60 ELSE 30 END)::int AS rank
@@ -231,7 +251,7 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
           OR atlas_unaccent(lower(coalesce(entity_type,''))) LIKE atlas_unaccent(${nameLike}::text))
     ), ranked AS (SELECT id,max(rank)::int AS rank FROM matches GROUP BY id)
     SELECT f.id,ranked.rank FROM ranked JOIN file_asset f ON f.id=ranked.id
-      WHERE f.entity_id=${companyId}::uuid AND f.enabled
+      WHERE f.entity_id=${companyId}::uuid AND f.enabled AND f.id=ANY(${visibleIds}::uuid[])
       AND (${cursor?.id??null}::uuid IS NULL OR ranked.rank<${cursor?.rank??0} OR (ranked.rank=${cursor?.rank??0} AND f.id>${cursor?.id??null}::uuid))
       AND (${folderId}::uuid IS NULL OR f.folder_id=${folderId}::uuid)
       AND (${query.folderId !== 'root'} OR f.folder_id IS NULL)
@@ -242,7 +262,6 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
         AND s.user_id=${args.activeContext.profileId}::uuid AND s.status='ACCEPTED'))
       ORDER BY ranked.rank DESC,f.id LIMIT ${pageSize}`;
     const data = [];
-    const recordFilter = query.record ? await recordFilesWhere(prisma, companyId, String(query.record)) : null;
     const candidatePages = candidates.length ? await prisma.$queryRaw`SELECT DISTINCT ON (j.file_id) j.file_id,p.unit,p.reference,p.source,p.text,p.codes,
       p.search_vector @@ to_tsquery('simple',${tsquery}) AS exact, (${partial}::text IS NOT NULL AND p.normalized LIKE ${partial ?? ''}) AS partial FROM runly_content.page p
       JOIN runly_content.job j ON j.id=p.job_id JOIN file_asset f ON f.id=j.file_id
@@ -272,10 +291,10 @@ export function createContentIntelligence({ prisma, filesService, supabaseAdmin 
     }
     // Files of the company still waiting for recognition (first page only, capped): "may not be indexed yet" is then a
     // fact, not a guess. Only whether any exist: no count and no file names.
-    const [pending] = cursor ? [null] : await prisma.$queryRaw`SELECT count(*)::int AS n FROM (SELECT 1 FROM runly_content.job
-      WHERE company_id=${companyId}::uuid AND state IN ('pending','processing') LIMIT 1) q`;
-    // Never expose that a page of invisible candidates exists. Mixed-visibility
-    // broad searches can be incomplete until visibility is pushed into ranking.
+    const [pending] = cursor ? [null] : await prisma.$queryRaw`SELECT count(*)::int AS n FROM (SELECT 1 FROM runly_content.job j JOIN file_asset f ON f.id=j.file_id
+      WHERE j.company_id=${companyId}::uuid AND j.file_id=ANY(${visibleIds}::uuid[])
+        AND f.enabled AND j.revision=f.content_revision AND j.object_key=f.object_key AND j.state IN ('pending','processing') LIMIT 1) q`;
+    // The position and pending hint now refer only to the authorized, filtered cohort.
     return { data, nextCursor: data.length === pageSize ? encodeCursor(candidates.at(-1),cursorScope) : null, state: 'ok', ...(pending ? { pendingProcessing: pending.n > 0 } : {}) };
   }
   // Capped, cached count: never a full scan per dashboard refresh. `capped` means "at least this many".
