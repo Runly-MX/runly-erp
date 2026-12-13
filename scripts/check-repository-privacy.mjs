@@ -17,6 +17,8 @@ const brandingFiles = new Set([
   'packages/ui/src/components/ModuleSidebar.jsx',
 ])
 const hash = (value) => createHash('sha256').update(value).digest('hex')
+const securityFixtures = JSON.parse(readFileSync(new URL('./privacy-security-fixtures.json', import.meta.url), 'utf8')).entries
+const reviewedSecurityLines = new Set(securityFixtures.map(row => `${row.file}:${row.lineSha256}`))
 const thirdParty = (() => {
   try {
     const j = JSON.parse(readFileSync(new URL('./privacy-third-party-attribution.json', import.meta.url), 'utf8'))
@@ -53,11 +55,15 @@ export function inspectFile(file, content) {
     const number = index + 1
     // SVG path data can look like IPv4; it is geometry, not an address.
     const addressText = line.replace(/\bd=["'][^"']*["']/g, '')
+    const reviewedSecurityLine = reviewedSecurityLines.has(`${file}:${hash(line)}`)
     for (const match of addressText.matchAll(/(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/g)) {
       const ip = match[0], octets = ip.split('.').map(Number)
       if (octets.some((n) => n > 255)) continue
       if (/^(?:127\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)/.test(ip) || ip === '0.0.0.0' || ip === '10.0.2.2') continue
       if (ssrfAddresses.get(file)?.has(ip)) continue
+      // Exact reviewed assertion, not a file-wide/network-wide exemption. Any
+      // edit (including another address on the same line) invalidates approval.
+      if (reviewedSecurityLine) continue
       // A complete, exact dependency pin is a package version, not a host.
       // Do not exempt comments, URLs or other content in this requirements file.
       if (file === 'apps/content-worker/requirements.txt'

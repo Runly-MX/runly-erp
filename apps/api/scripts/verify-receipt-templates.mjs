@@ -138,7 +138,7 @@ try {
     const ex = (await call('GET', `/${tpl.id}/export?version=1`)).data
     assert(JSON.stringify(Object.keys(ex).sort()) === JSON.stringify(['body', 'description', 'format', 'name']), Object.keys(ex).join(','))
     assert(!JSON.stringify(ex).includes(companyA) && !JSON.stringify(ex).includes(tA.id), 'no ids')
-    const smuggled = await call('POST', '/import', { file: { ...ex, printer: { host: '10.0.0.9', port: 9100 }, permissions: ['pos.receiptDesign.publish'] } })
+    const smuggled = await call('POST', '/import', { file: { ...ex, printer: { host: '192.0.2.9', port: 9100 }, permissions: ['pos.receiptDesign.publish'] } })
     assert(smuggled.code === 'IMPORT_INVALID', JSON.stringify(smuggled))
     const evil = await call('POST', '/import', { file: { ...ex, body: { ...ex.body, blocks: [...ex.body.blocks, { id: 'x', type: 'text', props: { text: '\u001b@\u001dV' } }] } } })
     assert(evil.code === 'IMPORT_INVALID', 'control chars')

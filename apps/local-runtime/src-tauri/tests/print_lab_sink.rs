@@ -30,5 +30,5 @@ fn virtual_printers_are_labelled() {
     assert!(is_virtual("Microsoft Print To PDF", "PORTPROMPT:"));
     assert!(is_virtual("Microsoft XPS Document Writer v4", "PORTPROMPT:"));
     assert!(!is_virtual("EPSON TM-T20III Receipt", "USB001"));
-    assert!(!is_virtual("Generic / Text Only", "192.168.1.50"));
+    assert!(!is_virtual("Generic / Text Only", "192.0.2.50"));
 }

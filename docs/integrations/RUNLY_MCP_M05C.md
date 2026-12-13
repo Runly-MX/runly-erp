@@ -29,3 +29,22 @@ El propietario indicó un piloto HTTPS existente. Health y metadata OAuth respon
 C02: clasificar privacidad y cada advisory con rutas instaladas, corregir exposición y coordinar cambios compartidos. C03–C05: Storage/cola/worker/aceptación reales, sin publicaciones OCR sembradas. C06–C07: perfil SQL, respuestas compactas y continuación segura. C09–C10: cliente independiente, Claude y regresión funcional completa. C11: piloto reproducible y reversión, sin publicar. C12: plan de adaptadores y gate A05, sin implementación masiva.
 
 Dictamen inicial: baseline APTO CON LIMITACIONES; Storage, OCR conjunto, seguridad, regresión, clientes, piloto y producción NO CERTIFICADOS mientras no exista evidencia correspondiente.
+
+## C02-A: privacidad
+
+Se revisaron las 27 coincidencias y sus líneas fuente: son direcciones sintéticas de fixtures de seguridad/dispositivos y un placeholder, no evidencia de 27 servidores reales. No se aceptaron por ser preexistentes. Se retiraron siete literales innecesarios: seis se sustituyeron por RFC 5737 en pruebas que solo validan campos/redacción/clasificación; el placeholder usa texto descriptivo. La prueba de redacción conserva la comprobación del nuevo valor.
+
+Las otras veinte coincidencias ejercitan clases de red: aceptación RFC 1918, rechazo público/link-local, mezcla DNS y denegación antes del envío. Sustituirlas por RFC 5737 rompería esa cobertura. Diez líneas exactas de cinco archivos quedaron registradas por archivo y SHA-256 en `scripts/privacy-security-fixtures.json`, con motivo de revisión. La excepción solo afecta IPv4 de esas líneas inmutables; no permite otro archivo, otra línea, una dirección añadida, secretos ni direcciones nuevas dentro del mismo archivo.
+
+| Componente | Hallazgos iniciales | Tratamiento |
+| --- | ---: | --- |
+| Verificación de plantillas API | 1 | Dirección documental en payload rechazado |
+| Laboratorios Device Hub/labels | 4 | Aserciones adversariales exactas registradas |
+| Evidencia de dispositivos | 2 | Dirección documental y aserción de redacción actualizada |
+| Política de red device_registry | 12 | Aserciones exactas de clases de red registradas |
+| Drawer/upgrade fixtures | 4 | Configuración LAN sintética exacta registrada |
+| Clasificación de impresora | 1 | Dirección documental, sin cambio de regla |
+| Placeholder de UI | 1 | Descripción en español |
+| Importación de plantillas local-identity | 2 | Direcciones documentales en campos prohibidos |
+
+Pruebas: 19/19 del escáner y plantillas; incluyen rechazo de editar o ampliar una línea revisada y conservación de los gates de credenciales/dominios. `pnpm check:privacy`: 9,623 archivos, cero hallazgos. No se repitieron laboratorios de dispositivos por estos cambios de fixtures/placeholder. El control de secretos completo y las dependencias tienen dictámenes separados; pasar este escáner no certifica toda la seguridad.

@@ -1,0 +1,54 @@
+{
+  "entries": [
+    {
+      "file": "apps/local-runtime/scripts/device-hub-f04b-lab.mjs",
+      "lineSha256": "bcf2a160fc9c39c0587a6d0dae6a614f181984cebefaa16d15e11af991634eb2",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/scripts/label-lab.mjs",
+      "lineSha256": "b37a3798468658ec4564b3e28d0cd7fe4248ada4bd7cd07e887fbf47ced79e22",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/device_registry.rs",
+      "lineSha256": "5106ade7930b2e389cb67b57121dc9976cdb7ac5fb1196dc3fe9fcf4bb31f8f2",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/device_registry.rs",
+      "lineSha256": "1c7f92c75da40ce38e7cbe12bff0f5b9737ff1b918900e4899c5dd7f63fdc339",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/device_registry.rs",
+      "lineSha256": "b0dcb0cff14137b97f1483144dfb38462332cfa25daf009c2f3944f02aa7adbf",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/device_registry.rs",
+      "lineSha256": "016e2b474423473d06cb2096bde8ae58438731f3bc3c97e6d7becb3110592693",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/device_registry.rs",
+      "lineSha256": "87c983486c9818113f2e80f8f8aed14f22db31f6a03289797c5a14d5a97dbf30",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/device_registry.rs",
+      "lineSha256": "29cdb7302576098127b488c5bef106fff643ad949da41a9eade0169766a6588c",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/drawer_edge.rs",
+      "lineSha256": "ee5a55c4048ea2c068621dc606787b58db21b97fdad3f99ab4d3195b344fae93",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    },
+    {
+      "file": "apps/local-runtime/src-tauri/tests/upgrade_f04b.rs",
+      "lineSha256": "7e9221a0516b66beaf4e76c33a438d57d0b452a4e5c18a37b4188168bbc75dff",
+      "reason": "Reviewed synthetic LAN/SSRF security assertion; RFC1918 acceptance and forbidden destinations must retain their actual address classes."
+    }
+  ]
+}

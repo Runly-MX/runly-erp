@@ -181,12 +181,12 @@ mod tests {
 
     #[test]
     fn the_report_is_sanitized() {
-        let inv = json!({ "devices": [{ "deviceId": "p1", "kind": "PRINTER", "name": "Caja", "transport": "TCP", "host": "192.168.1.50", "port": 9100, "target": null, "profile": "generic-80",
+        let inv = json!({ "devices": [{ "deviceId": "p1", "kind": "PRINTER", "name": "Caja", "transport": "TCP", "host": "192.0.2.50", "port": 9100, "target": null, "profile": "generic-80",
             "options": { "welcomeTitle": "Hola Juan", "mode": "WINDOW" } }],
-            "jobs": [{ "deviceId": "p1", "state": "FAILED", "error": "TCP_CONNECT_TIMEOUT 192.168.1.50:9100 secret" }], "actions": [], "roles": [{ "purpose": "SALE", "deviceId": "p1", "alternateDeviceId": null }] });
+            "jobs": [{ "deviceId": "p1", "state": "FAILED", "error": "TCP_CONNECT_TIMEOUT 192.0.2.50:9100 secret" }], "actions": [], "roles": [{ "purpose": "SALE", "deviceId": "p1", "alternateDeviceId": null }] });
         let r = report(&inv, &seen(), json!({ "version": "x" }), 1);
         let t = r.to_string();
-        for leak in ["192.168", "9100,", "Hola Juan", "secret"] { assert!(!t.contains(leak), "{leak} leaked: {t}"); }
+        for leak in ["192.0.2", "9100,", "Hola Juan", "secret"] { assert!(!t.contains(leak), "{leak} leaked: {t}"); }
         assert_eq!((r["recentErrors"][0]["code"].as_str(), r["devices"][0]["purposes"][0]["purpose"].as_str(), r["queue"]["jobsFailed"].as_u64()), (Some("TCP_CONNECT_TIMEOUT"), Some("SALE"), Some(1)));
         assert_eq!(r["devices"][0]["options"], json!({ "mode": "WINDOW" }));
     }

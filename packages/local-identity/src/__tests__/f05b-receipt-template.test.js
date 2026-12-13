@@ -50,7 +50,7 @@ test('import refuses foreign fields and starts from a validated body', () => {
   const body = starterTemplate('minimalista', 'SALE', 58)
   const file = exportTemplate({ name: 'Mi diseño', body })
   assert.equal(parseTemplateImport(file).ok, true)
-  assert.equal(parseTemplateImport({ ...file, printer: '10.0.0.5:9100' }).errors[0].code, 'IMPORT_FIELDS')
+  assert.equal(parseTemplateImport({ ...file, printer: '192.0.2.5:9100' }).errors[0].code, 'IMPORT_FIELDS')
   assert.equal(parseTemplateImport({ ...file, body: { ...body, blocks: [] } }).ok, false)
   assert.equal(newBlock('text', body.blocks).props.text, 'Texto')
 })

@@ -37,7 +37,7 @@ test('literal text stays literal: no URL fetch, no variable substitution, amount
 test('import carries only name, description and a valid body; anything else is refused whole', () => {
   const file = exportTemplate({ name: 'Mostrador', description: '', body: base })
   assert.equal(parseTemplateImport(file).ok, true)
-  for (const extra of [{ permissions: ['pos.receiptDesign.publish'] }, { printer: 'EPSON' }, { companyId: 'c' }, { host: '10.0.0.5' }, { token: 'x' }]) assert.equal(parseTemplateImport({ ...file, ...extra }).errors?.[0]?.code, 'IMPORT_FIELDS', Object.keys(extra)[0])
+  for (const extra of [{ permissions: ['pos.receiptDesign.publish'] }, { printer: 'EPSON' }, { companyId: 'c' }, { host: '192.0.2.5' }, { token: 'x' }]) assert.equal(parseTemplateImport({ ...file, ...extra }).errors?.[0]?.code, 'IMPORT_FIELDS', Object.keys(extra)[0])
   for (const bad of [null, '{"format":', [], { ...file, format: 'other/v1' }]) assert.equal(parseTemplateImport(bad).ok, false, JSON.stringify(bad))
   assert.equal(parseTemplateImport({ ...file, body: { ...base, blocks: [...base.blocks, { id: 'h', type: 'html' }] } }).ok, false, 'body validated')
   assert.equal(parseTemplateImport({ ...file, name: 'x'.repeat(TEMPLATE_LIMITS.name + 1) }).ok, false, 'name bounded')

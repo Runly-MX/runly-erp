@@ -102,7 +102,7 @@
     for (const p of data.win) win.append(el('option', { value: p.name, textContent: `${p.name}${p.needsDialog ? ' - pide archivo, no apta' : p.virtual ? ' - virtual, no es de tickets' : ''}`, disabled: p.needsDialog, selected: edit?.target === p.name }))
     const winMode = el('select'); for (const [v, t] of [['WINDOWS_GDI', 'Controlador de Windows'], ['WINDOWS_RAW', 'ESC/POS directo']]) winMode.append(el('option', { value: v, textContent: t, selected: edit?.transport === v }))
     const paper = el('select'); for (const v of [58, 80]) paper.append(el('option', { value: v, textContent: `${v} mm`, selected: (edit?.paper ?? 80) === v }))
-    const host = el('input', { value: edit?.host ?? '', placeholder: '192.168.1.50', maxLength: 253 }), port = el('input', { type: 'number', value: edit?.port ?? 9100, min: 9100, max: 9109, style: 'width:90px' })
+    const host = el('input', { value: edit?.host ?? '', placeholder: 'IP privada de la impresora', maxLength: 253 }), port = el('input', { type: 'number', value: edit?.port ?? 9100, min: 9100, max: 9109, style: 'width:90px' })
     const com = el('select'); for (const p of data.ports.filter((x) => x.bluetooth)) com.append(el('option', { value: p.name, textContent: `${p.name}${p.simulated ? ' (simulado de laboratorio)' : ''}`, selected: edit?.target === p.name }))
     const probeOut = el('div', { className: 'sub' })
     const rows = { WINDOWS: el('div', { className: 'row' }, field('Impresora de Windows', win), field('Metodo', winMode)), TCP: el('div', { className: 'row' }, field('Direccion o nombre', host), field('Puerto', port),

@@ -6,6 +6,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inspectFile } from '../check-repository-privacy.mjs'
+import { createHash } from 'node:crypto'
+
+test('LAN assertion exceptions bind exact source lines and never exempt new data', () => {
+  const entries = JSON.parse(readFileSync(new URL('../privacy-security-fixtures.json', import.meta.url), 'utf8')).entries
+  for (const entry of entries) {
+    const lines = readFileSync(new URL(`../../${entry.file}`, import.meta.url), 'utf8').split(/\r?\n/)
+    const line = lines.find(line => createHash('sha256').update(line).digest('hex') === entry.lineSha256)
+    assert.ok(line, `Stale reviewed assertion: ${entry.file}`)
+    assert.deepEqual(inspectFile(entry.file, line), [])
+    const unknown = [172, 30, 4, 5].join('.')
+    assert.ok(inspectFile(entry.file, `${line} ${unknown}`).some(f => f.rule === 'non-example-ipv4'))
+    assert.ok(inspectFile('docs/example.md', line).some(f => f.rule === 'non-example-ipv4'))
+    assert.ok(inspectFile(entry.file, `${line}\n${unknown}`).some(f => f.rule === 'non-example-ipv4'))
+  }
+})
 
 test('a complete dependency pin does not exempt addresses elsewhere', () => {
   const file = 'apps/content-worker/requirements.txt'
