@@ -1,5 +1,7 @@
 # Diagnósticos y aceptación MI00
 
+Estado de aceptación posterior MI01-E (2026-12-13): consultar [certificación E](26-MI01E-CERTIFICATION.md) y [matriz integrada](27-MI01E-INTEGRATION-MATRIX.md). La evidencia MI00 de este archivo conserva su alcance y no se convierte retrospectivamente en integración autenticada. Proveedor comercial, Realtime y entorno autorizado de piloto siguen gates independientes.
+
 MI01-D: **514/514** pruebas dirigidas (29 nuevas),59 archivos,54 fuentes estables; **27 checkpoints** PostgreSQL/Hono/Prisma/Chromium/JWT y11 capturas reales con datos sintéticos. No equivalen a login GoTrue, RBAC o certificación productiva. [Matriz detallada y pendientes](25-MI01D-TEST-MATRIX.md), [informe](24-MI01D-REPORT.md).
 
 Requisitos: dependencias del workspace ya instaladas, Node compatible con el repositorio. No ejecutar `pnpm install`, Docker ni migraciones para estos diagnósticos. Ejecutar desde raíz. Ningún comando siguiente llama a proveedores externos; el test inyecta `fetchImpl` y el corpus no ejecuta SQL.

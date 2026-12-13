@@ -1,5 +1,11 @@
 # Progreso y traspaso
 
+## MI01-E — integración y preparación local, 2026-12-13
+
+Las decisiones vigentes están en [certificación](26-MI01E-CERTIFICATION.md) e [informe ejecutivo](33-MI01E-EXECUTIVE-REPORT.md), con matriz, rendimiento, seguridad, hallazgos, candidato y checklist de piloto en 27–32. Se corrigieron el identificador de conversación al retener consultas Home, la frescura de credenciales entre procesos, la limpieza de la conversación al cambiar de empresa y la navegación/jerarquía local de administración IA. Las evidencias JSON `mi01e-*` distinguen regresión, SQL, producto, navegadores, build, políticas y retirada de recursos.
+
+El producto se prueba con GoTrue real, ocho identidades y ERP completo. Los proveedores son simuladores HTTP; no se certifica producción ni entrega Realtime. No hubo publicación, push, PR, nuevas imágenes ni instaladores. MI02 no empezó. Los recursos finales, conservación de evidencias y almacenamiento quedan en [cierre](34-MI01E-RESOURCES.md). No reintentar las limpiezas C/D/M06 previamente bloqueadas.
+
 
 ## Entrega de MI01-D — 2026-12-13
 

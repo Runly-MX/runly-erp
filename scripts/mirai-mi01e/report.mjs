@@ -12,6 +12,7 @@ assert.ok(browsers.results.some(x=>x.realDualMembershipUiSwitch===true));
 for(const required of ['genuine GoTrue60-second JWT','native SSE disconnect','native company custom'])assert.ok(integration.passed.some(x=>x.startsWith(required)),required);
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const ff=browsers.results.find(x=>x.browser==='firefox');
+const cleanup=await read('local-cleanup');
 const docs=new Map();
 const common='Fecha: 2026-12-13 (México). Laboratorios sintéticos locales y secuenciales: producto/SQL/rendimiento y matriz de navegadores, con la misma fuente funcional y build de producción. Sin tráfico a proveedores comerciales, publicación ni despliegue. Los resultados acreditan este candidato en esos laboratorios, no certificación de producción.\n\n';
 const verdict='MI01: **COMPLETA para el alcance A–E de laboratorio, con limitaciones operativas explícitas**. Certificación integrada: **APROBADA CON CONDICIONES**. Piloto: **APTO CON CONDICIONES**. Producción: **PENDIENTE DE VALIDACIÓN Y AUTORIZACIÓN**. MI02: **APTO CON CONDICIONES**, sin iniciar su implementación.';
@@ -137,6 +138,7 @@ ${common}Estado: **APTO CON CONDICIONES**; el piloto no se inició.
 - [ ] Medir latencia,429/timeout,costo e incertidumbre y límites ResultSet con carga prevista; definir responsable y umbral de suspensión.
 - [ ] Observar no divulgación de datos entre empresas y revocación; canal de incidentes y rollback disponibles.
 - [ ] Autorizar publicación/producción en una decisión posterior independiente.
+- [ ] Resolver la limpieza manual del build/caché local bloqueada por la revisión automática; no reintentar por otra vía.
 
 No elevar límites para ocultar fallos. No usar documentos privados para el primer smoke del proveedor. No interpretar un check local como autorización de despliegue.
 `);
@@ -157,10 +159,10 @@ ${common}${verdict}
 11. **Presupuestos:**5/10USD, dos clientes Prisma, cuotas/propio, microUSD, cierre idempotente e incertidumbre;9 checks SQL en total con ResultSets incluidos.
 12. **ResultSets:**32/usuario,128/empresa,20k/conjunto,24h conservados.20001 parcial; selección total bloqueada; revisión/borrado invalidan. No son almacenamiento documental universal.
 13. **Seguridad:** cifrado, reautorización, egress instrumental local, no secretos en evidencia; gates en29/JSON. Sin pentest global.
-14. **Rendimiento:**10k/página50 p50${p.p50Ms.toFixed(2)}ms/p95${p.p95Ms.toFixed(2)}ms; ${Math.min(...p.queries)}–${Math.max(...p.queries)}queries; build${(build.durationMs/1000).toFixed(2)}s. Desglose y límites en28.
+14. **Rendimiento:** 10 000 miembros, página de 50: p50 ${p.p50Ms.toFixed(2)} ms y p95 ${p.p95Ms.toFixed(2)} ms; ${Math.min(...p.queries)}–${Math.max(...p.queries)} consultas; build ${(build.durationMs/1000).toFixed(2)} s. Desglose y límites en 28.
 15. **Navegadores/móvil:** motores de escritorio disponibles y matriz real en browsers JSON. WebKit no acredita iPhone/Safari físico. No se inventan dispositivos certificados.
 16. **Evidencia:**${visual.items.length}capturas reales,${visual.items.length-visual.duplicates.length}imágenes distintas,${visual.duplicates.length}par idéntico explicado en manifest (misma página antes/después de recargar),0duplicados inesperados. Galería HTML y ZIP fuera de Git. Capturas D históricas no reescritas; decisiones auto/OpenRouter/bloqueo/pin son distintas.
-17. **Corregidos:** Home conversationId, frescura de claves, navegación móvil, jerarquía/cromática local, pin visible y evidencia de decisiones distintas.
+17. **Corregidos:** Home conversationId, frescura de claves, conversación al cambiar de empresa, navegación móvil, jerarquía/cromática local, pin visible y evidencia de decisiones distintas.
 18. **Pendientes:** proveedor real, Realtime, dispositivos, actualización/rollback operacional e imágenes del candidato; avisos globales de chunks. No P0 observado en alcance probado.
 19. **Pruebas:**${tests.pass}/${tests.tests}TAP,${tests.skipped}omitidas,${db.passed.length}SQL y${integration.passed.length}producto. Sin sumar duplicadamente regresiones dirigidas previas.
 20. **Compatibilidad:**sin nueva migración/dependencia/env obligatorio; actualización API/web/worker por flujo existente. No instalador nuevo ni ensayo de rollback sobre producción.
@@ -184,5 +186,22 @@ Respuestas expresas:
 
 Veredictos independientes: **MI01 COMPLETA** (alcance A–E de laboratorio); **CERTIFICACIÓN INTEGRADA APROBADA CON CONDICIONES**; **PILOTO APTO CON CONDICIONES**; **PRODUCCIÓN PENDIENTE DE VALIDACIÓN Y AUTORIZACIÓN**; **MI02 APTO CON CONDICIONES**.
 `);
-for(const [name,text]of docs)await writeFile(`docs/mirai-3/${name}`,text);
+const polish=text=>text.split(/(```[\s\S]*?```|`[^`]*`)/g).map((part,i)=>i%2?part:part
+  .replace(/,(?=\S)/g,', ')
+  .replace(/:\*\*(?=\S)/g,':** ')
+  .replace(/(\d)(?=USD\b|bytes\b|archivos\b|capturas\b|imágenes\b|par\b|duplicados\b|queries\b|TAP\b|SQL\b|producto\b|omitidas\b|filas\b|ms\b)/g,'$1 ')
+  .replace('Página50 sobre10000','Página de 50 filas sobre 10 000')
+  .replace(/\ben(?=\d{2}\b)/g,'en ')
+  .replace('corrección funcional656c161ec','corrección funcional 656c161ec')
+  .replace('frontend656c161ec','frontend 656c161ec')
+  .replace('contó100','contó 100')
+  .replace('comerciales.19','comerciales. 19')
+  .replace('conservados:20k','conservados: 20k')
+  .replace('24h.20001','24 h. 20001')
+  .replace('a50 queries','a 50 consultas')
+).join('');
+for(const [name,text]of docs){
+  const administrative=['26-MI01E-CERTIFICATION.md','33-MI01E-EXECUTIVE-REPORT.md'].includes(name)?`\n\nCierre administrativo: **pendiente de limpieza manual**. La revisión automática rechazó retirar build/caché propios con «${cleanup.reason}»; quedan ${cleanup.retainedRegenerableLogicalBytes} bytes lógicos regenerables, sin reintentos. Servicios, contenedores, red y volumen del laboratorio ya fueron retirados. Ver [recursos y almacenamiento](34-MI01E-RESOURCES.md). Este pendiente se distingue del veredicto técnico de MI01.\n`:'';
+  await writeFile(`docs/mirai-3/${name}`,polish(text)+administrative);
+}
 console.log(`wrote${docs.size} MI01-E reports for${head}`);

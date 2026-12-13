@@ -4,25 +4,25 @@
     {
       "name": "privacy",
       "exitCode": 0,
-      "ms": 9106.673,
+      "ms": 9128.1422,
       "summary": [
-        "Privacidad: 9858 archivos revisados; 0 hallazgos de política."
+        "Privacidad: 9869 archivos revisados; 0 hallazgos de política."
       ]
     },
     {
       "name": "secrets",
       "exitCode": 0,
-      "ms": 18257.3517,
+      "ms": 17964.6556,
       "summary": [
-        "2:21PM INF scanned ~117048650 bytes (117.05 MB) in 3.13s",
-        "2:21PM INF no leaks found",
-        "Privacidad: 9858 archivos revisados; 0 hallazgos de política."
+        "2:26PM INF scanned ~117091350 bytes (117.09 MB) in 3.06s",
+        "2:26PM INF no leaks found",
+        "Privacidad: 9869 archivos revisados; 0 hallazgos de política."
       ]
     },
     {
       "name": "company-scope",
       "exitCode": 0,
-      "ms": 516.8897000000034,
+      "ms": 450.0242999999973,
       "summary": [
         "Empresa activa: 2008 archivos de módulos revisados; sin fetch directo no revisado."
       ]
@@ -30,7 +30,7 @@
     {
       "name": "uuid-policy",
       "exitCode": 0,
-      "ms": 4325.493699999999,
+      "ms": 4205.5219,
       "summary": [
         "UUID policy check passed."
       ]
@@ -38,7 +38,7 @@
     {
       "name": "supabase-schema-ownership",
       "exitCode": 0,
-      "ms": 113.27709999999934,
+      "ms": 117.31730000000243,
       "summary": [
         "Supabase managed-schema ownership policy check passed."
       ]
@@ -46,7 +46,7 @@
     {
       "name": "dependency-policy",
       "exitCode": 0,
-      "ms": 110.01500000000306,
+      "ms": 104.11250000000291,
       "summary": [
         "Dependency policy: OK (17 manifests, no floating specifiers)"
       ]

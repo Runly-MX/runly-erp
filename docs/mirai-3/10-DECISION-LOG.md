@@ -1,5 +1,15 @@
 # Registro de decisiones
 
+## MI01-E — 2026-12-13
+
+- Certificar con frontend de producción, API nativa, GoTrue y SQL reales; separar los proveedores HTTP simulados y fixtures unitarios de esa evidencia.
+- Corregir los fallos reproducidos de retención Home, frescura de claves entre procesos y conversación conservada al cambiar de empresa; no elevar límites de contexto, presupuesto ni ResultSets para hacer pasar pruebas.
+- El hint de empresa de Home en la URL es solo navegación: jamás concede acceso. La API vuelve a validar propietario y empresa; los enlaces anteriores con solo `c` siguen admitidos.
+- Mantener la corrección visual dentro de administración IA; no cambiar tokens ni controles compartidos. El revelado de la pestaña activa respeta el desplazamiento manual.
+- Conservar evidencia A–D histórica; generar capturas distintas de decisiones reales del simulador y un ZIP de revisión fuera de Git.
+- Preparar candidato, actualización y rollback sin push, PR, imagen ni despliegue. Proveedor comercial, Realtime, clientes físicos y restauración operativa son condiciones explícitas del piloto.
+- Mantener MI02, MI03 y MI04 fuera de implementación. Ver [hallazgos E](30-MI01E-FINDINGS.md) y [candidato](31-MI01-RELEASE-CANDIDATE.md).
+
 Fecha de todas las entradas iniciales: 2026-12-12. Las decisiones objetivo son **HIPÓTESIS / propuestas** hasta implementación y gates; las observaciones de base tienen clasificación en documentos respectivos.
 
 | ID | Decisión | Motivo / evidencia | Estado |

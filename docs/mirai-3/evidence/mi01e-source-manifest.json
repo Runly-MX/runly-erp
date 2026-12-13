@@ -260,13 +260,18 @@
     },
     {
       "path": "docs/mirai-3/evidence/mi01e-gates.json",
-      "bytes": 1402,
-      "sha256": "3662c347c2374a74d307bdc1a7bc4e3170247a15288265152f0fed18f876fc9f"
+      "bytes": 1395,
+      "sha256": "0d00914332d915580d1c96d1535dd16947678013b5f5cb2289e6bd766fecdd55"
     },
     {
       "path": "docs/mirai-3/evidence/mi01e-integration.json",
       "bytes": 17587,
       "sha256": "cd47c69049b36ae3e502195e6d107f75c6a211fe7f450133ad9ab88343227350"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-local-cleanup.json",
+      "bytes": 645,
+      "sha256": "ae762041b7ed861b5d6c7de8dbec1d86b23ea622974d6599c0b9b715c5dfe9e0"
     },
     {
       "path": "docs/mirai-3/evidence/mi01e-performance.json",

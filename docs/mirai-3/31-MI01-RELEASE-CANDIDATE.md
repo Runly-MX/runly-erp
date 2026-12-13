@@ -1,0 +1,19 @@
+# Candidato de liberación MI01
+
+Fecha: 2026-12-13 (México). Laboratorios sintéticos locales y secuenciales: producto/SQL/rendimiento y matriz de navegadores, con la misma fuente funcional y build de producción. Sin tráfico a proveedores comerciales, publicación ni despliegue. Los resultados acreditan este candidato en esos laboratorios, no certificación de producción.
+
+SHA del candidato local de fuentes/harness: `aac3b1086c03dd3bbbefd96e5bc6c4c96a26b66a`. Base de sesión `8a1e22cf7006529470293e4cc9fc73f6c9c7fb21`; última corrección funcional `656c161ec`. Build frontend `656c161ecb0c8748fe06fcdf5207e51a13b08d36`. Evidencia JSON y hashes permiten distinguir revisión de fuentes de un artefacto publicado. No hay tag/release/imagen de MI01-E publicado.
+
+Commits propios funcionales:6ccfbb494, d6b85f107, a0817ac4f, a21f3f441, 240dc7d9b, 3f77c81a0, 656c161ec. Los commits de harness/evidencia/documentación se consultan con `git log --oneline -- scripts/mirai-mi01e docs/mirai-3`. Commits ajenos simultáneos: e051624c2 (fixture accidental), c6aecfdec (constatación/restauración), 564246017 y144bed5e4 (MCP). e051 eliminó del árbol las cuatro fuentes UI ya verificadas sin borrarlas del índice; a21 las restituyó en un commit hacia delante y c6 tiene su mismo árbol. El core.worktree accidental se retiró por la sesión MCP. No hubo reset/rewrite ni apropiación de archivos ajenos. Candidato MCP6cc separado: su certificación no acredita este candidato MirAI.
+
+Alcance de actualización: API por retención/frescura; web por administración y cambio de empresa; worker porque importa ai-runtime.js para mantenimiento de gastos. El proceso worker completo y la conciliación con facturación comercial no se ejecutaron: validarlos antes de habilitar esos trabajos en el piloto. Sin migración nueva ni cambio de esquema/env obligatorio. La migración completa desde vacío pasó; actualizar una base existente concreta sigue gate operativo. Windows/Android acceden al servidor actualizado; no se generaron EXE/APK ni se verificó un binario nativo nuevo. El destino ya establecido sigue GitHub Releases Runly-MX/runly-erp, sin subir nada en esta fase.
+
+Flujo real inspeccionado: infra/docker/release-selective.mjs admite plan/build/push/promote con ref exacto, selección api, web, worker y confirmación de SHA12 para publicación. build-push.mjs por defecto puede construir y publicar tags móviles: no ejecutarlo como simple revisión. Plan sin efectos:
+
+```sh
+node infra/docker/release-selective.mjs --images=api,web,worker --ref=aac3b1086c03dd3bbbefd96e5bc6c4c96a26b66a --plan
+```
+
+Futura construcción/publicación/promoción exige autorización expresa y presupuesto de almacenamiento; la fase E no la ejecuta. Registrar digests previos y nuevos antes de actualizar. En carpeta de instalación existente, los comandos reales son `npm run runly:update:local` o `npm run runly:update:external`; ambos refrescan instalador, pull, migración y recreación. Establecer RUNLY_INSTALLER_REF al SHA inmutable autorizado; no asumir que main remoto contiene este candidato local.
+
+Rollback API/web/worker: preservar respaldo consistente y master keys; fijar las variables del compose a los digests previamente registrados (RUNLY_API_IMAGE/RUNLY_WEB_EXTERNAL_IMAGE/RUNLY_WORKER_IMAGE para externo o RUNLY_API_LOCAL_IMAGE/RUNLY_WEB_LOCAL_IMAGE/RUNLY_WORKER_LOCAL_IMAGE para local). Desde la instalación, `npm run runly:external:quick` evita pull/migrate o `npm run runly:local:quick` evita pull pero no garantiza omitir migración: revisar setup-local.mjs antes de ejecutarlo. No inventar una reversión SQL automática: no hay migración E que deshacer; si una versión global ajena migró datos, restaurar respaldo ensayado y evaluar compatibilidad. No ejecutar comandos de actualización/rollback contra ninguna instancia durante esta sesión.

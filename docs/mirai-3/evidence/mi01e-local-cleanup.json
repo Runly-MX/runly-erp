@@ -1,0 +1,15 @@
+{
+  "status": "automatic review rejected removal; administrative closure pending manual cleanup",
+  "reason": "blocked by policy",
+  "retried": false,
+  "containersNetworksVolumesRemoved": true,
+  "retainedRegenerable": [
+    { "name": "mi01e-build", "files": 1804, "logicalBytes": 126955415 },
+    { "name": "mi01e-work", "files": 838, "logicalBytes": 116730149 }
+  ],
+  "retainedRegenerableLogicalBytes": 243685564,
+  "windowsFreeInitial": { "C": 401951653888, "D": 349867749376 },
+  "windowsFreeAfterLabs": { "C": 400522268672, "D": 349377122304 },
+  "physicalWindowsReclamationNotMeasured": true,
+  "previousBlockedCleanupUntouched": true
+}

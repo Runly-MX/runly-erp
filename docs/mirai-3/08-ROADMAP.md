@@ -1,5 +1,7 @@
 # Roadmap validado contra el repositorio
 
+Estado E, 2026-12-13: integración nativa con GoTrue, ERP completo y PostgreSQL; correcciones de retención Home y frescura de credenciales; build de producción y kit de piloto local. La decisión vigente y sus condiciones están en [certificación E](26-MI01E-CERTIFICATION.md) e [informe ejecutivo](33-MI01E-EXECUTIVE-REPORT.md). MI02 no se inició; el piloto exige los gates operativos del [checklist](32-MI01-PILOT-CHECKLIST.md). Las fotografías A–D siguientes son históricas.
+
 Estado D, 2026-12-13: administración, configuración efectiva, simulación sin efectos y observabilidad implementadas localmente. **APTO PARA MI01-E CON CONDICIONES**. [Informe y certificación propuesta](24-MI01D-REPORT.md). E debe certificar identidad real, ERP integrado, concurrencia/costos/ResultSets y build/accesibilidad; no se inicia automáticamente. MI02 y MI08 avanzada permanecen fuera del alcance.
 
 Estado C, 2026-12-13: ResultSets/persistencia mínima y selección preparatoria implementados; **APTO PARA MI01-D CON CONDICIONES**. [Contrato](19-MI01C-SPEC.md), [informe](20-MI01C-REPORT.md). Próximo MI01-D: diagnóstico/administración de modelos sin añadir CRUD ni aumentar topes. MI01-E conserva certificación integral; MI02 y memoria MI08 avanzada siguen pendientes.

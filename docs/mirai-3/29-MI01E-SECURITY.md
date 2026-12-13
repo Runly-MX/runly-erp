@@ -1,0 +1,11 @@
+# Seguridad y privacidad MI01-E
+
+Fecha: 2026-12-13 (México). Laboratorios sintéticos locales y secuenciales: producto/SQL/rendimiento y matriz de navegadores, con la misma fuente funcional y build de producción. Sin tráfico a proveedores comerciales, publicación ni despliegue. Los resultados acreditan este candidato en esos laboratorios, no certificación de producción.
+
+Identidades y permisos proceden del ERP y GoTrue reales. La empresa activa se transmite por el mecanismo normal y el middleware valida membresía; un encabezado de otra empresa no concede acceso. Se prueban administrador de empresa sin privilegios de instancia, usuario sin IA que conserva consultas deterministas, restricción por área, resultados ajenos, revocación de rol/membresía y conversación eliminada. El historial se vuelve a autorizar; no expone filas sintéticas revocadas.
+
+Claves de laboratorio aleatorias, cifrado AES-GCM con master key efímera; nunca se guardan secretos en evidencia. El simulador solo conserva provider/model/tool ids y booleano de coincidencia de credencial, sin Authorization, prompts ni claves. La configuración propia de empresa no toma prestada la clave de instancia. La nueva señal de frescura incorpora max(updated_at)+count de ai_credential, además de políticas/empresas; rotación, deshabilitación y borrado provocan nueva carga. Prueba nativa de rotación/borrado en segundo proceso y regresión dirigida.
+
+No cambios en prisma/schema.prisma, migraciones, dependencias ni .env reales. No se publica ni se conecta a bases compartidas. DNS/proveedores comerciales bloqueados por el harness. La protección de egreso es instrumental del laboratorio; no se presenta como una nueva garantía de firewall del producto.
+
+Gates: check:company-scope, check:uuid-policy, check:supabase-schema-ownership, check:deps, ESLint dirigido, check:privacy y check:secrets: consultar evidence/mi01e-gates.json para el estado ejecutado. No inferir una auditoría de todo el ERP a partir del lint dirigido. Sin pentest independiente ni credenciales reales/proveedor contratado. Persisten comprobaciones operativas de saldo, ZDR, catálogo y master-key backup previas al piloto. Circuit breaker por proceso; no es un estado distribuido transaccional.
