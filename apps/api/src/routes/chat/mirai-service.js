@@ -542,6 +542,7 @@ export function createMiraiService({
       finalText=`${signal?.aborted?'Detuviste la respuesta. ':''}${partialResultText(turnCtx.retainedResults)}`;
     }
 
+    if(meter.operation)meter.operation.outcome={queryState:turnCtx?.retainedResults?.length?(turnCtx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'completed'):'unknown',resultState:turnCtx?.retainedResults?.length?(turnCtx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'available'):'unknown'};
     let replyInsertError = null;
     const miraiSources = turnCtx ? await historyAccess.stamp(turnCtx).catch(() => []) : [];
     try {

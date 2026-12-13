@@ -4,13 +4,15 @@
 // core.ai.company.manage, unrelated to the instance permissions: it never reaches instance keys, other companies,
 // or what the instance forbids (instance policy is applied by ai-effective.js on every operation, not only here).
 import { Hono } from "hono";
-import { aiSettingsSchema, DEFAULT_SETTINGS } from "../services/ai/ai-settings.js";
+import { administrativeSettingsSchema, DEFAULT_SETTINGS } from "../services/ai/ai-settings.js";
 import { parseCompanySettings, clampCustom } from "../services/ai/ai-effective.js";
 import { catalogView } from "../services/ai/ai-catalog-view.js";
 import { gatewayLabel, providerKeyStatus } from "../services/ai/gateway/gateway-variants.js";
 import { CREDENTIAL_VARIANTS } from "../services/ai/ai-credentials.js";
 import { microToUsd, usdToMicro } from "../services/ai/gateway/money.js";
 import { createAiUsageReport } from "../services/ai/ai-usage-report.js";
+import { effectiveDiagnostics } from '../services/ai/ai-admin-diagnostics.js';
+import { registerAiDiagnostics } from './ai-diagnostic-routes.js';
 
 const usd = (v) => (v == null ? null : microToUsd(v));
 
@@ -18,6 +20,7 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
   const app = new Hono();
   const guard = [authMiddleware, requirePermission("core.ai.company.manage")];
   const report = createAiUsageReport({ prisma, runtime });
+  registerAiDiagnostics(app,{prisma,runtime,guard,company:true});
 
   async function audit(c, action, metadata) {
     await prisma.auditLog.create({ data: { companyId: c.get("companyId"), actorId: c.get("userId") ?? null, moduleKey: "runly.chat", entityType: "ai_company_settings", action, metadata } }).catch(() => {});
@@ -37,6 +40,7 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
     const credentials = await runtime.credentials.describe({ companyId });
     return {
       companyId, mode: row?.mode ?? instance.companies.defaultMode, stored: Boolean(row),
+      diagnostics: await effectiveDiagnostics({runtime,company:true,companyId}),
       effective: { source: cfg.source, reason: cfg.reason },
       policy: {
         instanceEnabled: instance.enabled, allowCustom: instance.companies.allowCustom, allowedGateways: instance.companies.allowedGateways, allowOllama: instance.companies.allowOllama && instance.ollama.enabled,
@@ -70,7 +74,7 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
     let own = parseCompanySettings(row?.settings);
     if (mode === "custom") {
       if (!instance.companies.allowCustom) return c.json({ error: "El administrador de la instancia no permite configuración propia." }, 403);
-      const parsed = aiSettingsSchema.safeParse(body?.settings);
+      const parsed = administrativeSettingsSchema.safeParse(body?.settings);
       if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Configuración no válida." }, 400);
       own = parsed.data;
       const variant = own.gateway.variant;
@@ -79,7 +83,8 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
         if (!(await runtime.credentials.keyFor(variant, companyId))) return c.json({ error: `Guarda la clave de ${gatewayLabel(variant)} de esta empresa antes de activarla.` }, 400);
       }
     }
-    await runtime.saveCompanyConfig(companyId, { mode, settings: own, quotaUsd: row?.quota_usd ?? null }, c.get("userId") ?? null);
+    try { await runtime.saveCompanyConfig(companyId, { mode, settings: own, quotaUsd: row?.quota_usd ?? null }, c.get("userId") ?? null,body?.revision); }
+    catch(err) { return c.json({error:err?.status===409?err.message:'No se pudo guardar la configuración.'},err?.status ?? 500); }
     await audit(c, "ai.company.settings.update", { mode, ...(mode === "custom" ? { gateway: own.gateway, profile: own.profile, budgetUsd: own.budget.monthlyUsd, privacy: own.privacy.classes } : {}) });
     return c.json({ data: await view(companyId) });
   });

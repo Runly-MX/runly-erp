@@ -3,12 +3,14 @@
 // instance admin (platform owner, or the admin of a single-company instance). Keys are write-only: responses carry
 // their source and fingerprint, never the key; errors never echo it.
 import { Hono } from "hono";
-import { aiSettingsSchema } from "../services/ai/ai-settings.js";
+import { administrativeSettingsSchema } from "../services/ai/ai-settings.js";
 import { MODEL_CATALOG } from "../services/ai/gateway/model-catalog.js";
 import { catalogView } from "../services/ai/ai-catalog-view.js";
 import { fetchGatewayCatalog, gatewayLabel, providerKeyStatus } from "../services/ai/gateway/gateway-variants.js";
 import { microToUsd } from "../services/ai/gateway/money.js";
 import { createAiUsageReport } from "../services/ai/ai-usage-report.js";
+import { effectiveDiagnostics } from '../services/ai/ai-admin-diagnostics.js';
+import { registerAiDiagnostics } from './ai-diagnostic-routes.js';
 
 const VARIANTS = ["openrouter", "vercel", "groq"];
 const usd = (v) => (v == null ? null : microToUsd(v));
@@ -18,12 +20,14 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
   const read = [authMiddleware, requirePermission("core.instance.read"), requireInstanceAdmin];
   const write = [authMiddleware, requirePermission("core.instance.update"), requireInstanceAdmin];
   const report = createAiUsageReport({ prisma, runtime });
+  registerAiDiagnostics(app,{prisma,runtime,guard:read});
 
   async function audit(c, action, metadata) {
     await prisma.auditLog.create({ data: { actorId: c.get("userId") ?? null, moduleKey: "runly.chat", entityType: "ai_settings", action, metadata } }).catch(() => {});
   }
 
   async function view() {
+    await runtime.reload();
     const s = runtime.settings();
     const { stored, damaged, ...settings } = s;
     const snapshot = runtime.snapshot();
@@ -31,6 +35,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
     const b = await runtime.budget.state().catch(() => null);
     return {
       settings, stored: Boolean(stored), damaged: Boolean(damaged),
+      diagnostics: await effectiveDiagnostics({runtime}),
       status: runtime.status(),
       credentials: await runtime.credentials.describe(),
       catalog: catalogView(snapshot),
@@ -43,14 +48,15 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
 
   app.put("/ai/admin/settings", ...write, async (c) => {
     const body = await c.req.json().catch(() => null);
-    const parsed = aiSettingsSchema.safeParse(body?.settings ?? body);
+    const parsed = administrativeSettingsSchema.safeParse(body?.settings ?? body);
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Configuración no válida." }, 400);
     const next = parsed.data;
     if (next.gateway.enabled && !(await runtime.credentials.keyFor(next.gateway.variant))) {
       return c.json({ error: `Configura la clave de ${gatewayLabel(next.gateway.variant)} antes de activar el Gateway.` }, 400);
     }
     const before = runtime.settings();
-    await runtime.saveSettings(next);
+    try { await runtime.saveSettings(next,body?.revision); }
+    catch(err) { return c.json({error:err?.status===409?err.message:'No se pudo guardar la configuración.'},err?.status ?? 500); }
     await audit(c, "ai.settings.update", { enabled: next.enabled, profile: next.profile, gateway: next.gateway, budgetUsd: next.budget.monthlyUsd, previousBudgetUsd: before.budget.monthlyUsd, privacy: next.privacy.classes });
     return c.json({ data: await view() });
   });

@@ -241,6 +241,7 @@ export function createMiraiHomeTurn({
       finalText=cancelled?`La operación fue cancelada. ${recovered}`:recovered;
       meter.operation.stop=stopDiagnostic(meter.operation.stop.stopReason,{...meter.operation.stop,partialResultsAvailable:true});
     }
+    meter.operation.outcome={queryState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'completed'):'unknown',resultState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'available'):'unknown'};
     const modules = [...new Set([...(tctx.activeModules?.keys() ?? []), ...(tctx.erpModules ?? []), ...results.map((r) => r.plan.module)])];
     const run = {
       companyId: ctx.companyId ?? null, actorProfileId: ctx.actorProfileId, model,

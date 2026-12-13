@@ -72,6 +72,16 @@ export const aiSettingsSchema = z.object({
   if (s.gateway.enabled && !(Number(s.budget.monthlyUsd) > 0)) ctx.addIssue({ code: "custom", path: ["budget", "monthlyUsd"], message: "El Gateway necesita un presupuesto mensual mayor que cero." });
 });
 
+export const administrativeSettingsSchema = aiSettingsSchema.superRefine((s,ctx)=>{
+  if(s.profile==='custom') for(const [task,pref] of Object.entries(s.advanced.tasks)) {
+    const spec=TASK_PROFILES[task],entry=MODEL_CATALOG.find(m=>m.key===pref.model);
+    if(pref.provider==='gateway'&&!spec.gateway)ctx.addIssue({code:'custom',path:['advanced','tasks',task],message:'La tarea no admite Gateway.'});
+    if(pref.provider==='ollama'&&!spec.localCapable)ctx.addIssue({code:'custom',path:['advanced','tasks',task],message:'La tarea no admite procesamiento local.'});
+    if(entry&&Object.entries(spec.needs).some(([k,v])=>v&&entry[k]!==true))ctx.addIssue({code:'custom',path:['advanced','tasks',task,'model'],message:'El modelo no admite las capacidades de la tarea.'});
+    if(pref.pinned&&pref.provider==='auto')ctx.addIssue({code:'custom',path:['advanced','tasks',task],message:'Selecciona un proveedor antes de fijar el destino.'});
+  }
+});
+
 export const DEFAULT_SETTINGS = aiSettingsSchema.parse({});
 
 // Stored JSON -> settings; a damaged row falls back to the defaults (never to a looser configuration than stored:

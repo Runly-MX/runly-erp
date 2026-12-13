@@ -11,6 +11,7 @@ import { planRoute } from "./ai-route-plan.js";
 import { readSettings, SETTINGS_KEY, SNAPSHOT_KEY } from "./ai-settings.js";
 import { resolveProviders } from "./ai-providers.js";
 import { usdToMicro } from "./gateway/money.js";
+import { settingsRevision } from './ai-admin-diagnostics.js';
 
 let current = null;
 export const setAiRuntime = (rt) => { current = rt; };
@@ -74,15 +75,29 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
       INSERT INTO instance_config (key, value, updated_at) VALUES ($1, $2, now())
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, key, json);
   }
-  async function saveSettings(next) { await saveConfig(SETTINGS_KEY, next); await reload(); }
+  async function guardedSave(expected, companyId, write) {
+    if (expected === undefined && !prisma.$transaction) return write(prisma); // Legacy unit fixtures only.
+    await prisma.$transaction(async tx => {
+      await tx.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext('runly-ai-settings'))`);
+      const rows=await tx.$queryRawUnsafe(`SELECT key, value FROM instance_config WHERE key = $1`, SETTINGS_KEY);
+      const inst=readSettings(rows[0]?.value ?? null);
+      const own=companyId ? (await tx.$queryRawUnsafe(`SELECT company_id, mode, settings, quota_usd, updated_at FROM ai_company_config WHERE company_id = $1::uuid`,companyId))[0] ?? null : null;
+      if(expected !== undefined && settingsRevision(inst,own)!==expected) throw Object.assign(new Error('La configuración cambió en otra sesión. Recarga y revisa tus cambios.'),{status:409});
+      await write(tx);
+    });
+  }
+  async function saveSettings(next, expectedRevision) {
+    await guardedSave(expectedRevision,null,tx=>tx.$executeRawUnsafe(`INSERT INTO instance_config (key,value,updated_at) VALUES ($1,$2,now()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()`,SETTINGS_KEY,JSON.stringify(next)));
+    await reload();
+  }
   async function saveSnapshot(next) { await saveConfig(SNAPSHOT_KEY, next); snapshot = next; }
 
-  async function saveCompanyConfig(companyId, { mode, settings: own = null, quotaUsd = null }, actorProfileId = null) {
-    await prisma.$executeRawUnsafe(`
+  async function saveCompanyConfig(companyId, { mode, settings: own = null, quotaUsd = null }, actorProfileId = null, expectedRevision) {
+    await guardedSave(expectedRevision,companyId,tx=>tx.$executeRawUnsafe(`
       INSERT INTO ai_company_config (company_id, mode, settings, quota_usd, updated_by, updated_at)
       VALUES ($1::uuid, $2, $3::jsonb, $4, $5::uuid, now())
       ON CONFLICT (company_id) DO UPDATE SET mode = EXCLUDED.mode, settings = EXCLUDED.settings, quota_usd = EXCLUDED.quota_usd,
-        updated_by = EXCLUDED.updated_by, updated_at = now()`, companyId, mode, own ? JSON.stringify(own) : null, quotaUsd, actorProfileId);
+        updated_by = EXCLUDED.updated_by, updated_at = now()`, companyId, mode, own ? JSON.stringify(own) : null, quotaUsd, actorProfileId));
     await reload();
   }
 

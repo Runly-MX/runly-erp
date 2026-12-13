@@ -127,6 +127,6 @@ export function runUsageColumns(meter, { feature, classifier = null, cancelled =
     aiCalls: calls,
     ...((context || meter?.operation?.tokenBudget) ? { context: { ...context,
       ...(meter?.operation?.tokenBudget ? { operationId: meter.operation.id, admission: meter.operation.tokenBudget.report(),
-        selection: meter.operation.selection ?? null, stop: meter.operation.stop ?? null } : {}) } } : {}),
+        selection: meter.operation.selection ?? null, stop: meter.operation.stop ?? null, outcome: meter.operation.outcome ?? null } : {}) } } : {}),
   };
 }
