@@ -1,0 +1,229 @@
+{
+  "date": "2026-12-13",
+  "sourceSha": "7e7e3265e1c9d4e93d3e862f8abe37b3700ba9b6",
+  "remoteMainObserved": "8614e92d52a4a27939e79ddd243e439678ef7fd6",
+  "candidateCI": "NOT_RUN_UNPUBLISHED",
+  "baseCI": {
+    "security": "PASS",
+    "uuid": "PASS",
+    "schemaOwnership": "PASS",
+    "quality": "FAIL_COMPANY_TRANSPORT",
+    "disposableStack": "SKIPPED"
+  },
+  "ownCommits": [
+    "e9c208e90",
+    "b06008589",
+    "adaf35fda",
+    "70638312c",
+    "56ce8f866",
+    "d9c44eba6",
+    "fcebcdf55",
+    "c8924aacb",
+    "5600442a4",
+    "7e7e3265e"
+  ],
+  "dependencyManifestsAndRuntimeDockerfilesUnchanged": true,
+  "tests": {
+    "directed": {
+      "passed": 49,
+      "failed": 0,
+      "skipped": 0
+    },
+    "postgres": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "one isolated PostgreSQL 18; actual compiled RME3 services and real audit backend for receipt recovery"
+    },
+    "secretFixtureAdversarial": {
+      "passed": 1,
+      "failed": 0
+    },
+    "eslintOwn": "PASS",
+    "companyTransport": "PASS",
+    "privacy": "PASS_ZERO_FINDINGS",
+    "secrets": "PASS_ZERO_FINDINGS",
+    "connectionLoss": "controlled injections, not physical network or VM failures",
+    "committedFixtureHashes": "ALL_SEVEN_MATCH_MANIFEST"
+  },
+  "checkpoints": {
+    "D01": "NOT_CERTIFIED_REMOTE_AUTHENTICATION_REQUIRED",
+    "D02": "SCOPED_SOURCE_APTO_CON_LIMITACIONES_DEPLOYED_IMAGE_NOT_CERTIFIED",
+    "D03": "NOT_PUBLISHED",
+    "D04": "OWNER_CONNECTION_PROCEDURE_READY_CURRENT_CATALOG_67",
+    "D05": "SYNTHETIC_KIT_READY_16_ACCOUNT_STEPS_NOT_EXECUTED",
+    "D06": "APTO_CON_LIMITACIONES_NO_PHYSICAL_VERIFICATION",
+    "D07": "CLAUDE_NOT_CERTIFIED",
+    "P01": "AT_MOST_ONE_AUTOMATIC_DISPATCH_AND_READ_ONLY_RECEIPT_RECOVERY",
+    "P02": "DIRECTED_ADVERSARIAL_TESTS_PASS_WITH_DOCUMENTED_LIMITS",
+    "P03": "TYPED_CONTRACT_MODULE_ACTION_INTEGRATED_OTHER_KINDS_NOT_EXPOSED",
+    "P04": "CUSTOM_ENTITY_SNAPSHOTS_INTEGRATED_NATIVE_INVENTORY_NEXT",
+    "P05": "INTERNAL_DOCUMENT_PROPOSAL_PRODUCER_NO_NEW_WRITE_ENDPOINT",
+    "P06": "ADAPTER_PLAN_ONLY"
+  },
+  "pilot": {
+    "resourceAndIssuerMetadata": "MATCH_AUTHORIZED_ORIGIN_JSON_200",
+    "withoutToken": "MCP_JSON_401",
+    "healthPaths": "HTML_SPA_200_NOT_API_HEALTH",
+    "deployedDigest": null,
+    "migrations": null,
+    "storageAndWorkerHealth": null,
+    "ssh": "configured desktop terminal profile located; noninteractive authentication denied",
+    "currentConnectorChanged": false,
+    "chatgpt": "NOT_CERTIFIED",
+    "production": "NO_APTO"
+  },
+  "resources": {
+    "postgresContainersCreatedAndRemoved": 6,
+    "loopbackBridgesCreatedAndClosed": 6,
+    "volumesCreated": 0,
+    "networksCreated": 0,
+    "ownedContainersRemaining": 0,
+    "ownedVolumesRemaining": 0,
+    "ownedNetworksRemaining": 0,
+    "imagesBuilt": 0,
+    "imagesPulled": 0,
+    "modelDownloads": 0,
+    "serviceRestarts": 0,
+    "remoteChanges": 0,
+    "temporaryModuleDirectoriesRemaining": 0,
+    "storageBudgetBytes": 536870912,
+    "allocation": "PostgreSQL tmpfs; exclusive logical database bytes before removal not measured; no Windows reclaimed-space claim",
+    "retained": "committed synthetic kit/evidence/source; small private operator guide and public pilot diagnostic; shared cached PostgreSQL image. Prior M05-C tools retained unchanged after its cleanup denial; scanner reused, no attempt to bypass denial.",
+    "windowsFreeBytes": {
+      "initial": {
+        "C": 403696312320,
+        "D": 350464966656
+      },
+      "final": {
+        "C": 403414388736,
+        "D": 350462951424
+      },
+      "note": "Global observations include concurrent activity; not attributed exclusively to this task; no VHDX compaction"
+    },
+    "regenerablePrivateDiagnosticFilesRemoved": 2,
+    "privateOperationalBytesRetained": 6028
+  },
+  "sourceDigests": [
+    {
+      "file": "apps/api/src/mcp/intelligence-jobs.js",
+      "sha256": "51a8340b96ac61d93287f947156f01a31067a5a06a6312c12d57868bf26e01d4",
+      "workingSha256": "51a8340b96ac61d93287f947156f01a31067a5a06a6312c12d57868bf26e01d4",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/services/intelligence/evidence-quality.js",
+      "sha256": "d564f3414a52bb2eb1c98152863df7f87c778f67780bc2edff798264b33558a5",
+      "workingSha256": "d564f3414a52bb2eb1c98152863df7f87c778f67780bc2edff798264b33558a5",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/services/intelligence/file-search.js",
+      "sha256": "782c6aee1253342dc315f76ef23f12d919bcab970d15c6f76ece75694874b44b",
+      "workingSha256": "782c6aee1253342dc315f76ef23f12d919bcab970d15c6f76ece75694874b44b",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/services/intelligence/matching.js",
+      "sha256": "5c5a9fe48e34482aeeb253e14403259b4703269cc90b7232751637f0a91a2e0e",
+      "workingSha256": "5c5a9fe48e34482aeeb253e14403259b4703269cc90b7232751637f0a91a2e0e",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/__tests__/module-actions.test.js",
+      "sha256": "66ad6a6f3d28ed60ac3e326bff1760ef6fcc266df929eb77f2864ccbcef0b389",
+      "workingSha256": "715dac8cf92f727ff1203cd242299145749003c70dad47091eab099715c01ba9",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/__tests__/operations-safety.postgres.test.js",
+      "sha256": "b3a2ce3f0c960c4be3d22c9b4ad4346ed1fce931f2973114550f12535e52c683",
+      "workingSha256": "b3a2ce3f0c960c4be3d22c9b4ad4346ed1fce931f2973114550f12535e52c683",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/__tests__/operations-safety.test.js",
+      "sha256": "4cda73f263de2fe733e8bbc896e7522ae9c19c0cd871194ce2e9564da27dc906",
+      "workingSha256": "4cda73f263de2fe733e8bbc896e7522ae9c19c0cd871194ce2e9564da27dc906",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/adapters/module-actions.js",
+      "sha256": "ecc1564296a8a3d1bdeb2d599d3ff2388ea75256e552b77a82131edd33c98768",
+      "workingSha256": "51aa8d9e5f8ff4d4e5099ac7caee3ff653b2beff4cb17ee808b4cb997def29fc",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/document-proposals.js",
+      "sha256": "7777ddddc54060c8769f17c310d5245110096e9b93015c62095d0606ae6a3bc6",
+      "workingSha256": "7777ddddc54060c8769f17c310d5245110096e9b93015c62095d0606ae6a3bc6",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/domain-runtime.js",
+      "sha256": "72a654eb7820815e84359a2d2f187c944b1866105c6b28263405b965ef5e7c2e",
+      "workingSha256": "72a654eb7820815e84359a2d2f187c944b1866105c6b28263405b965ef5e7c2e",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/durable-execution.js",
+      "sha256": "39f84e92e00d1ffbc87391382fde20820ccd1a1d64ddacbf8869b15543527ed3",
+      "workingSha256": "39f84e92e00d1ffbc87391382fde20820ccd1a1d64ddacbf8869b15543527ed3",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/operation-contract.js",
+      "sha256": "12d0563fc79de342a64430819d62888b9de353a58e0d0e758b5643dc628667ff",
+      "workingSha256": "12d0563fc79de342a64430819d62888b9de353a58e0d0e758b5643dc628667ff",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/record-sets.js",
+      "sha256": "f57c1ce345976746e5cbcafd74ceed6937430bec16c0eec3c464b859056c577a",
+      "workingSha256": "f57c1ce345976746e5cbcafd74ceed6937430bec16c0eec3c464b859056c577a",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "packages/module-compiler/src/__tests__/fixtures/pg-harness.js",
+      "sha256": "a22d95da3d89d1028556dea68b2e52ca4d6c087a8e618a403b9f1f73f00db40c",
+      "workingSha256": "a22d95da3d89d1028556dea68b2e52ca4d6c087a8e618a403b9f1f73f00db40c",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "packages/module-engine/src/action-runner.js",
+      "sha256": "4144e23d1b4d9cf8e699da41ac501592282390822ec67fed4e1c4a53eaf6ce69",
+      "workingSha256": "4144e23d1b4d9cf8e699da41ac501592282390822ec67fed4e1c4a53eaf6ce69",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "scripts/test-mcp-operations-postgres.mjs",
+      "sha256": "0071060e463ca40e9861055f139e9b0bc3fe9f27290f008b94219d7dd672542f",
+      "workingSha256": "0071060e463ca40e9861055f139e9b0bc3fe9f27290f008b94219d7dd672542f",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "apps/api/src/mcp/__tests__/live-kit.test.js",
+      "sha256": "df1eb5dbc5ba34d6495039f4bcab1c1798987f14d622daa965d70343851beeb9",
+      "workingSha256": "df1eb5dbc5ba34d6495039f4bcab1c1798987f14d622daa965d70343851beeb9",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "scripts/check-mcp-pilot-reachability.mjs",
+      "sha256": "51847391b4243e92b680fa474ab708b9614e8bc5d3bd840310efa76da26bb2f4",
+      "workingSha256": "51847391b4243e92b680fa474ab708b9614e8bc5d3bd840310efa76da26bb2f4",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "scripts/collect-mcp-pilot-state.mjs",
+      "sha256": "3c7e868c2216166c80f2fcd1eb62a332fd0dc91d3c2ccbf6b2439e51cd2da7e9",
+      "workingSha256": "3c7e868c2216166c80f2fcd1eb62a332fd0dc91d3c2ccbf6b2439e51cd2da7e9",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    },
+    {
+      "file": "scripts/generate-mcp-live-kit.mjs",
+      "sha256": "6c5dfd06960bbe480e1ce686c36e311a8b88b6bd744154c0dc688e28f6a80a7c",
+      "workingSha256": "6c5dfd06960bbe480e1ce686c36e311a8b88b6bd744154c0dc688e28f6a80a7c",
+      "workingMatchesCommittedAfterLineEndNormalization": true
+    }
+  ]
+}
