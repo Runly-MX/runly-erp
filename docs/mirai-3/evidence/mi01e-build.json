@@ -1,0 +1,160 @@
+{
+  "kind": "complete production Vite configuration; only envDir/output directory differ, no historical full-build comparison",
+  "sourceBlock": "656c161ecb0c8748fe06fcdf5207e51a13b08d36",
+  "durationMs": 8938.3644,
+  "artifactFiles": 1804,
+  "totalBytes": 126955146,
+  "javascriptBytes": 37232305,
+  "entryStaticClosure": [
+    {
+      "file": "assets/index-B6yaVdfM.js",
+      "bytes": 6685,
+      "gzipBytes": 3227
+    },
+    {
+      "file": "assets/react-vendor-DHhk2I6R.js",
+      "bytes": 415918,
+      "gzipBytes": 129945
+    },
+    {
+      "file": "assets/rolldown-runtime-BcKkbAw3.js",
+      "bytes": 1348,
+      "gzipBytes": 728
+    },
+    {
+      "file": "assets/desktopRuntime-Bx0wx9ds.js",
+      "bytes": 2257,
+      "gzipBytes": 1037
+    },
+    {
+      "file": "assets/runly-Ddbrvi7a.js",
+      "bytes": 1355,
+      "gzipBytes": 734
+    },
+    {
+      "file": "assets/src-B1CAq1Pr.js",
+      "bytes": 176862,
+      "gzipBytes": 32290
+    },
+    {
+      "file": "assets/runtimeConfig-De_2HbDf.js",
+      "bytes": 491,
+      "gzipBytes": 327
+    },
+    {
+      "file": "assets/supabase-jxp_MysV.js",
+      "bytes": 5084,
+      "gzipBytes": 2383
+    },
+    {
+      "file": "assets/supabase-vendor-CoabRwkj.js",
+      "bytes": 195459,
+      "gzipBytes": 49523
+    },
+    {
+      "file": "assets/appConfig-Dy7Njz6q.js",
+      "bytes": 287,
+      "gzipBytes": 197
+    },
+    {
+      "file": "assets/native-runtime-xs6RqV1a.js",
+      "bytes": 633,
+      "gzipBytes": 382
+    },
+    {
+      "file": "assets/native-B1cpy2yr.js",
+      "bytes": 8030,
+      "gzipBytes": 3228
+    },
+    {
+      "file": "assets/bootTrace-DvfsUVEl.js",
+      "bytes": 704,
+      "gzipBytes": 399
+    }
+  ],
+  "administrationChunks": [
+    {
+      "file": "assets/AiOperations-BQWZLzcd.js",
+      "bytes": 20320,
+      "gzipBytes": 7053
+    },
+    {
+      "file": "assets/AiSettingsScreen-CnpIw3ZZ.css",
+      "bytes": 227
+    },
+    {
+      "file": "assets/AiSettingsScreen-j_Gx8HH0.js",
+      "bytes": 42935,
+      "gzipBytes": 13812
+    }
+  ],
+  "homeChunks": [
+    {
+      "file": "assets/ResultSetCard-B2MRcgFV.js",
+      "bytes": 54,
+      "gzipBytes": 74
+    },
+    {
+      "file": "assets/ResultSetCard-Crpico7c.js",
+      "bytes": 4763,
+      "gzipBytes": 1989
+    }
+  ],
+  "largestJavascript": [
+    {
+      "file": "assets/city-BsJb5OaL.js",
+      "bytes": 8065095,
+      "gzipBytes": 2188430
+    },
+    {
+      "file": "assets/chunk-EIO257PC-ClnX9fsJ.js",
+      "bytes": 1821039,
+      "gzipBytes": 735628
+    },
+    {
+      "file": "assets/maplibre-gl-BMvi7IqS.js",
+      "bytes": 1062457,
+      "gzipBytes": 283105
+    },
+    {
+      "file": "assets/StudioScreen-DC-au3cA.js",
+      "bytes": 771116,
+      "gzipBytes": 235166
+    },
+    {
+      "file": "assets/NoteEditor-Tn53dUDI.js",
+      "bytes": 696864,
+      "gzipBytes": 217309
+    },
+    {
+      "file": "assets/chunk-FOHPRMQF-DD4dKubD.js",
+      "bytes": 662087,
+      "gzipBytes": 142193
+    },
+    {
+      "file": "assets/runlyBlocks-CzKy6s67.js",
+      "bytes": 598037,
+      "gzipBytes": 151640
+    },
+    {
+      "file": "assets/hls-BMtioDMk.js",
+      "bytes": 574410,
+      "gzipBytes": 177360
+    },
+    {
+      "file": "assets/state-CCnOM9Rd.js",
+      "bytes": 555363,
+      "gzipBytes": 121300
+    },
+    {
+      "file": "assets/chunk-K2UTITRG-Ck94cswa.js",
+      "bytes": 533164,
+      "gzipBytes": 176480
+    }
+  ],
+  "limitations": [
+    "gzip computed independently per file; actual deployment compression/chunk sharing differ",
+    "entry static closure excludes lazy application/auth/shell/Home chunks; browser network measurement is separate",
+    "no API/worker Docker image built; API executes source JavaScript in the native integration"
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "kind": "actual native frontend captures, synthetic local lab, production Vite build; no commercial inference",
+  "items": [
+    {
+      "path": "01-admin-desktop.png",
+      "bytes": 99164,
+      "sha256": "e6c4c6819d44040f58cc9a2869d7b7f288922cf5f0ad59bca1336667c7af6728"
+    },
+    {
+      "path": "02-admin-dark.png",
+      "bytes": 99188,
+      "sha256": "c20140d03ac9eade63c0a3cf6148f5f6a82ea381ee185023e3484a4d744eaa3f"
+    },
+    {
+      "path": "03-mobile-active.png",
+      "bytes": 58148,
+      "sha256": "90af24bc5e12a896eca668ed1235438d7e9b5a8eebca7ca44c4c695db65a03b6"
+    },
+    {
+      "path": "04-providers.png",
+      "bytes": 119228,
+      "sha256": "4d1c89babdaf906c5a498d9d6348ef4e8ca5617861331069153e78274561df11"
+    },
+    {
+      "path": "05-models.png",
+      "bytes": 124136,
+      "sha256": "7e55d591134f7171d5e310c8f7a895d5ce687aaaefa84953c20c42395971cc77"
+    },
+    {
+      "path": "06-balanced.png",
+      "bytes": 99314,
+      "sha256": "e1c539cc0cc3a827a8c40e922f391ea8b3f87247b7f967156e9ea669d2f924e7"
+    },
+    {
+      "path": "07-budget.png",
+      "bytes": 78152,
+      "sha256": "e461de7881529b460d5b5ceb734af3ff56dfaebdbfe2ad65b61588709586d258"
+    },
+    {
+      "path": "08-activity.png",
+      "bytes": 109988,
+      "sha256": "f9b36146e261aac6f6e25c469a32483e2bdd97df8c88af25c1539500fdc99eff"
+    },
+    {
+      "path": "09-operation-detail.png",
+      "bytes": 273234,
+      "sha256": "8bfd43a2c7aa576ce7f6153a7bb4cf4a1e4632cfb4d1eebc4c823741df2f3eab"
+    },
+    {
+      "path": "10-simulator-before.png",
+      "bytes": 70880,
+      "sha256": "b1b3b2b58928a42aa308c834ba3e2a8ea48f4af526d0acd99f1887ba17764781"
+    },
+    {
+      "path": "11-simulator-auto.png",
+      "bytes": 105167,
+      "sha256": "c2e75f593087f4aa11f9757f54819b5173892acff8e89ca12a7c1ead301e7db8"
+    },
+    {
+      "path": "12-direct-openrouter.png",
+      "bytes": 104439,
+      "sha256": "3cbe479abc870cefb7a8951d48f4b54896477de46a0667569b7d3338641c01c9"
+    },
+    {
+      "path": "13-home-results.png",
+      "bytes": 148712,
+      "sha256": "cc2f6d5a1d053e46986828db9c4ed817d3ba7a3fda54ebb6b9674d1655f0ace4"
+    },
+    {
+      "path": "14-recovery-blocked.png",
+      "bytes": 101501,
+      "sha256": "2fa4030047ba8c2a1f55f668741ef8f29178a393903ede176d9c3f24f552a779"
+    },
+    {
+      "path": "15-result-page.png",
+      "bytes": 149143,
+      "sha256": "57c8fbd4fd38c5babf05c99268954f345a299019eabff88cc2caadefc9877b96"
+    },
+    {
+      "path": "16-reopened-conversation.png",
+      "bytes": 148712,
+      "sha256": "cc2f6d5a1d053e46986828db9c4ed817d3ba7a3fda54ebb6b9674d1655f0ace4"
+    },
+    {
+      "path": "17-stable-selection.png",
+      "bytes": 151946,
+      "sha256": "7248b8b0718a147674fed36d941350192b742ea834e49f32472483bcf609e6cb"
+    },
+    {
+      "path": "18-result-after-generation-failure.png",
+      "bytes": 151607,
+      "sha256": "a0d06936087cb345da35068d196f27db6931233d14394e9308fdba53911c2e16"
+    },
+    {
+      "path": "19-company-config.png",
+      "bytes": 103503,
+      "sha256": "6102f6cd1fb06cd34326ecacd2b8d43d4f99c089b729bc16c622c7b1d09dbe8e"
+    },
+    {
+      "path": "20-concurrent-conflict.png",
+      "bytes": 118316,
+      "sha256": "76fd53fe59f22c11a12d86cc13554267d7e4a8c6a7b243be6a01a1f05b63710b"
+    },
+    {
+      "path": "21-groq-infrastructure-pin.png",
+      "bytes": 78189,
+      "sha256": "2e1281d8acb87922a25a34e3f246551c53bf1af90e09b83e16e5b84cc501cbc7"
+    },
+    {
+      "path": "22-partial-result.png",
+      "bytes": 142290,
+      "sha256": "17c12f9a3caa55d1fc72d87d8ebad7e6d31a44fc6600e599d8f518940d52dc53"
+    },
+    {
+      "path": "23-chromium-dark-decision.png",
+      "bytes": 100185,
+      "sha256": "a45d32e3b42f598815e38e76cb9684636d2904ca1ae7dc2a93da7c651cfb5345"
+    },
+    {
+      "path": "23-firefox-dark-decision.png",
+      "bytes": 90434,
+      "sha256": "27b4ec6865b9a505e2157e6a08a9bd23407cac3053fbbc2877952e2bb069fced"
+    },
+    {
+      "path": "23-webkit-dark-decision.png",
+      "bytes": 107603,
+      "sha256": "79d1960979fa0a68dfc72ac97ffbfd706a600819cbf7c8f9eadd406f31dc4f4f"
+    },
+    {
+      "path": "24-home-ui-query.png",
+      "bytes": 147160,
+      "sha256": "0a01a2242313dc05f51ea3d4fbfc2e8dbae3cf8020f36991eb04fdddc9bf054a"
+    },
+    {
+      "path": "25-home-ui-stream.png",
+      "bytes": 150742,
+      "sha256": "553e7f4eb9305414cdbd761e49f3ca3bf4b730b6071cc6587e25936d221fc1a6"
+    },
+    {
+      "path": "26-company-switch-b.png",
+      "bytes": 142732,
+      "sha256": "957d5bbf00b3ab93c62d0e93e7e80e0675891b4b1061d4a7676416742ea4b4eb"
+    }
+  ],
+  "duplicates": [
+    {
+      "path": "16-reopened-conversation.png",
+      "identicalTo": "13-home-results.png",
+      "reason": "Expected identical retained first page before/after reload: persistence verification, not two different simulation outcomes"
+    }
+  ],
+  "unexpectedDuplicates": []
+}

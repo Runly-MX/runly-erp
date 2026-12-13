@@ -1,0 +1,14 @@
+{
+  "kind": "real PostgreSQL core services; independent Prisma clients, synthetic fixtures; not browser authorization",
+  "passed": [
+    "5 USD:30 simultaneous reserves across two Prisma clients admit exactly20 x0.25",
+    "10 USD:25 concurrent0.5 USD reserves never exceed budget",
+    "company quota is counted once inside shared budget; own credentials use separate scope",
+    "multi-call settlement preserves micro amounts and uncertainty; settle is idempotent",
+    "abandoned reserve remains uncertain after sweep; period changes follow configured time zone",
+    "owner quota31/32/33 serializes concurrent creation across independent clients",
+    "company quota127/128/129 is enforced across multiple owners and two clients",
+    "controlled expiry and concurrent cleanup leave foreign kinds intact and free quota",
+    "store accepts20k references in40 chunks and rejects20001 without partial write"
+  ]
+}

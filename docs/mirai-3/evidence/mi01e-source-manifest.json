@@ -1,0 +1,292 @@
+{
+  "kind": "final native runtime/frontend source witness; documentation and harness commits can follow without changing these production blobs",
+  "base": "8a1e22cf7006529470293e4cc9fc73f6c9c7fb21",
+  "functionalSource": "656c161ecb0c8748fe06fcdf5207e51a13b08d36",
+  "buildSource": "656c161ecb0c8748fe06fcdf5207e51a13b08d36",
+  "sources": [
+    {
+      "path": "apps/desktop/src/app/home/conversation/company-scope.js",
+      "sha256": "ab27c5f2d89ba1c5cbaebc2bfe9983cc7461738905605c78c78c38c6c300001a"
+    },
+    {
+      "path": "apps/desktop/index.html",
+      "sha256": "4228e8b88e8bf26c4949f4015d8e520555c2d7fc38b391135a6c065449441056"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiSectionNavigation.jsx",
+      "sha256": "ff067a6d0fbba197422723ba0bf8497f8b58c2fe5f9c11038ff39f4edce90573"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/ai-administration.css",
+      "sha256": "5b4c58d30c9248ecb674d9cadd4f8a2fcb8059f1bd09c264a492b4f0d35577f4"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-usage-report.js",
+      "sha256": "016ccb0683351b0929ec11786514631ea4aa81ba02dda638c90be3838dffe855"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-execution-limits.js",
+      "sha256": "4ec4816563bf645c4ba6cfc1d1a08de3a1d968f2c6be55797348e5b109216250"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiSaveBar.jsx",
+      "sha256": "f16b282e7ebab55840a97e526bae8fa271a1f70c93cfd1e91d3636b67e5a44dc"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiAdvancedSettings.jsx",
+      "sha256": "00214ca366007420d0f8d7b2d670a4bf2ff91cfb0465a622f505f373deeafd0c"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiSimpleSettings.jsx",
+      "sha256": "302be1b099b0e21402980811121f8c74ddc22f8c5c76624092f8a95af03f570c"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiUsagePanel.jsx",
+      "sha256": "7648964b96e6a419b23c5902fbe8eee920368c1536e07281c7a7a297fa6faa6d"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiCompanyMode.jsx",
+      "sha256": "2f02a2a6409e5018ffab0321848d961a91c43285620eb307a47b5f2a2f999202"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiInstanceCompanies.jsx",
+      "sha256": "b9a72ca5819d663917eab2638327485a7a6e9e3ec97f7ea0a15e744e38514432"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-admin-diagnostics.js",
+      "sha256": "ed23f74bc7be15d31244b76f8a28e0bdcc302a6d5943cdec261a3635a539d073"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-admin-activity.js",
+      "sha256": "95edd83165cd58cca1b5f874160966088cc29a2e09907181dd5b5650c5c09e13"
+    },
+    {
+      "path": "apps/api/src/routes/ai-diagnostic-routes.js",
+      "sha256": "bf05dc6a87defabc67d3df0f09b2a8ed729cffdc186d182d7cdd7f6062ac6eed"
+    },
+    {
+      "path": "apps/api/src/routes/ai-admin-routes.js",
+      "sha256": "d6627890c5eda72c81b1275e5c65901185c4f5ece1e1f2e1354237cd91048d72"
+    },
+    {
+      "path": "apps/api/src/routes/ai-company-routes.js",
+      "sha256": "81a7d876f4c61f1e8e6a6dc09a71f8b87379f2d1b4849f974f7488d689ec9462"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/AiOperations.jsx",
+      "sha256": "0e6fb3892c50c75e5f62c05ae66f36f83343795fa3d95f2bf53e3105542001a1"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/screens/AiSettingsScreen.jsx",
+      "sha256": "efe5b3fa1285ba1fe9d7995f3aa6e54d3a374d6aaf3f68521568d26f3f341c0c"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.core/components/ai/useAiAdmin.js",
+      "sha256": "96769e16fec1d1c4294766e71f26510a765047d99d203761fc4f66c3b5221d1b"
+    },
+    {
+      "path": "packages/sdk/src/domains/ai-admin.js",
+      "sha256": "9a23e113ade3d92c914bda6b8fa51ad1c12834600e115bd359cb00583ac4608d"
+    },
+    {
+      "path": "apps/api/src/services/result-sets/index.js",
+      "sha256": "9b5db93b052b7960f595056a050ef96634998c3088e347a4b2d6925aa092312a"
+    },
+    {
+      "path": "apps/api/src/services/result-sets/store.js",
+      "sha256": "31afc2999a35794007b063ab6a63e9136a85d765c530906bc336fb877989e6cc"
+    },
+    {
+      "path": "apps/api/src/services/home-query/index.js",
+      "sha256": "495ea711aaa1d23969823fea6c67b4c197ddd32d55f97e33a68167aad48d4c27"
+    },
+    {
+      "path": "apps/api/src/services/home-conversations/memory.js",
+      "sha256": "b967c80a18612055802085c72e1fb46798dbd47dd37d9c5fe7186a34c4615f89"
+    },
+    {
+      "path": "apps/api/src/services/home-conversations/purge-job.js",
+      "sha256": "e54e44a3bd6febc9dd65d167c5a98243f23b6811725c19b14125d65556b696a0"
+    },
+    {
+      "path": "apps/api/src/routes/home-query-routes.js",
+      "sha256": "8c0de21d2f8169cef5e1918c12e96221877db9a5bbc98f63cba2f171e007b148"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-query-result.js",
+      "sha256": "3448e1ea323ab23c0a5b645f03040ab99ae2d0b9c1ab8a098c5917e349d86bc5"
+    },
+    {
+      "path": "packages/validators/src/home-conversations.js",
+      "sha256": "95afb5025d8989b6585ad21c0d6c38c31c39605572f61fd5a2610c746ea67cc5"
+    },
+    {
+      "path": "packages/sdk/src/domains/home.js",
+      "sha256": "04249764b76a1326df0612e7c8062ca4a0a316feba1fe495b7dea1d922a9d8ed"
+    },
+    {
+      "path": "apps/desktop/src/app/home/ResultSetCard.jsx",
+      "sha256": "d4238dd5a2e87d74b5335dda5c442309b296cc3cdc93b27a723274aec6d425eb"
+    },
+    {
+      "path": "apps/desktop/src/app/home/WorkspaceHome.jsx",
+      "sha256": "c14fa21e5d46b06424e00eb2bd2da16d23c4a0e4e83572467c22c81fc4c5c586"
+    },
+    {
+      "path": "apps/desktop/src/app/home/conversation/HomeMessages.jsx",
+      "sha256": "c7784bbfab26eaf0062a0ba34bb61b67dc19a0d9e4002aeb78c3fdd02addef78"
+    },
+    {
+      "path": "apps/desktop/src/modules/runly.chat/components/MiraiResultCard.jsx",
+      "sha256": "cc995ac23392ea5f0c5f4c8e86e9e91a63d885ab751874cf8ee13e8764672393"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-runtime.js",
+      "sha256": "7710a26ad752ac9a06ce52b9b21d1a366fdc7755c7778ec89c12df2bc7e5e95c"
+    },
+    {
+      "path": "apps/api/src/services/ai/adaptive-routing.js",
+      "sha256": "948e2b7e1dcc19823a82102c681aa42f4b5592cf3953020e4aaa93c78097f137"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-route-plan.js",
+      "sha256": "378824461ebb1bb115efdf83af87a07969444852ed6c420cdd85b5d450587c7c"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-settings.js",
+      "sha256": "1b2b68987789052953628c8c2d4dfe5b5f68adb4972754b6830710084ee44c15"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-effective.js",
+      "sha256": "a5f4d0fd2f8306d2c0ffad2041754b4aecb13bb21f2f85d433547bdb5f58913c"
+    },
+    {
+      "path": "apps/api/src/services/ai/gateway/model-catalog.js",
+      "sha256": "4db1b802bb1809db489af7f3d5fc6b875acd9ede61e316a23b96c8439d00051e"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-scoped-context.js",
+      "sha256": "b9b090e5d92806b583f2edad46de0ed1e8a33c4c4f08e35b48f9fdf22d1ad9a2"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-stop.js",
+      "sha256": "f4e1659cb6362e033e88a41649874b109dfc3f2a9c3c80a9a4715f954d18b7e0"
+    },
+    {
+      "path": "apps/api/src/services/ai/context-admission.js",
+      "sha256": "f5b9ed4a86d5d46008f3b43748f2a48ccc32704708327e020e0e1a6ca2ace34b"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-client.js",
+      "sha256": "0d9470205c9054ee6ac776ccc8d9afbc5c0ab6ef7372660a99bb66f5ab141215"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-router.js",
+      "sha256": "aaf930459b89caa855e631cbe70359591778a0bd265e727f04c12a4d8f6971b9"
+    },
+    {
+      "path": "apps/api/src/services/ai/ai-usage.js",
+      "sha256": "0ace7cb2b5255dd34e7aac0c36b13853aff754b5a5950a304007582d69a5add6"
+    },
+    {
+      "path": "apps/api/src/services/ai/context-builder.js",
+      "sha256": "b3fb6ad5c621bba4ea2e196f89baed82c1291d951c03b00a2280b7263f28bee3"
+    },
+    {
+      "path": "apps/api/src/services/ai/budget.js",
+      "sha256": "37b9ff2ae2c5302ef7f8abfce85a6d40644ad6896c2edec38715e544c5a0c878"
+    },
+    {
+      "path": "apps/api/src/services/ai/attachment-reader.js",
+      "sha256": "b1d2437a220fd78c001ba72742c3c17a8b6b395224a23b816f8a9899f94d0ba0"
+    },
+    {
+      "path": "apps/api/src/services/vision-service.js",
+      "sha256": "33a214af427a625aa60d45dc469861360fa3dafd86b7c532a91aa738e34fe12c"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-home-turn.js",
+      "sha256": "3eacd222cee95e3b64f8133b6b566c28a8923b1804fb626115de58addc6ce592"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-service.js",
+      "sha256": "8c6b0d9e6b64719fcbcd6048209b64f2ad829a802d2e62926a373db0bb88083f"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-tool-loop.js",
+      "sha256": "c20ee2575556b86770038440ec9bbbc18e0d63909e564407e44f42aec36750ea"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-tools.js",
+      "sha256": "a8f9b541dca5cd8eaa1a57834c0cbdbf47a31f18923674043244bfe8041bdbbb"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-history-access.js",
+      "sha256": "02e7e2c68ab9a637284c8cbadd200d22bca779127f08be4c65fe8e4ad47d713b"
+    },
+    {
+      "path": "apps/api/src/routes/chat/mirai-prompts.js",
+      "sha256": "0081ec72de1735c77a92c652dd3db6f63186c3c9cf8829a0a53fcec5730352df"
+    },
+    {
+      "path": "apps/api/src/routes/home-conversations-routes.js",
+      "sha256": "0e62c814e6e947c10d3d73e7a3d597d19e1551767f2951a633029932ca098c91"
+    },
+    {
+      "path": "apps/api/src/services/home-conversations/service.js",
+      "sha256": "a5e7d79d41df5639bdc6253b569378dde8e4d68824dec95702f94ba8abf81807"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "docs/mirai-3/evidence/mi01e-browser-resources.json",
+      "bytes": 563,
+      "sha256": "a505d2aea337b9ce7375097cc1249665a13af51ee59dad4b86d9425870c95bad"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-browsers.json",
+      "bytes": 7982,
+      "sha256": "a967a17c216bbf30d93976b9c0d30c43123c1228d27acc464e0db1aee4bc39da"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-build.json",
+      "bytes": 3723,
+      "sha256": "581d2d19ba7a325b9c172ebd875292fe1e232cef83f6887930eb60c4de5b1d64"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-database.json",
+      "bytes": 917,
+      "sha256": "31ac7d1d06b6b2cf80ac798ee608b91643a531163c64486b2d773eae96f0c20e"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-gates.json",
+      "bytes": 1402,
+      "sha256": "3662c347c2374a74d307bdc1a7bc4e3170247a15288265152f0fed18f876fc9f"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-integration.json",
+      "bytes": 17587,
+      "sha256": "cd47c69049b36ae3e502195e6d107f75c6a211fe7f450133ad9ab88343227350"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-performance.json",
+      "bytes": 3408,
+      "sha256": "0d09b1f38465f5973b3c86f301f7c6ebf0f74e6602e0b1c1d20c897855ecf076"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-resources.json",
+      "bytes": 565,
+      "sha256": "041b6854113caa0c131ec8d7387620d7578c097cc15ddd20408d03be2b9a27dc"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-verification.json",
+      "bytes": 13872,
+      "sha256": "c811672a6c28104bccfa5b682c61d08947b0670ba6f486e4bcfa0bd93150ecac"
+    },
+    {
+      "path": "docs/mirai-3/evidence/mi01e-visual.json",
+      "bytes": 4874,
+      "sha256": "13c6f9d5f77f7bb63946cb4494b46a5aec24ef27c224f933cd19e94142e4e9fa"
+    }
+  ]
+}

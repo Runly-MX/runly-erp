@@ -1,0 +1,341 @@
+{
+  "results": [
+    {
+      "browser": "firefox",
+      "checks": [
+        {
+          "width": 320,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 375,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 430,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 768,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1366,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1920,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 320,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 375,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 430,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 768,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1366,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1920,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        }
+      ],
+      "keyboardArrow": true,
+      "keyboardHomeEnd": true,
+      "diagnosticOutcome": true,
+      "realLogin": true,
+      "pageErrors": [
+        "Acquiring an exclusive Navigator LockManager lock \"lock:sb-127-auth-token\" immediately failed",
+        "Acquiring an exclusive Navigator LockManager lock \"lock:sb-127-auth-token\" immediately failed"
+      ],
+      "sessionRenewal": {
+        "status": 200,
+        "renewed": true
+      }
+    },
+    {
+      "browser": "webkit",
+      "checks": [
+        {
+          "width": 320,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 375,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 430,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 768,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1366,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1920,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 320,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 375,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 430,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 768,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1366,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1920,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        }
+      ],
+      "keyboardArrow": true,
+      "keyboardHomeEnd": true,
+      "diagnosticOutcome": true,
+      "realLogin": true,
+      "pageErrors": [],
+      "sessionRenewal": null
+    },
+    {
+      "browser": "chromium",
+      "checks": [
+        {
+          "width": 320,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 375,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 390,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 430,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 768,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1024,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1366,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1920,
+          "theme": "light",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 320,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 375,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 390,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 430,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 768,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1024,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1366,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        },
+        {
+          "width": 1920,
+          "theme": "dark",
+          "activeVisible": true,
+          "noRootOverflow": true
+        }
+      ],
+      "keyboardArrow": true,
+      "keyboardHomeEnd": true,
+      "diagnosticOutcome": true,
+      "realLogin": true,
+      "pageErrors": [],
+      "sessionRenewal": null
+    },
+    {
+      "browser": "chromium",
+      "realDualMembershipUiSwitch": true,
+      "categoryCounts": {
+        "A": 100,
+        "B": 7
+      },
+      "previousCompanyResultCleared": true
+    }
+  ],
+  "limitation": "Desktop browser engines only; WebKit is not physical Safari or an iPhone. No Realtime server."
+}

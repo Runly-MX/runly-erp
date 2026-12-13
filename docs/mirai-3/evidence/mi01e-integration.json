@@ -1,0 +1,732 @@
+{
+  "kind": "complete ERP frontend/API, real GoTrue/password sessions, native memberships/RBAC, real PostgreSQL/Prisma, loopback provider HTTP simulator; Realtime not running",
+  "passed": [
+    "frontend real login and native instance administration",
+    "UI preview/apply balanced5 USD persists in real SQL and after reload",
+    "UI adaptive policy saves to runtime",
+    "visible automatic and direct OpenRouter simulation results; zero provider dispatch",
+    "active navigation visible at8 viewports; deliberate manual scroll preserved",
+    "two authenticated browser editors:409 preserves stale draft and prevents overwrite",
+    "8 real GoTrue identities; native admin and tenant routes reject foreign company/instance",
+    "native deterministic Home conversation completes with zero provider requests",
+    "business count originates in real Home composer and completes without provider HTTP",
+    "explicit MirAI Home composer streams a real HTTP tool round and renders retained SQL results",
+    "real Home reopens retained SQL results, paginates and freezes stable selection",
+    "native area restriction and dual membership resolve SQL counts50/100/7",
+    "user without generative AI retains authorized deterministic query",
+    "independent invoice SQL fixture matches native Home row; financial amounts are not invented",
+    "native no-AI permission blocks generation before HTTP provider",
+    "four persisted profiles drive real native Home/router HTTP transport and SQL tool results",
+    "native Groq context recovery to gateway preserves executed SQL tool and result",
+    "failed model generation preserves authorized SQL results without reexecuting tool",
+    "generative AI disabled keeps deterministic Home operational",
+    "two complete API processes: save onA affects next runtime operation onB",
+    "vault rotation and removal propagate before next dispatch on independent API",
+    "native ResultSets0/1/50/500/1k/10k/20k/20001;20 measured10k revalidations; stale/delete/partial guards",
+    "real second-process env pin is visible and overrides advanced simulation",
+    "native SSE disconnect cancels provider round and persists completed SQL result exactly once",
+    "native derive and immediate role revocation reauthorize retained rows and history",
+    "deleted conversation cannot reopen its retained ResultSet",
+    "native membership removal blocks a still-valid GoTrue JWT",
+    "native Chat private panel persists and reloads a simulated answer; foreign user denied",
+    "native company custom requires own key, routes with that key, disabling never borrows instance credentials; inherit restored",
+    "genuine GoTrue60-second JWT expiry rejects old token; genuine refresh restores native API access"
+  ],
+  "shots": [
+    "01-admin-desktop.png",
+    "02-admin-dark.png",
+    "04-providers.png",
+    "06-balanced.png",
+    "05-models.png",
+    "07-budget.png",
+    "10-simulator-before.png",
+    "11-simulator-auto.png",
+    "12-direct-openrouter.png",
+    "14-recovery-blocked.png",
+    "03-mobile-active.png",
+    "20-concurrent-conflict.png",
+    "24-home-ui-query.png",
+    "25-home-ui-stream.png",
+    "13-home-results.png",
+    "15-result-page.png",
+    "16-reopened-conversation.png",
+    "17-stable-selection.png",
+    "18-result-after-generation-failure.png",
+    "08-activity.png",
+    "09-operation-detail.png",
+    "19-company-config.png",
+    "22-partial-result.png",
+    "21-groq-infrastructure-pin.png"
+  ],
+  "measurements": [
+    {
+      "path": "/ai/admin/settings",
+      "status": 403,
+      "ms": 8.196799999990617,
+      "bytes": 126
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 15.262799999996787,
+      "bytes": 15558
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 403,
+      "ms": 6.037100000001374,
+      "bytes": 75
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 202.92410000000382,
+      "bytes": 3633
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 202.71790000000328,
+      "bytes": 9485
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 60.18520000000717,
+      "bytes": 16686
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 404,
+      "ms": 8.184600000007777,
+      "bytes": 75
+    },
+    {
+      "path": "/home/query",
+      "status": 200,
+      "ms": 35.74910000000091,
+      "bytes": 1560
+    },
+    {
+      "path": "/home/query",
+      "status": 200,
+      "ms": 34.51390000000538,
+      "bytes": 1561
+    },
+    {
+      "path": "/home/query",
+      "status": 200,
+      "ms": 23.1076999999932,
+      "bytes": 1559
+    },
+    {
+      "path": "/home/query",
+      "status": 200,
+      "ms": 22.50130000000354,
+      "bytes": 1561
+    },
+    {
+      "path": "/home/query",
+      "status": 200,
+      "ms": 22.56909999999334,
+      "bytes": 1253
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 403,
+      "ms": 14.782999999995809,
+      "bytes": 80
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 20.921200000011595,
+      "bytes": 15342
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 18.55449999999837,
+      "bytes": 15342
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 28.999299999995856,
+      "bytes": 15274
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 277.04499999999825,
+      "bytes": 1638
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 17.71940000000177,
+      "bytes": 15274
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 38.82069999999658,
+      "bytes": 15342
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 288.01870000000054,
+      "bytes": 1638
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 21.912200000006123,
+      "bytes": 15342
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 29.432199999995646,
+      "bytes": 15324
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 332.47709999998915,
+      "bytes": 1638
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 21.40120000000752,
+      "bytes": 15324
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 32.99099999999453,
+      "bytes": 15272
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 297.6674000000057,
+      "bytes": 1638
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 20.491399999998976,
+      "bytes": 15272
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 29.300900000002002,
+      "bytes": 15342
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 327.68670000000566,
+      "bytes": 1582
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 308.869200000001,
+      "bytes": 1633
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 15.817500000004657,
+      "bytes": 15342
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 28.144699999989825,
+      "bytes": 9239
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 148.81380000000354,
+      "bytes": 3633
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 18.468800000002375,
+      "bytes": 9239
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 32.28429999999935,
+      "bytes": 15342
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 20.195099999997183,
+      "bytes": 15342
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 26.217599999989034,
+      "bytes": 15324
+    },
+    {
+      "kind": "save-on-A/new-operation-on-B",
+      "elapsedMs": 206.21450000000186
+    },
+    {
+      "path": "/ai/admin/credentials/openrouter",
+      "status": 200,
+      "ms": 21.527499999996508,
+      "bytes": 15408
+    },
+    {
+      "kind": "vault-rotation-on-A/next-dispatch-on-B",
+      "elapsedMs": 101.24499999999534
+    },
+    {
+      "path": "/ai/admin/credentials/openrouter",
+      "status": 200,
+      "ms": 21.18760000000475,
+      "bytes": 15324
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 13.353700000006938,
+      "bytes": 15324
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 23.901400000002468,
+      "bytes": 15342
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 152.35319999999774,
+      "bytes": 3925
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 42.641499999997905,
+      "bytes": 2204
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 158.1426999999967,
+      "bytes": 4199
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 50.98659999998927,
+      "bytes": 2479
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 140.38889999999083,
+      "bytes": 9492
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 41.76840000000084,
+      "bytes": 16098
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 151.77089999998861,
+      "bytes": 9541
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 40.91820000000007,
+      "bytes": 16150
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 157.10920000000624,
+      "bytes": 9572
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 48.53759999999602,
+      "bytes": 16203
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 495.32910000000265,
+      "bytes": 9621
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 255.2280000000028,
+      "bytes": 16256
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 1040.2070999999996,
+      "bytes": 9640
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 394.9457999999868,
+      "bytes": 16256
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 1438.2185999999929,
+      "bytes": 9637
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 531.6181999999972,
+      "bytes": 16253
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 210.03230000002077,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 254.27389999997104,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 237.28740000000107,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 232.23789999997825,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 283.0792000000074,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 226.77499999999418,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 230.84489999999641,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 240.38360000000102,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 283.91889999998966,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 276.7644999999902,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 274.6492000000144,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 249.54250000001048,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 259.6289000000106,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 245.91969999999856,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 219.22000000000116,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 219.92900000000373,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 173.19100000002072,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 176.4033000000054,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 173.24040000000969,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 167.90120000002207,
+      "bytes": 16266
+    },
+    {
+      "path": "/home/result-sets/:id/select",
+      "status": 409,
+      "ms": 277.4550000000163,
+      "bytes": 111
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 409,
+      "ms": 164.91109999999753,
+      "bytes": 97
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 409,
+      "ms": 60.12530000001425,
+      "bytes": 97
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 976.5825999999943,
+      "bytes": 9634
+    },
+    {
+      "path": "/home/conversations/:id/messages",
+      "status": 200,
+      "ms": 509.44980000000214,
+      "bytes": 933
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 228.73509999999078,
+      "bytes": 9485
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 200,
+      "ms": 85.54329999999027,
+      "bytes": 7950
+    },
+    {
+      "path": "/home/result-sets/:id/derive",
+      "status": 200,
+      "ms": 137.98300000000745,
+      "bytes": 8334
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 404,
+      "ms": 15.784299999999348,
+      "bytes": 75
+    },
+    {
+      "path": "/home/conversations/:id/messages",
+      "status": 200,
+      "ms": 15.605099999986123,
+      "bytes": 819
+    },
+    {
+      "path": "/home/conversations/:id",
+      "status": 200,
+      "ms": 106.96529999998165,
+      "bytes": 62
+    },
+    {
+      "path": "/home/result-sets/:id",
+      "status": 404,
+      "ms": 7.5442000000039116,
+      "bytes": 75
+    },
+    {
+      "path": "/home/query",
+      "status": 403,
+      "ms": 6.216099999990547,
+      "bytes": 113
+    },
+    {
+      "path": "/chat/mirai/threads",
+      "status": 201,
+      "ms": 48.091600000014296,
+      "bytes": 83
+    },
+    {
+      "path": "/chat/mirai/panel/:id/messages",
+      "status": 200,
+      "ms": 42.05019999999786,
+      "bytes": 190
+    },
+    {
+      "path": "/chat/mirai/panel/:id",
+      "status": 200,
+      "ms": 22.411999999982072,
+      "bytes": 367
+    },
+    {
+      "path": "/chat/mirai/panel/:id",
+      "status": 404,
+      "ms": 9.772399999987101,
+      "bytes": 34
+    },
+    {
+      "path": "/ai/admin/settings",
+      "status": 200,
+      "ms": 19.075700000015786,
+      "bytes": 15342
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 19.23080000001937,
+      "bytes": 15558
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 400,
+      "ms": 8.365700000023935,
+      "bytes": 77
+    },
+    {
+      "path": "/ai/company/credentials/openrouter",
+      "status": 200,
+      "ms": 23.717600000003586,
+      "bytes": 15649
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 15.628900000010617,
+      "bytes": 15649
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 37.14579999999842,
+      "bytes": 12920
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 201,
+      "ms": 111.67620000001625,
+      "bytes": 822
+    },
+    {
+      "path": "/ai/company/credentials/openrouter",
+      "status": 200,
+      "ms": 23.44680000000517,
+      "bytes": 9771
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 503,
+      "ms": 10.238400000002002,
+      "bytes": 98
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 20.464899999991758,
+      "bytes": 9771
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 31.358500000002095,
+      "bytes": 9567
+    },
+    {
+      "path": "/home/conversations/new/turns",
+      "status": 503,
+      "ms": 10.748600000020815,
+      "bytes": 108
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 13.671899999986636,
+      "bytes": 9567
+    },
+    {
+      "path": "/ai/company/settings",
+      "status": 200,
+      "ms": 30.92949999999837,
+      "bytes": 15655
+    },
+    {
+      "path": "/ai/company/credentials/openrouter",
+      "status": 200,
+      "ms": 22.496100000018487,
+      "bytes": 15567
+    },
+    {
+      "path": "/user/me",
+      "status": 200,
+      "ms": 6.649499999999534,
+      "bytes": 1801
+    }
+  ],
+  "errors": []
+}

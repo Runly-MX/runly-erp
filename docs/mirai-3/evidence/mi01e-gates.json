@@ -1,0 +1,55 @@
+{
+  "kind": "repository policy scripts against current tracked/staged candidate; directed ESLint and full Vite build recorded separately",
+  "results": [
+    {
+      "name": "privacy",
+      "exitCode": 0,
+      "ms": 9106.673,
+      "summary": [
+        "Privacidad: 9858 archivos revisados; 0 hallazgos de política."
+      ]
+    },
+    {
+      "name": "secrets",
+      "exitCode": 0,
+      "ms": 18257.3517,
+      "summary": [
+        "2:21PM INF scanned ~117048650 bytes (117.05 MB) in 3.13s",
+        "2:21PM INF no leaks found",
+        "Privacidad: 9858 archivos revisados; 0 hallazgos de política."
+      ]
+    },
+    {
+      "name": "company-scope",
+      "exitCode": 0,
+      "ms": 516.8897000000034,
+      "summary": [
+        "Empresa activa: 2008 archivos de módulos revisados; sin fetch directo no revisado."
+      ]
+    },
+    {
+      "name": "uuid-policy",
+      "exitCode": 0,
+      "ms": 4325.493699999999,
+      "summary": [
+        "UUID policy check passed."
+      ]
+    },
+    {
+      "name": "supabase-schema-ownership",
+      "exitCode": 0,
+      "ms": 113.27709999999934,
+      "summary": [
+        "Supabase managed-schema ownership policy check passed."
+      ]
+    },
+    {
+      "name": "dependency-policy",
+      "exitCode": 0,
+      "ms": 110.01500000000306,
+      "summary": [
+        "Dependency policy: OK (17 manifests, no floating specifiers)"
+      ]
+    }
+  ]
+}

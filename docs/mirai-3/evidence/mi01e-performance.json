@@ -1,0 +1,165 @@
+{
+  "kind": "native authenticated ERP HTTP + complete PostgreSQL schema, synthetic fixtures; API-process SQL instrumentation window includes authorization and any overlapping background work",
+  "boundaries": [
+    {
+      "members": 0,
+      "available": 0,
+      "completeness": "complete",
+      "createAndFirstPageMs": 195.17759999999544,
+      "clientPageBytes": 2204
+    },
+    {
+      "members": 1,
+      "available": 1,
+      "completeness": "complete",
+      "createAndFirstPageMs": 209.34809999998834,
+      "clientPageBytes": 2479
+    },
+    {
+      "members": 50,
+      "available": 50,
+      "completeness": "complete",
+      "createAndFirstPageMs": 182.4204999999929,
+      "clientPageBytes": 16098
+    },
+    {
+      "members": 500,
+      "available": 500,
+      "completeness": "complete",
+      "createAndFirstPageMs": 192.9268000000011,
+      "clientPageBytes": 16150
+    },
+    {
+      "members": 1000,
+      "available": 1000,
+      "completeness": "complete",
+      "createAndFirstPageMs": 205.95560000000114,
+      "clientPageBytes": 16203
+    },
+    {
+      "members": 10000,
+      "available": 10000,
+      "completeness": "complete",
+      "createAndFirstPageMs": 889.7212,
+      "clientPageBytes": 16256
+    },
+    {
+      "members": 20000,
+      "available": 20000,
+      "completeness": "complete",
+      "createAndFirstPageMs": 1435.3791999999958,
+      "clientPageBytes": 16256
+    },
+    {
+      "members": 20001,
+      "available": 20000,
+      "completeness": "partial",
+      "createAndFirstPageMs": 2034.688300000009,
+      "clientPageBytes": 16253
+    }
+  ],
+  "revalidation10000": {
+    "pageSize": 50,
+    "samples": 20,
+    "p50Ms": 232.29689999998664,
+    "p95Ms": 283.1443000000145,
+    "queries": [
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      81,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74,
+      74
+    ],
+    "rowsReturnedBySql": [
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898,
+      13898
+    ],
+    "decodedSqlBytes": [
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377653,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639,
+      2377639
+    ],
+    "maxRowsPerStatement": 500,
+    "apiRssBytes": [
+      417759232,
+      418435072,
+      416886784,
+      423870464,
+      437460992,
+      450002944,
+      460124160,
+      472502272,
+      483127296,
+      494141440,
+      506216448,
+      518168576,
+      528261120,
+      540766208,
+      551464960,
+      562511872,
+      574394368,
+      586260480,
+      596303872,
+      608329728
+    ],
+    "limitation": "rows returned to client are measured; physical heap/index rows scanned require EXPLAIN and are not inferred from rowCount"
+  },
+  "stateRelationBytesBefore": 1892352,
+  "stateRelationBytesAfter": 5611520,
+  "mutationChecks": [
+    "partial20001 cannot freeze all as complete",
+    "one changed revision invalidates10000-member view",
+    "one deleted member invalidates500-member view"
+  ],
+  "limitsUnchanged": true
+}

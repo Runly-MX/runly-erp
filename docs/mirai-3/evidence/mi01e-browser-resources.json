@@ -1,0 +1,24 @@
+{
+  "kind": "final sequential disposable lab; shared cached layers excluded from exclusive-byte claims",
+  "sourceBlock": "3f77c81a0ea4112143dcb2b6b6f52a37e1391214",
+  "containers": [
+    {
+      "image": "postgres:18-alpine",
+      "role": "db"
+    },
+    {
+      "image": "supabase/gotrue:v2.196.0",
+      "role": "auth"
+    },
+    {
+      "image": "supabase/storage-api:v1.74.0",
+      "role": "storage"
+    }
+  ],
+  "newImages": 0,
+  "networks": 1,
+  "volumes": 1,
+  "cleanupVerified": true,
+  "databaseBytes": 39564991,
+  "resultStateRelationBytes": 40960
+}
