@@ -72,7 +72,7 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
       if (definition.readPermission && !actx.can(definition.readPermission)) return { error: "No tienes permiso para esa consulta." };
       const domain = target.moduleKey.slice(6);
       const identity = { ownerId: ctx.actorAuthUserId, grantId: null, companyId: ctx.companyId };
-      const exec = { ...actx, actorProfile: actx.profile, mcpIdentity: identity, mcpScopes: [`${domain}:read`] };
+      const exec = { ...actx, actorProfile: actx.profile, mcpIdentity: identity, mcpScopes: [...allowed].map(m => `${m.slice(6)}:read`) };
       const input = (definition.inputSchema ?? parameterSchema(definition.definition?.parameters ?? definition.parameters)).parse(args?.input ?? {});
       if (adapter.guard) await adapter.guard(definition, input, exec);
       const result = await definition.run(input, exec);

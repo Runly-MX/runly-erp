@@ -118,3 +118,5 @@ Especificación, configuración y resultado: [22](22-MI01D-SPEC.md), [23](23-MI0
 - 2026-12-13 MI02-A1 final: entity classifier (not a second registry), indexed discovery with lazy authorization, weak/strong aliases; PG lab prepared not executed. See 38.
 
 - 2026-12-13 MI02-A2: universal reads in MirAI turn via find_capabilities/run_capability behind MIRAI_UNIVERSAL_READS (off); Home sources reuse show_query_result; no ResultSets for adapter reads yet.
+
+- MI02-A3: revocacion efectiva en la siguiente solicitud; la cache de permisos vive un turno (ctx.capabilityCache). Lecturas por adaptador no crean ResultSet (parciales); la continuidad usa show_query_result.

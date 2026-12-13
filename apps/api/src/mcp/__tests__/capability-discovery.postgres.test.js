@@ -54,7 +54,7 @@ test('discovery follows real memberships, grants, company modules and revocation
   assert.ok(!(await found(A.id, alice, 'facturas')).includes('runly.purchases'), 'company A role has no purchases');
   assert.ok((await found(B.id, alice, 'facturas')).includes('runly.purchases'));
   assert.equal((await found(B.id, alice, 'inventario')).filter(m => m === 'runly.inventory').length, 0, 'no cross-company leakage');
-  await assert.rejects(buildDiscoveryContext({ prisma: db, authUserId: bob.authUserId, companyId: A.id, surface: 'mcp' }), /Rejected|membership|company/i);
+  await assert.rejects(buildDiscoveryContext({ prisma: db, authUserId: bob.authUserId, companyId: A.id, surface: 'mcp' }), /membres|empresa|acceso/i);
   // Query budget per request, measured on real SQL.
   queries.length = 0; const cache = new Map();
   await found(A.id, alice, 'inventario', cache); const first = queries.length; await found(A.id, alice, 'inventario', cache);

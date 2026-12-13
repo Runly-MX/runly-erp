@@ -1,0 +1,134 @@
+{
+ "generatedAt": "2026-12-13T23:51:58.877Z",
+ "journeys": [
+  {
+   "label": "switches (inventario)",
+   "capability": "runly.inventory:inventory_deep_search",
+   "ms": 428.9,
+   "sql": 16,
+   "bytes": 754,
+   "tokens": 189,
+   "verdict": "ok"
+  },
+  {
+   "label": "vehiculos (flota)",
+   "capability": "runly.fleet:fleet_vehicles_page",
+   "ms": 7.9,
+   "sql": 2,
+   "bytes": 3150,
+   "tokens": 788,
+   "verdict": "ok"
+  },
+  {
+   "label": "mis tareas (proyectos)",
+   "capability": "runly.projects:projects_list_tasks",
+   "ms": 19.5,
+   "sql": 9,
+   "bytes": 389,
+   "tokens": 98,
+   "verdict": "ok"
+  },
+  {
+   "label": "ordenes de compra",
+   "capability": "runly.purchases:purchases_deep_search",
+   "ms": 26.4,
+   "sql": 9,
+   "bytes": 409,
+   "tokens": 103,
+   "verdict": "ok"
+  },
+  {
+   "label": "archivos",
+   "capability": "runly.files:files_search",
+   "ms": 29.1,
+   "sql": 12,
+   "bytes": 1352,
+   "tokens": 338,
+   "verdict": "ok"
+  },
+  {
+   "label": "contactos \"Ana\"",
+   "capability": "runly.contacts:contacts_search",
+   "ms": 9.3,
+   "sql": 4,
+   "bytes": 195,
+   "tokens": 49,
+   "verdict": "ok"
+  },
+  {
+   "label": "evidencias de equipo",
+   "capability": "runly.inventory:inventory_evidence",
+   "ms": 39.3,
+   "sql": 19,
+   "bytes": 514,
+   "tokens": 129,
+   "verdict": "ok"
+  }
+ ],
+ "isolation": [
+  {
+   "case": "carol/Y switches",
+   "sees": "only-Y"
+  },
+  {
+   "case": "alice con companyId de Y",
+   "result": "DENEGADO: No tienes acceso a esta empresa."
+  },
+  {
+   "case": "bob (solo contactos) pide inventario",
+   "result": "{\"error\":\"Esa consulta no esta disponible para este usuario. Usa find_capabilities.\"}"
+  },
+  {
+   "case": "companyId en input del modelo",
+   "result": "{\"error\":\"Parametros invalidos.\",\"parametros\":[\"where\",\"fields\",\"time\",\"createdByMe\",\"serialsSourceId\",\"serialField\",\"so"
+  },
+  {
+   "case": "revocacion projects read",
+   "result": "{\"error\":\"Esa consulta no esta disponible para este usuario. Usa find_capabilities.\"}"
+  }
+ ],
+ "continuity": [
+  {
+   "step": "crear \"switches\"",
+   "total": 3,
+   "coverage": "complete",
+   "sql": 47
+  },
+  {
+   "step": "muestrame mas (pag 1 y 2, limit 2)",
+   "shown": [
+    2,
+    1
+   ],
+   "total": 3
+  },
+  {
+   "step": "cuantos son",
+   "total": 3,
+   "available": 3,
+   "coverage": "complete"
+  },
+  {
+   "step": "agrupar por ubicacion",
+   "ok": true,
+   "keys": [
+    "header",
+    "model",
+    "response"
+   ]
+  },
+  {
+   "step": "otra empresa lee el ResultSet",
+   "result": "denied:404"
+  },
+  {
+   "step": "lecturas run_capability por adaptador",
+   "createsResultSet": false,
+   "note": "devuelven total/coverage del servicio; para continuidad el modelo usa show_query_result (Home) que si persiste"
+  }
+ ],
+ "summary": {
+  "journeys": 7,
+  "writesDetected": 0
+ }
+}

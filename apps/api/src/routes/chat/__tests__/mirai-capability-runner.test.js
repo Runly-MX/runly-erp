@@ -50,7 +50,7 @@ test('run executes the read with server identity, validates input and truncates 
   const db = world(), r = runner(db);
   const res = await r.run('run_capability', { capabilityId: 'runly.contacts:contacts_search', input: { query: 'ana' } }, ctx());
   assert.equal(res.truncado, true); assert.ok(res.filasRecibidas < 300 && res.filasTotalesEnPagina === 300);
-  assert.deepEqual(seen.at(-1), { input: { query: 'ana' }, companyId: 'C1', scopes: ['contacts:read'] });
+  assert.deepEqual(seen.at(-1), { input: { query: 'ana' }, companyId: 'C1', scopes: ['inventory:read', 'purchases:read', 'fleet:read', 'projects:read', 'files:read', 'contacts:read'] });
   const bad = await r.run('run_capability', { capabilityId: 'runly.contacts:contacts_search', input: { query: 'a', companyId: 'OTHER' } }, ctx());
   assert.match(bad.error, /invalid/i); assert.ok(Array.isArray(bad.parametros));
   assert.equal(seen.length, 1, 'a model-supplied company never reaches the service');
