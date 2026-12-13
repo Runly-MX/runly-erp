@@ -1,0 +1,180 @@
+{
+  "kind": "actual ResultSet/HomeQuery code with synthetic in-memory Prisma fixture; not production/SQL latency",
+  "repeats": 10,
+  "timingScope": "construction, identity capture and persistence/recovery against memory fixture; actual PostgreSQL checked independently",
+  "memoryScope": "process RSS delta of last repetition, GC/JIT and shared heap included; not isolated per set",
+  "queryCountScope": "observed findMany/count delegate calls in synthetic fixture; excludes auth SQL, transaction statements, locks and state writes; not total production SQL",
+  "storageScope": "serialized header/chunk JSON payload bytes, excludes PostgreSQL tuple/index/TOAST overhead",
+  "representationScope": "logical result/tool-message fragment, not the full prompt/tools/history HTTP request",
+  "tokenScope": "shared character estimator; provider bytes are measured serialized representations, no real provider called",
+  "rows": [
+    {
+      "n": 10,
+      "completeRows": {
+        "bytes": 2471,
+        "estimatedTokens": 831,
+        "providerBytes": 2471,
+        "browserBytes": 2471
+      },
+      "legacyClip": {
+        "bytes": 107,
+        "estimatedTokens": 43,
+        "retainsRows": false
+      },
+      "compact": {
+        "bytes": 251,
+        "estimatedTokens": 91,
+        "providerBytes": 251,
+        "browserPageBytes": 4626
+      },
+      "aggregate": {
+        "bytes": 94,
+        "estimatedTokens": 39
+      },
+      "sample": {
+        "bytes": 1003,
+        "estimatedTokens": 342
+      },
+      "storagePayloadBytes": 2487,
+      "storageRows": 2,
+      "backendCalls": {
+        "build": 5,
+        "retrieve": 4
+      },
+      "rssDeltaBytes": 0,
+      "exactCount": true,
+      "identifierIntact": true,
+      "coverage": "complete",
+      "buildMsP50": 0.46289999999999054,
+      "buildMsP95": 16.114199999999983,
+      "retrieveMsP50": 0.29589999999996053,
+      "retrieveMsP95": 2.891900000000021
+    },
+    {
+      "n": 100,
+      "completeRows": {
+        "bytes": 24971,
+        "estimatedTokens": 8331,
+        "providerBytes": 24971,
+        "browserBytes": 24971
+      },
+      "legacyClip": {
+        "bytes": 107,
+        "estimatedTokens": 43,
+        "retainsRows": false
+      },
+      "compact": {
+        "bytes": 253,
+        "estimatedTokens": 92,
+        "providerBytes": 253,
+        "browserPageBytes": 7128
+      },
+      "aggregate": {
+        "bytes": 95,
+        "estimatedTokens": 39
+      },
+      "sample": {
+        "bytes": 1005,
+        "estimatedTokens": 342
+      },
+      "storagePayloadBytes": 13649,
+      "storageRows": 2,
+      "backendCalls": {
+        "build": 5,
+        "retrieve": 4
+      },
+      "rssDeltaBytes": 1445888,
+      "exactCount": true,
+      "identifierIntact": true,
+      "coverage": "complete",
+      "buildMsP50": 1.25709999999998,
+      "buildMsP95": 2.2730999999999995,
+      "retrieveMsP50": 1.1790999999999485,
+      "retrieveMsP95": 2.409400000000005
+    },
+    {
+      "n": 1000,
+      "completeRows": {
+        "bytes": 252671,
+        "estimatedTokens": 84231,
+        "providerBytes": 252671,
+        "browserBytes": 252671
+      },
+      "legacyClip": {
+        "bytes": 107,
+        "estimatedTokens": 43,
+        "retainsRows": false
+      },
+      "compact": {
+        "bytes": 255,
+        "estimatedTokens": 92,
+        "providerBytes": 255,
+        "browserPageBytes": 7131
+      },
+      "aggregate": {
+        "bytes": 96,
+        "estimatedTokens": 39
+      },
+      "sample": {
+        "bytes": 1007,
+        "estimatedTokens": 343
+      },
+      "storagePayloadBytes": 125438,
+      "storageRows": 3,
+      "backendCalls": {
+        "build": 7,
+        "retrieve": 5
+      },
+      "rssDeltaBytes": 397312,
+      "exactCount": true,
+      "identifierIntact": true,
+      "coverage": "complete",
+      "buildMsP50": 7.154599999999959,
+      "buildMsP95": 15.915200000000027,
+      "retrieveMsP50": 7.040499999999952,
+      "retrieveMsP95": 9.28370000000001
+    },
+    {
+      "n": 10000,
+      "completeRows": {
+        "bytes": 2556671,
+        "estimatedTokens": 852231,
+        "providerBytes": 2556671,
+        "browserBytes": 2556671
+      },
+      "legacyClip": {
+        "bytes": 107,
+        "estimatedTokens": 43,
+        "retainsRows": false
+      },
+      "compact": {
+        "bytes": 257,
+        "estimatedTokens": 93,
+        "providerBytes": 257,
+        "browserPageBytes": 7134
+      },
+      "aggregate": {
+        "bytes": 97,
+        "estimatedTokens": 40
+      },
+      "sample": {
+        "bytes": 1009,
+        "estimatedTokens": 344
+      },
+      "storagePayloadBytes": 1244806,
+      "storageRows": 21,
+      "backendCalls": {
+        "build": 25,
+        "retrieve": 23
+      },
+      "rssDeltaBytes": 10694656,
+      "exactCount": true,
+      "identifierIntact": true,
+      "coverage": "complete",
+      "buildMsP50": 211.4650999999999,
+      "buildMsP95": 235.1853000000001,
+      "retrieveMsP50": 202.53650000000016,
+      "retrieveMsP95": 221.60660000000007
+    }
+  ]
+}

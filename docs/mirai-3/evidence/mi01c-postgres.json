@@ -1,0 +1,32 @@
+{
+  "kind": "actual disposable PostgreSQL18 + Prisma + HomeQuery sources, synthetic tables/data",
+  "sourceBlock": "f21d47cf9",
+  "tests": 5,
+  "pass": 5,
+  "fail": 0,
+  "skipped": 0,
+  "cleanupVerified": true,
+  "scope": [
+    "10k IDs in20 bounded chunks; no business record content",
+    "new Prisma client/service recovers persisted data",
+    "Inventory and Purchases/order actual SQL projections",
+    "stable selection excludes new IDs; revisions invalidate counts/proof",
+    "company/user/module/conversation/expiry/cleanup"
+  ],
+  "limits": [
+    "not a real ERP account or full schema migration",
+    "not current full frontend+SQL end-to-end or final concurrent quota certification",
+    "later scope/HTTP/UI refinements checked by directed unit and browser suites; M06 owns subsequent heavy window"
+  ],
+  "resources": {
+    "containersCreated": 1,
+    "containersRemoved": 1,
+    "loopbackBridgesCreated": 1,
+    "loopbackBridgesRemoved": 1,
+    "imagesBuilt": 0,
+    "volumesCreated": 0,
+    "networksCreated": 0,
+    "image": "reused cached postgres:18-alpine",
+    "data": "tmpfs512MiB"
+  }
+}

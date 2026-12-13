@@ -1,0 +1,139 @@
+{
+  "kind": "interpretation of retained MI01-B synthetic evidence; no historical metrics rewritten",
+  "operations": 775,
+  "completed": 375,
+  "rejected": 400,
+  "grossCompletionRate": 0.4838709677419355,
+  "expectationCompliance": {
+    "matched": 775,
+    "total": 775,
+    "rate": 1
+  },
+  "note": "Completion rate is not linguistic or enterprise accuracy. Categories are mutually exclusive primary outcomes; negative tests can additionally exercise pins, 413 and unavailable destinations.",
+  "categories": {
+    "security_expected": 50,
+    "privacy_expected": 50,
+    "budget_expected": 75,
+    "cancelled_expected": 50,
+    "incompatible_expected": 25,
+    "negative_deliberate": 100,
+    "context_exhausted": 50,
+    "recoverable_error": 0,
+    "unexpected_defect": 0,
+    "insufficient_information": 0
+  },
+  "rows": [
+    {
+      "scenarioId": 7,
+      "reason": "invalid_request",
+      "count": 25,
+      "category": "negative_deliberate",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 8,
+      "reason": "payload_too_large",
+      "count": 25,
+      "category": "negative_deliberate",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 15,
+      "reason": "operation_input",
+      "count": 25,
+      "category": "budget_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 16,
+      "reason": "unsupported_capability",
+      "count": 25,
+      "category": "incompatible_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 19,
+      "reason": "context_window",
+      "count": 25,
+      "category": "context_exhausted",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 20,
+      "reason": "provider_unavailable",
+      "count": 25,
+      "category": "negative_deliberate",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 22,
+      "reason": "cancelled",
+      "count": 25,
+      "category": "cancelled_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 23,
+      "reason": "cancelled",
+      "count": 25,
+      "category": "cancelled_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 28,
+      "reason": "permission_denied",
+      "count": 25,
+      "category": "security_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 29,
+      "reason": "permission_denied",
+      "count": 25,
+      "category": "security_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 30,
+      "reason": "privacy_restricted",
+      "count": 25,
+      "category": "privacy_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 31,
+      "reason": "privacy_restricted",
+      "count": 25,
+      "category": "privacy_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 32,
+      "reason": "context_window",
+      "count": 25,
+      "category": "context_exhausted",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 35,
+      "reason": "provider_unavailable",
+      "count": 25,
+      "category": "negative_deliberate",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 36,
+      "reason": "request_input",
+      "count": 25,
+      "category": "budget_expected",
+      "expectationMatched": true
+    },
+    {
+      "scenarioId": 39,
+      "reason": "request_input",
+      "count": 25,
+      "category": "budget_expected",
+      "expectationMatched": true
+    }
+  ]
+}

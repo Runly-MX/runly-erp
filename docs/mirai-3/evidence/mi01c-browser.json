@@ -1,0 +1,13 @@
+{
+  "kind": "real Chromium + actual ResultSetCard/Hono, synthetic auth and in-memory business fixture",
+  "passed": [
+    "desktop component loads authorized result",
+    "server pagination",
+    "page selection frozen on backend",
+    "reload and recover persisted selection",
+    "375px dark theme without page overflow",
+    "revoked access hides rows and aggregate"
+  ],
+  "failed": [],
+  "screenshotsRetained": 0
+}

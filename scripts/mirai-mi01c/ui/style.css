@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@runly/ui/theme.css";
+@source "../../../apps/desktop/src/app/home/ResultSetCard.jsx";
+@source "../../../packages/ui/src";
+:root { --foreground: 222 47% 11%; --background: 0 0% 100%; --muted-foreground: 215 16% 47%; --border: 214 32% 91%; --card: 0 0% 100%; --primary: 221 83% 53%; --primary-foreground: 0 0% 100%; }
+body { margin:0; font-family:system-ui,sans-serif; color:hsl(var(--foreground)); background:hsl(var(--background)); }
+.dark { --foreground: 210 40% 98%; --background: 222 47% 11%; --muted-foreground: 215 20% 65%; --border: 217 33% 25%; --card: 222 47% 11%; }
