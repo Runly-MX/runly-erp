@@ -3,6 +3,7 @@
 // then the next slides in (never both on screen), so widgets never load on Inicio. The view lives in
 // ?view= (links, back/forward) and is remembered in "app.view".
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {homeConversationForCompany,scopeHomeConversation} from './conversation/company-scope.js';
 import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Briefcase, History, Search } from "lucide-react";
@@ -206,13 +207,13 @@ export function WorkspaceHome() {
   const mirai = null;
   // Home 3 conversation: its id lives in ?c= (links, reload, back/forward). Every query, record, file and recognition
   // is a turn of it; a new one is created by its first turn (no empty conversations).
-  const convId = params.get("c");
+  const convId = homeConversationForCompany(params,activeCompanyId);
   const openConversation = useCallback((id, { replace = false } = {}) => setParams((prev) => {
     const next = new URLSearchParams(prev);
-    if (id) next.set("c", id); else next.delete("c");
+    if (id) {next.set("c", id);next.set('homeCompany',activeCompanyId);} else {next.delete("c");next.delete('homeCompany');}
     next.delete("view");
     return next;
-  }, { replace }), [setParams]);
+  }, { replace }), [setParams,activeCompanyId]);
   const conversation = useHomeConversation(convId, { onCreated: openConversation });
   // Once the chunk is in memory the view renders without a Suspense gap; it is picked only while no conversation is
   // mounted (changing the component type mid-conversation would remount it).
@@ -254,13 +255,14 @@ export function WorkspaceHome() {
   };
   const miraiCompany = useRef(activeCompanyId);
   useEffect(() => {
-    if (miraiCompany.current !== activeCompanyId) {
+    if (miraiCompany.current !== activeCompanyId || params.get('homeCompany')&&params.get('homeCompany')!==activeCompanyId) {
       miraiCompany.current = activeCompanyId;
       resetConversationState();
       // A conversation belongs to its company: the other company never opens it (the API would refuse it anyway).
-      if (params.get("c")) openConversation(null, { replace: true });
     }
-  }, [activeCompanyId]); // eslint-disable-line react-hooks/exhaustive-deps
+    const scoped=scopeHomeConversation(params,activeCompanyId);
+    if(scoped.toString()!==params.toString())setParams(scoped,{replace:true});
+  }, [activeCompanyId,params]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data: miraiStatus } = useMiraiStatus();
   const miraiAvailable = Boolean(miraiStatus?.available) && miraiStatus?.forbidden !== true;
   const stamp = (value) => ({ ...value, companyId: activeCompanyId });
@@ -449,7 +451,7 @@ export function WorkspaceHome() {
     if (main) scrollByView.current[view] = main.scrollTop;
     setSearchMode(false);
     // The open conversation stays in the URL while another view is shown, so coming back finds it.
-    setParams({ ...(convId ? { c: convId } : {}), ...(next === "inicio" ? {} : { view: next }) }, { replace: true });
+    setParams({ ...(convId ? { c: convId,homeCompany:activeCompanyId } : {}), ...(next === "inicio" ? {} : { view: next }) }, { replace: true });
     setHomeView(next);
   }
 
