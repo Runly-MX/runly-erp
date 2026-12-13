@@ -90,7 +90,7 @@ export function localInputToIso(value, timeZone = undefined) {
 export function formatInZone(iso, timeZone = DEFAULT_TIME_ZONE) {
   if (!iso) return null
   try {
-    return new Intl.DateTimeFormat('es-MX', { timeZone, dateStyle: 'long', timeStyle: 'short', timeZoneName: 'short' }).format(new Date(iso))
+    return new Intl.DateTimeFormat('es-MX', { timeZone, year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso))
   } catch { return new Date(iso).toLocaleString('es-MX') }
 }
 
