@@ -59,6 +59,7 @@ test('company forms survive access polling, token rotation and background update
       export const ComboboxField=({onChange,onValueChange,...props})=><SelectField {...props} onValueChange={onValueChange??onChange}/>;`
     const mocks = {
       auth,
+      supabase: `export const getSupabaseClient = () => ({ onRealtimeRevision: () => () => {} })`,
       sdk,
       ui,
       loader: `export const AppLoader=()=>null`,
@@ -97,6 +98,7 @@ test('company forms survive access polling, token rotation and background update
       bundle: true, outfile: join(directory, 'bundle.js'), jsx: 'automatic', logLevel: 'silent',
       plugins: [{ name: 'test-boundaries', setup(builder) {
         builder.onResolve({ filter: /AuthProvider$/ }, () => ({ path: 'auth', namespace: 'mock' }))
+        builder.onResolve({ filter: /\/lib\/supabase$/ }, () => ({ path: 'supabase', namespace: 'mock' }))
         builder.onResolve({ filter: /\/lib\/runly$/ }, () => ({ path: 'sdk', namespace: 'mock' }))
         builder.onResolve({ filter: /chatFloatStore\.js$/ }, () => ({ path: 'floats', namespace: 'mock' }))
         builder.onResolve({ filter: /AppLoader$/ }, () => ({ path: 'loader', namespace: 'mock' }))
@@ -175,7 +177,7 @@ test('company forms survive access polling, token rotation and background update
     await page.getByRole('button',{name:'Eliminar esta empresa',exact:true}).click()
     await page.getByLabel(/Escribe .*A.* para confirmar/).fill('A')
     await page.getByLabel('Confirma tu contrase\u00f1a',{exact:true}).fill('fixture-password')
-    await page.getByRole('button',{name:'Suspender y programar eliminaci\u00f3n',exact:true}).click()
+    await page.getByRole('button',{name:'Programar eliminaci\u00f3n',exact:true}).click()
     await name.waitFor({state:'detached'})
     await page.getByRole('button',{name:/Cancelar .* y recuperar empresa/i}).waitFor()
     assert.equal(await page.evaluate(()=>window.activeCompany),null)
@@ -193,7 +195,7 @@ test('company forms survive access polling, token rotation and background update
     await page.getByRole('button',{name:'Eliminar esta empresa',exact:true}).click()
     await page.getByLabel(/Escribe .*A.* para confirmar/).fill('A')
     await page.getByLabel('Confirma tu contrase\u00f1a',{exact:true}).fill('fixture-password')
-    await page.getByRole('button',{name:'Suspender y programar eliminaci\u00f3n',exact:true}).click()
+    await page.getByRole('button',{name:'Programar eliminaci\u00f3n',exact:true}).click()
     await page.waitForFunction(()=>window.activeCompany==='company-b')
     await name.waitFor()
     await page.getByRole('heading',{name:'Eliminaciones de otras empresas',exact:true}).waitFor()

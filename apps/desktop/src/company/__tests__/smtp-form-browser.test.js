@@ -62,7 +62,7 @@ test('SMTP screens send company headers, preserve drafts, and expose an accessib
       // Match Vite's shared React runtime across workspace packages.
       alias: { react: join(desktop, 'node_modules/react'), 'react-dom': join(desktop, 'node_modules/react-dom') },
       plugins: [{ name: 'test-boundaries', setup(builder) {
-        builder.onResolve({ filter: /AuthProvider\.jsx$/ }, () => ({ path: 'auth', namespace: 'mock' }));
+        builder.onResolve({ filter: /AuthProvider(\.jsx)?$/ }, () => ({ path: 'auth', namespace: 'mock' }));
         builder.onResolve({ filter: /ActiveCompanyProvider\.jsx$/ }, () => ({ path: 'company', namespace: 'mock' }));
         builder.onResolve({ filter: /\/lib\/runly\.js$/ }, () => ({ path: 'sdk', namespace: 'mock' }));
         builder.onResolve({ filter: /^sonner$/ }, () => ({ path: 'toast', namespace: 'mock' }));
