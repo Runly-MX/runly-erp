@@ -17,9 +17,12 @@ import { createInventorySchema } from '../services/intelligence/inventory-schema
 import { createInventoryQuery } from '../services/intelligence/inventory-query.js';
 import { createInventorySelections } from '../services/intelligence/inventory-selections.js';
 import { nativeEntityService } from '../services/intelligence/native-domain.js';
+import { createRme3Intelligence } from '../services/intelligence/rme3.js';
+import { invokeRme3 } from './adapters/rme3-intelligence.js';
+import { createServiceSources } from '../services/intelligence/service-sources.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, download = readCatalogBytes }) {
+export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, download = readCatalogBytes, invokeModule = null, readServiceQuery = null }) {
   const files = createFilesService({ prisma, supabaseAdmin });
   const content = createContentIntelligence({ prisma, filesService: files, supabaseAdmin });
   const store = createIntelligenceStore(prisma);
@@ -70,10 +73,21 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
     }
     if (s.nativeSelection) {
       const n = s.nativeSelection;
+      if (n.domain === 'rme3') {
+        insist(ctx.auth.scopes.includes('core:read'), 'insufficient_scope', 'Se requiere consentimiento de módulos.', 403);
+        const service = createRme3Intelligence({ prisma, supabaseAdmin, invoke: (a, key, request) => invokeRme3(invokeModule, a, key, request), sourceReader: async (_a, id) => { const r = await load(ctx, id, { depth: depth + 1 }); return { ...r.source, document: r.document }; } });
+        const b = await service.entityService(n.entity).selections.batch({ ...ctx.a, readScopes: ctx.auth.scopes, selectionBinding: ctx.scope }, n.selectionId, n.offset, n.limit);
+        insist(b.row.payload.selectionHash === n.selectionHash, 'source_changed', 'La selección cambió.', 409);
+      } else {
       insist(['purchases', 'fleet'].includes(n.domain) && ctx.auth.scopes.includes(`${n.domain}:read`), 'insufficient_scope', 'Se requiere consentimiento del dominio de la fuente.', 403);
       const service = nativeEntityService({ prisma, domain: n.domain, entity: n.entity, sourceReader: async (_a, id) => { const r = await load(ctx, id, { depth: depth + 1 }); return { ...r.source, document: r.document }; } });
       const b = await service.selections.batch({ ...ctx.a, readScopes: ctx.auth.scopes, selectionBinding: ctx.scope, assertModule: key => ctx.access.module(ctx.a, key) }, n.selectionId, n.offset, n.limit);
       insist(b.row.payload.selectionHash === n.selectionHash, 'source_changed', 'La selección cambió.', 409);
+      }
+    }
+    if (s.serviceQuery) {
+      insist(readServiceQuery, 'source_unavailable', 'No hay lector de consultas autorizado.', 403);
+      await createServiceSources({ prisma, readQuery: readServiceQuery }).revalidate({ ...ctx.a, selectionBinding: ctx.scope, mcpScopes: ctx.auth.scopes }, s.serviceQuery);
     }
     let document = s.document;
     if (s.tempJobId) document = { ...document, ...await content.temp.status({ companyId: ctx.scope.companyId, profileId: ctx.a.actorProfileId }, hash(ctx.auth.grantId), s.tempJobId, { unit, includeGeometry: unit != null }) };

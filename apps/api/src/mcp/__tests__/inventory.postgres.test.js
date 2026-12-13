@@ -125,7 +125,7 @@ test('M06 actual domain: shared identifier lock, atomic rollback, DB savepoint r
   assert.equal((await db.invItem.findUnique({ where: { id: item.id } })).assignedToId, employee.id);
   assert.equal((await f.apply('inventory.return', { selectionId: (await select()).selectionId })).applied, 1);
   assert.equal((await db.invItem.findUnique({ where: { id: item.id } })).assignedToId, null);
-  await db.runlyModule.upsert({ where: { key: 'runly.purchases' }, update: {}, create: { key: 'runly.purchases', name: 'Purchases', version: '1', manifest: { acl: { module: 'purchases.access' } } } });
+  await db.runlyModule.upsert({ where: { key: 'runly.purchases' }, update: { enabled: true, status: 'INSTALLED', manifest: { acl: { module: 'purchases.access' } } }, create: { key: 'runly.purchases', name: 'Purchases', version: '1', manifest: { acl: { module: 'purchases.access' } } } });
   const caseId = (await db.$queryRaw`SELECT uuidv7()::text AS id`)[0].id;
   const order = await db.purchaseOrder.create({ data: { companyId: company.id, caseId, number: 'PO-SYNTHETIC', sequence: 1, status: 'ISSUED' } });
   assert.equal((await f.apply('inventory.relate_purchase', { selectionId: (await select()).selectionId, document: { type: 'purchase_order', documentId: order.id } })).applied, 1);

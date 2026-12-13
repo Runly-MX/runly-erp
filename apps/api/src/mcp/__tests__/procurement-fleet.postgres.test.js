@@ -13,7 +13,7 @@ import { createNativeDomainIntelligence } from '../../services/intelligence/nati
 const enabled = Boolean(process.env.RUNLY_M07_M08_LAB_STATE), measurements = [];
 const permissions = ['contacts.access', 'contacts.contacts.create', 'contacts.contacts.read', 'purchases.access', 'purchases.supplier.read', 'purchases.supplier.manage', 'purchases.case.read', 'purchases.case.manage', 'purchases.request.read', 'purchases.request.create', 'purchases.request.update', 'purchases.quote.read', 'purchases.quote.manage', 'purchases.order.read', 'purchases.order.create', 'purchases.order.update', 'purchases.invoice.read', 'purchases.invoice.create', 'purchases.invoice.update', 'purchases.receipt.read', 'purchases.receipt.create', 'purchases.relation.read', 'purchases.relation.manage', 'purchases.approval.decide', 'fleet.access', ...['vehicles', 'drivers', 'reports', 'insurance'].flatMap(e => ['read', 'create', 'update'].map(a => `fleet.${e}.${a}`))];
 async function fixture(t, name) {
-  const f = await realFixture(t, name, { phase: 'M07-M08', owner: 'codex-mcp2-m07-m08', statePath: process.env.RUNLY_M07_M08_LAB_STATE, extraPermissions: permissions, extraScopes: ['purchases:read', 'purchases:write', 'fleet:read', 'fleet:write', 'contacts:read', 'contacts:write'] });
+  const f = await realFixture(t, name, { phase: 'M07-M08', owner: process.env.RUNLY_M07_M08_LAB_OWNER || 'codex-mcp2-m07-m08', statePath: process.env.RUNLY_M07_M08_LAB_STATE, extraPermissions: permissions, extraScopes: ['purchases:read', 'purchases:write', 'fleet:read', 'fleet:write', 'contacts:read', 'contacts:write'] });
   // Older migration tests deliberately disable global module records. Restore
   // only these synthetic lab module definitions before independent fixtures.
   for (const key of ['purchases', 'fleet', 'contacts', 'inventory', 'files']) await f.db.runlyModule.upsert({ where: { key: `runly.${key}` }, update: { enabled: true, status: 'INSTALLED', manifest: { acl: { module: `${key}.access` } } }, create: { key: `runly.${key}`, name: key, version: '1', manifest: { acl: { module: `${key}.access` } } } });
@@ -220,5 +220,5 @@ test('M07 native case, request and quote actions keep workflow and relations aut
 });
 
 test.after(async () => {
-  if (enabled) await writeFile('docs/integrations/RUNLY_MCP_M07_M08_RESULTS.json', JSON.stringify({ date: '2026-12-13', environment: 'isolated PostgreSQL18, private Storage, native services, MCP SDK over HTTP', measurements, ocr: 'Identical M05C-certified raster publication replay; no new OCR run or accuracy certification.', physicalVerification: false, deployed: false, commercialClientCertified: false }, null, 2) + '\n');
+  if (enabled) await writeFile(process.env.RUNLY_M07_M08_RESULTS_PATH || 'docs/integrations/RUNLY_MCP_M07_M08_RESULTS.json', JSON.stringify({ date: '2026-12-13', environment: 'isolated PostgreSQL18, private Storage, native services, MCP SDK over HTTP', measurements, ocr: 'Identical M05C-certified raster publication replay; no new OCR run or accuracy certification.', physicalVerification: false, deployed: false, commercialClientCertified: false }, null, 2) + '\n');
 });

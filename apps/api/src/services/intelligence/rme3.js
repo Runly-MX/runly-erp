@@ -28,6 +28,7 @@ export function createRme3Intelligence({ prisma, invoke, sourceReader, supabaseA
     const e = (await entries(ctx, moduleKey)).find(e => e.entity === entity); check(e, 'not_found', 'Entidad compatible no disponible.', 404);
     const d = await call(ctx, e, 'schema');
     check(d.moduleKey === moduleKey && d.entity === entity && d.installedRevision === e.installedRevision && d.companyScoped, 'revision_mismatch', 'El runtime y el módulo instalado no coinciden, o la entidad no está aislada por empresa.', 409);
+    d.operations = Object.fromEntries(Object.entries(d.operations).map(([operation, allowed]) => [operation, allowed && (operation === 'read' || ctx.writeScopes?.includes('core:write')) && (operation !== 'attach' || ctx.readScopes?.includes('files:read') && ctx.writeScopes?.includes('files:write'))]));
     return { e, d, fingerprint: hash({ moduleRevision: e.moduleRevision, schema: d.revision }) };
   }
   async function schema(ctx, { moduleKey, entity } = {}) {
@@ -46,9 +47,26 @@ export function createRme3Intelligence({ prisma, invoke, sourceReader, supabaseA
     const link = id => `/app/m/${moduleKey}?entity=${entity}&id=${id}`;
     async function metadata(ctx) { const { d, fingerprint } = await descriptor(ctx, moduleKey, entity); return { fingerprint, fields: d.fields.map(f => ({ ...f, key: f.name })), limits: d.limits }; }
     async function base(ctx) { await descriptor(ctx, moduleKey, entity); return { where: {}, scope: { all: true } }; }
-    async function run(ctx, input) { const { e } = await descriptor(ctx, moduleKey, entity); return call(ctx, e, 'query', input); }
+    async function run(ctx, input) {
+      const { e, d } = await descriptor(ctx, moduleKey, entity); let coverage = { exhaustive: true };
+      let nodes = 0;
+      async function condition(node, depth = 0) {
+        if (!node) return node;
+        check(++nodes <= 60 && depth <= 4, 'query_budget', 'Acota los filtros de evidencia.');
+        if (node.and || node.or) { const group = node.and ?? node.or; check(Array.isArray(group) && group.length > 0 && group.length <= 20, 'invalid_filter', 'Grupo inválido.'); return { [node.and ? 'and' : 'or']: await Promise.all(group.map(n => condition(n, depth + 1))) }; }
+        if (!['ocr', 'documentText', 'hasPhotos'].includes(node.field)) return node;
+        check(d.attachments && node.op === 'eq', 'invalid_filter', 'Usa un filtro de evidencia declarado con coincidencia exacta.');
+        let ids;
+        if (node.field === 'hasPhotos') { check(typeof node.value === 'boolean', 'invalid_filter', 'hasPhotos requiere booleano.'); ids = null; }
+        else { check(typeof node.value === 'string' && node.value.length <= 255, 'invalid_filter', 'Indica texto literal.'); const result = await evidence.search(ctx, { terms: [node.value], evidenceClass: node.field === 'ocr' ? 'image' : 'any' }); coverage = result.coverage; ids = result.rows[0].matches.filter(m => m.matchType === 'exact').map(m => m.fileId); }
+        const files = await prisma.fileAsset.findMany({ where: { AND: [await evidence.where(ctx), { moduleKey, entityType: `${moduleKey.slice(7)}.${entity}`, metadata: { path: ['sourceEntityId'], string_contains: '-' } }, ...(ids ? [{ id: { in: ids } }] : [{ mimeType: { startsWith: 'image/' } }])] }, select: { metadata: true }, take: 1001 });
+        check(files.length <= 1000, 'query_budget', 'Acota la evidencia vinculada.'); const records = [...new Set(files.map(f => f.metadata.sourceEntityId))];
+        return { field: 'id', op: node.field === 'hasPhotos' && !node.value ? 'not_in' : 'in', value: records.length ? records : ['00000000-0000-0000-0000-000000000000'] };
+      }
+      const where = await condition(input.where); return { ...await call(ctx, e, 'query', { ...input, ...(where ? { where } : {}) }), coverage };
+    }
     async function boundedRows(ctx, where) { return (await run(ctx, { capture: true, ...(where?.ids ? { ids: where.ids } : {}), ...(where?.query ?? {}) })).items; }
-    const query = { schema: metadata, base, compile: async (ctx, input) => { await run(ctx, { ...input, limit: 1 }); return { where: { query: input }, coverage: { exhaustive: true } }; },
+    const query = { schema: metadata, base, compile: async (ctx, input) => { const result = await run(ctx, { ...input, limit: 1 }); return { where: { query: input }, coverage: result.coverage }; },
       // Existing selections add an AND/id predicate; normalize it here without
       // accepting SQL or translating client-supplied table names.
       boundedRows, spec: { link }, query: run };
@@ -71,8 +89,10 @@ export function createRme3Intelligence({ prisma, invoke, sourceReader, supabaseA
     });
     check(rows.length && rows.length <= 200, 'batch_budget', 'De 1 a 200 registros por propuesta.');
     for (const row of rows) {
+      for (const f of d.fields) if (f.targetExternal && row.values[f.name] != null) check(ctx.readScopes.includes(`${f.targetExternal.split('.')[0]}:read`), 'permission_denied', 'La relación externa requiere consentimiento del módulo destino.', 403);
       if (source) for (const [k, v] of Object.entries(row.values)) { const field = d.fields.find(f => f.name === k); if (['integer', 'decimal', 'currency', 'percentage', 'number'].includes(field?.type) && typeof v === 'string') { check(/^[+-]?[0-9]+(?:\.[0-9]+)?$/.test(v), 'invalid_value', 'Número documental inválido.'); row.values[k] = Number(v); } }
       row.values = await call(ctx, e, 'validate', { action: input.action, values: row.values });
+      if (input.action === 'attach') { const file = await evidence.file(ctx, row.values.fileId); check(file.moduleKey === input.moduleKey && file.entityType === `${input.moduleKey.slice(7)}.${input.entity}`, 'invalid_file', 'El archivo debe haberse subido mediante el contrato de este módulo.'); row.fileRevision = { id: file.id, revision: file.contentRevision, checksum: file.checksum, sourceEntityId: file.metadata?.sourceEntityId ?? null }; }
     }
     const compact = rows.map(({ id, values, expectedRevision }) => ({ ...(id ? { id, expectedRevision } : {}), values }));
     return { input: { moduleKey: input.moduleKey, entity: input.entity, action: input.action, rows: compact, schemaRevision: d.revision, descriptorFingerprint: fingerprint, sourceIds: [...new Set([...(input.sourceId ? [input.sourceId] : []), ...(selected?.row.payload.dependencies ?? [])])], review: rows, nextOffset: selected?.nextOffset ?? (source && input.offset + rows.length < source.document.rows.length ? input.offset + rows.length : null) },
@@ -88,14 +108,21 @@ export function createRme3Intelligence({ prisma, invoke, sourceReader, supabaseA
     for (const id of input.sourceIds) await sourceReader(ctx, id);
     return call(ctx, e, 'operate', { operationId, action: input.action, rows: input.rows, schemaRevision: input.schemaRevision });
   }
+  async function files(ctx, input) {
+    const { d } = await descriptor(ctx, input.moduleKey, input.entity); check(d.attachments, 'not_found', 'Entidad sin contrato de adjuntos.', 404);
+    check((await entityService(key(input.moduleKey, input.entity)).query.query(ctx, { ids: [input.id] })).total === 1, 'not_found', 'Registro no disponible.', 404);
+    const rows = await prisma.fileAsset.findMany({ where: { AND: [await evidence.where(ctx), { moduleKey: input.moduleKey, entityType: `${input.moduleKey.slice(7)}.${input.entity}`, metadata: { path: ['sourceEntityId'], equals: input.id } }] }, select: { id: true, originalName: true, mimeType: true, checksum: true, contentRevision: true }, orderBy: { id: 'asc' }, skip: input.offset, take: input.limit + 1 });
+    return { items: rows.slice(0, input.limit).map(f => ({ id: f.id, name: f.originalName, mimeType: f.mimeType, sha256: f.checksum, revision: f.contentRevision })), nextOffset: rows.length > input.limit ? input.offset + input.limit : null, physicalVerification: false };
+  }
   async function recover(ctx, input, operationId) {
     await authorize(ctx, input); const scope = `${ctx.companyId}:${ctx.actorProfileId}:${input.entity}:${operationId}`;
+    if (input.action === 'attach') for (const row of input.review) await evidence.file(ctx, row.fileRevision.id);
     const row = await prisma.auditLog.findFirst({ where: { companyId: ctx.companyId, actorId: ctx.actorProfileId, moduleKey: input.moduleKey, entityType: 'EntityOperationReceipt', metadata: { path: ['scope'], equals: scope } } });
     if (!row?.after) return null;
     const q = entityService(key(input.moduleKey, input.entity));
     if (input.action !== 'archive') { const current = await q.query.query(ctx, { ids: row.after.results.map(r => r.id), limit: 50 }); check(current.total === row.after.results.length, 'permission_denied', 'Recibo no disponible.', 403); }
     return row.after;
   }
-  return { schema, descriptor, entries, entityService, key, parseKey, shared, prepare, execute, authorize, recover, evidence, binding: recordBinding,
+  return { schema, descriptor, entries, entityService, key, parseKey, shared, prepare, execute, authorize, recover, evidence, files, binding: recordBinding,
     operationKey: operationId => createHash('sha256').update(operationId).digest('base64url') };
 }

@@ -16,7 +16,7 @@ import { createContentIntelligenceRouter } from '../../routes/content-intelligen
 import { createAuthMiddleware } from '../../services/auth-middleware.js';
 import { createLabDocker } from '../../../../../scripts/lib/mcp-lab-docker.mjs';
 
-export async function realFixture(t, name, { resume = false, phase = 'M05C', owner = 'codex-mcp2-m05c', statePath = process.env.RUNLY_M05C_LAB_STATE, extraPermissions = [], extraScopes = [] } = {}) {
+export async function realFixture(t, name, { resume = false, phase = 'M05C', owner = 'codex-mcp2-m05c', statePath = process.env.RUNLY_M05C_LAB_STATE, extraPermissions = [], extraScopes = [], invokeModule = null } = {}) {
   const lab=JSON.parse(await readFile(statePath,'utf8'));
   assert.equal(new URL(lab.databaseUrl).hostname,'127.0.0.1');assert.equal(new URL(lab.databaseUrl).pathname,'/runly_mcp_test');
   const require=createRequire(import.meta.url),{StorageClient}=createRequire(require.resolve('@supabase/supabase-js'))('@supabase/storage-js');
@@ -48,7 +48,7 @@ export async function realFixture(t, name, { resume = false, phase = 'M05C', own
   const base=`http://127.0.0.1:${http.address().port}`,scopes=[...new Set(['runly:read','files:read','files:write','inventory:read','inventory:write',...extraScopes])];
   const env={RUNLY_MCP_ENABLED:'true',RUNLY_MCP_PUBLIC_URL:base+'/mcp',RUNLY_MCP_WEB_URL:base,RUNLY_MCP_APPROVAL_WAIT_SECONDS:'0'};
   const state=createMcpState(db);await state.put('grant',grantId,{grantId,authUserId,resource:base+'/mcp',clientId:'synthetic-readiness',scopes,companyIds:[company.id],revoked:false},3600);await state.put('access',token,{grantId,resource:base+'/mcp',scopes},3600);
-  app=new Hono().route('/',createMcpRouter({prisma:db,supabaseAdmin:storage,authMiddleware,env,log:()=>{}})).route('/',createContentIntelligenceRouter({prisma:db,filesService:files,supabaseAdmin:storage,authMiddleware,requirePermission:()=>async c=>c.json({},403),env:{RUNLY_CONTENT_WORKER_TOKEN:workerToken}}));
+  app=new Hono().route('/',createMcpRouter({prisma:db,supabaseAdmin:storage,authMiddleware,env,invokeModule,log:()=>{}})).route('/',createContentIntelligenceRouter({prisma:db,filesService:files,supabaseAdmin:storage,authMiddleware,requirePermission:()=>async c=>c.json({},403),env:{RUNLY_CONTENT_WORKER_TOKEN:workerToken}}));
   client=new Client({name:'real-readiness',version:'1'});await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{Authorization:`Bearer ${token}`}}}));
   const call=async(mode,operation,input)=>{const r=await client.callTool({name:`runly_intelligence_${mode}`,arguments:{companyId:company.id,request:{operation,input}}});assert.ok(!r.isError,JSON.stringify(r));return r.structuredContent.data.result;};
   const approve=async proposalId=>{const r=await fetch(base+'/mcp/proposals/'+proposalId,{method:'POST',headers:{Authorization:`Bearer ${webToken()}`,'Content-Type':'application/json'},body:JSON.stringify({approve:true,acknowledgeSensitive:true})});assert.equal(r.status,200,await r.text());};

@@ -22,6 +22,8 @@ import { createAutomationsAdapter } from './adapters/automations.js';
 import { createDocumentsAdapter } from './adapters/documents.js';
 import { createStudioAdapter } from './adapters/studio.js';
 import { createModuleActionsAdapter } from './adapters/module-actions.js';
+import { withRme3Intelligence } from './adapters/rme3-intelligence.js';
+import { withOperationPlans } from './adapters/operation-plans.js';
 import { createUniversalRegistry } from '../services/intelligence/capability-registry.js';
 import { intelligenceTools } from './intelligence-tools.js';
 import { createInventoryOperationsAdapter } from './adapters/inventory-operations.js';
@@ -32,11 +34,13 @@ const factories = new Map(Object.entries({ hr: createHrAdapter, fleet: createFle
 }).map(([domain, factory]) => [`runly.${domain}`, factory]));
 export const MCP_DOMAINS = [...factories.keys()].map(key => key.slice(6));
 
-export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeModule = null, inventorySourceReader = null }) {
+export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeModule = null, inventorySourceReader = null, planCallbacks = {} }) {
   function create(moduleKey, db = prisma) {
     const factory = factories.get(moduleKey);
     insist(factory, 'not_found', 'Módulo no disponible.', 404);
-    const adapter = factory({ prisma: db, supabaseAdmin, invokeModule, inventorySourceReader, withinTransaction: db !== prisma });
+    const dependencies = { prisma: db, supabaseAdmin, invokeModule, inventorySourceReader, planCallbacks, withinTransaction: db !== prisma };
+    const initial = factory(dependencies);
+    const adapter = moduleKey === 'runly.core' ? withOperationPlans(withRme3Intelligence(initial, dependencies), dependencies) : initial;
     // Every write-capable domain must decide explicitly whether its proposals
     // need the extra sensitive confirmation; a missing declaration is a bug.
     insist(!adapter.actions.length || typeof adapter.sensitive === 'boolean' || typeof adapter.sensitive === 'function', 'invalid_adapter', `${moduleKey} debe declarar sensitive.`, 500);
@@ -68,6 +72,7 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
       annotations: { readOnlyHint: mode === 'query', destructiveHint: mode === 'commit', idempotentHint: mode !== 'prepare', openWorldHint: false },
       approvalPolicy: mode === 'query' ? 'none' : 'web-session-explicit',
       effects: adapter.effects ?? [],
+      executionGuarantee: mode === 'query' ? 'read-only' : adapter.execution ?? 'transactional-database',
     }));
   })];
   const universal = createUniversalRegistry();
@@ -79,6 +84,7 @@ export function createCapabilityRegistry({ prisma, supabaseAdmin = null, invokeM
       outputSchema: z.toJSONSchema(tool.outputSchema, { io: 'output' }),
       entities: operation.entities ?? [], relationships: operation.relationships ?? [], limits: operation.limits ?? {},
       attachments: operation.attachments ?? [], effects: operation.effects ?? tool.effects ?? [], schemaRef: `${tool.name}:${operation.name ?? operation.key}`,
+      guarantee: operation.guarantee ?? tool.executionGuarantee ?? 'read-only',
     });
   }
   return { create, tools, moduleKeys: [...factories.keys()], universal };
