@@ -1,8 +1,0 @@
-/* Administrative actions use Runly's existing focus accent, scoped to this page.
-   Warning pills retain their semantic colors. Other modules/themes are untouched. */
-.ai-administration {
-  --brand-primary: hsl(var(--ring));
-  --brand-primary-computed: hsl(var(--ring));
-  --brand-primary-hover: color-mix(in srgb, hsl(var(--ring)) 85%, var(--runly-navy));
-  --brand-primary-foreground: var(--runly-navy-dark);
-}

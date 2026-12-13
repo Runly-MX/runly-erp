@@ -1,8 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ErrorState, PageHeader, Skeleton } from "@runly/ui";
-import {AiSectionNavigation} from '../components/ai/AiSectionNavigation.jsx';
-import '../components/ai/ai-administration.css';
+import { ErrorState, PageHeader, SegmentedControl, Skeleton } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider.jsx";
 import { runly } from "../../../lib/runly.js";
 import { CoreScopeTabs, CoreSettingsTabs } from "../components/CoreSettingsTabs.jsx";
@@ -64,7 +62,7 @@ export default function AiSettingsScreen() {
   const section = view === "advanced" && !(active === "instance" || customCompany) ? "simple" : view;
 
   return (
-    <div className="ai-administration flex flex-col min-h-full">
+    <div className="flex flex-col min-h-full">
       <div className="flex-1 min-w-0 p-3 md:p-6 space-y-6 max-w-6xl mx-auto w-full">
         <PageHeader eyebrow="Runly Core" title="Configuración" description={active === "company" ? "Inteligencia artificial de la empresa: modo, claves propias, presupuesto, privacidad y consumo." : "Inteligencia artificial de la instancia: proveedores, presupuesto, privacidad y consumo."} />
         <CoreSettingsTabs />
@@ -80,9 +78,11 @@ export default function AiSettingsScreen() {
               <CoreScopeTabs value={active} onChange={(v) => guardNavigation(()=>{ setScope(v); setView("overview"); })} />
             )}
             {active === "company" && <AiCompanyMode data={query.data} token={token} onData={setData} />}
-            <AiSectionNavigation identityKey={`${active}-${session?.user?.id}-${activeCompanyId}`}
+            <SegmentedControl layout="scroll"
+              ariaLabel="Sección"
               value={section}
               onChange={v=>guardNavigation(()=>setView(v))}
+              variant="subtle"
               options={[{value:'overview',label:'Resumen'},{ value: "simple", label: "Proveedores" }, ...(active === "instance" || customCompany ? [{ value: "advanced", label: "Modelos y enrutamiento" }] : []), { value: "usage", label: "Presupuesto" },{value:'activity',label:'Actividad'},{value:'diagnostic',label:'Diagnóstico'}]}
             />
             <Suspense fallback={<Skeleton className="h-64 w-full"/>}>
