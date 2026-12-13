@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { compileModule, archiveModule } from '../../../../../packages/module-compiler/src/index.js';
 import { realFixture } from './readiness-fixture.js';
@@ -22,6 +22,12 @@ test('M09 installed RME3: dynamic discovery, native CRUD, selection, CSV reconci
   let loader;
   const f = await realFixture(t, 'universal-rme3', { phase: 'M09-M10', owner: 'codex-mcp2-m09-m10', statePath: process.env.RUNLY_M09_M10_LAB_STATE, extraPermissions: ['core.access'], extraScopes: ['core:read', 'core:write'], invokeModule: (...args) => loader.invokeModule(...args) });
   const { db, company } = f;
+  let sql = 0, calls = 0, bytes = 0; const measurements = [];
+  db.$on('query', () => sql++);
+  const callTool = f.client.callTool.bind(f.client);
+  f.client.callTool = async (...args) => { calls++; const result = await callTool(...args); bytes += Buffer.byteLength(JSON.stringify(result)); return result; };
+  const measure = () => ({ sql, calls, bytes, ms: performance.now(), rss: process.memoryUsage().rss });
+  const record = (name, before) => { const after = measure(); measurements.push({ name, rows: 200, sql: after.sql - before.sql, mcpCalls: after.calls - before.calls, responseBytes: after.bytes - before.bytes, elapsedMs: Math.round(after.ms - before.ms), rssBefore: before.rss, rssAfter: after.rss, concurrency: 1 }); };
   for (const name of ['core', 'files', 'inventory']) await db.runlyModule.upsert({ where: { key: `runly.${name}` }, update: { enabled: true, status: 'INSTALLED', manifest: { acl: { module: `${name}.access` } } }, create: { key: `runly.${name}`, name, version: '1', manifest: { acl: { module: `${name}.access` } } } });
   const root = await mkdtemp(path.resolve('.git/agent-sessions/m09-m10-modules-')), key = 'custom.universalcheck';
   process.env.RUNLY_MODULES_DIR = root;
@@ -85,10 +91,14 @@ test('M09 installed RME3: dynamic discovery, native CRUD, selection, CSV reconci
   assert.ok((await invoke('query', 'module_schema', { moduleKey: key })).entities.find(e => e.entity === 'asset').fields.some(f => f.name === 'category'));
   assert.ok((await invoke('query', 'module_selection_read', { ...target, selectionId: snapshot.selectionId }, { error: true })).isError);
   assert.ok((await invoke('commit', null, null, { proposalId: proposal.proposalId, error: true })).isError);
+  const beforeCreate = measure();
   const bulk = await apply({ ...target, action: 'create', rows: Array.from({ length: 200 }, (_, i) => ({ name: 'Bulk synthetic', serial: `BULK-${i}`, quantity: i, state: 'pending' })) }); assert.equal(bulk.result.applied, 200); assert.ok(Buffer.byteLength(JSON.stringify(bulk.result)) < 1000);
+  record('rme3-200-create', beforeCreate);
   const receiptPage = await invoke('query', 'module_receipt_read', { operationId: bulk.proposalId, offset: 150, limit: 50 }); assert.equal(receiptPage.results.length, 50); assert.equal(receiptPage.nextOffset, null);
   const bulkSnapshot = await invoke('query', 'module_select', { ...target, query: { where: { field: 'serial', op: 'contains', value: 'BULK-' } } }); assert.equal(bulkSnapshot.capturedCount, 200);
+  const beforeUpdate = measure();
   const renamed = await apply({ ...target, action: 'update', selectionId: bulkSnapshot.selectionId, changes: { category: 'reviewed' } }); assert.equal(renamed.result.applied, 200);
+  record('rme3-200-update', beforeUpdate);
   const live = await createMcpAccess(db).company(f.profile.authUserId, company.id);
   const neutral = { ...live, readScopes: ['core:read'], writeScopes: [], selectionBinding: { ownerId: 'independent-neutral-owner', grantId: 'separate-neutral-read-consent', companyId: company.id } };
   const neutralEngine = createRme3Intelligence({ prisma: db, supabaseAdmin: f.storage, invoke: (a, key, request) => loader.invokeModule(key, { ...request, vars: { companyId: a.companyId, userId: a.actorProfileId, authUserId: a.actorAuthUserId, tenantContext: { isAdmin: a.isAdmin, permissionSet: a.permissionSet }, userContext: { profile: a.profile, memberships: a.memberships } } }) });
@@ -106,4 +116,5 @@ test('M09 installed RME3: dynamic discovery, native CRUD, selection, CSV reconci
   assert.ok((await invoke('query', 'module_deep_search', { ...target, query: {} }, { error: true })).isError);
   assert.equal((await db.$queryRawUnsafe('SELECT count(*)::text AS count FROM universalcheck_asset WHERE enabled'))[0].count, '202');
   const persisted = await db.mcpState.findUnique({ where: { key: digest(created.proposalId) } }); assert.ok(persisted);
+  if (process.env.RUNLY_M09_M10_METRICS_PATH) await writeFile(process.env.RUNLY_M09_M10_METRICS_PATH, JSON.stringify({ date: '2026-12-13', runtimeSourceCommit: process.env.RUNLY_LAB_COMMIT, scope: 'Actual PostgreSQL and MCP HTTP, independent prepare/approval/commit, sequential bounded batches; no pilot load certification', measurements }, null, 2) + '\n');
 });

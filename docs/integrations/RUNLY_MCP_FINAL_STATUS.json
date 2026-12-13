@@ -49,7 +49,8 @@
     },
     "typecheck": "No tsconfig/jsconfig or typecheck script in the consulted JavaScript repository; no invented pass",
     "archiveHarness": "Not certified: contract dependencies missing from extracted workspace, then parser child intentionally cleared import hooks. Reported failed runs retained as harness failures, not passing tests. No sandbox restriction weakened.",
-    "candidateGitleaks": "Exact candidate index scan still running; not reported as passed"
+    "candidateGitleaks": "PASS exact candidate index, 9811 files, zero findings",
+    "rme3MetricsInstrumentation": "Added to existing real acceptance test; lint/syntax passed, actual lab execution waits for MI01E heavy reservation release"
   },
   "pilot": {
     "observation": "Owner read-only command output, no remote mutation",
@@ -184,7 +185,8 @@
     "windowsFreeLastObservedBytes": {
       "C": 401521917952,
       "D": 349514842112
-    }
+    },
+    "scanner": "Finished; scanner-owned snapshots/rules removed by existing finally"
   },
   "gitIncident": {
     "accidentalCommit": "e051624c2",

@@ -15,7 +15,7 @@ try {
     const [tables] = await tx.$queryRawUnsafe("SELECT to_regclass('public.mcp_state') IS NOT NULL AS mcp, to_regclass('runly_content.worker') IS NOT NULL AS content_worker, to_regclass('runly_content.policy') IS NOT NULL AS content_policy");
     const companies = await tx.company.findMany({ where: { name: 'E2E' }, select: { id: true, enabled: true } });
     const workers = tables.content_worker ? await tx.$queryRawUnsafe("SELECT count(*)::int AS known, count(*) FILTER(WHERE heartbeat_at>now()-interval '90 seconds' AND capabilities->>'governor'='ready')::int AS recent_ready, extract(epoch FROM now()-max(heartbeat_at))::int AS newest_heartbeat_age_seconds FROM runly_content.worker") : [];
-    const policies = tables.content_policy ? await tx.$queryRawUnsafe("SELECT scope, config->>'enabled' AS enabled, config->>'paused' AS paused FROM runly_content.policy WHERE scope='instance' OR scope IN(SELECT id::text FROM company WHERE name='E2E') ORDER BY scope") : [];
+    const policies = tables.content_policy ? await tx.$queryRawUnsafe("SELECT scope, config->>'profile' AS profile, config->>'paused' AS paused FROM runly_content.policy WHERE scope='instance' OR scope IN(SELECT id::text FROM company WHERE name='E2E') ORDER BY scope") : [];
     return { migrations, tables, e2e: companies, workers, policies };
   }, { timeout: 15000 });
   for (const [name, load] of Object.entries({
