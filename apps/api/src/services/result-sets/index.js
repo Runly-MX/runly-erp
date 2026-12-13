@@ -8,6 +8,7 @@ export const compactResultSet = h => ({ resultSetId:h.resultSetId,module:h.sourc
   availableCount:h.availableCount,coverage:h.coverage,completeness:h.completeness,availableActions:h.supportedActions });
 export const partialResultText = sets => {
   if(!sets?.length)return null;
+  if(sets.length>1)return `Se conservaron ${sets.length} resultados con sus conteos en las tarjetas. ${sets.some(h=>h.completeness!=='complete')?'La cobertura es parcial o desconocida. ':''}No pude completar el análisis adicional.`;
   const n=sets.reduce((sum,h)=>sum+(Number.isSafeInteger(h.totalCount)?h.totalCount:0),0);
   return sets.some(h=>h.completeness!=='complete')
     ? `Hay ${n} registros informados con cobertura parcial o desconocida. Los resultados disponibles se conservaron; el análisis no terminó.`

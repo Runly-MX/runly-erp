@@ -76,3 +76,9 @@ test('partial coverage cannot be frozen by pretending an omitted page selection;
   await assert.rejects(f.sets.select(ctx,a.header.resultSetId,{scope:'page'}),e=>e.code==='result_selection');
   await assert.rejects(f.sets.read(ctx,a.header.resultSetId,{page:Infinity}),e=>e.code==='result_page');
 });
+
+test('overlapping result cards are not added as a fabricated unique-record total; pages preserve member order',async()=>{
+  assert.ok(!partialResultText([{totalCount:10,completeness:'complete'},{totalCount:10,completeness:'complete'}]).includes('20 registros'));
+  const f=fixture(10),adapter=await f.service.resultSetSource(plan,ctx);
+  const page=await adapter.page([idOf(3),idOf(1)]);assert.deepEqual(page.result.rows.map(r=>r.id),[idOf(3),idOf(1)]);
+});

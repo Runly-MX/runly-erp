@@ -26,6 +26,15 @@ test('resuming by handle uses authorized summary and never runs the original Hom
   assert.equal(summary.count,1000);assert.ok(!JSON.stringify(summary).includes('SN-'));assert.equal(context.resultBlocks[0].resultSetId,a.header.resultSetId);
 });
 
+test('a large authorized sample drops whole rows while preserving the compact handle and exact identifiers',async()=>{
+  const f=fixture(10);for(const r of f.rows){r.name='n'.repeat(255);r.serialNumber='SN-'+r.id+'x'.repeat(200);r.model='m'.repeat(255);}
+  const a=await f.sets.create(plan,ctx),tool=createShowQueryResultTool({getService:async()=>f.service});
+  const out=await tool.run({resultSetId:a.header.resultSetId,resultAction:'page'},{...ctx,operation:{dataClasses:new Set()}});
+  assert.equal(out.resultSetId,a.header.resultSetId);assert.ok(JSON.stringify(out).length<2400);assert.equal(out.sampleReduced,true);
+  for(const row of out.sample)assert.equal(row.serialNumber,f.rows.find(r=>r.id===row.id).serialNumber);
+  assert.equal((await f.sets.read(ctx,a.header.resultSetId)).result.total,10);
+});
+
 test('explicit result, parent and ambiguous references are distinct, and stable proof is backend-only',async()=>{
   const f=fixture(10),a=await f.sets.create(plan,ctx),b=await f.sets.derive(ctx,a.header.resultSetId,{});
   assert.equal((await f.sets.resolve(ctx,{parentOf:b.header.resultSetId})).resultSetId,a.header.resultSetId);

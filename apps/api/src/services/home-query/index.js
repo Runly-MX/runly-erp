@@ -220,6 +220,8 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
     async function page(ids){
       const result=inventory?await listItems(prisma,{where:restricted(ids),page:1,limit:50})
         :await listOf(prisma,source,ctx,{where:restricted(ids),page:1,limit:50});
+      const positions=new Map(ids.map((id,index)=>[id,index]));
+      result.rows.sort((a,b)=>positions.get(a.id)-positions.get(b.id));
       return {status:'ok',plan,source:describeSource(source),result};
     }
     async function aggregate(ids,page=1,limit=20){

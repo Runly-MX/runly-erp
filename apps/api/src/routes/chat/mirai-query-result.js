@@ -84,7 +84,9 @@ export function createShowQueryResultTool({ getService }) {
         (ctx.resultBlocks??=[]).push(retained);(ctx.retainedResults??=[]).push(page.resultSet);
         if(summary.module==='runly.purchases')ctx.operation?.dataClasses?.add('financial');
         if(args.resultAction==='page'){
-          return {...summary,sample:page.result.rows??page.result.groups??[],note:'Muestra limitada y autorizada; el conjunto completo permanece en Runly.'};
+          const sample=[...(page.result.rows??page.result.groups??[])];
+          while(sample.length&&JSON.stringify({...summary,sample}).length>1500)sample.pop();
+          return {...summary,sample,sampleReduced:sample.length<(page.result.rows??page.result.groups??[]).length,note:'Muestra limitada y autorizada; los valores no se cortan y el conjunto completo permanece en Runly.'};
         }
         return summary;
       }
