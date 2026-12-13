@@ -120,3 +120,5 @@ No hubo operaciones pesadas. Medición preventiva inicial: C libre 410,571,874,3
 Leer en orden 00, 03, 07, 09 y 12; ejecutar `sources.mjs --check`; revisar Git y registros de sesiones; reproducir diagnóstico. Coordinar la propiedad de archivos reservados antes de editar. Implementar únicamente el lote MI01 de [informe ejecutivo](12-EXECUTIVE-REPORT.md), con guardas de privacidad/costo y pruebas simuladas antes de pedir una ventana de integración. No regenerar matriz/benchmarks automáticamente como si las cifras anteriores siguieran vigentes.
 
 - 2026-12-13 MI02-A1 PARTIAL: contract, adapter, discovery API, 7 tests, scale measurement done; PG lab, wiring, parity matrix pending (see 35-MI02A1-CAPABILITY-DISCOVERY.md).
+
+- 2026-12-13 MI02-A1 closure: PG lab BLOCKED (no Docker); context builder, Home declarations, ResultSet actions, matrix/scale/scenario generators done; see 36-MI02A1-CLOSURE-REPORT.md.

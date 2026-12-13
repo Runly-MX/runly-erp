@@ -106,5 +106,20 @@ export function createUniversalRegistry() {
     return page(all.filter(c=>c.capabilityId!==id&&c.moduleKey===base.moduleKey&&(!base.entityKey||c.entityKey===base.entityKey)).sort((a,b)=>a.capabilityId.localeCompare(b.capabilityId)).map(compact),query);
   }
   function inspect(context){return authorized(context).map(c=>({...describe(context,c.capabilityId,{projection:'administrative'}),bindings:c.bindings.map(b=>({bindingId:b.id,inputSchema:structuredClone(b.descriptor.inputSchema),outputSchema:structuredClone(b.descriptor.outputSchema),metadata:structuredClone(b.metadata)}))}));}
-  return { register, list, declareEntity,annotate,search,describe,schema,domains,related,inspect };
+  // Compatible follow-ups for a ResultSet header, resolved from metadata only (no ids reach the model).
+  // Write capabilities are listed as blocked until they declare batch support (MI02-C).
+  function resultSetActions(context,header,now=Date.now()){
+    const dead=header.status&&header.status!=='active'?'invalidated':header.expiresAt&&Date.parse(header.expiresAt)<=now?'expired':null;
+    if(dead)return {usable:false,reason:dead,compatible:[],blocked:[]};
+    const compatible=[],blocked=[];
+    for(const c of authorized({...context,resultSet:header})){
+      if(c.moduleKey!==header.sourceModule||c.entityKey!==header.entityType)continue;
+      if(c.operationKind==='read'&&c.resultSetSupport.consumes)compatible.push({...compact(c),partialOk:!c.resultSetSupport.requiresCompleteCoverage||header.completeness==='complete'});
+      else if(c.operationKind!=='read'){
+        blocked.push({capabilityId:c.capabilityId,reason:!c.batchSupport.supported?'batch_not_supported':header.completeness!=='complete'?'partial_selection':'requires_stable_selection'});
+      }
+    }
+    return {usable:true,compatible:compatible.filter(x=>x.partialOk||header.completeness==='complete'),blocked};
+  }
+  return { register, list, declareEntity,annotate,search,describe,schema,domains,related,inspect,resultSetActions };
 }

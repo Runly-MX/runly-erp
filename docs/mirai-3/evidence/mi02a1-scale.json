@@ -1,0 +1,128 @@
+[
+ {
+  "capabilities": 10,
+  "tokensA_allSchemas": 934,
+  "tokensB_summaryCatalog": 121,
+  "tokensC_progressive": 542,
+  "tokensD_knownDomain": 342,
+  "tokensE_resultSet": 193,
+  "steps": {
+   "C": 3,
+   "D": 2,
+   "E": 2
+  },
+  "p50ms": 1.611,
+  "p95ms": 1.611,
+  "concurrent50ms": 3.96,
+  "heapDeltaKB": -9222,
+  "authCallsPerSearch": 10,
+  "sql": 0,
+  "accuracyTop5": 1,
+  "schemasRequested": 1
+ },
+ {
+  "capabilities": 50,
+  "tokensA_allSchemas": 4689,
+  "tokensB_summaryCatalog": 612,
+  "tokensC_progressive": 547,
+  "tokensD_knownDomain": 342,
+  "tokensE_resultSet": 193,
+  "steps": {
+   "C": 3,
+   "D": 2,
+   "E": 2
+  },
+  "p50ms": 0.377,
+  "p95ms": 0.377,
+  "concurrent50ms": 13.14,
+  "heapDeltaKB": 4672,
+  "authCallsPerSearch": 50,
+  "sql": 0,
+  "accuracyTop5": 1,
+  "schemasRequested": 1
+ },
+ {
+  "capabilities": 100,
+  "tokensA_allSchemas": 9381,
+  "tokensB_summaryCatalog": 1224,
+  "tokensC_progressive": 547,
+  "tokensD_knownDomain": 342,
+  "tokensE_resultSet": 193,
+  "steps": {
+   "C": 3,
+   "D": 2,
+   "E": 2
+  },
+  "p50ms": 0.436,
+  "p95ms": 0.55,
+  "concurrent50ms": 14.74,
+  "heapDeltaKB": 4721,
+  "authCallsPerSearch": 100,
+  "sql": 0,
+  "accuracyTop5": 1,
+  "schemasRequested": 1
+ },
+ {
+  "capabilities": 250,
+  "tokensA_allSchemas": 23529,
+  "tokensB_summaryCatalog": 3135,
+  "tokensC_progressive": 547,
+  "tokensD_knownDomain": 342,
+  "tokensE_resultSet": 193,
+  "steps": {
+   "C": 3,
+   "D": 2,
+   "E": 2
+  },
+  "p50ms": 0.639,
+  "p95ms": 1.818,
+  "concurrent50ms": 33.59,
+  "heapDeltaKB": -3082,
+  "authCallsPerSearch": 250,
+  "sql": 0,
+  "accuracyTop5": 1,
+  "schemasRequested": 1
+ },
+ {
+  "capabilities": 500,
+  "tokensA_allSchemas": 47161,
+  "tokensB_summaryCatalog": 6371,
+  "tokensC_progressive": 550,
+  "tokensD_knownDomain": 342,
+  "tokensE_resultSet": 193,
+  "steps": {
+   "C": 3,
+   "D": 2,
+   "E": 2
+  },
+  "p50ms": 1.361,
+  "p95ms": 2.64,
+  "concurrent50ms": 66.24,
+  "heapDeltaKB": 3723,
+  "authCallsPerSearch": 500,
+  "sql": 0,
+  "accuracyTop5": 1,
+  "schemasRequested": 1
+ },
+ {
+  "capabilities": 1000,
+  "tokensA_allSchemas": 94431,
+  "tokensB_summaryCatalog": 12847,
+  "tokensC_progressive": 550,
+  "tokensD_knownDomain": 342,
+  "tokensE_resultSet": 193,
+  "steps": {
+   "C": 3,
+   "D": 2,
+   "E": 2
+  },
+  "p50ms": 2.568,
+  "p95ms": 3.42,
+  "concurrent50ms": 137.86,
+  "heapDeltaKB": 10886,
+  "authCallsPerSearch": 1000,
+  "sql": 0,
+  "accuracyTop5": 1,
+  "schemasRequested": 1
+ }
+]

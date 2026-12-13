@@ -18,8 +18,9 @@ test('discovery denies by permission, module and surface and never grants execut
   assert.equal(none.items.length, 0);
   const noModules = real.search(open({ moduleKeys: new Set() }), { query: 'inventario' });
   assert.equal(noModules.items.length, 0);
-  const home = real.search(open({ surface: 'home' }), {});
-  assert.equal(home.items.length, 0);
+  const home = real.search(open({ surface: 'home' }), { limit: 10 });
+  assert.equal(home.items.length, 8);
+  assert.ok(home.items.every(i => i.supportedSurfaces.join() === 'home' && i.resultSetSupport.generates));
   const found = real.search(open(), { query: 'inventario', limit: 10 });
   assert.ok(found.items.every(i => i.moduleKey === 'runly.inventory') && found.items.length > 0 && found.items.length <= 10);
   assert.ok(found.items.every(i => i.description.length <= 160 && !('implementationReference' in i)));
@@ -80,4 +81,15 @@ test('initial discovery context stays bounded as the catalog grows to 1000 capab
   assert.ok(sizes[1000].bytes <= sizes[10].bytes * 1.5 + 200, JSON.stringify(sizes));
   assert.ok(sizes[1000].full > sizes[10].full * 50);
   console.log(JSON.stringify(sizes));
+});
+
+test('ResultSet follow-ups come from metadata: entity match, expiry, invalidation, partial coverage and blocked writes', () => {
+  const header = { sourceModule: 'runly.inventory', entityType: 'item', status: 'active', completeness: 'complete', expiresAt: new Date(Date.now() + 60000).toISOString() };
+  const ok = real.resultSetActions(open({ surface: 'home' }), header);
+  assert.ok(ok.usable && ok.compatible.some(c => c.capabilityId === 'runly.inventory:home_item'));
+  assert.ok(ok.blocked.every(b => b.reason === 'batch_not_supported'), 'no write may be offered over a ResultSet yet');
+  assert.equal(real.resultSetActions(open({ surface: 'home' }), { ...header, status: 'invalidated' }).reason, 'invalidated');
+  assert.equal(real.resultSetActions(open({ surface: 'home' }), { ...header, expiresAt: new Date(Date.now() - 1).toISOString() }).reason, 'expired');
+  assert.equal(real.resultSetActions(open({ surface: 'home' }), { ...header, entityType: 'invoice' }).compatible.length, 0);
+  assert.equal(real.resultSetActions(open({ surface: 'home', can: () => false }), header).compatible.length, 0);
 });
