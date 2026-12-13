@@ -96,3 +96,29 @@ Evidencias: RUNLY_MCP_M05C_STORAGE.json y RUNLY_MCP_M05C_FORMATS.json. Storage r
 Se corrigió la eliminación de Files: ante fallo remoto se responde 503 y se conservan metadatos y ACL para reintentar. Antes borraba la fila y podía dejar un objeto sin referencia. La prueba confirma la conservación y el reintento exitoso. La expiración temporal elimina objeto y fila; otra sesión no puede leer el trabajo. El guardado WOPI real contra DB/Storage conserva los bytes y SHA de revisiones 1 y 2, invalida una fuente retenida y conserva versiones de recuperación al deshabilitar el archivo. Solo el discovery de Collabora es fixture; no se certifica el editor gráfico. Files rechaza 10 MiB+1 antes de Storage/parser sin crear una fila.
 
 La matriz de cola real incluye JPEG, PNG, WebP, TIFF, AVIF, HEIC, HEIC rotado/multimagen, rotación PNG, etiqueta pequeña, baja calidad, imagen vacía y PDF digital, escaneado y mixto. Se leyó el resultado del worker mediante content_read, con palabras y referencias; no se sembró OCR. Los casos controlados no degradados reconocieron las claves dibujadas. La baja calidad registra reconocimiento observado sin asumir acierto. Se verificaron duplicados SHA, reindexación histórica con aprobación y replay, y procesamiento temporal con limpieza real. Una reanudación reutilizó publicaciones válidas después de corregir una aserción de cleanup, sin repetir la matriz OCR completa. Los originales/evidencias sintéticos del laboratorio permanecen solo hasta su retirada final.
+
+## C05–C07: aceptación V2 y escala medida
+
+La aceptación final incluye cuatro fotografías con varias etiquetas (dos originales y sus duplicados), 20 grupos SHA de duplicados, cinco ambiguas, cinco pendientes, cinco fallidas y cinco no compatibles. Solo se sustituyeron y reprocesaron esas cuatro imágenes. Se recuperaron cuatro admisiones mediante el servicio autorizado real después de detectar que el fixture había aceptado un heartbeat antiguo; se corrigió el fixture para exigir un heartbeat posterior al arranque. No se insertaron resultados OCR. Las cinco pendientes se difirieron temporalmente y su disponibilidad original se restauró al retirar el worker, también mediante cleanup.
+
+Con la verdad raster conocida: 173 hits literales correctos, cinco falsos positivos, precisión 97.19%, recall de claves literales procesables 149/150 (99.33%). El informe encuentra 154 series, una posible y diez no verificables. Esa diferencia ilustra los falsos positivos y no se presenta como validación física. La segunda consulta reutilizó el OCR sin aumentar intentos. Los bytes completos y los enlaces por fotografía se recuperaron mediante páginas MCP.
+
+Comparación del mismo conjunto de diez operaciones (búsqueda, conciliación, páginas, estado, exportación y lote): baseline 890 SQL / 2,686 ms / 383,892 bytes; actual 511 SQL / 843 ms / 413,449 bytes. Reducción SQL 42.58%, no 70%; latencia 68.62% menor. El modo completo creció 7.70% por evidencia más rica; no se declara una mejora de contexto para ese modo. Los modos compactos resuelven la demanda de resumen sin enviar las filas completas. Continúan dominando las comprobaciones independientes de grants, membresías, roles, módulos y dependencias por petición; no se retienen permisos entre peticiones para alcanzar un número objetivo. Los tiempos son de laboratorio local, no un SLA ni una prueba de carga sostenida.
+
+RUNLY_MCP_M05C_SCALE.json mide 1,000 y 10,000 identificadores con originales CSV en Storage, parsers aislados y MCP HTTP. 1,000: reporte completo; 10,000: el reporte único se rechaza por presupuesto y se completan diez lotes de 1,000 mediante expectedOffset/expectedLimit, sin elevar memoria/cuotas. Cada lote declara EXPECTED_BATCH; no se afirma un agregado global de filas inesperadas. Se verificaron dos lectores concurrentes y resúmenes de menos de 600 bytes. Esta prueba no mide throughput OCR ni CPU de producción.
+
+### Revisión de límites
+
+| Límite | Origen actual | Estrategia |
+| --- | --- | --- |
+| 5 archivos | Schema/política Runly, no restricción universal del cliente demostrada | Continuar lotes; no multiplicar adjuntos por petición |
+| 10 MiB/archivo | Files, intake MCP y presupuesto de parser; además mínimo con policy Content Intelligence | Política por instancia puede reducir; aumentar requiere pruebas y alinear Files/intake/worker |
+| 30 MiB/lote | Presupuesto agregado Runly | Acumular bytes reales; rechazar antes de expansión |
+| 1,000 archivos/cohorte | Presupuesto de snapshot/búsqueda | Continuación ligada a propietario/grant/filtros ya implementada |
+| 45 min TTL | Retención temporal Runly | Expiración y cleanup; renovar permisos, no extender automáticamente al leer |
+| 16 objetos/usuario, 128/empresa | Cuota de resultados Runly con bloqueo | Liberar resultados; separar cupos persistentes futuros con aprobación |
+| 10,000 filas | Presupuesto técnico/parser/contrato | Comparación por lotes; grandes CSV requieren lectura incremental futura |
+
+Una configuración futura por instancia debe anunciar sus límites efectivos en capabilities, conservar techos seguros y reducirlos cuando la política local sea menor. No hay un ajuste mágico del cliente que levante los límites del servidor. Los jobs persistentes opcionales necesitan ACL/revocación actuales, cancelación, reanudación, cuotas y limpieza; no se convierten los handles de 45 minutos en almacenamiento empresarial.
+
+XLS binario sigue no compatible. ZIP con fotografías o documentos escaneados sigue no compatible en este intake; requiere jobs hijos del worker, cuota descomprimida, profundidad y procedencia por entrada, sin extracción libre al filesystem. PDF mayor y Excel de hojas extensas conservan los límites actuales y una respuesta parcial explícita; no se declaran certificados fuera de los tamaños/páginas probados. CSV masivo requiere un parser streaming autorizado y offsets estables antes de admitir más de 10,000 filas.

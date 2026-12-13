@@ -21,7 +21,7 @@ export async function realFixture(t, name, { resume = false } = {}) {
   assert.equal(new URL(lab.databaseUrl).hostname,'127.0.0.1');assert.equal(new URL(lab.databaseUrl).pathname,'/runly_mcp_test');
   const require=createRequire(import.meta.url),{StorageClient}=createRequire(require.resolve('@supabase/supabase-js'))('@supabase/storage-js');
   const storage={storage:new StorageClient(lab.storageUrl,{Authorization:`Bearer ${lab.serviceKey}`,apikey:lab.serviceKey})};
-  const db=new PrismaClient({adapter:new PrismaPg({connectionString:lab.databaseUrl})});
+  const db=new PrismaClient({adapter:new PrismaPg({connectionString:lab.databaseUrl}),log:[{level:'query',emit:'event'}]});
   let workerId,http,client,company;const engine=createLabDocker({owner:'codex-mcp2-m05c'}),paused=[];
   t.after(async()=>{try{
     if(workerId)await engine.remove(workerId);
