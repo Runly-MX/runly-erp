@@ -97,7 +97,7 @@ try {
   const ownerA = as('owner', A)
   assert.equal((await ownerA('PUT', '/ai/admin/credentials/openrouter', { key: KEY.instance })).status, 200)
   const cur = (await ownerA('GET', '/ai/admin/settings')).body.data.settings
-  const set = await ownerA('PUT', '/ai/admin/settings', { settings: { ...cur, enabled: true, groq: { enabled: false }, ollama: { enabled: false }, gateway: { enabled: true, variant: 'openrouter', zdr: true, vision: false }, profile: 'economy', budget: { monthlyUsd: '10', timeZone: 'America/Mexico_City' }, companies: cur.companies } })
+  const set = await ownerA('PUT', '/ai/admin/settings', { settings: { ...cur, enabled: true, groq: { enabled: false }, ollama: { enabled: false }, gateway: { enabled: true, variant: 'openrouter', zdr: true, vision: false }, profile: 'economy', advanced: { ...(cur.advanced ?? {}), contextProfile: 'standard' }, budget: { monthlyUsd: '10', timeZone: 'America/Mexico_City' }, companies: cur.companies } })
   assert.equal(set.status, 200, JSON.stringify(set.body))
 
   // ================= S1: history and memory after a revocation (direct chat and private panel) =================
