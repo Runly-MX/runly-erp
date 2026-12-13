@@ -197,3 +197,8 @@ test('failed calls diagnose the effective output cap rather than the requested m
   await assert.rejects(()=>r.runTask({task:'mirai_chat',messages:user('hola'),maxTokens:1000,maxAttempts:1}),e=>e.stop.reservedOutputTokens===256);
   assert.equal(output,256);
 });
+test('a disabled configuration is a routing refusal, not a provider outage',async()=>{
+  let calls=0;await assert.rejects(()=>createAiRouter({runtime:runtime({settings:{enabled:false}}),fetchImpl:async()=>{calls++;return reply();}})
+    .runTask({task:'mirai_chat',messages:user('hola')}),e=>e.status===503&&e.stop.stopReason==='configuration_error'&&e.stop.origin==='configuration'&&e.stop.stage==='routing');
+  assert.equal(calls,0);
+});

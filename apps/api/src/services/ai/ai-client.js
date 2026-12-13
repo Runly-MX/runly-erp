@@ -23,7 +23,7 @@ const DEFAULT_RETRY_DELAY_MS = 1200;
 const DEFAULT_MAX_ATTEMPTS = 2;
 
 export class AiClientError extends Error {
-  constructor(message, { status = 502, retryAfterMs = null, attempts = null, failure = null, charged = 0, stopReason = null } = {}) {
+  constructor(message, { status = 502, retryAfterMs = null, attempts = null, failure = null, charged = 0, stopReason = null, stage = 'transport', origin = 'provider' } = {}) {
     super(message);
     this.name = "AiClientError";
     this.status = status;
@@ -33,7 +33,7 @@ export class AiClientError extends Error {
     // cancelled) and how many attempts may have reached the provider and been charged without a known cost.
     this.failure = failure;
     this.charged = charged;
-    this.stop = stopDiagnostic(stopReason ?? reasonOf({ failure, status }), { stage: 'transport', origin: 'provider',
+    this.stop = stopDiagnostic(stopReason ?? reasonOf({ failure, status }), { stage, origin,
       fallbackEligible: ['rate', 'server', 'timeout', 'network', 'credits', 'budget', 'model'].includes(failure) });
   }
 }

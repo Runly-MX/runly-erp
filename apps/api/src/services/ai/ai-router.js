@@ -89,7 +89,9 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     const { targets, reason } = plan(task, { explicitModel: model, contextTokens: estimatedInput, ...(cfg ? { config: cfg } : {}) });
     if (!targets.length) {
       const text = reason === "privacy" ? PRIVACY_TEXT : reason === "company-disabled" ? COMPANY_DISABLED_TEXT : reason === "no-company" ? NO_COMPANY_TEXT : UNAVAILABLE_TEXT;
-      throw new AiClientError(text, { status: 503, failure: reason === "privacy" ? "privacy" : reason === "company-disabled" || reason === "no-company" ? reason : "unavailable" });
+      throw new AiClientError(text, { status: 503, failure: reason === "privacy" ? "privacy" : reason === "company-disabled" || reason === "no-company" ? reason : "unavailable",
+        stage: 'routing', origin: reason === 'privacy' ? 'policy' : 'configuration',
+        stopReason: reason === 'disabled' || reason === 'company-disabled' ? 'configuration_error' : reason === 'no-company' ? 'permission_denied' : null });
     }
     const cap = cfg?.settings?.advanced?.maxOutputTokens ?? null;
     const outputCap = cap ? Math.min(maxTokens ?? 1000, cap) : maxTokens;
