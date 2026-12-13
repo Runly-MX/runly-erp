@@ -22,13 +22,14 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
   const discovery = createFileDiscovery({ prisma, files });
   const jobs = createIntelligenceJobs({ prisma, store, discovery, content, load, context });
   const attachments = createAttachmentTargets({ prisma });
-  async function context(auth, companyId) {
-    // Always fresh: retained sources/jobs must not reuse the HTTP access cache.
+  async function context(auth, companyId, { fresh = false } = {}) {
+    // Initial checks may reuse this HTTP request's authorization. Delivery,
+    // publication and external I/O always request a separate fresh snapshot.
     const row = await createMcpState(prisma).get('grant', auth.grantId);
     insist(row && !row.payload.revoked && row.payload.authUserId === auth.authUserId && row.payload.resource === config.resource, 'invalid_token', 'Conexión revocada.', 401);
     insist(row.payload.companyIds.includes(companyId), 'company_not_granted', 'Empresa no autorizada.', 403);
     insist(auth.scopes.includes('files:read') && row.payload.scopes.includes('files:read'), 'insufficient_scope', 'Se requiere files:read.', 403);
-    const access = createMcpAccess(prisma), a = await access.company(auth.authUserId, companyId, 'files.assets.read');
+    const access = !fresh && auth.access ? auth.access : createMcpAccess(prisma, new Map()), a = await access.company(auth.authUserId, companyId, 'files.assets.read');
     await access.module(a, 'runly.files');
     return { a, loadedSources: new Map(), loadedResults: new Map(), auth: { ...auth, scopes: auth.scopes.filter(s => row.payload.scopes.includes(s)) }, scope: { ownerId: auth.authUserId, grantId: auth.grantId, companyId }, args: { authUserId: auth.authUserId, activeContext: { companyId, profileId: a.actorProfileId, isAdmin: a.isAdmin, permissionSet: a.permissionSet } } };
   }
@@ -84,7 +85,10 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
       } else {
         file = await authorizedFile(ctx, input.fileId); name = file.originalName; declaredMime = file.mimeType;
         const document = await content.result({ ...ctx.args, id: file.id });
-        if (['done', 'empty'].includes(document.state) && !document.showingPreviousResult) {
+        // The text index is not a substitute for typed original tables. CSV,
+        // XLSX, JSON and XML must retain their cells/columns and original values.
+        const structuredOriginal = /(?:csv|tab-separated-values|spreadsheetml\.sheet|json|xml)$/.test(file.mimeType) || /\.(?:csv|tsv|xlsx|json|xml)$/i.test(name);
+        if (!structuredOriginal && ['done', 'empty'].includes(document.state) && !document.showingPreviousResult) {
           const s = { fileId: file.id, revision: file.contentRevision, name, mimeType: file.mimeType, sizeBytes: Number(file.sizeBytes), sha256: /^[a-f0-9]{64}$/i.test(file.checksum ?? '') ? file.checksum : null, format: 'indexed', indexed: true, document: { state: document.state } };
           const sourceId = await store.put(ctx.scope, s); results.push(summary(sourceId, s, document)); continue;
         }
@@ -116,7 +120,7 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
       try { sourceId = await store.put(ctx.scope, s); }
       catch (error) { if (s.tempJobId) await content.temp.discard({ companyId: ctx.scope.companyId, profileId: ctx.a.actorProfileId }, hash(ctx.auth.grantId), s.tempJobId); throw error; }
       // Revalidate after network/storage work before exposing the result.
-      const fresh = await context(ctx.auth, ctx.scope.companyId);
+      const fresh = await context(ctx.auth, ctx.scope.companyId, { fresh: true });
       if (file) await authorizedFile(fresh, file.id);
       results.push(summary(sourceId, s, s.document));
       } catch (error) {
@@ -124,7 +128,7 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
         results.push({ state: 'failed', inputIndex: results.length, errorCode: error.code ?? 'analysis_failed' });
       }
     }
-    const finalContext = await context(ctx.auth, ctx.scope.companyId);
+    const finalContext = await context(ctx.auth, ctx.scope.companyId, { fresh: true });
     for (const s of results) if (s.sourceId) await load(finalContext, s.sourceId);
     await prisma.auditLog.create({ data: { companyId: ctx.scope.companyId, actorId: ctx.a.actorProfileId, moduleKey: 'runly.files', action: 'intelligence.analyze', metadata: { count: results.length } } });
     return { sources: results, permanentImport: 'runly_files_import_prepare', partialBatch: results.some(s => s.state === 'failed') };
@@ -166,7 +170,7 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
           } catch (error) { if (![403, 404].includes(error.status) && error.name !== 'ZodError') throw error; }
         }
         result.relationsNotice = 'Solo destinos declarados y autorizados; no es un grafo universal de relaciones.';
-        const fresh = await context(auth, args.companyId);
+        const fresh = await context(auth, args.companyId, { fresh: true });
         await authorizedFile(fresh, f.id);
         return { operation: op, result };
       }
@@ -187,7 +191,7 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
           words: (p.words ?? []).slice(input.offset, input.offset + input.limit), confidence: p.confidence, engine: p.engine,
           nextRegionOffset: (p.words ?? []).length > input.offset + input.limit ? input.offset + input.limit : null, codes: (p.codes ?? []).slice(0, 50) } : null;
       }
-      const fresh = await context(auth, args.companyId);
+      const fresh = await context(auth, args.companyId, { fresh: true });
       insist((await authorizedFile(fresh, f.id)).contentRevision === f.contentRevision, 'source_changed', 'El archivo cambió.', 409);
       return { operation: op, result: out };
     }

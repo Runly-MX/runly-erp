@@ -66,6 +66,12 @@ test('MCP HTTP SDK: original lists, deterministic reconciliation, retained pages
   assert.equal(first.items[0].values.serial, '00123'); assert.equal(first.nextOffset, 1);
   const second = await call('query', 'result_read', { resultId: job.resultId, offset: 1 });
   assert.equal(second.items[0].status, 'missing'); assert.equal(second.nextOffset, null);
+  const summary = await call('query', 'result_read', { resultId: job.resultId, view: 'summary' });
+  assert.equal(summary.items, undefined); assert.ok(Buffer.byteLength(JSON.stringify(summary)) < 8192);
+  const differences = await call('query', 'result_read', { resultId: job.resultId, view: 'differences' });
+  assert.equal(differences.items.length, 1); assert.equal(differences.items[0].status, 'missing');
+  const evidence = await call('query', 'result_read', { resultId: job.resultId, view: 'evidence' });
+  assert.equal(Object.hasOwn(evidence.items[0], 'rawValues'), false); assert.deepEqual(evidence.items[0].references, []);
   const exported = await call('query', 'result_export', { resultId: job.resultId, format: 'csv' });
   assert.match(exported.content, /00123/);
   enabled = false;

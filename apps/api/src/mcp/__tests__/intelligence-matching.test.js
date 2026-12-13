@@ -36,3 +36,11 @@ test('literal search indexes 165, 1000 and 10000 identifiers without per-identif
     t.diagnostic(JSON.stringify({ engine: 'literal-index', identifiers: count, elapsedMs: Math.round(performance.now() - start), cpu: process.cpuUsage(cpu), rssDelta: process.memoryUsage().rss - memory, resultBytes: Buffer.byteLength(JSON.stringify(result)) }));
   }
 });
+
+test('common label words do not imply that a different requested identifier was truncated', () => {
+  const pages = Array.from({ length: 300 }, (_, i) => ({ fileId: `photo-${i}`, unit: 1, source: 'ocr', text: `SERIAL ${String(i).padStart(6, '0')}-DEMO` }));
+  const result = findEvidence(['000123-DEMO'], pages);
+  assert.equal(result.limited, false);
+  assert.equal(result.results[0].matches[0].validation, 'ocr-text-only');
+  assert.equal(findEvidence(['SERIAL'], pages).limited, true);
+});

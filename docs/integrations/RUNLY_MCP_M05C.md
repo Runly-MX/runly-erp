@@ -48,3 +48,13 @@ Las otras veinte coincidencias ejercitan clases de red: aceptaciÃ³n RFC 1918, re
 | ImportaciÃ³n de plantillas local-identity | 2 | Direcciones documentales en campos prohibidos |
 
 Pruebas: 19/19 del escÃ¡ner y plantillas; incluyen rechazo de editar o ampliar una lÃ­nea revisada y conservaciÃ³n de los gates de credenciales/dominios. `pnpm check:privacy`: 9,623 archivos, cero hallazgos. No se repitieron laboratorios de dispositivos por estos cambios de fixtures/placeholder. El control de secretos completo y las dependencias tienen dictÃ¡menes separados; pasar este escÃ¡ner no certifica toda la seguridad.
+
+## C03–C06: aceptación real y primeras correcciones
+
+`RUNLY_MCP_M05C_ACCEPTANCE.json` registra el flujo PostgreSQL ? Supabase Storage API 1.74.0 ? cola API ? worker existente ? MCP HTTP SDK. Los originales se subieron por Files, se descargaron de Storage y se comprobó SHA-256; el acceso anónimo al bucket privado fue rechazado. Las publicaciones OCR proceden del worker, nunca de fixtures insertados. La aceptación reanudó trabajos pendientes después de un primer límite temporal; el tiempo de espera de esa reanudación no representa el tiempo total del corpus.
+
+Resultado: 165 filas PDF/CSV concordantes (160 de 55 y cinco de 75), 300 imágenes enumeradas, 285 procesadas, cinco fallidas, cinco no compatibles y cinco pendientes. Las lecturas repetidas no aumentaron los intentos de OCR; revocar la membresía impidió leer el resultado retenido. La evidencia continúa declarando PROCESSING_INCOMPLETE. Frente al texto dibujado: 169 aciertos y cinco falsos positivos literales; precisión 97.13%, cobertura de claves literales procesables 149/150. Una coincidencia OCR acredita texto extraído, no validación física del equipo.
+
+Correcciones: checksum en cargas ordinarias; conservar el parser estructurado al analizar CSV/XLSX/JSON/XML aunque ya exista índice textual; revalidar permisos actuales al entregar resultados sin recorrer dos veces el mismo grafo inmutable. Vistas summary/differences/evidence/full evitan entregar filas completas cuando no se requieren. Palabras comunes ajenas a la consulta ya no producen MATCH_LIMIT espurio. Cinco pruebas dirigidas de matching/transporte pasan, incluyendo revocación y proyección compacta.
+
+El reporte completo midió 508 consultas SQL para ocho llamadas MCP; todavía no demuestra la reducción objetivo de 70% frente al baseline de 890 consultas para diez llamadas. No se declara aprobado ese gate. El backend file de Storage necesitó atributos extendidos: se reemplazó su tmpfs por un volumen ext4 temporal, etiquetado y exclusivo. No se construyeron imágenes ni se descargaron modelos.

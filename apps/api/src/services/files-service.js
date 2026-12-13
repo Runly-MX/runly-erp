@@ -2,6 +2,7 @@
 import { createFileVisibility, describeFile, folderVisibleWhere, isFilesOrigin, FILES_ORIGIN_MODULES } from "./files/visibility.js";
 import { recordFilesWhere } from "./files/record-folders.js";
 import JSZip from "jszip";
+import { createHash } from 'node:crypto';
 import { publishDomainEvent } from "./domain-events/events.js";
 import { fileKindWhere } from "./files/query.js";
 import { toLocalIso, getOfficeFormat, OFFICE_FORMATS } from "@runly/core";
@@ -470,6 +471,7 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         originalName: file.name,
         mimeType: file.type || "application/octet-stream",
         sizeBytes: file.size,
+        checksum: createHash('sha256').update(Buffer.from(arrayBuffer)).digest('hex'),
         visibility: ["PUBLIC", "INTERNAL", "PRIVATE"].includes(visibility)
           ? visibility
           : "PRIVATE",

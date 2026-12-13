@@ -3,7 +3,7 @@ import { normalizeValue } from './structured.js';
 export const tokens = text => String(text ?? '').match(/[\p{L}\p{N}][\p{L}\p{N}._/-]*/gu) ?? [];
 const confusionKey = text => text.replace(/[O0]/g, '0').replace(/[I1]/g, '1').replace(/[S5]/g, '5').replace(/[B8]/g, '8');
 export function findEvidence(terms, pages, { match = 'exact', rules = {}, approximate = false } = {}) {
-  const index = new Map(), confusion = new Map();
+  const index = new Map(), confusion = new Map(), truncatedKeys = new Set();
   let limited = false, evidenceCount = 0;
   if (match !== 'exact' && pages.reduce((n, p) => n + p.text.length, 0) * terms.length > 32 * 1024 * 1024) throw Object.assign(new Error('Acota la búsqueda de texto o utiliza coincidencia exacta.'), { code: 'comparison_budget', status: 422 });
   outer: for (const page of pages) {
@@ -11,12 +11,12 @@ export function findEvidence(terms, pages, { match = 'exact', rules = {}, approx
     for (const raw of new Set([...tokens(page.text), ...(page.codes ?? []).map(c => c.value)])) {
       const key = normalizeValue(raw, rules);
       if (index.size >= 50000 && !index.has(key) || evidenceCount >= 100000) { limited = true; break outer; }
-      const evidence = { ...reference, rawValue: raw };
+      const evidence = { ...reference, rawValue: raw, validation: page.source === 'ocr' ? 'ocr-text-only' : page.source === 'metadata' ? 'metadata-only' : 'extracted-text-only' };
       const at = Math.max(0, page.text.indexOf(raw));
       evidence.snippet = page.text.slice(Math.max(0, at - 60), at + raw.length + 100);
       if (!index.has(key)) index.set(key, []);
       if (index.get(key).length < 100) { index.get(key).push(evidence); evidenceCount++; }
-      else limited = true;
+      else truncatedKeys.add(key);
       if (page.source === 'ocr') {
         const ckey = confusionKey(key);
         if (!confusion.has(ckey)) confusion.set(ckey, new Set());
@@ -26,12 +26,16 @@ export function findEvidence(terms, pages, { match = 'exact', rules = {}, approx
   }
   const results = terms.map(value => {
     const key = normalizeValue(value, rules), hits = [];
+    if (truncatedKeys.has(key)) limited = true;
     const add = evidence => { if (hits.length < 100) hits.push(evidence); else limited = true; };
     if (match === 'exact') {
       for (const e of index.get(key) ?? []) add({ ...e, matchType: e.rawValue === value ? 'exact' : 'normalized_exact' });
     } else if (match === 'contains') {
       for (const e of index.get(key) ?? []) add({ ...e, matchType: e.rawValue === value ? 'exact' : 'normalized_exact' });
-      for (const [token, evidence] of index) if (token !== key && token.includes(key)) for (const e of evidence) add({ ...e, matchType: 'partial' });
+      for (const [token, evidence] of index) if (token !== key && token.includes(key)) {
+        if (truncatedKeys.has(token)) limited = true;
+        for (const e of evidence) add({ ...e, matchType: 'partial' });
+      }
     } else {
       for (const page of pages) {
         const text = normalizeValue(page.text, rules);
@@ -43,6 +47,7 @@ export function findEvidence(terms, pages, { match = 'exact', rules = {}, approx
     if (approximate && key.length >= 4 && match === 'exact') {
       for (const candidate of confusion.get(confusionKey(key)) ?? []) {
         if (candidate === key || candidate.length !== key.length || [...candidate].filter((c, i) => c !== key[i]).length !== 1) continue;
+        if (truncatedKeys.has(candidate)) limited = true;
         for (const e of index.get(candidate) ?? []) if (e.source === 'ocr') add({ ...e, matchType: 'approximate', reason: 'one_ocr_confusable_character' });
       }
     }

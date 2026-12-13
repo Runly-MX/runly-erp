@@ -44,10 +44,15 @@ export async function provisionReadinessLab() {
     const secret = randomBytes(32).toString('hex');
     const token = role => { const h=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'), p=Buffer.from(JSON.stringify({role,iss:'supabase',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+14400})).toString('base64url');return `${h}.${p}.${createHmac('sha256',secret).update(`${h}.${p}`).digest('base64url')}`; };
     const serviceKey = token('service_role'), anonKey = token('anon');
+    // Storage's file backend requires extended attributes; Desktop tmpfs does
+    // not provide them. Use one labelled, disposable ext4-backed volume.
+    const volume=await engine.request('POST','/volumes/create',{Name:`${prefix}-storage`,Labels:labels});
+    if(volume.status!==201)throw new Error('Storage volume creation failed');
+    created.push({id:volume.json().Name,type:'volumes'});
     const storageId = await create(`${prefix}-storage`,{Image:'supabase/storage-api:v1.74.0',Env:[`DATABASE_URL=postgresql://postgres@${prefix}-db:5432/runly_mcp_test`,
       `AUTH_JWT_SECRET=${secret}`,`ANON_KEY=${anonKey}`,`SERVICE_KEY=${serviceKey}`,'DB_INSTALL_ROLES=true','STORAGE_BACKEND=file','FILE_STORAGE_BACKEND_PATH=/var/lib/storage',
       'GLOBAL_S3_BUCKET=synthetic','TENANT_ID=m05c-test','REGION=test','ENABLE_IMAGE_TRANSFORMATION=false','FILE_SIZE_LIMIT=12582912','DATABASE_MAX_CONNECTIONS=8'],ExposedPorts:{'5000/tcp':{}},
-      HostConfig:{...base,Memory:536870912,NanoCpus:1000000000,Tmpfs:{'/var/lib/storage':'rw,size=268435456,mode=1777','/tmp':'rw,size=67108864,mode=1777'},PortBindings:{'5000/tcp':[{HostIp:'127.0.0.1',HostPort:''}]}}});
+      HostConfig:{...base,Memory:536870912,NanoCpus:1000000000,Mounts:[{Type:'volume',Source:`${prefix}-storage`,Target:'/var/lib/storage'}],Tmpfs:{'/tmp':'rw,size=67108864,mode=1777'},PortBindings:{'5000/tcp':[{HostIp:'127.0.0.1',HostPort:''}]}}});
     const storageInfo=(await engine.request('GET',`/containers/${storageId}/json`)).json();
     const storageBridge=await engine.bridge(storageInfo.NetworkSettings.Networks[prefix].IPAddress,5000);bridges.push(storageBridge);
     const storageUrl=`http://127.0.0.1:${storageBridge.port}`;

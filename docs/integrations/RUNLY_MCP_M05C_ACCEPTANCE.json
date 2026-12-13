@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-12",
+  "scope": "real PostgreSQL + Storage API v1.74.0 + API queue + worker + MCP HTTP",
+  "ocrPublications": "worker-produced; never seeded",
+  "resumed": true,
+  "queueWaitThisRunMs": 4,
+  "queueSpanIncludingRecoveryMs": 597299.496,
+  "jobElapsedMs": 299274,
+  "attempts": 307,
+  "reportMs": 641,
+  "sqlQueries": 508,
+  "mcpCalls": 8,
+  "parsedResponseBytes": 353125,
+  "coverage": {
+    "authorizedFilesEnumerated": 300,
+    "examinedRecords": 300,
+    "states": {
+      "done": 285,
+      "failed": 5,
+      "unsupported": 5,
+      "pending": 5
+    },
+    "exhaustive": false,
+    "reasons": [
+      "PROCESSING_INCOMPLETE"
+    ],
+    "consistency": "captured-current-revisions",
+    "resultsAvailable": 165
+  },
+  "summary": {
+    "expectedTotal": 165,
+    "observedTotal": 165,
+    "uniqueExpected": 165,
+    "exact": 165,
+    "normalized_exact": 0,
+    "discrepancy": 0,
+    "missing": 0,
+    "incomplete": 0,
+    "review_required": 0,
+    "unexpected": 0,
+    "duplicateExpectedKeys": 0,
+    "duplicateObservedKeys": 0,
+    "incompleteObserved": 0,
+    "evidence": {
+      "found": 154,
+      "possible_match": 1,
+      "unverifiable": 10,
+      "no_match_in_processed_sources": 0
+    }
+  },
+  "exactEvidence": {
+    "truePositiveHits": 169,
+    "falsePositiveHits": 5,
+    "precision": 0.9712643678160919,
+    "truePositiveKeys": 149,
+    "falsePositiveKeys": 5,
+    "processedLiteralTruthKeys": 150,
+    "recallProcessedLiteral": 0.9933333333333333,
+    "falseNegativeProcessedLiteral": 1
+  },
+  "visualValidation": "synthetic raster truth; no real equipment physically inspected",
+  "pendingExpected": 5
+}

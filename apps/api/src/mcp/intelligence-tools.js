@@ -14,7 +14,7 @@ export const fileScope = {
   evidenceClass: z.enum(['any', 'image', 'document']).default('any'),
   states: z.array(z.enum(['done', 'empty', 'partial', 'pending', 'processing', 'failed', 'unsupported', 'unprocessed', 'disabled', 'cancelled'])).max(10).default([]),
 };
-const resultPage = { resultId: handle, section: z.enum(['rows', 'extras', 'duplicates']).default('rows'), ...page };
+const resultPage = { resultId: handle, section: z.enum(['rows', 'extras', 'duplicates']).default('rows'), view: z.enum(['summary', 'differences', 'evidence', 'full']).default('full'), ...page };
 const navigationScope = { ...fileScope };
 delete navigationScope.states;
 const mapping = z.strictObject({ expected: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,59}$/), observed: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,59}$/) });
@@ -35,7 +35,7 @@ export const queryOperations = [
   { name: 'content_read', permission: 'files.assets.read', inputSchema: z.strictObject({ fileId: z.uuid(), unit: z.number().int().min(1).max(200).default(1), ...page, textOffset: z.number().int().min(0).max(2000000).default(0) }) },
   { name: 'result_status', permission: 'files.assets.read', inputSchema: z.strictObject({ resultId: handle }) },
   { name: 'result_read', permission: 'files.assets.read', inputSchema: z.strictObject(resultPage) },
-  { name: 'result_export', permission: 'files.assets.read', inputSchema: z.strictObject({ ...resultPage, format: z.enum(['csv', 'json']).default('json') }) },
+  { name: 'result_export', permission: 'files.assets.read', inputSchema: z.strictObject({ ...resultPage, view: z.enum(['differences', 'evidence', 'full']).default('full'), format: z.enum(['csv', 'json']).default('json') }) },
 ];
 export const runOperations = [
   { name: 'sources_analyze', permission: 'files.assets.read', inputSchema: z.strictObject({ fileIds: z.array(z.uuid()).max(5).default([]), options: sourceOptions.default({}) }) },
