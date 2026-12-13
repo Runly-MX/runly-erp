@@ -70,3 +70,19 @@ El corpus es un diagnóstico intencional de requisitos y carencias, no una muest
 - P1/MI01–MI04: overrides visibles, validación de capacidades custom, interpretación de asignación personal y negación; adaptadores universales; documento neutral sin comparación automática.
 - P2/MI05–MI10: cobertura por revisión/estado, result handles, continuidad de conjuntos, exportación universal, auditoría resiliente y pruebas de deriva.
 - P3/tras métricas: recuperación semántica opcional, optimizaciones de cache/ranking, ampliaciones multimodales justificadas por benchmarks.
+
+## Estado después de MI01-A (2026-12-12)
+
+La tabla y las métricas anteriores se conservan como evidencia MI00; no se regeneran para presentar mejoras lingüísticas inexistentes.
+
+| Hallazgo | Resultado MI01-A |
+|---|---|
+| F01 | Causas request_input/operation_input separadas y contador compartido de intentos; los límites se mantienen, no se promete completar todas las consultas |
+| F02 | Clasificación context_window/payload_too_large corregida; el fallback nuevo queda pendiente de MI01-B |
+| F09 | Admisión verifica capacidades del candidato custom antes de enviarlo; el plan puede todavía proponerlo, pero no se ejecuta si es incompatible |
+| F14 | Discrepancia reproducida y corregida en Home; herramientas necesarias completas y medición del payload enviado por ronda |
+| F16 | Ledger/causa/uso desconocido sin contenido en JSON existente; el almacenamiento de auditoría sigue best-effort |
+| F19 | Intersección de clases conocidas con políticas de empresa, propagación por herramientas/visión e historial etiquetado; texto antiguo sin etiquetas y clasificación RME3 siguen siendo limitaciones |
+| F10 / F15 | Pendientes de MI01-C/MI08; solo se garantiza conservar resultados ya disponibles ante las nuevas interrupciones |
+
+Evidencia: [362 pruebas](evidence/mi01a-verification.json), [20 escenarios sintéticos](evidence/mi01a-profile.json) e [informe](14-MI01A-REPORT.md). No se corrigieron NLP, procesamiento documental, indexación ni conciliación en esta subfase.

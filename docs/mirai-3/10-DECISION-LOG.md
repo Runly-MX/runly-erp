@@ -32,3 +32,20 @@ No se solicita permiso retroactivo ni se detiene MI00 por estas decisiones futur
 ## Decisiones que no requieren sustitución del producto
 
 La arquitectura existente puede sostener consultas exactas, OCR local, batches y exportadores. No se justifica sustituir el framework, servicios de permisos, PostgreSQL ni MCP. La corrección principal es integrar contratos y admisión con la experiencia conversacional, conservando funciones ya implementadas.
+
+## Decisiones aplicadas en MI01-A — 2026-12-12
+
+| ID | Decisión | Motivo y resultado |
+|---|---|---|
+| D15 | Contrato aditivo stopReason, conservar failure/status/SSE | Diagnóstico preciso sin adelantar fallback MI01-B |
+| D16 | Distinguir provider_budget además de monthly_budget | La cuota económica externa no demuestra que Runly agotara su presupuesto mensual |
+| D17 | Estimar y admitir por intento realmente enviado | Contar schemas dinámicos, tool calls/results, imágenes y salida; separar uso real/estimado/desconocido |
+| D18 | Una operación monetaria y un ledger técnico; cola por operación | Evitar reserva concurrente duplicada, conservar costo incierto de envíos previos |
+| D19 | Entrada individual estricta sin 1.5× implícito | Mantener los perfiles declarados, sin elevar límites globales |
+| D20 | Solo compactación exacta y descarte explícito de contexto secundario completo | No alterar identificadores, condiciones activas, políticas ni parejas tool/result |
+| D21 | Propagar clases conocidas en contexto existente | Documento/finanzas no pierden su restricción al entrar a business chat; no introduce memoria avanzada |
+| D22 | Reusar context/aiCalls sin migración ni panel | Telemetría acotada y sin contenido; compatibilidad con consumidores actuales |
+| D23 | Integrar visión heredada mediante parámetros opcionales de operación | Incluir su consumo sin cambiar modelos/proveedores de PFM |
+| D24 | Transformar expectativas de regresión y conservar evidencia MI00 | Admisión estricta, agotamiento acumulado y errores sanitizados tienen expectativas explícitas; no se borran pruebas |
+
+No se cambió configuración efectiva de empresas ni se enviaron datos privados a proveedores. Detalle implementado y límites: [13](13-MI01A-SPEC.md), [14](14-MI01A-REPORT.md).

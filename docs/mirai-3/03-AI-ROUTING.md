@@ -1,5 +1,7 @@
 # Router de IA
 
+Fotografía MI00. [MI01-A](13-MI01A-SPEC.md) implementó admisión estricta, ledger y causas tipadas, sin ampliar fallbacks. La tolerancia 1.5× descrita aquí y el diagnóstico exclusivamente invalid son históricos; failure invalid permanece por compatibilidad junto al stopReason específico.
+
 ## Configuración y ejecución actuales
 
 **CONFIRMADA EN CÓDIGO**: `ai-task-profiles.js → ai-route-plan.js → ai-router.js → ai-client.js`. La API configura `ai-runtime.js`, que carga `instance_config['ai.settings']`, snapshot del catálogo, `ai_company_config` y credenciales. `AsyncLocalStorage` obtiene empresa desde membresía validada; sin empresa el runtime deniega IA. `ai-effective.js` resuelve inherit/disabled/custom y endurece privacidad, gateways, modelos y salida. Credenciales custom no heredan claves de instancia.

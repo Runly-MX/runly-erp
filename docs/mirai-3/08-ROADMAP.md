@@ -4,6 +4,8 @@
 
 Orden recomendado: MI01 → MI02 → MI03/MI04 → MI05 → contratos mínimos MI08 → MI06 → MI07 → MI08 completo → MI09/MI10 → MI11 → MI12 → cierre MI13 → MI14. Los `/` indican independencia conceptual, no permiso de modificar componentes concurrentemente.
 
+Actualización 2026-12-12: MI01 se divide en A (admisión, contabilidad y causas tipadas; implementada), B (router y fallback nuevo; siguiente), C (recuperación completa y reanudación; pendiente), D (panel administrativo; pendiente). Ver [informe MI01-A](14-MI01A-REPORT.md). La entrega A no implica finalizar MI01 ni autoriza las otras subfases.
+
 ## MI00 — Auditoría y línea base
 
 - Objetivo/alcance: rutas reales, simuladores, corpus, factura en lector real, matriz y arquitectura persistente. Exclusiones: producción, migraciones, proveedores y certificación operativa.

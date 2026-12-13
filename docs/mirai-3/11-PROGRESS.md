@@ -1,5 +1,20 @@
 # Progreso y traspaso
 
+## Cierre de MI01-A — 2026-12-12
+
+**Implementada localmente. APTO PARA MI01-B CON CONDICIONES.** No MI01 completa. Leer [especificación](13-MI01A-SPEC.md) e [informe](14-MI01A-REPORT.md) antes del siguiente trabajo; la sección posterior conserva el cierre histórico MI00.
+
+- Commits funcionales: `443bff834`, 22 archivos propios, y `30d82124e`, precisión de la reserva efectiva de salida en errores/visión. Otro commit separado incorpora scripts de perfilado/verificación, documentación y evidencia de MI01-A; identificar con `git log --oneline -- docs/mirai-3/14-MI01A-REPORT.md`.
+- Verificación: 362/362 pruebas en 50 archivos, sin omitidas, 17 hashes de fuente estables. ESLint dirigido y diff-check aprobados. Privacidad final: 9,665 archivos revisados, cero hallazgos con documentaci?n y evidencias staged.
+- Mediciones: 20 escenarios × 25 repeticiones, con proveedores simulados; 275 operaciones completadas y 225 detenidas deliberadamente. Cinco rondas con instrucciones duplicadas completan tras compactación exacta, sin subir 12k. No se probaron preguntas empresariales reales ni se atribuye ahorro económico.
+- Recursos: ningún servicio, DB, Docker, imagen, contenedor, red, volumen, instalación, PDF ni laboratorio creados. Procesos Node de pruebas/perfilado finalizados; solo fuentes y evidencia final pequeña se conservan. Ningún temporal privado que eliminar.
+- Git: main, sin push/PR/despliegue; manifests/lock, MCP/archivos y artefactos de otras sesiones conservados. No incluirlos al continuar. El registro privado de sesión se marca cerrado al terminar.
+- Pendientes: capacidad de modelos desconocidos, configuración efectiva, entorno real coordinado, clasificación de texto antiguo sin procedencia y resultados/handles avanzados. El siguiente alcance es MI01-B; no iniciar C/D/MI02 automáticamente.
+
+Para retomar: revisar Git/registros de sesiones, ejecutar verify sin --write para conservar evidencia, revisar cambios respecto a los hashes MI01-A y diseñar alternativas mediante evaluateAdmission. El inventario de hashes MI00 es histórico y ahora debe detectar diferencias: no regenerarlo como si no se hubiera modificado el runtime.
+
+## Cierre histórico de MI00
+
 Fecha: 2026-12-12. Estado de entrega: **APTO PARA MI01 CON CONDICIONES**. MI00 deja auditoría estática y laboratorio Node completos para el alcance ejecutable; no certifica el entorno productivo. No se implementó ninguna fase funcional posterior.
 
 ## Completado

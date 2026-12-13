@@ -1,5 +1,7 @@
 # Arquitectura actual
 
+Fotografía MI00. Para el flujo de admisión y medición implementado después, consultar [MI01-A](13-MI01A-SPEC.md); no interpretar estos diagramas históricos como evidencia de despliegue del código nuevo.
+
 **CONFIRMADA EN CÓDIGO** salvo los resultados de laboratorio expresamente enlazados. Referencias de líneas y hashes: [sources.md](evidence/sources.md).
 
 `apps/api/src/index.js:2399` crea el catálogo Home con `createHomeSources`, registro MirAI de permisos y `createHomeQueryService`; `:2729` monta `/home/query`, y `:2731` monta conversaciones. El mismo proceso inicializa `createAiRuntime` (`:253`) y Chat publica su servicio MirAI mediante `onMirai`. No es solo un prototipo descrito en documentación.

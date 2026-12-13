@@ -1,5 +1,7 @@
 # RUNLY MIRAI 3.0 — Enterprise Intelligence
 
+Actualización 2026-12-12: **MI01-A implementada localmente; APTO PARA MI01-B CON CONDICIONES**. [Especificación](13-MI01A-SPEC.md) y [resultado de implementación](14-MI01A-REPORT.md). MI01 no se declara completa. El resto de este programa conserva la fotografía histórica y el alcance de MI00.
+
 MI00: auditoría y arquitectura objetivo. Fecha: 2026-12-12 (México). Base inspeccionada: `d3ee3caa4e0b48d99e277e1e7957981988958642`, rama `main`.
 
 Estado: **APTO PARA MI01 CON CONDICIONES**. La implementación de producción de MI01–MI14 no forma parte de esta entrega.
@@ -22,6 +24,8 @@ La evidencia demuestra un producto con consultas deterministas, conversaciones p
 | [10](10-DECISION-LOG.md) | Decisiones técnicas y pendientes del propietario |
 | [11](11-PROGRESS.md) | Entrega, recursos y siguiente sesión |
 | [Informe ejecutivo](12-EXECUTIVE-REPORT.md) | Resultado de MI00 y arranque concreto de MI01 |
+| [13 — MI01-A](13-MI01A-SPEC.md) | Contrato implementado de admisión, contabilidad e interrupciones |
+| [14 — Resultado MI01-A](14-MI01A-REPORT.md) | Pruebas, mediciones, compatibilidad y condiciones para MI01-B |
 
 ## Método y fuerza de la evidencia
 
