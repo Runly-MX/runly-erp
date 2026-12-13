@@ -112,10 +112,12 @@ test('typed operation contracts reject unrestricted writes and untrusted documen
 });
 
 test('OCR, candidates, corroboration, incomplete coverage and absence stay distinct', () => {
-  const literal = { source: 'ocr', matchType: 'exact', sha256: 'one' };
+  const literal = { source: 'ocr', matchType: 'exact', sha256: 'a'.repeat(64) };
   assert.equal(evidenceQuality([literal]).state, 'ocr_literal');
   assert.equal(evidenceQuality([literal, literal]).state, 'ocr_literal');
-  assert.equal(evidenceQuality([literal, { ...literal, sha256: 'two' }]).state, 'corroborated_sources');
+  assert.equal(evidenceQuality([literal, { ...literal, sha256: 'b'.repeat(64) }]).state, 'corroborated_sources');
+  assert.equal(evidenceQuality([{ ...literal, sha256: 'not-a-hash' }, literal]).state, 'ocr_literal');
+  assert.equal(evidenceQuality([{ ...literal, matchType: 'normalized_exact' }]).normalizationApplied, true);
   assert.equal(evidenceQuality([{ ...literal, matchType: 'approximate' }]).state, 'candidate_requires_confirmation');
   assert.equal(evidenceQuality([]).state, 'insufficient_evidence');
   assert.equal(evidenceQuality([], { exhaustive: true }).state, 'no_match_in_processed_sources');
