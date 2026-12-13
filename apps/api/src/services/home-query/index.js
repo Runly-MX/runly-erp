@@ -198,6 +198,13 @@ export function createHomeQueryService({ prisma, registry, sources = createHomeS
     const restricted=ids=>ids==null?where:{AND:[where,{id:{in:ids}}]};
     async function identities(ids=null,max=20001){
       const out=[];
+      if(ids!==null){
+        for(let i=0;i<ids.length&&out.length<max;i+=500){
+          const rows=await prisma[model].findMany({where:restricted(ids.slice(i,i+500)),orderBy:{id:'asc'},take:500,select:{id:true,updatedAt:true}});
+          for(const r of rows)out.push({id:r.id,revision:digest([r.id,r.updatedAt??null])});
+        }
+        return out.sort((a,b)=>a.id.localeCompare(b.id)).slice(0,max);
+      }
       // Keyset pages bound both database work and transient row payload. Never query one record at a time.
       let after=null;
       while(out.length<max){

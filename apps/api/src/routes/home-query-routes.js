@@ -11,6 +11,7 @@ import { ADMIN_STATUSES } from '../services/capabilities/inventory-analytics.js'
 import { InventoryServiceError } from '../services/inventory-guards.js';
 import { resolveCompanyBranding } from '../services/pdf-branding-service.js';
 import { ATTACHMENT_LIMITS, compareSerials, comparisonTable, inspectAttachment, RESULT_LABELS } from '../services/home-query/attachments.js';
+import { ResultSetError } from '../services/result-sets/index.js';
 
 const QUERY_TIMEOUT_MS = 10_000;
 const EXPORT_TIMEOUT_MS = 60_000;
@@ -49,7 +50,7 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
         new Promise((_, reject) => { timer = setTimeout(() => { abort.abort(); reject(new HomeQueryError('La consulta tardó demasiado. Agrega un filtro e inténtalo de nuevo.', 504)); }, ms); }),
       ]);
     } catch (err) {
-      if (err instanceof HomeQueryError || err instanceof InventoryServiceError) return c.json({ error: err.message }, err.status);
+      if (err instanceof HomeQueryError || err instanceof InventoryServiceError || err instanceof ResultSetError) return c.json({ error: err.message, ...(err.code?{code:err.code}:{}) }, err.status);
       console.error('[home-query]', err?.message);
       return c.json({ error: 'No se pudo completar la consulta.' }, 500);
     } finally {
@@ -67,6 +68,26 @@ export function createHomeQueryRouter({ prisma, registry, requireActiveCompany, 
   app.post('/home/query', requireActiveCompany, (c) => guarded(c, QUERY_TIMEOUT_MS, async () => {
     const body = await c.req.json().catch(() => ({}));
     return c.json(await (await serviceOf()).run(body?.plan, ctxOf(c)));
+  }));
+
+  // All context values except conversation come from the authenticated request; the service reauthorizes it.
+  const resultContext=(c,conversationId)=>({...ctxOf(c),conversationId});
+  app.get('/home/result-sets',requireActiveCompany,c=>guarded(c,QUERY_TIMEOUT_MS,async()=>{
+    c.header('Cache-Control','private, no-store');const sets=(await serviceOf()).resultSets;if(!sets)throw new ResultSetError();
+    return c.json(await sets.list(resultContext(c,c.req.query('conversationId'))));
+  }));
+  app.get('/home/result-sets/:id',requireActiveCompany,c=>guarded(c,QUERY_TIMEOUT_MS,async()=>{
+    c.header('Cache-Control','private, no-store');
+    const sets=(await serviceOf()).resultSets;if(!sets)throw new ResultSetError();
+    return c.json(await sets.read(resultContext(c,c.req.query('conversationId')),c.req.param('id'),c.req.query()));
+  }));
+  for(const action of ['derive','select','refresh','aggregate','invalidate','remove'])app.post(`/home/result-sets/:id/${action}`,requireActiveCompany,c=>guarded(c,QUERY_TIMEOUT_MS,async()=>{
+    c.header('Cache-Control','private, no-store');
+    const body=await c.req.json().catch(()=>({}));
+    const sets=(await serviceOf()).resultSets;if(!sets)throw new ResultSetError();
+    const ctx=resultContext(c,body.conversationId);
+    const result=await sets[action](ctx,c.req.param('id'),action==='derive'?{filters:body.filters,terms:body.terms}:action==='select'?{ids:body.ids,exclude:body.exclude??[],scope:body.scope??'all'}:undefined);
+    return c.json(result??{ok:true});
   }));
 
   // body: { plan, format: 'xlsx'|'csv'|'pdf', target: 'table'|'records' }

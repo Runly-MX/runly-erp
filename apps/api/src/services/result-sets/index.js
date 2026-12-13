@@ -16,16 +16,16 @@ export const partialResultText = sets => {
 
 export function createResultSets({ prisma, getQueryService, store = createResultSetStore(prisma), authorizeConversation = null }) {
   async function conversation(ctx) {
-    if(!ctx.companyId || !ctx.actorProfileId || !ctx.conversationId)unavailable();
+    if(!ctx.companyId || !ctx.actorProfileId || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(ctx.conversationId??''))unavailable();
     if(authorizeConversation){if(!await authorizeConversation(ctx))unavailable();return;}
     const [row]=await prisma.$queryRaw`SELECT 1 AS ok FROM chat_conversations c WHERE c.id=${ctx.conversationId}::uuid
       AND c.company_id=${ctx.companyId}::uuid AND c.deleted_at IS NULL
       AND (c.created_by_user_id=${ctx.actorProfileId}::uuid OR public.runly_chat_user_access(c.id,${ctx.actorProfileId}::uuid))`;
     if(!row)unavailable();
   }
-  async function authorized(ctx,id,{allowUnbound=false,allowStale=false}={}) {
+  async function authorized(ctx,id,{allowUnbound=false,allowStale=false,allowExpired=false}={}) {
     if(ctx.conversationId)await conversation(ctx);else if(!allowUnbound)unavailable();
-    const h=await store.get(ctx,id,{unbound:allowUnbound});
+    const h=await store.get(ctx,id,{unbound:allowUnbound,allowExpired});
     const service=await getQueryService();
     const access=await service.access(ctx);
     if(!access.sourceAvailable(`${h.sourceModule}/${h.entityType}`)||await access.key(h.sourceModule)!==h.authorizationScope)unavailable();
@@ -47,7 +47,7 @@ export function createResultSets({ prisma, getQueryService, store = createResult
     if(out.status!=='ok')throw new ResultSetError('Aclara la consulta antes de conservar resultados.',400);
     const access=await service.access(ctx),authorizationScope=await access.key(plan.module);
     if(!authorizationScope)unavailable();
-    const type=selectionType??(tooLarge?'partial':out.result.kind==='list'?'dynamic':'aggregate');
+    const type=selectionType??(tooLarge?'partial':out.result.kind==='list'?'explicit':'aggregate');
     if(!TYPES.has(type))throw new ResultSetError('Tipo de conjunto no válido.',400);
     const total=ids?items.length:out.result.total;
     const h=await store.put(ctx,{sourceModule:plan.module,entityType:plan.entity,sourceType:'home-query',normalizedQuery:adapter.plan,
@@ -59,6 +59,7 @@ export function createResultSets({ prisma, getQueryService, store = createResult
     return {header:publicHeader(h),model:compactResultSet(h),response:ids?{...out,result:{...out.result,total:items.length}}:out};
   }
   async function read(ctx,id,{page=1,limit=20}={}) {
+    if(!Number.isSafeInteger(Number(page))||Number(page)<1||!Number.isSafeInteger(Number(limit))||Number(limit)<1)throw new ResultSetError('Paginación no válida.',400,'result_page');
     const {h,adapter,items}=await authorized(ctx,id);
     const take=Math.min(50,Math.max(1,Number(limit)||20)),p=Math.max(1,Math.trunc(Number(page)||1));
     const subset=items.slice((p-1)*take,p*take);
@@ -67,16 +68,18 @@ export function createResultSets({ prisma, getQueryService, store = createResult
       result:h.selectionType==='aggregate'?response.result:{...response.result,total:items.length,page:p,limit:take,more:p*take<items.length}};
   }
   async function describe(ctx,id){const {h}=await authorized(ctx,id);return publicHeader(h);}
+  async function describeProduced(ctx,id){const {h}=await authorized(ctx,id,{allowUnbound:true});return publicHeader(h);}
   async function summarize(ctx,id){const {h}=await authorized(ctx,id);return compactResultSet(h);}
   async function derive(ctx,id,changes={}) {
     const {h,items}=await authorized(ctx,id);
     // Only narrow within the original IDs, including when catalog words replace the same dimension.
     const plan={...h.normalizedQuery,op:'list',groupBy:undefined,measure:undefined,filters:{...h.filters,...changes.filters},
       terms:changes.terms,page:1,limit:20};
-    return create(plan,ctx,{parentResultSetId:id,ids:items.map(r=>r.id),selectionType:'dynamic'});
+    return create(plan,ctx,{parentResultSetId:id,ids:items.map(r=>r.id),selectionType:'explicit'});
   }
   async function select(ctx,id,{ids=null,exclude=[],scope='all'}={}) {
     const {h,items}=await authorized(ctx,id);
+    if(!['all','page','explicit'].includes(scope)||scope!=='all'&&(!Array.isArray(ids)||scope==='page'&&ids.length>50))throw new ResultSetError('Especifica los registros de la página o selección.',400,'result_selection');
     if(h.completeness!=='complete'&&scope==='all')throw new ResultSetError('La cobertura es parcial. Selecciona una página o registros explícitos.',409,'partial_selection');
     if(ids&&(!Array.isArray(ids)||ids.length>MAX_ITEMS)||!Array.isArray(exclude)||exclude.length>MAX_ITEMS)throw new ResultSetError('Selección no válida.',400);
     const allowed=new Set(items.map(r=>r.id)),wanted=ids?new Set(ids):allowed,omitted=new Set(exclude);
@@ -85,7 +88,7 @@ export function createResultSets({ prisma, getQueryService, store = createResult
     return create(h.normalizedQuery,ctx,{parentResultSetId:id,ids:selected.map(r=>r.id),selectionType:'stable'});
   }
   async function aggregate(ctx,id){const {h}=await authorized(ctx,id);return {resultSet:publicHeader(h),total:h.totalCount,available:h.availableCount,coverage:h.coverage};}
-  async function refresh(ctx,id){const {h}=await authorized(ctx,id,{allowStale:true});return create(h.normalizedQuery,ctx,{parentResultSetId:id});}
+  async function refresh(ctx,id){const {h}=await authorized(ctx,id,{allowStale:true,allowExpired:true});return create(h.normalizedQuery,ctx,{parentResultSetId:id});}
   async function remove(ctx,id){await conversation(ctx);return store.remove(ctx,id);}
   async function invalidate(ctx,id){await conversation(ctx);return store.invalidate(ctx,id);}
   async function list(ctx){await conversation(ctx);const found=[];for(const row of await store.list(ctx))try{found.push(await describe(ctx,row.payload.resultSetId));}catch{/* Invalid/hidden results expose no metadata. */}return {data:found};}
@@ -95,5 +98,5 @@ export function createResultSets({ prisma, getQueryService, store = createResult
     const out=await list(ctx);if(out.data.length!==1)throw new ResultSetError('Elige el resultado sobre el que quieres continuar.',409,'ambiguous_result');return out.data[0];
   }
   async function validateSelection(ctx,id){const {h,items}=await authorized(ctx,id);if(h.selectionType!=='stable')throw new ResultSetError('Congela y revisa una selección antes de preparar acciones.',409,'selection_not_frozen');return {resultSetId:id,version:h.version,selectionHash:h.selectionHash,records:items};}
-  return {create,read,describe,summarize,derive,select,aggregate,refresh,remove,invalidate,list,resolve,validateSelection,bind:store.bind,cleanup:store.cleanup,removeConversation:store.removeConversation};
+  return {create,read,describe,describeProduced,summarize,derive,select,aggregate,refresh,remove,invalidate,list,resolve,validateSelection,bind:store.bind,cleanup:store.cleanup,removeConversation:store.removeConversation};
 }

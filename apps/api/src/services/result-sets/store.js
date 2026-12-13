@@ -30,7 +30,7 @@ export function createResultSetStore(prisma, { ttlSeconds = 86400, now = () => n
       version: 1, status: 'active', availableCount: items.length, returnedCount: 0 };
     await prisma.$transaction(async db => {
       await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mirai-results-company:${context.companyId}`},0))::text`;
-      await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mirai-results:${context.companyId}:${context.actorProfileId}`},0))::text`;
+      await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mirai-results-owner:${context.actorProfileId}`},0))::text`;
       await cleanup(db);
       const where = { kind: SET_KIND, payload: { path: ['ownerId'], equals: context.actorProfileId } };
       if (await db.mcpState.count({ where }) >= 32) throw new ResultSetError('Libera resultados anteriores antes de continuar.', 429, 'result_quota');
@@ -44,13 +44,15 @@ export function createResultSetStore(prisma, { ttlSeconds = 86400, now = () => n
     });
     return value;
   }
-  async function get(context, id, { unbound = false, allowInactive = false } = {}) {
+  async function get(context, id, { unbound = false, allowInactive = false, allowExpired = false } = {}) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(id ?? '')) unavailable();
     const row = await prisma.mcpState.findUnique({ where: { key: keyOf(id) } });
     const h = row?.payload;
-    if (!h || row.kind !== SET_KIND || row.expiresAt <= now() || !allowInactive && h.status !== 'active'
+    if (!h || row.kind !== SET_KIND
       || h.companyId !== context.companyId || h.ownerId !== context.actorProfileId
       || h.conversationId !== (context.conversationId ?? null) || !unbound && !h.conversationId) unavailable();
+    if(!allowInactive&&h.status!=='active')throw new ResultSetError('El resultado fue invalidado.',409,'result_invalidated');
+    if(!allowExpired&&!allowInactive&&row.expiresAt<=now())throw new ResultSetError('El resultado expiró. Actualiza la consulta.',410,'result_expired');
     return h;
   }
   async function items(id) {

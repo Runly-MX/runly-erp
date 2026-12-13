@@ -92,6 +92,7 @@ export function trimHistoryRows(rows) {
 
 import { createMiraiHistoryAccess, RESTRICTED_HISTORY_TEXT } from "./mirai-history-access.js";
 import { createScopedErpContextResolver, createMiraiRoutingGuard } from "./mirai-scoped-context.js";
+import { partialResultText } from '../../services/result-sets/index.js';
 import { ROUTER_SYSTEM, chatSystemPrompt, liveSystemPrompt, channelSystemPrompt, panelSystemPrompt, sanitizeAssistantText, turnErrorText } from "./mirai-prompts.js";
 
 export { sanitizeAssistantText };
@@ -531,7 +532,14 @@ export function createMiraiService({
       runError = "cancelled";
       proposalId = null;
       recordLinks = [];
-      resultBlocks = [];
+      resultBlocks = (turnCtx?.resultBlocks??[]).filter(b=>b.resultSetId);
+    }
+    if(turnCtx&&showQueryResult?.revalidateResults&&!await showQueryResult.revalidateResults(turnCtx)){
+      finalText='Los resultados ya no están disponibles con tus permisos actuales. Vuelve a consultar.';
+      resultBlocks=turnCtx.resultBlocks??[];
+    }
+    if(turnCtx?.retainedResults?.length&&(runError||signal?.aborted||meter.operation?.stop?.stopReason&&meter.operation.stop.stopReason!=='completed')){
+      finalText=`${signal?.aborted?'Detuviste la respuesta. ':''}${partialResultText(turnCtx.retainedResults)}`;
     }
 
     let replyInsertError = null;

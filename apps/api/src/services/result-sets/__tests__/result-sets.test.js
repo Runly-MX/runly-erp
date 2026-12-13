@@ -56,6 +56,9 @@ test('Purchases is a second real Home source with field-limited pagination and a
   const p={...plan,module:'runly.purchases',entity:'order'},a=await f.sets.create(p,ctx);
   const out=await f.sets.read(ctx,a.header.resultSetId);assert.equal(out.source.module,'runly.purchases');assert.equal(out.result.total,10);
   assert.ok(!JSON.stringify(out).includes('serialNumber'));assert.equal((await f.sets.aggregate(ctx,a.header.resultSetId)).total,10);
+  const derived=await f.sets.derive(ctx,a.header.resultSetId,{filters:{status:'DRAFT'}});
+  assert.equal(derived.header.parentResultSetId,a.header.resultSetId);assert.equal(derived.header.totalCount,10);
+  const fixed=await f.sets.select(ctx,derived.header.resultSetId);assert.equal((await f.sets.validateSelection(ctx,fixed.header.resultSetId)).records.length,10);
 });
 test('partial and unknown coverage never become completed investigations',async()=>{
   const f=fixture(10),a=await f.sets.create(plan,ctx,{selectionType:'partial',coverage:'unknown'});
@@ -66,4 +69,10 @@ test('quota and malformed handles are bounded; no arbitrary payload is retained'
   const f=fixture(0);for(let i=0;i<32;i++)await f.sets.create(plan,ctx);
   await assert.rejects(f.sets.create(plan,ctx),e=>e.code==='result_quota');await assert.rejects(f.sets.read(ctx,'invalid'),e=>e.status===404);
   assert.equal(f.state.length,32);
+});
+
+test('partial coverage cannot be frozen by pretending an omitted page selection; pagination is bounded',async()=>{
+  const f=fixture(10),a=await f.sets.create(plan,ctx,{selectionType:'partial'});
+  await assert.rejects(f.sets.select(ctx,a.header.resultSetId,{scope:'page'}),e=>e.code==='result_selection');
+  await assert.rejects(f.sets.read(ctx,a.header.resultSetId,{page:Infinity}),e=>e.code==='result_page');
 });

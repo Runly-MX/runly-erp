@@ -2,8 +2,10 @@
 // removed for good, with its messages, members and memory (FK cascade), its pending proposals, and any temporary
 // recognition it still referenced. Run by the worker (apps/worker), in batches.
 import { RETENTION_DAYS } from './service.js';
+import { createResultSetStore } from '../result-sets/store.js';
 
 export async function purgeDeletedHomeConversations(prisma, { days = RETENTION_DAYS, limit = 200 } = {}) {
+  if(prisma.mcpState)await createResultSetStore(prisma).cleanup();
   const rows = await prisma.$queryRaw`
     SELECT id FROM chat_conversations
     WHERE surface = 'home' AND deleted_at IS NOT NULL AND deleted_at < now() - make_interval(days => ${days}::int)

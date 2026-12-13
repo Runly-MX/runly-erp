@@ -18,6 +18,9 @@ export const SHOW_QUERY_RESULT_DEF = {
     parameters: {
       type: "object",
       properties: {
+        resultSetId:{type:'string',description:'Referencia autorizada de un resultado previo; evita repetir la consulta.'},
+        resultAction:{type:'string',enum:['summary','page','filter']},
+        page:{type:'integer',minimum:1},
         module: { type: "string" },
         entity: { type: "string" },
         op: { type: "string", enum: ["list", "count", "group"] },
@@ -26,7 +29,7 @@ export const SHOW_QUERY_RESULT_DEF = {
         groupBy: { type: "string" },
         period: { type: "string", enum: ["today", "tomorrow", "week", "next7", "month", "last30", "year"] },
       },
-      required: ["module", "entity", "op"],
+      required: [],
     },
   },
 };
@@ -66,16 +69,52 @@ export function createShowQueryResultTool({ getService }) {
     if (args?.period) plan.period = args.period;
     try {
       const service = await getService();
+      if(args?.resultSetId&&service.resultSets){
+        if(args.resultAction==='filter'){
+          const derived=await service.resultSets.derive(ctx,args.resultSetId,{filters:args.filters,terms:args.terms});
+          const block=blockOf(derived.response);Object.assign(block,{v:3,resultSetId:derived.header.resultSetId,conversationId:ctx.conversationId});
+          (ctx.resultBlocks??=[]).push(block);(ctx.retainedResults??=[]).push(derived.header);
+          if(derived.header.sourceModule==='runly.purchases')ctx.operation?.dataClasses?.add('financial');
+          return derived.model;
+        }
+        const page=await service.resultSets.read(ctx,args.resultSetId,{page:args.page,limit:5});
+        const summary={resultSetId:page.resultSet.resultSetId,module:page.resultSet.sourceModule,entity:page.resultSet.entityType,
+          count:page.resultSet.totalCount,availableCount:page.resultSet.availableCount,coverage:page.resultSet.coverage,availableActions:page.resultSet.supportedActions};
+        const retained=blockOf(page);Object.assign(retained,{v:3,resultSetId:args.resultSetId,conversationId:ctx.conversationId});
+        (ctx.resultBlocks??=[]).push(retained);(ctx.retainedResults??=[]).push(page.resultSet);
+        if(summary.module==='runly.purchases')ctx.operation?.dataClasses?.add('financial');
+        if(args.resultAction==='page'){
+          return {...summary,sample:page.result.rows??page.result.groups??[],note:'Muestra limitada y autorizada; el conjunto completo permanece en Runly.'};
+        }
+        return summary;
+      }
       const out = await service.run(plan, { actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId });
       if (out.status === "needs_input") {
         return { necesita_aclarar: true, ambiguas: (out.ambiguities ?? []).map((a) => ({ palabra: a.term, opciones: a.options.map((o) => `${o.dimension}: ${o.label}`) })), sin_coincidencia: out.unmatched ?? [], note: "Pregunta al usuario cual quiere antes de volver a llamar." };
       }
       const block = blockOf(out);
       ctx.resultBlocks = [...(ctx.resultBlocks ?? []), block];
+      if(service.resultSets)try{
+        const saved=await service.resultSets.create(out.plan,ctx,{response:out,originOperationId:ctx.operation?.id??null});
+        block.v=3;block.resultSetId=saved.header.resultSetId;block.conversationId=ctx.conversationId??null;
+        (ctx.retainedResults??=[]).push(saved.header);
+        return {mostrada:true,...saved.model,note:'El resultado permanece en Runly. Usa la referencia para consultar páginas o continuar; no repitas la consulta.'};
+      }catch(err){
+        if([403,404].includes(err.status)){ctx.resultBlocks=ctx.resultBlocks.filter(b=>b!==block);return {error:'El resultado ya no está disponible con tus permisos actuales.'};}
+        if(err.code!=='unsupported_result_source')return {mostrada:true,total:out.result.total??null,retention:'unavailable',note:'La tarjeta conserva la consulta, pero no fue posible guardar una selección estable. No la uses como lote.'};
+      }
       return { mostrada: true, total: out.result.total ?? null, ...digestOf(out.result, block.source.columns), note: "La tarjeta ya se muestra al usuario con el boton para abrir la lista; responde en una frase, sin repetir la tabla." };
     } catch (err) {
       return { error: String(err?.message ?? "No se pudo consultar.").slice(0, 200) };
     }
   }
-  return { def: SHOW_QUERY_RESULT_DEF, run };
+  async function revalidateResults(ctx){
+    const service=await getService();if(!service.resultSets||!ctx.retainedResults?.length)return true;
+    const before=ctx.retainedResults.length,allowed=[];
+    for(const h of ctx.retainedResults)try{allowed.push(await service.resultSets.describeProduced(ctx,h.resultSetId));}catch{/* Never retain old counts after revocation. */}
+    ctx.retainedResults=allowed;const ids=new Set(allowed.map(h=>h.resultSetId));
+    ctx.resultBlocks=(ctx.resultBlocks??[]).filter(b=>!b.resultSetId||ids.has(b.resultSetId));
+    return before===allowed.length;
+  }
+  return { def: SHOW_QUERY_RESULT_DEF, run, revalidateResults };
 }

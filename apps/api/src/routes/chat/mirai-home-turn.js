@@ -11,6 +11,7 @@ import { createAiMeter, estimateRequest, IMAGE_TOKENS, runUsageColumns } from ".
 import { abortReason, AiStopError, reasonOf, stopDiagnostic, stopText } from '../../services/ai/ai-stop.js';
 import { DATA_CLASSES } from '../../services/ai/context-admission.js';
 import { contextPolicy } from '../../services/ai/adaptive-routing.js';
+import { partialResultText } from '../../services/result-sets/index.js';
 import { createOperation } from "../../services/ai/budget.js";
 import { contextProfileFor, currentAiRuntime } from "../../services/ai/ai-runtime.js";
 import { selectFragments } from "../../services/home-conversations/memory.js";
@@ -227,9 +228,19 @@ export function createMiraiHomeTurn({
       meter.operation.stop = stopDiagnostic(abortReason(signal), { origin: 'execution', stage: 'final', partialResultsAvailable: Boolean(tctx.recordLinks?.length || tctx.resultBlocks?.length) });
       finalText = stopText(meter.operation.stop);
     }
+    if(showQueryResult?.revalidateResults&&!await showQueryResult.revalidateResults(tctx)){
+      finalText='Los resultados ya no están disponibles con tus permisos actuales. Vuelve a consultar.';
+      meter.operation.stop=stopDiagnostic('permission_denied',{origin:'policy',stage:'final'});
+    }
     const results = (tctx.resultBlocks ?? []).map((b) => ({
       plan: b.plan, sourceKey: `${b.source.module}/${b.source.entity}`, title: String(b.title ?? b.source.label ?? "Resultado").slice(0, 200),
+      ...(b.resultSetId?{resultSetId:b.resultSetId}:{}),
     }));
+    if(meter.operation.stop?.stopReason!=='completed'&&tctx.retainedResults?.length){
+      const recovered=partialResultText(tctx.retainedResults);
+      finalText=cancelled?`La operación fue cancelada. ${recovered}`:recovered;
+      meter.operation.stop=stopDiagnostic(meter.operation.stop.stopReason,{...meter.operation.stop,partialResultsAvailable:true});
+    }
     const modules = [...new Set([...(tctx.activeModules?.keys() ?? []), ...(tctx.erpModules ?? []), ...results.map((r) => r.plan.module)])];
     const run = {
       companyId: ctx.companyId ?? null, actorProfileId: ctx.actorProfileId, model,

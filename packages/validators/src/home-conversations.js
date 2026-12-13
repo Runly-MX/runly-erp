@@ -54,7 +54,8 @@ const FILE_KIND = z.enum(["sheet", "csv", "pdf", "word", "text", "image"]);
 // Files the person attached in one turn: names and sizes only; the bytes stay in the browser tab.
 const attachedFile = z.object({ refId: REF, name: SHORT, fileKind: FILE_KIND, bytes: z.number().int().nonnegative() }).strict();
 // What a query turn asked for besides the answer: a file to download, generated once when the turn is sent.
-const queryIntent = { action: z.enum(["export", "report"]).nullable().optional(), format: z.enum(["xlsx", "csv", "pdf"]).nullable().optional() };
+const RESULT_SET_ID=z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const queryIntent = { resultSetId:RESULT_SET_ID.optional(), action: z.enum(["export", "report"]).nullable().optional(), format: z.enum(["xlsx", "csv", "pdf"]).nullable().optional() };
 // Block E: a deterministic search over records and the existing file index. Only the recipe is stored, never hits or
 // snippets: results are fetched when shown, with the reader's permissions at that moment.
 export const HOME_SEARCH_SCOPES = ["all", "modules", "inventory", "files", "content"];
@@ -84,7 +85,7 @@ const turnImage = z.object({ refId: REF, name: SHORT, mime: z.enum(["image/jpeg"
 export const homeMessageSchema = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("text") }).strict(),
   z.object({ ...base, kind: z.literal("query"), plan: homePlanSchema, continuation: z.boolean().default(false), ...queryIntent }).strict(),
-  z.object({ ...base, kind: z.literal("result"), plan: homePlanSchema, sourceKey: SOURCE_KEY, receipt, presentation: z.enum(["number", "table", "bar", "pie", "line"]).optional() }).strict(),
+  z.object({ ...base, kind: z.literal("result"), resultSetId:RESULT_SET_ID.optional(), plan: homePlanSchema, sourceKey: SOURCE_KEY, receipt, presentation: z.enum(["number", "table", "bar", "pie", "line"]).optional() }).strict(),
   z.object({
     ...base, kind: z.literal("clarify"), plan: homePlanSchema,
     ambiguities: z.array(z.object({
@@ -121,7 +122,7 @@ export const homeMessageSchema = z.discriminatedUnion("kind", [
   // rows. `uses`: the modules it read and the reader's access key then, to hide it from a reader who lost access.
   z.object({
     ...base, kind: z.literal("answer"),
-    results: z.array(z.object({ plan: homePlanSchema, sourceKey: SOURCE_KEY, title: SHORT }).strict()).max(2).default([]),
+    results: z.array(z.object({ plan: homePlanSchema, sourceKey: SOURCE_KEY, title: SHORT, resultSetId:RESULT_SET_ID.optional() }).strict()).max(2).default([]),
     records: z.array(z.object({ entityType: KEY, recordId: z.string().uuid() }).strict()).max(5).default([]),
     uses: z.array(ACCESS_USE).max(8).default([]),
     route: z.enum(["chat", "general", "live"]).optional(),

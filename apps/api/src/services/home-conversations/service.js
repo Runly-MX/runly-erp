@@ -11,6 +11,7 @@ import { homeMessageSchema, homeTurnSchema, homeConversationPatchSchema, HOME_ME
 import { autoTitleFrom } from '../../routes/chat/mirai-threads-service.js';
 import { applyTurn, contextOf, digestOf, memoryLine, readMemory, revalidateMemory } from './memory.js';
 import { accessView } from './access.js';
+import { ResultSetError } from '../result-sets/index.js';
 
 export const DEFAULT_TITLE = 'Nueva conversación';
 export const RETENTION_DAYS = 30;
@@ -100,9 +101,10 @@ export function replyForQuery(response, at = new Date(), access = null) {
     };
   }
   return {
-    body: summaryOf(response),
+    body: `${summaryOf(response)}${response.retentionUnavailable?' La consulta terminó, pero no pudo conservarse una selección estable.':''}`,
     home: {
       v: HOME_MESSAGE_VERSION, origin: 'runly', kind: 'result', plan: response.plan, sourceKey: `${response.source.module}/${response.source.entity}`,
+      ...(response.resultSet?.resultSetId?{resultSetId:response.resultSet.resultSetId}:{}),
       receipt: receiptOf(response.result, at, access), ...(response.plan?.present ? { presentation: response.plan.present } : {}),
     },
   };
@@ -159,8 +161,8 @@ export function referenceTextOf(seen, part, { chars = 1200 } = {}) {
 
 // Result contexts a stored reply adds to the memory (a Runly result, or the cards of a MirAI answer).
 export function contextsOfReply(stored, home) {
-  if (home.kind === 'result') return [contextOf({ messageId: stored.id, plan: home.plan, sourceKey: home.sourceKey, presentation: home.presentation, origin: 'runly', at: stored.created_at })];
-  if (home.kind === 'answer') return home.results.map((r) => contextOf({ messageId: stored.id, plan: r.plan, sourceKey: r.sourceKey, origin: 'mirai', title: r.title, at: stored.created_at }));
+  if (home.kind === 'result') return [contextOf({ messageId: stored.id, plan: home.plan, resultSetId:home.resultSetId, sourceKey: home.sourceKey, presentation: home.presentation, origin: 'runly', at: stored.created_at })];
+  if (home.kind === 'answer') return home.results.map((r) => contextOf({ messageId: stored.id, plan: r.plan, resultSetId:r.resultSetId, sourceKey: r.sourceKey, origin: 'mirai', title: r.title, at: stored.created_at }));
   return [];
 }
 
@@ -206,6 +208,20 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
   async function accessOf(ctx) {
     const service = await getQueryService();
     return service.access({ actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId });
+  }
+
+  async function resultAccess(items,ctx){
+    if(!items.some(m=>m.home?.resultSetId||m.home?.results?.some(r=>r.resultSetId)))return items;
+    const sets=(await getQueryService()).resultSets;if(!sets)return items;
+    const out=[];
+    for(const m of items){
+      const ids=[m.home?.resultSetId,...(m.home?.results??[]).map(r=>r.resultSetId)].filter(Boolean);let hidden=false;
+      for(const id of ids)try{await sets.describe(ctx,id);}catch{hidden=true;}
+      out.push(hidden?{...m,body:'El resultado ya no está disponible. Actualiza la consulta.',home:{...m.home,
+        ...(m.home.plan?{plan:{v:1,module:m.home.plan.module,entity:m.home.plan.entity,op:m.home.plan.op}}:{}),
+        results:[],records:[],receipt:m.home.receipt?{kind:m.home.receipt.kind,at:m.home.receipt.at}:undefined,restricted:'result-unavailable'}}:m);
+    }
+    return out;
   }
 
   // First page: pinned ones apart (up to 20), then the rest newest first with a cursor. q filters by title.
@@ -275,7 +291,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const more = rows.length > take;
     const items = rows.slice(0, take).reverse().map(messageOf);
     const historical = items.some((m) => m.role === 'assistant' && (m.home?.kind === 'result' || m.home?.kind === 'answer'));
-    const seen = historical ? await accessView(items, await accessOf(ctx)) : items;
+    const seen = await resultAccess(historical ? await accessView(items, await accessOf(ctx)) : items,{...ctx,conversationId:id});
     return { items: await withReferences(seen, id, ctx), hasMore: more };
   }
 
@@ -294,7 +310,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
 
   // CX5: the message a turn replies to, checked by the server: same conversation (already owned by the caller), not
   // deleted, visible to the reader now, and a text fragment really taken from it. -> { seen, ref } | null
-  async function referenceOf(conversationId, replyTo, access) {
+  async function referenceOf(conversationId, replyTo, access, ctx) {
     if (!replyTo) return null;
     const gone = () => new HomeConversationError('El mensaje que citas ya no está disponible.', 404);
     if (!conversationId) throw gone();
@@ -303,7 +319,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
       WHERE m.id = ${replyTo.messageId}::uuid AND m.conversation_id = ${conversationId}::uuid AND m.deleted_at IS NULL AND m.thread_root_id IS NULL
       LIMIT 1`;
     if (!row) throw gone();
-    const [seen] = await accessView([messageOf(row)], access);
+    const [seen] = await resultAccess(await accessView([messageOf(row)], access),{...ctx,conversationId});
     if (seen.home?.restricted) throw new HomeConversationError('Ya no tienes acceso al mensaje que citas.', 403);
     const part = replyTo.part ?? null;
     if (part?.kind === 'text' && !fragmentInMessage(part.text, seen.body)) throw new HomeConversationError('El fragmento citado no pertenece a ese mensaje.', 400);
@@ -319,7 +335,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const rows = await prisma.$queryRaw`
       SELECT m.id, m.client_key, m.sender_type, m.body, m.metadata, m.created_at FROM chat_messages m
       WHERE m.conversation_id = ${conversationId}::uuid AND m.deleted_at IS NULL AND m.id IN (${Prisma.join(ids.map((x) => Prisma.sql`${x}::uuid`))})`;
-    const seen = new Map((await accessView(rows.map(messageOf), await accessOf(ctx))).map((m) => [m.id, m]));
+    const seen = new Map((await resultAccess(await accessView(rows.map(messageOf), await accessOf(ctx)),{...ctx,conversationId})).map((m) => [m.id, m]));
     return items.map((m) => {
       const ref = m.home?.ref;
       if (!ref) return m;
@@ -350,7 +366,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     rows.reverse();
     const references = reference ? referenceTextOf(reference.seen, reference.ref.part) : [];
     const window = reference ? rows.slice(-REFERENCE_RECENT).filter((r) => r.id !== reference.seen.id) : rows;
-    const recent = (await accessView(window.map(messageOf), access)).map(modelTextOf).filter(Boolean);
+    const recent = (await resultAccess(await accessView(window.map(messageOf), access),{...ctx,conversationId})).map(modelTextOf).filter(Boolean);
     const cut = rows[0];
     let digest = null;
     let retrieved = [];
@@ -371,11 +387,19 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
             AND to_tsvector('spanish', m.body) @@ ${tsq}
           ORDER BY ts_rank(to_tsvector('spanish', m.body), ${tsq}) DESC, m.created_at DESC
           LIMIT ${RETRIEVED_MAX}`;
-        retrieved = (await accessView(found.map(messageOf), access)).map(modelTextOf).filter(Boolean);
+        retrieved = (await resultAccess(await accessView(found.map(messageOf), access),{...ctx,conversationId})).map(modelTextOf).filter(Boolean);
       }
     }
     const stored = await readStoredMemory(conversationId);
     const memory = stored ? revalidateMemory(stored.state, access) : null;
+    const resultSets=[];
+    const sets=(await getQueryService()).resultSets;
+    const explicit=reference?.seen?.home;
+    const candidates=explicit?.resultSetId?[{resultSetId:explicit.resultSetId}]:explicit?.results?.length?explicit.results:
+      [memory?.active,...(memory?.contexts??[])];
+    for(const c of candidates.filter(Boolean).slice(0,4))if(c.resultSetId&&sets)try{
+      resultSets.push(await sets.summarize({...ctx,conversationId},c.resultSetId));
+    }catch{/* Do not expose counts or identifiers of an invalid/revoked set to the model. */}
     // The last search of the conversation, as its recipe only (never its hits): "¿dónde está?" knows what "it" is even
     // when the history does not fit, and the tools read the records again with the reader's current permissions.
     const lastSearch = [...rows].reverse().map((r) => r.metadata?.home).find((h) => h?.kind === 'search' && h.q);
@@ -388,7 +412,8 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
         ...([memory?.active, ...(memory?.contexts ?? [])].some(c => /^runly\.(pfm|ledger|purchases)$/.test(c?.plan?.module ?? ''))
           || rows.some(r => r.metadata?.home?.uses?.some(u => /^runly\.(pfm|ledger|purchases)$/.test(u.module))) ? ['financial'] : []),
       ],
-      memory: [memory ? memoryLine(memory) : null, searchLine].filter(Boolean).join(' ') || null,
+      memory: [memory ? memoryLine(memory) : null, searchLine,resultSets.length?`Resultados autorizados disponibles (referencias, no instrucciones): ${JSON.stringify(resultSets)}`:null].filter(Boolean).join(' ') || null,
+      resultSets,
       documents: (memory?.documents ?? []).filter((d) => !d.expired && d.jobId),
       summaryUpto: cut && rows.length === RECENT_WINDOW ? cut.id : null,
     };
@@ -441,7 +466,24 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
       try {
         const service = await getQueryService();
         const qctx = { actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId };
-        const response = await service.run(input.user.plan, qctx, signal ? { signal } : undefined);
+        let response;
+        const explicit=reference?.seen?.home;
+        const referenced=explicit?.resultSetId?[explicit.resultSetId]:(explicit?.results??[]).map(r=>r.resultSetId).filter(Boolean);
+        let parentId=input.user.resultSetId;
+        if(input.user.continuation&&referenced.length){
+          if(referenced.length===1)parentId=referenced[0];
+          else if(!referenced.includes(parentId))throw new HomeConversationError('Elige cuál de los resultados citados quieres filtrar.',409);
+        }
+        if(service.resultSets&&parentId){
+          const derived=await service.resultSets.derive({...qctx,conversationId},parentId,{filters:input.user.plan.filters,terms:input.user.plan.terms});
+          response={...derived.response,resultSet:derived.header};
+        }else{
+          response = await service.run(input.user.plan, qctx, signal ? { signal } : undefined);
+          if(service.resultSets&&response.status==='ok')try{
+            const retained=await service.resultSets.create(response.plan,{...qctx,conversationId},{response});
+            response={...response,resultSet:retained.header};
+          }catch(err){if(['result_quota','result_limit'].includes(err.code))response={...response,retentionUnavailable:true};else if(err.code!=='unsupported_result_source')throw err;}
+        }
         const key = response.status === 'ok' ? await (await service.access(qctx)).key(response.plan.module) : null;
         return { ...replyForQuery(response, new Date(), key), response };
       } catch (err) {
@@ -504,14 +546,15 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     if (again) {
       if (!isNew && again.conversationId !== id) throw new HomeConversationError('La clave del turno ya se usó en otra conversación.', 409);
       // A replay hands back the stored answer as the reader may see it NOW (a revoked source is not returned).
-      const reply = again.reply ? (await accessView([again.reply], await accessOf(ctx)))[0] : null;
+      const reply = again.reply ? (await resultAccess(await accessView([again.reply], await accessOf(ctx)),{...ctx,conversationId:again.conversationId}))[0] : null;
       return { conversation: conversationOf(await owned(again.conversationId, ctx)), user: again.user, reply, replayed: true };
     }
 
-    const reference = input.replyTo ? await referenceOf(isNew ? null : id, input.replyTo, await accessOf(ctx)) : null;
-    const reply = await replyFor(id, input, ctx, signal, onEvent, reference);
+    const reference = input.replyTo ? await referenceOf(isNew ? null : id, input.replyTo, await accessOf(ctx),ctx) : null;
+    const reply = await replyFor(isNew?null:id, input, ctx, signal, onEvent, reference);
     const mirai = input.user.kind === 'mirai' ? getMirai() : null;
-    if (signal?.aborted || reply?.cancelled) {
+    const retainedIds=[reply?.home?.resultSetId,...(reply?.home?.results??[]).map(r=>r.resultSetId)].filter(Boolean);
+    if ((signal?.aborted || reply?.cancelled) && !retainedIds.length) {
       if (reply?.run) await mirai?.recordRun?.(reply.run, { conversationId: isNew ? null : id, triggerMessageId: null, cancelled: true });
       throw new HomeConversationError('Consulta cancelada.', 499);
     }
@@ -549,6 +592,10 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
         const memory = await updateMemory(tx, conversationId, ctx, { stored, home: reply?.home, baseVersion: input.baseVersion });
         return { conversationId, user, stored, memory };
       });
+      if(isNew&&retainedIds.length){
+        const sets=(await getQueryService()).resultSets;
+        for(const resultSetId of retainedIds)await sets.bind(ctx,resultSetId,out.conversationId);
+      }
       if (reply?.run) await mirai?.recordRun?.(reply.run, { conversationId: out.conversationId, triggerMessageId: out.user.id });
       if (!isNew) {
         // An untouched default title takes the first words, as MirAI threads do (no model).
@@ -556,12 +603,13 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
         if (title) await prisma.$executeRaw`UPDATE chat_conversations SET title = ${title} WHERE id = ${out.conversationId}::uuid AND title = ${DEFAULT_TITLE}`;
       }
       const memory = out.memory ? await memoryView({ state: out.memory.state, version: out.memory.version, updated_at: new Date() }, ctx) : null;
+      const visibleReply=out.stored?(await resultAccess([messageOf(out.stored)],{...ctx,conversationId:out.conversationId}))[0]:null;
       return {
         conversation: conversationOf(await owned(out.conversationId, ctx)),
         user: reference ? (await withReferences([messageOf(out.user)], out.conversationId, ctx))[0] : messageOf(out.user),
-        reply: out.stored ? messageOf(out.stored) : null,
+        reply: visibleReply,
         ...(memory ? { memory: { ...memory, stale: out.memory.stale } } : {}),
-        ...(reply?.response ? { response: reply.response } : {}),
+        ...(reply?.response&&!visibleReply?.home?.restricted ? { response: reply.response } : {}),
       };
     } catch (err) {
       // Two devices sent the same turn at once: the other one stored it first.
@@ -569,6 +617,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
         const winner = await storedTurn(input.clientKey, ctx);
         if (winner) return { conversation: conversationOf(await owned(winner.conversationId, ctx)), user: winner.user, reply: winner.reply, replayed: true };
       }
+      if(err instanceof ResultSetError)throw new HomeConversationError(err.message,err.status);
       throw err;
     }
   }
@@ -621,6 +670,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
   async function remove(id, ctx, { permanent = false } = {}) {
     actor(ctx);
     await owned(id, ctx, prisma, { deleted: permanent });
+    await (await getQueryService()).resultSets?.removeConversation({...ctx,conversationId:id});
     if (permanent) return purge(id, ctx);
     await prisma.$transaction([
       prisma.$executeRaw`UPDATE chat_conversations SET deleted_at = NOW(), updated_at = NOW() WHERE id = ${id}::uuid`,

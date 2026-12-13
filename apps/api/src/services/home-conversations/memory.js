@@ -20,9 +20,9 @@ export function readMemory(state) {
 }
 
 // One result context: the reply message it came from, its recipe and who answered it.
-export function contextOf({ messageId, plan, sourceKey, presentation = null, origin = "runly", title = null, at = new Date() }) {
+export function contextOf({ messageId, plan, sourceKey, resultSetId = null, presentation = null, origin = "runly", title = null, at = new Date() }) {
   return {
-    id: messageId, plan, sourceKey, origin,
+    id: messageId, plan, sourceKey, origin, ...(resultSetId?{resultSetId}:{}),
     ...(presentation ? { presentation } : {}),
     ...(title ? { title: String(title).slice(0, 200) } : {}),
     at: at instanceof Date ? at.toISOString() : at,
