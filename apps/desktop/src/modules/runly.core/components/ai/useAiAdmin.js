@@ -13,7 +13,7 @@ export function useAiSettingsForm(data, token, onData, api = runly.aiAdmin) {
   const [preview, setPreview] = useState(null);
   const [navigation,setNavigation]=useState(null);
   useEffect(()=>dirty?registerNavigationGuard(action=>setNavigation(()=>action)):undefined,[dirty]);
-  const inspect = useMutation({mutationFn:settings=>api.preview(settings,base.diagnostics?.revision,token),onSuccess:setPreview,onError:e=>toast.error(e.message)});
+  const inspect = useMutation({mutationFn:settings=>api.preview(settings,base.diagnostics?.revision,token),onSuccess:setPreview});
   useEffect(()=>{if(!dirty){setBase(data);setForm(structuredClone(data.settings));}},[data,dirty]);
   useEffect(()=>{if(!dirty)return;const warn=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
   useEffect(()=>{if(!dirty)return;const click=e=>{const link=e.target.closest?.('a[href]');if(!link||link.target==='_blank'||e.ctrlKey||e.metaKey||link.origin!==window.location.origin)return;e.preventDefault();e.stopPropagation();setNavigation(()=>()=>window.location.assign(link.href));};document.addEventListener('click',click,true);return()=>document.removeEventListener('click',click,true);},[dirty]);

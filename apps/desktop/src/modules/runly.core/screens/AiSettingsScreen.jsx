@@ -70,7 +70,7 @@ export default function AiSettingsScreen() {
           <InstanceScopeAlert owner={owner.owner} />
         ) : query.isError ? (
           <ErrorState description={query.error?.message || "No se pudo cargar la configuración de IA."} onRetry={() => query.refetch()} />
-        ) : !query.data || query.isFetching ? (
+        ) : !query.data ? (
           <div className="space-y-3"><Skeleton className="h-11 w-full rounded-md" /><Skeleton className="h-40 w-full rounded-md" /><Skeleton className="h-40 w-full rounded-md" /></div>
         ) : (
           <>
