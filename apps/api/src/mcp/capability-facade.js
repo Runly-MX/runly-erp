@@ -11,20 +11,29 @@ import { createMcpActivity } from './activity.js';
 import { waitForApproval } from './approval-wait.js';
 import { createStudioAccess } from '../routes/studio/studio-access.js';
 import { createIntelligenceRuntime } from './intelligence-runtime.js';
+import { createInventorySchema } from '../services/intelligence/inventory-schema.js';
 
 export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, broadcaster, downloadFile, approvalWaitMs = 0, invokeModule = null }) {
   const inventory = createInventoryMcpCapabilities({ prisma, config, oauth });
-  const registry = createCapabilityRegistry({ prisma, supabaseAdmin, invokeModule });
+  const intelligence = createIntelligenceRuntime({ prisma, config, supabaseAdmin, download: downloadFile });
+  const registry = createCapabilityRegistry({ prisma, supabaseAdmin, invokeModule, inventorySourceReader: async (a, sourceId) => {
+    const c = await intelligence.context({ authUserId: a.actorAuthUserId, grantId: a.selectionBinding.grantId, scopes: a.readScopes }, a.companyId, { fresh: true });
+    const s = await intelligence.load(c, sourceId); return { ...s.source, document: s.document };
+  } });
   const runtime = createDomainRuntime({ prisma, config, registry });
   const imports = createFileImport({ prisma, config, supabaseAdmin, download: downloadFile });
-  const intelligence = createIntelligenceRuntime({ prisma, config, supabaseAdmin, download: downloadFile });
   async function discovery(name, args, auth) {
     insist(auth.companyIds.includes(args.companyId), 'company_not_granted', 'Empresa no autorizada.', 403);
     const access = accessFor(auth, prisma, prisma), actx =await access.company(auth.authUserId, args.companyId);
     const rows = await access.modules(actx), modules = [];
     for (const row of rows) {
       if (['runly.inventory', 'atlas.inventory'].includes(row.key)) {
-        modules.push({ ...await inventory.run('runly_module_schema', { ...args, moduleKey: row.key }, auth), contractVersion: 1,
+        const modern = registry.tools.filter(t => t.domain === 'inventory' && auth.scopes.includes(t.scope));
+        const operations = modern.flatMap(t => t.operations.filter(o => actx.can(o.permission) && (!o.readPermission || actx.can(o.readPermission))).map(o => ({ name: t.name, operation: o.name ?? o.key, mode: t.mode, scope: t.scope, permission: o.permission, approvalPolicy: t.approvalPolicy, inputSchema: z.toJSONSchema(o.inputSchema, { io: 'input' }) })));
+        const legacy = await inventory.run('runly_module_schema', { ...args, moduleKey: row.key }, auth);
+        const schema = auth.scopes.includes('inventory:read') && actx.can('inventory.item.read') ? await createInventorySchema({ prisma }).schema(actx) : null;
+        modules.push({ ...legacy, operations: [...legacy.operations, ...operations], contractVersion: 2,
+          entities: schema ? [{ key: 'InvItem', schemaRef: 'runly_inventory_query:inventory_schema', schemaFingerprint: schema.fingerprint, standardFields: schema.standard.length, customFields: schema.custom.length, limits: schema.limits }] : [],
           capabilities: registry.universal.list({ moduleKey: 'runly.inventory', can: actx.can, scopes: auth.scopes }) });
         continue;
       }
@@ -50,7 +59,7 @@ export function createMcpCapabilities({ prisma, config, oauth, supabaseAdmin, br
     if (args.capabilityId) {
       insist(result.capabilities?.some(c => c.id === args.capabilityId), 'not_found', 'Capacidad no disponible.', 404);
       const capability = registry.universal.list({ moduleKey: args.moduleKey.replace(/^atlas\./, 'runly.'), can: actx.can, scopes: auth.scopes, detail: true }).find(c => c.id === args.capabilityId);
-      return { ...result, operations: result.operations.filter(o => o.operation === capability.operation), capabilities: [capability] };
+      return { ...result, operations: result.operations.filter(o => (o.operation ?? o.name) === capability.operation), capabilities: [capability] };
     }
     return result;
   }

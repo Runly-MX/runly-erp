@@ -31,7 +31,7 @@ function buildPrismaMock(overrides = {}) {
     ...extra,
   })
 
-  return {
+  const prisma = {
     userProfile: {
       findFirst: async () => ({ id: USER_ID }),
       ...(overrides.userProfile ?? {}),
@@ -90,10 +90,12 @@ function buildPrismaMock(overrides = {}) {
       ...(overrides.invModel ?? {}),
     },
     $queryRaw: async () => [{ last_value: 1 }],
+    auditLog: { create: async ({ data }) => data },
     $transaction: async (fnOrArray) =>
-      Array.isArray(fnOrArray) ? Promise.all(fnOrArray) : fnOrArray(makeTx(overrides._tx ?? {})),
+      Array.isArray(fnOrArray) ? Promise.all(fnOrArray) : fnOrArray({ ...prisma, ...makeTx({ ...prisma, ...(overrides._tx ?? {}) }) }),
     ...(overrides._root ?? {}),
   }
+  return prisma
 }
 
 // ---------------------------------------------------------------------------
@@ -461,7 +463,7 @@ describe('deleteItem', () => {
 // ---------------------------------------------------------------------------
 
 describe('updateItem', () => {
-  it('sends full flat before/after snapshots to logAndPublish', async () => {
+  it('publishes persisted full before/after snapshots after the transaction', async () => {
     let capturedAudit = null
     const prisma = buildPrismaMock({
       invItem: {
@@ -477,12 +479,12 @@ describe('updateItem', () => {
       },
     })
     const activityBridge = {
-      logAndPublish: async (args) => { capturedAudit = args },
+      publishFromAudit: async (args) => { capturedAudit = args },
     }
     const svc = createInventoryService({ prisma, activityBridge })
     await svc.updateItem(ITEM_ID, { purchasePrice: 150 }, COMPANY_ID)
 
-    assert.ok(capturedAudit, 'logAndPublish was called')
+    assert.ok(capturedAudit, 'publishFromAudit was called')
     assert.equal(capturedAudit.auditEntry.action, 'inventory.item.updated')
     assert.equal(capturedAudit.auditEntry.before.purchasePrice, 100)
     assert.equal(capturedAudit.auditEntry.after.purchasePrice, 150)

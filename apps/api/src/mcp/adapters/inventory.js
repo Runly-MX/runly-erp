@@ -29,7 +29,7 @@ export function toolOutputFor(name) {
     runly_whoami: z.object({ id: z.uuid(), name: z.string(), clientId: z.string(), scopes: z.array(z.string()), resource: z.string().url() }),
     runly_companies_list: z.object({ companies: z.array(z.object({ id: z.uuid(), name: z.string() })) }),
     runly_modules_list: z.object({ modules: z.array(jsonObject) }),
-    runly_module_schema: z.object({ moduleKey: z.string(), name: z.string(), operations: z.array(jsonObject), discoveryOnly: z.boolean().optional(), entities: z.array(jsonObject).optional() }),
+    runly_module_schema: z.object({ moduleKey: z.string(), name: z.string(), operations: z.array(jsonObject), contractVersion: z.number().optional(), capabilities: z.array(jsonObject).optional(), discoveryOnly: z.boolean().optional(), entities: z.array(jsonObject).optional() }),
     runly_inventory_search: z.object({ items: z.array(itemOutput), total: z.number().int(), page: z.number().int(), limit: z.number().int() }),
     runly_inventory_get: z.object({ item: itemOutput.extend({ description: z.string().nullable(), notes: z.string().nullable(), purchaseDate: z.string().nullable(), warrantyExpiry: z.string().nullable(), conditionName: z.string().nullable(), customValues: z.array(jsonObject).nullable() }) }),
     runly_inventory_catalogs: z.object({ brands: z.array(jsonObject), categories: z.array(jsonObject), locations: z.array(jsonObject), conditions: z.array(jsonObject), statuses: z.array(z.string()), fields: z.array(jsonObject), models: z.array(jsonObject), limitPerCatalog: z.number().int() }),

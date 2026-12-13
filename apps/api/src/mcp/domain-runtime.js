@@ -75,7 +75,7 @@ export function createDomainRuntime({ prisma, config, registry }) {
       catch (error) { if (error.code !== 'P2002') throw error; }
     }
     return { proposalId: id, status: 'approval_required', moduleKey, operation: key, preview: prepared.preview,
-      proposed: { moduleKey, companyId: args.companyId, operation: key, input: payload.input, resolved: prepared.input, before: prepared.revision, effects: adapter.effects ?? ['Modificar datos internos; generar auditoría.'] },
+      proposed: { moduleKey, companyId: args.companyId, operation: key, input: adapter.compactProposal ? adapter.compactProposal(prepared) : payload.input, resolved: adapter.compactProposal ? adapter.compactProposal(prepared) : prepared.input, before: prepared.revision, effects: adapter.effects ?? ['Modificar datos internos; generar auditoría.'] },
       expiresIn: 600, approvalUrl: `${config.web}/app/mcp?proposal=${id}` };
   }
   async function proposalContext(p, db = prisma) {
@@ -132,17 +132,28 @@ export function createDomainRuntime({ prisma, config, registry }) {
       const db = transactionClient(tx), store = createMcpState(db);
       await store.lock('grant', auth.grantId);
       await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`mcp:${moduleKey}:${args.companyId}`}, 0))::text AS locked`;
+      const persistent = registry.create(moduleKey, db).persistentReceipt ? await store.get('inventory-receipt', `inventory-receipt:${args.proposalId}`, { expired: true }) : null;
+      if (persistent) {
+        const receipt = persistent.payload;
+        insist(receipt.moduleKey === moduleKey && receipt.scope === scope && receipt.companyId === args.companyId && receipt.authUserId === auth.authUserId && receipt.grantId === auth.grantId, 'proposal_mismatch', 'Recibo no disponible.', 403);
+        const { adapter, actx } = await proposalContext({ ...receipt, scopes: auth.scopes }, db);
+        await adapter.authorizeReceipt(receipt, actx);
+        return adapter.presentResult ? adapter.presentResult(receipt.result) : receipt.result;
+      }
       const row = await store.lock('proposal', args.proposalId), p = row.payload;
       insist(p.version === 2 && p.moduleKey === moduleKey && p.scope === scope && p.grantId === auth.grantId && p.authUserId === auth.authUserId && p.companyId === args.companyId, 'proposal_mismatch', 'Propuesta no disponible.', 403);
       const { adapter, definition, actx } = await proposalContext({ ...p, scopes: auth.scopes }, db);
-      if (p.result) return p.result;
+      if (p.result) { if (adapter.authorizeReceipt) await adapter.authorizeReceipt({ ...p, targets: adapter.receiptTargets(p.prepared) }, actx); return adapter.presentResult ? adapter.presentResult(p.result) : p.result; }
       insist(p.approved && !p.rejected, 'approval_required', 'Aprueba la propuesta en Runly antes de ejecutarla.', 403);
+      if (adapter.lock) await adapter.lock(definition, p.prepared, actx);
       const fresh = await prepareDefinition(adapter, definition, p.input, actx);
       insist(fingerprint(fresh) === p.fingerprint, 'proposal_stale', 'El recurso o sus relaciones cambiaron. Prepara otra propuesta.', 409);
       const result = { operation: p.operation, result: wire(await definition.execute(fresh.input, actx)) };
+      if (adapter.persistentReceipt) result.result.operationId = args.proposalId;
       await db.auditLog.create({ data: { companyId: p.companyId, actorId: actx.actorProfileId, moduleKey, action: `mcp.${p.operation}`, metadata: { proposalHash: digest(args.proposalId), clientId: auth.clientId }, after: result } });
       await store.save(row, { ...p, result });
-      return result;
+      if (adapter.persistentReceipt) await store.put('inventory-receipt', `inventory-receipt:${args.proposalId}`, { version: 2, moduleKey, scope, companyId: p.companyId, authUserId: p.authUserId, grantId: p.grantId, operation: p.operation, targets: adapter.receiptTargets(fresh), result }, 31536000000);
+      return adapter.presentResult ? adapter.presentResult(result) : result;
       }, { timeout: 30000, isolationLevel: 'Serializable' });
     } catch (error) {
       const serialized = error.code === 'P2034' || error.code === 'P2010' && (error.meta?.code === '40001' || error.meta?.driverAdapterError?.cause?.originalCode === '40001');

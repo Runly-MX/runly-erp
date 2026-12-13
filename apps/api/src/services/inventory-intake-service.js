@@ -234,7 +234,7 @@ export function createInventoryIntakeService({ prisma, env = process.env, vision
           if (prop === '$transaction') return fn => fn(tx);
           return target[prop];
         } });
-        const service = createInventoryService({ prisma: transactionalClient, activityBridge: noopBridge });
+        const service = createInventoryService({ prisma: transactionalClient, withinTransaction: true, activityBridge: noopBridge });
         const items = [];
         for (const [index, unit] of checked.data.units.entries()) {
           const evidence = checked.proofs.filter(p => unit.sourceImageIds.includes(p.imageId)).map(({ imageId, model, observations }) => ({ imageId, model, observations }));

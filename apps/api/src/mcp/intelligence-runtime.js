@@ -13,6 +13,9 @@ import { extractIdentifiers } from '../services/content-intelligence/record-link
 import { intelligenceTools } from './intelligence-tools.js';
 import { createIntelligenceJobs, pageRows } from './intelligence-jobs.js';
 import { ATTACHMENT_TARGETS, createAttachmentTargets } from './attachment-targets.js';
+import { createInventorySchema } from '../services/intelligence/inventory-schema.js';
+import { createInventoryQuery } from '../services/intelligence/inventory-query.js';
+import { createInventorySelections } from '../services/intelligence/inventory-selections.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, download = readCatalogBytes }) {
@@ -55,6 +58,14 @@ export function createIntelligenceRuntime({ prisma, config, supabaseAdmin, downl
     if (s.fileId) {
       const f = await authorizedFile(ctx, s.fileId);
       insist(f.contentRevision === s.revision, 'source_changed', 'El archivo cambió. Analízalo de nuevo.', 409);
+    }
+    if (s.inventorySelection) {
+      insist(ctx.auth.scopes.includes('inventory:read'), 'insufficient_scope', 'Se requiere inventory:read para esta fuente.', 403);
+      await ctx.access.module(ctx.a, 'runly.inventory');
+      const metadata = createInventorySchema({ prisma }), scopedQuery = createInventoryQuery({ prisma, metadata });
+      const selections = createInventorySelections({ prisma, metadata, query: scopedQuery, sourceReader: async (_a, id) => { const v = await load(ctx, id, { depth: depth + 1 }); return { ...v.source, document: v.document }; } });
+      const b = await selections.batch({ ...ctx.a, selectionBinding: ctx.scope }, s.inventorySelection.selectionId, s.inventorySelection.offset, s.inventorySelection.limit);
+      insist(b.row.payload.selectionHash === s.inventorySelection.selectionHash, 'source_changed', 'La selección de Inventarios cambió.', 409);
     }
     let document = s.document;
     if (s.tempJobId) document = { ...document, ...await content.temp.status({ companyId: ctx.scope.companyId, profileId: ctx.a.actorProfileId }, hash(ctx.auth.grantId), s.tempJobId, { unit, includeGeometry: unit != null }) };

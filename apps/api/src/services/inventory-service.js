@@ -108,7 +108,7 @@ export function buildAutoItemName({ brandName, typeName, model, assetTag }) {
   return (name || `Activo ${clean(assetTag)}`.trim()).slice(0, 255);
 }
 
-export function createInventoryService({ prisma, activityBridge }) {
+export function createInventoryService({ prisma, activityBridge, withinTransaction = false }) {
   const economicProjection = createInventoryEconomicProjection({ prisma });
   const inventorySearch = createInventorySearch({ prisma });
   const bridge =
@@ -406,6 +406,13 @@ export function createInventoryService({ prisma, activityBridge }) {
 
   async function createItem(data, companyId, creatorId, { afterWrite = null, scope = null } = {}) {
     assertCompany(companyId);
+    if (!withinTransaction) {
+      const afterCommit = [];
+      const item = await prisma.$transaction(tx => createItemInTransaction(tx, data, companyId, creatorId, afterCommit, { afterWrite, scope }), { timeout: 30000 });
+      for (const publish of afterCommit) { try { await publish(); } catch { /* Realtime remains best effort after the durable audit. */ } }
+      return item;
+    }
+    await prisma.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`inventory-intake:${companyId}`},0))::text`;
     await assertRefInCompany('invCategory', data.categoryId, companyId, 'El tipo');
     await assertRefInCompany('invBrand', data.brandId, companyId, 'La marca');
     await assertRefInCompany('invLocation', data.locationId, companyId, 'La ubicacion');
@@ -551,7 +558,7 @@ export function createInventoryService({ prisma, activityBridge }) {
       if (prop === '$transaction') return fn => fn(tx);
       return target[prop];
     } });
-    const service = createInventoryService({ prisma: client, activityBridge: {
+    const service = createInventoryService({ prisma: client, withinTransaction: true, activityBridge: {
       logAndPublish: async entry => { pending.push(entry); },
     } });
     const item = await service.createItem(data, companyId, creatorId, options);
@@ -565,6 +572,22 @@ export function createInventoryService({ prisma, activityBridge }) {
   // actorAuthId: the editor's auth user id (audit trail actor).
   async function updateItem(id, data, companyId, { afterWrite = null, actorAuthId = null, scope = null } = {}) {
     assertCompany(companyId);
+    if (!withinTransaction) {
+      const pending = [], afterCommit = [];
+      const updated = await prisma.$transaction(async tx => {
+        const client = new Proxy(tx, { get(target, prop) { return prop === '$transaction' ? fn => fn(tx) : target[prop]; } });
+        const service = createInventoryService({ prisma: client, withinTransaction: true, activityBridge: { logAndPublish: async entry => { pending.push(entry); } } });
+        const item = await service.updateItem(id, data, companyId, { afterWrite, actorAuthId, scope });
+        for (const { auditEntry, hint } of pending) {
+          const audit = await tx.auditLog.create({ data: { ...auditEntry, companyId } });
+          afterCommit.push(() => bridge.publishFromAudit?.({ auditEntry: audit, hint, companyId }));
+        }
+        return item;
+      }, { timeout: 30000 });
+      for (const publish of afterCommit) { try { await publish(); } catch { /* Realtime remains best effort after the durable audit. */ } }
+      return updated;
+    }
+    await prisma.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`inventory-intake:${companyId}`},0))::text`;
     const actorProfileId = await resolveProfileId(actorAuthId);
     const existing = await prisma.invItem.findFirst({
       where: { id, companyId, enabled: true },

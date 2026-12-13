@@ -29,11 +29,12 @@ test('universal registry requires authorization, isolates descriptions and versi
 
 test('all existing transport tools remain and inventory is described without execution', () => {
   const r = createCapabilityRegistry({ prisma: {} });
-  assert.equal(r.tools.filter(t => !t.intelligence && !['runly_files_prepare', 'runly_files_commit'].includes(t.name)).length, 67);
+  assert.equal(r.tools.filter(t => !t.intelligence && t.domain !== 'inventory' && !['runly_files_prepare', 'runly_files_commit'].includes(t.name)).length, 67);
   const baseline = JSON.parse(readFileSync(new URL('./legacy-tool-names.json', import.meta.url), 'utf8'));
   assert.deepEqual(r.tools.filter(t => baseline.names.includes(t.name)).map(t => t.name).sort(), baseline.names);
-  assert.equal(r.tools.length, 71);
+  assert.equal(r.tools.length, 74);
   const capabilities = r.universal.list({ moduleKey: 'runly.inventory', can: () => true, scopes: ['inventory:read'] });
-  assert.equal(capabilities.length, 4);
+  assert.equal(capabilities.filter(c => c.transportTool !== 'runly_inventory_query').length, 4);
+  assert.ok(capabilities.some(c => c.operation === 'inventory_deep_search'));
   assert.ok(capabilities.every(c => c.approvalPolicy === 'none' && c.effectivePermission));
 });
