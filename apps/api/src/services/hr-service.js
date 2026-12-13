@@ -5,6 +5,7 @@ import {
   hrEmployeeCreateSchema,
   hrEmployeeUpdateSchema,
 } from "@runly/validators";
+import { splitSearchTerms } from "../lib/search-tokens.js";
 import { createActivityService } from "./activity-service.js";
 import { withAfterWrite } from "./connections/after-write.js";
 import { createActivityBridge } from "./activity-bridge.js";
@@ -86,19 +87,22 @@ function normalizeEmployeePayload(data) {
 
 // connectionMatchIds: employees matched by connected fields (Connections).
 function buildSearchWhere(search, connectionMatchIds = []) {
-  const query = String(search ?? "").trim();
-  if (!query) return {};
+  // "a, b": every comma separated term is searched on its own and the matches are merged.
+  const terms = splitSearchTerms(search);
+  if (!terms.length) return {};
   return {
     OR: [
       ...(connectionMatchIds.length ? [{ id: { in: connectionMatchIds } }] : []),
-      { firstName: { contains: query, mode: "insensitive" } },
-      { lastName: { contains: query, mode: "insensitive" } },
-      { employeeCode: { contains: query, mode: "insensitive" } },
-      { workEmail: { contains: query, mode: "insensitive" } },
-      { personalEmail: { contains: query, mode: "insensitive" } },
-      { jobTitle: { contains: query, mode: "insensitive" } },
-      { department: { contains: query, mode: "insensitive" } },
-      { notesMarkdown: { contains: query, mode: "insensitive" } },
+      ...terms.flatMap((query) => [
+        { firstName: { contains: query, mode: "insensitive" } },
+        { lastName: { contains: query, mode: "insensitive" } },
+        { employeeCode: { contains: query, mode: "insensitive" } },
+        { workEmail: { contains: query, mode: "insensitive" } },
+        { personalEmail: { contains: query, mode: "insensitive" } },
+        { jobTitle: { contains: query, mode: "insensitive" } },
+        { department: { contains: query, mode: "insensitive" } },
+        { notesMarkdown: { contains: query, mode: "insensitive" } },
+      ]),
     ],
   };
 }

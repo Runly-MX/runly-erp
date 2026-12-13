@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto'
 
 // LIKE patterns use '!' as their escape character (ESCAPE '!').
+// "a, b": comma separated terms are OR-ed.
+export const splitSearchTerms = (text) => [...new Set(String(text ?? '').split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean))].slice(0, 100)
 export const escapeLike = (text) => String(text).replace(/[!%_]/g, '!$&')
 const ns = (ctx) => `${ctx.companyId}:${ctx.moduleKey}`
 
@@ -100,7 +102,7 @@ export function createPgStore({ pool, statementTimeoutMs = 2000 }) {
       const p = (v) => { args.push(v); return `$${args.length}` }
       const where = ['company_id=$1', 'module_key=$2', 'entity=$3', 'deleted_at IS NULL']
       for (const [key, value] of filters) where.push(`data->>${p(key)} = ${p(String(value))}`)
-      if (search?.keys.length) { const like = p(`%${escapeLike(search.text)}%`); where.push(`(${search.keys.map((k) => `data->>${p(k)} ILIKE ${like} ESCAPE '!'`).join(' OR ')})`) }
+      if (search?.keys.length) { const likes = splitSearchTerms(search.text).map((t) => p(`%${escapeLike(t)}%`)); if (likes.length) where.push(`(${search.keys.flatMap((k) => likes.map((like) => `data->>${p(k)} ILIKE ${like} ESCAPE '!'`)).join(' OR ')})`) }
       const order = sort ? `data->${p(sort.key)} ${sort.dir === 'desc' ? 'DESC' : 'ASC'} NULLS LAST, created_at DESC` : 'created_at DESC'
       const { rows } = await pool.query(`SELECT *, count(*) OVER()::int AS __total FROM ${S}.record WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${Math.trunc(limit)} OFFSET ${Math.trunc(offset)}`, args)
       return { rows: rows.map(map), total: rows[0]?.__total ?? 0 }

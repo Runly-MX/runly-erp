@@ -2,7 +2,7 @@
 // All user text travels as bound parameters (Prisma.sql); column lists, table
 // names and ORDER BY fragments are trusted code, never user input.
 import { Prisma } from "@prisma/client";
-import { tokenizeSearch, likeAny, likePattern, escapeLike, normColumn } from "../../lib/search-tokens.js";
+import { tokenizeSearch, splitSearchTerms, likeAny, likePattern, escapeLike, normColumn } from "../../lib/search-tokens.js";
 
 const LIKE_ESCAPE = Prisma.raw("'" + String.fromCharCode(92) + "'");
 
@@ -47,9 +47,10 @@ export function tokensWhere(tokens, columns, extras) {
 //   from: trusted SQL string or Prisma.Sql; select/orderBy: trusted SQL strings; scope: Prisma.Sql boolean.
 //   titleColumn drives relevance (prefix match first), orderBy breaks ties.
 export async function tokenSearch(prisma, { q, from, select, scope, columns, extras, titleColumn, orderBy, limit, map }) {
-  const tokens = tokenizeSearch(q);
-  if (!tokens.length) return { items: [], total: 0 };
-  const first = escapeLike(tokens[0]);
+  // "a, b": comma separated terms are alternatives (OR); inside one term every word must match.
+  const groups = splitSearchTerms(q).map((part) => tokenizeSearch(part)).filter((g) => g.length);
+  if (!groups.length) return { items: [], total: 0 };
+  const first = escapeLike(groups[0][0]);
   const rank = titleColumn
     ? Prisma.sql`CASE WHEN ${normColumn(titleColumn)} LIKE ${`${first}%`} ESCAPE ${LIKE_ESCAPE} THEN 0
         WHEN ${normColumn(titleColumn)} LIKE ${`%${first}%`} ESCAPE ${LIKE_ESCAPE} THEN 1 ELSE 2 END`
@@ -57,7 +58,7 @@ export async function tokenSearch(prisma, { q, from, select, scope, columns, ext
   const rows = await prisma.$queryRaw(Prisma.sql`
     SELECT ${Prisma.raw(select)}, COUNT(*) OVER() AS search_total
     FROM ${typeof from === "string" ? Prisma.raw(from) : from}
-    WHERE ${scope} AND ${tokensWhere(tokens, columns, extras)}
+    WHERE ${scope} AND (${Prisma.join(groups.map((g) => Prisma.sql`(${tokensWhere(g, columns, extras)})`), ' OR ')})
     ORDER BY ${rank}, ${Prisma.raw(orderBy)}
     LIMIT ${Number(limit) || 5}`);
   const list = Array.isArray(rows) ? rows : [];

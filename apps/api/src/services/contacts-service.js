@@ -1,4 +1,5 @@
 import { contactUpsertSchema, GENERIC_RFCS, normalizeRfc } from "@runly/validators";
+import { splitSearchTerms } from "../lib/search-tokens.js";
 import {
   replaceContactCollections,
   withLegacyChannels,
@@ -17,10 +18,11 @@ class ContactsServiceError extends Error {
 }
 
 function buildSearchWhere(search) {
-  const query = String(search ?? "").trim();
-  if (!query) return {};
+  // "a, b": every comma separated term is searched on its own and the matches are merged.
+  const terms = splitSearchTerms(search);
+  if (!terms.length) return {};
   return {
-    OR: [
+    OR: terms.flatMap((query) => [
       { name: { contains: query, mode: "insensitive" } },
       { legalName: { contains: query, mode: "insensitive" } },
       { email: { contains: query, mode: "insensitive" } },
@@ -31,7 +33,7 @@ function buildSearchWhere(search) {
       { tags: { has: query } },
       { channels: { some: { value: { contains: query, mode: "insensitive" } } } },
       { persons: { some: { name: { contains: query, mode: "insensitive" } } } },
-    ],
+    ]),
   };
 }
 
