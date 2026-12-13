@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "contract": "studio-realtime-1",
-  "version": "2026.12.11.1",
+  "version": "2026.12.13.1",
   "files": {
     ".env.local.example": {
       "sha256": "459c1d99bb69d0c0d87343e6aea4735a26634f02967f591a5056a9443094ab3a",
@@ -264,13 +264,14 @@
       ]
     },
     "lib/trusted-proxies.mjs": {
-      "sha256": "c641f744d7fc43a43bfc809d7c3706d089391f6277e8d5de10f4ad8b433f4b9d",
+      "sha256": "b8bb35ca9ada44de6b8f76a24dbd10eef1a8b6cbcdb089404b90c103314e7e02",
       "modes": [
         "local",
         "external"
       ],
       "legacyGitBlobs": [
-        "604b58301dca12dc113aafa949cbd9624e06a118"
+        "604b58301dca12dc113aafa949cbd9624e06a118",
+        "b8ca5c13c8259254b830e091feba88b5a4f834b0"
       ]
     },
     "lib/firebase-config.mjs": {
