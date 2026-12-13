@@ -1,0 +1,74 @@
+{
+  "synthetic": true,
+  "expectedRows": [
+    {
+      "serial": "000001-DEMO",
+      "model": "DEMO55",
+      "inches": "55"
+    },
+    {
+      "serial": "000002-DEMO",
+      "model": "DEMO55",
+      "inches": "55"
+    },
+    {
+      "serial": "000003-DEMO",
+      "model": "DEMO75",
+      "inches": "75"
+    },
+    {
+      "serial": "O0I1S5B8",
+      "model": "AMBIGUOUS",
+      "inches": "0"
+    }
+  ],
+  "observedRows": 5,
+  "checks": {
+    "duplicateCsvKey": "000002-DEMO",
+    "discrepancyKey": "000003-DEMO",
+    "unexpectedKey": "999999-EXTRA",
+    "ambiguous": "O0I1S5B8",
+    "candidateOnly": "000003-DEM0",
+    "heicTruth": [
+      "ABC123XYZ"
+    ],
+    "physicalValidation": false
+  },
+  "files": [
+    {
+      "name": "expected.pdf",
+      "bytes": 1045,
+      "sha256": "81a2ec039aa5de42bea9ffcc93601c7688ae4aae2f3f27a495a7fc04c15bacc7"
+    },
+    {
+      "name": "observed.csv",
+      "bytes": 136,
+      "sha256": "3ff5556474d0168703f79e87409a380ed0ee8331fef471441e84127fd3d9f0a0"
+    },
+    {
+      "name": "expected.xlsx",
+      "bytes": 6618,
+      "sha256": "1bc2368eefbe77f74f26f7458b3dca87166a9b6f5dda1104ea870374af90c895"
+    },
+    {
+      "name": "identifiers.txt",
+      "bytes": 147,
+      "sha256": "97d8a13ba51b80097a8d20e6dbd93a67330d732381b59442d3d752a51c77b84c"
+    },
+    {
+      "name": "labels.png",
+      "bytes": 28447,
+      "sha256": "d757f4db738c3a372ac4b22c7258eceb52e12a7d0aedb1230cdd2b043935c6ac"
+    },
+    {
+      "name": "labels-duplicate.png",
+      "bytes": 28447,
+      "sha256": "d757f4db738c3a372ac4b22c7258eceb52e12a7d0aedb1230cdd2b043935c6ac"
+    },
+    {
+      "name": "labels.heic",
+      "bytes": 38284,
+      "sha256": "d9555aa3a12e519e7abf973c41a065f8e079c8157a9d0ed2dc9c21b571874750"
+    }
+  ]
+}
