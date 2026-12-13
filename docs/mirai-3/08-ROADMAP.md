@@ -1,5 +1,7 @@
 # Roadmap validado contra el repositorio
 
+Estado 2026-12-13: MI00, MI01-A y MI01-B completadas para su alcance local documentado; B queda APTO PARA MI01-C CON CONDICIONES. Próximo lote autorizado solo al solicitarse: MI01-C, ResultSet mínimo y preservación de conjuntos. El [desglose ampliado](16-ENTERPRISE-JOURNEYS.md) es normativo; las secciones antiguas conservan su carácter histórico/propuesto.
+
 **HIPÓTESIS / planificación**: rutas previstas, no autorización de cambios futuros. Conservar nombres MI00–MI14. Seguridad MI13 es un gate continuo desde MI01, no una fase aplazada al final. Adelantar contratos mínimos de memoria MI08 antes de planificación MI07 y conciliación durable MI06; entregar ampliación completa de memoria después. No bloquear mejoras de MI01 por todo el programa.
 
 Orden recomendado: MI01 → MI02 → MI03/MI04 → MI05 → contratos mínimos MI08 → MI06 → MI07 → MI08 completo → MI09/MI10 → MI11 → MI12 → cierre MI13 → MI14. Los `/` indican independencia conceptual, no permiso de modificar componentes concurrentemente.
@@ -115,4 +117,4 @@ Actualización 2026-12-12: MI01 se divide en A (admisión, contabilidad y causas
 
 ## Desglose normativo ampliado 2026-12-13
 
-La [tabla de fases y gates](16-ENTERPRISE-JOURNEYS.md) sustituye el desglose anterior: incorpora MI01-E, MI02-A/B/C/D y MI07-A/B/C. Conserva MI00/MI01-A completadas; exige los objetivos A/B al cerrar MI03 y D al cerrar MI07. Es ampliaci?n documental, sin implementar fases posteriores a B.
+La [tabla de fases y gates](16-ENTERPRISE-JOURNEYS.md) sustituye el desglose anterior: incorpora MI01-E, MI02-A/B/C/D y MI07-A/B/C. Conserva MI00/MI01-A completadas; exige los objetivos A/B al cerrar MI03 y D al cerrar MI07. Es ampliación documental, sin implementar fases posteriores a B.

@@ -86,3 +86,9 @@ La tabla y las métricas anteriores se conservan como evidencia MI00; no se rege
 | F10 / F15 | Pendientes de MI01-C/MI08; solo se garantiza conservar resultados ya disponibles ante las nuevas interrupciones |
 
 Evidencia: [362 pruebas](evidence/mi01a-verification.json), [20 escenarios sintéticos](evidence/mi01a-profile.json) e [informe](14-MI01A-REPORT.md). No se corrigieron NLP, procesamiento documental, indexación ni conciliación en esta subfase.
+
+## Estado después de MI01-B — 2026-12-13
+
+F01/F02: límites estrictos con procedencia diferenciada, preferencia adaptable solo por opt-in, recuperación de contexto/capacidades conocida y acotada. F09: evaluación común de custom y rechazo de requisitos desconocidos externos; excepciones iniciales de compatibilidad local/visión explícitas. Circuito Groq ya afecta al plan. F16: diagnóstico de perfil/pin/capacidad/selección/recuperación en selection/v2, sin contenido. F19: guard de autorización y frescura antes de enviar, intersección de clases y bloqueo de expansión por historial desconocido. No se acredita clasificación retroactiva universal ni revocación productiva con caches reales.
+
+F10/F15 siguen para MI01-C/MI08: tarjetas y transcript conservados no equivalen a ResultSets persistentes o reanudación completa. Los hallazgos lingüísticos, CRUD universal, documentos y conciliación no se declaran resueltos por routing. Evidencia: [426 pruebas](evidence/mi01b-verification.json), [31 escenarios pareados](evidence/mi01b-profile.json) e [informe B](17-MI01B-REPORT.md).

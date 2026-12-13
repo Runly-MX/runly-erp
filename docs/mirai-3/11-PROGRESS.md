@@ -1,11 +1,25 @@
 # Progreso y traspaso
 
+## Cierre de MI01-B — 2026-12-13
+
+**Implementada localmente. APTO PARA MI01-C CON CONDICIONES.** MI01 completa sigue pendiente. Leer [15](15-MI01B-SPEC.md), [16](16-ENTERPRISE-JOURNEYS.md), [17](17-MI01B-REPORT.md) y [18](18-MI01B-TEST-MATRIX.md). Los cierres A/MI00 siguientes son históricos.
+
+- Commits propios: `c3ef0e22c` roadmap/journeys, `49b117b00` capacidades/selección/política, `8546ef6b0` recuperación/contexto/guardas, `1ab8b503d` matriz/pruebas/evidencia. El commit documental que incorpora este cierre se identifica con `git log --oneline -- docs/mirai-3/17-MI01B-REPORT.md`.
+- Verificación: **426/426**, 52 archivos, sin omitidas, 24 fuentes estables; **64 pruebas nuevas**. ESLint dirigido, diff-check y enlaces locales aprobados. Privacidad final: **9,704 archivos revisados, cero hallazgos** con documentación/evidencia propia staged. Hashes finales sin deriva.
+- Comparación: 31 escenarios pareados ×25 =775 operaciones por versión, todas sintéticas. Completadas A325/B375, recuperadas A150/B200, anticipadas B25, envíos A750/B800. 100 llamadas de cuatro cohortes evitadas, pero 50 envíos netos adicionales por recuperación. Sin ahorro financiero acreditado. Tiempos locales puros y máximos teóricos en evidencia; no producción.
+- Compatibilidad: profiles/pins preservados; adaptive opt-in no levanta límites explícitos ni acumulado. Recovery de contexto una vez por operación; 413/invalid/cancelación/texto parcial no escalan. Custom desconocido y expansión externa con historial sin procedencia se tratan conservadoramente. PFM mantiene prueba inicial y validación heredadas.
+- Git: main, sin push/PR/publicación/despliegue. Base `8614e92d5`; cambios ajenos sobre MCP/intelligence/POS/lock preservados, no incluidos. Cierre exige cero cambios propios pendientes, no árbol global limpio.
+- Recursos: ningún servicio, DB compartida, laboratorio, Docker, imagen, contenedor, red, volumen, dependencia ni migración iniciados/creados. Solo Node de pruebas/perfilado, finalizados. Baseline Git en memoria; sin árboles/dependencias duplicados. Logs privados intermedios propios eliminados al cierre; fuentes/evidencia final acotadas conservadas por reproducibilidad. Los dos JSON finales suman 47,770 bytes; ninguna capa Docker compartida ni VHDX alterado.
+- Pendientes: configuración efectiva y despliegue autorizado, catálogos/capacidades/precios reales, metadatos locales, procedencia de historial antiguo, frescura/cache de autorización, UI/SSE/DB/Storage coordinados y certificación MI01-E. No iniciar C/D/E/MI02 sin solicitud.
+
+Para MI01-C: revisar Git y sesiones, comprobar hashes de B, diseñar ResultSet mínimo con selección estable/revisiones/TTL/ACL/paginación y conservación completa de resultados. «Todos estos» nunca amplía la selección al reejecutar una consulta. No usar mocks de escritura de B como evidencia de CRUD implementado.
+
 ## Cierre de MI01-A — 2026-12-12
 
 **Implementada localmente. APTO PARA MI01-B CON CONDICIONES.** No MI01 completa. Leer [especificación](13-MI01A-SPEC.md) e [informe](14-MI01A-REPORT.md) antes del siguiente trabajo; la sección posterior conserva el cierre histórico MI00.
 
 - Commits funcionales: `443bff834`, 22 archivos propios, y `30d82124e`, precisión de la reserva efectiva de salida en errores/visión. Otro commit separado incorpora scripts de perfilado/verificación, documentación y evidencia de MI01-A; identificar con `git log --oneline -- docs/mirai-3/14-MI01A-REPORT.md`.
-- Verificación: 362/362 pruebas en 50 archivos, sin omitidas, 17 hashes de fuente estables. ESLint dirigido y diff-check aprobados. Privacidad final: 9,665 archivos revisados, cero hallazgos con documentaci?n y evidencias staged.
+- Verificación: 362/362 pruebas en 50 archivos, sin omitidas, 17 hashes de fuente estables. ESLint dirigido y diff-check aprobados. Privacidad final: 9,665 archivos revisados, cero hallazgos con documentación y evidencias staged.
 - Mediciones: 20 escenarios × 25 repeticiones, con proveedores simulados; 275 operaciones completadas y 225 detenidas deliberadamente. Cinco rondas con instrucciones duplicadas completan tras compactación exacta, sin subir 12k. No se probaron preguntas empresariales reales ni se atribuye ahorro económico.
 - Recursos: ningún servicio, DB, Docker, imagen, contenedor, red, volumen, instalación, PDF ni laboratorio creados. Procesos Node de pruebas/perfilado finalizados; solo fuentes y evidencia final pequeña se conservan. Ningún temporal privado que eliminar.
 - Git: main, sin push/PR/despliegue; manifests/lock, MCP/archivos y artefactos de otras sesiones conservados. No incluirlos al continuar. El registro privado de sesión se marca cerrado al terminar.

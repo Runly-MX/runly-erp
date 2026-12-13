@@ -65,4 +65,4 @@ No usar una única cifra de tokens como presupuesto de todos los recursos. La ad
 
 ## Contratos empresariales aprobados 2026-12-13
 
-[ResultSet y ejecuci?n empresarial](16-ENTERPRISE-JOURNEYS.md) ampl?a los contratos propuestos: consultas din?micas, resultados de lectura, selecci?n estable, snapshot autorizado y propuesta son objetos distintos. La IA interpreta/planifica; Runly autoriza/ejecuta/verifica. Ning?n identificador de conjunto concede permiso. Las clases conocidas de privacidad ya se propagan desde MI01-A; el riesgo hist?rico arriba queda acotado por esa implementaci?n y por sus limitaciones de procedencia documentadas.
+[ResultSet y ejecución empresarial](16-ENTERPRISE-JOURNEYS.md) amplía los contratos propuestos: consultas dinámicas, resultados de lectura, selección estable, snapshot autorizado y propuesta son objetos distintos. La IA interpreta/planifica; Runly autoriza/ejecuta/verifica. Ningún identificador de conjunto concede permiso. Las clases conocidas de privacidad ya se propagan desde MI01-A; el riesgo histórico arriba queda acotado por esa implementación y por sus limitaciones de procedencia documentadas.

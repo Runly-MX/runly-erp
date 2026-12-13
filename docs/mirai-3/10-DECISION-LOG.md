@@ -50,6 +50,22 @@ La arquitectura existente puede sostener consultas exactas, OCR local, batches y
 
 No se cambió configuración efectiva de empresas ni se enviaron datos privados a proveedores. Detalle implementado y límites: [13](13-MI01A-SPEC.md), [14](14-MI01A-REPORT.md).
 
-## D25 ? Alcance empresarial ampliado (2026-12-13)
+## D25 — Alcance empresarial ampliado (2026-12-13)
 
-Decisi?n del propietario: [journeys A?E y roadmap](16-ENTERPRISE-JOURNEYS.md), registro/CRUD/lotes, planes intermodulares y reversi?n viable. Se documentan ResultSets desde MI01-C, sin crearlos en MI01-B. Interpretaci?n del modelo separada de validaci?n/autorizaci?n/ejecuci?n/verificaci?n de Runly.
+Decisión del propietario: [journeys A–E y roadmap](16-ENTERPRISE-JOURNEYS.md), registro/CRUD/lotes, planes intermodulares y reversión viable. Se documentan ResultSets desde MI01-C, sin crearlos en MI01-B. Interpretación del modelo separada de validación/autorización/ejecución/verificación de Runly.
+
+## Decisiones MI01-B — 2026-12-13
+
+| ID | Decisión y efecto |
+|---|---|
+| D26 | Requisitos estructurados de servidor y medición real; sin classifier externo obligatorio ni palabras mágicas para elegir modelo |
+| D27 | Conservar pins heredados/caller y preferencias existentes; añadir pinned explícito para tarea y diagnóstico de migración, sin editar configuración real |
+| D28 | Contexto adaptable solo por opt-in y sin perfil explícito; trabajo/dinero/privacidad siguen estrictos; clamp custom de empresa por instancia |
+| D29 | Capacidad conocida/desconocida diferenciada; custom externo con tools/structured/streaming desconocidos rechaza, pruebas iniciales heredadas local/visión acotadas |
+| D30 | Un cambio de recuperación de contexto por operación, plan sin ciclos, límites de intentos compartidos; 400 ordinario/413 ambiguo no escalan |
+| D31 | Un intento de transporte por llamada gateway y costo incierto conservado; no cambiar SQL de reservas ni crear créditos gratuitos |
+| D32 | Consultar circuito Groq y revalidar plan/política/empresa/guard antes de cada envío; freshness no verificable bloquea |
+| D33 | Historial/procedencia desconocidos bloquean ampliación externa durante recovery; no convertir autorización business en permiso documental |
+| D34 | Comparación A/B en memoria con fuentes Git y runtime sintético compartido, percentiles locales puros y costos teóricos explícitos; ninguna afirmación productiva |
+
+Contratos, excepciones y rollback: [15](15-MI01B-SPEC.md). Resultados y condiciones: [17](17-MI01B-REPORT.md).

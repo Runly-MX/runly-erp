@@ -1,5 +1,7 @@
 # RUNLY MIRAI 3.0 — Enterprise Intelligence
 
+Actualización 2026-12-13: **MI01-B implementada localmente; APTO PARA MI01-C CON CONDICIONES**. [Contrato y recuperación](15-MI01B-SPEC.md), [alcance empresarial ampliado](16-ENTERPRISE-JOURNEYS.md), [informe](17-MI01B-REPORT.md) y [matriz de pruebas](18-MI01B-TEST-MATRIX.md). MI00/MI01-A permanecen completadas; MI01 completa y fases posteriores siguen pendientes. Los cierres anteriores conservan su fecha y alcance histórico.
+
 Actualización 2026-12-12: **MI01-A implementada localmente; APTO PARA MI01-B CON CONDICIONES**. [Especificación](13-MI01A-SPEC.md) y [resultado de implementación](14-MI01A-REPORT.md). MI01 no se declara completa. El resto de este programa conserva la fotografía histórica y el alcance de MI00.
 
 MI00: auditoría y arquitectura objetivo. Fecha: 2026-12-12 (México). Base inspeccionada: `d3ee3caa4e0b48d99e277e1e7957981988958642`, rama `main`.
@@ -47,6 +49,6 @@ MI01 puede comenzar por pruebas y cambios locales del router. Antes de habilitar
 
 Recursos privados: el original de referencia quedó en su ubicación inicial; Git contiene únicamente métricas agregadas. No conservar texto, series, RFC ni rutas personales en las siguientes evidencias.
 
-## Ampliaci?n estrat?gica 2026-12-13
+## Ampliación estratégica 2026-12-13
 
-El alcance vigente es el agente empresarial de consulta, investigaci?n, planificaci?n y ejecuci?n autorizada. V?anse [journeys A?E, ResultSet y roadmap ampliado](16-ENTERPRISE-JOURNEYS.md). MI00 y MI01-A permanecen completadas. Esta sesi?n implementa exclusivamente MI01-B; las nuevas fases son planificaci?n documental.
+El alcance vigente es el agente empresarial de consulta, investigación, planificación y ejecución autorizada. Véanse [journeys A–E, ResultSet y roadmap ampliado](16-ENTERPRISE-JOURNEYS.md). MI00 y MI01-A permanecen completadas. Esta sesión implementa exclusivamente MI01-B; las nuevas fases son planificación documental.
