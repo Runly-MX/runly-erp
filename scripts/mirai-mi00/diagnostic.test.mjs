@@ -68,11 +68,13 @@ test('presupuesto mensual agotado conserva ruta gratuita permitida', async () =>
   await createAiRouter({ runtime: runtime({ advanced: true, exhausted: true }), fetchImpl: async url => { calls.push(url); return ok(); } }).runTask({ task: 'mirai_chat', messages });
   assert.equal(calls.length, 1); assert.ok(calls[0].includes('groq'));
 });
-test('contexto obligatorio desbordado no produce mensajes; acumulado se agota antes del router', () => {
+test('MI01-A: entrada individual estricta y acumulado se distinguen antes del router (evidencia MI00 conservada)', () => {
   assert.equal(buildContext({ current: 'x'.repeat(20000) }).overflow, true);
   const budget = createOperationBudget();
+  // MI00 admitted ~4004 input tokens via its 1.5x tolerance. MI01-A enforces the declared 4000.
+  assert.equal(budget.admit([{ role: 'user', content: 'x'.repeat(12000) }], []), false);
   let admitted = 0;
-  while (budget.admit([{ role: 'user', content: 'x'.repeat(12000) }], [])) admitted++;
+  while (budget.admit([{ role: 'user', content: 'x'.repeat(11000) }], [])) admitted++;
   assert.ok(admitted > 0 && admitted < 5); assert.ok(budget.spent <= 12000);
 });
 test('resultado grande pierde su contenido completo en el contexto reducido', () => {

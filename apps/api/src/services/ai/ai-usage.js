@@ -1,6 +1,7 @@
 // AI usage telemetry (Home 3 Block C, MirAI 2.0 M1.0). Normalizes what an OpenAI-compatible provider reports,
 // collects one entry per model call of an operation (classifier apart, by task) and turns them into chat_mirai_run
 // columns. Unknown is NULL, never 0; reported and estimated tokens are kept apart. Never stores prompts or content.
+import { reasonOf, stopDiagnostic } from './ai-stop.js';
 
 // Conservative estimate when no tokenizer is available: Spanish averages ~3.5-4 characters per token, so chars / 3
 // over-counts on purpose; +4 per message for the role/framing overhead. Always labelled "estimated".
@@ -22,14 +23,33 @@ function contentTokens(content) {
 
 export function estimateMessageTokens(m) {
   const toolCalls = m?.tool_calls ? JSON.stringify(m.tool_calls) : "";
-  return MESSAGE_OVERHEAD_TOKENS + contentTokens(m?.content) + estimateTextTokens(toolCalls);
+  return MESSAGE_OVERHEAD_TOKENS + contentTokens(m?.content) + estimateTextTokens(toolCalls)
+    + estimateTextTokens(m?.tool_call_id) + estimateTextTokens(m?.name);
 }
 
-export function estimateRequestTokens(messages = [], tools = null) {
+export function estimateRequestTokens(messages = [], tools = null, options = {}) {
   let total = 0;
   for (const m of messages) total += estimateMessageTokens(m);
   if (tools?.length) total += estimateTextTokens(JSON.stringify(tools));
+  if (tools) total += estimateTextTokens(JSON.stringify(options.toolChoice ?? 'auto'));
+  if (options.jsonMode) total += estimateTextTokens(JSON.stringify({ type: 'json_object' }));
   return total;
+}
+
+// Shared logical payload estimate. Base64 size is never mistaken for image tokens.
+export function estimateRequest({ messages = [], tools = null, toolChoice, jsonMode = false, maxTokens = 0 } = {}) {
+  const sections = { instructions: 0, currentAndHistory: 0, toolResults: 0, toolCalls: 0, images: 0, tools: 0, format: 0 };
+  for (const m of messages) {
+    const images = Array.isArray(m.content) ? m.content.filter(p => p?.type === 'image_url').length * IMAGE_TOKENS : 0;
+    const calls = estimateTextTokens(m.tool_calls ? JSON.stringify(m.tool_calls) : '');
+    sections.images += images; sections.toolCalls += calls;
+    sections[m.role === 'tool' ? 'toolResults' : m.role === 'system' ? 'instructions' : 'currentAndHistory'] += estimateMessageTokens(m) - images - calls;
+  }
+  sections.tools = tools?.length ? estimateTextTokens(JSON.stringify(tools)) : 0;
+  sections.format = (tools ? estimateTextTokens(JSON.stringify(toolChoice ?? 'auto')) : 0)
+    + (jsonMode ? estimateTextTokens(JSON.stringify({ type: 'json_object' })) : 0);
+  return { estimated: true, estimatedInputTokens: Object.values(sections).reduce((a,b) => a+b,0),
+    reservedOutputTokens: maxTokens, toolCount: tools?.length ?? 0, sections };
 }
 
 const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
@@ -54,10 +74,13 @@ export function createAiMeter() {
     calls,
     // route (Block D, from ai-router runTask): gateway, effective upstream provider, generation id, costs in micro-USD
     // as strings (estimated from catalog prices; reported by the gateway; null = unknown), fallback, failure class.
-    record({ task, provider = null, model = null, usage = null, ms = null, attempts = null, estimatedInput = null, error = null, cancelled = false, route = null }) {
+    record({ task, provider = null, model = null, usage = null, ms = null, attempts = null, estimatedInput = null, error = null, cancelled = false, route = null, stop = null, reservedOutput = null, compaction = null }) {
       calls.push({
         task, provider, model, usage: normalizeUsage(usage), ms: count(ms), attempts: count(attempts),
-        estimatedInput: count(estimatedInput), ...(error ? { error: String(error).slice(0, 120) } : {}), ...(cancelled ? { cancelled: true } : {}),
+        estimatedInput: count(estimatedInput), reservedOutput: count(reservedOutput),
+        ...(error ? { error: reasonOf(error) } : {}), ...(cancelled ? { cancelled: true } : {}),
+        ...(stop ? { stop: stopDiagnostic(stop.stopReason, stop) } : {}),
+        ...(compaction ? { compaction: { removedInstructions: count(compaction.removedInstructions), removedTools: count(compaction.removedTools), recoveredTokens: count(compaction.recoveredTokens) } } : {}),
         ...routeFields(route),
       });
     },
@@ -102,6 +125,8 @@ export function runUsageColumns(meter, { feature, classifier = null, cancelled =
     classifier,
     cancelled: Boolean(cancelled),
     aiCalls: calls,
-    ...(context ? { context } : {}),
+    ...((context || meter?.operation?.tokenBudget) ? { context: { ...context,
+      ...(meter?.operation?.tokenBudget ? { operationId: meter.operation.id, admission: meter.operation.tokenBudget.report(),
+        selection: meter.operation.selection ?? null, stop: meter.operation.stop ?? null } : {}) } } : {}),
   };
 }

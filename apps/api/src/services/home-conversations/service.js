@@ -382,6 +382,12 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const searchLine = lastSearch ? `Ultima busqueda de la persona: «${String(lastSearch.q).slice(0, 120)}»${{ prefix: ' (empieza por)', suffix: ' (termina en)', contains: ' (contiene)' }[lastSearch.match] ?? ''}. Si pregunta por "eso", "esa laptop" o "donde esta", usa search_runly con ese dato.` : null;
     return {
       recent, retrieved, digest, references,
+      // Conservative classification labels only, no new memory or result storage contract.
+      dataClasses: [
+        ...((memory?.documents?.length || rows.some(r => r.metadata?.home?.kind === 'document')) ? ['documents'] : []),
+        ...([memory?.active, ...(memory?.contexts ?? [])].some(c => /^runly\.(pfm|ledger|purchases)$/.test(c?.plan?.module ?? ''))
+          || rows.some(r => r.metadata?.home?.uses?.some(u => /^runly\.(pfm|ledger|purchases)$/.test(u.module))) ? ['financial'] : []),
+      ],
       memory: [memory ? memoryLine(memory) : null, searchLine].filter(Boolean).join(' ') || null,
       documents: (memory?.documents ?? []).filter((d) => !d.expired && d.jobId),
       summaryUpto: cut && rows.length === RECENT_WINDOW ? cut.id : null,

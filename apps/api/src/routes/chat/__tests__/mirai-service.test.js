@@ -107,11 +107,13 @@ test("handleUserMessage: model calls get_recent_messages then answers", async ()
   assert.deepEqual(inserted, ["Resumen: Ana dijo hola."]);
 });
 
-test("handleUserMessage: 6-iteration cap -> graceful message", async () => {
+test("handleUserMessage: MI01-A accumulated input stops repeated tools before the round cap", async () => {
   const tc = [{ id: "c", type: "function", function: { name: "get_recent_messages", arguments: "{}" } }];
-  const { svc, inserted } = serviceForLoop({ fetchImpl: groqStub(Array(10).fill(assistantMsg("", tc))) });
+  const { svc, inserted, runs } = serviceForLoop({ fetchImpl: groqStub(Array(10).fill(assistantMsg("", tc))) });
   await svc.handleUserMessage({ companyId: "co1", conversationId: "mconv1", actorProfileId: "prof1", actorAuthUserId: "auth1", triggerMessageId: "um1" });
-  assert.match(inserted[0], /no pude terminar|mas concreto/i);
+  assert.match(inserted[0], /límite de esta operación/i);
+  assert.equal(runs[0].context.stop.stopReason, 'operation_input');
+  assert.ok(runs[0].context.admission.operationInputUsed <= 12000);
 });
 
 test("handleUserMessage: empty Groq answer -> error reply + audited", async () => {

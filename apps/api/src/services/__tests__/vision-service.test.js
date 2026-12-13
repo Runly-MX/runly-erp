@@ -160,7 +160,7 @@ describe("vision-service", () => {
     assert.equal(body.reasoning_effort, undefined);
   });
 
-  it("surfaces the full model_not_found body so the UI can show the real cause", async () => {
+  it("MI01-A preserves model_not_found as a typed cause without disclosing the provider body", async () => {
     const detail = JSON.stringify({
       error: {
         message:
@@ -178,7 +178,8 @@ describe("vision-service", () => {
     const svc = createVisionService({ env: { GROQ_API_KEY: "k" }, fetchImpl: fetchMock });
     await assert.rejects(
       () => svc.extractReceipt({ imageBase64: IMG, mimeType: "image/jpeg" }),
-      (e) => e instanceof VisionServiceError && e.status === 502 && e.message.includes("model_not_found"),
+      (e) => e instanceof VisionServiceError && e.status === 502 && e.stop.stopReason === 'unsupported_capability'
+        && !e.message.includes('model_not_found') && !e.message.includes('meta-llama'),
     );
   });
 });

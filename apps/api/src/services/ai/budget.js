@@ -4,6 +4,7 @@
 // limit: a new period only starts a new sum. Uncertain amounts (a call that may have been billed without a known
 // cost, an operation abandoned by a crash) stay counted until a reconciliation proves otherwise.
 import { sumMicro } from "./gateway/money.js";
+import { randomBytes } from 'node:crypto';
 
 export class BudgetError extends Error {
   constructor(message, reason) {
@@ -158,5 +159,5 @@ export function createAiBudget({ prisma, getBudget = () => null, now = () => new
 // then that input plus `rounds` full outputs instead of `rounds` times the first call.
 export function createOperation({ feature = "other", companyId = null, rounds = 1, inputTokens = null } = {}) {
   // pin: the effective configuration chosen at the first call, reused by every later round (never re-resolved mid-operation).
-  return { feature, companyId, rounds: Math.max(1, rounds), inputTokens, spendId: null, reservedMicro: 0n, spentMicro: 0n, pin: null };
+  return { id: `ai-${randomBytes(12).toString('hex')}`, feature, companyId, rounds: Math.max(1, rounds), inputTokens, spendId: null, reservedMicro: 0n, spentMicro: 0n, pin: null };
 }

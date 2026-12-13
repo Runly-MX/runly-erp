@@ -129,8 +129,10 @@ export function panelSystemPrompt({ actions = false, web = false } = {}) {
 // turn needs several tool rounds; say so instead of a generic error.
 // A request over the provider's token-per-request/minute limit (413) is
 // usually a huge pasted text, typically a call transcript.
+import { reasonOf, stopDiagnostic, stopText } from '../../services/ai/ai-stop.js';
 const TOO_LARGE_RE = /request too large|request_too_large|tokens per minute|(413)/i;
 export function turnErrorText(err) {
+  if (err?.stop) return stopText(stopDiagnostic(reasonOf(err), err.stop));
   if (TOO_LARGE_RE.test(String(err?.message ?? ""))) {
     return "Ese texto es demasiado largo para procesarlo de una sola vez. Si es la transcripcion de una llamada, abrela en Grabaciones > Transcripcion > \"Minuta y resumen\" y la analizo por partes; si es otro texto, enviamelo en partes mas cortas.";
   }

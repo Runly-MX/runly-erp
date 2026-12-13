@@ -65,7 +65,7 @@ export function createHomeConversationsRouter({ prisma, requireActiveCompany, ge
     let streaming = false;
     try {
       const body = await c.req.json().catch(() => ({}));
-      timer = setTimeout(() => abort.abort(), body?.user?.kind === 'mirai' ? MIRAI_TURN_TIMEOUT_MS : TURN_TIMEOUT_MS);
+      timer = setTimeout(() => abort.abort(new DOMException('Tiempo de operación agotado.', 'TimeoutError')), body?.user?.kind === 'mirai' ? MIRAI_TURN_TIMEOUT_MS : TURN_TIMEOUT_MS);
       // Block E1: a MirAI turn asked as text/event-stream gets real progress (stage, delta, reset) and then the same
       // result as the JSON answer (done) or the same error (error). Closing the stream cancels the turn.
       if (body?.user?.kind === 'mirai' && /text\/event-stream/.test(c.req.header('Accept') ?? '')) {

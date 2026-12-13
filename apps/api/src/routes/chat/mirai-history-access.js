@@ -7,6 +7,7 @@
 // At read time the sources are checked against the CURRENT access; a reply with a source that fails is replaced by a
 // neutral note, both for the model and for the reader. Replies with no sources (plain conversation) are untouched.
 import { createHash } from "node:crypto";
+import { DATA_CLASSES } from '../../services/ai/context-admission.js';
 
 export const RESTRICTED_HISTORY_TEXT = "[Respuesta anterior omitida: usó información a la que ya no tienes acceso.]";
 
@@ -34,7 +35,8 @@ export function createMiraiHistoryAccess({ prisma, resolveScope }) {
       if (k === "erp") out.push({ k, m: v, key: scope && !scope.error ? keyOf(scope, v) : null });
       else if (k === "conv") out.push({ k, id: v });
     }
-    return out.slice(0, 24);
+    const dataClasses = DATA_CLASSES.filter(c => ctx?.operation?.dataClasses?.has(c));
+    return out.slice(0, 24).map(s => dataClasses.length ? { ...s, dataClasses } : s);
   }
 
   async function stillAllowed(sources, ctx, cache) {

@@ -16,13 +16,14 @@
 // exactly as it did with the raw fetch it replaces.
 import { isReasoningModel } from "../groq-model-helpers.js";
 import { createSseParser, createStreamAccumulator } from "./ai-stream.js";
+import { abortReason, AiStopError, providerStopReason, reasonOf, stopDiagnostic } from './ai-stop.js';
 
 const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_RETRY_DELAY_MS = 1200;
 const DEFAULT_MAX_ATTEMPTS = 2;
 
 export class AiClientError extends Error {
-  constructor(message, { status = 502, retryAfterMs = null, attempts = null, failure = null, charged = 0 } = {}) {
+  constructor(message, { status = 502, retryAfterMs = null, attempts = null, failure = null, charged = 0, stopReason = null } = {}) {
     super(message);
     this.name = "AiClientError";
     this.status = status;
@@ -32,6 +33,8 @@ export class AiClientError extends Error {
     // cancelled) and how many attempts may have reached the provider and been charged without a known cost.
     this.failure = failure;
     this.charged = charged;
+    this.stop = stopDiagnostic(stopReason ?? reasonOf({ failure, status }), { stage: 'transport', origin: 'provider',
+      fallbackEligible: ['rate', 'server', 'timeout', 'network', 'credits', 'budget', 'model'].includes(failure) });
   }
 }
 
@@ -96,7 +99,7 @@ export async function chatComplete({
   let charged = 0;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     if (attempt > 0) await new Promise((r) => setTimeout(r, delay));
-    if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499, attempts: attempt, failure: "cancelled", charged });
+    if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499, attempts: attempt, failure: "cancelled", stopReason: abortReason(signal), charged });
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
@@ -118,10 +121,11 @@ export async function chatComplete({
     } catch (err) {
       clearTimeout(timer);
       signal?.removeEventListener("abort", onCancel);
+      if (err instanceof AiStopError) { err.charged = charged; err.attempts = attempt; throw err; } // Preserve prior uncertain sends.
       // A refused connection never reached the provider; anything else may have (and non-streaming calls keep running).
       const refused = err?.cause?.code === "ECONNREFUSED";
       if (!refused) charged += 1;
-      if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499, attempts: attempt + 1, failure: "cancelled", charged });
+      if (signal?.aborted) throw new AiClientError("Solicitud cancelada.", { status: 499, attempts: attempt + 1, failure: "cancelled", stopReason: abortReason(signal), charged });
       lastErr = new AiClientError(`No se pudo contactar al proveedor de IA (${provider})${timedOut ? ": tiempo de espera agotado" : ""}.`, { status: 502, attempts: attempt + 1, failure: timedOut ? "timeout" : "network", charged });
       continue;
     }
@@ -149,7 +153,8 @@ export async function chatComplete({
     if (!res.ok) {
       const detail = (await res.text().catch(() => "")).slice(0, 600);
       // Rejected before inference (nothing charged). The detail is the provider's own message, never our request.
-      throw new AiClientError(`${provider} rechazo la peticion (${res.status}): ${detail.slice(0, 300)}`, { status: 502, attempts: attempt + 1, failure: failureOf(res.status, detail), charged });
+      throw new AiClientError(`${provider} rechazo la peticion (${res.status}).`, { status: 502, attempts: attempt + 1,
+        failure: failureOf(res.status, detail), charged, stopReason: providerStopReason(res.status, detail) });
     }
     const payload = await res.json().catch(() => null);
     // Gateways may report a generation failure inside a 200 body: it may have been charged.
@@ -184,7 +189,8 @@ async function readStream(res, { controller, signal, onCancel, timeoutMs, onDelt
   });
   const fail = (failure, message) => {
     const partial = acc.message().content;
-    const err = new AiClientError(message, { status: failure === "cancelled" ? 499 : 502, attempts: attempt + 1, failure: emitted && failure !== "cancelled" ? "stream" : failure, charged: charged + 1 });
+    const err = new AiClientError(message, { status: failure === "cancelled" ? 499 : 502, attempts: attempt + 1,
+      failure: emitted && failure !== "cancelled" ? "stream" : failure, stopReason: failure === 'cancelled' ? abortReason(signal) : reasonOf({ failure }), charged: charged + 1 });
     if (partial) err.partial = partial;
     return err;
   };

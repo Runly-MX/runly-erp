@@ -7,26 +7,23 @@
 // The model never writes: no proposals in the Home in this block.
 import { toLocalIso, toLocalMonth } from "@runly/core";
 import { buildContext, clampToolResultFor, createOperationBudget, resolveContextProfile, CONTEXT_PROFILES } from "../../services/ai/context-builder.js";
-import { createAiMeter, IMAGE_TOKENS, runUsageColumns } from "../../services/ai/ai-usage.js";
+import { createAiMeter, estimateRequest, IMAGE_TOKENS, runUsageColumns } from "../../services/ai/ai-usage.js";
+import { abortReason, AiStopError, reasonOf, stopDiagnostic, stopText } from '../../services/ai/ai-stop.js';
+import { DATA_CLASSES } from '../../services/ai/context-admission.js';
 import { createOperation } from "../../services/ai/budget.js";
 import { contextProfileFor, currentAiRuntime } from "../../services/ai/ai-runtime.js";
 import { selectFragments } from "../../services/home-conversations/memory.js";
 import { ChatServiceError } from "./chat-service-error.js";
 import { runMiraiToolLoop } from "./mirai-tool-loop.js";
-import { sanitizeAssistantText, turnErrorText, WEB_PROMPT } from "./mirai-prompts.js";
+import { sanitizeAssistantText, WEB_PROMPT } from "./mirai-prompts.js";
 import { createThinkFilter } from "../../services/ai/ai-stream.js";
 import { LOOK_AT_IMAGE_DEF, lookAtImage, MAX_IMAGES } from "./mirai-vision.js";
 
 const WRITE_TOOLS = new Set(["propose_action", "cancel_proposal"]);
 const MAX_TOOL_ITERATIONS = 6;
 // The operation budget ran out after gathering data: say so plainly (a technical limit, not "missing context").
-const BUDGET_TEXT = "No alcance a terminar esta consulta dentro del limite de uso de IA de una sola respuesta. Intentalo de nuevo con una pregunta mas directa; si se repite, un administrador puede ampliar el perfil de contexto de MirAI.";
-const BUDGET_WITH_RESULTS_TEXT = "Te dejo abajo lo que encontre. No alcance a redactar el resumen dentro del limite de uso de IA de esta respuesta.";
 // Share of the input window kept free in round 1 for the next rounds (tool results, tools use_module adds).
 const LOOP_RESERVE = 0.4;
-const OVERFLOW_TEXT = "Tu mensaje es demasiado largo para responderlo de una vez. Envialo en partes mas cortas.";
-
-class BudgetExceeded extends Error {}
 
 export function homeSystemPrompt({ web = false } = {}) {
   return [
@@ -129,25 +126,32 @@ export function createMiraiHomeTurn({
     const meter = createAiMeter();
     // One budget reservation for the whole turn (classifier + every tool round), sized from the operation budget.
     meter.operation = createOperation({ feature: "home", companyId: ctx.companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 1, inputTokens: limits.operation + Math.min(images.length, MAX_IMAGES) * IMAGE_TOKENS });
+    const budget = createOperationBudget(profile);
+    meter.operation.tokenBudget = budget;
+    meter.operation.dataClasses = new Set(pieces.documents?.length ? ['documents'] : []);
+    for (const c of pieces.dataClasses ?? []) if (DATA_CLASSES.includes(c)) meter.operation.dataClasses.add(c);
+    if (pieces.references?.length) meter.operation.dataClasses.add('documents'); // Quotes can carry document text.
     const toolLog = [];
     const userText = String(text ?? "").replace(/^\s*@mirai\b[\s,:]*/i, "").trim() || "Hola";
     const tctx = {
       companyId: ctx.companyId, actorProfileId: ctx.actorProfileId, actorAuthUserId: ctx.actorAuthUserId,
       conversationId: ctx.conversationId, surface: "home", workSession: ctx.workSession, documents: pieces.documents ?? [], userText,
+      operation: meter.operation,
+      meter, signal,
       // No provider may take images (switch off, privacy "local", no key): the tool is not even offered.
       images: images.length && canRoute("mirai_vision") ? images : [],
       callVision: ({ messages }) => callGroqRaw({ task: "mirai_vision", messages, maxTokens: 900, signal, meter }),
     };
     // The classifier reads the same filtered history the answer does, never the raw conversation.
     emit({ type: "stage", stage: "understanding" });
-    const c = await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) });
+    const c = await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) })
+      .catch(err => ({ route: 'chat', mode: 'model', stop: err.stop ?? stopDiagnostic(reasonOf(err)) }));
     // Live in the Home only through Tavily (the query alone); the compound model would re-read the conversation.
     let route = c.route === "live" && webProvider !== "tavily" ? "chat" : c.route;
     let finalText = "";
     let runError = c.routerError ?? null;
     let iterations = 0;
     let report = null;
-    const budget = createOperationBudget(profile);
 
     if (route === "live") {
       if (!webEnabled) { finalText = "No tengo acceso a datos en vivo ni a internet."; runError = "web-disabled"; }
@@ -163,6 +167,7 @@ export function createMiraiHomeTurn({
       }
     } else {
       try {
+        if (c.stop) throw new AiStopError(c.stop.stopReason, c.stop);
         emit({ type: "stage", stage: "context" });
         if (moduleTools) await moduleTools.toolset.startTurn(tctx).catch(() => null);
         const modulesLine = moduleTools ? await moduleTools.toolset.modulesLine(tctx).catch(() => null) : null;
@@ -171,15 +176,18 @@ export function createMiraiHomeTurn({
           instructions: [homeSystemPrompt({ web: webEnabled }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null],
           current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
+          requiredTools: true,
         });
         report = built.report;
         if (built.overflow) {
-          finalText = OVERFLOW_TEXT;
+          meter.operation.stop = stopDiagnostic('request_input', { origin: 'admission', stage: 'admission', estimatedInputTokens: report.used, applicableLimit: limits.input });
+          finalText = stopText(meter.operation.stop);
           runError = "context-overflow";
         } else {
           const out = await runMiraiToolLoop({
             callModel: async (messages, tools) => {
-              if (!budget.admit(messages, tools)) throw new BudgetExceeded();
+              const decision = budget.preview(estimateRequest({ messages, tools, maxTokens: limits.output }), { task: 'mirai_chat', cancelled: signal?.aborted === true });
+              if (!decision.admitted) throw new AiStopError(decision.stopReason, decision);
               emit({ type: "stage", stage: "thinking" });
               let streamed = false;
               const onDelta = onEvent ? createThinkFilter((t) => {
@@ -198,16 +206,23 @@ export function createMiraiHomeTurn({
             emptyText: "No pude responder ahora mismo, intentalo de nuevo en un momento.",
           });
           finalText = out.text;
+          if (out.stopReason && out.stopReason !== 'completed') meter.operation.stop = stopDiagnostic(out.stopReason,
+            { stage: 'tools', origin: 'execution', ...meter.operation.stop, partialResultsAvailable: Boolean(tctx.recordLinks?.length || tctx.resultBlocks?.length || tctx.visionCards?.length) });
           iterations = out.iterations;
         }
       } catch (err) {
-        if (err instanceof BudgetExceeded) { finalText = tctx.recordLinks?.length || tctx.resultBlocks?.length ? BUDGET_WITH_RESULTS_TEXT : BUDGET_TEXT; runError = "operation-budget"; }
-        else { finalText = turnErrorText(err); runError = String(err?.message ?? err).slice(0, 200); }
+        meter.operation.stop = stopDiagnostic(reasonOf(err), { ...err?.stop, partialResultsAvailable: Boolean(tctx.recordLinks?.length || tctx.resultBlocks?.length || tctx.visionCards?.length) });
+        finalText = stopText(meter.operation.stop); runError = reasonOf(err) === 'operation_input' ? 'operation-budget' : reasonOf(err);
       }
     }
 
     if (meter.operation.spendId) await currentAiRuntime()?.budget.settle(meter.operation.spendId).catch(() => {});
     const cancelled = Boolean(signal?.aborted);
+    meter.operation.stop ??= stopDiagnostic(cancelled ? 'cancelled' : 'completed', { origin: 'execution', stage: 'final' });
+    if (cancelled) {
+      meter.operation.stop = stopDiagnostic(abortReason(signal), { origin: 'execution', stage: 'final', partialResultsAvailable: Boolean(tctx.recordLinks?.length || tctx.resultBlocks?.length) });
+      finalText = stopText(meter.operation.stop);
+    }
     const results = (tctx.resultBlocks ?? []).map((b) => ({
       plan: b.plan, sourceKey: `${b.source.module}/${b.source.entity}`, title: String(b.title ?? b.source.label ?? "Resultado").slice(0, 200),
     }));
@@ -223,6 +238,7 @@ export function createMiraiHomeTurn({
     };
     return {
       vision: (tctx.visionCards ?? []).slice(0, 2),
+      stop: meter.operation.stop,
       text: sanitizeAssistantText(finalText, { markdown: true }), results, records: (tctx.recordLinks ?? []).map(({ entityType, recordId }) => ({ entityType, recordId })),
       modules, route, cancelled, run,
     };

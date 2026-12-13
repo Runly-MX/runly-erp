@@ -13,7 +13,7 @@ import { createAiRouter } from "../../services/ai/ai-router.js";
 import { AiClientError } from "../../services/ai/ai-client.js";
 import { aiUnavailableText, contextProfileFor, currentAiRuntime, isAiAvailable } from "../../services/ai/ai-runtime.js";
 import { createOperation } from "../../services/ai/budget.js";
-import { CONTEXT_PROFILES, resolveContextProfile } from "../../services/ai/context-builder.js";
+import { CONTEXT_PROFILES, createOperationBudget, resolveContextProfile } from "../../services/ai/context-builder.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
 import { stripMentionTokens } from "../../lib/mention-utils.js";
 import { ChatServiceError } from "./chat-service-error.js";
@@ -22,6 +22,8 @@ import { runMiraiToolLoop } from "./mirai-tool-loop.js";
 import { preClassify } from "./mirai-classifier.js";
 import { createMiraiHomeTurn } from "./mirai-home-turn.js";
 import { createAiMeter, estimateRequestTokens, runUsageColumns } from "../../services/ai/ai-usage.js";
+import { AiStopError, reasonOf, stopDiagnostic } from '../../services/ai/ai-stop.js';
+import { noteHistoryData, noteToolData } from '../../services/ai/context-admission.js';
 import { createMiraiThreadsService } from "./mirai-threads-service.js";
 import { createWebSearchTool } from "./mirai-web-search.js";
 import { parseMiraiPageContext } from "./mirai-module-tools.js";
@@ -290,12 +292,17 @@ export function createMiraiService({
     try {
       // meter.operation (Block D): one budget reservation for every round of the turn.
       const out = await aiRouter.runTask({ task, model: m, messages, tools, toolChoice, maxTokens, timeoutMs, respectRateLimit, signal, onDelta, jsonMode, operation: meter?.operation ?? null, feature: meter?.operation?.feature ?? "mirai" });
-      meter?.record({ task, provider: out.provider, model: out.model, usage: out.usage, ms: Date.now() - started, attempts: out.attempts, estimatedInput, route: out.route });
+      meter?.record({ task, provider: out.provider, model: out.model, usage: out.usage, ms: Date.now() - started, attempts: out.attempts,
+        estimatedInput: out.admission?.estimatedInputTokens ?? estimatedInput, route: out.route, stop: out.stop,
+        reservedOutput: out.admission?.reservedOutputTokens ?? maxTokens, compaction: out.compaction });
       return out.message;
     } catch (err) {
-      meter?.record({ task, model: m ?? null, ms: Date.now() - started, attempts: err?.attempts ?? null, estimatedInput, error: err?.message ?? err, cancelled: Boolean(signal?.aborted), route: err?.route ?? (err?.failure ? { failure: err.failure } : null) });
+      meter?.record({ task, model: m ?? null, ms: Date.now() - started, attempts: err?.attempts ?? null,
+        estimatedInput, error: err, stop: err.stop, reservedOutput: maxTokens,
+        cancelled: Boolean(signal?.aborted), route: err?.route ?? (err?.failure ? { failure: err.failure } : null) });
       if (respectRateLimit && err instanceof AiClientError && err.status === 429) {
-        throw new ChatServiceError('La IA alcanzó el límite temporal del proveedor. Espera un momento y vuelve a enviar; no se ha creado ningún registro.', 429);
+        const rateError = new ChatServiceError('La IA alcanzó el límite temporal del proveedor. Espera un momento y vuelve a enviar; no se ha creado ningún registro.', 429);
+        rateError.stop = err.stop; throw rateError;
       }
       throw err;
     }
@@ -318,6 +325,7 @@ export function createMiraiService({
       LIMIT ${HISTORY_LIMIT}
     `;
     const kept = ctx ? await historyAccess.mark(trimHistoryRows(rows), ctx) : trimHistoryRows(rows);
+    noteHistoryData(ctx?.operation, kept);
     // One huge pasted message must not be replayed in full on every later turn.
     const clip = (text) => (text.length > HISTORY_MESSAGE_MAX_CHARS ? `${text.slice(0, HISTORY_MESSAGE_MAX_CHARS)}
 [mensaje largo recortado]` : text);
@@ -350,6 +358,7 @@ export function createMiraiService({
         ORDER BY m.created_at DESC
         LIMIT ${ROUTER_HISTORY_LIMIT}
       `, reader)).reverse();
+      noteHistoryData(meter?.operation, rows);
       const messages = [
         { role: "system", content: ROUTER_SYSTEM },
         ...rows.map((m) => ({
@@ -367,7 +376,8 @@ export function createMiraiService({
     } catch (err) {
       if (signal?.aborted) return { route: "chat", ms: Date.now() - started, routerError: "cancelled", mode: "model" };
       routerFailStreak += 1;
-      return { route: "chat", ms: Date.now() - started, routerError: String(err?.message ?? err).slice(0, 160), mode: "model" };
+      if (err instanceof AiStopError) throw err;
+      return { route: "chat", ms: Date.now() - started, routerError: reasonOf(err), mode: "model" };
     }
   }
 
@@ -428,6 +438,8 @@ export function createMiraiService({
     const meter = createAiMeter();
     const profile = contextProfileFor(companyId) ?? resolveContextProfile(env);
     meter.operation = createOperation({ feature, companyId: companyId ?? null, rounds: MAX_TOOL_ITERATIONS + 2, inputTokens: (CONTEXT_PROFILES[profile] ?? CONTEXT_PROFILES.reduced).operation });
+    meter.operation.tokenBudget = createOperationBudget(profile);
+    meter.operation.dataClasses = new Set();
     return meter;
   }
   const settleMeter = async (meter) => { if (meter?.operation?.spendId) await currentAiRuntime()?.budget.settle(meter.operation.spendId).catch(() => {}); };
@@ -471,7 +483,7 @@ export function createMiraiService({
       }
     } else {
     try {
-      const ctx = { companyId, actorProfileId, actorAuthUserId, conversationId, surface: "direct", pageContext };
+      const ctx = { companyId, actorProfileId, actorAuthUserId, conversationId, surface: "direct", pageContext, operation: meter.operation, meter, signal };
       turnCtx = ctx;
       const history = await loadHistory(conversationId, ctx);
       const contextLine = moduleTools ? await moduleTools.toolset.startTurn(ctx).catch(() => null) : null;
@@ -496,8 +508,14 @@ export function createMiraiService({
       recordLinks = ctx.recordLinks ?? [];
       resultBlocks = ctx.resultBlocks ?? [];
     } catch (err) {
+      // Admission can stop after tools have already produced useful cards/proposals.
+      recordLinks = turnCtx?.recordLinks ?? recordLinks;
+      resultBlocks = turnCtx?.resultBlocks ?? resultBlocks;
+      proposalId = turnCtx?.proposalId ?? proposalId;
+      err.stop = stopDiagnostic(reasonOf(err), { ...err.stop, partialResultsAvailable: Boolean(recordLinks.length || resultBlocks.length) });
       finalText = turnErrorText(err);
-      toolLog.push({ error: String(err?.message ?? err).slice(0, 200) });
+      toolLog.push({ error: reasonOf(err) });
+      if (meter.operation) meter.operation.stop = stopDiagnostic(reasonOf(err), err.stop);
     }
     } // end route !== "live"
 
@@ -634,7 +652,7 @@ export function createMiraiService({
         };
       }
     }
-    const ctx = { conversationId, actorProfileId, actorAuthUserId };
+    const ctx = { conversationId, actorProfileId, actorAuthUserId, operation: meter?.operation, meter };
     const q = String(userText || "").replace(/@mirai/gi, "").trim();
     const llmMessages = [
       { role: "system", content: channelSystemPrompt() },
@@ -647,7 +665,11 @@ export function createMiraiService({
     ];
     const toolLog = [];
     for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter += 1) {
-      if (iter === MAX_TOOL_ITERATIONS - 1) return { text: "No pude terminar de revisarlo; se mas concreto.", toolLog };
+      if (iter === MAX_TOOL_ITERATIONS - 1) {
+        const stop = stopDiagnostic('tool_round_limit', { stage: 'tools', origin: 'execution', round: iter + 1 });
+        if (meter?.operation) meter.operation.stop = stop;
+        return { text: turnErrorText({ stop }), toolLog };
+      }
       const msg = await callGroqRaw({
         task: "mirai_chat", messages: llmMessages, tools: CHANNEL_TOOL_DEFS, toolChoice: "auto",
         maxTokens: 800, timeoutMs: GROQ_TIMEOUT_MS, meter,
@@ -666,6 +688,7 @@ export function createMiraiService({
         const runner = channelRunners[c.function?.name];
         const t0 = Date.now();
         let result;
+        noteToolData(meter?.operation, c.function?.name, args);
         try {
           result = runner ? await runner(args, ctx) : { error: `Herramienta desconocida: ${c.function?.name}` };
         } catch (err) {
@@ -834,6 +857,7 @@ export function createMiraiService({
       history.reverse();
       const panelActor = { companyId, actorProfileId: ownerProfileId, actorAuthUserId: ownerAuthUserId };
       const seen = await historyAccess.mark(history, panelActor);
+      noteHistoryData(meter.operation, seen);
       const llmMessages = [
         { role: "system", content: panelSystemPrompt({ actions: Boolean(moduleTools), web: webEnabled }) },
         ...(focus ? [{ role: "system", content: focus }] : []),
@@ -842,7 +866,7 @@ export function createMiraiService({
           content: m.restricted ? RESTRICTED_HISTORY_TEXT : m.role === "system" ? `[sistema] ${m.content || ""}` : (m.content || ""),
         })),
       ];
-      const ctx = { companyId, actorProfileId: ownerProfileId, actorAuthUserId: ownerAuthUserId, conversationId: hostConversationId, surface: "panel", threadId };
+      const ctx = { companyId, actorProfileId: ownerProfileId, actorAuthUserId: ownerAuthUserId, conversationId: hostConversationId, surface: "panel", threadId, operation: meter.operation, meter };
       panelCtx = ctx;
       // The panel has no page-context sidebar; startTurn just resets ctx.activeModules.
       if (moduleTools) await moduleTools.toolset.startTurn(ctx).catch(() => null);
@@ -858,8 +882,10 @@ export function createMiraiService({
         finalText = out.text;
         proposalId = ctx.proposalId ?? null;
       } catch (err) {
+        proposalId = panelCtx?.proposalId ?? proposalId;
         finalText = turnErrorText(err);
-        toolLog.push({ error: String(err?.message ?? err).slice(0, 200) });
+        toolLog.push({ error: reasonOf(err) });
+        if (meter.operation) meter.operation.stop = stopDiagnostic(reasonOf(err), err.stop);
       }
     }
 
@@ -909,16 +935,21 @@ export function createMiraiService({
       }
       transcript.push({ role: 'assistant', content: reply.content ?? '', tool_calls: reply.tool_calls });
       for (const tool of reply.tool_calls) {
-        if (++calls > 8 || Date.now() - started >= 60_000) throw new ChatServiceError('La consulta requiere demasiados pasos. Haz una pregunta más concreta.', 400);
+        if (++calls > 8 || Date.now() - started >= 60_000) {
+          const err = new AiStopError(calls > 8 ? 'tool_limit' : 'timeout', { stage: 'tools', origin: 'execution', applicableLimit: calls > 8 ? 8 : 60000 });
+          err.status = 400; if (meter?.operation) meter.operation.stop = err.stop; throw err;
+        }
         let args;
         try { args = JSON.parse(tool.function?.arguments || '{}'); } catch { args = null; }
+        noteToolData(meter?.operation, tool.function?.name, args);
         const result = await executeTool(tool.function?.name, args);
         transcript.push({ role: 'tool', tool_call_id: tool.id, content: clampToolResult(result) });
       }
       const finalText = finishAfterTools?.();
       if (finalText) return { text: finalText, model, calls };
     }
-    throw new ChatServiceError('La consulta requiere demasiados pasos. Haz una pregunta más concreta.', 400);
+    const err = new AiStopError(Date.now() - started >= 60_000 ? 'timeout' : 'tool_round_limit', { stage: 'tools', origin: 'execution' });
+    err.status = 400; if (meter?.operation) meter.operation.stop = err.stop; throw err;
   }
 
   // Stops the running direct turn of a MirAI conversation. The route checks that

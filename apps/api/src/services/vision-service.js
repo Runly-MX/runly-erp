@@ -4,6 +4,7 @@
 // parsing. Provider + model + key all come from env; with no key the caller
 // gets a 503 and the module still boots.
 import { createAiRouter } from "./ai/ai-router.js";
+import { stopText } from './ai/ai-stop.js';
 
 export class VisionServiceError extends Error {
   constructor(message, status = 502) {
@@ -105,7 +106,8 @@ function createGroqAdapter({ env, fetchImpl }) {
     try {
       result = await aiRouter.runTask({ task: "pfm_vision", model, messages, jsonMode: true, reasoningEffort: "low", useMaxCompletionTokens: true, maxTokens: maxTokens || DEFAULT_MAX_TOKENS, timeoutMs, retryDelayMs });
     } catch (err) {
-      throw new VisionServiceError(err.message ?? "El servicio de vision no respondio.");
+      const error = new VisionServiceError(err.stop ? stopText(err.stop) : 'El servicio de vision no respondio.');
+      error.stop = err.stop; throw error;
     }
     const content = result.message?.content;
     const obj = extractJsonObject(content);
@@ -119,7 +121,7 @@ function createGroqAdapter({ env, fetchImpl }) {
   // Generic image description for the MirAI chat assistant. Same Groq
   // OpenAI-compatible endpoint, retry/timeout pattern and reasoning-model
   // handling as call(), but returns free-form prose instead of receipt JSON.
-  async function describe({ imageBase64, mimeType, question }) {
+  async function describe({ imageBase64, mimeType, question, operation = null, meter = null, signal = null }) {
     if (!apiKey) throw new VisionServiceError("Descripcion de imagen no configurada (falta GROQ_API_KEY).", 503);
     const prompt = (question && String(question).trim())
       ? String(question).trim().slice(0, 500)
@@ -136,9 +138,13 @@ function createGroqAdapter({ env, fetchImpl }) {
     ];
     let result;
     try {
-      result = await aiRouter.runTask({ task: "pfm_vision", model, messages, reasoningEffort: "low", useMaxCompletionTokens: true, maxTokens: DEFAULT_MAX_TOKENS, timeoutMs, retryDelayMs });
+      result = await aiRouter.runTask({ task: "pfm_vision", model, messages, reasoningEffort: "low", useMaxCompletionTokens: true, maxTokens: DEFAULT_MAX_TOKENS, timeoutMs, retryDelayMs, operation, signal });
+      meter?.record({ task: 'pfm_vision', provider: result.provider, model: result.model, usage: result.usage, attempts: result.attempts,
+        estimatedInput: result.admission?.estimatedInputTokens, reservedOutput: DEFAULT_MAX_TOKENS, stop: result.stop, route: result.route });
     } catch (err) {
-      throw new VisionServiceError(err.message ?? "El servicio de vision no respondio.");
+      meter?.record({ task: 'pfm_vision', error: err, stop: err.stop, attempts: err.attempts, cancelled: Boolean(signal?.aborted) });
+      const error = new VisionServiceError(err.stop ? stopText(err.stop) : 'El servicio de vision no respondio.');
+      error.stop = err.stop; throw error;
     }
     const content = result.message?.content;
     if (!content || !String(content).trim()) {
@@ -164,8 +170,8 @@ export function createVisionService({ env = process.env, fetchImpl } = {}) {
     async extractReceipt({ imageBase64, mimeType }) {
       return adapter.call({ imageBase64, mimeType });
     },
-    async describeImage({ imageBase64, mimeType, question }) {
-      return adapter.describe({ imageBase64, mimeType, question });
+    async describeImage({ imageBase64, mimeType, question, operation, meter, signal }) {
+      return adapter.describe({ imageBase64, mimeType, question, operation, meter, signal });
     },
     // Keep the same provider, credentials, retries and JSON transport as PFM.
     async extractInventory({ imageBase64, mimeType }) {

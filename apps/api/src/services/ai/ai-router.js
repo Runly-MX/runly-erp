@@ -13,7 +13,12 @@
 import { chatComplete, AiClientError } from "./ai-client.js";
 import { planRoute } from "./ai-route-plan.js";
 import { currentAiRuntime, currentCompanyId } from "./ai-runtime.js";
-import { estimateRequestTokens } from "./ai-usage.js";
+import { estimateRequest, normalizeUsage } from "./ai-usage.js";
+import { compactRequest } from './context-admission.js';
+import { createOperationBudget, resolveContextProfile } from './context-builder.js';
+import { AiStopError, providerStopReason, reasonOf, stopDiagnostic } from './ai-stop.js';
+import { privacyAllows } from './ai-route-plan.js';
+import { MODEL_CATALOG } from './gateway/model-catalog.js';
 import { BudgetError, createOperation } from "./budget.js";
 import { usdToMicro } from "./gateway/money.js";
 import { callCostMicro, maxCallCostMicro } from "./gateway/model-catalog.js";
@@ -27,6 +32,7 @@ const NO_COMPANY_TEXT = "No hay una empresa activa para esta operación.";
 export const criticalOf = (cfg) => JSON.stringify([cfg?.source, cfg?.settings?.enabled, cfg?.settings?.privacy, cfg?.settings?.gateway?.zdr,
   cfg?.settings?.gateway?.vision, cfg?.settings?.ollama?.enabled, cfg?.settings?.groq?.enabled]);
 const PRIVACY_TEXT = "La política de privacidad de esta instancia no permite enviar estos datos a ningún proveedor de IA disponible.";
+const operationQueues = new WeakMap();
 
 // Legacy circuits (no runtime): per router instance, Ollama only, 3 failures -> 60 s.
 function createLocalCircuits() {
@@ -56,16 +62,26 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
   }
   const noteResult = (provider, ok, cfg = null) => (rt() ? rt().noteResult(provider, ok, cfg) : local.note(provider, ok));
 
-  async function runTask({
+  function runTask(args) {
+    if (!args.operation) return runTaskInner(args);
+    const previous = operationQueues.get(args.operation) ?? Promise.resolve();
+    const next = previous.catch(() => {}).then(() => runTaskInner(args));
+    operationQueues.set(args.operation, next);
+    return next.finally(() => { if (operationQueues.get(args.operation) === next) operationQueues.delete(args.operation); });
+  }
+  async function runTaskInner({
     task, model, messages, tools, toolChoice, temperature, maxTokens, jsonMode, useMaxCompletionTokens, reasoningEffort,
     timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, validateResponse, signal, onDelta = null,
     operation = null, feature = null, companyId = null,
   }) {
-    const estimatedInput = estimateRequestTokens(messages, tools);
+    const compacted = compactRequest({ messages, tools });
+    messages = compacted.messages; tools = compacted.tools;
+    const estimatedInput = estimateRequest({ messages, tools, toolChoice, jsonMode }).estimatedInputTokens;
     // D-MT: the company comes from the operation, the caller, or the request's validated membership; an operation
     // keeps the configuration chosen at its first call (pin) for every later round.
     const r0 = rt();
     const opCompany = operation?.companyId ?? companyId ?? (r0 ? currentCompanyId() : null);
+    if (operation?.companyId && companyId && operation.companyId !== companyId) throw new AiStopError('permission_denied', { task, origin: 'policy' });
     if (r0?.ensureFresh) await r0.ensureFresh();
     const fresh = r0 ? r0.configFor(opCompany) : null;
     // A running operation keeps its pinned configuration unless a critical policy changed since (switch-off, privacy).
@@ -80,23 +96,71 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
     const shared = { messages, tools, toolChoice, temperature, maxTokens: outputCap, jsonMode, useMaxCompletionTokens, reasoningEffort, timeoutMs, retryDelayMs, maxAttempts, respectRateLimit, fetchImpl, signal, onDelta };
     const ownOperation = !operation;
     const op = operation ?? createOperation({ feature: feature ?? task, companyId: opCompany, rounds: 1 });
+    if (task.startsWith('mirai_')) {
+      const profile = cfg?.settings?.advanced?.contextProfile ?? resolveContextProfile(env);
+      op.tokenBudget ??= createOperationBudget(profile);
+      op.dataClasses ??= new Set();
+      if (messages.some(m => Array.isArray(m.content) && m.content.some(p => p.type === 'image_url'))) op.dataClasses.add('images');
+    }
     if (cfg) { op.pin ??= cfg; op.companyId ??= opCompany; }
+    op.selection = { profile: cfg?.settings?.profile ?? 'legacy', targets: targets.map(t => t.provider),
+      explicitOverride: Boolean(model || env.CHAT_MIRAI_MODEL && task === 'mirai_chat') };
     let lastErr = null;
     let fallbackFrom = null;
     try {
       for (let i = 0; i < targets.length; i += 1) {
         const target = targets[i];
         const last = i === targets.length - 1;
+        const measurement = estimateRequest({ messages, tools, toolChoice, jsonMode, maxTokens: outputCap ?? 1000 });
+        const entry = target.entry ?? (target.provider === 'groq' ? MODEL_CATALOG.find(m => Object.values(m.ids).includes(target.model)) : null);
+        const classesAllowed = config => [...(op.dataClasses ?? [])].every(c => privacyAllows(config?.settings?.privacy?.classes?.[c] ?? 'external', target.privacy));
+        const extra = { task, round: (op.tokenBudget?.rounds ?? 0) + 1, candidate: entry,
+          needs: { tools: Boolean(tools?.length), vision: measurement.sections.images > 0, structured: Boolean(jsonMode) },
+          policyAllowed: classesAllowed(cfg), cancelled: signal?.aborted === true };
+        const decision = op.tokenBudget?.preview(measurement, extra);
+        if (decision && !decision.admitted) {
+          op.stop = decision;
+          // Record the refusal, but no dispatched input or reported consumption.
+          op.tokenBudget.begin(measurement, extra);
+        }
+        let ticket = null;
+        let previousFailure = { failure: 'network' };
+        const originalFetch = fetchImpl ?? globalThis.fetch;
+        const trackedFetch = async (...args) => {
+          // Re-check critical policy before EVERY network attempt, including a delayed retry.
+          if (r0?.ensureFresh) await r0.ensureFresh();
+          const live = r0?.configFor(opCompany) ?? cfg;
+          if (cfg && live?.settings?.enabled === false) throw new AiStopError('configuration_error', { origin: 'configuration', task });
+          if (cfg && (criticalOf(cfg) !== criticalOf(live) || !classesAllowed(live))) throw new AiStopError('privacy_restricted', { origin: 'policy', task });
+          if (r0 && currentCompanyId() && currentCompanyId() !== opCompany) throw new AiStopError('permission_denied', { origin: 'policy', task });
+          ticket?.finish({ error: previousFailure });
+          ticket = op.tokenBudget?.begin(measurement, { ...extra, cancelled: signal?.aborted === true });
+          ticket?.dispatch();
+          previousFailure = { failure: 'network' };
+          const response = await originalFetch(...args);
+          previousFailure = response.ok ? { failure: 'network' } : { stop: stopDiagnostic(providerStopReason(response.status), { origin: 'provider', stage: 'transport' }) };
+          return response;
+        };
+        const attemptShared = { ...shared, fetchImpl: trackedFetch };
         try {
           const result = target.paid
-            ? await runPaid(target, { task, shared: { ...shared, maxAttempts: last ? maxAttempts : 1 }, op, estimatedInput, maxTokens: outputCap ?? 1000, cfg })
-            : await runFree(target, shared);
+            ? await runPaid(target, { task, shared: { ...attemptShared, maxAttempts: last ? maxAttempts : 1 }, op, estimatedInput, maxTokens: outputCap ?? 1000, cfg })
+            : await runFree(target, attemptShared);
+          ticket?.finish({ usage: result.usage, responseKind: result.message?.tool_calls?.length ? 'tool_calls' : 'answer' });
+          op.stop = stopDiagnostic(result.payload?.choices?.[0]?.finish_reason === 'length' ? 'output_limit' : 'completed', { task, provider: target.provider, stage: 'chat', origin: 'provider' });
           if (target.provider === "ollama" && validateResponse && !validateResponse(result.message)) {
             throw Object.assign(new AiClientError("Ollama devolvio una respuesta invalida.", { status: 502, failure: "invalid" }), result.streamed ? { partial: result.message?.content ?? "" } : {});
           }
           noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, true, cfg);
-          return { ...result, ...(fallbackFrom ? { fallbackFrom } : {}), route: { ...(result.route ?? {}), ...(fallbackFrom ? { fallbackFrom } : {}) } };
+          return { ...result, stop: op.stop, admission: decision, compaction: compacted.report,
+            ...(fallbackFrom ? { fallbackFrom } : {}), route: { ...(result.route ?? {}), ...(fallbackFrom ? { fallbackFrom } : {}) } };
         } catch (err) {
+          ticket?.finish({ error: err, cancelled: signal?.aborted });
+          op.stop = stopDiagnostic(reasonOf(err), { ...err?.stop, provider: target.provider, task,
+            partialResultsAvailable: err?.partial !== undefined || err?.stop?.partialResultsAvailable });
+          err.stop = op.stop;
+          // Admission is independent from transport failures; MI01-A never adds fallback for it.
+          if (err instanceof AiStopError) throw err;
           // A cancelled turn is not a provider failure: no circuit, no fallback.
           if (signal?.aborted) throw withRoute(err, fallbackFrom);
           // Text already reached the reader: another target would repeat it. Block E1.
@@ -104,7 +168,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
           lastErr = err;
           const failure = err instanceof BudgetError ? "budget" : err?.failure;
           if (target.provider === "ollama") {
-            console.warn(`[ai-router] intento local fallido para "${task}": ${err?.message ?? err}`);
+            console.warn(`[ai-router] intento local fallido para "${task}": ${reasonOf(err)}`);
             noteResult("ollama", false, cfg);
           } else if (!(err instanceof BudgetError)) {
             noteResult(target.paid ? `gateway:${target.gateway}` : target.provider, false, cfg);
@@ -113,7 +177,7 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
           fallbackFrom = target.paid ? `gateway:${target.gateway}` : target.provider;
         }
       }
-      if (lastErr instanceof BudgetError) throw new AiClientError(lastErr.message, { status: 402, failure: "budget" });
+      if (lastErr instanceof BudgetError) throw new AiClientError(lastErr.message, { status: 402, failure: "budget", stopReason: reasonOf(lastErr) });
       throw withRoute(lastErr, fallbackFrom);
     } finally {
       if (ownOperation && op.spendId) await rt()?.budget.settle(op.spendId).catch(() => {});
@@ -143,16 +207,19 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
       });
       op.reservedMicro = amount;
     }
-    if (op.reservedMicro - op.spentMicro < callMax) throw new BudgetError("Esta operación ya usó el presupuesto que reservó.", "exhausted");
+    if (op.reservedMicro - op.spentMicro < callMax) {
+      const err = new BudgetError("Esta operación ya usó el presupuesto que reservó.", "exhausted");
+      err.stop = stopDiagnostic('operation_budget', { origin: 'execution', task }); throw err;
+    }
     const apiKey = await r.credentials.keyFor(target.gateway, r.credCompany(cfg));
     if (!apiKey) throw new AiClientError(UNAVAILABLE_TEXT, { status: 503, failure: "auth" });
     try {
       const result = await chatComplete({ ...target, ...shared, apiKey, dialect: "gateway", provider: "gateway" });
-      const usage = result.usage ?? {};
-      const estimated = callCostMicro(target.entry, target.gateway, { inputTokens: usage.prompt_tokens ?? estimatedInput, outputTokens: usage.completion_tokens ?? maxTokens }, r.snapshot());
+      const usage = normalizeUsage(result.usage);
+      const estimated = callCostMicro(target.entry, target.gateway, { inputTokens: usage?.input ?? estimatedInput, outputTokens: usage?.output ?? maxTokens }, r.snapshot());
       const reported = reportedCostMicro(target.gateway, result.payload);
       const uncertain = callMax * BigInt(result.charged ?? 0);
-      await r.budget.charge(op.spendId, { estimatedMicro: estimated, reportedMicro: reported, uncertainMicro: uncertain, inputTokens: usage.prompt_tokens ?? null, outputTokens: usage.completion_tokens ?? null, generationId: result.payload?.id ?? null });
+      await r.budget.charge(op.spendId, { estimatedMicro: estimated, reportedMicro: reported, uncertainMicro: uncertain, inputTokens: usage?.input ?? null, outputTokens: usage?.output ?? null, generationId: result.payload?.id ?? null });
       op.spentMicro += (reported != null && reported > estimated ? reported : estimated) + uncertain;
       return {
         ...result, provider: "gateway",
@@ -160,7 +227,10 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
       };
     } catch (err) {
       const uncertain = callMax * BigInt(err?.charged ?? 0);
-      await r.budget.charge(op.spendId, { estimatedMicro: 0n, reportedMicro: null, uncertainMicro: uncertain, failure: err?.failure ?? "error" }).catch(() => {});
+      // A refused first dispatch is not a provider call. Prior uncertain attempts still must be charged.
+      if (!(err instanceof AiStopError && (err.attempts ?? 0) === 0 && !uncertain)) {
+        await r.budget.charge(op.spendId, { estimatedMicro: 0n, reportedMicro: null, uncertainMicro: uncertain, failure: err?.failure ?? "error" }).catch(() => {});
+      }
       op.spentMicro += uncertain;
       err.route = { gateway: target.gateway, spendId: op.spendId, failure: err?.failure ?? null, charged: err?.charged || undefined };
       throw err;

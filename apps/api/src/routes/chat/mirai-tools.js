@@ -272,6 +272,7 @@ export function buildToolRunners({
       const file = await attachmentAccess.download(att);
       const { description } = await visionService.describeImage({
         imageBase64: file.buffer.toString("base64"), mimeType: file.mimeType, question: args?.question,
+        operation: ctx.operation, meter: ctx.meter, signal: ctx.signal,
       });
       return { description };
     } catch (err) {
@@ -292,7 +293,8 @@ export function buildToolRunners({
     }
     const MAX_CHARS = 12000;
     try {
-      const result = await attachmentReader.read({ buffer: file.buffer, name: file.name, mimeType: file.mimeType, question: args?.question });
+      const result = await attachmentReader.read({ buffer: file.buffer, name: file.name, mimeType: file.mimeType, question: args?.question,
+        operation: ctx.operation, meter: ctx.meter, signal: ctx.signal });
       const text = String(result.text ?? "");
       return { name: file.name, text: text.slice(0, MAX_CHARS), truncated: Boolean(result.truncated) || text.length > MAX_CHARS };
     } catch (err) {
