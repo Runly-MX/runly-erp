@@ -85,12 +85,12 @@ export function callCostMicro(entry, gateway, { inputTokens, outputTokens }, sna
 }
 
 // Cheapest entry of the tier or below that has every needed capability on this gateway and fits the context.
-export function pickModel({ gateway, tier = "economy", needs = {}, contextTokens = 0, allowed = null, snapshot = null }) {
+export function pickModel({ gateway, tier = "economy", needs = {}, contextTokens = 0, outputTokens = 0, allowed = null, snapshot = null }) {
   const ceiling = TIERS.indexOf(tier);
   const ok = MODEL_CATALOG.filter((e) => TIERS.indexOf(e.tier) <= ceiling
     && (!allowed || allowed.includes(e.key))
-    && (!needs.vision || e.vision) && (!needs.tools || e.tools) && (!needs.structured || e.structured)
-    && e.contextMax >= contextTokens
+    && Object.entries(needs).every(([k,v]) => !v || e[k] === true)
+    && e.contextMax >= contextTokens && e.outputMax >= outputTokens
     && !["unsupported", "unavailable"].includes(availabilityOf(e, gateway, snapshot)));
   // Highest tier first within the ceiling (quality), then cheapest output, then cheapest input.
   ok.sort((a, b) => TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier)

@@ -34,7 +34,15 @@ export function clampCustom(instance, own) {
     ollama: { enabled: own.ollama.enabled && instance.ollama.enabled && instance.companies.allowOllama },
     gateway: { ...own.gateway, enabled: own.gateway.enabled && Boolean(variant), variant, zdr: instance.gateway.zdr || own.gateway.zdr, vision: instance.gateway.vision && own.gateway.vision },
     privacy: { classes },
-    advanced: { ...own.advanced, allowedModels, maxOutputTokens: caps.length ? Math.min(...caps) : null },
+    advanced: { ...own.advanced, allowedModels, maxOutputTokens: caps.length ? Math.min(...caps) : null,
+      contextProfile: instance.advanced.contextProfile ?? own.advanced.contextProfile,
+      routing: { ...own.advanced.routing,
+        adaptive: instance.advanced.routing.adaptive && own.advanced.routing.adaptive,
+        contextMode: instance.advanced.routing.contextMode === 'adaptive' ? own.advanced.routing.contextMode : 'strict',
+        adaptiveInputTokens: Math.min(instance.advanced.routing.adaptiveInputTokens, own.advanced.routing.adaptiveInputTokens),
+        maxAttemptsPerCall: Math.min(instance.advanced.routing.maxAttemptsPerCall, own.advanced.routing.maxAttemptsPerCall),
+        maxAttemptsPerOperation: Math.min(instance.advanced.routing.maxAttemptsPerOperation, own.advanced.routing.maxAttemptsPerOperation),
+      } },
     companies: instance.companies,
   };
 }

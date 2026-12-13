@@ -45,11 +45,27 @@ export const aiSettingsSchema = z.object({
     tasks: z.partialRecord(z.enum(TASKS), z.object({
       provider: z.enum(["auto", "groq", "ollama", "gateway"]).default("auto"),
       model: z.enum(MODEL_KEYS).nullable().default(null),
+      pinned: z.boolean().default(false),
     })).default({}),
     allowedModels: z.array(z.enum(MODEL_KEYS)).max(MODEL_KEYS.length).nullable().default(null),
     fallback: z.boolean().default(true),
     maxOutputTokens: z.number().int().min(256).max(8000).nullable().default(null),
     contextProfile: z.enum(["reduced", "standard", "extended"]).nullable().default(null),
+    routing: z.object({
+      // Opt-in only. Existing explicit profiles remain strict even with adaptive context enabled.
+      adaptive: z.boolean().default(false),
+      contextMode: z.enum(['strict', 'adaptive']).default('strict'),
+      adaptiveInputTokens: z.number().int().min(4000).max(48000).default(16000),
+      maxAttemptsPerCall: z.number().int().min(1).max(3).default(3),
+      maxAttemptsPerOperation: z.number().int().min(1).max(24).default(24),
+    }).default({ adaptive: false, contextMode: 'strict', adaptiveInputTokens: 16000, maxAttemptsPerCall: 3, maxAttemptsPerOperation: 24 }),
+    modelCapabilities: z.array(z.object({
+      provider: z.enum(['groq', 'ollama']), model: z.string().min(1).max(160),
+      contextMax: z.number().int().min(1).max(2000000).optional(),
+      outputMax: z.number().int().min(1).max(2000000).optional(),
+      tools: z.boolean().optional(), structured: z.boolean().optional(), vision: z.boolean().optional(),
+      streaming: z.boolean().optional(), multimodal: z.boolean().optional(), reasoning: z.boolean().optional(),
+    })).max(40).default([]),
   }).default({ tasks: {}, allowedModels: null, fallback: true, maxOutputTokens: null, contextProfile: null }),
 }).superRefine((s, ctx) => {
   if (s.gateway.enabled && !s.gateway.variant) ctx.addIssue({ code: "custom", path: ["gateway", "variant"], message: "Elige OpenRouter o Vercel AI Gateway." });

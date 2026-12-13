@@ -31,7 +31,7 @@ export function privacyAllows(policy, targetPrivacy) {
 // input: { task, env, settings, legacy, groqKey, gatewayKey(variant) -> bool, circuitOpen(provider) -> bool, snapshot,
 //          explicitModel, contextTokens }
 // legacy: no runtime configured (tests, scripts): Groq is always a candidate, exactly as before Block D.
-export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy = false, gatewayKey = () => false, circuitOpen = () => false, snapshot = null, explicitModel = null, contextTokens = 0, groqKey }) {
+export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy = false, gatewayKey = () => false, circuitOpen = () => false, snapshot = null, explicitModel = null, contextTokens = 0, groqKey, requirements = null, reservedOutputTokens = 0 }) {
   const profile = TASK_PROFILES[task];
   if (!profile) throw new Error(`Tarea de IA desconocida: ${task}`);
   if (!settings.enabled) return { targets: [], reason: "disabled" };
@@ -45,14 +45,16 @@ export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy 
   const override = explicitModel || envOverride(profile, env);
   if (override) {
     const t = groqTarget(profile, env, providers, override);
-    return groqOn && privacyAllows(policy, t.privacy) ? { targets: [t], reason: null } : { targets: [], reason: groqOn ? "privacy" : "unavailable" };
+    return groqOn && !circuitOpen('groq') && privacyAllows(policy, t.privacy)
+      ? { targets: [t], reason: null, pin: true, override: explicitModel ? 'caller_pin' : 'legacy_env_pin', selection: 'pin' }
+      : { targets: [], reason: groqOn && !privacyAllows(policy, t.privacy) ? 'privacy' : 'unavailable', pin: true, override: explicitModel ? 'caller_pin' : 'legacy_env_pin' };
   }
 
   const local = settings.ollama.enabled && providers.ollama.enabled && profile.localCapable && !circuitOpen("ollama")
     ? { provider: "ollama", model: profile.weight === "light" ? providers.ollama.modelLight : providers.ollama.modelHeavy, baseUrl: providers.ollama.baseUrl, apiPath: providers.ollama.apiPath, apiKey: null, privacy: "local", paid: false }
     : null;
   // groqModelVar picks the Groq model without forcing Groq (unlike envOverrideVar).
-  const groq = groqOn ? groqTarget(profile, env, providers, (profile.groqModelVar && env[profile.groqModelVar]) || profile.groqDefaultModel) : null;
+  const groq = groqOn && !circuitOpen('groq') ? groqTarget(profile, env, providers, (profile.groqModelVar && env[profile.groqModelVar]) || profile.groqDefaultModel) : null;
 
   let gateway = null;
   const variant = settings.gateway.variant;
@@ -62,7 +64,9 @@ export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy 
     const named = custom?.model ? findModel(custom.model) : null;
     const entry = named && (!allowed || allowed.includes(named.key)) && named.ids[variant]
       ? named
-      : pickModel({ gateway: variant, tier: TIER_OF_PROFILE[settings.profile], needs: profile.needs ?? {}, contextTokens, allowed, snapshot });
+      : pickModel({ gateway: variant, tier: settings.advanced.routing?.adaptive && requirements?.advanced ? 'advanced' : TIER_OF_PROFILE[settings.profile],
+        needs: { ...(requirements?.needs ?? profile.needs ?? {}), ...(requirements?.advanced && settings.advanced.routing?.adaptive ? { reasoning: true } : {}) },
+        contextTokens: contextTokens + reservedOutputTokens, outputTokens: reservedOutputTokens, allowed, snapshot });
     if (entry) {
       const ep = gatewayEndpoint(variant, env);
       gateway = {
@@ -78,8 +82,9 @@ export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy 
   let ordered;
   if (custom && custom.provider !== "auto") {
     const first = { ollama: local, groq, gateway }[custom.provider];
-    ordered = [first, ...base, gateway].filter(Boolean);
-  } else if (settings.profile === "advanced" && profile.weight === "heavy") ordered = [gateway, ...base];
+    ordered = custom.pinned ? [first].filter(Boolean) : [first, ...base, gateway].filter(Boolean);
+  } else if (requirements?.advanced && settings.advanced.routing?.adaptive) ordered = [gateway, ...base];
+  else if (settings.profile === "advanced" && profile.weight === "heavy") ordered = [gateway, ...base];
   else if (settings.profile === "balanced" && profile.weight === "heavy" && profile.gatewayPreferred) ordered = [gateway, ...base];
   else ordered = [...base, gateway];
 
@@ -87,5 +92,9 @@ export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy 
   let targets = ordered.filter((t) => t && !seen.has(t.provider) && seen.add(t.provider) && privacyAllows(policy, t.privacy));
   const blockedByPrivacy = ordered.filter(Boolean).length > 0 && targets.length === 0;
   if (!settings.advanced.fallback) targets = targets.slice(0, 1);
-  return { targets: targets.slice(0, MAX_TARGETS), reason: targets.length ? null : blockedByPrivacy ? "privacy" : "unavailable" };
+  return { targets: targets.slice(0, MAX_TARGETS), reason: targets.length ? null : blockedByPrivacy ? "privacy" : "unavailable",
+    pin: !settings.advanced.fallback || custom?.pinned === true, override: custom?.pinned ? 'task_pin' : 'none', selection: requirements?.advanced && settings.advanced.routing?.adaptive ? 'anticipated' : custom ? 'task_preference' : 'profile',
+    diagnostics: { local: local ? 'considered' : circuitOpen('ollama') ? 'circuit_open' : 'unavailable',
+      groq: groq ? 'considered' : circuitOpen('groq') ? 'circuit_open' : 'unavailable',
+      gateway: gateway ? 'considered' : circuitOpen(`gateway:${variant}`) ? 'circuit_open' : 'unavailable_or_incompatible' } };
 }
