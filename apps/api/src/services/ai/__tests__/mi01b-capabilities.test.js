@@ -45,3 +45,9 @@ test('recovery excludes ambiguous 413, money/work limits, invalid requests, canc
   assert.equal(recoveryDecision({reason:'unsupported_capability',partial:true}).allowed,false);
   assert.equal(recoveryDecision({reason:'rate',unknownHistory:true,exposureChanges:true}).allowed,false);
 });
+
+test('a pinned custom gateway model unavailable in the snapshot is not silently substituted',()=>{
+  const settings=s({profile:'custom',advanced:{tasks:{mirai_chat:{provider:'gateway',model:'gpt-5-mini',pinned:true}}}});
+  const p=planRoute({task:'mirai_chat',settings,gatewayKey:()=>true,snapshot:{variant:'openrouter',models:{}}});
+  assert.equal(p.targets.length,0);
+});

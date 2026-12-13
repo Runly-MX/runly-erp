@@ -1,0 +1,1419 @@
+{
+  "kind": "paired synthetic routing operations; no real provider, shared DB or costs",
+  "baselineCommit": "5a8b88cf0",
+  "baselineScope": "two original routing sources loaded from Git, current shared transport/catalog/settings/estimator and identical fake runtime; not a full historical ERP deployment",
+  "timingScope": "pure planRoute plus current evaluateCandidate; excludes SQL, network, queue, builder, response parsing and inference",
+  "costScope": "theoretical maximum paid catalog token cost per scripted operation; Groq/local unmetered by Runly, not a commercial price guarantee; unknown prices not treated as financial savings",
+  "repeats": 25,
+  "scenarios": 31,
+  "operationsPerVersion": 775,
+  "summary": {
+    "MI01A": {
+      "completed": 325,
+      "rejected": 450,
+      "recovered": 150,
+      "anticipated": 0,
+      "attempts": 750,
+      "capabilityFailures": 150,
+      "privacyFailures": 75,
+      "budgetFailures": 125,
+      "pureRoutingMsP50": 0.007999999999981355,
+      "pureRoutingMsP95": 0.018699999999995498
+    },
+    "MI01B": {
+      "completed": 375,
+      "rejected": 400,
+      "recovered": 200,
+      "anticipated": 25,
+      "attempts": 800,
+      "capabilityFailures": 75,
+      "privacyFailures": 100,
+      "budgetFailures": 75,
+      "pureRoutingMsP50": 0.01799999999997226,
+      "pureRoutingMsP95": 0.03979999999995698
+    }
+  },
+  "protectedRecoveryCases": 325,
+  "unnecessaryCallsAvoided": 100,
+  "preventedInvalidRecoveryScenarioIds": [
+    7,
+    8,
+    19,
+    20,
+    22,
+    23,
+    28,
+    29,
+    30,
+    31,
+    32,
+    36,
+    39
+  ],
+  "rows": [
+    {
+      "id": 2,
+      "name": "simple Groq",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.015399999999999636,
+          "pureRoutingMsP95": 0.06589999999999918
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.029799999999994498,
+          "pureRoutingMsP95": 0.09719999999998663
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 3,
+      "name": "simple local legacy probe",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.009399999999999409,
+          "pureRoutingMsP95": 0.012700000000023692
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.030799999999999272,
+          "pureRoutingMsP95": 0.06430000000000291
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 4,
+      "name": "advanced anticipated gateway",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.010600000000010823,
+          "pureRoutingMsP95": 0.018100000000004002
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 25,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "3791",
+          "pureRoutingMsP50": 0.028900000000021464,
+          "pureRoutingMsP95": 0.05000000000001137
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 6,
+      "name": "400 confirmed context recovery",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "context_window": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.010099999999965803,
+          "pureRoutingMsP95": 0.015300000000024738
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.021500000000003183,
+          "pureRoutingMsP95": 0.05190000000004602
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 7,
+      "name": "400 invalid no recovery",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "invalid_request": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.008100000000013097,
+          "pureRoutingMsP95": 0.011799999999993815
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "invalid_request": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.020999999999958163,
+          "pureRoutingMsP95": 0.030400000000042837
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 8,
+      "name": "413 ambiguous no paid escalation",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "payload_too_large": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.008100000000013097,
+          "pureRoutingMsP95": 0.011200000000030741
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "payload_too_large": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.021200000000021646,
+          "pureRoutingMsP95": 0.032399999999995543
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 9,
+      "name": "400 tools unsupported",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "unsupported_capability": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.007599999999968077,
+          "pureRoutingMsP95": 0.009000000000014552
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.018499999999960437,
+          "pureRoutingMsP95": 0.022999999999967713
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 10,
+      "name": "400 vision unsupported",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "unsupported_capability": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 1604,
+          "inputTokensP95": 1604,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.008499999999969532,
+          "pureRoutingMsP95": 0.011300000000005639
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 3208,
+          "inputTokensP95": 3208,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "457",
+          "pureRoutingMsP50": 0.019200000000012096,
+          "pureRoutingMsP95": 0.03380000000004202
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 11,
+      "name": "429 Groq saturated",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.009700000000009368,
+          "pureRoutingMsP95": 0.01320000000004029
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.018100000000004002,
+          "pureRoutingMsP95": 0.03300000000001546
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 12,
+      "name": "503 Groq unavailable",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.00889999999998281,
+          "pureRoutingMsP95": 0.011599999999987176
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.017700000000047567,
+          "pureRoutingMsP95": 0.031599999999968986
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 13,
+      "name": "gateway credits to free",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "3791",
+          "pureRoutingMsP50": 0.010099999999965803,
+          "pureRoutingMsP95": 0.013800000000003365
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "3791",
+          "pureRoutingMsP50": 0.018899999999973716,
+          "pureRoutingMsP95": 0.023200000000031196
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 14,
+      "name": "monthly budget free alternative",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.008199999999987995,
+          "pureRoutingMsP95": 0.012799999999970169
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.016999999999995907,
+          "pureRoutingMsP95": 0.03570000000001983
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 15,
+      "name": "operation input never reset",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "operation_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.004400000000032378,
+          "pureRoutingMsP95": 0.008699999999976171
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "operation_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.014200000000016644,
+          "pureRoutingMsP95": 0.03350000000000364
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 16,
+      "name": "custom no tools pinned",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.002299999999991087,
+          "pureRoutingMsP95": 0.0036999999999807187
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "unsupported_capability": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.005499999999983629,
+          "pureRoutingMsP95": 0.014200000000016644
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 25
+    },
+    {
+      "id": 19,
+      "name": "legacy override keeps Groq pin on context error",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "context_window": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.002999999999985903,
+          "pureRoutingMsP95": 0.004000000000019099
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "context_window": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.00909999999998945,
+          "pureRoutingMsP95": 0.011799999999993815
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 20,
+      "name": "explicit task provider pin",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "609",
+          "pureRoutingMsP50": 0.012600000000020373,
+          "pureRoutingMsP95": 0.02960000000001628
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "provider_unavailable": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.018799999999998818,
+          "pureRoutingMsP95": 0.027100000000018554
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 25
+    },
+    {
+      "id": 21,
+      "name": "Groq circuit excludes planning",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.007000000000005002,
+          "pureRoutingMsP95": 0.00909999999998945
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.018799999999998818,
+          "pureRoutingMsP95": 0.05750000000000455
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 22,
+      "name": "cancel before recovery",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "provider_unavailable": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.007499999999993179,
+          "pureRoutingMsP95": 0.011200000000030741
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "cancelled": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.015099999999961256,
+          "pureRoutingMsP95": 0.03849999999999909
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 23,
+      "name": "cancel during destination change",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "cancelled": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.008100000000013097,
+          "pureRoutingMsP95": 0.010100000000022646
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "cancelled": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.022199999999998,
+          "pureRoutingMsP95": 0.03979999999995698
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 28,
+      "name": "company switches before fallback",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "permission_denied": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.00760000000002492,
+          "pureRoutingMsP95": 0.01269999999999527
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "permission_denied": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.018200000000035743,
+          "pureRoutingMsP95": 0.03269999999997708
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 29,
+      "name": "permission revoked before fallback",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "185",
+          "pureRoutingMsP50": 0.008600000000001273,
+          "pureRoutingMsP95": 0.01239999999995689
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "permission_denied": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.01960000000008222,
+          "pureRoutingMsP95": 0.027699999999981628
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 25
+    },
+    {
+      "id": 30,
+      "name": "document restricted in business chat",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "privacy_restricted": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.0037000000000944056,
+          "pureRoutingMsP95": 0.005700000000047112
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "privacy_restricted": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.011599999999930333,
+          "pureRoutingMsP95": 0.021700000000009823
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 31,
+      "name": "financial restriction intersects",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "privacy_restricted": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.0038000000000693035,
+          "pureRoutingMsP95": 0.005899999999996908
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "privacy_restricted": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.011800000000107502,
+          "pureRoutingMsP95": 0.01999999999998181
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 32,
+      "name": "unknown history cannot cross to gateway",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "context_window": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.0072000000000116415,
+          "pureRoutingMsP95": 0.009599999999977626
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "context_window": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.017200000000002547,
+          "pureRoutingMsP95": 0.024499999999989086
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 33,
+      "name": "uncertain paid timeout retains cost",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "3791",
+          "pureRoutingMsP50": 0.023099999999999454,
+          "pureRoutingMsP95": 0.036100000000033106
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 108,
+          "inputTokensP95": 108,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "3791",
+          "pureRoutingMsP50": 0.032500000000027285,
+          "pureRoutingMsP95": 0.043199999999842476
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 35,
+      "name": "all destinations unavailable",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 54,
+          "inputTokensP95": 54,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.00860000000011496,
+          "pureRoutingMsP95": 0.011500000000069122
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "provider_unavailable": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.015799999999899228,
+          "pureRoutingMsP95": 0.07589999999981956
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 25
+    },
+    {
+      "id": 36,
+      "name": "explicit reduced remains hard",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "request_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.0036000000000058208,
+          "pureRoutingMsP95": 0.0072000000000116415
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "request_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.009399999999914144,
+          "pureRoutingMsP95": 0.020500000000083674
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 37,
+      "name": "authorized adaptive preference",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "request_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.003400000000056025,
+          "pureRoutingMsP95": 0.005400000000008731
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 5048,
+          "inputTokensP95": 5048,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.013200000000097134,
+          "pureRoutingMsP95": 0.018100000000004002
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 38,
+      "name": "larger request fits only gateway",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "request_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.004200000000082582,
+          "pureRoutingMsP95": 0.00909999999998945
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 5048,
+          "inputTokensP95": 5048,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "635",
+          "pureRoutingMsP50": 0.018299999999953798,
+          "pureRoutingMsP95": 0.027399999999943248
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 39,
+      "name": "no destination admits operation",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "request_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.00430000000005748,
+          "pureRoutingMsP95": 0.007399999999961437
+        },
+        "MI01B": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "request_input": 25
+          },
+          "attemptsP50": 0,
+          "attemptsP95": 0,
+          "inputTokensP50": 0,
+          "inputTokensP95": 0,
+          "outputReservedP50": 0,
+          "outputReservedP95": 0,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.011099999999942156,
+          "pureRoutingMsP95": 0.017900000000054206
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    },
+    {
+      "id": 40,
+      "name": "exact compaction and context recovery",
+      "repetitions": 25,
+      "versions": {
+        "MI01A": {
+          "completed": 0,
+          "rejected": 25,
+          "recovered": 0,
+          "anticipated": 0,
+          "reasons": {
+            "context_window": 25
+          },
+          "attemptsP50": 1,
+          "attemptsP95": 1,
+          "inputTokensP50": 2222,
+          "inputTokensP95": 2222,
+          "outputReservedP50": 1000,
+          "outputReservedP95": 1000,
+          "paidTheoreticalMaxMicroPerOperation": "0",
+          "pureRoutingMsP50": 0.007600000000138607,
+          "pureRoutingMsP95": 0.013999999999896318
+        },
+        "MI01B": {
+          "completed": 25,
+          "rejected": 0,
+          "recovered": 25,
+          "anticipated": 0,
+          "reasons": {
+            "completed": 25
+          },
+          "attemptsP50": 2,
+          "attemptsP95": 2,
+          "inputTokensP50": 4444,
+          "inputTokensP95": 4444,
+          "outputReservedP50": 2000,
+          "outputReservedP95": 2000,
+          "paidTheoreticalMaxMicroPerOperation": "380",
+          "pureRoutingMsP50": 0.014599999999973079,
+          "pureRoutingMsP95": 0.0181999999999789
+        }
+      },
+      "unnecessaryFirstCallsAvoided": 0
+    }
+  ]
+}
