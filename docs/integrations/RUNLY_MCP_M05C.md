@@ -1,0 +1,31 @@
+# Runly MCP M05-C — registro de certificación
+
+Inicio: 2026-12-12, base local `c4bc321f8`, main. Trabajo en curso; ninguna publicación ni actualización de conexión autorizada por este documento.
+
+## C01: baseline y coordinación
+
+Los commits propios M01–M05 están en main. No hay commits posteriores al SHA base al comenzar C01. Los commits concurrentes anteriores corresponden a POS/runtime/cantidades; no modifican los archivos de inteligencia. Se preservan el cambio ajeno de peer bindings Immer en pnpm-lock.yaml y los artefactos POS. No se crean ramas, clones, worktrees ni PR.
+
+Se reutilizan los documentos M00 y las cuatro evidencias JSON de M01–M05. Permanecen válidas como evidencia acotada, no como certificación Storage/cola/clientes: 36 pruebas dirigidas, tres PostgreSQL/SDK y siete formatos offline. Las suites funcionales se repetirán solo por cambios, para medir optimización o para cubrir los límites que antes eran dobles.
+
+Docker: API Windows no responde al chequeo con timeout; WSL y el motor Linux responden. No se reiniciaron servicios ni se tocaron contenedores ajenos. Dos contenedores compartidos están activos; los recursos antiguos detenidos tampoco se modifican. El transporte de laboratorio usa el socket local del motor y puentes de bytes TCP ligados exclusivamente a loopback para servicios propios; no abre una API Docker de red.
+
+Corrección del inventario anterior: una consulta filtrada de imágenes no detectó Storage. El listado completo sí contiene imágenes existentes de Storage API v1.74.0 y v1.60.4, PostgreSQL 18 y el worker. Se usa v1.74.0, sin pulls/builds ni descarga de modelos. El compose oficial consultado actualmente referencia una versión posterior; la certificación local deberá indicar la versión realmente ejecutada.
+
+Laboratorio único y aislado: PostgreSQL, Storage API con backend de archivos real, red propia y tmpfs acotados; worker existente se incorpora después. No se inicia otra instancia completa del ERP. La base es nueva, solo sintética; ninguna credencial o dirección operativa se incorpora a Git. Labels de propietario, finalidad, SHA y caducidad; logs rotados; registro privado de recursos dentro de .git. Cleanup valida propiedad y ausencia.
+
+Presupuesto: hasta 4 GiB de almacenamiento adicional, menos de 1.5 GiB de tmpfs y aproximadamente 2.25 GiB de memoria agregada. Libre inicial Windows: C 410,783,473,664 bytes; D 350,502,907,904. Health de Storage: HTTP 200; creación real de bucket mediante el SDK: correcta. No se interpreta health como certificación funcional completa.
+
+## C08: inspección de cliente real
+
+La conexión real Runly Aero responde a whoami y descubrimiento de empresas. Tiene files:read y files:write, además de scopes de módulos. No se consultaron archivos privados ni se escribió en empresas operativas. Los identificadores, URL y detalles de la cuenta quedan fuera del repositorio.
+
+El catálogo de herramientas disponible en esta conversación tiene los 67 nombres previos; faltan las cuatro herramientas nuevas. El paquete privado V6, versión 1.0.0, es App-backed: contiene solo la referencia de App y su presentación. No contiene MCP server, allowlist ni schemas editables dentro del paquete. Cambiar su descripción no publicaría las herramientas nuevas. La configuración administrada de la App debe refrescarse contra el servidor piloto actualizado; no se ha hecho esa modificación.
+
+El propietario indicó un piloto HTTPS existente. Health y metadata OAuth responden HTTP 200; MCP sin token responde 401. La conexión actual y el piloto son recursos distintos: no se transfieren tokens entre ellos. Pendientes autenticación propia del piloto, elección de empresa sintética, revisión de los cambios y autorización cuando corresponda. Este resultado no certifica transferencia de archivos ni las operaciones nuevas desde ChatGPT.
+
+## Gates en curso
+
+C02: clasificar privacidad y cada advisory con rutas instaladas, corregir exposición y coordinar cambios compartidos. C03–C05: Storage/cola/worker/aceptación reales, sin publicaciones OCR sembradas. C06–C07: perfil SQL, respuestas compactas y continuación segura. C09–C10: cliente independiente, Claude y regresión funcional completa. C11: piloto reproducible y reversión, sin publicar. C12: plan de adaptadores y gate A05, sin implementación masiva.
+
+Dictamen inicial: baseline APTO CON LIMITACIONES; Storage, OCR conjunto, seguridad, regresión, clientes, piloto y producción NO CERTIFICADOS mientras no exista evidencia correspondiente.
