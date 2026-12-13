@@ -308,5 +308,5 @@ test('M06 real authorization: area roles, private file, revoked scope/membership
 });
 
 test.after(async () => {
-  if (enabled) await writeFile('docs/integrations/RUNLY_MCP_M06_RESULTS.json', JSON.stringify({ date: '2026-12-13', environment: 'owned isolated PostgreSQL18 and real private Storage; actual services and MCP SDK HTTP', measurements, ocr: 'M05C publications replayed only for identical SHA-256 rasters; native adapters/coverage/ACL tested now. No new OCR worker or accuracy certification.', physicalValidation: false, deployed: false, commercialClientCertified: false }, null, 2) + '\n');
+  if (enabled) await writeFile(process.env.RUNLY_M06_RESULTS_PATH || 'docs/integrations/RUNLY_MCP_M06_RESULTS.json', JSON.stringify({ date: '2026-12-13', environment: 'owned isolated PostgreSQL18 and real private Storage; actual services and MCP SDK HTTP', measurements, ocr: 'M05C publications replayed only for identical SHA-256 rasters; native adapters/coverage/ACL tested now. No new OCR worker or accuracy certification.', physicalValidation: false, deployed: false, commercialClientCertified: false }, null, 2) + '\n');
 });

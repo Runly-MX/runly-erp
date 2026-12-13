@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-13",
+  "environment": "isolated PostgreSQL18, private Storage, native services, MCP SDK over HTTP",
+  "measurements": [
+    {
+      "name": "M07-PDF-order-one-approved-effect-concurrent-recovery",
+      "sql": 616,
+      "mcpCalls": 6,
+      "responseBytes": 8518,
+      "elapsedMs": 659,
+      "rssBefore": 316096512,
+      "rssAfter": 330780672,
+      "originalFormat": "pdf",
+      "lines": 3,
+      "approvals": 1
+    },
+    {
+      "name": "M08-photo-draft-repair-preserved-vehicle-lost-response-recovery",
+      "sql": 316,
+      "mcpCalls": 6,
+      "responseBytes": 7338,
+      "elapsedMs": 321,
+      "rssBefore": 464617472,
+      "rssAfter": 474226688,
+      "approvals": 1,
+      "newOcrWorkers": 0,
+      "physicalVerification": false
+    },
+    {
+      "name": "fleet-200-native-create",
+      "sql": 3721,
+      "mcpCalls": 3,
+      "responseBytes": 13610,
+      "elapsedMs": 2865,
+      "rssBefore": 506613760,
+      "rssAfter": 539561984,
+      "approvals": 1,
+      "rows": 200
+    },
+    {
+      "name": "fleet-200-snapshot-update",
+      "sql": 3539,
+      "mcpCalls": 2,
+      "responseBytes": 4122,
+      "elapsedMs": 3391,
+      "rssBefore": 546242560,
+      "rssAfter": 599818240,
+      "approvals": 1,
+      "rows": 200,
+      "excludedLateInsertion": true
+    },
+    {
+      "name": "purchases-50-native-create",
+      "sql": 2031,
+      "mcpCalls": 3,
+      "responseBytes": 13926,
+      "elapsedMs": 1414,
+      "rssBefore": 599924736,
+      "rssAfter": 625463296,
+      "approvals": 1,
+      "rows": 50
+    },
+    {
+      "name": "purchases-50-snapshot-update",
+      "sql": 1558,
+      "mcpCalls": 2,
+      "responseBytes": 4438,
+      "elapsedMs": 1150,
+      "rssBefore": 631824384,
+      "rssAfter": 657297408,
+      "approvals": 1,
+      "rows": 50,
+      "excludedLateInsertion": true
+    }
+  ],
+  "ocr": "Identical M05C-certified raster publication replay; no new OCR run or accuracy certification.",
+  "physicalVerification": false,
+  "deployed": false,
+  "commercialClientCertified": false
+}

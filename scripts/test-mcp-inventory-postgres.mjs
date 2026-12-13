@@ -5,10 +5,12 @@ import pg from 'pg';
 import { provisionReadinessLab } from './lib/mcp-readiness-lab.mjs';
 
 const require = createRequire(import.meta.url);
-const statePath = '.git/agent-sessions/m06-lab.json';
-const lab = await provisionReadinessLab({ owner: 'codex-mcp2-m06', statePath, phase: 'm06' });
+const extended = process.argv.includes('--procurement-fleet');
+const phase = extended ? 'm07-m08' : 'm06';
+const statePath = `.git/agent-sessions/${phase}-lab.json`;
+const lab = await provisionReadinessLab({ owner: `codex-mcp2-${phase}`, statePath, phase });
 const legacy = process.argv.includes('--legacy');
-const env = { ...process.env, DATABASE_URL: lab.databaseUrl, DIRECT_URL: lab.databaseUrl, RUNLY_M06_LAB_STATE: statePath, RUNLY_MCP_TEST_DATABASE_URL: legacy ? lab.databaseUrl : '' };
+const env = { ...process.env, DATABASE_URL: lab.databaseUrl, DIRECT_URL: lab.databaseUrl, RUNLY_M06_LAB_STATE: statePath, RUNLY_M06_RESULTS_PATH: extended ? '.git/agent-sessions/m07-m08-m06-regression.json' : '', RUNLY_M07_M08_LAB_STATE: extended ? statePath : '', RUNLY_MCP_TEST_DATABASE_URL: legacy ? lab.databaseUrl : '' };
 async function run(args, timeout = 180000) {
   const code = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { env, stdio: 'inherit', windowsHide: true });
@@ -22,7 +24,8 @@ try {
   const bootstrap = new pg.Client({ connectionString: lab.databaseUrl });
   try {
     await bootstrap.connect();
-    if (legacy) await bootstrap.query((await readFile('prisma/migrations/20260902000000_chat_message_search/migration.sql', 'utf8')).split('-- Normalised body:')[0]);
+    if (legacy || extended) await bootstrap.query((await readFile('prisma/migrations/20260902000000_chat_message_search/migration.sql', 'utf8')).split('-- Normalised body:')[0]);
+    if (extended) for (const table of ['fleet_vehicle', 'fleet_driver', 'fleet_insurance_policy', 'fleet_vehicle_document', 'fleet_driver_document', 'fleet_report', 'fleet_report_part', 'fleet_report_document']) await bootstrap.query(`ALTER TABLE ${table} ALTER COLUMN id SET DEFAULT uuidv7(); ALTER TABLE ${table} ALTER COLUMN updated_at SET DEFAULT now()`);
     // Only the owned empty lab DB: install the real MCP security migrations.
     await bootstrap.query('DROP TABLE IF EXISTS mcp_activity,mcp_rate,mcp_state');
     for (const dir of ['20261016120000_runly_mcp', '20261030000000_mcp_rate_activity']) await bootstrap.query(await readFile(`prisma/migrations/${dir}/migration.sql`, 'utf8'));
@@ -30,7 +33,12 @@ try {
       await bootstrap.query(await readFile(`prisma/migrations/${dir}/migration.sql`, 'utf8'));
     }
   } finally { await bootstrap.end(); }
-  await run(['--test', '--test-concurrency=1', legacy ? 'apps/api/src/mcp/__tests__/mcp.integration.test.js' : 'apps/api/src/mcp/__tests__/inventory.postgres.test.js'], 600000);
+  // Legacy first: its migration assertions intentionally recreate MCP state in
+  // this empty, owned database. Subsequent fixtures use normal upserts.
+  const suites = [...(legacy ? ['apps/api/src/mcp/__tests__/mcp.integration.test.js'] : []), ...(extended ? ['apps/api/src/mcp/__tests__/procurement-fleet.postgres.test.js'] : legacy ? [] : ['apps/api/src/mcp/__tests__/inventory.postgres.test.js']), ...(extended && process.argv.includes('--m06-regression') ? ['apps/api/src/mcp/__tests__/inventory.postgres.test.js'] : [])];
+  // Invoke files sequentially in explicit order, rather than relying on the
+  // test runner's filename ordering across destructive migration assertions.
+  for (const suite of suites) await run(['--test', '--test-concurrency=1', suite], 600000);
 } finally {
   let sizes = null;
   try {
@@ -47,6 +55,6 @@ try {
     } finally { await stats.end(); }
   } catch { sizes = { measurementUnavailable: true }; }
   await lab.cleanup();
-  if (!legacy) await writeFile('docs/integrations/RUNLY_MCP_M06_RESOURCES.json', JSON.stringify({ date: '2026-12-13', scope: 'final native M06 isolated acceptance run', createdAndRemoved: { containers: 2, networks: 1, storageVolumes: 1, loopbackBridges: 2 }, imagesBuilt: 0, imagesPulled: 0, ocrWorkers: 0, preservedOwnedRuntimeResources: 0, cleanupVerified: true, sizesBeforeRemoval: sizes, volumePhysicalBytes: null, notes: ['PostgreSQL data lived in bounded tmpfs; originalLogicalBytes measures real private Storage originals, not volume physical allocation.', 'Container writable bytes exclude cached image layers. Shared cached PostgreSQL/Storage images retained.', 'No global purge, Docker/WSL restart or VHDX compaction. Logical removal does not prove reclaimed Windows bytes.'] }, null, 2) + '\n');
-  console.log('M06 owned PostgreSQL, Storage, volume, network and bridges removed; cached images retained.');
+  if (!legacy) await writeFile(`docs/integrations/RUNLY_MCP_${extended ? 'M07_M08' : 'M06'}_RESOURCES.json`, JSON.stringify({ date: '2026-12-13', scope: `native ${phase} isolated acceptance run`, createdAndRemoved: { containers: 2, networks: 1, storageVolumes: 1, loopbackBridges: 2 }, imagesBuilt: 0, imagesPulled: 0, ocrWorkers: 0, preservedOwnedRuntimeResources: 0, cleanupVerified: true, sizesBeforeRemoval: sizes, volumePhysicalBytes: null, notes: ['PostgreSQL data lived in bounded tmpfs; originalLogicalBytes measures real private Storage originals, not volume physical allocation.', 'Container writable bytes exclude cached image layers. Shared cached PostgreSQL/Storage images retained.', 'No global purge, Docker/WSL restart or VHDX compaction. Logical removal does not prove reclaimed Windows bytes.'] }, null, 2) + '\n');
+  console.log(`${phase} owned PostgreSQL, Storage, volume, network and bridges removed; cached images retained.`);
 }

@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-13",
+  "scope": "native m07-m08 isolated acceptance run",
+  "createdAndRemoved": {
+    "containers": 2,
+    "networks": 1,
+    "storageVolumes": 1,
+    "loopbackBridges": 2
+  },
+  "imagesBuilt": 0,
+  "imagesPulled": 0,
+  "ocrWorkers": 0,
+  "preservedOwnedRuntimeResources": 0,
+  "cleanupVerified": true,
+  "sizesBeforeRemoval": {
+    "databaseLogicalBytes": "33027775",
+    "originalLogicalBytes": "29917",
+    "containerWritableBytes": 40960
+  },
+  "volumePhysicalBytes": null,
+  "notes": [
+    "PostgreSQL data lived in bounded tmpfs; originalLogicalBytes measures real private Storage originals, not volume physical allocation.",
+    "Container writable bytes exclude cached image layers. Shared cached PostgreSQL/Storage images retained.",
+    "No global purge, Docker/WSL restart or VHDX compaction. Logical removal does not prove reclaimed Windows bytes."
+  ],
+  "sequentialLabAttempts": 9,
+  "finalOwnerInventory": {
+    "containers": 0,
+    "networks": 0,
+    "volumes": 0
+  },
+  "windowsFreeBytes": {
+    "initial": {
+      "C": 402796429312,
+      "D": 350346792960
+    },
+    "final": {
+      "C": 402782527488,
+      "D": 350346555392
+    }
+  },
+  "retention": {
+    "ownedRuntimeResources": 0,
+    "sharedCachedImages": "Previously existing PostgreSQL18/Storage images retained unchanged; no exclusive new image layers.",
+    "priorBlockedResources": "Prior M06/MI01-C temporaries untouched; no retry of blocked deletion."
+  },
+  "ownTemporaryCleanup": {
+    "filesRemoved": 11,
+    "logicalBytesRemoved": 384886,
+    "verified": true,
+    "scope": "Only newly created M07-M08 logs/reports; no previous blocked temporary was touched."
+  }
+}

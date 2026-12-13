@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-13",
+  "scope": "M07 procurement and M08 fleet; independent real domain checkpoints in a joint local delivery",
+  "tools": 74,
+  "tests": {
+    "uniqueExecuted": 447,
+    "passed": 447,
+    "failed": 0,
+    "skipped": 0,
+    "groups": [
+      {
+        "name": "MCP unit contracts, safety, registry and intelligence",
+        "passed": 104
+      },
+      {
+        "name": "Purchases/Fleet/comments/Files directed domain regression",
+        "passed": 124
+      },
+      {
+        "name": "Previous real MCP/OAuth/SDK/Inspector regression",
+        "passed": 205
+      },
+      {
+        "name": "M06 real PostgreSQL/Storage shared lifecycle regression",
+        "passed": 8
+      },
+      {
+        "name": "M07-M08 real PostgreSQL/Storage/MCP scenarios",
+        "passed": 6
+      }
+    ],
+    "additionalRepeatedRelevantChecks": {
+      "passed": 9,
+      "failed": 0
+    },
+    "sequence": "The full previous and M06 regressions passed in the joint isolated lab. Later new-domain refinements were checked with all six M07-M08 real scenarios and relevant unit/lint gates; no unrelated full ERP run."
+  },
+  "checkpoints": {
+    "M07": {
+      "passed": true,
+      "flows": [
+        "PDF supplier resolution, Inventory series/model reconciliation, one approved order with lines and original",
+        "concurrent receipt recovery, real Files panel, partial receipt, invoice quantity discrepancy, comments/history",
+        "native case/request/quote workflow, appended lines and required-stage enforcement"
+      ]
+    },
+    "M08": {
+      "passed": true,
+      "flows": [
+        "identical certified OCR raster publication, literal identifier, existing registered vehicle",
+        "one approved draft repair with attached photograph and unchanged vehicle/driver, lost-response recovery",
+        "real XLSX policy reconciliation, typed dates/grouping, partial policy update validity",
+        "200-row create/update; immutable snapshot excludes later insertions"
+      ]
+    }
+  },
+  "gates": {
+    "eslintOwned": true,
+    "diffCheck": true,
+    "privacy": {
+      "findings": 0
+    },
+    "gitleaks": {
+      "findings": 0,
+      "scope": "whole repository snapshot including concurrent evidence",
+      "reviewedFalsePositives": [
+        {
+          "file": "docs/mirai-3/evidence/mi01c-verification.json",
+          "line": 105,
+          "rule": "generic-api-key"
+        },
+        {
+          "file": "docs/mirai-3/evidence/mi01d-verification.json",
+          "line": 122,
+          "rule": "generic-api-key"
+        }
+      ],
+      "proof": "Both matched the SHA-256 of the exact public source file. Exceptions are line/file bound with sourceHashFor; no directory exclusion or disabled rule."
+    }
+  },
+  "git": {
+    "branch": "main",
+    "initialHead": "d23640455",
+    "preDeliveryConcurrentHead": "dc57d462e",
+    "foundationCommit": "a2a7853bb",
+    "procurementCommit": "bb1f37ba0",
+    "remoteMainObserved": "927832c29054e52fae711b4458c30a7a0291962f",
+    "pushPerformed": false,
+    "remoteObservation": "Read with git ls-remote; local M06 and new delivery commits are on main already. No branch/worktree/clone/cherry-pick/merge/reset was required. Local work is not a deployment."
+  },
+  "limits": [
+    "No native Fleet VIN/location/vehicle odometer or native custom-property catalog in these domains",
+    "No generic financial payment/state bypass or registered-document correction CRUD",
+    "No visual damage classifier, mechanical diagnosis or physical verification",
+    "No new OCR worker, training, image build or dependency installation",
+    "Supplier identity deduplication remains subject to the authoritative Contacts service outside this surface"
+  ],
+  "pending": [
+    "M05-D pilot deployment verification and commercial client certification",
+    "Explicit release/deployment authorization; existing Aero connection unchanged",
+    "M09-M10 remaining cross-domain operations and RME3 universal expansion, then final certification/publication"
+  ],
+  "sourceDigests": [
+    {
+      "path": "apps/api/src/services/intelligence/native-domain.js",
+      "sha256": "b849edad7429a3a1763beeb3e3c4c45cbb6814597a09628ed679eb5e28929e27"
+    },
+    {
+      "path": "apps/api/src/services/intelligence/native-domain-provider.js",
+      "sha256": "349ec6500bbf2d4c465a4bb25b0516ecd90c2e912498cc5f444148129f58ee43"
+    },
+    {
+      "path": "apps/api/src/services/intelligence/native-domain-query.js",
+      "sha256": "57dfe3155d92121957f3d1c5d07450bc1741f0fc892b878e240912fa730b4f04"
+    },
+    {
+      "path": "apps/api/src/services/intelligence/native-domain-contracts.js",
+      "sha256": "15757716fbccd7cd992f52752af66bc9e9061f5ac14f465309c51161862b3080"
+    },
+    {
+      "path": "apps/api/src/services/intelligence/native-selections.js",
+      "sha256": "4d0f5945983b6a0206836ab89ec48922d482ddb13b84a3f777c37120c78349cb"
+    },
+    {
+      "path": "apps/api/src/mcp/adapters/native-domain.js",
+      "sha256": "3905e6675eed6afb77e25145266b866d2335583a4ae55848c459cf7e160876a3"
+    },
+    {
+      "path": "apps/api/src/mcp/adapters/purchases.js",
+      "sha256": "83e55a2f3b8b44f0fc2135268474e0fd081285b618432361c378f37334342c48"
+    },
+    {
+      "path": "apps/api/src/mcp/adapters/fleet.js",
+      "sha256": "dcae93ab050e6ee52aa359b05111ad1a75ea35bd3f2799f665dd31abbf4bd668"
+    },
+    {
+      "path": "apps/api/src/mcp/__tests__/procurement-fleet.postgres.test.js",
+      "sha256": "4bdd9f8a18169a759d6335ff0d94b148b878f56276b6b2612c7a59e808ce84fb"
+    }
+  ]
+}
