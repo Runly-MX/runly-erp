@@ -39,8 +39,8 @@ export function createMcpAccess(prisma, cache = null) {
   }
   async function modules(actx) {
     const rows = await memo(`modules:${actx.companyId}`, async () => {
-      const disabled = await createCompanyModuleService({ prisma }).listDisabledModuleIds(actx.companyId);
       const installed = await prisma.runlyModule.findMany({ where: { enabled: true, status: 'INSTALLED' }, orderBy: { key: 'asc' } });
+      const disabled = await createCompanyModuleService({ prisma }).listDisabledModuleIds(actx.companyId, { installedModules: installed });
       return installed.filter(m => !disabled.has(m.id));
     });
     return rows.filter(m => typeof m.manifest?.acl?.module === 'string' && actx.can(m.manifest.acl.module));

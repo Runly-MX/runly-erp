@@ -14,7 +14,7 @@ import {applyOps} from '../../../../shared/studio/operations.js'
 // runner's fresh local Docker database only. No .env or remote fallback.
 export async function installStudioSchema(url) {
   const parsed=new URL(url)
-  assert.ok(['localhost','127.0.0.1'].includes(parsed.hostname));assert.equal(parsed.pathname,'/runly_mcp_test')
+  assert.ok(['localhost','127.0.0.1'].includes(parsed.hostname));assert.ok(['/runly_mcp_test','/runly_mcp_legacy_test'].includes(parsed.pathname))
   const db=new pg.Client({connectionString:url});await db.connect()
   try {
     await db.query(`CREATE SCHEMA realtime; CREATE TABLE realtime.messages(id uuid);
@@ -25,7 +25,7 @@ export async function installStudioSchema(url) {
       INSERT INTO realtime_authorization_revision VALUES(true,1);
       CREATE FUNCTION public.runly_rotate_realtime() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
         UPDATE public.realtime_authorization_revision SET revision=revision+1 WHERE id; RETURN NULL; END $$;`)
-    for(const folder of ['20261130000000_studio_design','20261203000000_studio_collaboration','20261205000000_studio_templates','20261207000000_studio_protocol_guard','20261208000000_studio_multipage_protocol']) {
+    for(const folder of ['20261130000000_studio_design','20261203000000_studio_collaboration','20261205000000_studio_templates','20261207000000_studio_protocol_guard','20261208000000_studio_multipage_protocol','20261231000000_studio_collections']) {
       await db.query(await readFile(new URL(`../../../../../prisma/migrations/${folder}/migration.sql`,import.meta.url),'utf8'))
     }
   } finally {await db.end()}
@@ -247,7 +247,7 @@ export async function studioCases(t,{prisma,company,other,user,role,membership,r
     const committed=await commit('studio',change);assert.deepEqual(await commit('studio',change),committed)
     const capability=createStudioMiraiCapabilities({prisma}),actor={companyId:company.id,actorProfileId:user.id}
     const guide=await capability.tools.find(t=>t.name==='studio_composition_guide').run({},actor)
-    assert.equal(guide.schemaVersion,7);assert.equal(guide.capabilities.multipage,true)
+    assert.equal(guide.schemaVersion,STUDIO_SCHEMA_VERSION);assert.equal(guide.capabilities.multipage,true)
     const detail=await capability.tools.find(t=>t.name==='studio_design_detail').run({designId:made.result.id},actor)
     assert.equal(detail.pageCount,2);assert.equal(detail.document.additionalPages[0].page.name,'Página MCP')
     assert.deepEqual(detail.document.page,document.page)

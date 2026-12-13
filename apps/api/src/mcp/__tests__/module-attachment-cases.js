@@ -27,7 +27,7 @@ export async function moduleAttachmentTests(t, { prisma, config, auth, company, 
   const activity = await prisma.activity.create({ data: { companyId: company.id, actorId: user.id, type: 'test.reference', summary: 'Actividad propia de prueba' } });
   const [conversation] = await prisma.$queryRaw`SELECT id FROM chat_conversations WHERE company_id = ${company.id}::uuid AND title = 'Conversación propia'`;
   const [studioDesign] = await prisma.$queryRaw`SELECT id FROM studio_design WHERE company_id=${company.id}::uuid AND owner_id=${user.id}::uuid AND enabled LIMIT 1`;
-  const lmsCourse = await prisma.lmsCourse.findFirst({ where: { companyId: company.id } }) ?? await prisma.lmsCourse.create({ data: { companyId: company.id, title: 'Curso de adjuntos', createdById: user.id } });
+  const lmsCourse = await prisma.lmsCourse.findFirst({ where: { companyId: company.id, kind: 'course', enabled: true } }) ?? await prisma.lmsCourse.create({ data: { companyId: company.id, title: 'Curso de adjuntos', createdById: user.id } });
   const site = await prisma.websiteSite.findFirst({ where: { companyId: company.id, enabled: true } }) ?? await prisma.websiteSite.create({ data: { companyId: company.id, name: 'Sitio de adjuntos' } });
   const product = await prisma.catalogProduct.findFirst({ where: { companyId: company.id } }) ?? await prisma.catalogProduct.create({ data: { companyId: company.id, name: 'Producto de adjuntos', slug: 'producto-adjuntos', price: 100 } });
   const file = await prisma.fileAsset.findFirst({ where: { entityId: company.id, entityType: 'AtlasFile', uploadedById: user.id, enabled: true } });

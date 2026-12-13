@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-12",
+  "runner": "scripts/test-mcp-readiness-legacy.mjs",
+  "transport": "official SDK over HTTP, real PostgreSQL",
+  "tests": 201,
+  "passed": 199,
+  "failed": 0,
+  "skipped": 2,
+  "skippedReason": "Inspector opt-in not run in this checkpoint",
+  "inventorySqlQueries": 15,
+  "inventorySqlBudget": 15,
+  "fixtureDatabase": "separate temporary database on existing isolated lab PostgreSQL; removed in finally",
+  "fixes": [
+    "actual Notes subpage/folder-share migrations",
+    "actual Chat Home surface migration after Chat tables",
+    "actual Studio collections migration",
+    "boot actual Documents hub",
+    "project queries receive project names",
+    "website receives site ID and default site",
+    "LMS attachment fixture selects enabled course kind",
+    "current Studio schema version; v7 incremental operations still exercised",
+    "missing custom module action rejects not_found explicitly"
+  ],
+  "certifies": "functional legacy domains, approvals and idempotent writes; not a commercial-client certification"
+}

@@ -23,10 +23,10 @@ export function createCompanyModuleService({ prisma }) {
     return new Set(rows.map((r) => r.moduleId))
   }
 
-  async function listDisabledModuleIds(companyId) {
+  async function listDisabledModuleIds(companyId, { installedModules = null } = {}) {
     const [rows, modules] = await Promise.all([
       prisma.companyModule.findMany({ where: { companyId }, select: { moduleId: true, enabled: true } }),
-      prisma.runlyModule.findMany({ where: { status: 'INSTALLED', core: false }, select: { id: true, key: true } }),
+      installedModules ? Promise.resolve(installedModules.filter(m => m.core === false)) : prisma.runlyModule.findMany({ where: { status: 'INSTALLED', core: false }, select: { id: true, key: true } }),
     ])
     const byModuleId = new Map(rows.map((r) => [r.moduleId, r.enabled]))
     const disabled = new Set(rows.filter((r) => !r.enabled).map((r) => r.moduleId))

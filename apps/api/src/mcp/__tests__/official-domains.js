@@ -14,6 +14,7 @@ import { createNotesService } from '../../routes/notes/notes-service.js';
 import { createCanvasService } from '../../routes/canvas/canvas-service.js';
 import { createPurchasesService } from '../../services/purchases-service.js';
 import * as Y from 'yjs';
+import { createDocumentsHub } from '../../routes/documents/documents-hub.js';
 import { fileImportTests } from './file-import-cases.js';
 import { moduleAttachmentTests } from './module-attachment-cases.js';
 import { installStudioSchema, studioCases } from './studio-cases.js';
@@ -26,7 +27,7 @@ async function notesSchema(url) {
     // Production's original fleet/ledger migrations define server-generated IDs.
     for (const table of ['fleet_vehicle', 'fleet_driver', 'fleet_insurance_policy', 'ledger_transaction', 'fleet_vehicle_document', 'fleet_driver_document', 'fleet_report_document']) await client.query(`ALTER TABLE ${table} ALTER COLUMN id SET DEFAULT uuidv7()`);
     for (const table of ['fleet_vehicle', 'fleet_driver', 'fleet_insurance_policy', 'fleet_vehicle_document', 'fleet_driver_document', 'fleet_report_document']) await client.query(`ALTER TABLE ${table} ALTER COLUMN updated_at SET DEFAULT now()`);
-    for (const folder of ['20260627120000_atlas_notes_tables', '20260627130000_atlas_notes_fixes', '20260910182109_notes_canvas', '20260918120000_notes_paper_style', '20260919090000_notes_paper_effects', '20260919232806_notes_public_collaborators']) {
+    for (const folder of ['20260627120000_atlas_notes_tables', '20260627130000_atlas_notes_fixes', '20260910182109_notes_canvas', '20260918120000_notes_paper_style', '20260919090000_notes_paper_effects', '20260919232806_notes_public_collaborators','20261117000000_notes_references_and_subpages','20261231100000_notes_folder_shares_last_editor']) {
       await client.query(await readFile(new URL(`../../../../../prisma/migrations/${folder}/migration.sql`, import.meta.url), 'utf8'));
     }
     await client.query('ALTER TABLE note_shares ADD COLUMN external_access boolean NOT NULL DEFAULT false');
@@ -35,7 +36,7 @@ async function notesSchema(url) {
     // Minimal external Auth schema for the original Chat read-only joins.
     // Hono session/OAuth authentication is tested separately with signed fixtures.
     await client.query("CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY, raw_user_meta_data jsonb DEFAULT '{}'); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid'; CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT 'service_role'::text $$");
-    for (const folder of ['20260625000000_add_chat_tables', '20260629130000_chat_archive', '20260825000000_chat_channels_roles', '20260827000000_chat_threads', '20260827010000_chat_conversation_avatar', '20260828000000_chat_moderation', '20260907000000_chat_conversation_pin_hide']) {
+    for (const folder of ['20260625000000_add_chat_tables', '20260629130000_chat_archive', '20260825000000_chat_channels_roles', '20260827000000_chat_threads', '20260827010000_chat_conversation_avatar', '20260828000000_chat_moderation', '20260907000000_chat_conversation_pin_hide','20270201100000_home_conversations']) {
       const sql = await readFile(new URL(`../../../../../prisma/migrations/${folder}/migration.sql`, import.meta.url), 'utf8');
       await client.query(sql.replace(/^ALTER PUBLICATION[^;]+;/gm, ''));
     }
@@ -47,6 +48,7 @@ async function notesSchema(url) {
 export async function officialDomainTests(t, { prisma, url, config, company, other, user, authUserId, role, membership, request, webToken }) {
   await notesSchema(url);
   await installStudioSchema(url);
+  createDocumentsHub({ prisma });
   const registry = createCapabilityRegistry({ prisma });
   const permissions = [...new Set(registry.tools.flatMap(tool => tool.operations.flatMap(op => [op.permission, op.readPermission].filter(Boolean))))];
   for (const key of permissions) {
@@ -69,7 +71,7 @@ export async function officialDomainTests(t, { prisma, url, config, company, oth
   const run = async (domain, mode, input, override = {}) => {
     const name = `runly_${domain}_${mode}`;
     const tool = registry.tools.find(tool => tool.name === name);
-    const args = tool.inputSchema.parse({ companyId: company.id, ...input });
+    let args; try { args = tool.inputSchema.parse({ companyId: company.id, ...input }); } catch(error) { throw new Error(`${domain}/${input.request?.operation}: ${JSON.stringify(error.issues)}`, {cause:error}); }
     return capabilities.run(name, args, { ...auth, ...override });
   };
   const prepare = (domain, operation, input) => run(domain, 'prepare', { request: { operation, input } });
@@ -335,22 +337,27 @@ export async function officialDomainTests(t, { prisma, url, config, company, oth
     const quizLesson = await prisma.lmsLesson.create({ data: { companyId: company.id, courseId: course.id, sectionId: section.id, title: 'Examen', kind: 'quiz', position: 1, settings: {} } });
     const assessment = await prisma.lmsCourse.create({ data: { companyId: company.id, title: 'Evaluación MCP', kind: 'assessment', createdById: user.id } });
     const activity = await prisma.lmsLesson.create({ data: { companyId: company.id, courseId: assessment.id, title: 'Cuestionario', kind: 'quiz', position: 1, settings: {} } });
-    const site = await prisma.websiteSite.create({ data: { companyId: company.id, name: 'Sitio MCP' } });
+    const site = await prisma.websiteSite.create({ data: { companyId: company.id, name: 'Sitio MCP', defaultForCompany: true } });
     const sitePage = await prisma.websitePage.create({ data: { companyId: company.id, siteId: site.id, title: 'Inicio', slug: 'inicio', routePath: '/' } });
     const product = await prisma.catalogProduct.create({ data: { companyId: company.id, name: 'Producto MCP', slug: 'producto-mcp', price: 100 } });
     const file = await prisma.fileAsset.create({ data: { bucket: 'test-files', objectKey: 'test-fixture', originalName: 'Acuerdos.txt', mimeType: 'text/plain', sizeBytes: 100, moduleKey: 'runly.files', entityType: 'AtlasFile', entityId: company.id, uploadedById: user.id, accessScope: 'RESTRICTED' } });
+    const projectName = (await prisma.project.findUnique({ where: { id: ids.projects } })).name;
     const inputs = { hr_employee_detail: { employeeId: ids.hr }, fleet_vehicle_detail: { vehicleId: ids.fleet }, fleet_vehicle_documents: { vehicleId: ids.fleet }, notes_get: { noteId: ids.notes }, pfm_native_movements_page: { walletId: wallet.id },
       pfm_spending_summary: { from: '2026-10-01', to: '2026-10-31', groupBy: 'category' }, ledger_summary: { from: '2026-10-01', to: '2026-10-31', groupBy: 'category' }, ledger_transactions_page: { accountId: account.id },
-      projects_detail: { projectId: ids.projects }, projects_task_detail: { taskId: ids.task }, contacts_detail: { contactId: ids.contacts }, canvas_board_summary: { boardId: ids.board },
+      projects_workload: { project: projectName }, projects_time_summary: { project: projectName }, projects_detail: { projectId: ids.projects }, projects_task_detail: { taskId: ids.task }, contacts_detail: { contactId: ids.contacts }, canvas_board_summary: { boardId: ids.board },
       calendar_list_events: { from: '2026-10-01', to: '2026-10-31' }, calendar_summary: { from: '2026-10-01', to: '2026-10-31' }, calendar_free_slots: { from: '2026-10-19', to: '2026-10-20' }, calendar_events_page: { start: '2026-10-01T00:00:00Z', end: '2026-10-31T23:59:59Z' },
       files_metadata: { fileId: file.id }, documents_metadata: { fileId: file.id }, files_record_attachments: { target: { type: 'hr.employee', id: ids.hr } }, attendance_person_status: { search: 'Fixture inexistente' }, attendance_overtime: { from: '2026-10-01', to: '2026-10-07' },
       lms_course_detail: { courseId: course.id }, lms_lesson_detail: { lessonId: quizLesson.id }, lms_quiz_questions: { lessonId: quizLesson.id }, lms_enrollments: { courseId: course.id },
       lms_assessment_detail: { assessmentId: assessment.id }, lms_assessment_activity_detail: { activityId: activity.id }, lms_assessment_questions: { activityId: activity.id }, lms_assessment_participants: { assessmentId: assessment.id },
       lms_assessment_results: { assessmentId: assessment.id }, lms_assessment_graders: { assessmentId: assessment.id }, lms_assessment_share: { assessmentId: assessment.id },
-      website_page_detail: { pageId: sitePage.id }, catalog_product_detail: { productId: product.id },
+      website_releases: { siteId: site.id }, website_page_detail: { pageId: sitePage.id }, catalog_product_detail: { productId: product.id },
       studio_design_detail:{designId:studioFixtures.designId},studio_template_detail:{templateId:studioFixtures.templateId},studio_review_design:{designId:studioFixtures.designId},
     };
     for (const moduleKey of registry.moduleKeys.filter(key => key !== 'runly.chat')) for (const query of registry.create(moduleKey).queries) await t.test(query.name, async () => {
+      if (query.name === 'module_action_eligible') {
+        await assert.rejects(run(moduleKey.slice(6), 'query', { request: { operation: query.name, input: { moduleKey: 'custom.mcp.uninstalled', entity: 'record', action: 'approve' } } }), { code: 'not_found' });
+        return; // No custom module is installed in this native-domain fixture; denial is the required contract.
+      }
       if (query.name === 'lms_assessment_review') return; // needs a participant session; covered by the evaluation REST tests
       const result = await run(moduleKey.slice(6), 'query', { request: { operation: query.name, input: inputs[query.name] ?? {} } });
       assert.equal(result.operation, query.name);

@@ -29,7 +29,7 @@ import { officialDomainTests } from './official-domains.js';
 const QUERY_BUDGET = 15;
 const url = process.env.RUNLY_MCP_TEST_DATABASE_URL;
 const safe = url && new URL(url);
-if (safe && (!['127.0.0.1', 'localhost'].includes(safe.hostname) || safe.pathname !== '/runly_mcp_test')) throw new Error('Las pruebas MCP requieren una base local runly_mcp_test.');
+if (safe && (!['127.0.0.1', 'localhost'].includes(safe.hostname) || !['/runly_mcp_test','/runly_mcp_legacy_test'].includes(safe.pathname))) throw new Error('Las pruebas MCP requieren una base local runly_mcp_test.');
 
 test('MCP integrado: OAuth, SDK oficial y datos reales de Inventario', { skip: !url, timeout: 120000 }, async t => {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
