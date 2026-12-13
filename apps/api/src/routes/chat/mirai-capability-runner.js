@@ -1,0 +1,94 @@
+// MI02-A2: lets a MirAI turn discover and run authorized READ capabilities from the universal registry.
+// Two tools only (find_capabilities, run_capability) so the tool list stays flat however large the catalog grows.
+// Identity and company come from the authenticated turn context, never from model arguments. Execution reuses the
+// MCP adapters' own read definitions in-process (no HTTP, no OAuth grant); the owning service still enforces its
+// permissions. Writes, proposals, selections and intelligence-runtime tools are not reachable from here.
+import { buildDiscoveryContext } from "../../services/intelligence/capability-context.js";
+import { modelInputSchema } from "../../services/intelligence/capability-contract.js";
+import { createMcpAccess } from "../../mcp/access.js";
+import { parameterSchema } from "../../mcp/contracts.js";
+import { wire } from "../../mcp/state.js";
+
+export const DEFAULT_READ_MODULES = ["runly.inventory", "runly.purchases", "runly.fleet", "runly.projects", "runly.files", "runly.contacts"];
+const MAX_RESULT_CHARS = 6000;
+const CANDIDATES = 5;
+
+export const FIND_CAPABILITIES_DEF = { type: "function", function: {
+  name: "find_capabilities",
+  description: "Busca (maximo 5) consultas de solo lectura sobre los datos de la empresa que este usuario puede usar: inventarios, compras, vehiculos, proyectos y tareas, archivos, contactos. Usala antes de run_capability.",
+  parameters: { type: "object", properties: { query: { type: "string", description: "Que quiere consultar el usuario, en pocas palabras." }, moduleKey: { type: "string" } }, required: ["query"] } } };
+export const RUN_CAPABILITY_DEF = { type: "function", function: {
+  name: "run_capability",
+  description: "Ejecuta una consulta de solo lectura encontrada con find_capabilities. input respeta los parametros que ella indica.",
+  parameters: { type: "object", properties: { capabilityId: { type: "string" }, input: { type: "object" } }, required: ["capabilityId"] } } };
+
+// Keeps the largest array that fits the budget; the model is told how many rows exist and how many it received.
+export function compactResult(value, maxChars = MAX_RESULT_CHARS) {
+  if (JSON.stringify(value).length <= maxChars) return value;
+  const out = Array.isArray(value) ? { filas: value } : { ...value };
+  const key = Object.keys(out).filter(k => Array.isArray(out[k])).sort((a, b) => JSON.stringify(out[b]).length - JSON.stringify(out[a]).length)[0];
+  if (!key) return { resumen: JSON.stringify(value).slice(0, maxChars), truncado: true };
+  const total = out[key].length;
+  while (out[key].length > 1 && JSON.stringify(out).length > maxChars) out[key] = out[key].slice(0, Math.ceil(out[key].length / 2));
+  return { ...out, truncado: true, filasRecibidas: out[key].length, filasTotalesEnPagina: total, nota: "Resultado recortado: pide una pagina o un filtro mas especifico." };
+}
+
+// Which capabilities a MirAI turn may run: reads of allowed modules with a classified entity and an in-process executor.
+export const runnableFor = allowed => m => m.operationKind === "read" && allowed.has(m.moduleKey) && ["declared", "multi"].includes(m.entityStatus) && ["service-read", "home-query"].includes(m.implementationReference?.runtime);
+
+export function createMiraiCapabilityRunner({ prisma, registry, env = process.env, modules = null }) {
+  let cached = null;
+  const reg = () => (cached ??= typeof registry === "function" ? registry() : registry); // built on first use: nothing is loaded while the flag is off
+  const allowed = new Set(modules ?? (env.MIRAI_READ_MODULES ? env.MIRAI_READ_MODULES.split(",").map(s => s.trim()) : DEFAULT_READ_MODULES));
+  // Default OFF: real users only get these tools when an operator sets MIRAI_UNIVERSAL_READS=true.
+  const enabled = () => env.MIRAI_UNIVERSAL_READS === "true";
+  const runnable = runnableFor(allowed);
+  const context = ctx => buildDiscoveryContext({ prisma, authUserId: ctx.actorAuthUserId, companyId: ctx.companyId, surface: "mirai", cache: (ctx.capabilityCache ??= new Map()), policyAllows: runnable });
+  const paramsOf = schema => { const s = modelInputSchema(schema); return Object.keys(s.properties ?? {}).map(k => (s.required ?? []).includes(k) ? `${k}*` : k); };
+
+  async function find(args, ctx) {
+    const dctx = await context(ctx);
+    const out = reg().universal.search(dctx, { query: String(args?.query ?? "").slice(0, 240), moduleKey: args?.moduleKey, limit: CANDIDATES });
+    const items = out.items.map(i => {
+      const target = reg().universal.resolve(dctx, i.capabilityId);
+      const row = { id: i.capabilityId, modulo: i.moduleKey, que_hace: i.description.slice(0, 120), entidad: i.entityKey ?? undefined };
+      if (target?.runtime === "home-query") return { ...row, usar: `show_query_result con module=${i.moduleKey} entity=${i.entityKey}` };
+      return { ...row, parametros: paramsOf(reg().universal.schema(dctx, i.capabilityId)?.inputSchema ?? {}) };
+    });
+    return items.length ? { candidatas: items, ambiguo: out.ambiguous || undefined } : { candidatas: [], nota: "No hay una consulta autorizada y compatible para eso. No inventes datos: explica la limitacion." };
+  }
+
+  async function run(args, ctx) {
+    const dctx = await context(ctx), id = String(args?.capabilityId ?? "");
+    const target = reg().universal.resolve(dctx, id);
+    if (!target) return { error: "Esa consulta no esta disponible para este usuario. Usa find_capabilities." };
+    if (target.runtime === "home-query") return { error: `Usa show_query_result con module=${target.moduleKey} entity=${target.entityKey}.` };
+    const adapter = reg().create(target.moduleKey, prisma), definition = adapter.queries?.find(q => q.name === target.operation);
+    if (!definition || typeof definition.run !== "function") return { error: "Consulta no ejecutable." };
+    try {
+      const access = createMcpAccess(prisma, ctx.capabilityCache);
+      const actx = await access.company(ctx.actorAuthUserId, ctx.companyId, definition.permission);
+      await access.module(actx, target.moduleKey);
+      if (definition.readPermission && !actx.can(definition.readPermission)) return { error: "No tienes permiso para esa consulta." };
+      const domain = target.moduleKey.slice(6);
+      const identity = { ownerId: ctx.actorAuthUserId, grantId: null, companyId: ctx.companyId };
+      const exec = { ...actx, actorProfile: actx.profile, mcpIdentity: identity, mcpScopes: [`${domain}:read`] };
+      const input = (definition.inputSchema ?? parameterSchema(definition.definition?.parameters ?? definition.parameters)).parse(args?.input ?? {});
+      if (adapter.guard) await adapter.guard(definition, input, exec);
+      const result = await definition.run(input, exec);
+      if (result?.error) return { error: String(result.error).slice(0, 300) };
+      return compactResult(wire(result));
+    } catch (error) {
+      if (error?.issues) return { error: "Parametros invalidos.", parametros: paramsOf(reg().universal.schema(dctx, id)?.inputSchema ?? {}), detalle: error.issues.slice(0, 3).map(i => `${i.path.join(".")}: ${i.message}`) };
+      return { error: String(error?.message ?? "No se pudo consultar.").slice(0, 300) };
+    }
+  }
+
+  return {
+    enabled,
+    defs: () => (enabled() ? [FIND_CAPABILITIES_DEF, RUN_CAPABILITY_DEF] : []),
+    has: name => enabled() && (name === "find_capabilities" || name === "run_capability"),
+    run: (name, args, ctx) => (name === "find_capabilities" ? find(args, ctx) : run(args, ctx)),
+    hint: "Para consultas de solo lectura sobre inventarios, compras, vehiculos, proyectos/tareas, archivos y contactos: find_capabilities y luego run_capability (o show_query_result si asi lo indica). Sin candidata compatible, explica la limitacion.",
+  };
+}

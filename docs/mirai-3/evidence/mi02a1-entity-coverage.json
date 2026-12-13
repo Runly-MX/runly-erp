@@ -12,11 +12,11 @@
    "modification": 99
   },
   "byEntityStatus": {
-   "declared": 195,
+   "declared": 183,
    "pending": 8,
    "by-design": 13,
-   "multi": 68,
-   "transversal": 47
+   "multi": 41,
+   "transversal": 86
   },
   "mcpTools": 74,
   "entities": 62,
@@ -33,7 +33,7 @@
   ],
   "surfaces": {
    "mcp": 323,
-   "mirai": 224,
+   "mirai": 232,
    "home": 8
   },
   "byModule": {
@@ -96,8 +96,8 @@
    "runly.core": {
     "total": 32,
     "declared": 0,
-    "multi": 10,
-    "transversal": 21,
+    "multi": 9,
+    "transversal": 22,
     "by-design": 1,
     "pending": 0
    },
@@ -120,8 +120,8 @@
    "runly.fleet": {
     "total": 37,
     "declared": 12,
-    "multi": 18,
-    "transversal": 6,
+    "multi": 6,
+    "transversal": 18,
     "by-design": 1,
     "pending": 0
    },
@@ -143,9 +143,9 @@
    },
    "runly.inventory": {
     "total": 31,
-    "declared": 22,
-    "multi": 7,
-    "transversal": 0,
+    "declared": 10,
+    "multi": 6,
+    "transversal": 13,
     "by-design": 2,
     "pending": 0
    },
@@ -192,8 +192,8 @@
    "runly.purchases": {
     "total": 36,
     "declared": 3,
-    "multi": 26,
-    "transversal": 6,
+    "multi": 13,
+    "transversal": 19,
     "by-design": 1,
     "pending": 0
    },

@@ -1,0 +1,145 @@
+{
+ "toolDefsTokens": 266,
+ "journeys": [
+  {
+   "question": "¿Cuántos switches tengo?",
+   "top5": [
+    "runly.inventory:home_item",
+    "runly.inventory:inventory_aggregate",
+    "runly.inventory:inventory_deep_search",
+    "runly.inventory:inventory_resolve",
+    "runly.inventory:inventory_content_read"
+   ],
+   "accepted": "runly.inventory:home_item",
+   "via": "home-query",
+   "findReplyTokens": 83,
+   "note": "Filtro por tipo \"switch\" y conteo: aggregate/Home Query con terms; mapeo semántico fino es MI03."
+  },
+  {
+   "question": "Muéstrame los inventarios de computadoras",
+   "top5": [
+    "runly.inventory:home_item",
+    "runly.inventory:inventory_aggregate",
+    "runly.inventory:inventory_deep_search",
+    "runly.inventory:inventory_resolve",
+    "runly.inventory:inventory_content_read"
+   ],
+   "accepted": "runly.inventory:home_item",
+   "via": "home-query",
+   "findReplyTokens": 83,
+   "note": "Lista por texto/tipo."
+  },
+  {
+   "question": "¿Qué vehículos tenemos registrados?",
+   "top5": [
+    "runly.fleet:fleet_vehicle_detail",
+    "runly.fleet:fleet_vehicle_documents",
+    "runly.fleet:fleet_vehicles_page",
+    "runly.fleet:fleet_vehicles_search",
+    "runly.fleet:home_vehicle"
+   ],
+   "accepted": "runly.fleet:fleet_vehicles_page",
+   "via": "service-read",
+   "findReplyTokens": 79,
+   "note": "Listado directo."
+  },
+  {
+   "question": "¿Qué vehículos tienen mantenimiento pendiente?",
+   "top5": [
+    "runly.fleet:fleet_aggregate",
+    "runly.fleet:fleet_deep_search",
+    "runly.fleet:fleet_reports_page",
+    "runly.fleet:fleet_vehicle_detail",
+    "runly.fleet:fleet_vehicle_documents"
+   ],
+   "accepted": "runly.fleet:fleet_reports_page",
+   "via": "service-read",
+   "findReplyTokens": 78,
+   "note": "Criterio \"pendiente\" depende de la regla de MI03; el servicio expone reportes y próximas fechas."
+  },
+  {
+   "question": "¿Cuáles son mis tareas pendientes?",
+   "top5": [
+    "runly.projects:home_task",
+    "runly.projects:projects_task_detail",
+    "runly.projects:projects_task_summary",
+    "runly.projects:projects_time_summary",
+    "runly.projects:projects_list_projects"
+   ],
+   "accepted": "runly.projects:home_task",
+   "via": "home-query",
+   "findReplyTokens": 83,
+   "note": "\"Mis\" requiere resolver al usuario autenticado en el filtro (la identidad la pone el servidor)."
+  },
+  {
+   "question": "Muéstrame las compras de este mes",
+   "top5": [
+    "runly.purchases:purchases_spend_summary",
+    "runly.contacts:contacts_summary",
+    "runly.purchases:home_invoice",
+    "runly.purchases:home_order",
+    "runly.inventory:inventory_procurement"
+   ],
+   "accepted": "runly.purchases:home_invoice",
+   "via": "home-query",
+   "findReplyTokens": 81,
+   "note": "Periodo \"este mes\": Home Query lo soporta (period=month)."
+  },
+  {
+   "question": "Busca esta orden de compra",
+   "top5": [
+    "runly.purchases:home_order",
+    "runly.inventory:inventory_procurement",
+    "runly.purchases:purchases_aggregate",
+    "runly.purchases:purchases_deep_search",
+    "runly.purchases:purchases_list_approvals"
+   ],
+   "accepted": "runly.purchases:home_order",
+   "via": "home-query",
+   "findReplyTokens": 86,
+   "note": "Búsqueda por folio/texto."
+  },
+  {
+   "question": "Busca este número de serie",
+   "top5": [
+    "runly.purchases:purchases_search_documents",
+    "runly.inventory:home_item",
+    "runly.inventory:inventory_aggregate",
+    "runly.inventory:inventory_deep_search",
+    "runly.inventory:inventory_resolve"
+   ],
+   "accepted": "runly.inventory:inventory_deep_search",
+   "via": "service-read",
+   "findReplyTokens": 85,
+   "note": "Búsqueda por serie en inventario."
+  },
+  {
+   "question": "Muéstrame las fotografías asociadas a este equipo",
+   "top5": [
+    "runly.inventory:inventory_content_read",
+    "runly.inventory:inventory_evidence",
+    "runly.inventory:inventory_file_versions",
+    "runly.inventory:inventory_ocr_search",
+    "runly.files:files_metadata"
+   ],
+   "accepted": "runly.inventory:inventory_evidence",
+   "via": "service-read",
+   "findReplyTokens": 85,
+   "note": "Requiere el equipo concreto (contexto de página o búsqueda previa)."
+  },
+  {
+   "question": "Busca un contacto",
+   "top5": [
+    "runly.contacts:contacts_detail",
+    "runly.contacts:contacts_search",
+    "runly.contacts:contacts_summary"
+   ],
+   "accepted": "runly.contacts:contacts_search",
+   "via": "service-read",
+   "findReplyTokens": 47,
+   "note": "Búsqueda por nombre."
+  }
+ ],
+ "discoverable": 10,
+ "total": 10
+}

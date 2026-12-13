@@ -1,6 +1,6 @@
 // Derives discovery metadata for every existing MCP binding. Nothing here executes or enables a tool:
 // it only classifies what the transport registry already declares (MirAI tools are reused by MCP adapters).
-import { classifyEntity, ENTITY_LABELS } from './capability-entities.js';
+import { classifyEntity, ENTITY_LABELS, SELECTION_OP } from './capability-entities.js';
 
 const PURPOSE = [[/count|total|cuant/i, 'count'], [/search|find|buscar|deep/i, 'search'], [/list|lista|_all|recent/i, 'list']];
 const purposeOf = name => PURPOSE.find(([re]) => re.test(name))?.[1] ?? 'get';
@@ -57,6 +57,7 @@ export function annotateTransportCatalog(universal, tools, { titles = {} } = {})
         // Module-wide words weigh half as much: "tareas" should prefer task operations over any other projects operation.
         weakAliases: vocabulary(tool.moduleKey),
         resultSetSupport: { generates: false, consumes: false },
+        implementationReference: { bindingId: `${tool.name}:${name}`, runtime: typeof operation.run === 'function' ? (SELECTION_OP.test(name) ? 'selection-bound' : 'service-read') : tool.intelligence ? 'intelligence' : write ? 'proposal' : 'none' },
       });
       annotated++;
     }
@@ -76,7 +77,7 @@ export function declareHomeCapabilities(universal, sources) {
     }, {
       capabilityId: `${s.module}:home_${s.entity}`, entityKey: s.entity, entityStatus: 'declared', entities: [s.entity], entityEvidence: 'home-source',
       purpose: 'list', operationKind: 'read', title: s.label, description: `Consulta Home de ${s.noun ?? s.label}: lista, cuenta y agrupa; conserva resultados.`,
-      supportedSurfaces: ['home'], aliases: [s.entity, s.noun, ...labelsOf([s.entity])].filter(Boolean), weakAliases: vocabulary(s.module),
+      supportedSurfaces: ['home', 'mirai'], implementationReference: { bindingId: `home:${s.module}:${s.entity}`, runtime: 'home-query' }, aliases: [s.entity, s.noun, ...labelsOf([s.entity])].filter(Boolean), weakAliases: vocabulary(s.module),
       resultSetSupport: { generates: true, consumes: true, entityTypes: [s.entity], selections: ['dynamic', 'stable', 'page'], aggregations: true, requiresCompleteCoverage: false, revalidate: true },
     });
   }

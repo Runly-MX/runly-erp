@@ -20,7 +20,7 @@ test('discovery denies by permission, module and surface and never grants execut
   assert.equal(noModules.items.length, 0);
   const home = real.search(open({ surface: 'home' }), { limit: 10 });
   assert.equal(home.items.length, 8);
-  assert.ok(home.items.every(i => i.supportedSurfaces.join() === 'home' && i.resultSetSupport.generates));
+  assert.ok(home.items.every(i => i.supportedSurfaces.includes('home') && i.resultSetSupport.generates));
   const found = real.search(open(), { query: 'inventario', limit: 10 });
   assert.ok(found.items.every(i => i.moduleKey === 'runly.inventory') && found.items.length > 0 && found.items.length <= 10);
   assert.ok(found.items.every(i => i.description.length <= 160 && !('implementationReference' in i)));

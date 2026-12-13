@@ -21,6 +21,8 @@ import { TOOL_DEFS, buildToolRunners, CHANNEL_TOOL_DEFS, buildChannelToolRunners
 import { runMiraiToolLoop } from "./mirai-tool-loop.js";
 import { preClassify } from "./mirai-classifier.js";
 import { createMiraiHomeTurn } from "./mirai-home-turn.js";
+import { createMiraiCapabilityRunner } from "./mirai-capability-runner.js";
+import { createCapabilityRegistry } from "../../mcp/registry.js";
 import { createAiMeter, estimateRequestTokens, runUsageColumns } from "../../services/ai/ai-usage.js";
 import { AiStopError, reasonOf, stopDiagnostic } from '../../services/ai/ai-stop.js';
 import { noteHistoryData, noteToolData } from '../../services/ai/context-admission.js';
@@ -987,6 +989,7 @@ export function createMiraiService({
   const home = createMiraiHomeTurn({
     prisma, env, callGroqRaw, classifyTurn, callWeb, checkRate, checkLiveRate, webEnabled, webProvider, model,
     coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch,
+    capabilityRunner: createMiraiCapabilityRunner({ prisma, env, registry: () => createCapabilityRegistry({ prisma }) }),
     canRoute: (task) => aiRouter.plan(task).targets.length > 0,
   });
 

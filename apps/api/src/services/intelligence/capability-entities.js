@@ -58,9 +58,12 @@ export const ENTITY_LABELS = {
 };
 
 const SPECIFIC_EVIDENCE = new Set(['inventory:item', 'purchases:order', 'purchases:invoice', 'fleet:vehicle', 'fleet:service', 'projects:task', 'calendar:event', 'files:file']); // Home sources
+// Selection/result/source tools act on a bound selection, not on records: they are transversal whatever module they live in.
+export const SELECTION_OP = /(^|_)(select|selection|result|source|reconcile|receipt|release|renew|derive)(_|$)/;
 export function classifyEntity(moduleKey, operation) {
-  for (const [re, status, entities] of ENTITY_RULES[moduleKey] ?? []) {
+  for (let [re, status, entities] of ENTITY_RULES[moduleKey] ?? []) {
     if (!re.test(operation)) continue;
+    if ((status === 'declared' || status === 'multi') && SELECTION_OP.test(operation)) status = 'transversal';
     const domain = moduleKey.split('.')[1];
     const evidence = entities.some(e => SPECIFIC_EVIDENCE.has(`${domain}:${e}`)) ? 'home-source' : status === 'declared' || status === 'multi' ? 'operation-contract-name' : 'design';
     return { entityStatus: status, entityKey: status === 'declared' ? entities[0] : null, entities, entityEvidence: evidence };

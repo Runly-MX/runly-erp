@@ -63,7 +63,7 @@ export const READ_HOME_DOCUMENT_DEF = {
 // deps: closures and tools of mirai-service.js (same transport, limits and permission checks as the other surfaces).
 export function createMiraiHomeTurn({
   prisma, env, callGroqRaw, classifyTurn, callWeb, checkRate, checkLiveRate, webEnabled, webProvider, model,
-  coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch, canRoute = () => true,
+  coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch, capabilityRunner = null, canRoute = () => true,
 }) {
   // The admin may pin a context profile (Block D); a model with a larger window never widens it by itself.
   const profileNow = (ctx) => contextProfileFor(ctx?.companyId) ?? resolveContextProfile(env);
@@ -77,6 +77,7 @@ export function createMiraiHomeTurn({
       ...(showQueryResult ? [showQueryResult.def] : []),
       ...(moduleTools ? moduleTools.toolset.getTools(ctx).filter((t) => !WRITE_TOOLS.has(t.function?.name)) : []),
       ...(showRecords ? [showRecords.def] : []),
+      ...(capabilityRunner ? capabilityRunner.defs() : []),
       ...(ctx.documents?.length ? [READ_HOME_DOCUMENT_DEF] : []),
       ...(ctx.images?.length && ctx.callVision ? [LOOK_AT_IMAGE_DEF] : []),
       ...(webSearch.enabled ? [webSearch.def] : []),
@@ -101,6 +102,7 @@ export function createMiraiHomeTurn({
     if (!homeTools(ctx).some((t) => t.function?.name === name)) return { error: `Herramienta no disponible aqui: ${name}` };
     if (name === "read_home_document") return readDocument(args, ctx);
     if (name === "look_at_image") return lookAtImage(args, ctx, ctx.callVision);
+    if (capabilityRunner?.has(name)) return capabilityRunner.run(name, args, ctx);
     if (name === "show_query_result") return showQueryResult.run(args, ctx);
     if (name === "show_records") return showRecords.run(args, ctx);
     const out = await runTool(name, args, ctx);
@@ -178,7 +180,7 @@ export function createMiraiHomeTurn({
         const modulesLine = moduleTools ? await moduleTools.toolset.modulesLine(tctx).catch(() => null) : null;
         const built = buildContext({
           profile, inputLimit: Math.min(policy.requestInputLimit, policy.operationInputLimit - budget.spent),
-          instructions: [homeSystemPrompt({ web: webEnabled }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null],
+          instructions: [homeSystemPrompt({ web: webEnabled }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null],
           current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
           requiredTools: true,

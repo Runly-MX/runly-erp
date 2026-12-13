@@ -8,7 +8,7 @@ const canonical = value => Array.isArray(value) ? value.map(canonical) : value &
 const SURFACES=['internal','mcp','mirai','home','frontend','automation'];
 // Spanish singular/plural folding applied to index AND query so "facturas"/"factura", "switches"/"switch", "series"/"serie" meet.
 const stem=t=>t.length<=3?t:/[^aeiou]es$/.test(t)?t.slice(0,-2):t.endsWith('s')?t.slice(0,-1):t;
-const STOP=new Set('de del la las el los en con por para mis mi tengo hay que cual cuales cuantos cuantas este esta estos estas un una unos unas y o a al se es son su sus lo como'.split(' '));
+const STOP=new Set('de del la las el los en con por para mis mi tengo hay que cual cuales cuantos cuantas este esta estos estas un una unos unas y o a al se es son su sus lo como muestrame muestra mostrar dame ver listar lista tenemos tiene tienen registrado registrados registradas registrada todos todas busca buscar'.split(' '));
 const words=text=>tokenizeSearch(String(text??'').replace(/[^\p{L}\p{N}_ .:-]/gu,' '),{maxTokens:32}).filter(t=>!STOP.has(t)).map(stem);
 
 // Transport-neutral catalog. Authorization is supplied by the calling boundary;
@@ -120,7 +120,7 @@ export function createUniversalRegistry() {
     if(terms.length){
       const matches=new Map();
       for(const term of new Set(terms))for(const [g,w] of idx.byToken.get(term)??[])matches.set(g,(matches.get(g)??0)+w);
-      ranked=[...matches].filter(([g])=>pass(g)).map(([c,m])=>({c,score:(c.titleNorm===whole||c.operation===whole?100:0)+m+(intent===c.purpose?20:0)+(query.activeModuleKey===c.moduleKey?6:0)
+      ranked=[...matches].filter(([g])=>pass(g)).map(([c,m])=>({c,score:(c.titleNorm===whole||c.operation===whole?100:0)+m+(c.entityStatus==='declared'?1:0)+(intent===c.purpose?20:0)+(query.activeModuleKey===c.moduleKey?6:0)
         +(context.resultSet?.sourceModule===c.moduleKey&&context.resultSet?.entityType===c.entityKey?8:0)}));
     }else ranked=idx.sorted.filter(pass).map(c=>({c,score:(query.activeModuleKey===c.moduleKey?6:0)}));
     // Company availability (B) is a cheap set lookup: modules the company cannot use never reach permission checks.
@@ -155,6 +155,12 @@ export function createUniversalRegistry() {
       inputSchema:modelInputSchema(binding.descriptor.inputSchema),outputSchema:structuredClone(binding.descriptor.outputSchema),
       operationKind:cap.operationKind,executionMode:binding.metadata.executionMode,confirmationPolicy:binding.metadata.confirmationPolicy,
       functionName:`cap_${contractHash(id).slice(0,20)}`};
+  }
+  // Internal execution target (never sent to a model): the first authorized non-commit binding of a capability.
+  function resolve(context,id){
+    const cap=one(context,id);if(!cap)return null;
+    const b=cap.bindings.find(x=>x.descriptor.mode!=='commit')??cap.bindings[0];
+    return {moduleKey:cap.moduleKey,entityKey:cap.entityKey,operation:b.descriptor.operation,transportTool:b.descriptor.transportTool??null,runtime:b.metadata.implementationReference?.runtime??null,bindingId:b.id};
   }
   function domains(context,query={}){
     const memo=check(context),rows=new Map();
@@ -196,5 +202,5 @@ export function createUniversalRegistry() {
     return {usable:true,compatible,blocked};
   }
   function inspect(context){const memo=check(context);return authorized(context,memo).map(c=>({...describe(context,c.capabilityId,{projection:'administrative'}),bindings:c.bindings.map(b=>({bindingId:b.id,inputSchema:structuredClone(b.descriptor.inputSchema),outputSchema:structuredClone(b.descriptor.outputSchema),metadata:structuredClone(b.metadata)}))}));}
-  return { register, list, declareEntity,annotate,search,describe,schema,domains,related,inspect,entityRegistry,resultSetActions };
+  return { register, list, declareEntity,annotate,search,describe,schema,resolve,domains,related,inspect,entityRegistry,resultSetActions };
 }
