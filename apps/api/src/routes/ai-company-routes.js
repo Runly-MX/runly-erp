@@ -11,13 +11,14 @@ import { gatewayLabel, providerKeyStatus } from "../services/ai/gateway/gateway-
 import { CREDENTIAL_VARIANTS } from "../services/ai/ai-credentials.js";
 import { microToUsd, usdToMicro } from "../services/ai/gateway/money.js";
 import { createAiUsageReport } from "../services/ai/ai-usage-report.js";
-import { effectiveDiagnostics } from '../services/ai/ai-admin-diagnostics.js';
+import { effectiveDiagnostics, refreshAdministrativeRuntime } from '../services/ai/ai-admin-diagnostics.js';
 import { registerAiDiagnostics } from './ai-diagnostic-routes.js';
 
 const usd = (v) => (v == null ? null : microToUsd(v));
 
 export function createAiCompanyRouter({ prisma, authMiddleware, requirePermission, runtime }) {
   const app = new Hono();
+  app.use('/ai/company/*',async(c,next)=>{c.header('Cache-Control','private, no-store');await next();});
   const guard = [authMiddleware, requirePermission("core.ai.company.manage")];
   const report = createAiUsageReport({ prisma, runtime });
   registerAiDiagnostics(app,{prisma,runtime,guard,company:true});
@@ -27,7 +28,7 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
   }
 
   async function view(companyId) {
-    await runtime.reload();
+    await refreshAdministrativeRuntime(runtime);
     const instance = runtime.settings();
     const row = runtime.companyRow(companyId);
     const cfg = runtime.configFor(companyId);
@@ -40,7 +41,7 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
     const credentials = await runtime.credentials.describe({ companyId });
     return {
       companyId, mode: row?.mode ?? instance.companies.defaultMode, stored: Boolean(row),
-      diagnostics: await effectiveDiagnostics({runtime,company:true,companyId}),
+      diagnostics: await effectiveDiagnostics({runtime,company:true,companyId,budgetState:b}),
       effective: { source: cfg.source, reason: cfg.reason },
       policy: {
         instanceEnabled: instance.enabled, allowCustom: instance.companies.allowCustom, allowedGateways: instance.companies.allowedGateways, allowOllama: instance.companies.allowOllama && instance.ollama.enabled,

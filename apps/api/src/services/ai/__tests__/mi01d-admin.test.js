@@ -5,7 +5,8 @@ import {simulateRouting,effectiveDiagnostics} from '../ai-admin-diagnostics.js';
 import {createAiRouter} from '../ai-router.js';
 import {estimateRequest} from '../ai-usage.js';
 import {operationView} from '../ai-admin-activity.js';
-import {aiSettingsSchema,administrativeSettingsSchema} from '../ai-settings.js';
+import {aiSettingsSchema,administrativeSettingsSchema,DEFAULT_SETTINGS} from '../ai-settings.js';
+import {clampCustom} from '../ai-effective.js';
 
 for(const role of ['instance','company','user',''])test(`MI01-D administrative route scope ${role||'anonymous'}`,async()=>{
   const f=await adminFixture();
@@ -78,4 +79,35 @@ test('MI01-D invalid task capabilities, provider restrictions and invalid budget
 test('MI01-D circuit states remain distinct from configuration and credentials',async()=>{
   const f=await adminFixture();for(let i=0;i<3;i++)f.runtime.noteResult('groq',false);
   const d=await effectiveDiagnostics({runtime:f.runtime}),g=d.providers.find(p=>p.key==='groq');assert.equal(g.configured,true);assert.equal(g.operational,'temporarily_unavailable');assert.equal(d.providers.find(p=>p.key==='gateway:vercel').enabled,false);
+});
+
+test('MI01-D omitted advanced defaults are complete and inherited company screen opens',async()=>{
+  assert.equal(DEFAULT_SETTINGS.advanced.routing.adaptive,false);
+  assert.deepEqual(DEFAULT_SETTINGS.advanced.modelCapabilities,[]);
+  assert.equal(clampCustom(DEFAULT_SETTINGS,DEFAULT_SETTINGS).advanced.routing.contextMode,'strict');
+  const f=await adminFixture();assert.equal((await f.request('/ai/company/settings',{role:'company'})).status,200);
+});
+
+for(const [settings,input,check] of [
+  [{advanced:{fallback:false}}, {},s=>assert.equal(s.fallback.length,0)],
+  [{advanced:{tasks:{mirai_chat:{provider:'gateway',pinned:true}},contextProfile:'reduced'},profile:'custom'}, {},s=>assert.equal(s.pin,true)],
+  [{advanced:{routing:{adaptive:true,contextMode:'adaptive'}}}, {inputTokens:5000},s=>assert.equal(s.policy.adaptable,true)],
+  [{advanced:{contextProfile:'reduced',routing:{adaptive:true,contextMode:'adaptive'}}}, {inputTokens:5000},s=>assert.equal(s.policy.adaptable,false)],
+  [{profile:'advanced'}, {availableUsd:'0'},s=>assert.ok(s.candidates.some(c=>c.stopReason==='monthly_budget'))],
+])test(`MI01-D policy proposal ${JSON.stringify(settings)}`,async()=>{const f=await adminFixture({settings});check(simulateRouting({runtime:f.runtime,input}));});
+
+test('MI01-D noncatalogued infrastructure model is never echoed as an environment value',async()=>{
+  const f=await adminFixture({env:{CHAT_MIRAI_MODEL:'not-a-model-sensitive-value'}});
+  const d=await effectiveDiagnostics({runtime:f.runtime});assert.ok(!JSON.stringify(d).includes('not-a-model-sensitive-value'));
+});
+
+test('MI01-D unverifiable freshness returns unavailable instead of claiming effective defaults',async()=>{
+  const f=await adminFixture();f.runtime.ensureFresh=async()=>false;
+  assert.equal((await f.request('/ai/admin/effective')).status,503);
+  assert.equal((await f.request('/ai/company/simulate',{role:'company',method:'POST',body:{}})).status,503);
+});
+
+test('MI01-D recovery in an earlier round and fractional telemetry costs remain distinguishable',()=>{
+  const op=operationView({id:COMPANY_A,context:{selection:{mode:'profile'},outcome:{queryState:'completed',resultState:'available'},stop:{stopReason:'context_window'}},aiCalls:[{provider:'gateway',fallbackFrom:'groq',costEstimatedMicro:'1',costReportedMicro:'2'}]});
+  assert.equal(op.recovered,true);assert.equal(op.initialProvider,'groq');assert.equal(op.estimatedCostUsd,'0.000001');assert.equal(op.reportedCostUsd,'0.000002');assert.equal(op.costUsd,null);assert.equal(op.queryState,'completed');assert.equal(op.generationState,'interrupted');
 });

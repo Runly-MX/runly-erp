@@ -5,11 +5,16 @@ import { TASK_PROFILES } from './ai-task-profiles.js';
 import { aiSettingsSchema, DATA_CLASSES } from './ai-settings.js';
 import { resolveCompanyConfig } from './ai-effective.js';
 import { planRoute, privacyAllows } from './ai-route-plan.js';
-import { contextPolicy, evaluateCandidate, candidateCapabilities, recoveryDecision } from './adaptive-routing.js';
+import { contextPolicy, evaluateCandidate, candidateCapabilities, recoveryDecision, requestRequirements } from './adaptive-routing.js';
 import { maxCallCostMicro, MODEL_CATALOG, availabilityOf } from './gateway/model-catalog.js';
-import { microToUsd } from './gateway/money.js';
+import { microToUsd,usdToMicro } from './gateway/money.js';
+import {HOME_TOOL_ROUNDS,CHAT_TOOL_ROUNDS} from './ai-execution-limits.js';
 
 export const settingsRevision = (instance, row = null) => createHash('sha256').update(JSON.stringify([instance, row])).digest('hex');
+export async function refreshAdministrativeRuntime(runtime) {
+  await runtime.reload();
+  if(runtime.ensureFresh && await runtime.ensureFresh()===false)throw Object.assign(new Error('No se pudo verificar la configuración vigente.'),{status:503});
+}
 export const TASK_LABELS = { mirai_chat:'Conversación', mirai_classify:'Clasificación', mirai_web:'Búsqueda web', builder_draft:'Diseño de módulos', help_assistant:'Ayuda', pfm_vision:'Lectura de comprobantes', mirai_vision:'Visión', transcript_analysis:'Análisis de transcripciones', ledger_import_text:'Interpretación contable' };
 export const simulationSchema = z.object({
   task: z.enum(Object.keys(TASK_PROFILES)).default('mirai_chat'),
@@ -33,8 +38,8 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
   const settings = cfg.settings;
   const cc = cfg.source === 'custom' ? companyId : null;
   const profile = TASK_PROFILES[args.task];
-  const needs = {...profile.needs,...Object.fromEntries(['tools','vision','structured'].filter(k=>args[k]!==undefined).map(k=>[k,args[k]]))};
-  const requirements = {needs,advanced:args.advanced};
+  const requirements = requestRequirements({tools:(args.tools ?? profile.needs.tools)?[{}]:[],jsonMode:args.structured ?? profile.needs.structured,measurement:{sections:{images:(args.vision ?? profile.needs.vision)?1:0}},requirements:{advancedReasoning:args.advanced}});
+  const {needs}=requirements;
   const measurement = {estimatedInputTokens:args.inputTokens,reservedOutputTokens:Math.min(args.outputTokens,settings.advanced.maxOutputTokens ?? args.outputTokens)};
   const policy = contextPolicy(settings,runtime.env);
   if (!args.task.startsWith('mirai_')) { policy.requestInputLimit=null; policy.operationInputLimit=null; }
@@ -69,7 +74,8 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
     const cost=target.paid ? maxCallCostMicro(target.entry,target.gateway,{inputTokens:args.inputTokens,maxOutputTokens:measurement.reservedOutputTokens},runtime.snapshot()) : 0n;
     const budgetBlocked=target.paid && args.availableUsd!==undefined && Number(microToUsd(cost))>Number(args.availableUsd);
     const caps=candidateCapabilities(target,settings);
-    return {provider:target.provider,gateway:target.gateway ?? null,model:target.model,paid:target.paid,privacy:target.privacy,admitted:decision.admitted&&!budgetBlocked,stopReason:budgetBlocked?'monthly_budget':decision.stopReason,capabilityState:decision.capabilityState ?? (caps?'known':'unknown'),contextMax:caps?.contextMax ?? null,outputMax:caps?.outputMax ?? null,estimatedMaximumUsd:cost==null?null:microToUsd(cost)};
+    const knownModel=target.entry||caps||Object.values(TASK_PROFILES).some(p=>p.groqDefaultModel===target.model);
+    return {provider:target.provider,gateway:target.gateway ?? null,model:knownModel?target.model:null,paid:target.paid,privacy:target.privacy,admitted:decision.admitted&&!budgetBlocked,stopReason:budgetBlocked?'monthly_budget':decision.stopReason,capabilityState:decision.capabilityState ?? (caps?'known':'unknown'),contextMax:caps?.contextMax ?? null,outputMax:caps?.outputMax ?? null,estimatedMaximumUsd:cost==null?null:microToUsd(cost)};
   });
   const preferred=candidates[0] ?? null;
   const selected=candidates.find(c=>c.admitted) ?? null;
@@ -81,14 +87,24 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
     warning:'Simulación determinista: no verifica saldo, disponibilidad remota ni contenido empresarial.'};
 }
 
-export async function effectiveDiagnostics({runtime,companyId=null,company=false}) {
+export async function effectiveDiagnostics({runtime,companyId=null,company=false,budgetState=undefined}) {
   const instance=runtime.settings(), row=company?runtime.companyRow(companyId):null;
   const cfg=company?runtime.configFor(companyId):{settings:instance,source:'instance'};
   const settings=cfg.settings;
+  let available=null;
+  try {
+    if(company&&cfg.source==='inherit') {
+      const shared=await runtime.budget.state();available=shared.availableMicro ?? 0n;
+      if(cfg.quotaUsd){const quota=budgetState ?? await runtime.budget.state({kind:'quota',companyId,limit:{limitMicro:usdToMicro(cfg.quotaUsd),timeZone:instance.budget.timeZone}});if(quota.availableMicro<available)available=quota.availableMicro;}
+    }else {
+      const b=budgetState ?? (company&&cfg.source==='custom'?await runtime.budget.state({kind:'company',companyId,limit:{limitMicro:settings.budget.monthlyUsd?usdToMicro(settings.budget.monthlyUsd):null,timeZone:settings.budget.timeZone}}):await runtime.budget.state());
+      available=b.availableMicro ?? 0n;
+    }
+  }catch{available=null;/* Unknown ledger is reported as unknown, never fabricated as zero. */}
   const tasks=Object.entries(TASK_PROFILES).map(([task,p])=>{
     const vars=Array.isArray(p.envOverrideVar)?p.envOverrideVar:[p.envOverrideVar];
     const pin=vars.find(v=>v&&runtime.env[v]);
-    const sim=simulateRouting({runtime,companyId,company,input:{task}});
+    const sim=simulateRouting({runtime,companyId,company,input:{task,...(available!==null?{availableUsd:microToUsd(available)}:{})}});
     return {key:task,label:TASK_LABELS[task] ?? task,needs:p.needs,dataClass:p.dataClass,gateway:p.gateway,local:p.localCapable,preference:settings.advanced.tasks[task] ?? null,pin:pin?{source:'infrastructure',variable:pin,provider:'groq',requiresRestart:true}:null,selected:sim.selected,candidates:sim.candidates,reason:sim.reason,override:sim.override};
   });
   const providers=['groq','ollama','gateway:openrouter','gateway:vercel'].map(key=>{
@@ -97,8 +113,8 @@ export async function effectiveDiagnostics({runtime,companyId=null,company=false
     const cc=cfg.source==='custom'?companyId:null;
     const configured=provider==='ollama'?runtime.status().ollama.configured:runtime.credentials.hasKeySync(variant ?? provider,cc);
     const open=runtime.circuitOpen(key,cfg);
-    return {key,enabled,configured,circuitOpen:open,operational:open?'temporarily_unavailable':'unverified',lastVerifiedAt:null,externalBalanceUsd:null,tasks:tasks.filter(t=>t.candidates.some(c=>c.provider===provider&&(!variant||c.gateway===variant))).map(t=>t.key)};
+    return {key,enabled,configured,circuitOpen:open,operational:open?'temporarily_unavailable':'unverified',budgetState:provider==='gateway'?(available===null?'unknown':available===0n?'blocked':'available'):'not_applicable',lastVerifiedAt:null,externalBalanceUsd:null,tasks:tasks.filter(t=>t.candidates.some(c=>c.provider===provider&&(!variant||c.gateway===variant))).map(t=>t.key)};
   });
   // Company view reveals effective routing and governing restrictions, never the shared budget, keys or endpoints.
-  return {v:1,at:new Date().toISOString(),scope:company?'company':'instance',revision:settingsRevision(instance,row),source:cfg.source,profile:settings.profile,enabled:settings.enabled,context:contextPolicy(settings,runtime.env),fallback:settings.advanced.fallback,routing:settings.advanced.routing,privacy:settings.privacy.classes,tasks,providers,resultSets:{ttlSeconds:86400,maxMembers:20000,perOwner:32,perCompany:128,revalidation:'all_members',certification:'MI01-E'},telemetry:{source:'best_effort',coverage:'MirAI runs only; historical fields may be unknown'}};
+  return {v:1,at:new Date().toISOString(),scope:company?'company':'instance',revision:settingsRevision(instance,row),source:cfg.source,profile:settings.profile,enabled:settings.enabled,context:contextPolicy(settings,runtime.env),execution:{homeToolRounds:HOME_TOOL_ROUNDS,chatToolRounds:CHAT_TOOL_ROUNDS,policy:'strict'},fallback:settings.advanced.fallback,routing:settings.advanced.routing,privacy:settings.privacy.classes,tasks,providers,resultSets:{ttlSeconds:86400,maxMembers:20000,perOwner:32,perCompany:128,revalidation:'all_members',certification:'MI01-E'},telemetry:{source:'best_effort',coverage:'MirAI runs only; historical fields may be unknown'}};
 }

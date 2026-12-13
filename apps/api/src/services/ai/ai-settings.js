@@ -66,7 +66,7 @@ export const aiSettingsSchema = z.object({
       tools: z.boolean().optional(), structured: z.boolean().optional(), vision: z.boolean().optional(),
       streaming: z.boolean().optional(), multimodal: z.boolean().optional(), reasoning: z.boolean().optional(),
     })).max(40).default([]),
-  }).default({ tasks: {}, allowedModels: null, fallback: true, maxOutputTokens: null, contextProfile: null }),
+  }).prefault({}),
 }).superRefine((s, ctx) => {
   if (s.gateway.enabled && !s.gateway.variant) ctx.addIssue({ code: "custom", path: ["gateway", "variant"], message: "Elige OpenRouter o Vercel AI Gateway." });
   if (s.gateway.enabled && !(Number(s.budget.monthlyUsd) > 0)) ctx.addIssue({ code: "custom", path: ["budget", "monthlyUsd"], message: "El Gateway necesita un presupuesto mensual mayor que cero." });

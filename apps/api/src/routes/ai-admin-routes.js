@@ -9,7 +9,7 @@ import { catalogView } from "../services/ai/ai-catalog-view.js";
 import { fetchGatewayCatalog, gatewayLabel, providerKeyStatus } from "../services/ai/gateway/gateway-variants.js";
 import { microToUsd } from "../services/ai/gateway/money.js";
 import { createAiUsageReport } from "../services/ai/ai-usage-report.js";
-import { effectiveDiagnostics } from '../services/ai/ai-admin-diagnostics.js';
+import { effectiveDiagnostics, settingsRevision, refreshAdministrativeRuntime } from '../services/ai/ai-admin-diagnostics.js';
 import { registerAiDiagnostics } from './ai-diagnostic-routes.js';
 
 const VARIANTS = ["openrouter", "vercel", "groq"];
@@ -17,6 +17,7 @@ const usd = (v) => (v == null ? null : microToUsd(v));
 
 export function createAiAdminRouter({ prisma, authMiddleware, requirePermission, requireInstanceAdmin, runtime }) {
   const app = new Hono();
+  app.use('/ai/admin/*',async(c,next)=>{c.header('Cache-Control','private, no-store');await next();});
   const read = [authMiddleware, requirePermission("core.instance.read"), requireInstanceAdmin];
   const write = [authMiddleware, requirePermission("core.instance.update"), requireInstanceAdmin];
   const report = createAiUsageReport({ prisma, runtime });
@@ -27,7 +28,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
   }
 
   async function view() {
-    await runtime.reload();
+    await refreshAdministrativeRuntime(runtime);
     const s = runtime.settings();
     const { stored, damaged, ...settings } = s;
     const snapshot = runtime.snapshot();
@@ -35,7 +36,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
     const b = await runtime.budget.state().catch(() => null);
     return {
       settings, stored: Boolean(stored), damaged: Boolean(damaged),
-      diagnostics: await effectiveDiagnostics({runtime}),
+      diagnostics: await effectiveDiagnostics({runtime,budgetState:b}),
       status: runtime.status(),
       credentials: await runtime.credentials.describe(),
       catalog: catalogView(snapshot),
@@ -117,7 +118,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
       FROM company c LEFT JOIN ai_company_config k ON k.company_id = c.id WHERE c.enabled ORDER BY c.name LIMIT 500`);
     return c.json({ data: companies.map((co) => {
       const cfg = runtime.configFor(co.id);
-      return { id: co.id, name: co.name, mode: cfg.mode, source: cfg.source, reason: cfg.reason, quotaUsd: co.quota_usd ?? null, ownKeys: co.own_keys ?? [] };
+      return { id: co.id, name: co.name, mode: cfg.mode, source: cfg.source, reason: cfg.reason, quotaUsd: co.quota_usd ?? null, ownKeys: co.own_keys ?? [],revision:settingsRevision(runtime.settings(),runtime.companyRow(co.id)) };
     }) });
   });
 
@@ -134,7 +135,8 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
     if (!company) return c.json({ error: "Empresa no encontrada." }, 404);
     const row = runtime.companyRow(companyId);
     if (mode === "custom" && !row?.settings) return c.json({ error: "La empresa debe configurar su propia IA antes de usar el modo personalizado." }, 400);
-    await runtime.saveCompanyConfig(companyId, { mode, settings: row?.settings ?? null, quotaUsd }, c.get("userId") ?? null);
+    try { await runtime.saveCompanyConfig(companyId, { mode, settings: row?.settings ?? null, quotaUsd }, c.get("userId") ?? null,body?.revision); }
+    catch(err){return c.json({error:err?.status===409?err.message:'No se pudo guardar la política.'},err?.status ?? 500);}
     await audit(c, "ai.company.policy", { companyId, mode, quotaUsd });
     return c.json({ data: { id: companyId, mode, quotaUsd } });
   });

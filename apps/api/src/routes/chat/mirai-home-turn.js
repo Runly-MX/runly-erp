@@ -22,7 +22,7 @@ import { createThinkFilter } from "../../services/ai/ai-stream.js";
 import { LOOK_AT_IMAGE_DEF, lookAtImage, MAX_IMAGES } from "./mirai-vision.js";
 
 const WRITE_TOOLS = new Set(["propose_action", "cancel_proposal"]);
-const MAX_TOOL_ITERATIONS = 6;
+import {HOME_TOOL_ROUNDS as MAX_TOOL_ITERATIONS} from '../../services/ai/ai-execution-limits.js';
 // The operation budget ran out after gathering data: say so plainly (a technical limit, not "missing context").
 // Share of the input window kept free in round 1 for the next rounds (tool results, tools use_module adds).
 const LOOP_RESERVE = 0.4;

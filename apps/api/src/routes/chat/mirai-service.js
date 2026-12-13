@@ -30,7 +30,7 @@ import { parseMiraiPageContext } from "./mirai-module-tools.js";
 
 const DEFAULT_MIRAI_MODEL = "openai/gpt-oss-120b";
 const DEFAULT_WEB_MODEL = "groq/compound-mini";
-const MAX_TOOL_ITERATIONS = 8;
+import {CHAT_TOOL_ROUNDS as MAX_TOOL_ITERATIONS} from '../../services/ai/ai-execution-limits.js';
 const HISTORY_LIMIT = 20;
 const HISTORY_MESSAGE_MAX_CHARS = 4000;
 // ~2.5K tokens: keeps a multi-round turn under the provider's per-minute limit.

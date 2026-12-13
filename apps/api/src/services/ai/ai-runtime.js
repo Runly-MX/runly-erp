@@ -78,7 +78,7 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
   async function guardedSave(expected, companyId, write) {
     if (expected === undefined && !prisma.$transaction) return write(prisma); // Legacy unit fixtures only.
     await prisma.$transaction(async tx => {
-      await tx.$queryRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext('runly-ai-settings'))`);
+      await tx.$queryRawUnsafe(`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext('runly-ai-settings'))) l`);
       const rows=await tx.$queryRawUnsafe(`SELECT key, value FROM instance_config WHERE key = $1`, SETTINGS_KEY);
       const inst=readSettings(rows[0]?.value ?? null);
       const own=companyId ? (await tx.$queryRawUnsafe(`SELECT company_id, mode, settings, quota_usd, updated_at FROM ai_company_config WHERE company_id = $1::uuid`,companyId))[0] ?? null : null;
