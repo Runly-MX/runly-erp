@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-12",
+  "storage": "real Supabase Storage API 1.74.0",
+  "originalSha256": true,
+  "linkedOriginals": 3,
+  "concurrentIdempotentReplay": true,
+  "webApprovalRequired": true,
+  "compensation": "first real object removed after second upload fails; DB rollback verified; retry succeeds",
+  "deleteRecovery": "failed remote remove keeps metadata/ACL; retry removes original and metadata",
+  "temporaryExpiry": "wrong session denied; actual expired object and row removed",
+  "downloadBoundary": "injected reference downloader reads real Storage; no claim of external HTTPS file transfer certification",
+  "versions": "real WOPI save preserves revision 1 bytes/hash, revision 2 bytes/hash and invalidates retained source; soft deletion retains recovery versions",
+  "largeFile": "10 MiB+1 rejected by Files before Storage/parser; no asset row created",
+  "pending": "full sustained resource/concurrency budgets need separate evidence"
+}

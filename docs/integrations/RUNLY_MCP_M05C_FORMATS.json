@@ -1,0 +1,319 @@
+{
+  "date": "2026-12-12",
+  "scope": "actual Storage + API queue + worker + MCP content_read; synthetic known raster/PDF truth",
+  "cases": [
+    {
+      "name": "labels.jpeg",
+      "format": "image/jpeg",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "labels.png",
+      "format": "image/png",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "labels.webp",
+      "format": "image/webp",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "labels.tiff",
+      "format": "image/tiff",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "labels.avif",
+      "format": "image/avif",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "label.heic",
+      "format": "image/heic",
+      "truth": [
+        "ABC123XYZ"
+      ],
+      "recognized": [
+        "ABC123XYZ"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 18,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "label-rotated.heic",
+      "format": "image/heic",
+      "truth": [
+        "ABC123XYZ"
+      ],
+      "recognized": [
+        "ABC123XYZ"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 18,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "multi.heic",
+      "format": "image/heic",
+      "truth": [
+        "ABC123XYZ"
+      ],
+      "recognized": [
+        "ABC123XYZ"
+      ],
+      "state": "partial",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 18,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "rotated.png",
+      "format": "image/png",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "small-label.png",
+      "format": "image/png",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "low-quality.jpg",
+      "format": "image/jpeg",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "empty.png",
+      "format": "image/png",
+      "truth": [],
+      "recognized": [],
+      "state": "empty",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 0,
+          "coordinateSpace": "exif-oriented-image"
+        }
+      ]
+    },
+    {
+      "name": "digital.pdf",
+      "format": "application/pdf",
+      "truth": [
+        "DIGITAL987"
+      ],
+      "recognized": [
+        "DIGITAL987"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "digital",
+          "words": 0,
+          "coordinateSpace": null
+        }
+      ]
+    },
+    {
+      "name": "scanned.pdf",
+      "format": "application/pdf",
+      "truth": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "pdf-raster"
+        }
+      ]
+    },
+    {
+      "name": "mixed.pdf",
+      "format": "application/pdf",
+      "truth": [
+        "DIGITAL987",
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "recognized": [
+        "DIGITAL987",
+        "ABC123XYZ",
+        "XYZ987ABC"
+      ],
+      "state": "done",
+      "pages": [
+        {
+          "unit": 1,
+          "source": "digital",
+          "words": 0,
+          "coordinateSpace": null
+        },
+        {
+          "unit": 2,
+          "source": "ocr",
+          "words": 4,
+          "coordinateSpace": "pdf-raster"
+        }
+      ]
+    }
+  ],
+  "duplicates": "same SHA-256 verified",
+  "historicalReprocessing": "web approval required; commit idempotent; actual worker output",
+  "temporary": "real Storage object removed after terminal publication; row discarded",
+  "physicalValidation": false
+}

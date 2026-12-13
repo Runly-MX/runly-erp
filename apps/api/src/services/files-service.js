@@ -880,10 +880,8 @@ export function createFilesService({ prisma, supabaseAdmin }) {
         .remove([file.objectKey]);
 
       if (storageError) {
-        console.error(
-          `[files-service] Storage delete failed for ${file.objectKey}:`,
-          storageError.message,
-        );
+        // Keep the metadata and ACL reachable so a failed object removal can be retried.
+        throw new FilesServiceError("No se pudo eliminar el original. Intenta de nuevo.", 503);
       }
 
       await prisma.fileAsset.delete({ where: { id: file.id } });
