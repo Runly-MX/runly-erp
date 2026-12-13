@@ -33,7 +33,7 @@ export function createOfflineCatalogProjectionService({ prisma, instanceId, now 
   }
 
   /** @returns {{items, nextCursor, hasMore, manifest?, projectionVersion}} */
-  async function page({ device, cursor, limit }) {
+  async function page({ device, cursor, limit, exact = false }) {
     const m = cursor ? CURSOR.exec(cursor) : null
     if (cursor && !m) throw new OfflineDeviceError('Cursor inválido.', 400, 'BAD_CURSOR')
     const { companyId } = device, outletId = device.branchId
@@ -54,7 +54,7 @@ export function createOfflineCatalogProjectionService({ prisma, instanceId, now 
       ) t WHERE (ver, id) > (${afterTs}::timestamp, ${afterId}::uuid) ORDER BY ver, id LIMIT ${n + 1}`
     const hasMore = rows.length > n
     const slice = rows.slice(0, n)
-    const projected = slice.length ? await sellables.project(companyId, outletId, slice.map((r) => r.id)) : { currency: null, products: [] }
+    const projected = slice.length ? await sellables.project(companyId, outletId, slice.map((r) => r.id), { exact }) : { currency: null, products: [] }
     const byProduct = new Map(projected.products.map((p) => [p.productId, p.rows]))
     const items = slice.map((r) => ({
       productId: r.id, ver: r.ver,
@@ -64,6 +64,8 @@ export function createOfflineCatalogProjectionService({ prisma, instanceId, now 
         priceMinor: minor(d.price), priceScale: 2, price: d.price, currency: d.currency, priceVersion: d.priceVersion,
         tax: d.tax, active: d.available || d.unavailableReason === 'OUT_OF_STOCK_AT_OUTLET', requiresPreparation: d.requiresPreparation, trackStock: d.trackStock === true,
         imageUrl: null,
+        // Only for a terminal that declared the exact-quantity contract: an older one never sees a unit rule it cannot honor.
+        ...(exact ? { quantityUnit: d.quantityUnit ?? 'PIECE', quantityMin: d.quantityMin ?? '1.000', quantityStep: d.quantityStep ?? '1.000' } : {}),
       })),
     }))
     const last = slice.at(-1)

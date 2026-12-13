@@ -99,7 +99,7 @@ describe('F02-E2 offline refunds on PostgreSQL', { skip: !url }, () => {
     assert.equal(rf.lines[0].disposition, 'RESALABLE'); assert.equal(rf.lines[0].stockRestored, true);
     assert.deepEqual(order.receipts.filter((x) => x.kind === 'REFUND').map((x) => x.folioText).sort(), [r1.payload.folio.text, r2.payload.folio.text].sort(), 'refund receipts keep the device folios');
     assert.equal(await outletStock(f), stockBefore - 3 + 1, 'the sale took 3; only the resalable unit returns to the outlet');
-    assert.equal((await db.posTerminalStockQuota.findFirst({ where: { productId: f.product.id } })).consumed, 3, 'the device quota is never refilled by a return');
+    assert.equal((await db.posTerminalStockQuota.findFirst({ where: { productId: f.product.id } })).consumed.toNumber(), 3, 'the device quota is never refilled by a return');
     const moves = await db.posCashMovement.findMany({ where: { sessionId: f.term.session.id, kind: 'REFUND_OUT' } });
     assert.equal(moves.length, 2);
     const session = await db.posSession.findUnique({ where: { id: f.term.session.id } });

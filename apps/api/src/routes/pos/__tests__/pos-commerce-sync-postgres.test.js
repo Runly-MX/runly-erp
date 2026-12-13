@@ -92,7 +92,7 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     assert.equal(orders[0].receipts[0].folioText, f.term.ops[1].payload.folio.text, 'the folio the device printed, never renumbered');
     assert.equal(orders[1].receipts[0].payload.document.totals.totalAmount, '166.00');
     const quota = await quotaOf(f);
-    assert.equal(quota.consumed, 3, 'quota consumption recorded once');
+    assert.equal(quota.consumed.toNumber(), 3, 'quota consumption recorded once');
     assert.equal(await outlet(f), before - 3, 'stock leaves the outlet once');
     const session = await db.posSession.findUnique({ where: { id: f.term.session.id } });
     assert.equal(session.status, 'CLOSED'); assert.equal(session.expectedCashAmount.toFixed(2), '949.00'); assert.equal(session.differenceAmount.toFixed(2), '0.00');
@@ -103,7 +103,7 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     assert.equal(await db.posOrder.count({ where: { companyId: f.company.id } }), 2);
     assert.equal(await db.posPayment.count({ where: { companyId: f.company.id } }), 2);
     assert.equal(await db.posReceipt.count({ where: { companyId: f.company.id } }), 2);
-    assert.equal((await quotaOf(f)).consumed, 3); assert.equal(await outlet(f), before - 3);
+    assert.equal((await quotaOf(f)).consumed.toNumber(), 3); assert.equal(await outlet(f), before - 3);
     assert.equal(await db.catalogStockMovement.count({ where: { companyId: f.company.id, sourceType: 'POS_SALE' } }), 2, 'one ledger movement per tracked line');
   });
 
@@ -162,12 +162,12 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     f.term.open(); f.term.sale([f.line('3'), f.service('2')]);
     let acks = await importer.ingest(f.device, f.term.ops);
     assert.equal(acks[1].state, 'RECONCILE'); assert.equal(acks[1].reasonCode, 'QUOTA_EXCEEDED');
-    assert.equal(await outlet(f), before, 'nothing moved'); assert.equal((await quotaOf(f)).consumed, 0);
+    assert.equal(await outlet(f), before, 'nothing moved'); assert.equal((await quotaOf(f)).consumed.toNumber(), 0);
     const row = await db.posCommerceInbox.findFirst({ where: { opId: acks[1].opId } });
     await assert.rejects(recon.resolve({ companyId: f.company.id, actorId: f.actor.id, id: row.id, action: 'ACCEPT_REVIEWED', note: '' }), { code: 'VALIDATION_ERROR' });
     const done = await recon.resolve({ companyId: f.company.id, actorId: f.actor.id, id: row.id, action: 'ACCEPT_REVIEWED', note: 'Se vendió la unidad de exhibición, verificado en sucursal' });
     assert.equal(done.state, 'APPLIED');
-    assert.equal((await quotaOf(f)).consumed, 2, 'quota fully consumed'); assert.equal(await outlet(f), before - 3, 'the excess unit came from free outlet stock');
+    assert.equal((await quotaOf(f)).consumed.toNumber(), 2, 'quota fully consumed'); assert.equal(await outlet(f), before - 3, 'the excess unit came from free outlet stock');
     const detail = await recon.detail({ companyId: f.company.id, id: row.id });
     assert.equal(detail.resolutions.length, 1); assert.equal(detail.resolutions[0].fromState, 'RECONCILE'); assert.equal(detail.resolutions[0].toState, 'APPLIED');
     assert.equal(await db.catalogStockMovement.count({ where: { companyId: f.company.id, productId: f.free.id } }), 0);
@@ -195,7 +195,7 @@ describe('F02-E commercial synchronization on PostgreSQL', { skip: !url }, () =>
     const [again] = await importer.ingest(f.device, [sale]);
     assert.deepEqual(again, final.ack);
     assert.equal(await db.posOrder.count({ where: { companyId: f.company.id } }), 0);
-    assert.equal((await quotaOf(f)).consumed, 0);
+    assert.equal((await quotaOf(f)).consumed.toNumber(), 0);
   });
 
   it('a quota written off (lost device procedure) or missing sends the sale to reconciliation; an old (40 days) authorized sale imports', async () => {

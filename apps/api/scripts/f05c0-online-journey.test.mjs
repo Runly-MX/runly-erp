@@ -115,9 +115,10 @@ describe('F05-C0 CP1 - exact fractional quantities online', { skip: !url }, () =
     assert.equal(await aggregate(f), '0.200');
   });
 
-  it('keeps fractional products out of quotas and locks the unit once there is history', async () => {
+  it('gives measured products exact terminal quotas (CP2-B) and locks the unit once there is history', async () => {
     const f = await fixture();
-    await assert.rejects(createPosQuotaService({ prisma: db }).assign({ ...f.ctx, outletId: f.outlet.id, terminalId: f.terminal.id, productId: f.product.id, quantity: 1, requestId: await uuid() }), code('FRACTIONAL_NOT_SUPPORTED'));
+    const quota = await createPosQuotaService({ prisma: db }).assign({ ...f.ctx, outletId: f.outlet.id, terminalId: f.terminal.id, productId: f.product.id, quantity: '1.250', requestId: await uuid() });
+    assert.equal(quota.quota.assigned.toString(), '1.25');
     await assert.rejects(products.updateProduct({ companyId: f.company.id, id: f.product.id, data: { quantity_unit: 'PIECE', quantity_min: '1', quantity_step: '1' } }), code('UNIT_LOCKED'));
     const fresh = await fixture({ opening: 0 });
     const changed = await products.updateProduct({ companyId: fresh.company.id, id: fresh.product.id, data: { quantity_unit: 'L', quantity_min: '0.250', quantity_step: '0.250' } });

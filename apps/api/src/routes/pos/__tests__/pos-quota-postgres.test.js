@@ -50,11 +50,11 @@ describe('F02-B quotas and leases on PostgreSQL', { skip: !url }, () => {
     const loser = [a, b].find((x) => x.status === 'rejected');
     assert.equal(loser.reason.code, 'INSUFFICIENT_STOCK');
     const held = await quotas().list({ companyId: f.company.id, outletId: f.outlet.id });
-    assert.equal(held.reduce((n, q) => n + q.assigned, 0), 5, 'never more than the outlet holds');
+    assert.equal(held.reduce((n, q) => n + q.assigned.toNumber(), 0), 5, 'never more than the outlet holds');
     const winner = [a, b].find((x) => x.status === 'fulfilled').value.quota;
     const req = await uuid(); const f2 = await tenant(10);
     const first = await assign(f2, f2.t1, 3, req), again = await assign(f2, f2.t1, 3, req);
-    assert.equal(again.replayed, true); assert.equal(again.quota.assigned, 3, 'a lost reply does not assign twice');
+    assert.equal(again.replayed, true); assert.equal(again.quota.assigned.toNumber(), 3, 'a lost reply does not assign twice');
     assert.ok(winner.version >= 1);
   });
 
@@ -89,11 +89,11 @@ describe('F02-B quotas and leases on PostgreSQL', { skip: !url }, () => {
     await quotas().recordConsumption({ companyId: f.company.id, quotaId: quota.id, quantity: 4, requestId: await uuid() });
     await assert.rejects(quotas().giveBack({ companyId: f.company.id, quotaId: quota.id, quantity: 3, requestId: await uuid(), attestUnused: true }), { code: 'VALIDATION_ERROR' }, 'only 2 outstanding');
     const r = await quotas().giveBack({ companyId: f.company.id, quotaId: quota.id, quantity: 2, requestId: await uuid(), attestUnused: true });
-    assert.equal(r.quota.assigned, 4);
+    assert.equal(r.quota.assigned.toNumber(), 4);
     await assert.rejects(quotas().recordConsumption({ companyId: f.company.id, quotaId: quota.id, quantity: 1, requestId: await uuid() }), { code: 'QUOTA_EXCEEDED' }, 'terminal consumed more than assigned: needs reconciliation');
     const g = await tenant(10); const q2 = (await assign(g, g.t1, 5, await uuid())).quota;
     const closed = await quotas().closeWithWriteOff({ companyId: g.company.id, quotaId: q2.id, requestId: await uuid() });
-    assert.equal(closed.quota.status, 'CLOSED'); assert.equal(closed.quota.consumed, 5, 'outstanding units stay out of the outlet: a loss adjustment must follow');
+    assert.equal(closed.quota.status, 'CLOSED'); assert.equal(closed.quota.consumed.toNumber(), 5, 'outstanding units stay out of the outlet: a loss adjustment must follow');
     assert.equal((await quotas().events({ companyId: g.company.id, quotaId: q2.id })).map((e) => e.kind).join(), 'ASSIGN,CLOSE', 'full audit trail');
     // Company isolation.
     await assert.rejects(quotas().giveBack({ companyId: f.company.id, quotaId: q2.id, quantity: 1, requestId: await uuid(), attestUnused: true }), { code: 'NOT_FOUND' });

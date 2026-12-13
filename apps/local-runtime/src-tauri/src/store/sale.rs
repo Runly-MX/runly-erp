@@ -136,7 +136,7 @@ impl Store {
             let r = q.query_map([&cart_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?;
             r.collect::<Result<_, _>>().map_err(db_err)?
         };
-        let wanted: Vec<(String, i64)> = prepared["reservations"].as_array().into_iter().flatten().map(|r| (r["itemId"].as_str().unwrap_or("").to_string(), r["qty"].as_i64().unwrap_or(0))).collect();
+        let wanted: Vec<(String, i64)> = prepared["reservations"].as_array().into_iter().flatten().map(|r| (r["itemId"].as_str().unwrap_or("").to_string(), r["qtyMilli"].as_i64().or_else(|| r["qty"].as_i64().map(|q| q * 1000)).unwrap_or(0))).collect(); // sealed before F05-C0: whole pieces
         if held != wanted { return Err("RESERVATION_LOST".into()); }
         for (item, qty) in &held {
             match Self::quota_free(&tx, who.company, item, &cart_id, now)? {
@@ -153,10 +153,12 @@ impl Store {
         let folio = Self::folio_take(&tx, who.company, &series, &op_id, "SALE", epoch, now)?;
         fault("folio")?;
         let lines: Vec<Value> = prepared["lines"].as_array().into_iter().flatten().map(|l| json!({
-            "lineId": l["lineId"], "quantity": l["qty"].as_i64().unwrap_or(0).to_string(), "discountAmount": l["discount"]["amount"].as_str().unwrap_or("0"),
+            "lineId": l["lineId"], "quantity": super::cart::line_milli(l).map(super::cart::qty_text).unwrap_or_default(), "discountAmount": l["discount"]["amount"].as_str().unwrap_or("0"),
             "snapshot": { "itemId": l["itemId"], "productId": l["productId"], "variantId": l["variantId"], "sku": l["sku"], "name": l["name"], "variantLabel": l["variantLabel"], "currency": l["currency"],
                 "unitPrice": l["unitPrice"], "priceVersion": l["priceVersion"], "tax": { "rate": l["taxRate"], "included": l["taxIncluded"] } },
+            "unit": l["unit"].as_str().unwrap_or("PIECE"),
             "netBase": l["netBase"], "taxAmount": l["taxAmount"], "totalAmount": l["totalAmount"] })).collect();
+        let measured: std::collections::BTreeSet<String> = prepared["lines"].as_array().into_iter().flatten().filter(|l| l["unit"].as_str().is_some_and(|u| u != "PIECE")).filter_map(|l| l["itemId"].as_str().map(str::to_string)).collect();
         let pay = json!({ "method": "CASH", "applied": fmt_minor(total), "tendered": fmt_minor(tendered), "change": fmt_minor(change), "processedBy": "RUNLY_LOCAL_CASH" });
         let totals = json!({ "netBase": prepared["totals"]["netBase"], "taxAmount": prepared["totals"]["taxAmount"], "totalAmount": prepared["totals"]["totalAmount"] });
         // F02-D snapshot v2: the receipt profile and local wall-clock time in force NOW are copied in, so a later
@@ -174,7 +176,8 @@ impl Store {
             "operatorId": who.user, "seriesId": series, "leaseId": folio.lease_id, "seq": seq, "grantSerial": actor.grant_serial, "policyVersion": policy_version, "restoreEpoch": epoch,
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "seriesGeneration": folio.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
             "dependsOn": [session], "sessionId": session, "cartId": cart_id, "attemptId": attempt_id, "snapshotRef": prepared["snapshotRef"], "lines": lines, "totals": totals, "payments": [pay],
-            "consumption": wanted.iter().map(|(i, q)| json!({ "itemId": i, "qty": q })).collect::<Vec<_>>(), "receiptHash": receipt_hash });
+            "consumption": wanted.iter().map(|(i, q)| consumption_entry(i, *q, measured.contains(i))).collect::<Vec<_>>(), "receiptHash": receipt_hash });
+        if !measured.is_empty() { env["quantityContract"] = json!("exact-v1"); } // only a sale with measured lines needs a consumer that reads decimals
         // F03-D: under a supervised contingency the sale names it and its parent session (the Edge imports it against the
         // register's contingency quota, never the shared ledger directly).
         let contingency: Option<Value> = if super::contingency() { self.meta("contingency")?.and_then(|m| serde_json::from_str::<Value>(&m).ok()) } else { None };
@@ -362,4 +365,10 @@ impl Store {
         }
         Ok(out)
     }
+}
+
+/// Consumption of one item in the signed sale: whole pieces stay the plain number older consumers read; a measured item carries its exact
+/// decimal as text.
+fn consumption_entry(item: &str, milli: i64, measured: bool) -> Value {
+    if measured || milli % 1000 != 0 { json!({ "itemId": item, "qty": super::cart::qty_text(milli) }) } else { json!({ "itemId": item, "qty": milli / 1000 }) }
 }

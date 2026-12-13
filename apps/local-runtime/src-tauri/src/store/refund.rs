@@ -24,7 +24,10 @@ const DAY_MS: i64 = 86_400_000;
 const NOTICE: &str = "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal.";
 
 fn aad(kind: &str, company: &str, id: &str) -> String { format!("{kind}|{company}|{id}") }
-fn qty_of(v: &Value) -> Result<i64, String> { v.as_str().and_then(|s| s.trim_end_matches(".000").parse::<i64>().ok()).filter(|q| *q > 0).ok_or_else(|| "RECORD_CORRUPT".to_string()) }
+/// Thousandths of a sold line quantity (F05-C0). Offline refunds still work in whole pieces only: a measured or fractional line is read
+/// here (history, state) but never refunded (`FRACTIONAL_REFUND_NOT_AVAILABLE`, CP4).
+fn qty_of(v: &Value) -> Result<i64, String> { v.as_str().and_then(crate::quantity::parse_milli).ok_or_else(|| "RECORD_CORRUPT".to_string()) }
+fn whole_piece_line(l: &Value, milli: i64) -> bool { milli % 1000 == 0 && l["snapshot"]["unit"].as_str().unwrap_or("PIECE") == "PIECE" }
 
 struct SaleView { receipt: Value, folio: String, created_at: i64, sync: String, released: bool }
 
@@ -72,15 +75,18 @@ impl Store {
         let mut lines = vec![];
         for l in s.receipt["lines"].as_array().into_iter().flatten() {
             let line_id = l["lineId"].as_str().unwrap_or("").to_string();
-            let sold = qty_of(&l["quantity"])?;
-            let back = *returned.get(&line_id).unwrap_or(&0);
+            let sold_m = qty_of(&l["quantity"])?;
+            let whole = whole_piece_line(l, sold_m);
+            let (sold, back) = (sold_m / 1000, *returned.get(&line_id).unwrap_or(&0) / 1000);
             let (q, t, x) = (l["quantity"].as_str().unwrap_or("0"), l["totalAmount"].as_str().unwrap_or("0"), l["taxAmount"].as_str().unwrap_or("0"));
             let available = if sold > back { refund_line(q, t, x, &back.to_string(), &(sold - back).to_string())?.0 } else { 0 };
             let non_returnable = l["snapshot"]["productId"].as_str().is_some_and(|p| blocked_ids.contains(&p));
+            let fractional = !whole;
             lines.push(json!({ "lineId": line_id, "itemId": l["snapshot"]["itemId"], "name": l["snapshot"]["name"], "variantLabel": l["snapshot"]["variantLabel"], "sku": l["snapshot"]["sku"],
                 "unitPrice": l["snapshot"]["unitPrice"], "discountAmount": l["discountAmount"], "taxRate": l["snapshot"]["tax"]["rate"], "taxIncluded": l["snapshot"]["tax"]["included"],
-                "soldQty": sold, "returnedQty": back, "availableQty": sold - back, "lineTotal": t, "availableAmount": fmt_minor(available), "returnable": !non_returnable && sold > back,
-                "reason": if non_returnable { Some("NON_RETURNABLE") } else { None } }));
+                "soldQty": if fractional { super::cart::qty_display(sold_m) } else { json!(sold) }, "returnedQty": back, "availableQty": if fractional { 0 } else { sold - back }, "lineTotal": t,
+                "availableAmount": fmt_minor(if fractional { 0 } else { available }), "returnable": !fractional && !non_returnable && sold > back,
+                "reason": if fractional { Some("FRACTIONAL_REFUND_NOT_AVAILABLE") } else if non_returnable { Some("NON_RETURNABLE") } else { None } }));
         }
         let window_ends = policy["windowDays"].as_i64().map(|d| s.created_at + d * DAY_MS);
         let blocked = if Self::policy_check(policy).is_err() { Some("REFUND_POLICY_MISSING") } else if s.released { Some("REFUND_AUTHORITY_RELEASED") } else if s.sync == "CONFLICT" { Some("SALE_IN_CONFLICT") }
@@ -181,8 +187,9 @@ impl Store {
         for (id, qty, disp) in &wanted {
             let l = sale_lines.iter().find(|l| l["lineId"].as_str() == Some(id.as_str())).ok_or("LINE_NOT_IN_SALE")?;
             if l["snapshot"]["productId"].as_str().is_some_and(|p| blocked.contains(&p)) { return Err(format!("NON_RETURNABLE:{}", l["snapshot"]["sku"].as_str().unwrap_or(""))); }
-            let sold = qty_of(&l["quantity"])?;
-            let back = *returned.get(id).unwrap_or(&0);
+            let sold_m = qty_of(&l["quantity"])?;
+            if !whole_piece_line(l, sold_m) { return Err("FRACTIONAL_REFUND_NOT_AVAILABLE".into()); }
+            let (sold, back) = (sold_m / 1000, *returned.get(id).unwrap_or(&0) / 1000);
             if back + qty > sold { return Err("REFUND_EXCEEDS_QUANTITY".into()); }
             let (a, t) = refund_line(l["quantity"].as_str().unwrap_or("0"), l["totalAmount"].as_str().unwrap_or("0"), l["taxAmount"].as_str().unwrap_or("0"), &back.to_string(), &qty.to_string())?;
             total += a;
@@ -231,7 +238,7 @@ impl Store {
         fault("refund_row")?;
         for l in &lines {
             tx.execute("INSERT INTO refund_line(refund_id,sale_id,line_id,item_id,sold_qty,qty,disposition) VALUES(?1,?2,?3,?4,?5,?6,?7)",
-                params![refund_id, sale_id, l["lineId"].as_str(), l["itemId"].as_str(), l["soldQuantity"].as_str().unwrap_or("0").parse::<i64>().unwrap_or(0), l["quantity"].as_str().unwrap_or("0").parse::<i64>().unwrap_or(0), l["disposition"].as_str()])
+                params![refund_id, sale_id, l["lineId"].as_str(), l["itemId"].as_str(), l["soldQuantity"].as_str().unwrap_or("0").parse::<i64>().unwrap_or(0) * 1000, l["quantity"].as_str().unwrap_or("0").parse::<i64>().unwrap_or(0) * 1000, l["disposition"].as_str()])
                 .map_err(|e| { let c = db_err(e); if c.contains("REFUND_EXCEEDS_QUANTITY") { "REFUND_EXCEEDS_QUANTITY".to_string() } else { c } })?;
         }
         fault("refund_lines")?;

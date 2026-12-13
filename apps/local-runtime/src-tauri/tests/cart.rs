@@ -101,7 +101,7 @@ fn two_handles_racing_for_the_last_unit_never_both_win() {
         loop { match s.cart_add(&w, &c, &id(500 + i as u32), Some("SKU-A"), None, 1, 50) { Err(e) if e.contains("DB_BUSY") => std::thread::sleep(std::time::Duration::from_millis(5)), r => return r.is_ok() } } }) }).collect();
     let winners = hs.into_iter().map(|h| h.join().unwrap()).filter(|x| *x).count();
     assert_eq!(winners, 1);
-    let s = open(&d); assert_eq!(s.conn.query_row("SELECT COALESCE(SUM(qty),0) FROM cart_reserve", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    let s = open(&d); assert_eq!(s.conn.query_row("SELECT COALESCE(SUM(qty),0) FROM cart_reserve", [], |r| r.get::<_, i64>(0)).unwrap(), 1000);
 }
 
 #[test]
@@ -195,7 +195,7 @@ fn prepare_freezes_a_verifiable_snapshot_and_refuses_a_manipulated_total() {
     assert_eq!(v["state"], "READY_FOR_PAYMENT");
     let hash = v["preparedHash"].as_str().unwrap().to_string();
     let p = s.cart_prepared(&w, &c, &hash).unwrap();
-    assert_eq!((p["contract"].clone(), p["totals"]["totalAmount"].clone(), p["reservations"][0]["qty"].clone()), (json!("runly.prepared-sale/v1"), json!("23.20"), json!(2)));
+    assert_eq!((p["contract"].clone(), p["totals"]["totalAmount"].clone(), p["reservations"][0]["qtyMilli"].clone()), (json!("runly.prepared-sale/v1"), json!("23.20"), json!(2000)));
     assert_eq!(s.cart_prepared(&w, &c, &"0".repeat(64)).unwrap_err(), "PREPARED_CHANGED");
     // Editing reopens it: the old hash is dead and no payment state exists anywhere.
     assert_eq!(s.cart_add(&w, &c, &id(14), Some("SKU-A"), None, 1, 24).unwrap_err(), "CART_NOT_EDITABLE");

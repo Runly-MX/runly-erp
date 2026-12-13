@@ -70,7 +70,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await catalog.authenticate({
         deviceId: c.req.header('x-runly-device'), timestamp: c.req.header('x-runly-timestamp'), proof: c.req.header('x-runly-proof'), signed: Buffer.from(u.pathname + u.search),
       })
-      return c.json(await catalog.page({ device, cursor: u.searchParams.get('cursor'), limit: u.searchParams.get('limit') }))
+      return c.json(await catalog.page({ device, cursor: u.searchParams.get('cursor'), limit: u.searchParams.get('limit'), exact: c.req.header('x-runly-quantity') === 'exact-v1' }))
     } catch (err) {
       if (err instanceof OfflineDeviceError) return c.json({ error: err.message, code: err.code }, err.status)
       if (err?.status && err?.code) return c.json({ error: err.message, code: err.code }, err.status)
@@ -109,7 +109,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
     try {
       const device = await deviceFor(c)
       if (!device.terminalId) throw new OfflineDeviceError('El dispositivo no tiene terminal asignada.', 409, 'NO_TERMINAL')
-      return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId }), serverTime: Date.now() })
+      return c.json({ quotas: await createPosQuotaService({ prisma }).forDevice({ companyId: device.companyId, terminalId: device.terminalId, exact: c.req.header('x-runly-quantity') === 'exact-v1' }), serverTime: Date.now() })
     } catch (err) { return fail(c, err) }
   })
   // ---- F02-E: commercial synchronization and revoked-device recovery (device proof over the exact body) ----

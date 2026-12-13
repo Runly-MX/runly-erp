@@ -125,13 +125,14 @@ export function createCatalogSellablesService({ prisma, supabaseAdmin }) {
 
   // F01-E offline projection: the same DTO the till uses online, flattened to sellable units (variants of a
   // VARIABLE product, or the product itself). Stock is deliberately not part of it (central authority).
-  async function project(companyId, outletId, productIds) {
+  async function project(companyId, outletId, productIds, { exact = false } = {}) {
     return prisma.$transaction(async (tx) => {
       const current = await scope(tx, companyId, outletId);
       const products = await tx.catalogProduct.findMany({ where: { companyId, id: { in: productIds } }, include: { variants: { where: { companyId } }, category: true }, orderBy: { id: 'asc' } });
       const support = await context(tx, products, current);
       // F05-C0: the offline engines (SQLite/Rust, Edge) still count whole pieces, so non-piece items stay blocked there until CP2/CP3.
-      const blocked = (p, row) => (p.quantityUnit === 'PIECE' ? row : { ...row, available: false, unavailableReason: 'UNIT_NOT_SUPPORTED_OFFLINE',
+      // `exact`: the caller (a terminal that declared the exact-quantity contract) counts decimals; Edge and everything else stay blocked (CP3).
+      const blocked = (p, row) => (exact || p.quantityUnit === 'PIECE' ? row : { ...row, available: false, unavailableReason: 'UNIT_NOT_SUPPORTED_OFFLINE',
         unavailableMessage: 'Este artículo se vende por peso, volumen o longitud: solo se cobra con conexión a la instancia.' });
       return { currency: current.settings.currency, products: products.map((p) => ({ productId: p.id,
         rows: (p.productType === 'VARIABLE' ? p.variants.map((v) => dto(p, v, support)) : [dto(p, null, support)]).map((row) => blocked(p, row)) })) };

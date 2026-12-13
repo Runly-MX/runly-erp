@@ -4,6 +4,9 @@ use crate::commands::{guard, https_or_debug, lock, now, Rt};
 use serde_json::{json, Value};
 use tauri::WebviewWindow;
 
+/// F05-C0: this runtime counts exact quantities (thousandths); the instance sends it measured items and their quotas only on this declaration.
+const QUANTITY_CONTRACT: &str = "exact-v1";
+
 /// One sync round: send due operations (same op ids on every retry), then download catalog changes by cursor.
 /// The runtime lock is never held across a network call.
 #[tauri::command]
@@ -61,7 +64,7 @@ pub async fn sync_run(window: WebviewWindow, rt: Rt<'_>, base_url: String, real:
         let url = format!("{base}{path}");
         let ts = now();
         let proof = lock(&rt)?.sign_sync(&instance_id, &device_id, ts, path.as_bytes())?;
-        let res = match http.get(&url).header("x-runly-device", &device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+        let res = match http.get(&url).header("x-runly-device", &device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).header("x-runly-quantity", QUANTITY_CONTRACT).send().await {
             Ok(r) if r.status().is_success() => r,
             Ok(r) => {
                 // 410 on a device-authenticated request means the instance revoked this device: stop operating now,
@@ -116,7 +119,7 @@ async fn commercial_sync(rt: &Rt<'_>, http: &reqwest::Client, base: &str, device
     let path = "/offline-devices/sync/stock-quotas";
     let ts = now();
     if !crate::store::edge_mode() { if let Ok(proof) = lock(rt).and_then(|r| r.sign_sync(instance_id, device_id, ts, path.as_bytes())) {
-        match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).send().await {
+        match http.get(format!("{base}{path}")).header("x-runly-device", device_id).header("x-runly-timestamp", ts.to_string()).header("x-runly-proof", proof).header("x-runly-quantity", QUANTITY_CONTRACT).send().await {
             Ok(r) if r.status().is_success() => {
                 let body: Value = r.json().await.unwrap_or(Value::Null);
                 let list = body["quotas"].as_array().cloned().unwrap_or_default();

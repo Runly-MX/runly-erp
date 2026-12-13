@@ -60,7 +60,7 @@ export function checkIntegrity(type, p, attachments) {
     const perItem = new Map();
     for (const l of p.lines) perItem.set(l.snapshot.itemId, decimal(perItem.get(l.snapshot.itemId) ?? 0).plus(l.quantity));
     for (const c of p.consumption ?? []) {
-      if (!Number.isSafeInteger(Number(c.qty)) || Number(c.qty) < 1 || !perItem.get(c.itemId)?.eq(decimal(c.qty))) bad('CONSUMPTION_INVALID', 'El consumo de inventario no coincide con las líneas.');
+      if (!/^\d{1,9}(\.\d{1,3})?$/.test(String(c.qty)) || decimal(c.qty).lte(0) || !perItem.get(c.itemId)?.eq(decimal(c.qty))) bad('CONSUMPTION_INVALID', 'El consumo de inventario no coincide con las líneas.');
     }
     const r = attachments?.receipt;
     if (!r || typeof r !== 'object') bad('RECEIPT_MISSING', 'Falta el comprobante emitido.');
@@ -194,7 +194,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       const product = await tx.catalogProduct.findFirst({ where: { id: snap.productId, companyId } });
       if (!product) reconcile('ITEM_UNKNOWN', `El artículo ${snap.sku} ya no existe en el catálogo.`);
       if (!product.trackStock) continue;
-      const variantId = snap.variantId ?? null, qty = Number(c.qty);
+      const variantId = snap.variantId ?? null, qty = decimal(c.qty);
       await commands.lock(tx, `catalog:item:${companyId}:${snap.productId}:${variantId ?? 'base'}`);
       if (device.edgeOrigin) {
         await consumeEdgeDelegation(tx, device, p, order, lines, snap, c, reviewed);
@@ -220,11 +220,11 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
         reconcile(closed ? 'QUOTA_CLOSED' : 'QUOTA_MISSING', closed ? `El cupo de ${snap.sku} se cerró (baja): requiere ajuste de inventario.` : `La terminal no tenía cupo de ${snap.sku}.`);
       }
       if (!reviewed && quota.expires_at && p.localAt > new Date(quota.expires_at).getTime()) reconcile('QUOTA_EXPIRED', `El cupo de ${snap.sku} había vencido al vender.`);
-      const left = quota.assigned - quota.consumed;
-      if (qty > left && !reviewed) reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku} con ${left} de cupo pendiente.`);
-      const take = Math.min(qty, left); // reviewed excess comes from the outlet's free stock (the ledger refuses if there is none)
+      const left = decimal(quota.assigned).minus(decimal(quota.consumed));
+      if (qty.gt(left) && !reviewed) reconcile('QUOTA_EXCEEDED', `La terminal vendió ${qty} de ${snap.sku} con ${left} de cupo pendiente.`);
+      const take = qty.lt(left) ? qty : left; // reviewed excess comes from the outlet's free stock (the ledger refuses if there is none)
       const requestId = uuidFrom(`offline-sale:${order.id}:${c.itemId}`);
-      if (take > 0) {
+      if (take.gt(0)) {
         await tx.posTerminalStockQuotaEvent.create({ data: { companyId, quotaId: quota.id, requestId, kind: 'CONSUMED', delta: take, actorId: null } });
         await tx.posTerminalStockQuota.update({ where: { id: quota.id }, data: { consumed: { increment: take }, version: { increment: 1 }, updatedAt: new Date(now()) } });
       }
@@ -296,9 +296,21 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
     if (sharedStock) await authorizeEdgeSale(device, p);
-    // F05-C0: offline devices only count whole pieces until CP2 ships the exact-quantity contract; never apply a sale of a measured item.
-    const measured = await tx.catalogProduct.findFirst({ where: { companyId, id: { in: [...new Set(p.lines.map((l) => l.snapshot.productId))] }, quantityUnit: { not: 'PIECE' } }, select: { sku: true, name: true } });
-    if (measured) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${measured.sku ?? measured.name} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
+    // F05-C0: a sale of a measured item (kg, L, m) is applied only when the terminal declared the exact-quantity contract in the SIGNED
+    // operation, the instance is not under a shared (Edge) ledger or contingency (CP3), and every quantity honors the product's rule.
+    const units = new Map((await tx.catalogProduct.findMany({ where: { companyId, id: { in: [...new Set(p.lines.map((l) => l.snapshot.productId))] } }, select: { id: true, sku: true, name: true, quantityUnit: true, quantityMin: true, quantityStep: true } })).map((x) => [x.id, x]));
+    const measured = [...units.values()].filter((x) => x.quantityUnit !== 'PIECE');
+    if (measured.length) {
+      const label = measured[0].sku ?? measured[0].name;
+      if (p.quantityContract !== 'exact-v1') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
+      if (device.edgeOrigin || p.contingency || sharedStock) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y este modo aún no lo admite.`, 'GRAVE');
+      for (const l of p.lines) {
+        const u = units.get(l.snapshot.productId);
+        if (u.quantityUnit === 'PIECE') continue;
+        const q = decimal(l.quantity);
+        if (q.lt(u.quantityMin) || !q.mod(u.quantityStep).isZero()) reconcile('QUANTITY_RULE', `La cantidad de ${u.sku ?? u.name} no respeta su mínimo o incremento.`, 'GRAVE');
+      }
+    }
     // Central side of an Edge sale: the Edge checked its grant; the operator must still be a member of the company here.
     if (device.edgeOrigin && !await tx.membership.findFirst({ where: { companyId, userId: p.operatorId }, select: { id: true } })) reconcile('OPERATOR_UNKNOWN', 'El operador de la venta no pertenece a la empresa.', 'GRAVE');
     const session = await sessionOf(tx, device, p.sessionId);
@@ -329,7 +341,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     for (const l of p.lines) {
       const s = l.snapshot;
       lines.push(await tx.posOrderLine.create({ data: { orderId: order.id, productId: s.productId, variantId: s.variantId ?? null, productName: s.name, variantLabel: s.variantLabel ?? null, sku: s.sku,
-        quantity: l.quantity, unitPrice: s.unitPrice, baseUnitPrice: s.unitPrice, discountAmount: l.discountAmount ?? '0', taxRate: s.tax.rate, taxIncluded: s.tax.included, priceVersion: s.priceVersion,
+        quantity: l.quantity, quantityUnit: units.get(s.productId)?.quantityUnit ?? 'PIECE', unitPrice: s.unitPrice, baseUnitPrice: s.unitPrice, discountAmount: l.discountAmount ?? '0', taxRate: s.tax.rate, taxIncluded: s.tax.included, priceVersion: s.priceVersion,
         taxAmount: l.taxAmount, totalAmount: l.totalAmount, kitchenStatus: 'DELIVERED', sourceLineId: typeof l.lineId === 'string' ? l.lineId : null } }));
     }
     for (const pay of p.payments) {

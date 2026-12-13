@@ -226,7 +226,7 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
       const dup = await tx.edgeStockDelegationEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } })
       if (dup) return { replayed: true, delegation: await tx.edgeStockDelegation.findUniqueOrThrow({ where: { id: dup.delegationId } }) }
       const bal = await tx.catalogStockBalance.findFirst({ where: { companyId, productId, variantId, outletId: row.outletId } })
-      const free = Number(bal?.quantity ?? 0) - await committedQuota(tx, companyId, row.outletId, productId, variantId)
+      const free = Number(bal?.quantity ?? 0) - Number(await committedQuota(tx, companyId, row.outletId, productId, variantId))
       if (free < quantity) fail('INSUFFICIENT_STOCK', `La sucursal solo tiene ${Math.max(free, 0)} unidades libres para delegar.`)
       const d = await stockRow(tx, row.edgeId, productId, variantId)
         ?? await tx.edgeStockDelegation.create({ data: { companyId, outletId: row.outletId, edgeId: row.edgeId, productId, variantId } })

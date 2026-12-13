@@ -3,13 +3,15 @@
 // instance is recorded when the terminal's sales arrive (F02-E); until then the whole outstanding part stays
 // committed, because a disconnected terminal may already have sold it. Releasing needs an explicit attestation.
 import { fail } from './pos-contracts.js';
+import { Prisma } from '@prisma/client';
 import { createPosCommandService } from './pos-command-service.js';
+import { parseQuantity } from '../../lib/commerce-quantity.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NIL = '00000000-0000-0000-0000-000000000000';
 
 /**
- * Units of an item (outlet) held by active terminal quotas and not yet consumed, plus units held by establishment Edges
+ * Units (exact decimal) of an item (outlet) held by active terminal quotas and not yet consumed, plus units held by establishment Edges
  * (F03-C). An Edge delegation holds its units whatever its status: expiry or revocation is no evidence they were not
  * sold, so only an explicit release (or consumption known to the instance) frees them.
  */
@@ -20,8 +22,8 @@ export async function committedQuota(tx, companyId, outletId, productId, variant
         AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status = 'ACTIVE')
     + (SELECT COALESCE(SUM(assigned - released - consumed + returned), 0) FROM edge_stock_delegation
       WHERE company_id = ${companyId}::uuid AND outlet_id = ${outletId}::uuid AND product_id = ${productId}::uuid
-        AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status <> 'CLOSED'))::int AS n`;
-  return rows[0].n;
+        AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId ?? null}::uuid, ${NIL}::uuid) AND status <> 'CLOSED'))::numeric AS n`;
+  return new Prisma.Decimal(rows[0].n);
 }
 
 export function createPosQuotaService({ prisma }) {
@@ -40,9 +42,11 @@ export function createPosQuotaService({ prisma }) {
   async function assign({ companyId, actorId, outletId, terminalId, productId, variantId = null, quantity, requestId, expiresAt = null }) {
     for (const [v, w] of [[outletId, 'Sucursal'], [terminalId, 'Terminal'], [productId, 'Producto'], [requestId, 'Solicitud']]) need(v, w);
     if (variantId) need(variantId, 'Variante');
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) fail('VALIDATION_ERROR', 'Cantidad entera positiva requerida.', 400);
+    // Exact quantity: a canonical decimal string (or a whole number). A piece item's quota is whole units, a measured item's carries up to 3 decimals.
+    const qty = parseQuantity(quantity);
+    if (!qty || qty.gt(1_000_000)) fail('VALIDATION_ERROR', 'Cantidad positiva válida requerida (hasta tres decimales).', 400);
     const unitRow = await prisma.catalogProduct.findFirst({ where: { id: productId, companyId }, select: { quantityUnit: true } });
-    if (unitRow && unitRow.quantityUnit !== 'PIECE') fail('FRACTIONAL_NOT_SUPPORTED', 'Los cupos de terminal aún no admiten artículos por peso, volumen o longitud (F05-C0 CP2).', 409);
+    if ((unitRow?.quantityUnit ?? 'PIECE') === 'PIECE' && !qty.isInteger()) fail('VALIDATION_ERROR', 'Este artículo se vende por pieza entera.', 400);
     return prisma.$transaction(async (tx) => {
       const terminal = await tx.posTerminal.findFirst({ where: { id: terminalId, companyId, outletId, enabled: true } });
       if (!terminal) fail('NOT_FOUND', 'Terminal no encontrada en la sucursal.', 404);
@@ -56,13 +60,13 @@ export function createPosQuotaService({ prisma }) {
       const dup = await tx.posTerminalStockQuotaEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } });
       if (dup) return { replayed: true, quota: await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: dup.quotaId } }) };
       const bal = await tx.catalogStockBalance.findFirst({ where: { companyId, productId, variantId, outletId } });
-      const free = Number(bal?.quantity ?? 0) - await committedQuota(tx, companyId, outletId, productId, variantId);
-      if (free < quantity) fail('INSUFFICIENT_STOCK', 'La sucursal no tiene existencias libres suficientes para este cupo.');
+      const free = new Prisma.Decimal(bal?.quantity ?? 0).minus(await committedQuota(tx, companyId, outletId, productId, variantId));
+      if (free.lt(qty)) fail('INSUFFICIENT_STOCK', 'La sucursal no tiene existencias libres suficientes para este cupo.');
       let quota = (await tx.$queryRaw`SELECT id::text AS id FROM pos_terminal_stock_quota WHERE terminal_id = ${terminalId}::uuid AND product_id = ${productId}::uuid
         AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) AND status = 'ACTIVE' FOR UPDATE`)[0];
       if (!quota) quota = await tx.posTerminalStockQuota.create({ data: { companyId, outletId, terminalId, productId, variantId, assigned: 0, expiresAt } });
       else quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quota.id } });
-      return applyEvent(tx, { companyId, quota, requestId, kind: 'ASSIGN', delta: quantity, actorId, data: { assigned: { increment: quantity }, ...(expiresAt ? { expiresAt } : {}) } });
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'ASSIGN', delta: qty, actorId, data: { assigned: { increment: qty }, ...(expiresAt ? { expiresAt } : {}) } });
     });
   }
 
@@ -73,15 +77,16 @@ export function createPosQuotaService({ prisma }) {
   async function giveBack({ companyId, actorId, quotaId, quantity, requestId, attestUnused }) {
     need(quotaId, 'Cupo'); need(requestId, 'Solicitud');
     if (attestUnused !== true) fail('ATTESTATION_REQUIRED', 'Confirma que la terminal conciliada no usó esas unidades.');
-    if (!Number.isInteger(quantity) || quantity < 1) fail('VALIDATION_ERROR', 'Cantidad entera positiva requerida.', 400);
+    const qty = parseQuantity(quantity);
+    if (!qty) fail('VALIDATION_ERROR', 'Cantidad positiva válida requerida (hasta tres decimales).', 400);
     return prisma.$transaction(async (tx) => {
       const found = await tx.posTerminalStockQuota.findFirst({ where: { id: quotaId, companyId } });
       if (!found) fail('NOT_FOUND', 'Cupo no encontrado.', 404);
       await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`);
       const quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quotaId } });
       if (quota.status !== 'ACTIVE') fail('QUOTA_CLOSED', 'El cupo ya está cerrado.');
-      if (quantity > quota.assigned - quota.consumed) fail('VALIDATION_ERROR', 'No se puede devolver más de lo pendiente de consumo.', 400);
-      return applyEvent(tx, { companyId, quota, requestId, kind: 'RETURN', delta: -quantity, actorId, data: { assigned: { decrement: quantity } } });
+      if (qty.gt(quota.assigned.minus(quota.consumed))) fail('VALIDATION_ERROR', 'No se puede devolver más de lo pendiente de consumo.', 400);
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'RETURN', delta: qty.neg(), actorId, data: { assigned: { decrement: qty } } });
     });
   }
 
@@ -94,7 +99,7 @@ export function createPosQuotaService({ prisma }) {
       await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`);
       const quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quotaId } });
       if (quota.status !== 'ACTIVE') fail('QUOTA_CLOSED', 'El cupo ya está cerrado.');
-      return applyEvent(tx, { companyId, quota, requestId, kind: 'CLOSE', delta: quota.consumed - quota.assigned, actorId, data: { consumed: quota.assigned, status: 'CLOSED' } });
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'CLOSE', delta: quota.consumed.minus(quota.assigned), actorId, data: { consumed: quota.assigned, status: 'CLOSED' } });
     });
   }
 
@@ -105,8 +110,9 @@ export function createPosQuotaService({ prisma }) {
       if (!found) fail('NOT_FOUND', 'Cupo no encontrado.', 404);
       await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`);
       const quota = await tx.posTerminalStockQuota.findUniqueOrThrow({ where: { id: quotaId } });
-      if (quota.consumed + quantity > quota.assigned) fail('QUOTA_EXCEEDED', 'La terminal consumió más de lo asignado: requiere conciliación.');
-      return applyEvent(tx, { companyId, quota, requestId, kind: 'CONSUMED', delta: quantity, data: { consumed: { increment: quantity } } });
+      const qty = new Prisma.Decimal(quantity);
+      if (quota.consumed.plus(qty).gt(quota.assigned)) fail('QUOTA_EXCEEDED', 'La terminal consumió más de lo asignado: requiere conciliación.');
+      return applyEvent(tx, { companyId, quota, requestId, kind: 'CONSUMED', delta: qty, data: { consumed: { increment: qty } } });
     });
   }
 
@@ -117,10 +123,15 @@ export function createPosQuotaService({ prisma }) {
     return prisma.posTerminalStockQuotaEvent.findMany({ where: { companyId, quotaId }, orderBy: { createdAt: 'asc' } });
   }
   /** What a device downloads: only ITS terminal's active quotas. */
-  async function forDevice({ companyId, terminalId }) {
-    const rows = await prisma.posTerminalStockQuota.findMany({ where: { companyId, terminalId, status: 'ACTIVE' } });
+  async function forDevice({ companyId, terminalId, exact = false }) {
+    let rows = await prisma.posTerminalStockQuota.findMany({ where: { companyId, terminalId, status: 'ACTIVE' } });
+    if (!exact && rows.length) {
+      // A device that did not declare the exact-quantity contract only counts whole pieces: it never receives a measured item's quota.
+      const measured = new Set((await prisma.catalogProduct.findMany({ where: { companyId, id: { in: rows.map((q) => q.productId) }, quantityUnit: { not: 'PIECE' } }, select: { id: true } })).map((x) => x.id));
+      rows = rows.filter((q) => !measured.has(q.productId));
+    }
     return rows.map((q) => ({ assignmentId: q.id, itemId: q.variantId ?? q.productId, productId: q.productId, variantId: q.variantId, terminalId: q.terminalId,
-      assigned: String(q.assigned), consumedKnown: String(q.consumed), version: q.version, expiresAt: q.expiresAt ? q.expiresAt.getTime() : null }));
+      assigned: q.assigned.toString(), consumedKnown: q.consumed.toString(), version: q.version, expiresAt: q.expiresAt ? q.expiresAt.getTime() : null }));
   }
 
   return { assign, giveBack, closeWithWriteOff, recordConsumption, list, events, forDevice };

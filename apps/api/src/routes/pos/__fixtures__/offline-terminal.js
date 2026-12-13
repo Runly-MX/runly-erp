@@ -1,10 +1,12 @@
 // F02-E test double of a Windows offline terminal: builds the SAME envelopes the Rust runtime journals (sale v2 with
 // its sealed receipt snapshot, cash-session v1, cash-movement v1, cash-close v2) and the encrypted, signed recovery
 // package. Used by the PostgreSQL suite and the volume bench; the native lab exercises the real binary.
+import { Prisma } from '@prisma/client';
 import { createHash, createCipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, randomUUID, sign as edSign } from 'node:crypto';
 import { canonicalJson, computeTotals, refundLineAmounts } from '@runly/local-identity';
 import { packageMessage, RECOVERY_PACKAGE_VERSION, RECOVERY_TOKEN_VERSION } from '../pos-commerce-recovery-service.js';
 
+const Decimal = Prisma.Decimal;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const seal = (body) => ({ ...body, integrity: { alg: 'sha256-canonical-json/v1', payloadHash: sha(canonicalJson(body)) } });
 const X25519_SPKI = Buffer.from('302a300506032b656e032100', 'hex');
@@ -26,7 +28,7 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
         currency, denominations: [], openedAt: at, clockHighWater: at, grantSerial: device.grantSerial, kind: 'CASH_SESSION', event: 'OPEN', dependsOn: [] });
     },
     /** lines: [{ product, variantId?, quantity:'1', unitPrice:'100.00', taxRate:'16', included:false, tracked:true }] */
-    sale(lines, { at = Date.now(), tendered = null, folioNumber = null } = {}) {
+    sale(lines, { at = Date.now(), tendered = null, folioNumber = null, exact = false } = {}) {
       const saleId = randomUUID(), opId = randomUUID(), number = folioNumber ?? ++folio;
       const text = `${series.code}-${String(number).padStart(8, '0')}`;
       const built = computeTotals(lines.map((l) => ({ lineId: randomUUID(), quantity: l.quantity, discountAmount: l.discount ?? '0.00',
@@ -38,13 +40,13 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
       const consumption = [];
       for (const l of lines.filter((x) => x.tracked !== false)) {
         const itemId = l.variantId ?? l.productId, c = consumption.find((x) => x.itemId === itemId);
-        if (c) c.qty = String(Number(c.qty) + Number(l.quantity)); else consumption.push({ itemId, qty: String(Number(l.quantity)) });
+        if (c) c.qty = new Decimal(c.qty).plus(l.quantity).toString(); else consumption.push({ itemId, qty: new Decimal(l.quantity).toString() });
       }
       const receipt = seal({ contract: 'runly.receipt-snapshot/v2', schemaVersion: 2, saleId, folio: { series: series.code, number, text }, companyId, outletId, terminalId, cashier: { id: operatorId, name: 'Cajera' },
         issuedAt: at, localTime: '2026-12-06 10:00', currency, header: { businessName: 'Tienda Sintética', outletName: 'Centro', terminalName: 'Caja 1' }, presentation: { thanks: 'Gracias' }, profileVersion: 1,
         lines: outLines, totals, payments: [pay], authorizations: [], notice: 'Comprobante de venta. No es un CFDI.' });
       const env = seal({ contractVersion: 2, kind: 'SALE', opId, saleId, deviceId: device.id, companyId, outletId, terminalId, operatorId, seriesId: series.seriesId, leaseId: lease.leaseId, seq: seq + 1,
-        grantSerial: device.grantSerial, policyVersion: 1, restoreEpoch: 0, folio: { series: series.code, number, text }, seriesGeneration: 1, localAt: at, clockHighWater: at, dependsOn: [session.id], sessionId: session.id,
+        grantSerial: device.grantSerial, policyVersion: 1, restoreEpoch: 0, ...(exact ? { quantityContract: 'exact-v1' } : {}), folio: { series: series.code, number, text }, seriesGeneration: 1, localAt: at, clockHighWater: at, dependsOn: [session.id], sessionId: session.id,
         cartId: randomUUID(), attemptId: randomUUID(), snapshotRef: { projectionVersion: 1, outletId, manifestDigest: 'a'.repeat(64), completedAt: at }, lines: outLines, totals, payments: [pay], consumption,
         receiptHash: receipt.integrity.payloadHash });
       session.sales += minor(totals.totalAmount); session.count += 1;

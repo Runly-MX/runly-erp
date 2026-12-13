@@ -2,6 +2,7 @@
 //! and the validated snapshot F02-C will charge. Nothing here is a sale: no payment, no folio, no stock consumption,
 //! no receipt. Rust is the only authority over amounts, discounts and availability; the UI sends intents.
 use super::{db_err, Store};
+use crate::quantity::{format_milli, parse_milli, validate_sale, Rule};
 use crate::money::{cents, line_gross, line_totals, percent_discount, percent_scaled, Line};
 use ring::digest;
 use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
@@ -13,6 +14,28 @@ pub const DISCOUNT_LIMIT_PCT: &str = "10.0000";
 pub const SUSPEND_HOLD_MS: i64 = 12 * 3_600_000;
 const MAX_LINES: usize = 200;
 const MAX_QTY: i64 = 100_000;
+/// Largest quantity of one line, in thousandths (the same 100 000 units the piece-only runtime allowed).
+const MAX_LINE_MILLI: i64 = MAX_QTY * 1000;
+
+/// F05-C0: thousandths of a cart line. `qtyMilli` is the authority; a line sealed before the upgrade only has whole pieces in `qty`.
+pub(crate) fn line_milli(l: &Value) -> Result<i64, String> {
+    if let Some(m) = l["qtyMilli"].as_i64() { return Ok(m); }
+    l["qty"].as_i64().and_then(|q| q.checked_mul(1000)).ok_or_else(|| "CART_CORRUPT".to_string())
+}
+/// Canonical text of a quantity: "5" for whole units, "0.85" style otherwise (no trailing zeros), always exact.
+pub(crate) fn qty_text(milli: i64) -> String {
+    if milli % 1000 == 0 { return (milli / 1000).to_string(); }
+    format_milli(milli).trim_end_matches('0').to_string()
+}
+/// Display number for JSON consumers that predate exact quantities (never an authority).
+pub(crate) fn qty_display(milli: i64) -> Value { if milli % 1000 == 0 { json!(milli / 1000) } else { json!(milli as f64 / 1000.0) } }
+fn set_line_qty(l: &mut Value, milli: i64) { l["qtyMilli"] = json!(milli); l["qty"] = qty_display(milli); l["qtyText"] = json!(qty_text(milli)); }
+/// Quantity text of an installed quota ("0" allowed, unlike a sale quantity).
+fn quota_milli(v: &Value) -> Option<i64> {
+    let t = v.as_str()?;
+    if t == "0" { return Some(0); }
+    parse_milli(t)
+}
 
 pub struct Who<'a> {
     pub company: &'a str,
@@ -85,8 +108,8 @@ impl Store {
                 continue; // never another terminal's quota
             }
             let (id, item) = (q["assignmentId"].as_str().ok_or("BAD_QUOTA")?, q["itemId"].as_str().ok_or("BAD_QUOTA")?);
-            let assigned: i64 = q["assigned"].as_str().and_then(|s| s.parse().ok()).ok_or("BAD_QUOTA")?;
-            let consumed: i64 = q["consumedKnown"].as_str().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let assigned = quota_milli(&q["assigned"]).ok_or("BAD_QUOTA")?; // thousandths: "5" -> 5000, "4.150" -> 4150
+            let consumed = quota_milli(&q["consumedKnown"]).unwrap_or(0);
             let version = q["version"].as_i64().ok_or("BAD_QUOTA")?;
             kept.push(id.to_string());
             tx.execute(
@@ -115,7 +138,8 @@ impl Store {
         for r in rows {
             let (item, a, c, v, e, res) = r.map_err(db_err)?;
             let sold = Self::sold_unsynced(&self.conn, company, &item)?;
-            out.push(json!({ "itemId": item, "assigned": a, "consumedKnown": c, "soldLocal": sold, "reserved": res, "available": a - c - sold - res, "version": v, "expired": e.is_some_and(|x| x <= now), "expiresAt": e }));
+            out.push(json!({ "itemId": item, "assigned": qty_display(a), "consumedKnown": qty_display(c), "soldLocal": qty_display(sold), "reserved": qty_display(res), "available": qty_display(a - c - sold - res),
+                "assignedText": qty_text(a), "availableText": qty_text(a - c - sold - res), "availableMilli": a - c - sold - res, "version": v, "expired": e.is_some_and(|x| x <= now), "expiresAt": e }));
         }
         Ok(json!({ "quotas": out }))
     }
@@ -158,18 +182,19 @@ impl Store {
         }
     }
 
-    fn catalog_item(&self, tx: &Transaction, company: &str, item_id: &str) -> Result<Option<Value>, String> {
+    fn catalog_item(&self, tx: &rusqlite::Connection, company: &str, item_id: &str) -> Result<Option<Value>, String> {
         let st: Option<String> = tx.query_row("SELECT state FROM projection_state WHERE company_id=?1 AND resource='catalog'", [company], |r| r.get(0)).optional().map_err(db_err)?;
         if st.as_deref().is_some_and(|s| s != "COMPLETE") {
             return Err("PROJECTION_INCOMPLETE".into());
         }
         tx.query_row(
-            "SELECT id,sku,name,active,product_id,variant_id,variant_label,price,currency,tax_rate,tax_included,price_version,track_stock FROM catalog_item WHERE company_id=?1 AND id=?2",
+            "SELECT id,sku,name,active,product_id,variant_id,variant_label,price,currency,tax_rate,tax_included,price_version,track_stock,quantity_unit,quantity_min,quantity_step FROM catalog_item WHERE company_id=?1 AND id=?2",
             params![company, item_id],
             |r| {
                 Ok(json!({ "id": r.get::<_, String>(0)?, "sku": r.get::<_, String>(1)?, "name": r.get::<_, String>(2)?, "active": r.get::<_, i64>(3)? == 1, "productId": r.get::<_, Option<String>>(4)?, "variantId": r.get::<_, Option<String>>(5)?,
                     "variantLabel": r.get::<_, Option<String>>(6)?, "price": r.get::<_, Option<String>>(7)?, "currency": r.get::<_, Option<String>>(8)?, "taxRate": r.get::<_, Option<String>>(9)?, "taxIncluded": r.get::<_, Option<i64>>(10)?.map(|v| v == 1),
-                    "priceVersion": r.get::<_, Option<i64>>(11)?, "trackStock": r.get::<_, Option<i64>>(12)?.map(|v| v == 1) }))
+                    "priceVersion": r.get::<_, Option<i64>>(11)?, "trackStock": r.get::<_, Option<i64>>(12)?.map(|v| v == 1),
+                    "quantityUnit": r.get::<_, Option<String>>(13)?, "quantityMin": r.get::<_, Option<String>>(14)?, "quantityStep": r.get::<_, Option<String>>(15)? }))
             },
         )
         .optional()
@@ -181,7 +206,7 @@ impl Store {
         let (mut net, mut tax, mut total) = (0i128, 0i128, 0i128);
         let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
         for l in lines.iter_mut() {
-            let qty = l["qty"].as_i64().ok_or("CART_CORRUPT")?.to_string();
+            let qty = qty_text(line_milli(l)?);
             let unit = l["unitPrice"].as_str().ok_or("CART_CORRUPT")?.to_string();
             let gross = line_gross(&qty, &unit)?;
             let discount = match (l["discount"]["type"].as_str(), l["discount"]["value"].as_str()) {
@@ -210,7 +235,7 @@ impl Store {
         let mut per: std::collections::BTreeMap<String, (i64, Option<bool>)> = Default::default();
         for l in body["lines"].as_array().into_iter().flatten() {
             let e = per.entry(l["itemId"].as_str().unwrap_or("").to_string()).or_insert((0, l["trackStock"].as_bool()));
-            e.0 += l["qty"].as_i64().unwrap_or(0);
+            e.0 += line_milli(l)?;
         }
         tx.execute("DELETE FROM cart_reserve WHERE cart_id=?1", [cart_id]).map_err(db_err)?;
         for (item, (qty, track)) in per {
@@ -277,13 +302,46 @@ impl Store {
         Ok(Self::view("DRAFT", version + 1, &owner, cart_id, &body))
     }
 
-    /// Adds `qty` of a catalog item by exact code (SKU or barcode) or by item id. A repeated scan raises the same line.
+    /// What `qty` of an item would cost, with the same rules and arithmetic the cart uses; changes nothing (the capture row's preview).
+    pub fn cart_quote_line(&self, who: &Who, item_id: &str, qty: &str) -> Result<Value, String> {
+        let item = self.catalog_item(&self.conn, who.company, item_id)?.ok_or("ITEM_NOT_FOUND")?;
+        if ["price", "currency", "taxRate", "taxIncluded"].iter().any(|k| item[*k].is_null()) { return Err("ITEM_NOT_COMMERCIAL".into()); }
+        let milli = parse_milli(qty).filter(|m| *m <= MAX_LINE_MILLI).ok_or("INVALID_QTY")?;
+        let rule = item_rule(&item);
+        validate_sale(&Rule { unit: &rule.0, min: &rule.1, step: &rule.2, track_stock: rule.3 }, &qty_text(milli)).map_err(|c| format!("QTY_{c}"))?;
+        let text = qty_text(milli);
+        let unit = item["price"].as_str().ok_or("ITEM_NOT_COMMERCIAL")?;
+        let gross = line_gross(&text, unit)?;
+        let t = line_totals(&Line { quantity: &text, unit_price: unit, tax_rate: item["taxRate"].as_str().ok_or("ITEM_NOT_COMMERCIAL")?, tax_included: item["taxIncluded"].as_bool().ok_or("ITEM_NOT_COMMERCIAL")?, discount: "0" })?;
+        Ok(json!({ "ok": true, "qtyText": text, "unit": rule.0, "unitPrice": unit, "gross": gross, "total": t.total_amount }))
+    }
+
+    /// Adds whole pieces (the pre-F05-C0 entry point): a piece item only.
     #[allow(clippy::too_many_arguments)]
     pub fn cart_add(&mut self, who: &Who, cart_id: &str, op_id: &str, code: Option<&str>, item_id: Option<&str>, qty: i64, now: i64) -> Result<Value, String> {
         if !(1..=MAX_QTY).contains(&qty) {
             return Err("INVALID_QTY".into());
         }
-        let (code, item_id, company) = (code.map(str::to_string), item_id.map(str::to_string), who.company.to_string());
+        self.cart_add_qty(who, cart_id, op_id, code, item_id, Some(&qty.to_string()), now)
+    }
+
+    /// Adds `qty` (canonical decimal text) of a catalog item by exact code (SKU or barcode) or by item id; a repeated scan raises the same
+    /// line. `None` = "one piece" and is only valid for piece items: a measured item (kg, L, m) never gets a default quantity.
+    #[allow(clippy::too_many_arguments)]
+    pub fn cart_add_qty(&mut self, who: &Who, cart_id: &str, op_id: &str, code: Option<&str>, item_id: Option<&str>, qty: Option<&str>, now: i64) -> Result<Value, String> {
+        self.cart_add_inner(who, cart_id, op_id, code, item_id, qty, None, now)
+    }
+
+    /// F05-C0: adds a weight the operator confirmed (`source` = { kind: SCALE, unit, deviceId, readingId, seq, simulated }). The scale's unit must be
+    /// the item's own (kilograms for a kilogram item): nothing is converted.
+    #[allow(clippy::too_many_arguments)]
+    pub fn cart_add_weight(&mut self, who: &Who, cart_id: &str, op_id: &str, item_id: &str, net: &str, source: &Value, now: i64) -> Result<Value, String> {
+        self.cart_add_inner(who, cart_id, op_id, None, Some(item_id), Some(net), Some(source.clone()), now)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn cart_add_inner(&mut self, who: &Who, cart_id: &str, op_id: &str, code: Option<&str>, item_id: Option<&str>, qty: Option<&str>, weight: Option<Value>, now: i64) -> Result<Value, String> {
+        let (code, item_id, company, qty) = (code.map(str::to_string), item_id.map(str::to_string), who.company.to_string(), qty.map(str::to_string));
         self.cart_edit(who, cart_id, op_id, now, move |s, tx, body| {
             let found = match (&item_id, &code) {
                 (Some(id), _) => s.catalog_item(tx, &company, id)?,
@@ -307,16 +365,37 @@ impl Store {
             if body["currency"].is_null() {
                 body["currency"] = item["currency"].clone();
             }
+            let rule = item_rule(&item);
+            let measured = rule.0 != "PIECE";
+            // CP3: no shared ledger, Edge delegation or contingency quota speaks decimals yet, so a measured item is sold on the terminal quota only.
+            if measured && (super::edge_mode() || super::contingency()) { return Err("FRACTIONAL_NOT_AVAILABLE_IN_MODE".into()); }
+            let text = match (&qty, measured) {
+                (Some(t), _) => t.as_str(),
+                (None, false) => "1",
+                (None, true) => return Err(format!("QUANTITY_REQUIRED:{}", item["id"].as_str().unwrap_or(""))),
+            };
+            if let Some(src) = &weight {
+                if rule.0 != "KG" || src["unit"].as_str() != Some("kg") { return Err("WEIGHT_UNIT_MISMATCH".into()); }
+            }
+            let source = weight.clone().unwrap_or_else(|| json!({ "kind": "MANUAL" }));
+            let add = parse_milli(text).ok_or("INVALID_QTY")?;
             let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
-            if let Some(l) = lines.iter_mut().find(|l| l["itemId"] == item["id"]) {
-                let q = l["qty"].as_i64().unwrap_or(0) + qty;
-                if q > MAX_QTY {
-                    return Err("INVALID_QTY".into());
-                }
-                l["qty"] = json!(q);
+            let existing = lines.iter().position(|l| l["itemId"] == item["id"]);
+            let total = match existing { Some(i) => line_milli(&lines[i])?.checked_add(add).ok_or("INVALID_QTY")?, None => add };
+            if total > MAX_LINE_MILLI {
+                return Err("INVALID_QTY".into());
+            }
+            validate_sale(&Rule { unit: &rule.0, min: &rule.1, step: &rule.2, track_stock: rule.3 }, &qty_text(total)).map_err(|c| format!("QTY_{c}"))?;
+            if let Some(i) = existing {
+                let same = lines[i]["qtySource"]["kind"].as_str().unwrap_or("MANUAL") == "MANUAL" && source["kind"] == json!("MANUAL"); // anything involving a weighing is MIXED once added to
+                set_line_qty(&mut lines[i], total);
+                lines[i]["qtySource"] = if same { source } else { json!({ "kind": "MIXED" }) };
             } else {
-                lines.push(json!({ "lineId": crate::runtime::uuid_v4()?, "itemId": item["id"], "productId": item["productId"], "variantId": item["variantId"], "sku": item["sku"], "name": item["name"], "variantLabel": item["variantLabel"],
-                    "qty": qty, "unitPrice": item["price"], "currency": item["currency"], "taxRate": item["taxRate"], "taxIncluded": item["taxIncluded"], "priceVersion": item["priceVersion"], "trackStock": item["trackStock"], "discount": { "type": null, "value": null } }));
+                let mut line = json!({ "lineId": crate::runtime::uuid_v4()?, "itemId": item["id"], "productId": item["productId"], "variantId": item["variantId"], "sku": item["sku"], "name": item["name"], "variantLabel": item["variantLabel"],
+                    "unit": rule.0, "unitMin": rule.1, "unitStep": rule.2, "unitPrice": item["price"], "currency": item["currency"], "taxRate": item["taxRate"], "taxIncluded": item["taxIncluded"], "priceVersion": item["priceVersion"], "trackStock": item["trackStock"], "discount": { "type": null, "value": null } });
+                set_line_qty(&mut line, total);
+                line["qtySource"] = source;
+                lines.push(line);
             }
             Ok(())
         })
@@ -326,15 +405,25 @@ impl Store {
         if !(0..=MAX_QTY).contains(&qty) {
             return Err("INVALID_QTY".into());
         }
-        let line_id = line_id.to_string();
+        self.cart_set_qty_text(who, cart_id, op_id, line_id, &qty.to_string(), now)
+    }
+
+    /// Sets a line to `qty` (canonical decimal text, "0" removes the line), re-validated against the unit rule the line was added under.
+    pub fn cart_set_qty_text(&mut self, who: &Who, cart_id: &str, op_id: &str, line_id: &str, qty: &str, now: i64) -> Result<Value, String> {
+        let (line_id, qty) = (line_id.to_string(), qty.to_string());
         self.cart_edit(who, cart_id, op_id, now, move |_, _, body| {
             let lines = body["lines"].as_array_mut().ok_or("CART_CORRUPT")?;
             let i = lines.iter().position(|l| l["lineId"] == json!(line_id)).ok_or("LINE_NOT_FOUND")?;
-            if qty == 0 {
+            if qty == "0" {
                 lines.remove(i);
-            } else {
-                lines[i]["qty"] = json!(qty);
+                return Ok(());
             }
+            let milli = parse_milli(&qty).filter(|m| *m <= MAX_LINE_MILLI).ok_or("INVALID_QTY")?;
+            let l = &lines[i];
+            let rule = (l["unit"].as_str().unwrap_or("PIECE").to_string(), l["unitMin"].as_str().unwrap_or("1").to_string(), l["unitStep"].as_str().unwrap_or("1").to_string(), l["trackStock"].as_bool().unwrap_or(true));
+            validate_sale(&Rule { unit: &rule.0, min: &rule.1, step: &rule.2, track_stock: rule.3 }, &qty_text(milli)).map_err(|c| format!("QTY_{c}"))?;
+            set_line_qty(&mut lines[i], milli);
+            lines[i]["qtySource"] = json!({ "kind": "MANUAL" }); // a typed quantity replaces whatever origin the line had
             Ok(())
         })
     }
@@ -357,7 +446,7 @@ impl Store {
                 l["discount"] = json!({ "type": null, "value": null });
                 return Ok(());
             }
-            let gross = line_gross(&l["qty"].as_i64().unwrap_or(0).to_string(), l["unitPrice"].as_str().unwrap_or("0"))?;
+            let gross = line_gross(&qty_text(line_milli(l)?), l["unitPrice"].as_str().unwrap_or("0"))?;
             let pct = if kind == "PERCENT" {
                 percent_scaled(&value)?
             } else {
@@ -618,7 +707,7 @@ impl Store {
         Self::reserve(&tx, who.company, cart_id, &body, now)?;
         let reservations: Vec<Value> = {
             let mut st = tx.prepare("SELECT item_id,qty FROM cart_reserve WHERE cart_id=?1 ORDER BY item_id").map_err(db_err)?;
-            let r = st.query_map([cart_id], |r| Ok(json!({ "itemId": r.get::<_, String>(0)?, "qty": r.get::<_, i64>(1)? }))).map_err(db_err)?;
+            let r = st.query_map([cart_id], |r| Ok(json!({ "itemId": r.get::<_, String>(0)?, "qtyMilli": r.get::<_, i64>(1)? }))).map_err(db_err)?;
             r.collect::<Result<_, _>>().map_err(db_err)?
         };
         let prepared = json!({ "contract": "runly.prepared-sale/v1", "cartId": cart_id, "cartVersion": version + 1, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "operatorId": owner,
@@ -672,4 +761,9 @@ pub fn resolve_code(tx: &rusqlite::Connection, company: &str, code: &str) -> Res
         }
     }
     Ok(None)
+}
+
+/// (unit, minimum, step, tracks stock) of a catalog row; a row from before F05-C0 is a piece item sold one at a time.
+fn item_rule(item: &Value) -> (String, String, String, bool) {
+    (item["quantityUnit"].as_str().unwrap_or("PIECE").to_string(), item["quantityMin"].as_str().unwrap_or("1").to_string(), item["quantityStep"].as_str().unwrap_or("1").to_string(), item["trackStock"].as_bool().unwrap_or(true))
 }

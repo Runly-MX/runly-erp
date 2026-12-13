@@ -4151,8 +4151,8 @@ model PosTerminalStockQuota {
   terminalId String    @db.Uuid @map("terminal_id")
   productId  String    @db.Uuid @map("product_id")
   variantId  String?   @db.Uuid @map("variant_id")
-  assigned   Int       @default(0)
-  consumed   Int       @default(0)
+  assigned   Decimal   @default(0) @db.Decimal(14, 3)
+  consumed   Decimal   @default(0) @db.Decimal(14, 3)
   version    Int       @default(1)
   status     String    @default("ACTIVE")
   expiresAt  DateTime? @map("expires_at")
@@ -4172,7 +4172,7 @@ model PosTerminalStockQuotaEvent {
   quotaId   String   @db.Uuid @map("quota_id")
   requestId String   @db.Uuid @map("request_id")
   kind      String
-  delta     Int
+  delta     Decimal  @db.Decimal(14, 3)
   actorId   String?  @db.Uuid @map("actor_id")
   createdAt DateTime @default(now()) @map("created_at")
 
