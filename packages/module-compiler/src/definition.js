@@ -49,8 +49,11 @@ export function validateModuleDefinition(input) {
     return { valid: false, errors: [diagnostic('', 'NOT_JSON_COMPATIBLE', 'ModuleDefinition must be a JSON-compatible object.')], warnings }
   }
   if (definition.schemaVersion !== 1) errors.push(diagnostic('schemaVersion', 'UNSUPPORTED_SCHEMA_VERSION', 'Only ModuleDefinition schemaVersion 1 is supported.'))
-  if (!MODULE_KEY.test(definition.key ?? '')) errors.push(diagnostic('key', 'INVALID_MODULE_KEY', 'Module key must use <namespace>.<slug> lowercase format.'))
-  if (RESERVED_NAMESPACES.some((prefix) => definition.key?.startsWith(prefix))) errors.push(diagnostic('key', 'RESERVED_MODULE_NAMESPACE', 'Module namespace is reserved.'))
+  const validKey = typeof definition.key === 'string' && MODULE_KEY.test(definition.key)
+  if (!validKey) {
+    errors.push(diagnostic('key', 'INVALID_MODULE_KEY', 'Module key must use <namespace>.<slug> lowercase format.'))
+  }
+  if (validKey && RESERVED_NAMESPACES.some((prefix) => definition.key.startsWith(prefix))) errors.push(diagnostic('key', 'RESERVED_MODULE_NAMESPACE', 'Module namespace is reserved.'))
   if (!definition.name?.trim()) errors.push(diagnostic('name', 'REQUIRED', 'Module name is required.'))
   // name/description are emitted via JSON.stringify() in generateManifest()
   // (packages/module-compiler/src/templates/manifest.js), which safely
@@ -146,6 +149,8 @@ export function validateModuleDefinition(input) {
       validateKanbanReferences(normalizedView, definition.entities, viewIndex, errors)
     }
   }
+  // Report independent field diagnostics before deriving identifiers from the key.
+  if (!validKey) return { valid: false, errors, warnings }
   const permissionKeys = new Set((definition.permissions ?? definition.entities.flatMap((entity) =>
     ['read', 'create', 'update', 'delete'].map((action) => ({ key: permKey(moduleSlug(definition.key), entity.key ?? entity.name, action) }))
   )).map((permission) => permission.key))
@@ -236,7 +241,7 @@ export function normalizeModuleDefinition(input) {
       ...(entity.actions?.length ? { actions: entity.actions } : {}),
     })),
   }
-  const slug = moduleSlug(definition.key ?? 'custom.invalid')
+  const slug = moduleSlug(typeof definition.key === 'string' ? definition.key : 'custom.invalid')
   definition.permissions = input.permissions ?? definition.entities.flatMap((entity) =>
     ['read', 'create', 'update', 'delete'].map((action) => ({
       key: permKey(slug, entity.key, action),
@@ -307,7 +312,7 @@ function normalizeKanbanView(view, definition) {
 
 function kanbanSchemaFromView(view, definition) {
   const entity = view.entity ?? view.schema?.entity
-  const slug = moduleSlug(definition.key ?? 'custom.invalid')
+  const slug = moduleSlug(typeof definition.key === 'string' ? definition.key : 'custom.invalid')
   const base = view.schema ?? {
     title: view.title ?? definition.name,
     description: view.description,

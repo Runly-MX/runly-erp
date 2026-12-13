@@ -15,7 +15,11 @@ function closure(path) {
   while (queue.length) { const name = queue.shift(); if (seen.has(name) || !workspace[name]) continue; seen.add(name); queue.push(...deps(workspace[name])); }
   return [...seen].map((name) => workspace[name]);
 }
-const depsStage = (file) => read(`infra/docker/${file}`).match(/FROM node:22-alpine AS deps[\s\S]*?pnpm prune --prod/)[0].split("\n").filter((line) => !line.startsWith("#")).join("\n");
+const depsStage = (file) => {
+  const match = read(`infra/docker/${file}`).match(/^FROM node:22-alpine@sha256:[a-f0-9]{64} AS deps[\s\S]*?pnpm prune --prod/m);
+  assert.ok(match, `${file} must pin the deps base by digest and prune production dependencies`);
+  return match[0].split("\n").filter((line) => !line.startsWith("#")).join("\n");
+};
 
 for (const [file, app] of [["api.Dockerfile", "apps/api/package.json"], ["worker.Dockerfile", "apps/worker/package.json"]]) {
   test(`${file} copies the manifest of every workspace package ${app} needs`, () => {

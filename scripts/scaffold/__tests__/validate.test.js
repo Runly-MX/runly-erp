@@ -31,6 +31,13 @@ describe('validateConfig', () => {
     assert.ok(errors.some((e) => e.includes('key')))
   })
 
+  test('malformed JSON keys return validation errors before identifier derivation', () => {
+    for (const key of [null, 42, {}, [], '', 'custom.bad-key', "custom.demo';throw"]) {
+      const errors = validateConfig({ ...minimalConfig, key })
+      assert.ok(errors.some(error => error.includes('key')), JSON.stringify(key))
+    }
+  })
+
   test('rejects invalid key format', () => {
     const errors = validateConfig({ ...minimalConfig, key: 'nodot' })
     assert.ok(errors.some((e) => e.includes('nodot')))
