@@ -86,3 +86,19 @@ Contratos, excepciones y rollback: [15](15-MI01B-SPEC.md). Resultados y condicio
 | D44 | Respetar reserva pesada M06; certificación conjunta/concurrencia final queda pendiente, no usar ni duplicar su DB/Storage |
 
 Especificación, evidencias, cuotas y rollback: [19](19-MI01C-SPEC.md), [20](20-MI01C-REPORT.md), [21](21-MI01C-TEST-MATRIX.md).
+
+## Decisiones MI01-D — 2026-12-13
+
+| ID | Decisión y efecto |
+|---|---|
+| D45 | Evolucionar la administración existente, con ámbitos instancia/empresa y paneles bajo demanda; sin segunda consola |
+| D46 | Diagnóstico y simulación comparten planner/requisitos/admisión A/B; sin inferencia, reservas, herramientas ni datos empresariales |
+| D47 | Configurado/habilitado/elegible/compatible/no comprobado son ejes distintos; nunca inferir saldo o disponibilidad por una clave |
+| D48 | Revisión de settings/fila de empresa y advisory lock transaccional;409 ante edición concurrente; clientes heredados sin revisión conservan compatibilidad explícita |
+| D49 | Prefault completa advanced anidado; validación administrativa estricta separada de lectura histórica; no reescribir configuración ni retirar pins |
+| D50 | Actividad es proyección cerrada con paginación SQL y sin contenido privado; ledger de micro-USD conserva autoridad; fragmentos de llamadas no se anuncian como costo total |
+| D51 | Estado de consulta separado de generación; metadata histórica no acredita vigencia actual ni acceso a ResultSet; topes C intactos |
+| D52 | Evidencia SQL/UI/JWT real con login/resolver sintéticos; GoTrue/RBAC/full ERP/concurrencia completa siguen como gates E |
+| D53 | Respetar rechazo automático de limpieza propia; registrar cache regenerable retenida sin reintento ni mecanismo alternativo; cero laboratorios activos |
+
+Especificación, configuración y resultado: [22](22-MI01D-SPEC.md), [23](23-MI01D-CONFIGURATION.md), [24](24-MI01D-REPORT.md), [25](25-MI01D-TEST-MATRIX.md).

@@ -1,5 +1,7 @@
 # Arquitectura actual
 
+Actualización D (2026-12-13): la administración existente incorpora configuración efectiva, simulación pura y actividad técnica por ámbito. Comparte runtime/plan/admisión con A/B y separa consulta/generación C. [Contrato](22-MI01D-SPEC.md). La integración utilizó PostgreSQL/Prisma/Hono/Chromium/JWT reales con identidad y permisos sintéticos; no certifica login/RBAC completo del ERP.
+
 Actualización C (2026-12-13): Home Query/show_query_result compatibles producen referencias persistentes a IDs/revisiones. [Contrato C](19-MI01C-SPEC.md), [resultado](20-MI01C-REPORT.md). La selección observada no se ensancha al reabrir y requiere autorización actual; las tablas siguientes conservan la fotografía histórica. UI/SQL/login de instancia juntos siguen pendientes.
 
 Fotografía MI00. Para el flujo de admisión y medición implementado después, consultar [MI01-A](13-MI01A-SPEC.md); no interpretar estos diagramas históricos como evidencia de despliegue del código nuevo.

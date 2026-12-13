@@ -1,5 +1,7 @@
 # Hallazgos y línea base
 
+Actualización D: se resolvieron visibilidad administrativa de pins/precedencia, defaults avanzados incompletos, guardado concurrente y separación de telemetría/ledger. No se inventa disponibilidad de proveedor ni estado histórico de referencias. [Hallazgos y límites D](24-MI01D-REPORT.md), [gates E](25-MI01D-TEST-MATRIX.md). Los hallazgos anteriores conservan su fecha y alcance.
+
 Prioridad indica orden de atención, no certificación de producción. Las referencias remiten a [fuentes con líneas y hashes](evidence/sources.md) y [diagnósticos](../../scripts/mirai-mi00/diagnostic.test.mjs).
 
 | ID | Prioridad | Clasificación | Hallazgo y evidencia | Consecuencia / tratamiento |

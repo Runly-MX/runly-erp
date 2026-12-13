@@ -1,5 +1,22 @@
 # Progreso y traspaso
 
+
+## Entrega de MI01-D — 2026-12-13
+
+**Implementada localmente. APTO PARA MI01-E CON CONDICIONES.** No se inicia otra fase. Leer [22](22-MI01D-SPEC.md), [23](23-MI01D-CONFIGURATION.md), [24](24-MI01D-REPORT.md) y [25](25-MI01D-TEST-MATRIX.md). Los cierres posteriores son históricos.
+
+- Funcional: administración existente instancia/empresa en seis secciones, configuración efectiva, inventario/permisos/precedencia, simulador puro con router real, presupuesto sin ceros inventados, actividad paginada y detalle sanitizado, borrador/preview/aplicar/descartar y revisión transaccional. Sin clasificación empresarial universal, CRUD ni cambios de límites.
+- Commits funcionales propios: `d23640455`, `782d47dc0`, `b9cf5cdef`, `dc57d462e`, `d4e6e5443`, `7e04778f5`, `ca903d99c`. Scripts/evidencias: `022b2d0e3`. El commit que incorpora este informe se identifica con git log por su ruta.
+- Pruebas: **514/514**,59 archivos,29 nuevas D,54 fuentes estables, cero omitidas. **27 checkpoints** Chromium/API/SDK/Prisma/PostgreSQL18/JWT reales sobre10k runs; identidad/login/resolver SQL sintéticos, no GoTrue/RBAC completo. **Tres comprobaciones Chromium adicionales** del borrador con DB/auth en memoria; no se suman a la certificación SQL. Proveedores simulados, cero créditos externos. ESLint dirigido,54 hashes sin deriva, diff y enlaces aprobados. Privacidad con evidencia staged:9,805 archivos, cero hallazgos; gate documental final repetido:9,805 archivos, cero hallazgos.
+- Procedencia: bloque SQL/UI `dc57d462e`; ajustes posteriores puros de validación/proyección, aislamiento de circuitos/credenciales custom, presupuesto desconocido y borrador tienen regresión dirigida. No se afirma haber repetido SQL con cada ajuste.
+- Evidencia: seis JSON88,797 bytes;11 PNG reales1,050,368 bytes e índice, galería total1,053,367 bytes fuera de Git. Minificado UI parcial19,768/gzip individual7,503 bytes excluye imports/CSS/SDK y no equivale a build completo.450 planes locales p50~0.03ms/p95~0.08ms no prueban latencia remota.
+- Recursos: PostgreSQL18 cacheado reutilizado secuencialmente con tmpfs/RAM512MiB/1CPU, labels/expiry/logs rotados; contenedores/puentes/Vite/Chromium propios cerrados en finally. Cero imágenes construidas/descargadas, volúmenes o redes nuevos; cero contenedores propios remanentes. Reserva pesada liberada, sin más infraestructura. No Docker/WSL reiniciados/compactados ni DB/servicios compartidos alterados.
+- Limpieza administrativa pendiente: aprobación automática rechazó antes de ejecutarlo el borrado de caché Vite D propia, motivo «blocked by policy». Sin reintentos ni alternativa. Permanecen54,283,350 bytes lógicos regenerables, no necesarios como evidencia; requieren limpieza manual/autorizada. Recursos bloqueados C/M06 intactos. Fuentes y evidencia única se conservan. La entrega funcional no cierra este pendiente administrativo.
+- Espacio Windows inicial C403,174,318,080 D350,405,386,240 bytes; observación final C402,522,128,384 D349,871,677,440. Son cifras globales con sesiones concurrentes, no atribución de bytes exclusivos ni recuperación de VHDX.
+- Git: main/base927832c29 inicialmente limpio. Sin ramas/worktrees/clones, push, PR, despliegue, configuración real, migración nueva, Prisma schema o dependencias. Trabajo ajeno MCP/intelligence/RME3 preservado y no incluido. Todos los archivos propios se commitean por ruta.
+- Condiciones E: login GoTrue/roles/tenant reales, ERP completo/Home/Chat/streaming, concurrencia económica/frescura multiproceso, lifecycle/quota ResultSets, build/chunks/latencia productivos y revisión de accesibilidad completa; limpieza bloqueada. No declarar MI01/MI02/MI08 ni producción certificadas.
+
+
 ## Entrega de MI01-C — 2026-12-13
 
 **Implementada localmente. APTO PARA MI01-D CON CONDICIONES.** No MI01/MI02/MI08 completas. Leer [19](19-MI01C-SPEC.md), [20](20-MI01C-REPORT.md), [21](21-MI01C-TEST-MATRIX.md). Los cierres siguientes son históricos.
