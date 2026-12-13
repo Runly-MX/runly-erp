@@ -1,0 +1,61 @@
+{
+    "date":  "2026-12-13",
+    "scope":  "final native M06 isolated acceptance run",
+    "createdAndRemoved":  {
+                              "containers":  2,
+                              "networks":  1,
+                              "storageVolumes":  1,
+                              "loopbackBridges":  2
+                          },
+    "imagesBuilt":  0,
+    "imagesPulled":  0,
+    "ocrWorkers":  0,
+    "preservedOwnedRuntimeResources":  0,
+    "cleanupVerified":  true,
+    "sizesBeforeRemoval":  {
+                               "databaseLogicalBytes":  "40122047",
+                               "originalLogicalBytes":  "92105",
+                               "containerWritableBytes":  40960
+                           },
+    "volumePhysicalBytes":  null,
+    "notes":  [
+                  "PostgreSQL data lived in bounded tmpfs; originalLogicalBytes measures real private Storage originals, not volume physical allocation.",
+                  "Container writable bytes exclude cached image layers. Shared cached PostgreSQL/Storage images retained.",
+                  "No global purge, Docker/WSL restart or VHDX compaction. Logical removal does not prove reclaimed Windows bytes.",
+                  "Image virtual sizes include shared layers and must not be summed as exclusive disk usage. Existing scanner binary reused without modifying its owner resources."
+              ],
+    "finalOwnedResourceEnumeration":  {
+                                          "containers":  0,
+                                          "networks":  0,
+                                          "volumes":  0
+                                      },
+    "sessionRuns":  {
+                        "sequentialAttempts":  14,
+                        "containersCreatedAndRemoved":  28,
+                        "networksCreatedAndRemoved":  14,
+                        "storageVolumesCreatedAndRemoved":  14,
+                        "notes":  "Only one bounded lab at a time, including failed tests and the separate legacy runs; every harness finally verified removal."
+                    },
+    "reusedCachedImages":  [
+                               {
+                                   "name":  "postgres:18-alpine",
+                                   "virtualSizeBytes":  432685118,
+                                   "createdByThisSession":  false
+                               },
+                               {
+                                   "name":  "supabase/storage-api:v1.74.0",
+                                   "virtualSizeBytes":  1310919033,
+                                   "createdByThisSession":  false
+                               }
+                           ],
+    "windowsFreeBytes":  {
+                             "initial":  {
+                                             "D":  350407036928,
+                                             "C":  403271266304
+                                         },
+                             "final":  {
+                                           "D":  350405537792,
+                                           "C":  402919636992
+                                       }
+                         }
+}

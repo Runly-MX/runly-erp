@@ -58,7 +58,8 @@ export async function officialDomainTests(t, { prisma, url, config, company, oth
   const modules = new Map();
   for (const key of registry.moduleKeys) {
     const first = registry.create(key).queries[0];
-    modules.set(key, await prisma.runlyModule.create({ data: { key, name: key, version: '1.0.0', manifest: { acl: { module: first.permission } } } }));
+    const installed = await prisma.runlyModule.findUnique({ where: { key } });
+    modules.set(key, installed ?? await prisma.runlyModule.create({ data: { key, name: key, version: '1.0.0', manifest: { acl: { module: first.permission } } } }));
   }
   const oauth = createMcpOAuth({ prisma, config }), capabilities = createMcpCapabilities({ prisma, config, oauth });
   const client = await oauth.register({ redirect_uris: ['http://127.0.0.1/domain-test'], grant_types: ['authorization_code', 'refresh_token'], application_type: 'native' });
@@ -353,10 +354,18 @@ export async function officialDomainTests(t, { prisma, url, config, company, oth
       website_releases: { siteId: site.id }, website_page_detail: { pageId: sitePage.id }, catalog_product_detail: { productId: product.id },
       studio_design_detail:{designId:studioFixtures.designId},studio_template_detail:{templateId:studioFixtures.templateId},studio_review_design:{designId:studioFixtures.designId},
     };
-    for (const moduleKey of registry.moduleKeys.filter(key => key !== 'runly.chat')) for (const query of registry.create(moduleKey).queries) await t.test(query.name, async () => {
+    // Native Inventory's source/selection/receipt operations use the dedicated
+    // real-Storage fixtures in inventory.postgres.test.js. This loop preserves
+    // the pre-M06 native-domain regression with its original business inputs.
+    for (const moduleKey of registry.moduleKeys.filter(key => !['runly.chat', 'runly.inventory'].includes(key))) for (const query of registry.create(moduleKey).queries) await t.test(query.name, async () => {
       if (query.name === 'module_action_eligible') {
         await assert.rejects(run(moduleKey.slice(6), 'query', { request: { operation: query.name, input: { moduleKey: 'custom.mcp.uninstalled', entity: 'record', action: 'approve' } } }), { code: 'not_found' });
         return; // No custom module is installed in this native-domain fixture; denial is the required contract.
+      }
+      if (query.name.startsWith('module_record_set_')) {
+        const input = query.name.endsWith('_release') ? { selectionId: 'a'.repeat(43) } : { moduleKey: 'custom.mcp.uninstalled', entity: 'record', ...(query.name.endsWith('_create') ? { ids: [user.id] } : { selectionId: 'a'.repeat(43) }) };
+        await assert.rejects(run('core', 'query', { request: { operation: query.name, input } }), { code: 'not_found' });
+        return;
       }
       if (query.name === 'lms_assessment_review') return; // needs a participant session; covered by the evaluation REST tests
       const result = await run(moduleKey.slice(6), 'query', { request: { operation: query.name, input: inputs[query.name] ?? {} } });

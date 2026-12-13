@@ -62,6 +62,6 @@ test('lms.certificate_template.create: archivo con etiquetas o autoTag:false se 
 
 test('importación MCP: Word/PowerPoint reales sin macros', () => {
   assert.deepEqual(officeType(untagged()), [DOCX, '.docx']);
-  assert.equal(officeType(Buffer.from('PK\u0003\u0004 not a zip')), null);
+  assert.throws(() => officeType(Buffer.from('PK\u0003\u0004 not a zip')), { code: 'unsafe_archive' });
   assert.equal(officeType(Buffer.from('%PDF-1.7')), null);
 });

@@ -155,7 +155,7 @@ test('MCP integrado: OAuth, SDK oficial y datos reales de Inventario', { skip: !
     await connect();
     await sdkConnect();
     const tools = (await sdk.listTools()).tools;
-    assert.equal(tools.length, 12);
+    assert.equal(tools.length, 15);
     assert.ok(tools.every(tool => tool.inputSchema && tool.outputSchema && tool.annotations));
     assert.ok(!tools.some(tool => tool.name.includes('delete')));
     assert.equal((await call('runly_whoami')).id, user.id);
@@ -211,7 +211,7 @@ test('MCP integrado: OAuth, SDK oficial y datos reales de Inventario', { skip: !
     const duplicate = await fetch(`${base}/mcp/oauth/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&client_id=a&client_id=b' });
     assert.equal(duplicate.status, 400);
   });
-  await t.test('Inspector 2.11.0 real: DCR, PKCE, consentimiento, tokens, whoami y 12 herramientas', { skip: process.env.RUNLY_MCP_TEST_INSPECTOR !== 'true', timeout: 90000 }, async () => {
+  await t.test('Inspector 2.11.0 real: DCR, PKCE, consentimiento, tokens, whoami y catálogo vigente', { skip: process.env.RUNLY_MCP_TEST_INSPECTOR !== 'true', timeout: 90000 }, async () => {
     const storage = await mkdtemp(join(tmpdir(), 'runly-inspector-test-'));
     const reservation = createServer();
     reservation.listen(0, '127.0.0.1');
@@ -252,7 +252,7 @@ test('MCP integrado: OAuth, SDK oficial y datos reales de Inventario', { skip: !
       assert.deepEqual(actual, { ...inspectorMetadata, redirect_uris: [callback], scope: config.scopes.join(' ') });
       const output = await runInspector('tools/list', ['--stored-auth-only']);
       const tools = JSON.parse(output).tools;
-      assert.equal(tools.length, 71);
+      assert.equal(tools.length, 74);
       for (const mode of ['prepare', 'commit']) {
         const tool = tools.find(tool => tool.name === `runly_files_import_${mode}`);
         assert.deepEqual(tool._meta['openai/fileParams'], ['files']);
@@ -312,7 +312,9 @@ test('MCP integrado: OAuth, SDK oficial y datos reales de Inventario', { skip: !
     assert.equal((await call('runly_inventory_search', { companyId: other.id }, true)).code, 'company_not_granted');
     await call('runly_inventory_get', { companyId: company.id, itemId: hidden.id }, true);
     assert.equal((await call('runly_modules_list', { companyId: company.id })).modules.length, 1);
-    assert.equal((await call('runly_module_schema', { companyId: company.id, moduleKey: 'runly.inventory' })).operations.length, 8);
+    const inventorySchema = await call('runly_module_schema', { companyId: company.id, moduleKey: 'runly.inventory' });
+    assert.equal(inventorySchema.operations.filter(o => !o.operation).length, 8, 'legacy operations preserved');
+    assert.ok(inventorySchema.operations.some(o => o.operation === 'inventory_deep_search'));
   });
   await t.test('edición real, duplicados, propuestas caducadas o modificadas y rollback', async () => {
     await call('runly_inventory_create_prepare', { companyId: company.id, plan: { actions: [{ kind: 'item', data: { name: 'Duplicado', serialNumber: 'ABC123' } }] } }, true);

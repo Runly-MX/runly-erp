@@ -6,9 +6,9 @@ import { createLabDocker } from './mcp-lab-docker.mjs';
 
 export const labOwner = 'codex-mcp2-m05c';
 export const labStatePath = '.git/agent-sessions/m05c-lab.json';
-export async function provisionReadinessLab() {
-  const engine = createLabDocker({ owner: labOwner }), created = [], bridges = [], prefix = `runly-m05c-${process.pid}`;
-  const labels = { 'runly.project':'mcp-readiness', 'runly.session':labOwner, 'runly.purpose':'real-storage-queue-certification', 'runly.commit':process.env.RUNLY_LAB_COMMIT,
+export async function provisionReadinessLab({ owner = labOwner, statePath = labStatePath, phase = 'm05c' } = {}) {
+  const engine = createLabDocker({ owner }), created = [], bridges = [], prefix = `runly-${phase}-${process.pid}`;
+  const labels = { 'runly.project':'mcp-readiness', 'runly.session':owner, 'runly.purpose':'real-storage-queue-certification', 'runly.commit':process.env.RUNLY_LAB_COMMIT,
     'runly.expires':new Date(Date.now()+4*3600000).toISOString() };
   if (!labels['runly.commit']) throw new Error('Set the exact lab commit');
   async function cleanup() {
@@ -16,7 +16,7 @@ export async function provisionReadinessLab() {
     for(const bridge of bridges)try{await bridge.close();}catch(e){errors.push(e);}
     for (const r of [...created].reverse()) try { await engine.remove(r.id, r.type); } catch (e) { errors.push(e); }
     if (errors.length) throw new AggregateError(errors, 'Lab cleanup incomplete; keep private resource register');
-    await rm(labStatePath, { force: true });
+    await rm(statePath, { force: true });
   }
   async function create(name, config) {
     const c = await engine.request('POST', `/containers/create?name=${name}`, { ...config, Labels:labels });
@@ -57,7 +57,7 @@ export async function provisionReadinessLab() {
     const storageBridge=await engine.bridge(storageInfo.NetworkSettings.Networks[prefix].IPAddress,5000);bridges.push(storageBridge);
     const storageUrl=`http://127.0.0.1:${storageBridge.port}`;
     const state={prefix,databaseUrl,storageUrl,serviceKey,anonKey,created,labels};
-    await writeFile(labStatePath,JSON.stringify(state));
+    await writeFile(statePath,JSON.stringify(state));
     for(let i=0;i<50;i++){
       try{if((await fetch(`${storageUrl}/status`,{signal:AbortSignal.timeout(1500)})).ok)return{...state,engine,cleanup};}catch{}
       await setTimeout(500);

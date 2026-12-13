@@ -85,6 +85,7 @@ export function createInventoryIntelligence({ prisma, supabaseAdmin, withinTrans
     const batch = await selections.batch(ctx, selectionId, offset, limit), { scope } = await query.base(ctx, true);
     check(batch.records.length > 0 && batch.records.every(r => { const row = batch.found.get(r.id); return scope.all || scope.roles.get(row.areaId) === 'editor' || scope.roles.get(row.areaId) === 'manager'; }), 'permission_denied', 'La selección no permite edición.', 403);
     const plans = [], snapshots = [];
+    const linkedFiles = fileIds ? await prisma.invItemFile.findMany({ where: { itemId: { in: batch.records.map(r => r.id) }, fileAssetId: { in: fileIds } }, select: { itemId: true, fileAssetId: true } }) : [];
     if (fileIds) {
       check(ctx.can('files.assets.create'), 'permission_denied', 'Se requiere permiso para adjuntar archivos.', 403);
       for (const id of fileIds) { const f = await evidence.file(ctx, id); snapshots.push({ id: f.id, revision: f.contentRevision, sha256: f.checksum }); }
@@ -92,7 +93,7 @@ export function createInventoryIntelligence({ prisma, supabaseAdmin, withinTrans
     if (document) snapshots.push({ type: document.type, id: document.documentId, revision: (await procurement.endpoint(ctx, document.type, document.documentId, true)).updatedAt });
     if (comment) check(comment.length <= 2000 && !/@\[/.test(comment), 'comment_budget', 'Comentario acotado sin menciones; usa la interfaz para notificaciones explícitas.');
     for (const r of batch.records) {
-      if (fileIds) for (const fileId of fileIds) plans.push({ id: r.id, revision: r.revision, fileId });
+      if (fileIds) for (const fileId of fileIds) { const linked = linkedFiles.some(f => f.itemId === r.id && f.fileAssetId === fileId); plans.push({ id: r.id, revision: r.revision, fileId, before: { linked }, unchanged: linked }); }
       if (document) plans.push({ id: r.id, revision: r.revision, ...document });
       if (comment) plans.push({ id: r.id, revision: r.revision, body: comment });
     }

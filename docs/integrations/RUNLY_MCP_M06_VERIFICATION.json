@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-13",
+  "implementationCommit": "2d2238a8d",
+  "nativeAcceptance": { "command": "node scripts/test-mcp-inventory-postgres.mjs", "passed": 8, "failed": 0, "skipped": 0 },
+  "legacyAcceptance": { "command": "node scripts/test-mcp-inventory-postgres.mjs --legacy", "inspector": "2.11.0, cached offline; DCR/PKCE/consent and Streamable HTTP", "passed": 205, "failed": 0, "skipped": 0, "legacyInventorySearchSqlQueries": 15 },
+  "mcpDirected": { "selection": "MCP test files excluding postgres/readiness and mcp.integration; includes native inventory, universal registry and operations safety", "passed": 101, "failed": 0, "skipped": 0 },
+  "inventoryDomain": { "selection": ["inventory-service", "inventory-intake-service", "inventory-identifiers", "inventory-conditions", "inventory-tenant-isolation"], "passed": 82, "failed": 0, "skipped": 0 },
+  "inventoryConsumers": { "selection": ["inventory-chat-actions", "inventory-item-import-service", "inventory-proposal-service", "inventory-folio", "inventory-files-retry", "inventory-economic-projection"], "passed": 35, "failed": 0, "skipped": 0 },
+  "lint": { "scope": "owned source, integration fixtures and lab scripts", "passed": true },
+  "repositoryPrivacy": { "command": "pnpm check:privacy", "passed": true, "findings": 0 },
+  "secrets": {
+    "globalCommand": "node scripts/check-repository-privacy.mjs --secrets",
+    "globalPassed": false,
+    "globalFindings": 1,
+    "finding": { "file": "docs/mirai-3/evidence/mi01c-verification.json", "line": 105, "rule": "generic-api-key", "classification": "Confirmed SHA-256 of referenced tracked source; matches current source bytes. Foreign session artifact, unchanged by M06. Global scanner exception/review remains pending." },
+    "ownedFilesFindings": 0,
+    "valuesDisclosed": false
+  },
+  "github": { "remoteMainObserved": "113b856da3d4879ae2a32799dbc49b78f9d60158", "m06Pushed": false },
+  "imagePublished": false,
+  "deployed": false,
+  "commercialClientCertified": false,
+  "physicalValidation": false,
+  "ciRemoteRun": false
+}

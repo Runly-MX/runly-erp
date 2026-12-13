@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-13",
+  "environment": "owned isolated PostgreSQL18 and real private Storage; actual services and MCP SDK HTTP",
+  "measurements": [
+    {
+      "name": "165-one-approval-create",
+      "sql": 2561,
+      "mcpCalls": 2,
+      "responseBytes": 3938,
+      "elapsedMs": 1724,
+      "rssBefore": 521138176,
+      "rssAfter": 532480000,
+      "approvalCount": 1,
+      "actualOriginalsParsed": [
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "name": "165-existing-option-update-preserves-other-properties",
+      "sql": 4581,
+      "mcpCalls": 2,
+      "responseBytes": 4190,
+      "elapsedMs": 2491,
+      "rssBefore": 532746240,
+      "rssAfter": 553992192,
+      "approvalCount": 1
+    },
+    {
+      "name": "1000-xlsx-reconcile-import-recovery",
+      "sql": 16991,
+      "mcpCalls": 35,
+      "responseBytes": 42462,
+      "elapsedMs": 12168,
+      "rssBefore": 652185600,
+      "rssAfter": 901464064,
+      "maxBatch": 200,
+      "approvedImportBatches": 5,
+      "imported": 897,
+      "existing": 100,
+      "duplicateOrInvalid": 3,
+      "concurrency": 5,
+      "rowsInSource": 1000
+    },
+    {
+      "name": "10000-snapshot-page-aggregate-renew",
+      "sql": 115,
+      "mcpCalls": 4,
+      "responseBytes": 23664,
+      "elapsedMs": 1079,
+      "rssBefore": 925581312,
+      "rssAfter": 934895616,
+      "captured": 10000,
+      "maxBatch": 200,
+      "batches": 50,
+      "pageSize": 50
+    }
+  ],
+  "ocr": "M05C publications replayed only for identical SHA-256 rasters; native adapters/coverage/ACL tested now. No new OCR worker or accuracy certification.",
+  "physicalValidation": false,
+  "deployed": false,
+  "commercialClientCertified": false
+}
