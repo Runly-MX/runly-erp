@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture,ctx,plan,idOf } from './fixture.js';
 import { partialResultText } from '../index.js';
+import {createShowQueryResultTool} from '../../../routes/chat/mirai-query-result.js';
 
 for(const n of [0,1,10,100,1000,10000,20001])test(`capture and authorized pagination ${n} records`,async()=>{
   const f=fixture(n),saved=await f.sets.create(plan,ctx),id=saved.header.resultSetId;
@@ -59,6 +60,9 @@ test('Purchases is a second real Home source with field-limited pagination and a
   const derived=await f.sets.derive(ctx,a.header.resultSetId,{filters:{status:'DRAFT'}});
   assert.equal(derived.header.parentResultSetId,a.header.resultSetId);assert.equal(derived.header.totalCount,10);
   const fixed=await f.sets.select(ctx,derived.header.resultSetId);assert.equal((await f.sets.validateSelection(ctx,fixed.header.resultSetId)).records.length,10);
+  const turn={...ctx,operation:{dataClasses:new Set()}};
+  await createShowQueryResultTool({getService:async()=>f.service}).run({resultSetId:a.header.resultSetId,resultAction:'summary'},turn);
+  assert.ok(turn.operation.dataClasses.has('financial'));assert.ok(turn.erpModules.has('runly.purchases'));
 });
 test('partial and unknown coverage never become completed investigations',async()=>{
   const f=fixture(10),a=await f.sets.create(plan,ctx,{selectionType:'partial',coverage:'unknown'});

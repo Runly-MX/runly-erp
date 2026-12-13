@@ -74,12 +74,14 @@ export function createShowQueryResultTool({ getService }) {
           const derived=await service.resultSets.derive(ctx,args.resultSetId,{filters:args.filters,terms:args.terms});
           const block=blockOf(derived.response);Object.assign(block,{v:3,resultSetId:derived.header.resultSetId,conversationId:ctx.conversationId});
           (ctx.resultBlocks??=[]).push(block);(ctx.retainedResults??=[]).push(derived.header);
+          (ctx.erpModules??=new Set()).add(derived.header.sourceModule);
           if(derived.header.sourceModule==='runly.purchases')ctx.operation?.dataClasses?.add('financial');
           return derived.model;
         }
         const page=await service.resultSets.read(ctx,args.resultSetId,{page:args.page,limit:5});
         const summary={resultSetId:page.resultSet.resultSetId,module:page.resultSet.sourceModule,entity:page.resultSet.entityType,
           count:page.resultSet.totalCount,availableCount:page.resultSet.availableCount,coverage:page.resultSet.coverage,availableActions:page.resultSet.supportedActions};
+        (ctx.erpModules??=new Set()).add(summary.module);
         const retained=blockOf(page);Object.assign(retained,{v:3,resultSetId:args.resultSetId,conversationId:ctx.conversationId});
         (ctx.resultBlocks??=[]).push(retained);(ctx.retainedResults??=[]).push(page.resultSet);
         if(summary.module==='runly.purchases')ctx.operation?.dataClasses?.add('financial');
@@ -95,6 +97,8 @@ export function createShowQueryResultTool({ getService }) {
         return { necesita_aclarar: true, ambiguas: (out.ambiguities ?? []).map((a) => ({ palabra: a.term, opciones: a.options.map((o) => `${o.dimension}: ${o.label}`) })), sin_coincidencia: out.unmatched ?? [], note: "Pregunta al usuario cual quiere antes de volver a llamar." };
       }
       const block = blockOf(out);
+      (ctx.erpModules??=new Set()).add(out.source.module);
+      if(out.source.module==='runly.purchases')ctx.operation?.dataClasses?.add('financial');
       ctx.resultBlocks = [...(ctx.resultBlocks ?? []), block];
       if(service.resultSets)try{
         const saved=await service.resultSets.create(out.plan,ctx,{response:out,originOperationId:ctx.operation?.id??null});
