@@ -1,124 +1,126 @@
-# Runly MCP M05-C ‚Äî registro de certificaci√≥n
+# Runly MCP M05-C ‚Äî resultado de readiness
 
-Inicio: 2026-12-12, base local `c4bc321f8`, main. Trabajo en curso; ninguna publicaci√≥n ni actualizaci√≥n de conexi√≥n autorizada por este documento.
+Estado al 2026-12-12. C√≥digo candidato: `5a4a736f47bdd88566e98588a5031bb9b9c843f3`, en main. No hubo push ni despliegue. MCP 2.0 no se declara terminado. El procedimiento y la autorizaci√≥n pendiente est√°n en [publicaci√≥n piloto y reversi√≥n](RUNLY_MCP_M05C_PILOT.md).
 
-## C01: baseline y coordinaci√≥n
+La base local qued√≥ verificada con PostgreSQL, Storage, cola, worker y clientes HTTP reales. Las nuevas capacidades todav√≠a no est√°n certificadas en una cuenta comercial de ChatGPT ni Claude. El propietario autoriz√≥ datos sint√©ticos en la empresa E2E del piloto; su URL y credenciales permanecen fuera de Git. Ese piloto comparte la base de desarrollo, pero el laboratorio utilizado aqu√≠ tuvo otra base completamente aislada.
 
-Los commits propios M01‚ÄìM05 est√°n en main. No hay commits posteriores al SHA base al comenzar C01. Los commits concurrentes anteriores corresponden a POS/runtime/cantidades; no modifican los archivos de inteligencia. Se preservan el cambio ajeno de peer bindings Immer en pnpm-lock.yaml y los artefactos POS. No se crean ramas, clones, worktrees ni PR.
+## Checkpoints
 
-Se reutilizan los documentos M00 y las cuatro evidencias JSON de M01‚ÄìM05. Permanecen v√°lidas como evidencia acotada, no como certificaci√≥n Storage/cola/clientes: 36 pruebas dirigidas, tres PostgreSQL/SDK y siete formatos offline. Las suites funcionales se repetir√°n solo por cambios, para medir optimizaci√≥n o para cubrir los l√≠mites que antes eran dobles.
-
-Docker: API Windows no responde al chequeo con timeout; WSL y el motor Linux responden. No se reiniciaron servicios ni se tocaron contenedores ajenos. Dos contenedores compartidos est√°n activos; los recursos antiguos detenidos tampoco se modifican. El transporte de laboratorio usa el socket local del motor y puentes de bytes TCP ligados exclusivamente a loopback para servicios propios; no abre una API Docker de red.
-
-Correcci√≥n del inventario anterior: una consulta filtrada de im√°genes no detect√≥ Storage. El listado completo s√≠ contiene im√°genes existentes de Storage API v1.74.0 y v1.60.4, PostgreSQL 18 y el worker. Se usa v1.74.0, sin pulls/builds ni descarga de modelos. El compose oficial consultado actualmente referencia una versi√≥n posterior; la certificaci√≥n local deber√° indicar la versi√≥n realmente ejecutada.
-
-Laboratorio √∫nico y aislado: PostgreSQL, Storage API con backend de archivos real, red propia y tmpfs acotados; worker existente se incorpora despu√©s. No se inicia otra instancia completa del ERP. La base es nueva, solo sint√©tica; ninguna credencial o direcci√≥n operativa se incorpora a Git. Labels de propietario, finalidad, SHA y caducidad; logs rotados; registro privado de recursos dentro de .git. Cleanup valida propiedad y ausencia.
-
-Presupuesto: hasta 4 GiB de almacenamiento adicional, menos de 1.5 GiB de tmpfs y aproximadamente 2.25 GiB de memoria agregada. Libre inicial Windows: C 410,783,473,664 bytes; D 350,502,907,904. Health de Storage: HTTP 200; creaci√≥n real de bucket mediante el SDK: correcta. No se interpreta health como certificaci√≥n funcional completa.
-
-## C08: inspecci√≥n de cliente real
-
-La conexi√≥n real Runly Aero responde a whoami y descubrimiento de empresas. Tiene files:read y files:write, adem√°s de scopes de m√≥dulos. No se consultaron archivos privados ni se escribi√≥ en empresas operativas. Los identificadores, URL y detalles de la cuenta quedan fuera del repositorio.
-
-El cat√°logo de herramientas disponible en esta conversaci√≥n tiene los 67 nombres previos; faltan las cuatro herramientas nuevas. El paquete privado V6, versi√≥n 1.0.0, es App-backed: contiene solo la referencia de App y su presentaci√≥n. No contiene MCP server, allowlist ni schemas editables dentro del paquete. Cambiar su descripci√≥n no publicar√≠a las herramientas nuevas. La configuraci√≥n administrada de la App debe refrescarse contra el servidor piloto actualizado; no se ha hecho esa modificaci√≥n.
-
-El propietario indic√≥ un piloto HTTPS existente. Health y metadata OAuth responden HTTP 200; MCP sin token responde 401. La conexi√≥n actual y el piloto son recursos distintos: no se transfieren tokens entre ellos. Pendientes autenticaci√≥n propia del piloto, elecci√≥n de empresa sint√©tica, revisi√≥n de los cambios y autorizaci√≥n cuando corresponda. Este resultado no certifica transferencia de archivos ni las operaciones nuevas desde ChatGPT.
-
-## Gates en curso
-
-C02: clasificar privacidad y cada advisory con rutas instaladas, corregir exposici√≥n y coordinar cambios compartidos. C03‚ÄìC05: Storage/cola/worker/aceptaci√≥n reales, sin publicaciones OCR sembradas. C06‚ÄìC07: perfil SQL, respuestas compactas y continuaci√≥n segura. C09‚ÄìC10: cliente independiente, Claude y regresi√≥n funcional completa. C11: piloto reproducible y reversi√≥n, sin publicar. C12: plan de adaptadores y gate A05, sin implementaci√≥n masiva.
-
-Dictamen inicial: baseline APTO CON LIMITACIONES; Storage, OCR conjunto, seguridad, regresi√≥n, clientes, piloto y producci√≥n NO CERTIFICADOS mientras no exista evidencia correspondiente.
-
-## C02-A: privacidad
-
-Se revisaron las 27 coincidencias y sus l√≠neas fuente: son direcciones sint√©ticas de fixtures de seguridad/dispositivos y un placeholder, no evidencia de 27 servidores reales. No se aceptaron por ser preexistentes. Se retiraron siete literales innecesarios: seis se sustituyeron por RFC 5737 en pruebas que solo validan campos/redacci√≥n/clasificaci√≥n; el placeholder usa texto descriptivo. La prueba de redacci√≥n conserva la comprobaci√≥n del nuevo valor.
-
-Las otras veinte coincidencias ejercitan clases de red: aceptaci√≥n RFC 1918, rechazo p√∫blico/link-local, mezcla DNS y denegaci√≥n antes del env√≠o. Sustituirlas por RFC 5737 romper√≠a esa cobertura. Diez l√≠neas exactas de cinco archivos quedaron registradas por archivo y SHA-256 en `scripts/privacy-security-fixtures.json`, con motivo de revisi√≥n. La excepci√≥n solo afecta IPv4 de esas l√≠neas inmutables; no permite otro archivo, otra l√≠nea, una direcci√≥n a√±adida, secretos ni direcciones nuevas dentro del mismo archivo.
-
-| Componente | Hallazgos iniciales | Tratamiento |
-| --- | ---: | --- |
-| Verificaci√≥n de plantillas API | 1 | Direcci√≥n documental en payload rechazado |
-| Laboratorios Device Hub/labels | 4 | Aserciones adversariales exactas registradas |
-| Evidencia de dispositivos | 2 | Direcci√≥n documental y aserci√≥n de redacci√≥n actualizada |
-| Pol√≠tica de red device_registry | 12 | Aserciones exactas de clases de red registradas |
-| Drawer/upgrade fixtures | 4 | Configuraci√≥n LAN sint√©tica exacta registrada |
-| Clasificaci√≥n de impresora | 1 | Direcci√≥n documental, sin cambio de regla |
-| Placeholder de UI | 1 | Descripci√≥n en espa√±ol |
-| Importaci√≥n de plantillas local-identity | 2 | Direcciones documentales en campos prohibidos |
-
-Pruebas: 19/19 del esc√°ner y plantillas; incluyen rechazo de editar o ampliar una l√≠nea revisada y conservaci√≥n de los gates de credenciales/dominios. `pnpm check:privacy`: 9,623 archivos, cero hallazgos. No se repitieron laboratorios de dispositivos por estos cambios de fixtures/placeholder. El control de secretos completo y las dependencias tienen dict√°menes separados; pasar este esc√°ner no certifica toda la seguridad.
-
-## C03ñC06: aceptaciÛn real y primeras correcciones
-
-`RUNLY_MCP_M05C_ACCEPTANCE.json` registra el flujo PostgreSQL ? Supabase Storage API 1.74.0 ? cola API ? worker existente ? MCP HTTP SDK. Los originales se subieron por Files, se descargaron de Storage y se comprobÛ SHA-256; el acceso anÛnimo al bucket privado fue rechazado. Las publicaciones OCR proceden del worker, nunca de fixtures insertados. La aceptaciÛn reanudÛ trabajos pendientes despuÈs de un primer lÌmite temporal; el tiempo de espera de esa reanudaciÛn no representa el tiempo total del corpus.
-
-Resultado: 165 filas PDF/CSV concordantes (160 de 55 y cinco de 75), 300 im·genes enumeradas, 285 procesadas, cinco fallidas, cinco no compatibles y cinco pendientes. Las lecturas repetidas no aumentaron los intentos de OCR; revocar la membresÌa impidiÛ leer el resultado retenido. La evidencia contin˙a declarando PROCESSING_INCOMPLETE. Frente al texto dibujado: 169 aciertos y cinco falsos positivos literales; precisiÛn 97.13%, cobertura de claves literales procesables 149/150. Una coincidencia OCR acredita texto extraÌdo, no validaciÛn fÌsica del equipo.
-
-Correcciones: checksum en cargas ordinarias; conservar el parser estructurado al analizar CSV/XLSX/JSON/XML aunque ya exista Ìndice textual; revalidar permisos actuales al entregar resultados sin recorrer dos veces el mismo grafo inmutable. Vistas summary/differences/evidence/full evitan entregar filas completas cuando no se requieren. Palabras comunes ajenas a la consulta ya no producen MATCH_LIMIT espurio. Cinco pruebas dirigidas de matching/transporte pasan, incluyendo revocaciÛn y proyecciÛn compacta.
-
-El reporte completo midiÛ 508 consultas SQL para ocho llamadas MCP; todavÌa no demuestra la reducciÛn objetivo de 70% frente al baseline de 890 consultas para diez llamadas. No se declara aprobado ese gate. El backend file de Storage necesitÛ atributos extendidos: se reemplazÛ su tmpfs por un volumen ext4 temporal, etiquetado y exclusivo. No se construyeron im·genes ni se descargaron modelos.
-
-## C02-B: b˙squeda legacy y aislamiento
-
-La b˙squeda aplica la polÌtica Files existente y los filtros de carpeta/tipo/mÛdulo/workspace/record antes del ranking y del lÌmite. El aviso de pendientes solo considera archivos actuales de ese mismo conjunto autorizado. El cursor cifrado incorpora todos esos filtros y el lÌmite. Se conserva la comprobaciÛn actual de acceso antes de entregar texto. El conjunto autorizado tiene un lÌmite explÌcito de 50,000 IDs: se rechaza con 422 y se solicita acotar, sin declarar agotado el corpus.
-
-Una prueba dirigida con PostgreSQL real y 122 archivos privados alternados recuperÛ las 61 filas autorizadas en p·ginas de 50+11, sin duplicados; un trabajo pendiente invisible no cambiÛ el aviso. Cambiar siete filtros invalidÛ el cursor. Son placeholders de metadatos para probar autorizaciÛn, sin publicaciones OCR sembradas. El bootstrap usa el pre·mbulo real de migraciÛn de atlas_unaccent, omitido por schema push. Las fixtures reducidas antiguas de Content Intelligence requieren incorporar sus tablas ACL antes de repetir su suite; este resultado no certifica esa regresiÛn completa.
-
-## C06ñC07: revalidaciÛn y continuaciÛn
-
-Las lecturas retenidas crean un ˙nico contexto de autorizaciÛn fresco; no reutilizan permisos de otra peticiÛn. El descubrimiento reutiliza dentro de ese contexto la lista de mÛdulos ya autorizada. Las fuentes estructuradas inmutables no vuelven a consultar dos veces el archivo cuando no hay E/S externa intermedia. Un perfil dirigido del mismo resumen pasÛ de 51 a 32 consultas y devolviÛ menos de 1 KiB; falta medir el flujo completo comparable.
-
-search_start acepta continuationResultId del resultado anterior. El identificador est· ligado al propietario, grant, empresa, TTL, tÈrminos, filtros y opciones. La continuaciÛn valida el snapshot anterior y avanza mediante keyset por UUID; no amplÌa el lÌmite de 1,000 archivos por tramo ni declara que un tramo final represente todo el corpus. Los cambios entre tramos requieren reiniciar cuando invalidan el snapshot. No se mantiene un snapshot transaccional global entre peticiones.
-
-Prueba con PostgreSQL y MCP HTTP SDK: 1,205 archivos autorizados enumerados en tramos 1,000+205, sin duplicados ni pÈrdidas; un tÈrmino situado en el ˙ltimo archivo fue encontrado. Cambiar los tÈrminos rechazÛ la continuaciÛn; otro grant no pudo leer el resultado. Se liberaron ambos resultados. Son fixtures de metadatos, no certificaciÛn OCR de 1,205 originales.
-
-## C02-C: dependencias
-
-`RUNLY_MCP_M05C_SECURITY.json` clasifica individualmente 55 advisories del baseline y la revisiÛn posterior, con rutas, versiones, exposiciÛn, responsable, soluciÛn y riesgo. El audit actual del lockfile devuelve cero crÌticos, 22 altos, cinco moderados y uno bajo. La reducciÛn previa a nueve advisories usaba tar 8; se descartÛ porque su API rompe la extracciÛn stream de node-pre-gyp. El resultado final conserva esos riesgos abiertos, no los oculta mediante ese override incompatible.
-
-Actualizaciones dirigidas: CSV 7.0.2, XML 5.12.1, adaptador Hono 2.1.6; overrides DOMPurify 3.5.1, fast-uri 3.1.9, cross-spawn 7.1.2, unzipper 0.12.5, mysql2 3.23.1 y tar 7.5.21. Tar 7.5.21 corrige el advisory crÌtico; los advisories que requieren tar 8 permanecen abiertos en el instalador nativo opcional de Canvas. No es el parser ZIP de MCP, pero no se considera aceptable por ser preexistente. Fabric tiene un backport existente; su mera presencia tampoco equivale a certificaciÛn. Image-size, deepmerge-ts, UUID, glob y KaTeX requieren validaciÛn especÌfica de sus consumidores antes de saltos mayores.
-
-Se ejecutaron cinco pruebas de extracciÛn real CSV/XML/XLSX/PDF/Office/ZIP, seis de importaciÛn original/downloader, doce de URI/AJV y HTTP est·tico protegido y una de compatibilidad real de tar stream/strip/onentry. ExcelJS escribiÛ y leyÛ un XLSX sintÈtico. Se instalÛ solo el cierre incremental API/Desktop con scripts desactivados, sin builds ni descarga de modelos; se aÒadiÛ al cache el paquete pequeÒo tar 8 para diagnosticar compatibilidad y no se incluyÛ en el lockfile final. Los cambios ajenos de peers Immer permanecen fuera del Ìndice Git. Privacidad global: cero hallazgos; seguridad integral y escaneo de im·genes siguen pendientes.
-
-## C10: regresiÛn corregida
-
-La regresiÛn se ejecutÛ en una base temporal separada sobre el PostgreSQL aislado existente, retirada en finally, sin otro contenedor. Resultado: 201 pruebas, 199 aprobadas, cero fallos, dos omitidas (Inspector requiere opt-in). Incluye dominios nativos, consultas, prepare/commit, rechazos, caducidad, archivos, concurrencia, aprobaciones e idempotencia; no solo inventario de nombres. Evidencia agregada: RUNLY_MCP_M05C_LEGACY.json.
-
-Las causas eran concretas: fixtures sin migraciones de subp·ginas/shares de Notas, superficie Home de Chat y colecciones de Studio; falta del hub real de Documentos; entradas incompletas de consultas; selecciÛn LMS que podÌa devolver una evaluaciÛn; expectativa fija de versiÛn Studio 7 cuando el contrato actual es 8. Se conservaron las operaciones incrementales v7 probadas y se verifica la versiÛn anunciada mediante su constante actual. La acciÛn sobre un mÛdulo personalizado ausente comprueba explÌcitamente rechazo not_found; no pretende certificar una escritura RME3 positiva.
-
-Inventarios vuelve a 15 consultas frente al lÌmite de 15: la lista de mÛdulos ya leÌda se proporciona al c·lculo de deshabilitados, conservando tanto la denegaciÛn por empresa como las activaciones PENDING/HELD/FAILED. No se elevÛ el presupuesto. El runner reproduce el bootstrap SQL de funciones que Prisma db push no instala.
-
-## C03ñC04: ciclo de vida y matriz del worker
-
-Evidencias: RUNLY_MCP_M05C_STORAGE.json y RUNLY_MCP_M05C_FORMATS.json. Storage real verificÛ tres originales vinculados a Inventarios con aprobaciÛn web, hashes, replay concurrente sin duplicados, rollback de DB y eliminaciÛn del primer objeto cuando la segunda carga falla, m·s un reintento exitoso. El adaptador de descarga externo de esa prueba lee el original desde Storage real: no se presenta como transferencia comercial HTTPS desde ChatGPT. La polÌtica adversarial del downloader conserva su suite independiente.
-
-Se corrigiÛ la eliminaciÛn de Files: ante fallo remoto se responde 503 y se conservan metadatos y ACL para reintentar. Antes borraba la fila y podÌa dejar un objeto sin referencia. La prueba confirma la conservaciÛn y el reintento exitoso. La expiraciÛn temporal elimina objeto y fila; otra sesiÛn no puede leer el trabajo. El guardado WOPI real contra DB/Storage conserva los bytes y SHA de revisiones 1 y 2, invalida una fuente retenida y conserva versiones de recuperaciÛn al deshabilitar el archivo. Solo el discovery de Collabora es fixture; no se certifica el editor gr·fico. Files rechaza 10 MiB+1 antes de Storage/parser sin crear una fila.
-
-La matriz de cola real incluye JPEG, PNG, WebP, TIFF, AVIF, HEIC, HEIC rotado/multimagen, rotaciÛn PNG, etiqueta pequeÒa, baja calidad, imagen vacÌa y PDF digital, escaneado y mixto. Se leyÛ el resultado del worker mediante content_read, con palabras y referencias; no se sembrÛ OCR. Los casos controlados no degradados reconocieron las claves dibujadas. La baja calidad registra reconocimiento observado sin asumir acierto. Se verificaron duplicados SHA, reindexaciÛn histÛrica con aprobaciÛn y replay, y procesamiento temporal con limpieza real. Una reanudaciÛn reutilizÛ publicaciones v·lidas despuÈs de corregir una aserciÛn de cleanup, sin repetir la matriz OCR completa. Los originales/evidencias sintÈticos del laboratorio permanecen solo hasta su retirada final.
-
-## C05ñC07: aceptaciÛn V2 y escala medida
-
-La aceptaciÛn final incluye cuatro fotografÌas con varias etiquetas (dos originales y sus duplicados), 20 grupos SHA de duplicados, cinco ambiguas, cinco pendientes, cinco fallidas y cinco no compatibles. Solo se sustituyeron y reprocesaron esas cuatro im·genes. Se recuperaron cuatro admisiones mediante el servicio autorizado real despuÈs de detectar que el fixture habÌa aceptado un heartbeat antiguo; se corrigiÛ el fixture para exigir un heartbeat posterior al arranque. No se insertaron resultados OCR. Las cinco pendientes se difirieron temporalmente y su disponibilidad original se restaurÛ al retirar el worker, tambiÈn mediante cleanup.
-
-Con la verdad raster conocida: 173 hits literales correctos, cinco falsos positivos, precisiÛn 97.19%, recall de claves literales procesables 149/150 (99.33%). El informe encuentra 154 series, una posible y diez no verificables. Esa diferencia ilustra los falsos positivos y no se presenta como validaciÛn fÌsica. La segunda consulta reutilizÛ el OCR sin aumentar intentos. Los bytes completos y los enlaces por fotografÌa se recuperaron mediante p·ginas MCP.
-
-ComparaciÛn del mismo conjunto de diez operaciones (b˙squeda, conciliaciÛn, p·ginas, estado, exportaciÛn y lote): baseline 890 SQL / 2,686 ms / 383,892 bytes; actual 511 SQL / 843 ms / 413,449 bytes. ReducciÛn SQL 42.58%, no 70%; latencia 68.62% menor. El modo completo creciÛ 7.70% por evidencia m·s rica; no se declara una mejora de contexto para ese modo. Los modos compactos resuelven la demanda de resumen sin enviar las filas completas. Contin˙an dominando las comprobaciones independientes de grants, membresÌas, roles, mÛdulos y dependencias por peticiÛn; no se retienen permisos entre peticiones para alcanzar un n˙mero objetivo. Los tiempos son de laboratorio local, no un SLA ni una prueba de carga sostenida.
-
-RUNLY_MCP_M05C_SCALE.json mide 1,000 y 10,000 identificadores con originales CSV en Storage, parsers aislados y MCP HTTP. 1,000: reporte completo; 10,000: el reporte ˙nico se rechaza por presupuesto y se completan diez lotes de 1,000 mediante expectedOffset/expectedLimit, sin elevar memoria/cuotas. Cada lote declara EXPECTED_BATCH; no se afirma un agregado global de filas inesperadas. Se verificaron dos lectores concurrentes y res˙menes de menos de 600 bytes. Esta prueba no mide throughput OCR ni CPU de producciÛn.
-
-### RevisiÛn de lÌmites
-
-| LÌmite | Origen actual | Estrategia |
+| Checkpoint | Dictamen | Evidencia / l√≠mite |
 | --- | --- | --- |
-| 5 archivos | Schema/polÌtica Runly, no restricciÛn universal del cliente demostrada | Continuar lotes; no multiplicar adjuntos por peticiÛn |
-| 10 MiB/archivo | Files, intake MCP y presupuesto de parser; adem·s mÌnimo con policy Content Intelligence | PolÌtica por instancia puede reducir; aumentar requiere pruebas y alinear Files/intake/worker |
-| 30 MiB/lote | Presupuesto agregado Runly | Acumular bytes reales; rechazar antes de expansiÛn |
-| 1,000 archivos/cohorte | Presupuesto de snapshot/b˙squeda | ContinuaciÛn ligada a propietario/grant/filtros ya implementada |
-| 45 min TTL | RetenciÛn temporal Runly | ExpiraciÛn y cleanup; renovar permisos, no extender autom·ticamente al leer |
-| 16 objetos/usuario, 128/empresa | Cuota de resultados Runly con bloqueo | Liberar resultados; separar cupos persistentes futuros con aprobaciÛn |
-| 10,000 filas | Presupuesto tÈcnico/parser/contrato | ComparaciÛn por lotes; grandes CSV requieren lectura incremental futura |
+| C01 baseline/coordinaci√≥n | APTO | Main existente; cambios ajenos preservados; laboratorio acotado; sin reiniciar Docker/WSL |
+| C02 seguridad | APTO CON LIMITACIONES | Privacidad y Gitleaks pasan; cero advisories cr√≠ticos, 22 altos, cinco moderados y uno bajo siguen en el audit |
+| C03 Storage | APTO CON LIMITACIONES | [Ciclo de vida real](RUNLY_MCP_M05C_STORAGE.json); no certifica todos los proveedores ni carga sostenida |
+| C04 OCR integrado | APTO CON LIMITACIONES | [Matriz real](RUNLY_MCP_M05C_FORMATS.json); calidad √≥ptica y l√≠mites siguen acotados |
+| C05 aceptaci√≥n V2 | APTO CON LIMITACIONES | [M√©tricas 165/300](RUNLY_MCP_M05C_ACCEPTANCE.json), [165 filas y evidencias](RUNLY_MCP_M05C_RESULTS.json); falsos positivos expl√≠citos |
+| C06 rendimiento/contexto | APTO CON LIMITACIONES | 42.58% menos SQL, no 70%; modos compactos; [escala 1,000/10,000](RUNLY_MCP_M05C_SCALE.json) |
+| C07 intake/l√≠mites | APTO CON LIMITACIONES | Continuaci√≥n real 1,000+205; formatos grandes/adicionales conservan restricciones |
+| C08 ChatGPT comercial | NO CERTIFICADO | Cuenta actual responde; cat√°logo visible de 67 herramientas, faltan cuatro nuevas |
+| C09 clientes independientes | APTO CON LIMITACIONES | SDK e Inspector reales pasan; Claude comercial NO CERTIFICADO |
+| C10 regresi√≥n | APTO | [201/201, cero omisiones](RUNLY_MCP_M05C_LEGACY.json); Inventarios 15 consultas con presupuesto 15 |
+| C11 piloto | NO CERTIFICADO | Health/OAuth p√∫blicos comprobados; falta actualizaci√≥n autorizada y certificaci√≥n de cuenta |
+| C12 M06‚ÄìM09 | APTO CON LIMITACIONES | Adaptadores y gate A05 definidos; no se inici√≥ implementaci√≥n masiva ni CRUD universal |
 
-Una configuraciÛn futura por instancia debe anunciar sus lÌmites efectivos en capabilities, conservar techos seguros y reducirlos cuando la polÌtica local sea menor. No hay un ajuste m·gico del cliente que levante los lÌmites del servidor. Los jobs persistentes opcionales necesitan ACL/revocaciÛn actuales, cancelaciÛn, reanudaciÛn, cuotas y limpieza; no se convierten los handles de 45 minutos en almacenamiento empresarial.
+## Cambios comprobados
 
-XLS binario sigue no compatible. ZIP con fotografÌas o documentos escaneados sigue no compatible en este intake; requiere jobs hijos del worker, cuota descomprimida, profundidad y procedencia por entrada, sin extracciÛn libre al filesystem. PDF mayor y Excel de hojas extensas conservan los lÌmites actuales y una respuesta parcial explÌcita; no se declaran certificados fuera de los tamaÒos/p·ginas probados. CSV masivo requiere un parser streaming autorizado y offsets estables antes de admitir m·s de 10,000 filas.
+- SHA-256 en cargas Files ordinarias; preservaci√≥n de metadatos/ACL ante un fallo de eliminaci√≥n remota, para permitir reintento.
+- La b√∫squeda legacy aplica Files ACL y filtros antes del ranking/l√≠mite. El aviso de pendientes solo considera ese conjunto autorizado y revisiones actuales. Cursor cifrado ligado a todos los filtros. Una prueba PostgreSQL con 122 privados alternados recuper√≥ 61 autorizados en p√°ginas 50+11 sin revelar pendientes ajenos.
+- Fuentes estructuradas conservan el parser del original aunque exista un √≠ndice textual. Las lecturas retenidas usan un contexto fresco por petici√≥n, sin permisos compartidos entre peticiones ni doble recorrido redundante del grafo inmutable.
+- Vistas summary, differences, evidence y full; exportaci√≥n paginada. Las evidencias exactas, de frase y de texto identifican OCR como texto reconocido, nunca validaci√≥n f√≠sica.
+- `search_start.continuationResultId` conserva propietario, grant, empresa, TTL, t√©rminos, filtros y opciones. Revalida el snapshot y avanza por keyset. El tramo final no se presenta como resultado global de todos los tramos. Prueba MCP HTTP/PostgreSQL: 1,205 IDs sin p√©rdidas/duplicados; t√©rminos cambiados y otro grant rechazados.
+- La lista de m√≥dulos ya le√≠da se reutiliza al calcular deshabilitados; permanecen los bloqueos por empresa y activaciones PENDING/HELD/FAILED. No se elev√≥ el presupuesto SQL de Inventarios.
+
+## Storage y OCR reales
+
+El laboratorio reutiliz√≥ im√°genes existentes de PostgreSQL 18, Supabase Storage API 1.74.0 y el content worker. Storage us√≥ un volumen ext4 privado porque su backend requiere atributos extendidos. No se construyeron im√°genes ni se descargaron modelos. La API Windows de Docker segu√≠a sin responder; el motor Linux se us√≥ mediante su socket existente, sin abrir Docker por TCP ni reiniciar servicios compartidos.
+
+Se comprobaron cargas/lecturas reales, bucket privado contra acceso an√≥nimo, hashes, originales vinculados a Inventarios con aprobaci√≥n web, replay concurrente, rollback y compensaci√≥n tras fallar la segunda carga, reintento, eliminaci√≥n autorizada y recuperaci√≥n. Un guardado WOPI conserv√≥ bytes/hashes de revisiones 1 y 2 e invalid√≥ la fuente anterior; la baja de Office conserva versiones para recuperaci√≥n. El discovery de Collabora fue fixture: no se certifica el editor gr√°fico. Files rechaz√≥ 10 MiB+1 antes de Storage/parser sin crear metadatos.
+
+El an√°lisis temporal MCP de un original real no indexado recorri√≥ sources_analyze ‚Üí Storage temporal ‚Üí worker ‚Üí source_read con geometr√≠a ‚Üí source_release. Se verificaron expiraci√≥n, eliminaci√≥n de objeto/fila y rechazo de otra sesi√≥n. La importaci√≥n permanente de la prueba sustituy√≥ solo la frontera de descarga externa por una lectura real de Storage; no se presenta como transferencia de adjuntos desde ChatGPT. El downloader HTTPS conserva sus pruebas adversariales independientes.
+
+| Formatos/casos | Evidencia efectiva |
+| --- | --- |
+| JPEG, PNG, WebP, TIFF, AVIF | Storage/cola/worker/publicaci√≥n/MCP reales |
+| HEIC, HEIC rotado y multimagen | Fixtures sint√©ticos conocidos por la misma cola; no se extrapola a todo archivo HEIF |
+| PDF digital, escaneado y mixto | Texto digital y OCR por p√°gina conservados |
+| Etiquetas peque√±as, rotaci√≥n, varias series, baja calidad, vac√≠a y duplicados | Resultado observado contra verdad controlada; no es certificaci√≥n de cualquier condici√≥n √≥ptica |
+| CSV, TSV, XLSX, DOCX, PPTX, texto/Markdown, JSON, XML, ZIP digital acotado | Parsers aislados con bytes reales; CSV/XLSX tambi√©n por Storage/MCP |
+| XLS binario, ZIP con fotograf√≠as/documentos que necesitan OCR, ZIP anidado | No compatibles en este intake |
+| PDF mayor, Excel extenso, CSV mayor de 10,000 filas, audio/video adjunto | No certificados fuera de l√≠mites; no se elev√≥ memoria/tiempo para aceptarlos |
+
+## Aceptaci√≥n y rendimiento
+
+165 series concordaron entre PDF y CSV: 160 pantallas de 55 pulgadas y cinco de 75. Se enumeraron 300 fotograf√≠as: 285 procesadas, cinco fallidas, cinco no compatibles y cinco pendientes. Hay 20 grupos SHA de duplicados y cuatro fotograf√≠as con varias etiquetas. Solo estas cuatro se sustituyeron y reprocesaron al ampliar V2; el resto reutiliz√≥ su OCR.
+
+Hubo una recuperaci√≥n del fixture: aceptaba un heartbeat antiguo y cuatro cargas no se admitieron inicialmente. Se encolaron mediante el servicio autorizado real y se corrigi√≥ el fixture para exigir un heartbeat posterior al arranque. No se sembraron resultados OCR. Las cinco pendientes se difirieron y restauraron mediante cleanup. El segundo informe no aument√≥ los intentos OCR.
+
+Contra la verdad raster: 173 hits literales correctos, cinco falsos positivos, precisi√≥n 97.19%, recall de claves literales procesables 149/150 (99.33%) y un falso negativo. El informe de Runly muestra 154 series encontradas, una posible y diez no verificables; no se ocultan los falsos positivos detr√°s de ese total. Factura/CSV no cuentan como evidencia fotogr√°fica. El JSON de filas conserva valores originales y evaluaci√≥n sint√©tica independiente. Sus enlaces relativos se comprobaron con el laboratorio activo; tras retirarlo no son URLs vivas del piloto.
+
+| Diez operaciones de b√∫squeda/reporte | Baseline | Actual |
+| --- | ---: | ---: |
+| SQL | 890 | 511 |
+| Latencia | 2,686 ms | 843 ms |
+| Respuestas completas parseadas | 383,892 B | 413,449 B |
+
+SQL baj√≥ 42.58%, por debajo del objetivo del 70%; latencia baj√≥ 68.62%. La respuesta completa creci√≥ 7.70% al incluir evidencia m√°s rica: no se declara optimizado ese modo. Las consultas a√∫n incluyen grants, membres√≠as/roles, m√≥dulos, ACL, revisiones y dependencias comprobados por petici√≥n. No se conservan permisos entre peticiones para alcanzar un objetivo num√©rico. Son medidas locales, no SLA ni carga sostenida.
+
+Con originales CSV reales, 1,000 identificadores tardaron 1,308 ms; 10,000, 8,805 ms en diez lotes de 1,000. El reporte √∫nico de 10,000 se rechaz√≥ por presupuesto. Cada lote declara EXPECTED_BATCH; no se afirma un agregado global de inesperados. Dos lectores concurrentes pasaron y los res√∫menes midieron 533‚Äì558 bytes. La escala no mide throughput OCR.
+
+## Seguridad y privacidad
+
+[Clasificaci√≥n individual de 55 advisories](RUNLY_MCP_M05C_SECURITY.json), incluidos baseline y hallazgos posteriores. Actualizaciones dirigidas: CSV 7.0.2, XML 5.12.1, Hono adapter 2.1.6, DOMPurify 3.5.1, fast-uri 3.1.9, cross-spawn 7.1.2, unzipper 0.12.5, mysql2 3.23.1 y tar 7.5.21. Se descart√≥ tar 8 porque rompe la API stream de node-pre-gyp. Tar 7.5.21 corrige el cr√≠tico; sus advisories que requieren 8 siguen abiertos. El backport Fabric compilado desde el mismo alias de Vite pas√≥ benign SVG y ataques id/gradient/pattern/image; eso no certifica todo Studio.
+
+El audit final conserva 22 altos, cinco moderados y uno bajo: principalmente instalador Canvas/tar, Studio y herramientas transitivas. No se aceptan por ser preexistentes. No se hizo un nuevo escaneo de im√°genes ni del historial Git; producci√≥n no queda autorizada.
+
+Los 27 hallazgos iniciales de privacidad fueron revisados: se retiraron siete literales innecesarios; veinte aserciones de clases de red permanecen ligadas a diez l√≠neas exactas en [registro de fixtures](../../scripts/privacy-security-fixtures.json). Cualquier edici√≥n o dato nuevo pierde la excepci√≥n.
+
+Gitleaks 8.30.1 se obtuvo de la release oficial verificando digest GitHub y checksum del publicador. Se revisaron 80 falsos positivos: 34 valores de vectores criptogr√°ficos, 13 bindings decodificados de grants sint√©ticos, 16 hashes de diff, seis IDs de idempotencia, tres secretos ficticios offline, una preferencia local y siete digests/comandos de evidencias. [Registro sin valores secretos](../../scripts/secret-scan-fixtures.json). Las excepciones conservan reglas upstream y ligan archivo/regla/huella de l√≠nea; la proyecci√≥n de grant solo cubre su binding exacto, incluyendo el vector negativo v0. Una l√≠nea de digest de c√≥digo puede renovarse √∫nicamente si coincide con SHA-256 del archivo concreto en el snapshot. No se excluyen archivos completos, carpetas, JWTs ni rangos de red.
+
+Las pruebas con Gitleaks real rechazan claves nuevas, l√≠neas modificadas, copias en otros archivos y digests falsos; cubren CRLF y decodificaci√≥n. `check:privacy`, `check:secrets` y pol√≠tica de dependencias pasan. El escaneo cubre el √°rbol versionable actual, no una auditor√≠a hist√≥rica de credenciales.
+
+## L√≠mites y clientes
+
+| L√≠mite | Origen / tratamiento |
+| --- | --- |
+| 5 archivos | Schema/pol√≠tica Runly; no se atribuye a una restricci√≥n universal del cliente |
+| 10 MiB/archivo, 30 MiB/lote | Files/intake/parser; m√≠nimo adicional con pol√≠tica Content Intelligence |
+| 1,000/cohorte | Snapshot/b√∫squeda; continuaci√≥n implementada sin elevar el l√≠mite |
+| 45 minutos, 16 objetos/usuario, 128/empresa | Retenci√≥n y cuotas Runly; liberar resultados y limpiar expirados |
+| 10,000 filas | Presupuesto t√©cnico/contrato; conciliaci√≥n por lotes y futura lectura incremental |
+
+Una pol√≠tica configurable por instancia debe anunciar l√≠mites efectivos, conservar techos seguros y alinear Files/intake/worker. No hay un ajuste del cliente que levante l√≠mites del servidor. Jobs persistentes futuros requieren ACL/revocaci√≥n, cancelaci√≥n, reanudaci√≥n, cuotas y limpieza. XLS, ZIP con OCR y CSV streaming necesitan implementaciones/pruebas espec√≠ficas antes de anunciar soporte.
+
+| Cliente | Estado comprobado |
+| --- | --- |
+| SDK oficial HTTP | An√°lisis, b√∫squeda, conciliaci√≥n, fuentes, revalidaci√≥n y aprobaci√≥n; APTO local |
+| Inspector 2.11.0 | DCR, PKCE, consentimiento, tokens, herramientas y llamadas reales; APTO local |
+| Runly Aero actual | whoami/empresas reales; 67 herramientas y scopes Files presentes; cuatro nuevas ausentes |
+| ChatGPT en piloto | NO CERTIFICADO; falta despliegue, cat√°logo administrado actualizado y transferencia real |
+| Claude web/desktop, custom remote | NO CERTIFICADO en cuenta; [su documentaci√≥n excluye file transfers en custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) |
+| Claude Code / otros clientes | Compatibilidad depende del cliente; no se certifica una cuenta no utilizada |
+
+Para Claude custom remote: subir en Runly, obtener el ID autorizado y usar sources_analyze.fileIds; mismos OAuth/ACL y aprobaciones. No se aceptan rutas locales ni se relaja SSRF. Para ChatGPT, [fileParams debe declarar el argumento superior files](https://developers.openai.com/plugins/reference); declararlo y pasar Inspector no prueba una transferencia comercial. El paquete Aero V6 es App-backed y solo contiene referencia/presentaci√≥n: editar plugin.json no actualiza su servidor, allowlist ni schemas administrados. La conexi√≥n actual no se modific√≥.
+
+## M06‚ÄìM09 y A05
+
+| Adaptador | Reutilizaci√≥n y gate siguiente |
+| --- | --- |
+| Inventarios | Servicio de dominio, scope de √°reas, propiedades/tipado, adjuntos; propuestas para altas/actualizaciones/importaciones |
+| Compras | Workflow/capabilities de expedientes y documentos; conciliaci√≥n y adjuntos mediante el servicio, no tablas directas |
+| Veh√≠culos | Servicio Fleet, permisos por documento/registro; OCR como evidencia y acciones con aprobaci√≥n |
+| RME3 | Registry/manifest y rutas del m√≥dulo; propiedades, relaciones y acciones declaradas; resolver A05 antes de ampliar escrituras |
+| Otros nativos | Registro de capacidades versionado, consultas estructuradas y deep search autorizada; adaptador por dominio |
+
+A05 sigue abierto: domain-runtime envuelve propuesta/recibo en una transacci√≥n Serializable, pero module-actions llama invokeModule y route-loader despacha un router que conserva sus propias dependencias. Esa interfaz no propaga el cliente transaccional al servicio del m√≥dulo. Agregar una variable de contexto no garantiza que una factory ya creada use ese cliente. Una ruta puede haber confirmado su efecto y fallar despu√©s el recibo MCP; reintentar la transacci√≥n exterior no vuelve at√≥mico ese efecto.
+
+Gate previo a escrituras universales: comando durable aprobado con fingerprint estable; ejecuci√≥n de dominio idempotente; resultado/recibo/outbox en la misma unidad de commit, o un protocolo de recuperaci√≥n expl√≠cito para el servicio externo. Reutilizar mecanismos de dominio existentes, sin segundo CRUD. Verificar fallos entre efecto/recibo, ca√≠da tras commit, concurrencia, replay, revocaci√≥n y compensaci√≥n antes de ampliar M06‚ÄìM09. No se implementaron escrituras universales en esta fase.
+
+## Evidencias, commits y recursos
+
+Pruebas: 40 dirigidas MCP, 201 de regresi√≥n con Inspector sin omisiones, 12 de privacidad/Gitleaks, seis verticales PostgreSQL/Storage/worker, parser/downloader y compatibilidad tar. Los detalles y l√≠mites est√°n en los JSON enlazados. CI remota y cuenta comercial no ejecutadas; no hubo push.
+
+Commits propios M05-C: `cf9252fbb`, `babe1484a`, `04ab9aaf6`, `1929e019e`, `e87a99f23`, `4cb71493f`, `b353534c2`, `069d0d258`, `7eb6e91db`, `5a4a736f4`. Se preservaron el delta ajeno de Immer del lockfile, el artefacto Bump eliminado por otra sesi√≥n y los commits/ediciones MirAI concurrentes. El candidato no debe construirse desde el working tree mezclado.
+
+[Recursos y cierre](RUNLY_MCP_M05C_RESOURCES.json): dos contenedores base, un volumen ext4 y una red retirados al cierre; workers temporales retirados por sus finally; inventario final propio en cero y puentes cerrados. No se construyeron im√°genes ni descargaron modelos ni se purgaron capas compartidas. Los 5,620,911 bytes de objetos y 36,714,175 bytes l√≥gicos de base previos a la retirada no equivalen a espacio recuperado por Windows. No se compact√≥ VHDX. Solo se conservan evidencias finales sint√©ticas y configuraci√≥n operativa m√≠nima privada para el piloto.
+
+Dict√°menes independientes: motor, Storage, OCR, b√∫squeda y conciliaci√≥n APTO CON LIMITACIONES; seguridad APTO CON LIMITACIONES para revisi√≥n aislada; regresi√≥n local APTO; ChatGPT, Claude e instancia piloto NO CERTIFICADOS; producci√≥n NO APTO. La autorizaci√≥n pendiente se solicita √∫nicamente para el piloto acotado del procedimiento, nunca como aprobaci√≥n de producci√≥n.

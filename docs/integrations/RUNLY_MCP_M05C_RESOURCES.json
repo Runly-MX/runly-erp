@@ -1,0 +1,52 @@
+﻿{
+    "date":  "2026-12-12",
+    "owner":  "codex-mcp2-m05c",
+    "removed":  {
+                    "containers":  2,
+                    "volumes":  1,
+                    "networks":  1
+                },
+    "remainingOwned":  {
+                           "containers":  0,
+                           "volumes":  0,
+                           "networks":  0
+                       },
+    "beforeCleanup":  {
+                          "databaseLogicalBytes":  36714175,
+                          "storageObjects":  {
+                                                 "count":  358,
+                                                 "bytes":  5620911
+                                             },
+                          "writableContainerLayersBytes":  40960,
+                          "volumePhysicalBytes":  null,
+                          "volumePhysicalNote":  "Only logical object bytes were measured; no claim of exclusive VHDX allocation"
+                      },
+    "imagesBuilt":  0,
+    "modelDownloads":  0,
+    "retained":  "existing shared PostgreSQL/Storage/OCR images; package store shared by verified dependencies; small final synthetic evidence in Git",
+    "vhdx":  "no compaction; logical removal is not a claim of Windows VHDX shrink",
+    "engineHealthAfterCleanup":  "raw Linux engine responds; Windows Docker API outage not repaired",
+    "bridgesRemoved":  2,
+    "temporaryWorkerContainersRemaining":  0,
+    "browserFallback":  {
+                            "emptyChromeWindowOpened":  1,
+                            "activation":  "failed twice; retained pending restored browser access; no account or connection changed"
+                        },
+    "privateTemporaryRetention":  {
+                                      "entries":  22,
+                                      "cleanupComplete":  false,
+                                      "bytes":  24706632,
+                                      "reason":  "Automatic approval review rejected cleanup commands; files remain private under the session directory, including the verified temporary scanner and regenerable diagnostics"
+                                  },
+    "windowsFreeBytes":  {
+                             "initial":  {
+                                             "D":  350502907904,
+                                             "C":  410783473664
+                                         },
+                             "final":  {
+                                           "D":  350465101824,
+                                           "C":  409113325568
+                                       },
+                             "note":  "Global free space includes concurrent activity and shared package caches; no exclusive task allocation or VHDX recovery is inferred"
+                         }
+}
