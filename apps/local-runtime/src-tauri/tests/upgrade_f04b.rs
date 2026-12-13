@@ -10,6 +10,12 @@ use runly_local_runtime_lib::store::Store;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
+
+/// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
+/// for the seeding and drops them before the upgrade (the quantity columns of those fixtures are exact-scale values written by
+/// today's code, so the real before/after proof is the history lab, which seeds with the previous runtime).
+fn lend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} ADD COLUMN {c} TEXT"), []).unwrap(); } } }
+fn unlend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} DROP COLUMN {c}"), []).unwrap(); } } }
 const MASTER: [u8; 32] = [7u8; 32];
 fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f04b-up-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
@@ -46,6 +52,7 @@ fn upgrade_from(version: usize) {
     let (sale_id, folio, before, job_ids);
     {
         let mut s = Store::open_with(&path, &MASTER, &MIGRATIONS[..version]).unwrap();
+        lend_exact(&s);
         assert_eq!(s.schema_version().unwrap(), version as i64);
         // Today's code reads the v13 printer columns while selling; lend them to the old schema, as the other historical tests do.
         if version == 12 { for c in ["adapter TEXT NOT NULL DEFAULT 'WINDOWS_GDI'", "profile TEXT NOT NULL DEFAULT 'generic-80'", "alias TEXT"] { s.conn.execute(&format!("ALTER TABLE printer_config ADD COLUMN {c}"), []).unwrap(); } }
@@ -67,6 +74,7 @@ fn upgrade_from(version: usize) {
         }
         job_ids = [id(901), id(902)];
         if version == 12 { for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); } }
+        unlend_exact(&s);
         before = tables(&s);
     }
     // Reopening runs the missing migrations over the real data (a pre-upgrade snapshot is kept).

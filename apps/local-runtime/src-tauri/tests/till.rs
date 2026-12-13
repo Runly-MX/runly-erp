@@ -9,6 +9,12 @@ use std::path::{Path, PathBuf};
 
 const MASTER: [u8; 32] = [7u8; 32];
 fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02c-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+
+/// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
+/// for the seeding and drops them before the upgrade (the quantity columns of those fixtures are exact-scale values written by
+/// today's code, so the real before/after proof is the history lab, which seeds with the previous runtime).
+fn lend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} ADD COLUMN {c} TEXT"), []).unwrap(); } } }
+fn unlend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} DROP COLUMN {c}"), []).unwrap(); } } }
 fn open(d: &Path) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }
@@ -126,7 +132,7 @@ fn assert_all_or_nothing(s: &Store, before: &[i64], committed: bool, units: i64)
     let after = effects(s);
     if committed {
         assert_eq!(after[..8], before[..8].iter().zip([1, 1, 1, 1, i64::from(units > 0), 1, 1, 1]).map(|(a, b)| a + b).collect::<Vec<_>>()[..], "complete sale");
-        assert_eq!(after[8], before[8] + 1); assert_eq!(after[9], before[9] - units, "reservation became consumption");
+        assert_eq!(after[8], before[8] + 1); assert_eq!(after[9], before[9] - units * 1000, "reservation became consumption");
     } else {
         assert_eq!(after, before, "nothing partial");
     }
@@ -383,15 +389,17 @@ fn a_v4_database_with_carts_upgrades_in_place() {
     let d = dir("upgrade");
     {
         let mut s = Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..4]).unwrap();
+        lend_exact(&s);
         catalog(&mut s, "10.00", 1);
         s.quota_install("co", "t1", &[json!({ "assignmentId": "q-A", "itemId": "A", "terminalId": "t1", "assigned": "5", "consumedKnown": "0", "version": 1, "expiresAt": null })], 5).unwrap();
         // The v4 binary reserved units; this binary's quota code needs v5 tables, so the reservation row is written as v4 wrote it.
         let w = who("u1"); s.cart_create(&w, &id(1), &id(2), 10).unwrap(); s.cart_add(&w, &id(2), &id(3), Some("SKU-E"), None, 1, 11).unwrap();
         s.conn.execute("INSERT INTO cart_reserve(cart_id,item_id,qty) VALUES(?1,'A',2)", [id(2)]).unwrap();
+        unlend_exact(&s);
     }
     let s = open(&d);
     assert_eq!(s.schema_version().unwrap(), MIGRATIONS.last().unwrap().version);
-    assert_eq!(s.conn.query_row("SELECT qty FROM cart_reserve WHERE cart_id=?1", [id(2)], |r| r.get::<_, i64>(0)).unwrap(), 2, "reservations kept their cart");
+    assert_eq!(s.conn.query_row("SELECT qty FROM cart_reserve WHERE cart_id=?1", [id(2)], |r| r.get::<_, i64>(0)).unwrap(), 2000, "two pieces written by the v4 binary are 2000 thousandths, still in their cart");
     assert_eq!(s.conn.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
 }
 

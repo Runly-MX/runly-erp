@@ -11,6 +11,12 @@ use std::path::{Path, PathBuf};
 
 const MASTER: [u8; 32] = [7u8; 32];
 fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02e2-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+
+/// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
+/// for the seeding and drops them before the upgrade (the quantity columns of those fixtures are exact-scale values written by
+/// today's code, so the real before/after proof is the history lab, which seeds with the previous runtime).
+fn lend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} ADD COLUMN {c} TEXT"), []).unwrap(); } } }
+fn unlend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} DROP COLUMN {c}"), []).unwrap(); } } }
 fn open(d: &Path) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }
@@ -231,6 +237,7 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
     {
         let v7: &[Migration] = &MIGRATIONS[..7];
         let mut s = Store::open_with(&d.join("store.db"), &MASTER, v7).unwrap();
+        lend_exact(&s);
         let (g, f) = s.projection_begin("co", 1).unwrap();
         s.apply_projection_page("co", &[row("A", "33.33", "16.0000", Some(true))], "c", g, 2).unwrap();
         s.projection_finish("co", &json!({ "count": 1, "digest": hexsha(b"p-A"), "variantCount": 0, "variantDigest": hexsha(b"") }), f, g, &json!({ "projectionVersion": 1, "outletId": "o1", "currency": "MXN" }), 3).unwrap();
@@ -256,6 +263,7 @@ fn upgrade_from_a_v7_store_with_sales_keeps_everything() {
         for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); }
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN grant_evidence", []).unwrap();
+        unlend_exact(&s);
         assert_eq!(s.schema_version().unwrap(), 7);
     }
     let mut s = open(&d);

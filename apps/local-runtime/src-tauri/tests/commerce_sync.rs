@@ -13,6 +13,12 @@ use std::path::{Path, PathBuf};
 
 const MASTER: [u8; 32] = [7u8; 32];
 fn dir(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("runly-f02e-{name}-{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+
+/// F05-C0: today's projection code writes the unit-rule columns schema v18 adds. A store written under an older schema lends them
+/// for the seeding and drops them before the upgrade (the quantity columns of those fixtures are exact-scale values written by
+/// today's code, so the real before/after proof is the history lab, which seeds with the previous runtime).
+fn lend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} ADD COLUMN {c} TEXT"), []).unwrap(); } } }
+fn unlend_exact(s: &Store) { for t in ["catalog_item", "catalog_stage_item"] { for c in ["quantity_unit", "quantity_min", "quantity_step"] { s.conn.execute(&format!("ALTER TABLE {t} DROP COLUMN {c}"), []).unwrap(); } } }
 fn open(d: &Path) -> Store { Store::open(&d.join("store.db"), &MASTER).unwrap() }
 fn id(n: u32) -> String { format!("00000000-0000-4000-8000-{n:012}") }
 fn who(user: &str) -> Who<'_> { Who { company: "co", outlet: "o1", terminal: "t1", user, can_discount: true, is_supervisor: false } }
@@ -148,9 +154,11 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
     let d = dir("v5");
     {
         let mut s = Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..5]).unwrap();
+        lend_exact(&s);
         catalog(&mut s);
         s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
         s.till_movement(&who("u1"), &actor("u1"), &id(2), "IN", "5.00", &json!({ "reason": "Cambio" }), None, 2).unwrap();
+        unlend_exact(&s);
         assert_eq!(s.schema_version().unwrap(), 5);
     }
     let mut s = open(&d);
@@ -165,6 +173,7 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
     let d = dir("v6");
     {
         let mut s = Store::open_with(&d.join("store.db"), &MASTER, &MIGRATIONS[..6]).unwrap();
+        lend_exact(&s);
         catalog(&mut s);
         s.till_open(&who("u1"), &actor("u1"), &id(1), "100.00", &json!([]), 1).unwrap();
         // The committed sale's result reads v8 tables; a v6 schema only needs the row itself.
@@ -178,6 +187,7 @@ fn v5_and_v6_stores_with_data_upgrade_to_v7_and_their_operations_are_deliverable
         s.conn.execute_batch("DROP TABLE receipt_template_active; DROP TABLE receipt_template_version;").unwrap();
         for c in ["adapter", "profile", "alias"] { s.conn.execute(&format!("ALTER TABLE printer_config DROP COLUMN {c}"), []).unwrap(); }
         s.conn.execute("ALTER TABLE folio_lease DROP COLUMN purpose", []).unwrap();
+        unlend_exact(&s);
         let sid: String = s.conn.query_row("SELECT sale_id FROM sale", [], |r| r.get(0)).unwrap();
         s.conn.execute("INSERT INTO print_job(job_id,company_id,terminal_id,doc_kind,doc_id,origin,copy,state,note,created_by,created_at,updated_at) VALUES('j-old','co','t1','SALE',?1,'REPRINT',1,'QUEUED','nota antigua','u1',11,11)", [sid]).unwrap();
     }
