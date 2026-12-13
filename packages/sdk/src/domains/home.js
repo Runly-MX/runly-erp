@@ -46,6 +46,9 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders, fetchI
     // Sources the caller may query in the active company, with their words (no counts, no records).
     sources: (token, signal) => request('/home/query/sources', { headers: withAuthHeaders(token), onlineOnly: true, signal }),
     query: (plan, token, signal) => post('/home/query', { plan }, token, signal),
+    resultSet: (id, conversationId, options, token, signal) => request(`/home/result-sets/${encodeURIComponent(id)}?${new URLSearchParams({conversationId,...options})}`,{headers:withAuthHeaders(token),onlineOnly:true,signal}),
+    resultSets: (conversationId, token, signal) => request(`/home/result-sets?${new URLSearchParams({conversationId})}`,{headers:withAuthHeaders(token),onlineOnly:true,signal}),
+    resultSetAction: (id, action, body, token, signal) => post(`/home/result-sets/${encodeURIComponent(id)}/${encodeURIComponent(action)}`,body,token,signal),
     // target 'table' (the result as shown) or 'records' (every matching item); format xlsx|csv|pdf -> { blob, headers }
     exportQuery: ({ plan, format, target = 'table', title }, token, signal) => file('/home/query/export', { plan, format, target, title }, token, signal),
     inspectAttachment: (upload, token, signal) => {

@@ -21,6 +21,7 @@ import { useHomeConversationContext } from "./context";
 import { FragmentBar, MessageActions, useSelectedText } from "./MessageActions";
 
 const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
+const ResultSetCard = lazy(() => import('../ResultSetCard'));
 const HomeAttachmentWorkspace = lazy(() => import("../HomeAttachmentWorkspace"));
 const HomeRecordWorkspace = lazy(() => import("../HomeRecordWorkspace"));
 const ClarifyLazy = lazy(() => import("../HomeQueryWorkspace").then((m) => ({ default: m.Clarify })));
@@ -446,7 +447,7 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
         />
       )}
       {(home.vision ?? []).map((card, i) => <VisionCard key={`${message.id}:v${i}`} card={card} />)}
-      {(home.results ?? []).map((r, i) => <AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} onRowReference={canReply ? (row) => reply(rowReference(message, "mirai", r.title)(row)) : null} />)}
+      {(home.results ?? []).map((r, i) => r.resultSetId?<Suspense key={`${message.id}:${i}`} fallback={<Fallback/>}><ResultSetCard resultSetId={r.resultSetId} conversationId={conversationId} title={r.title} onContinue={onContinueFrom}/></Suspense>:<AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} onRowReference={canReply ? (row) => reply(rowReference(message, "mirai", r.title)(row)) : null} />)}
       {(home.records ?? []).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {home.records.map((r) => (
@@ -478,6 +479,7 @@ function SimpleActions({ message }) {
 // One assistant message, by kind. intent: the export/report the person asked for in the matching turn.
 export function AssistantMessage({ message, sources, onSend, onContinueFrom, onMirai, intent, conversationId }) {
   const home = message.home ?? { kind: "unsupported" };
+  if (home.kind === "result"&&home.resultSetId&&!home.restricted)return <Suspense fallback={<Fallback/>}><ResultSetCard resultSetId={home.resultSetId} conversationId={conversationId} title={message.body} onContinue={onContinueFrom}/></Suspense>;
   if (home.kind === "result") return <ResultMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} intent={intent} />;
   if (home.kind === "answer") return <AnswerMessage message={message} sources={sources} onContinueFrom={onContinueFrom} onMirai={onMirai} conversationId={conversationId} />;
   if (home.kind === "clarify") return <ClarifyMessage message={message} sources={sources} onSend={onSend} onMirai={onMirai} />;

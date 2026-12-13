@@ -13,6 +13,7 @@ import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { useInView } from "./media/mediaUtils";
 import { cardFrom, isLiveBlock } from "../lib/miraiResultBlock";
 import { liveQueries } from "../../../app/home/conversation/turns";
+import ResultSetCard from '../../../app/home/ResultSetCard';
 
 const fmt = (n) => new Intl.NumberFormat("es-MX").format(n ?? 0);
 
@@ -21,6 +22,10 @@ function Note({ children }) {
 }
 
 export function MiraiResultCard({ block, className }) {
+  if(block.v===3&&block.resultSetId)return <ResultSetCard resultSetId={block.resultSetId} conversationId={block.conversationId} title={block.title}/>;
+  return <LegacyResultCard block={block} className={className}/>;
+}
+function LegacyResultCard({ block, className }) {
   const navigate = useNavigate();
   const { session } = useAuth();
   const { activeCompanyId } = useActiveCompany();

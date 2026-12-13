@@ -290,9 +290,10 @@ export function WorkspaceHome() {
   // Every query is a new turn; a continuation ("solo Cisco") was already applied by the composer to the plan on screen
   // (the server memory, or the answer chosen with "Continuar desde aquí"). No model is involved.
   function sendQuery(q, text, plan = q.plan) {
+    const resultSetId=q.continuation?(continueFrom?.resultSetId??conversation.memory?.active?.resultSetId):null;
     setAsk(null);
     setContinueFrom(null);
-    conversation.send(withReply({ text, user: { kind: "query", plan, continuation: Boolean(q.continuation), action: q.action ?? null, format: q.action ? q.format ?? null : null } }));
+    conversation.send(withReply({ text, user: { kind: "query", plan, ...(resultSetId?{resultSetId}:{}), continuation: Boolean(q.continuation), action: q.action ?? null, format: q.action ? q.format ?? null : null } }));
   }
   function runQuery(q, text) {
     if (replyTo?.askMirai) { askMirai(text); return; }
@@ -393,7 +394,7 @@ export function WorkspaceHome() {
         onReply={replyToMessage}
         onClearReply={() => { if (replyTo?.plan) setContinueFrom(null); setReplyTo(null); }}
         onRegenerate={miraiAvailable ? regenerate : null}
-        onContinueFrom={(plan, title) => setContinueFrom(stamp({ plan, title }))}
+        onContinueFrom={(plan, title, resultSetId) => setContinueFrom(stamp({ plan, title, resultSetId }))}
         ask={ask}
         askSource={askSource}
         onAskPick={(pick) => (ask.kind === "context" ? (pick.q.needsDimension ? setAsk(stamp({ q: pick.q, text: ask.text })) : sendQuery(pick.q, ask.text)) : sendQuery(ask.q, ask.text, { ...ask.q.plan, op: "group", groupBy: pick, present: ask.q.plan.present ?? "bar" }))}
