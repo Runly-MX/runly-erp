@@ -139,4 +139,11 @@ describe('F05-C0 CP1 - exact fractional quantities online', { skip: !url }, () =
     const row = online.data.find((r) => r.productId === f.product.id);
     assert.equal(row.available, true); assert.equal(row.quantityUnit, 'KG'); assert.equal(row.quantityMin, '0.050'); assert.equal(row.stock, 25);
   });
+
+  it('keeps the legacy behavior of uncontrolled pieces (services/bulk sold by the piece accept fractions)', async () => {
+    const f = await fixture({ unit: 'PIECE', min: '1', step: '1', price: 100, opening: 0 });
+    await db.catalogProduct.update({ where: { id: f.product.id }, data: { trackStock: false } });
+    const o = await sell(f, '0.500'); assert.equal(o.lines[0].totalAmount, '50.00'); assert.equal(o.lines[0].quantity, '0.500');
+    await assert.rejects(sell(f, '0.5555'), code('VALIDATION_ERROR'));
+  });
 });

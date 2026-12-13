@@ -204,7 +204,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       if (sharedStock && !p.contingency) {
         for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
           try {
-            await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: -Number(line.quantity),
+            await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: decimal(line.quantity).neg(),
               operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta en Edge ${p.folio.text}` });
           } catch (err) {
             if (err instanceof CommerceError) reconcile(err.code === 'INSUFFICIENT_STOCK' ? 'INSUFFICIENT_STOCK' : 'STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
@@ -231,7 +231,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       // Consumption first, then the ledger outflow: committed and balance drop together, free stock is unchanged.
       for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
         try {
-          await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: -Number(line.quantity),
+          await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: decimal(line.quantity).neg(),
             operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta sin conexión ${p.folio.text}` });
         } catch (err) {
           if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
@@ -259,7 +259,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     }
     for (const line of lines.filter((l) => l.productId === snap.productId && (l.variantId ?? null) === variantId)) {
       try {
-        await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: -Number(line.quantity),
+        await stock.move(tx, { companyId, actorId: order.createdById, productId: snap.productId, variantId, outletId: order.outletId, delta: decimal(line.quantity).neg(),
           operationKey: `sale:${order.id}:${line.id}`, sourceType: 'POS_SALE', sourceId: order.id, sourceLineId: line.id, reason: `Venta en Edge ${p.folio.text}` });
       } catch (err) {
         if (err instanceof CommerceError) reconcile('STOCK_LEDGER', `Inventario de ${snap.sku}: ${err.message}`);
@@ -296,6 +296,9 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
   async function applySale(tx, device, op, p, attachments, reviewed) {
     const companyId = device.companyId;
     if (sharedStock) await authorizeEdgeSale(device, p);
+    // F05-C0: offline devices only count whole pieces until CP2 ships the exact-quantity contract; never apply a sale of a measured item.
+    const measured = await tx.catalogProduct.findFirst({ where: { companyId, id: { in: [...new Set(p.lines.map((l) => l.snapshot.productId))] }, quantityUnit: { not: 'PIECE' } }, select: { sku: true, name: true } });
+    if (measured) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${measured.sku ?? measured.name} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
     // Central side of an Edge sale: the Edge checked its grant; the operator must still be a member of the company here.
     if (device.edgeOrigin && !await tx.membership.findFirst({ where: { companyId, userId: p.operatorId }, select: { id: true } })) reconcile('OPERATOR_UNKNOWN', 'El operador de la venta no pertenece a la empresa.', 'GRAVE');
     const session = await sessionOf(tx, device, p.sessionId);

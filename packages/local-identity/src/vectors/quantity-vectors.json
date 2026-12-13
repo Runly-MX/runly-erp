@@ -1,0 +1,281 @@
+{
+ "scale": 3,
+ "maxMilli": 999999999999,
+ "cases": [
+  {
+   "unit": "PIECE",
+   "min": "1",
+   "step": "1",
+   "trackStock": true,
+   "qty": "5",
+   "expect": {
+    "ok": true,
+    "milli": 5000
+   }
+  },
+  {
+   "unit": "PIECE",
+   "min": "1",
+   "step": "1",
+   "trackStock": true,
+   "qty": "5.000",
+   "expect": {
+    "ok": true,
+    "milli": 5000
+   }
+  },
+  {
+   "unit": "PIECE",
+   "min": "1",
+   "step": "1",
+   "trackStock": true,
+   "qty": "1.5",
+   "expect": {
+    "ok": false,
+    "reason": "FRACTION_NOT_ALLOWED"
+   }
+  },
+  {
+   "unit": "PIECE",
+   "min": "1",
+   "step": "1",
+   "trackStock": true,
+   "qty": "0",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "PIECE",
+   "min": "1",
+   "step": "1",
+   "trackStock": false,
+   "qty": "1.5",
+   "expect": {
+    "ok": true,
+    "milli": 1500
+   }
+  },
+  {
+   "unit": "PIECE",
+   "min": "1",
+   "step": "1",
+   "trackStock": false,
+   "qty": "0.001",
+   "expect": {
+    "ok": true,
+    "milli": 1
+   }
+  },
+  {
+   "unit": "PIECE",
+   "min": "1",
+   "step": "1",
+   "trackStock": false,
+   "qty": "0.0001",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.050",
+   "step": "0.010",
+   "trackStock": true,
+   "qty": "0.850",
+   "expect": {
+    "ok": true,
+    "milli": 850
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.050",
+   "step": "0.010",
+   "trackStock": true,
+   "qty": "0.85",
+   "expect": {
+    "ok": true,
+    "milli": 850
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.050",
+   "step": "0.010",
+   "trackStock": true,
+   "qty": "0.040",
+   "expect": {
+    "ok": false,
+    "reason": "BELOW_MINIMUM"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.050",
+   "step": "0.010",
+   "trackStock": true,
+   "qty": "0.855",
+   "expect": {
+    "ok": false,
+    "reason": "NOT_MULTIPLE_OF_STEP"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.050",
+   "step": "0.010",
+   "trackStock": true,
+   "qty": "0.8555",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.005",
+   "step": "0.005",
+   "trackStock": true,
+   "qty": "0.855",
+   "expect": {
+    "ok": true,
+    "milli": 855
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.005",
+   "step": "0.005",
+   "trackStock": true,
+   "qty": "0.857",
+   "expect": {
+    "ok": false,
+    "reason": "NOT_MULTIPLE_OF_STEP"
+   }
+  },
+  {
+   "unit": "L",
+   "min": "0.250",
+   "step": "0.250",
+   "trackStock": true,
+   "qty": "1.500",
+   "expect": {
+    "ok": true,
+    "milli": 1500
+   }
+  },
+  {
+   "unit": "L",
+   "min": "0.250",
+   "step": "0.250",
+   "trackStock": true,
+   "qty": "1.600",
+   "expect": {
+    "ok": false,
+    "reason": "NOT_MULTIPLE_OF_STEP"
+   }
+  },
+  {
+   "unit": "M",
+   "min": "1",
+   "step": "1",
+   "trackStock": true,
+   "qty": "3750",
+   "expect": {
+    "ok": true,
+    "milli": 3750000
+   }
+  },
+  {
+   "unit": "M",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": "999999999.999",
+   "expect": {
+    "ok": true,
+    "milli": 999999999999
+   }
+  },
+  {
+   "unit": "M",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": "1000000000",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": "-1",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": "1e3",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": "",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": ".5",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": "1.",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  },
+  {
+   "unit": "KG",
+   "min": "0.001",
+   "step": "0.001",
+   "trackStock": true,
+   "qty": " 1",
+   "expect": {
+    "ok": false,
+    "reason": "INVALID_QUANTITY"
+   }
+  }
+ ]
+}
