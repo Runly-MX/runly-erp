@@ -191,3 +191,9 @@ test('a paid reservation whose first send is refused records no provider charge'
   await assert.rejects(()=>createAiRouter({runtime:rt,fetchImpl:async()=>{throw new Error('must-not-send');}}).runTask({task:'mirai_chat',messages:user('hola')}),e=>e.stop.stopReason==='configuration_error');
   assert.equal(charges,0);
 });
+test('failed calls diagnose the effective output cap rather than the requested maximum',async()=>{
+  let output;const r=createAiRouter({runtime:runtime({settings:{advanced:{maxOutputTokens:256}}}),fetchImpl:async(_url,init)=>{
+    output=JSON.parse(init.body).max_tokens;return new Response('rate',{status:429});}});
+  await assert.rejects(()=>r.runTask({task:'mirai_chat',messages:user('hola'),maxTokens:1000,maxAttempts:1}),e=>e.stop.reservedOutputTokens===256);
+  assert.equal(output,256);
+});

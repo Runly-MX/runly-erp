@@ -140,9 +140,10 @@ function createGroqAdapter({ env, fetchImpl }) {
     try {
       result = await aiRouter.runTask({ task: "pfm_vision", model, messages, reasoningEffort: "low", useMaxCompletionTokens: true, maxTokens: DEFAULT_MAX_TOKENS, timeoutMs, retryDelayMs, operation, signal });
       meter?.record({ task: 'pfm_vision', provider: result.provider, model: result.model, usage: result.usage, attempts: result.attempts,
-        estimatedInput: result.admission?.estimatedInputTokens, reservedOutput: DEFAULT_MAX_TOKENS, stop: result.stop, route: result.route });
+        estimatedInput: result.admission?.estimatedInputTokens, reservedOutput: result.admission?.reservedOutputTokens ?? DEFAULT_MAX_TOKENS, stop: result.stop, route: result.route });
     } catch (err) {
-      meter?.record({ task: 'pfm_vision', error: err, stop: err.stop, attempts: err.attempts, cancelled: Boolean(signal?.aborted) });
+      meter?.record({ task: 'pfm_vision', error: err, stop: err.stop, attempts: err.attempts,
+        estimatedInput: err.stop?.estimatedInputTokens, reservedOutput: err.stop?.reservedOutputTokens, cancelled: Boolean(signal?.aborted) });
       const error = new VisionServiceError(err.stop ? stopText(err.stop) : 'El servicio de vision no respondio.');
       error.stop = err.stop; throw error;
     }

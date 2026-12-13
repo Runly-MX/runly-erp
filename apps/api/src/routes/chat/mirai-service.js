@@ -298,7 +298,8 @@ export function createMiraiService({
       return out.message;
     } catch (err) {
       meter?.record({ task, model: m ?? null, ms: Date.now() - started, attempts: err?.attempts ?? null,
-        estimatedInput, error: err, stop: err.stop, reservedOutput: maxTokens,
+        estimatedInput: err.stop?.estimatedInputTokens ?? estimatedInput, error: err, stop: err.stop,
+        reservedOutput: err.stop?.reservedOutputTokens ?? maxTokens,
         cancelled: Boolean(signal?.aborted), route: err?.route ?? (err?.failure ? { failure: err.failure } : null) });
       if (respectRateLimit && err instanceof AiClientError && err.status === 429) {
         const rateError = new ChatServiceError('La IA alcanzó el límite temporal del proveedor. Espera un momento y vuelve a enviar; no se ha creado ningún registro.', 429);

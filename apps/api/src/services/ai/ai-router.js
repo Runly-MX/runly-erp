@@ -157,6 +157,9 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
         } catch (err) {
           ticket?.finish({ error: err, cancelled: signal?.aborted });
           op.stop = stopDiagnostic(reasonOf(err), { ...err?.stop, provider: target.provider, task,
+            estimatedInputTokens: measurement.estimatedInputTokens, reservedOutputTokens: measurement.reservedOutputTokens,
+            operationInputUsed: op.tokenBudget?.spent,
+            operationInputRemaining: op.tokenBudget?.report().operationInputRemaining,
             partialResultsAvailable: err?.partial !== undefined || err?.stop?.partialResultsAvailable });
           err.stop = op.stop;
           // Admission is independent from transport failures; MI01-A never adds fallback for it.
