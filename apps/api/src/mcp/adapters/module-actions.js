@@ -16,6 +16,8 @@ import { defineOperation, createOperationContract, OPERATION_KINDS, FIELD_KINDS 
 const HARD_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const label = (row) => { for (const key of ['name', 'title', 'folio', 'nombre', 'codigo', 'label']) if (typeof row?.[key] === 'string' && row[key]) return row[key]; return row?.id ?? 'Registro'; };
+const executionSummary = data => ({ executionId: data.executionId ?? null, total: data.total, succeeded: data.succeeded, failed: data.failed, message: data.message,
+  results: (data.results ?? []).map(({ id, ok, code, message }) => ({ id, ok, ...(code ? { code } : {}), ...(message ? { message } : {}) })) });
 
 export function createModuleActionsAdapter({ prisma, invokeModule }) {
   const recordSets = createRecordSets(prisma);
@@ -173,7 +175,7 @@ export function createModuleActionsAdapter({ prisma, invokeModule }) {
       const res = await call(actx, e.moduleKey, 'POST', `${e.apiPath}/actions/${prepared.action}`, { ids: prepared.ids, params: prepared.params, idempotencyKey: executionKey(prepared, actx) });
       insist(res.status < 400 || res.body?.data, 'action_failed', res.body?.error ?? 'No se pudo ejecutar la acción.', res.status === 403 ? 403 : 422);
       const data = res.body.data;
-      return { total: data.total, succeeded: data.succeeded, failed: data.failed, message: data.message, replayed: Boolean(data.replayed) };
+      return { ...executionSummary(data), replayed: Boolean(data.replayed) };
     },
   }];
 
@@ -196,7 +198,7 @@ export function createModuleActionsAdapter({ prisma, invokeModule }) {
       const row = await prisma.auditLog.findFirst({ where: { moduleKey: input.moduleKey, companyId: actx.companyId, actorId: actx.profile.id, entityType: 'ActionExecution', metadata: { path: ['scope'], equals: scope } }, orderBy: { createdAt: 'desc' } });
       if (row?.metadata?.status !== 'done' || !row.after) return null;
       const data = row.after;
-      return { total: data.total, succeeded: data.succeeded, failed: data.failed, message: data.message, replayed: true };
+      return { ...executionSummary(data), replayed: true };
     },
     moduleKey: 'runly.core', label: 'Acciones de módulos', queries, actions, sensitive: true,
     effects: ['Ejecutar una acción declarativa de un módulo de la empresa sobre los registros indicados; puede modificar datos, iniciar automatizaciones y emitir eventos. Los permisos y condiciones se revalidan al ejecutar; máximo 100 registros.'],

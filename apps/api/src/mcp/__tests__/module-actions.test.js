@@ -9,7 +9,7 @@ const ID2 = '22222222-2222-4222-8222-222222222222';
 const ACTION = { key: 'cerrar', label: 'Cerrar', kind: 'business', placements: ['row', 'bulk'], visibleWhen: { op: 'eq', args: [{ field: 'estado' }, { value: 'abierta' }] }, bulk: { max: 100, mode: 'partial' }, params: [{ key: 'nota', label: 'Nota', type: 'text', required: true }], steps: [] };
 const rows = { [ID1]: { id: ID1, folio: 'A-1', estado: 'abierta', updated_at: '2026-01-01' }, [ID2]: { id: ID2, folio: 'A-2', estado: 'cerrada', updated_at: '2026-01-01' } };
 
-function setup({ disabled = false, can = true } = {}) {
+function setup({ disabled = false, can = true, outcome = null } = {}) {
   const calls = [];
   const prisma = {
     companyModule: { findMany: async () => (disabled ? [{ moduleId: 'm1', enabled: false }] : []) },
@@ -21,7 +21,7 @@ function setup({ disabled = false, can = true } = {}) {
     if (request.path.endsWith('/actions') && request.method === 'GET') return can ? { status: 200, body: { data: { actions: [ACTION], fields: [{ name: 'estado', type: 'text' }] } } } : { status: 403, body: {} };
     if (request.method === 'GET' && request.path.includes('limit=')) return { status: 200, body: { data: Object.values(rows) } };
     if (request.method === 'GET') return rows[request.path.split('/').pop()] ? { status: 200, body: { data: rows[request.path.split('/').pop()] } } : { status: 404, body: {} };
-    return { status: 200, body: { data: { total: request.body.ids.length, succeeded: request.body.ids.length, failed: 0, message: 'ok' } } };
+    return { status: 200, body: { data: outcome ?? { total: request.body.ids.length, succeeded: request.body.ids.length, failed: 0, message: 'ok' } } };
   };
   const adapter = createModuleActionsAdapter({ prisma, invokeModule });
   const actx = { companyId: COMPANY, profile: { id: 'p1', displayName: 'Ana' }, memberships: [{ companyId: COMPANY }], permissionSet: new Set(['ops.orden.read']), isAdmin: false, can: () => true };
@@ -77,4 +77,11 @@ test('the action input schema rejects unknown keys and more than 100 records', (
   const { run } = setup();
   assert.equal(run.inputSchema.safeParse({ moduleKey: 'a', entity: 'b', action: 'c', extra: 1 }).success, false);
   assert.equal(run.inputSchema.safeParse({ moduleKey: 'a', entity: 'b', action: 'c', ids: Array.from({ length: 101 }, () => ID1) }).success, false);
+});
+
+test('partial action receipt retains each outcome without copying record properties', async () => {
+  const { run, actx } = setup({ outcome: { executionId: ID1, total: 2, succeeded: 1, failed: 1, message: 'Partial', results: [{ id: ID1, ok: true, record: { hidden: 'omit' } }, { id: ID2, ok: false, code: 'RECORD_CHANGED', message: 'Review again' }] } });
+  const result = await run.execute({ moduleKey: 'custom.ops', entity: 'orden', action: 'cerrar', ids: [ID1, ID2], params: {}, idempotencyKey: 'partial-test' }, actx);
+  assert.deepEqual(result.results, [{ id: ID1, ok: true }, { id: ID2, ok: false, code: 'RECORD_CHANGED', message: 'Review again' }]);
+  assert.equal(result.executionId, ID1);
 });
