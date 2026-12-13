@@ -7,13 +7,15 @@ import { pageInput } from '../contracts.js';
 import { createChatTranscriptQueries } from './chat-transcripts.js';
 import { insist } from '../config.js';
 import { attachmentTargetSchema, createAttachmentTargets } from '../attachment-targets.js';
+import { fileProcessingActions } from './file-processing.js';
 
 const fileSummary = file => ({ id: file.id, name: file.originalName, mimeType: file.mimeType, sizeBytes: Number(file.sizeBytes), moduleKey: file.moduleKey, entityType: file.entityType, createdAt: file.createdAt, updatedAt: file.updatedAt, link: `/app/m/runly.files?fileId=${file.id}` });
-function filesAdapter({ prisma }, documents) {
+function filesAdapter({ prisma, supabaseAdmin }, documents) {
   const service = createFilesService({ prisma }), targets = createAttachmentTargets({ prisma });
   const domain = documents ? 'documents' : 'files';
   const context = a => ({ authUserId: a.actorAuthUserId, activeContext: { companyId: a.companyId, profileId: a.actorProfileId, isAdmin: a.isAdmin, permissionSet: a.permissionSet } });
-  return { moduleKey: `runly.${domain}`, label: documents ? 'Documentos' : 'Archivos', actions: [], queries: [
+  return { moduleKey: `runly.${domain}`, label: documents ? 'Documentos' : 'Archivos', actions: documents ? [] : fileProcessingActions({ prisma, supabaseAdmin }), sensitive: false,
+    effects: ['Encolar procesamiento de contenido con las políticas y cuotas existentes; no modifica el original.'], queries: [
     ...(!documents ? [
       { name: 'files_attachment_targets', permission: 'files.assets.read', definition: { description: 'Destinos soportados para adjuntos en los módulos instalados y autorizados: native aparece en su panel; private-reference queda como referencia privada en Archivos, sin modificar el registro. Cada carga exige files:write y los scopes/permisos del destino.' }, inputSchema: z.strictObject({}), run: async (_input, a) => ({ targets: await targets.catalog(a) }) },
       { name: 'files_record_attachments', permission: 'files.assets.read', definition: { description: 'Listar metadatos de adjuntos nativos o referencias privadas de un registro autorizado. Revalida permisos individuales y consentimiento del módulo. No descarga contenido ni genera URLs firmadas.' }, inputSchema: z.strictObject({ ...pageInput, target: attachmentTargetSchema }), run: (input, a) => targets.list(input.target, a, input) },

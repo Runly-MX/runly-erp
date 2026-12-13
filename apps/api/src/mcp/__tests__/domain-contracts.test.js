@@ -9,12 +9,12 @@ import { PERMISSION_CATALOG } from '../../permission-catalog.js';
 
 test('registro: contratos estrictos, scopes declarados y superficie controlada', () => {
   const registry = createCapabilityRegistry({ prisma: {} });
-  assert.equal(registry.tools.length, 67);
+  assert.equal(registry.tools.filter(tool => !tool.intelligence && !['runly_files_prepare', 'runly_files_commit'].includes(tool.name)).length, 67);
   assert.ok(SCOPES.join(" ").length <= 640);
   assert.equal(new Set(registry.tools.map(tool => tool.name)).size, registry.tools.length);
   for (const tool of registry.tools) {
     assert.ok(SCOPES.includes(tool.scope));
-    assert.equal(tool.annotations.openWorldHint, Boolean(tool.fileImport));
+    assert.equal(tool.annotations.openWorldHint, Boolean(tool.fileImport || tool.intelligence && tool.mode === 'run'));
     if (tool.fileImport) {
       assert.deepEqual(tool.meta['openai/fileParams'], ['files']);
       const schema = z.toJSONSchema(tool.inputSchema, { io: 'input' }).properties.files.items;

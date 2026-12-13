@@ -93,12 +93,16 @@ export function createTempJobs({ prisma, supabaseAdmin, effective, storedStream,
     return view(ready);
   }
 
-  async function status(ctx, sessionId, id) {
+  async function status(ctx, sessionId, id, { unit = null, includeGeometry = false } = {}) {
     const row = await own(prisma, id, ctx, sessionId);
     if (!TERMINAL.includes(row.state)) return view(row);
-    const pages = await prisma.$queryRaw`SELECT unit,source,reference,text,confidence,codes FROM runly_content.temp_page WHERE job_id=${id}::uuid ORDER BY unit`;
+    const pages = await prisma.$queryRaw`SELECT unit,source,reference,text,confidence,codes,
+      CASE WHEN ${includeGeometry} AND unit=${unit}::int THEN words ELSE '[]'::jsonb END AS words,
+      CASE WHEN ${includeGeometry} AND unit=${unit}::int THEN engine ELSE '{}'::jsonb END AS engine
+      FROM runly_content.temp_page WHERE job_id=${id}::uuid ORDER BY unit`;
     return view(row, pages.map((pg) => ({ unit: pg.unit, source: pg.source, reference: pg.reference, text: pg.text,
-      confidence: pg.confidence, codes: (pg.codes ?? []).map((c) => ({ value: c.value, format: c.format })) })));
+      confidence: pg.confidence, ...(includeGeometry ? { words: pg.words, engine: pg.engine } : {}),
+      codes: includeGeometry ? pg.codes : (pg.codes ?? []).map((c) => ({ value: c.value, format: c.format })) })));
   }
 
   async function cancel(ctx, sessionId, id) {

@@ -25,7 +25,7 @@ test('universal registry requires authorization, isolates descriptions and versi
 
 test('all existing transport tools remain and inventory is described without execution', () => {
   const r = createCapabilityRegistry({ prisma: {} });
-  assert.equal(r.tools.length, 67);
+  assert.equal(r.tools.filter(t => !t.intelligence && !['runly_files_prepare', 'runly_files_commit'].includes(t.name)).length, 67);
   const capabilities = r.universal.list({ moduleKey: 'runly.inventory', can: () => true, scopes: ['inventory:read'] });
   assert.equal(capabilities.length, 4);
   assert.ok(capabilities.every(c => c.approvalPolicy === 'none' && c.effectivePermission));
