@@ -49,3 +49,7 @@ La arquitectura existente puede sostener consultas exactas, OCR local, batches y
 | D24 | Transformar expectativas de regresión y conservar evidencia MI00 | Admisión estricta, agotamiento acumulado y errores sanitizados tienen expectativas explícitas; no se borran pruebas |
 
 No se cambió configuración efectiva de empresas ni se enviaron datos privados a proveedores. Detalle implementado y límites: [13](13-MI01A-SPEC.md), [14](14-MI01A-REPORT.md).
+
+## D25 ? Alcance empresarial ampliado (2026-12-13)
+
+Decisi?n del propietario: [journeys A?E y roadmap](16-ENTERPRISE-JOURNEYS.md), registro/CRUD/lotes, planes intermodulares y reversi?n viable. Se documentan ResultSets desde MI01-C, sin crearlos en MI01-B. Interpretaci?n del modelo separada de validaci?n/autorizaci?n/ejecuci?n/verificaci?n de Runly.

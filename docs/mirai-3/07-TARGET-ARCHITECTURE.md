@@ -62,3 +62,7 @@ No usar una única cifra de tokens como presupuesto de todos los recursos. La ad
 - Ampliar registro neutral, ejecución autorizada, vocabulario/aliases por entidad, contexto de conjuntos, catálogo documental, cobertura/reanudación y exportación de handles.
 - Sustituir de forma justificada solo el recorte total de resultados grandes y la heurística de candidatos usada como si identificara series. Mantener ambos como compatibilidad temporal mientras se prueba el contrato nuevo.
 - No hay evidencia para sustituir PostgreSQL, Prisma, Hono, MCP, el worker ni toda la experiencia Home.
+
+## Contratos empresariales aprobados 2026-12-13
+
+[ResultSet y ejecuci?n empresarial](16-ENTERPRISE-JOURNEYS.md) ampl?a los contratos propuestos: consultas din?micas, resultados de lectura, selecci?n estable, snapshot autorizado y propuesta son objetos distintos. La IA interpreta/planifica; Runly autoriza/ejecuta/verifica. Ning?n identificador de conjunto concede permiso. Las clases conocidas de privacidad ya se propagan desde MI01-A; el riesgo hist?rico arriba queda acotado por esa implementaci?n y por sus limitaciones de procedencia documentadas.

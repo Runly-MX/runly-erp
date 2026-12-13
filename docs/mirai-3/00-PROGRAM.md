@@ -46,3 +46,7 @@ No se consultaron proveedores ni sus catálogos externos. Precios, modelos y con
 MI01 puede comenzar por pruebas y cambios locales del router. Antes de habilitarlo en una instancia: coordinar la reserva activa de MCP/intelligence; capturar configuración SQL efectiva y política de privacidad; probar preservación de resultados, cancelación y aislamiento; aprobar expresamente cualquier envío de la factura real a un proveedor externo. El presupuesto deseado de USD 5–10 se mantiene como requisito configurable, no se ha cambiado ningún presupuesto.
 
 Recursos privados: el original de referencia quedó en su ubicación inicial; Git contiene únicamente métricas agregadas. No conservar texto, series, RFC ni rutas personales en las siguientes evidencias.
+
+## Ampliaci?n estrat?gica 2026-12-13
+
+El alcance vigente es el agente empresarial de consulta, investigaci?n, planificaci?n y ejecuci?n autorizada. V?anse [journeys A?E, ResultSet y roadmap ampliado](16-ENTERPRISE-JOURNEYS.md). MI00 y MI01-A permanecen completadas. Esta sesi?n implementa exclusivamente MI01-B; las nuevas fases son planificaci?n documental.

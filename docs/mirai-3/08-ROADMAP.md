@@ -112,3 +112,7 @@ Actualización 2026-12-12: MI01 se divide en A (admisión, contabilidad y causas
 - Dependencias/reuso: gates MI13 y todas las capacidades aprobadas; infraestructura existente coordinada. Archivos: suites verticales, release checklist y manual de operación.
 - Contratos: matriz de compatibilidad por módulo/proveedor/archivo y rollback. Riesgos: diferencias de instancia, catálogo o permisos reales y migraciones pendientes.
 - Pruebas/aceptación: factura privada local completa, datasets autorizados, onboarding/budget off, restauración, móvil/escritorio y regresión checkpoint; ninguna prueba pendiente presentada como aprobada. Reversión: candidato anterior, flags y migraciones compatibles con backup autorizado. IA: ensayo con presupuesto aprobado; no gastar en producción sin medición.
+
+## Desglose normativo ampliado 2026-12-13
+
+La [tabla de fases y gates](16-ENTERPRISE-JOURNEYS.md) sustituye el desglose anterior: incorpora MI01-E, MI02-A/B/C/D y MI07-A/B/C. Conserva MI00/MI01-A completadas; exige los objetivos A/B al cerrar MI03 y D al cerrar MI07. Es ampliaci?n documental, sin implementar fases posteriores a B.

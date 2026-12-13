@@ -58,3 +58,7 @@ La suite nueva prueba comportamiento actual, incluidas deficiencias. Son tests d
 | Precios/modelos/retención externos | Verificar catálogos/documentación vigentes antes de habilitar; no enviar requests pagados para MI00 |
 
 No arrancar un laboratorio de Storage/Postgres/OCR mientras otra sesión mantenga la reserva activa. Esta limitación operativa no bloquea el desarrollo local de MI01, pero sí la declaración de disponibilidad productiva.
+
+## Aceptaci?n empresarial futura
+
+Los [journeys A?E](16-ENTERPRISE-JOURNEYS.md) son obligatorios y distinguen sem?ntica temporal/personal, conjuntos estables, propuestas masivas, conciliaci?n y compras desde documentos. Cada gate de la tabla ampliada requiere pruebas de efectos reales autorizados en su fase; una herramienta de escritura simulada de MI01-B solo acredita que recovery no la repite.
