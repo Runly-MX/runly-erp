@@ -3,10 +3,10 @@
   "runner": "scripts/test-mcp-readiness-legacy.mjs",
   "transport": "official SDK over HTTP, real PostgreSQL",
   "tests": 201,
-  "passed": 199,
+  "passed": 201,
   "failed": 0,
-  "skipped": 2,
-  "skippedReason": "Inspector opt-in not run in this checkpoint",
+  "skipped": 0,
+  "skippedReason": null,
   "inventorySqlQueries": 15,
   "inventorySqlBudget": 15,
   "fixtureDatabase": "separate temporary database on existing isolated lab PostgreSQL; removed in finally",
@@ -21,5 +21,6 @@
     "current Studio schema version; v7 incremental operations still exercised",
     "missing custom module action rejects not_found explicitly"
   ],
-  "certifies": "functional legacy domains, approvals and idempotent writes; not a commercial-client certification"
+  "certifies": "functional legacy domains, approvals and idempotent writes; not a commercial-client certification",
+  "inspector": "2.11.0 real: DCR, PKCE, explicit web consent, stored refresh credentials, tools/list, tool invocation over HTTP"
 }

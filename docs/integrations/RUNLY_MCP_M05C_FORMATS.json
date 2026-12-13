@@ -314,6 +314,6 @@
   ],
   "duplicates": "same SHA-256 verified",
   "historicalReprocessing": "web approval required; commit idempotent; actual worker output",
-  "temporary": "real Storage object removed after terminal publication; row discarded",
+  "temporary": "MCP sources_analyze on real unindexed original -> Storage temp -> worker -> source_read geometry -> source_release; original temp object and row removed",
   "physicalValidation": false
 }

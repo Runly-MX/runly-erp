@@ -37,7 +37,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-8qq5-rm4j-mr97",
@@ -59,7 +62,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-hfvx-25r5-qc3w",
@@ -82,7 +88,11 @@
       "availableFix": "Existing local backport in patches/fabric@6.9.1.patch; patched source execution still needs validation",
       "regressionRisk": "major 7.x upgrade changes Studio contracts; backport presence alone is not closure",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "6.9.1"
+      ],
+      "mitigation": "Existing Fabric v6 source backport compiled from the exact Vite alias entry; benign SVG plus id/gradient/pattern/image injection assertions passed. This does not certify all Studio rendering paths."
     },
     {
       "advisory": "GHSA-83g3-92jg-28cx",
@@ -104,7 +114,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-qffp-2rhf-9h96",
@@ -126,7 +139,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-9ppj-qmqm-q256",
@@ -148,7 +164,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-r6q2-hw4h-h46w",
@@ -170,7 +189,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-w5hq-g745-h8pq",
@@ -207,7 +229,11 @@
       "availableFix": ">=11.1.1; evaluate caller APIs before changing major",
       "regressionRisk": "Residual moderate; not accepted solely because preexisting",
       "effectiveSeverity": "moderate",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "8.3.2",
+        "9.0.1"
+      ]
     },
     {
       "advisory": "GHSA-vmf3-w455-68vh",
@@ -229,7 +255,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-w22m-hvvm-xmwx",
@@ -252,7 +281,10 @@
       "availableFix": "Existing local backport in patches/fabric@6.9.1.patch; patched source execution still needs validation",
       "regressionRisk": "major 7.x upgrade changes Studio contracts; backport presence alone is not closure",
       "effectiveSeverity": "moderate",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "6.9.1"
+      ]
     },
     {
       "advisory": "GHSA-w8wr-v893-vjvp",
@@ -274,7 +306,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-23hp-3jrh-7fpw",
@@ -296,7 +331,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-8x88-c5mf-7j5w",
@@ -318,7 +356,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-gvwx-54wh-qm9j",
@@ -340,7 +381,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-ggr8-5vv4-36mx",
@@ -366,7 +410,10 @@
       "availableFix": ">=8.0.0; config-only call graph requires major compatibility check",
       "regressionRisk": "Residual high in development/config closure; not certified safe for untrusted configuration",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.1.5"
+      ]
     },
     {
       "advisory": "GHSA-r292-9mhp-454m",
@@ -388,7 +435,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-rgwj-5xj2-c3m3",
@@ -412,7 +462,10 @@
       "availableFix": "Override 3.23.1",
       "regressionRisk": "Targeted minor update; no MySQL runtime certification claimed",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.23.1"
+      ]
     },
     {
       "advisory": "GHSA-8cw4-87c7-c6xx",
@@ -433,7 +486,10 @@
       "availableFix": "Pinned 7.0.2; real CSV extraction tested",
       "regressionRisk": "Targeted parser major validated with identifier preservation",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.0.2"
+      ]
     },
     {
       "advisory": "GHSA-5p2g-fcmc-qvqq",
@@ -456,7 +512,10 @@
       "availableFix": ">=2.0.3; new API drops path-based invocation",
       "regressionRisk": "Residual high; require presentation fixtures before major override",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "1.2.1"
+      ]
     },
     {
       "advisory": "GHSA-w3rx-r6r6-pgpr",
@@ -479,7 +538,10 @@
       "availableFix": ">=2.0.3; new API drops path-based invocation",
       "regressionRisk": "Residual high; require presentation fixtures before major override",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "1.2.1"
+      ]
     },
     {
       "advisory": "GHSA-238p-pmpm-9mq7",
@@ -502,7 +564,10 @@
       "availableFix": ">=0.18.2",
       "regressionRisk": "Residual low; render/sanitizer compatibility needs validation",
       "effectiveSeverity": "low",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "0.16.47"
+      ]
     },
     {
       "advisory": "GHSA-c6gr-qvv4-5v3f",
@@ -529,7 +594,10 @@
       "availableFix": "Override 3.5.1",
       "regressionRisk": "Targeted patch; full UI certification pending",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.5.1"
+      ]
     },
     {
       "advisory": "GHSA-w74x-v6f9-j3xg",
@@ -555,7 +623,10 @@
       "availableFix": "Override 3.1.9; adversarial URI and AJV tests passed",
       "regressionRisk": "Patch update",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.1.9"
+      ]
     },
     {
       "advisory": "GHSA-xhq7-xmqj-769h",
@@ -581,7 +652,10 @@
       "availableFix": "Override 3.1.9; adversarial URI and AJV tests passed",
       "regressionRisk": "Patch update",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.1.9"
+      ]
     },
     {
       "advisory": "GHSA-wjr9-j795-jxcr",
@@ -607,7 +681,10 @@
       "availableFix": "Override 3.1.9; adversarial URI and AJV tests passed",
       "regressionRisk": "Patch update",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.1.9"
+      ]
     },
     {
       "advisory": "GHSA-333x-w4r6-6crp",
@@ -633,7 +710,10 @@
       "availableFix": "Override 3.1.9; adversarial URI and AJV tests passed",
       "regressionRisk": "Patch update",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.1.9"
+      ]
     },
     {
       "advisory": "GHSA-rmxm-3fg6-px4f",
@@ -660,7 +740,10 @@
       "availableFix": "Pinned/overridden 2.1.6; HTTP SDK and static authorization tests passed",
       "regressionRisk": "Major adapter update tested; full regression still in progress",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "2.1.6"
+      ]
     },
     {
       "advisory": "GHSA-474x-hrwr-fgx4",
@@ -682,7 +765,10 @@
       "availableFix": "Pinned 5.12.1; unsafe XML and real extraction tested",
       "regressionRisk": "Minor targeted update",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "5.12.1"
+      ]
     },
     {
       "advisory": "GHSA-cg2g-xh64-v4q7",
@@ -709,7 +795,10 @@
       "availableFix": "Override 3.5.1",
       "regressionRisk": "Targeted patch; full UI certification pending",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.5.1"
+      ]
     },
     {
       "advisory": "GHSA-mrv2-3pqr-j5jr",
@@ -736,7 +825,10 @@
       "availableFix": "Override 3.5.1",
       "regressionRisk": "Targeted patch; full UI certification pending",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.5.1"
+      ]
     },
     {
       "advisory": "GHSA-7cfw-w2rf-f3jc",
@@ -758,7 +850,10 @@
       "availableFix": "Pinned 5.12.1; unsafe XML and real extraction tested",
       "regressionRisk": "Minor targeted update",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "5.12.1"
+      ]
     },
     {
       "advisory": "GHSA-mhqm-9wj8-w7r4",
@@ -779,7 +874,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-hqgx-p3r3-2cfg",
@@ -800,7 +898,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-gvrf-jx37-rjv5",
@@ -821,7 +922,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-wpwg-r92p-fjjh",
@@ -842,7 +946,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-qv2w-fc3h-pm27",
@@ -863,7 +970,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-mpg7-vg3p-wc3m",
@@ -884,7 +994,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-ffhw-4r4q-5cwv",
@@ -905,7 +1018,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-7c32-79xj-j3jp",
@@ -926,7 +1042,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-xm6h-2993-3ch9",
@@ -947,7 +1066,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-9hmx-4f52-v64x",
@@ -968,7 +1090,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-qm7q-q8h9-jg8q",
@@ -995,7 +1120,10 @@
       "availableFix": "Override 3.5.1",
       "regressionRisk": "Targeted patch; full UI certification pending",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.5.1"
+      ]
     },
     {
       "advisory": "GHSA-hrxw-jjj6-2g2j",
@@ -1022,7 +1150,10 @@
       "availableFix": "Override 3.5.1",
       "regressionRisk": "Targeted patch; full UI certification pending",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "3.5.1"
+      ]
     },
     {
       "advisory": "GHSA-w3gc-668g-rf8f",
@@ -1048,7 +1179,10 @@
       "availableFix": "Override 7.1.2",
       "regressionRisk": "Patch update; parser/HTTP tests passed",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "7.1.2"
+      ]
     },
     {
       "advisory": "GHSA-c6wh-w8c3-cv3g",
@@ -1078,7 +1212,10 @@
       "availableFix": ">=14.0.6",
       "regressionRisk": "Callback API changes across major versions; no blind override",
       "effectiveSeverity": "moderate",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.2.3"
+      ]
     },
     {
       "advisory": "GHSA-9239-v992-p74f",
@@ -1099,7 +1236,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-5qxq-cgm8-6j7r",
@@ -1120,7 +1260,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-343g-5v7x-x325",
@@ -1141,7 +1284,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-2756-j7rr-9464",
@@ -1163,7 +1309,10 @@
       "availableFix": "Override 0.12.5; ExcelJS XLSX roundtrip passed",
       "regressionRisk": "Minor update with callback compatibility validation",
       "effectiveSeverity": "not reported in updated lockfile",
-      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE"
+      "status": "NOT_REPORTED_AFTER_TARGETED_UPDATE",
+      "afterVersions": [
+        "0.12.5"
+      ]
     },
     {
       "advisory": "GHSA-jmj2-9c5q-vw73",
@@ -1182,7 +1331,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-4pf9-5fpx-xmr6",
@@ -1201,7 +1353,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-3wwj-8j6r-q339",
@@ -1220,7 +1375,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-rgjp-p5j7-w36x",
@@ -1239,7 +1397,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-p96f-8xj2-g85p",
@@ -1258,7 +1419,10 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "moderate",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     },
     {
       "advisory": "GHSA-ph3c-p786-j4rp",
@@ -1277,7 +1441,22 @@
       "availableFix": "7.5.21 preserves node-pre-gyp streams and fixes the critical advisory; tar 8 requires an installer adapter",
       "regressionRisk": "major stream API incompatibility verified; remaining advisories block unrestricted installer certification",
       "effectiveSeverity": "high",
-      "status": "OPEN_REVIEW_REQUIRED"
+      "status": "OPEN_REVIEW_REQUIRED",
+      "afterVersions": [
+        "7.5.21"
+      ]
     }
-  ]
+  ],
+  "secretScanner": {
+    "version": "8.30.1",
+    "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1",
+    "archiveSha256": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
+    "verification": "GitHub asset digest and publisher checksum both matched",
+    "scope": "tracked and nonignored untracked working-tree snapshot; Git history not rescanned",
+    "reviewedSyntheticFindings": 80,
+    "remainingFindings": 0,
+    "upstreamRules": "enabled; exceptions bind path, rule and unchanged reviewed line; decoded offline device binding exception is limited to that exact claim",
+    "tests": "actual Gitleaks accepts reviewed fixtures and rejects changed lines, new keys, copies in other files and false source digests",
+    "retention": "temporary executable/configs/snapshot removed at lab closure; no credentials added to repository"
+  }
 }

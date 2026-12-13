@@ -44,3 +44,10 @@ test('common label words do not imply that a different requested identifier was 
   assert.equal(result.results[0].matches[0].validation, 'ocr-text-only');
   assert.equal(findEvidence(['SERIAL'], pages).limited, true);
 });
+
+test('phrase and fulltext preserve OCR-only evidence classification', () => {
+  for (const match of ['phrase', 'fulltext']) {
+    const found = findEvidence(['ABC 123'], [{ fileId: 'synthetic', unit: 1, source: 'ocr', text: 'ABC 123' }], { match });
+    assert.equal(found.results[0].matches[0].validation, 'ocr-text-only');
+  }
+});

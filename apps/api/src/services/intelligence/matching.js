@@ -41,7 +41,7 @@ export function findEvidence(terms, pages, { match = 'exact', rules = {}, approx
         const text = normalizeValue(page.text, rules);
         const textTokens = match === 'fulltext' ? new Set(tokens(text)) : null;
         const found = match === 'phrase' ? text.includes(key) : tokens(key).every(t => textTokens.has(t));
-        if (found) { const reference = { ...page }; delete reference.text; delete reference.codes; add({ ...reference, rawValue: value, matchType: match }); }
+        if (found) { const reference = { ...page }; delete reference.text; delete reference.codes; add({ ...reference, rawValue: value, matchType: match, validation: page.source === 'ocr' ? 'ocr-text-only' : page.source === 'metadata' ? 'metadata-only' : 'extracted-text-only' }); }
       }
     }
     if (approximate && key.length >= 4 && match === 'exact') {

@@ -18,7 +18,7 @@ test('real MCP HTTP 1000/10000 identifier sources and compact concurrent report 
     assert.ok(sources.every(s=>s.totalRows===count));
     let exact=0,maxSummaryBytes=0,concurrentReadMs=0,batches=0;
     const common={expectedSourceId:sources[0].sourceId,observedSourceId:sources[1].sourceId,keys:[{expected:'serial',observed:'serial'}]};
-    if(count===10000){const bounded=await f.client.callTool({name:'runly_intelligence_run',arguments:{companyId:company.id,request:{operation:'reconcile_start',input:common}}});assert.equal(JSON.parse(bounded.content[0].text).code,'result_limit');}
+    if(count===10000){calls++;const bounded=await f.client.callTool({name:'runly_intelligence_run',arguments:{companyId:company.id,request:{operation:'reconcile_start',input:common}}});bytes+=Buffer.byteLength(JSON.stringify(bounded));assert.equal(JSON.parse(bounded.content[0].text).code,'result_limit');}
     for(let offset=0;offset<count;offset+=1000){
       const report=await call('run','reconcile_start',{...common,expectedOffset:offset,expectedLimit:1000});
       assert.equal(report.summary.exact,1000);exact+=report.summary.exact;batches++;

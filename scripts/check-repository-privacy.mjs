@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { reviewedSecretConfig } from './lib/secret-fixtures.mjs'
 
 // Fingerprints avoid repeating previously removed deployment names in this policy.
 const privateDomains = new Set([
@@ -113,6 +114,7 @@ export function checkRepository({ cwd = process.cwd(), staged = false, secrets =
   const args = staged ? ['ls-files', '-z'] : ['ls-files', '-z', '--cached', '--others', '--exclude-standard']
   const files = [...new Set(git(args).toString('utf8').split('\0').filter(Boolean))]
   const findings = [], snapshot = secrets ? mkdtempSync(join(tmpdir(), 'runly-privacy-')) : null
+  const secretRules = secrets ? mkdtempSync(join(tmpdir(), 'runly-secret-rules-')) : null
   try {
     for (const file of files) {
       let data
@@ -131,14 +133,25 @@ export function checkRepository({ cwd = process.cwd(), staged = false, secrets =
     for (const { file, line, rule } of findings) console.error(`${file}:${line}: ${rule} (valor oculto)`)
     let failed = findings.length > 0
     if (snapshot) {
-      const result = spawnSync('gitleaks', ['dir', snapshot, '--redact', '--no-banner', '--config', join(cwd, '.gitleaks.toml')], { cwd, stdio: 'inherit' })
+      const config = join(secretRules, 'reviewed.toml')
+      writeFileSync(config, reviewedSecretConfig({
+        baseConfig: readFileSync(join(snapshot, '.gitleaks.toml'), 'utf8'),
+        entries: JSON.parse(readFileSync(join(snapshot, 'scripts/secret-scan-fixtures.json'), 'utf8')).entries,
+        readFile: file => readFileSync(join(snapshot, file), 'utf8'),
+      }))
+      const result = spawnSync('gitleaks', ['dir', snapshot, '--redact', '--no-banner', '--config', config], { cwd, stdio: 'inherit' })
       if (result.error) console.error('Instala Gitleaks y añádelo a PATH para ejecutar --secrets.')
       failed ||= result.status !== 0
     }
     console.log(`Privacidad: ${files.length} archivos revisados; ${findings.length} hallazgos de política.`)
     return failed ? 1 : 0
   } finally {
-    if (snapshot) rmSync(snapshot, { recursive: true, force: true })
+    for (const [directory, prefix] of [[snapshot, 'runly-privacy-'], [secretRules, 'runly-secret-rules-']]) {
+      if (!directory) continue
+      const absolute = realpathSync(directory)
+      if (!absolute.startsWith(realpathSync(tmpdir()) + sep) || !basename(absolute).startsWith(prefix)) throw new Error('Unsafe scanner cleanup target')
+      rmSync(absolute, { recursive: true })
+    }
   }
 }
 
