@@ -466,6 +466,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     if (input.user.kind === 'query') {
       try {
         const service = await getQueryService();
+        const conversationId = id === 'new' ? null : id;
         const qctx = { actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId };
         let response;
         const explicit=reference?.seen?.home;
