@@ -3,20 +3,18 @@
   "release": "Runly MCP 2.0.0-rc.1",
   "candidateSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
   "candidateIsCurrentMain": false,
-  "scope": "Only explicit candidate publication can advance; concurrent MirAI and later commits excluded from proposed artifact",
-  "status": "PREPARED_AWAITING_EXACT_PUSH_AND_CI_AUTHORIZATION",
+  "scope": "Only authorized6cc candidate published. Later main/MirAI/documentation commits not pushed.",
+  "status": "PUBLISHED_RC1_FAILED_REQUIRED_CI",
   "completedCommercialRelease": false,
   "toolCount": 74,
   "ci": {
-    "exactShaRuns": 0,
-    "checkedVia": "GitHub connector push workflow lookup",
-    "status": "NOT_RUN",
-    "required": [
-      "Quality Gates release full_suite=true",
-      "Security Gates disposable_stack=true",
-      "UUID Policy",
-      "Supabase Schema Ownership Policy"
-    ]
+    "exactShaRuns": 6,
+    "checkedVia": "GitHub connector jobs/logs and GitHub CLI REST; every head_sha explicitly verified",
+    "status": "FAILED",
+    "report": "RUNLY_MCP_RC1_CI.json",
+    "qualityRelease": 49156667351,
+    "securityIntegral": 49156670693,
+    "allRunsCompleted": true
   },
   "localEvidence": {
     "previousM09M10": {
@@ -72,13 +70,14 @@
       "content-worker"
     ],
     "web": "compatibility/source must be verified, candidate rebuild proposed",
-    "worker": "reuse if existing compatibility is proven; otherwise separately approve same-SHA build",
+    "worker": "retain previous digest: studio-realtime-1 and node-1 observed; compatibility smoke still required",
     "built": false,
     "pushed": false,
     "promoted": false,
     "sbom": "1007-component lockfile source inventory prepared privately; not image SBOM",
     "imageScan": "NOT_RUN",
-    "platform": "Pilot architecture not yet collected"
+    "platform": "linux/amd64, confirmed by owner",
+    "buildDecision": "NO APTO: required release and integrated-security gates failed"
   },
   "security": {
     "currentAudit": "RUNLY_MCP_FINAL_SECURITY.json",
@@ -130,15 +129,15 @@
     },
     "security": {
       "status": "NO CERTIFICADO",
-      "evidence": "Source residual analysis available; exact CI/image scans pending"
+      "evidence": "Unit suites pass but disposable-stack startup failed, leaving PostgREST/Home integrated security checks unexecuted; guest audit attribution regression reproduced"
     },
     "performance": {
-      "status": "NO CERTIFICADO",
-      "evidence": "Recorded local costs; pilot headroom/load and new RME3 counters missing"
+      "status": "NO APTO",
+      "evidence": "Exact candidate CI fails login bundle motion/react guard; pilot load certification remains pending"
     },
     "regression": {
-      "status": "NO CERTIFICADO",
-      "evidence": "Prior565 and current directed units do not replace final candidate CI"
+      "status": "NO APTO",
+      "evidence": "CI full suite7905 cases:7795 pass,27 fail,83 skipped;29 distinct failure names"
     },
     "chatgpt": {
       "status": "NO CERTIFICADO",
@@ -157,8 +156,8 @@
       "evidence": "No authorization or commercial/pilot/artifact certification"
     },
     "publication": {
-      "status": "NO CERTIFICADO",
-      "evidence": "Exact push not authorized or executed"
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Exact source SHA pushed fast-forward,4 intended commits; no artifacts/tags promoted"
     },
     "deployment": {
       "status": "NO CERTIFICADO",
@@ -183,10 +182,19 @@
       "D": 349746257920
     },
     "windowsFreeLastObservedBytes": {
-      "C": 401521917952,
-      "D": 349514842112
+      "C": 400418852864,
+      "D": 349377576960
     },
-    "scanner": "Finished; scanner-owned snapshots/rules removed by existing finally"
+    "scanner": "Finished; scanner-owned snapshots/rules removed by existing finally",
+    "localReleaseImagesBuilt": 0,
+    "localContainersCreated": 0,
+    "buildPreflight": "Read-only existing builder/image/capacity/GC inventory, no start or modification",
+    "buildBudgetGiB": 25,
+    "pilotFreeDiskOwnerReportedGiB": 145,
+    "ciDiagnosticsPrivateBytes": 50032,
+    "recentDiagnosticTestDirectories": 2,
+    "recentDiagnosticTestBytes": 28924,
+    "recentDiagnosticRetention": "Private path/size inventory for owner review; no deletion attempted"
   },
   "gitIncident": {
     "accidentalCommit": "e051624c2",

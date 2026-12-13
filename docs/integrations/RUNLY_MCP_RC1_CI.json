@@ -1,0 +1,649 @@
+{
+  "date": "2026-12-13",
+  "release": "Runly MCP 2.0.0-rc.1",
+  "sourceSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+  "push": {
+    "authorized": true,
+    "baseline": "6c6df357f1119921d8e8ca75c3eb9c42dad2a124",
+    "published": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+    "fastForward": true,
+    "commits": [
+      "f95bb041863eadfe83fa6a4453d6a70a05b33066",
+      "5def8262c94a90b32f1125d7b04888e2870a2e5d",
+      "8a1e22cf7006529470293e4cc9fc73f6c9c7fb21",
+      "6ccfbb494dd4df6e0243d0513f56272d32050843"
+    ],
+    "pushedCurrentLocalHead": false,
+    "concurrentAndLaterCommitsExcluded": true
+  },
+  "inputsRequested": {
+    "quality": {
+      "tier": "release",
+      "full_suite": true
+    },
+    "security": {
+      "disposable_stack": true
+    }
+  },
+  "qualityInputsVerifiedInJobLog": {
+    "tier": "release",
+    "fullSuiteArgument": "--full-suite"
+  },
+  "workflowRuns": [
+    {
+      "id": 49156670693,
+      "name": "Security Gates",
+      "event": "workflow_dispatch",
+      "headSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/Runly-MX/runly-erp/actions/runs/49156670693",
+      "jobs": [
+        {
+          "name": "security-suites",
+          "status": "completed",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm install --frozen-lockfile --ignore-scripts",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm db:generate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Security suites",
+              "conclusion": "success"
+            },
+            {
+              "name": "Home and MirAI authorization suites",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "name": "disposable-stack",
+          "status": "completed",
+          "conclusion": "failure",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm install --frozen-lockfile --ignore-scripts",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm db:generate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Module authority and quarantine",
+              "conclusion": "failure"
+            },
+            {
+              "name": "PostgREST exposure",
+              "conclusion": "skipped"
+            },
+            {
+              "name": "Home and MirAI security gate (tenant isolation, history after revocation, files, proposals, provider payloads)",
+              "conclusion": "skipped"
+            },
+            {
+              "name": "Post Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "skipped"
+            },
+            {
+              "name": "Post Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49156667351,
+      "name": "Quality Gates",
+      "event": "workflow_dispatch",
+      "headSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/Runly-MX/runly-erp/actions/runs/49156667351",
+      "jobs": [
+        {
+          "name": "gates",
+          "status": "completed",
+          "conclusion": "failure",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm install --frozen-lockfile --ignore-scripts",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm db:generate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Gates",
+              "conclusion": "failure"
+            },
+            {
+              "name": "Post Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "skipped"
+            },
+            {
+              "name": "Post Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49156645616,
+      "name": "Supabase Schema Ownership Policy",
+      "event": "push",
+      "headSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Runly-MX/runly-erp/actions/runs/49156645616",
+      "jobs": [
+        {
+          "name": "enforce-supabase-schema-ownership-policy",
+          "status": "completed",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Checkout",
+              "conclusion": "success"
+            },
+            {
+              "name": "Setup Node",
+              "conclusion": "success"
+            },
+            {
+              "name": "Supabase Managed-Schema Ownership Check",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Setup Node",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Checkout",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49156645534,
+      "name": "UUID Policy",
+      "event": "push",
+      "headSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Runly-MX/runly-erp/actions/runs/49156645534",
+      "jobs": [
+        {
+          "name": "enforce-uuid-policy",
+          "status": "completed",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Checkout",
+              "conclusion": "success"
+            },
+            {
+              "name": "Setup Node",
+              "conclusion": "success"
+            },
+            {
+              "name": "UUID Policy Check",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Setup Node",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Checkout",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49156645669,
+      "name": "Security Gates",
+      "event": "push",
+      "headSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Runly-MX/runly-erp/actions/runs/49156645669",
+      "jobs": [
+        {
+          "name": "security-suites",
+          "status": "completed",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm install --frozen-lockfile --ignore-scripts",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm db:generate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Security suites",
+              "conclusion": "success"
+            },
+            {
+              "name": "Home and MirAI authorization suites",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "name": "disposable-stack",
+          "status": "completed",
+          "conclusion": "skipped",
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49156645692,
+      "name": "Quality Gates",
+      "event": "push",
+      "headSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Runly-MX/runly-erp/actions/runs/49156645692",
+      "jobs": [
+        {
+          "name": "gates",
+          "status": "completed",
+          "conclusion": "success",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm install --frozen-lockfile --ignore-scripts",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run pnpm db:generate",
+              "conclusion": "success"
+            },
+            {
+              "name": "Gates",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "releaseGates": {
+    "passed": [
+      "ESLint",
+      "repository privacy",
+      "company scope",
+      "dependency policy",
+      "UUID policy",
+      "schema ownership",
+      "performance source guards",
+      "curated contracts",
+      "Web build",
+      "security suites",
+      "Home/MirAI authorization unit suites"
+    ],
+    "failed": [
+      "login static bundle heavy-library guard: motion/react signature",
+      "full Node regression:27 failures",
+      "disposable security stack startup"
+    ],
+    "notExecutedAfterBootstrapFailure": [
+      "PostgREST exposure",
+      "Home/MirAI integrated security gate"
+    ],
+    "gitleaks": "Prior exact-source local check,9811 files zero findings; not a separate CI job",
+    "sharedPackageRelease": "Not dispatched: separate manual npm publication flow, not required to copy workspace source into the ERP API artifact"
+  },
+  "fullSuite": {
+    "tests": 7905,
+    "passed": 7795,
+    "failed": 27,
+    "skipped": 83,
+    "distinctFailingNames": 29,
+    "failures": [
+      "backup round trip; damaged, foreign, wrong recovery key and retention",
+      "grant evidence: genuine verifies; manipulated, invented, foreign, other terminal and stale are refused",
+      "an editor creates items only in areas where it can write, with the guest tagged in the audit",
+      "an editor edits items of its areas (and descendants) but gets 404 for any other item",
+      "guest writes",
+      "Atlas catalogs preserve old ZIPs and round-trip free responsive elements through ERP validation",
+      "[file] apps/desktop/scripts/test-ui-adaptive-controls.mjs",
+      "integrated Marketplace isolates feeds, opens the real import dialog and asks before changing resources",
+      "dates are written on the evaluation zone wall clock and stored as UTC instants",
+      "[file] apps/local-runtime/scripts/test-native-integration.mjs",
+      "api.Dockerfile copies the manifest of every workspace package apps/api/package.json needs",
+      "worker.Dockerfile copies the manifest of every workspace package apps/worker/package.json needs",
+      "api and worker deps stages stay identical (shared BuildKit cache)",
+      "the engine contract declares versioned features and the expression language",
+      "[file] packages/storefront-sdk/src/__tests__/react-exports.test.js",
+      "Buscar usuario: one request per opening and term, aborted on close, keyboard pick",
+      "rejects missing key",
+      "validateConfig",
+      "shell, notes and floating chat clear Android; attachments support batches and larger mosaics",
+      "shared enabled date fields meet AA in light and dark, idle, hovered and focused",
+      "notes handwriting surface fills short paper and still grows with long content",
+      "touch toolbar stays above Android navigation through keyboard transitions",
+      "notes preserve word boundaries through HTML restoration and IME commits",
+      "inventory creation dialog retains the operation key after network errors and a parent refresh",
+      "JS overlay layout resolves CSS safe areas and subsequent native updates",
+      "published Atlas renders responsive geometry in the real ERP public runtime and SSR",
+      "ZIP error notice names the file, escapes its markup and can be dismissed with the keyboard",
+      "browser enforces no scripts, embeds or form submission while static HTML/CSS still render",
+      "sandboxed modules and interaction work on the same site without cookies, storage or API access"
+    ],
+    "rawTapRetainedByWorkflow": false
+  },
+  "diagnosis": [
+    {
+      "area": "disposable security stack",
+      "classification": "CI infrastructure blocker",
+      "evidence": "Source forces pull_policy never for every Supabase service; fresh hosted runner has no explicit pre-pull step. Docker compose up exited1 before checks.",
+      "limit": "Actual Docker stderr was written to a private runner startup.log; workflow uploaded no artifacts, so the first Docker daemon error is not independently available.",
+      "remedy": "Preload exact installer fixture images and retain bounded redacted bootstrap diagnostics; rerun every skipped security gate."
+    },
+    {
+      "area": "Docker deps manifest tests",
+      "classification": "stale test parser, reproduced on frozen candidate",
+      "evidence": "Regex expects FROM node:22-alpine AS deps without digest; actual Dockerfiles pin @sha256 and parser reads null[0]. Three failures.",
+      "remedy": "Accept and verify the pinned base while preserving manifest and identical-stage assertions; do not unpin the image."
+    },
+    {
+      "area": "module engine feature contract",
+      "classification": "stale expectation, reproduced on frozen candidate",
+      "evidence": "RME3_FEATURES includes intentional entityIntelligence1, absent from expected sorted keys.",
+      "remedy": "Update the explicit expected contract and retain version assertions."
+    },
+    {
+      "area": "Inventory guest audit attribution",
+      "classification": "product regression, release blocker",
+      "evidence": "Two guest tests reproduce missing audit callback. Transaction collectors persist directly and do not apply createGuestAuditBridge logAndPublish decoration before durable audit insertion.",
+      "risk": "Guest actor metadata and summary attribution can be lost even when area ACL still rejects unauthorized writes.",
+      "remedy": "Preserve guest audit transformation inside the transaction and publish after commit; verify persisted actor metadata and guest isolation, not only an old mock callback."
+    },
+    {
+      "area": "LMS timezone display",
+      "classification": "product defect, reproduced under UTC",
+      "evidence": "Intl.DateTimeFormat combines dateStyle/timeStyle with timeZoneName; it throws and fallback uses host timezone. Mexico City expected09:00 displays15:00 on UTC host.",
+      "remedy": "Use valid Intl options that retain the explicit evaluation timezone and test multiple host zones."
+    },
+    {
+      "area": "scaffold malformed key",
+      "classification": "input validation defect, reproduced on frozen candidate",
+      "evidence": "Undefined key reaches moduleSlug and split before normal validation can return errors.",
+      "remedy": "Reject absent key before deriving module identifiers; preserve malformed-input contract."
+    },
+    {
+      "area": "browser and SDK prerequisites",
+      "classification": "CI prerequisites require completion",
+      "evidence": "Full suite discovers Playwright browser tests and SDK packaging test. Workflow installs no browsers and builds no storefront SDK; frozen packaging test reproduces missing dist/react/index.js.",
+      "limit": "Individual raw CI TAP is discarded; not every browser failure is confirmed to have the same cause.",
+      "remedy": "Provision required browsers/OS libraries and SDK build; preserve browser/security coverage."
+    },
+    {
+      "area": "native test driver discovery",
+      "classification": "suite orchestration mismatch",
+      "evidence": "test-native-integration.mjs requires explicit Rust target arguments; default Node discovery invokes it without them.",
+      "remedy": "Separate executable native-driver verification with its actual prerequisites, without dropping required coverage."
+    },
+    {
+      "area": "Edge backup/grant and remaining browser cases",
+      "classification": "unresolved CI failures",
+      "evidence": "Edge backup/grant tests pass in directed Windows candidate reproduction but fail in CI. Remaining browser/Atlas failures are listed; no blanket environmental waiver.",
+      "remedy": "Retain raw bounded CI TAP and reproduce on Linux; no baseline relaxation."
+    },
+    {
+      "area": "motion login closure",
+      "classification": "blocking performance guard",
+      "evidence": "Closure548.7KB gzip is below580KB budget, but AnimatePresence content signature is present.",
+      "remedy": "Trace the actual static import closure and correct eager dependency or prove/update a precise non-vacuous detector; do not raise budget or disable guard."
+    }
+  ],
+  "directedLocalDiagnosis": {
+    "source": "Retained frozen candidate with existing same-lock dependencies; tests only, no image build",
+    "tests": 62,
+    "passed": 53,
+    "failed": 9,
+    "note": "These reproduce selected failures and do not replace CI or turn failed gates green."
+  },
+  "buildVerdict": {
+    "status": "NO APTO",
+    "reason": "Required release and integrated security gates failed; no authorization for release artifact builds or promotion"
+  },
+  "buildPlan": {
+    "platform": "linux/amd64",
+    "candidateImageDigests": null,
+    "components": [
+      "API",
+      "Web",
+      "Content Worker"
+    ],
+    "generalWorker": "Retain previous privately recorded digest, installer contract studio-realtime-1 and launcher node-1 observed; compatibility smoke required after API update",
+    "builder": "Existing runly-multiplatform only, no new builder",
+    "builderGc": {
+      "cacheTotalDecimalGB": 53.57,
+      "maxUsedDecimalGB": 100,
+      "reservedDecimalGB": 10,
+      "minFreeDecimalGB": 202,
+      "sourceCacheMaxMB": 512
+    },
+    "budget": {
+      "incrementalDiskGiB": 25,
+      "finalImageEnvelopeGiB": 4,
+      "intermediateCacheAndPackagesGiB": 14,
+      "scannerAndSbomGiB": 2,
+      "sourceAndLogsGiB": 1,
+      "reserveGiB": 4,
+      "cpu": 4,
+      "memoryRecommendedGiB": 8,
+      "localEngineMemoryBytes": 5161996288,
+      "imagesInParallel": 1,
+      "simultaneousLabs": 0,
+      "pilotDiskReserveGiB": 10
+    },
+    "limits": [
+      "Estimate, not measured new artifact sizes; cached image logical bytes include shared layers and duplicate tags.",
+      "Actual engine has about4.81GiB; RAM change/restart requires separate authorization and coordination.",
+      "MI01E owns local heavy reservation; no image build or global cleanup while held.",
+      "No build, scanner installation, image push, latest tag change, pilot/production deployment or Aero mutation authorized by this task."
+    ]
+  },
+  "pilotRequirements": {
+    "platform": "linux/amd64",
+    "freeDiskOwnerReportedGiB": 145,
+    "existingRuntimeContract": "studio-realtime-1",
+    "apiLauncher": "node-1",
+    "enabledCompanyNamedE2E": 0,
+    "createSyntheticCompany": true,
+    "consent": "Independent test connection limited to actual synthetic company ID and required scopes/roles",
+    "ocr": "Existing installer RUNLY_CONTENT_MODE=local, approved content image digest and private generated worker token; RUNLY_CONTENT_API_URL belongs to worker, not necessarily API",
+    "isolation": "Internal content-private network, no worker DB/Storage/internet secrets; default1CPU/1GiB, read-only root,256MiB tmpfs, rotated logs",
+    "policies": "Instance and synthetic-company profiles enabled deliberately, not OFF/paused; no global backfill",
+    "acceptance": "Fresh image processed by real worker, recent ready heartbeat,67-to74 authenticated tools, complete original hash/ACL/receipt smoke; then separate8-case commercial kit"
+  },
+  "resources": {
+    "releaseImagesBuilt": 0,
+    "imagesPromoted": 0,
+    "localContainersOrVolumesCreated": 0,
+    "blockedSourceExtractionLogicalBytes": 196792112,
+    "blockedSourceExtractionPrivatePathRecorded": true,
+    "blockedCleanupRetried": false
+  },
+  "publishedCandidateCertified": false,
+  "productionAuthorized": false
+}

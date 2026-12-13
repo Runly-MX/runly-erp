@@ -1,6 +1,6 @@
 # Runly MCP 2.0 — candidato y liberación M11–M14
 
-Estado al 2026-12-13: **preparación verificable; publicación, piloto y clientes comerciales pendientes**. No se declara MCP 2.0 terminado para el usuario final. No hay autorización de producción. Esta entrega no abre otra fase funcional.
+Actualización al 2026-12-13: **candidato publicado, CI de release fallida; NO APTO para avanzar a imágenes**. [Resultados exactos, diagnóstico y plan](RUNLY_MCP_RC1_CI.md). Piloto y clientes comerciales siguen pendientes. No hay autorización de builds, promoción o producción. Esta entrega no abre otra fase funcional.
 
 ## Candidato y componentes
 
@@ -53,7 +53,7 @@ La búsqueda de directorio de plugins no devolvió una entrada Runly administrab
 
 ## Publicación, actualización y reversión
 
-Los comandos siguientes son **plan de operación, no ejecutados**. El propietario debe aprobar primero el SHA y el push concreto; después, digests construidos/escaneados y actualización concreta del piloto. Producción y tags `latest` requieren otra autorización explícita.
+El push exacto siguiente y sus gates fueron autorizados y ejecutados; sus resultados están en el informe RC1 enlazado. Los comandos de **build, publicación/promoción de imágenes y actualización permanecen sin ejecutar y sin autorización**. Antes de esas acciones se requiere un candidato con gates aprobados. Producción y tags `latest` requieren otra autorización explícita.
 
 ```powershell
 # Publicar exclusivamente el candidato revisado, nunca HEAD por conveniencia.
