@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createFileSearch } from '../services/intelligence/file-search.js';
 import { reconcileRows } from '../services/intelligence/reconcile.js';
 import { insist } from './config.js';
+import { EVIDENCE_POLICY, evidenceQuality } from '../services/intelligence/evidence-quality.js';
 
 export const pageRows = (rows, offset, limit) => {
   const items = []; let bytes = 0;
@@ -34,7 +35,7 @@ export function createIntelligenceJobs({ prisma, store, discovery, content, load
     ctx.loadedResults.set(resultId, row);
     return row;
   }
-  const resultSummary = (resultId, data) => ({ resultId, state: 'done', coverage: data.coverage, continuation: data.continuation ? { resultId, more: data.continuation.more, consistency: data.continuation.consistency } : undefined, summary: data.summary ?? { terms: data.terms, resultsAvailable: data.rows.length }, batch: data.batch,
+  const resultSummary = (resultId, data) => ({ resultId, state: 'done', coverage: data.coverage, evidencePolicy: EVIDENCE_POLICY, continuation: data.continuation ? { resultId, more: data.continuation.more, consistency: data.continuation.consistency } : undefined, summary: data.summary ?? { terms: data.terms, resultsAvailable: data.rows.length }, batch: data.batch,
     duplicateFiles: data.duplicates instanceof Array ? data.duplicates : undefined, untrusted: true, retainedMinutes: 45 });
   async function save(ctx, data, dependencies, parentResults = []) {
     const fresh = await context(ctx.auth, ctx.scope.companyId, { fresh: true });
@@ -104,6 +105,7 @@ export function createIntelligenceJobs({ prisma, store, discovery, content, load
         for (const row of data.rows) {
           const value = row.values[input.evidenceField ?? input.keys[0].expected], found = byKey.get(value);
           row.evidence = (found?.matches ?? []).filter(m => input.requiredEvidence === 'none' || m.source !== 'metadata');
+          row.evidenceQuality = evidenceQuality(row.evidence, evidence.coverage);
           row.evidenceStatus = row.evidence.some(m => ['exact', 'normalized_exact'].includes(m.matchType)) ? 'found'
             : row.evidence.length ? 'possible_match' : !found || !evidence.coverage.exhaustive ? 'unverifiable' : 'no_match_in_processed_sources';
         }
@@ -131,7 +133,7 @@ export function createIntelligenceJobs({ prisma, store, discovery, content, load
       const duplicates = Array.isArray(data.duplicates) ? data.duplicates : [...(data.duplicates?.expected ?? []).map(d => ({ ...d, side: 'expected' })), ...(data.duplicates?.observed ?? []).map(d => ({ ...d, side: 'observed' }))];
       let rows = input.section === 'extras' ? data.extras ?? [] : input.section === 'duplicates' ? duplicates : data.rows;
       if (input.view === 'differences') rows = rows.filter(r => !['exact', 'normalized_exact'].includes(r.status) || r.evidenceStatus && r.evidenceStatus !== 'found');
-      if (input.view === 'evidence') rows = rows.map(r => ({ index: r.index, key: r.key ?? r.value, status: r.status, evidenceStatus: r.evidenceStatus,
+      if (input.view === 'evidence') rows = rows.map(r => ({ index: r.index, key: r.key ?? r.value, status: r.status, evidenceStatus: r.evidenceStatus, evidenceQuality: r.evidenceQuality,
         references: (r.evidence ?? r.matches ?? []).map(({ fileId, unit, reference, source, link, matchType, validation }) => ({ fileId, unit, reference, source, link, matchType, validation })) }));
       const paged = pageRows(rows, input.offset, input.limit);
       result.coverage = { ...data.coverage, resultsAvailable: rows.length, resultsReturned: paged.items.length, paginationPending: paged.nextOffset !== null };

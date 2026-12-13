@@ -1,4 +1,5 @@
 import { normalizeValue } from './structured.js';
+import { evidenceQuality } from './evidence-quality.js';
 
 export const tokens = text => String(text ?? '').match(/[\p{L}\p{N}][\p{L}\p{N}._/-]*/gu) ?? [];
 const confusionKey = text => text.replace(/[O0]/g, '0').replace(/[I1]/g, '1').replace(/[S5]/g, '5').replace(/[B8]/g, '8');
@@ -61,7 +62,7 @@ export function findEvidence(terms, pages, { match = 'exact', rules = {}, approx
       if (bytes + size > 24000) { limited = true; break; }
       selected.push(hit); bytes += size;
     }
-    return { value, matches: selected };
+    return { value, matches: selected, evidenceQuality: evidenceQuality(selected) };
   });
   return { results, limited };
 }

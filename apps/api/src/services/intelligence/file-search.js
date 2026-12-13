@@ -1,5 +1,6 @@
 import { supportedFile } from '../content-intelligence/policy.js';
 import { findEvidence } from './matching.js';
+import { evidenceQuality } from './evidence-quality.js';
 
 const signature = f => JSON.stringify([f.id, f.contentRevision, f.updatedAt, f.folderId, f.mimeType]);
 const jobSignature = rows => JSON.stringify(rows.map(j => [j.fileId, j.state, j.published]));
@@ -38,6 +39,7 @@ export function createFileSearch({ prisma, discovery, content }) {
     const byFile = new Map(files.map(f => [f.id, f]));
     const pages = raw.map(p => ({ fileId: p.fileId, unit: p.unit, reference: p.reference, source: p.source, text: p.text, codes: p.codes,
       mimeType: byFile.get(p.fileId).mimeType, name: byFile.get(p.fileId).originalName, revision: byFile.get(p.fileId).contentRevision,
+      sha256: /^[a-f0-9]{64}$/i.test(byFile.get(p.fileId).checksum ?? '') ? byFile.get(p.fileId).checksum : null,
       link: `/app/m/runly.files?fileId=${p.fileId}` }));
     let metadataLimited = false, metadataBytes = 0;
     if (searchIn !== 'content') for (const f of files) {
@@ -94,7 +96,7 @@ export function createFileSearch({ prisma, discovery, content }) {
       for (const r of matches.results) r.matches = r.matches.filter(m => common?.has(m.fileId));
     }
     if (matches.limited) { snapshot.coverage.exhaustive = false; snapshot.coverage.reasons.push('MATCH_LIMIT'); }
-    const rows = matches.results.map(r => ({ ...r, status: r.matches.some(m => ['exact', 'normalized_exact'].includes(m.matchType)) ? 'found'
+    const rows = matches.results.map(r => ({ ...r, evidenceQuality: evidenceQuality(r.matches, snapshot.coverage), status: r.matches.some(m => ['exact', 'normalized_exact'].includes(m.matchType)) ? 'found'
       : r.matches.length ? 'possible_match' : snapshot.coverage.exhaustive ? 'no_match_in_processed_sources' : 'unverifiable' }));
     if (input.order === 'value') rows.sort((a, b) => a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
     if (input.order === 'matches') rows.sort((a, b) => b.matches.length - a.matches.length || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
