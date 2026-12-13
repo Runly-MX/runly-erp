@@ -30,15 +30,15 @@ function setup({ disabled = false, can = true } = {}) {
 
 test('discovery lists only business actions the identity can describe, and eligible records use the real conditions', async () => {
   const { adapter, actx } = setup();
-  const list = await adapter.queries[0].run({}, actx);
+  const list = await adapter.queries.find(q => q.name === 'module_actions_list').run({}, actx);
   assert.deepEqual(list.actions.map((a) => [a.moduleKey, a.entity, a.action, a.maxRecords]), [['custom.ops', 'orden', 'cerrar', 100]]);
-  const eligible = await adapter.queries[1].run({ moduleKey: 'custom.ops', entity: 'orden', action: 'cerrar' }, actx);
+  const eligible = await adapter.queries.find(q => q.name === 'module_action_eligible').run({ moduleKey: 'custom.ops', entity: 'orden', action: 'cerrar' }, actx);
   assert.deepEqual(eligible.records.map((r) => r.id), [ID1]);
 });
 
 test('a company without the module, or an identity without access, gets nothing', async () => {
-  assert.equal((await setup({ disabled: true }).adapter.queries[0].run({}, setup().actx)).total, 0);
-  await assert.rejects(setup({ can: false }).adapter.queries[1].run({ moduleKey: 'custom.ops', entity: 'orden', action: 'cerrar' }, setup().actx), /No tienes acceso/);
+  assert.equal((await setup({ disabled: true }).adapter.queries.find(q => q.name === 'module_actions_list').run({}, setup().actx)).total, 0);
+  await assert.rejects(setup({ can: false }).adapter.queries.find(q => q.name === 'module_action_eligible').run({ moduleKey: 'custom.ops', entity: 'orden', action: 'cerrar' }, setup().actx), /No tienes acceso/);
 });
 
 test('prepare enforces limit, parameters and eligibility, and binds exact records and parameters', async () => {

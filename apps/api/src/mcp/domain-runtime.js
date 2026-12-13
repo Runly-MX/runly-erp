@@ -2,6 +2,7 @@ import { accessFor, liveGrant } from './access.js';
 import { createMcpState, wire, digest, transactionClient } from './state.js';
 import { insist } from './config.js';
 import { parameterSchema } from './contracts.js';
+import { createDurableExecution } from './durable-execution.js';
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -24,6 +25,7 @@ export function decided(p, approved) {
 export const isSensitive =(adapter, definition, input) => typeof adapter.sensitive === 'function' ? Boolean(adapter.sensitive(definition, input)) : adapter.sensitive === true;
 
 export function createDomainRuntime({ prisma, config, registry }) {
+  const durable = createDurableExecution({ prisma });
   async function context(auth, companyId, moduleKey, permission, scope, db = prisma) {
     const grant = await liveGrant(auth, db, prisma);
     insist(grant && !grant.payload.revoked && grant.payload.resource === config.resource && grant.payload.authUserId === auth.authUserId, 'invalid_token', 'Conexión revocada.', 401);
@@ -31,7 +33,7 @@ export function createDomainRuntime({ prisma, config, registry }) {
     insist((auth.scopes ?? grant.payload.scopes).includes(scope) && grant.payload.scopes.includes(scope), 'insufficient_scope', 'Se requiere consentimiento para este dominio.', 403);
     const access = accessFor(auth, db, prisma), actx = await access.company(auth.authUserId, companyId, permission);
     await access.module(actx, moduleKey);
-    return { ...actx, actorProfile: actx.profile, mcpScopes: grant.payload.scopes.filter(scope => (auth.scopes ?? grant.payload.scopes).includes(scope)) };
+    return { ...actx, actorProfile: actx.profile, mcpIdentity: { ownerId: auth.authUserId, grantId: auth.grantId, companyId }, mcpScopes: grant.payload.scopes.filter(scope => (auth.scopes ?? grant.payload.scopes).includes(scope)) };
   }
   function operation(adapter, key, write) {
     const definition = (write ? adapter.actions : adapter.queries).find(item => (item.key ?? item.name) === key);
@@ -121,6 +123,7 @@ export function createDomainRuntime({ prisma, config, registry }) {
     return { approved };
   }
   async function commit(moduleKey, scope, args, auth) {
+    if (registry.create(moduleKey, prisma).execution === 'durable-dispatch') return commitIndependent(moduleKey, scope, args, auth);
     // Retry only transactions PostgreSQL rolled back for serialization. All
     // exposed adapters write DB data/outbox jobs; they make no direct external
     // calls. Queued notifications and their recipients are disclosed for approval.
@@ -146,6 +149,45 @@ export function createDomainRuntime({ prisma, config, registry }) {
       if (serialized && attempt < 2) continue;
       insist(!serialized, 'resource_conflict', 'Hubo cambios concurrentes. Reintenta el mismo commit.', 409);
       throw error;
+    }
+  }
+  async function commitIndependent(moduleKey, scope, args, auth) {
+    const binding = { authUserId: auth.authUserId, grantId: auth.grantId, companyId: args.companyId, moduleKey, scope };
+    const authorize = async p => {
+      const ctx = await proposalContext({ ...p, scopes: auth.scopes });
+      ctx.actx.mcpOperationId = args.proposalId;
+      return ctx;
+    };
+    const existing = await durable.get(args.proposalId, binding);
+    if (existing) {
+      const { adapter, actx } = await authorize(existing.value);
+      // Receipt delivery re-checks domain/record access, even after completion.
+      await adapter.authorizeRecovery(existing.value.prepared.input, actx);
+      if (existing.value.state === 'completed') return existing.value.result;
+      const recovered = await adapter.recover(existing.value.prepared.input, actx);
+      return recovered ? durable.finish(args.proposalId, binding, { operation: existing.value.operation, result: wire({ ...recovered, operationId: args.proposalId, recovered: true }) }) : durable.pending(existing.value);
+    }
+    const claim = await durable.reserve(args.proposalId, binding, async db => {
+      const state = createMcpState(db);
+      await state.lock('grant', auth.grantId);
+      const row = await state.lock('proposal', args.proposalId), p = row.payload;
+      insist(p.version === 2 && Object.keys(binding).every(k => p[k] === binding[k]), 'proposal_mismatch', 'Propuesta no disponible.', 403);
+      insist(p.approved && !p.rejected, 'approval_required', 'Aprueba la propuesta en Runly antes de ejecutarla.', 403);
+      const { adapter, definition, actx } = await proposalContext({ ...p, scopes: auth.scopes }, db);
+      const fresh = await prepareDefinition(adapter, definition, p.input, actx);
+      insist(fingerprint(fresh) === p.fingerprint, 'proposal_stale', 'El recurso cambió. Prepara otra propuesta.', 409);
+      return p;
+    });
+    if (!claim.dispatch) return durable.pending(claim.value);
+    try {
+      const { adapter, definition, actx } = await authorize(claim.value);
+      await adapter.authorizeRecovery(claim.value.prepared.input, actx);
+      const result = await definition.execute(claim.value.prepared.input, actx);
+      // Failure here leaves a durable claim. A retry reads the domain receipt;
+      // it never calls execute again, even when the inner transaction committed.
+      return await durable.finish(args.proposalId, binding, { operation: claim.value.operation, result: wire({ ...result, operationId: args.proposalId }) });
+    } catch {
+      return durable.pending(claim.value);
     }
   }
   return { run, proposalInfo, approve };

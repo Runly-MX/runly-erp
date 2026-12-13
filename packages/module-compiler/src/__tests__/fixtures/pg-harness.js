@@ -11,7 +11,7 @@ export const url = process.env.RUNLY_COMPUTED_TEST_DATABASE_URL
 export const A = '0192f000-0000-7000-8000-00000000000a'
 export const B = '0192f000-0000-7000-8000-00000000000b'
 
-export async function mount(pool, definition) {
+export async function mount(pool, definition, { auditBackend = null } = {}) {
   pg.types.setTypeParser(1082, (value) => value)
   const dir = await mkdtemp(join(process.cwd(), '.tmp-computed-'))
   const compiled = compileModule(definition)
@@ -43,7 +43,7 @@ export async function mount(pool, definition) {
       const client = await pool.connect()
       try { await client.query('BEGIN'); const result = await fn(build(client)); await client.query('COMMIT'); return result } catch (error) { await client.query('ROLLBACK'); throw error } finally { client.release() }
     },
-    auditLog: {
+    auditLog: auditBackend ? auditBackend(db) : {
       create: async ({ data }) => { const row = { id: `a${audit.length + 1}`, createdAt: new Date(), ...data }; audit.push(row); return row },
       update: async ({ where, data }) => Object.assign(audit.find((row) => row.id === where.id), data),
       findFirst: async ({ where }) => audit.filter((row) => row.entityType === where.entityType && row.companyId === where.companyId && row.metadata?.scope === where.metadata?.equals).at(-1) ?? null,
@@ -55,7 +55,7 @@ export async function mount(pool, definition) {
   const services = { forRequest: () => ({ call: async (key, args) => { calls.push({ key, args }); return { ok: true } } }) }
   const slug = definition.key.split('.').pop()
   // company: tenant id; permissions: undefined = administrator, otherwise the granted keys.
-  const client = async (entity, company, permissions, user = { id: '0192f000-0000-7000-8000-0000000000aa', displayName: 'Ana Pruebas' }) => {
+  const client = async (entity, company, permissions, user = { id: '0192f000-0000-7000-8000-0000000000aa', displayName: 'Ana Pruebas' }, vars = {}) => {
     const pascal = entity[0].toUpperCase() + entity.slice(1)
     const factory = (await import(pathToFileURL(join(dir, `api/${entity}-routes.js`))))[`create${pascal}Router`]
     const router = factory({ prisma: build(pool), moduleContext: { moduleKey: definition.key, services }, requirePermission: () => async (c, next) => {
@@ -63,6 +63,7 @@ export async function mount(pool, definition) {
       c.set('userContext', { profile: user })
       c.set('userId', user.id)
       c.set('tenantContext', { isAdmin: permissions === undefined, permissionSet: new Set(permissions ?? []) })
+      for (const [key, value] of Object.entries(vars)) c.set(key, value)
       await next()
     } })
     return async (method, path, body) => {

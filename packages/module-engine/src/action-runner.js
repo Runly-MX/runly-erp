@@ -32,6 +32,12 @@ async function digest(text) {
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+function canonicalRecord(value) {
+  if (Array.isArray(value)) return value.map(canonicalRecord)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalRecord(value[key])]))
+  return value
+}
+
 export function createActionRunner(config) {
   const { moduleKey, slug, entity, actions, events = {}, services, schemas = {}, names = {}, restricted = {}, prisma, automations = null } = config
   const byKey = new Map(actions.map((action) => [action.key, action]))
@@ -156,8 +162,12 @@ export function createActionRunner(config) {
         const meta = existing.metadata ?? {}
         // The same key with another request (other records or data) is a client bug, never a replay.
         if (meta.fingerprint && meta.fingerprint !== fingerprint) throw new ActionError(422, 'IDEMPOTENCY_KEY_REUSED', 'Esa clave de idempotencia ya se usó con otra solicitud. Usa una clave nueva para cada operación distinta.')
-        if (meta.status === 'done') return { replay: existing.after ?? null }
+        if (meta.status === 'done' && existing.after) return { replay: existing.after }
         if (Date.now() - new Date(existing.createdAt).getTime() < STALE_CLAIM_MS) throw new ActionError(409, 'ACTION_IN_PROGRESS', 'Esta acción ya se está ejecutando. Espera un momento y vuelve a intentar.')
+        // A stale claim may already have committed one or more records. Time
+        // passing is not evidence of rollback; replaying could duplicate creates,
+        // notifications or automations. Preserve the execution for reconciliation.
+        throw new ActionError(409, 'ACTION_RECONCILIATION_REQUIRED', 'El resultado de esta ejecución es incierto. Revisa su identificador antes de iniciar otra operación.', { executionId: meta.executionId ?? existing.entityId })
       }
       const row = await tx.auditLog.create({ data: entry })
       return { row }
@@ -204,6 +214,11 @@ export function createActionRunner(config) {
     async function processRecord(db, id) {
       const svc = services(db)
       const record = noRecord ? {} : await lockAndLoad(db, svc, id, companyId, action.steps[0]?.op === 'setEnabled' && action.steps[0].enabled === true).catch((error) => { if (error?.status === 404) fail('NOT_FOUND', 'El registro ya no existe o no es accesible.'); throw error })
+      const mcp = c?.get?.('mcpExecution')
+      if (mcp && !noRecord) {
+        const actual = await digest(JSON.stringify(canonicalRecord(JSON.parse(JSON.stringify(record)))))
+        if (!mcp.recordFingerprints?.[id] || mcp.recordFingerprints[id] !== actual) fail('RECORD_CHANGED', 'El registro cambió después de preparar la operación. Revisa una propuesta nueva.')
+      }
       const context = actionContext({ ...ctxBase, record })
       if (!noRecord) {
         if (evaluateCondition(action.visibleWhen, context, types) !== true) fail('NOT_AVAILABLE', 'La acción no aplica a este registro.')
