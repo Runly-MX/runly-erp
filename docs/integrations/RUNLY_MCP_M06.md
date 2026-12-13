@@ -122,7 +122,9 @@ El helper reutiliza imágenes cacheadas y su transporte local existente; nunca r
 
 ## Recursos, publicación y gates pendientes
 
-[Recursos finales](RUNLY_MCP_M06_RESOURCES.json): cada ejecución creó y retiró dos contenedores, una red, un volumen Storage y dos puentes loopback, con labels/rotación de logs. PostgreSQL en tmpfs; ningún recurso propio permanece. Se conservaron únicamente código, pruebas, esta documentación y evidencia sintética pequeña. Las imágenes PostgreSQL/Storage ya existentes y servicios ajenos permanecen por ser compartidos. La evidencia distingue tamaño lógico de DB/originales y bytes exclusivos de contenedor; no mide asignación física del volumen ni espacio Windows recuperado por eliminarlo. No hubo purga ni compactación VHDX.
+[Recursos finales](RUNLY_MCP_M06_RESOURCES.json): cada ejecución creó y retiró dos contenedores, una red, un volumen Storage y dos puentes loopback, con labels/rotación de logs. PostgreSQL en tmpfs; ningún recurso Docker propio permanece. Se conservan código, pruebas, esta documentación y evidencia sintética pequeña. Las imágenes PostgreSQL/Storage ya existentes y servicios ajenos permanecen por ser compartidos. La evidencia distingue tamaño lógico de DB/originales y bytes exclusivos de contenedor; no mide asignación física del volumen ni espacio Windows recuperado por eliminarlo. No hubo purga ni compactación VHDX.
+
+Excepción de cierre: permanecen 11 registros/scripts de diagnóstico privados regenerables, 279,068 bytes, fuera de Git. La revisión automática rechazó la operación de eliminación con «blocked by policy», sin otra explicación. No se intentó eludir esa decisión. Su limpieza queda pendiente de intervención autorizada; no son contenedores, volúmenes ni bases abandonadas. Los recursos operativos anteriores de M05-C no se modificaron.
 
 Se realizaron 14 ejecuciones secuenciales del mismo laboratorio acotado, incluyendo correcciones de fixtures y tres regresiones anteriores; sus finally retiraron los recursos también al fallar. La enumeración final por label de propietario encontró cero contenedores, redes y volúmenes. Libre Windows inicial: C 403,271,266,304 / D 350,407,036,928 bytes; medición de cierre y tamaños en el JSON de recursos. Los cambios de espacio de otras sesiones no se atribuyen a M06.
 
@@ -130,4 +132,4 @@ Para el piloto, el propietario debe identificar digest/candidato realmente activ
 
 Pendientes: diagnóstico M05-D por el propietario, publicación y despliegue explícitos, kit de cuenta comercial más casos M06 de snapshot/grupo/importación/recibo, verticales de todos los tipos de Compras en M07 y carga sostenida de producción. Esta entrega no extiende el alcance a M07 ni convierte esos gates en aprobados.
 
-Al cierre, `origin/main` seguía en `113b856da`; M06 permanecía únicamente en commits locales. No se inició una publicación para resolver esa diferencia.
+En la última comprobación, `origin/main` seguía en `113b856da`; M06 permanecía únicamente en commits locales `2d2238a8d` y `64c2e3165`. No se inició una publicación para resolver esa diferencia.

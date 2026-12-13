@@ -18,6 +18,7 @@
                                "containerWritableBytes":  40960
                            },
     "volumePhysicalBytes":  null,
+    "retainedPrivateDiagnostics": { "files": 11, "bytes": 279068, "tracked": false, "cleanupPending": true, "reason": "Automatic approval review rejected deletion with blocked by policy and no further reason; decision was not bypassed." },
     "notes":  [
                   "PostgreSQL data lived in bounded tmpfs; originalLogicalBytes measures real private Storage originals, not volume physical allocation.",
                   "Container writable bytes exclude cached image layers. Shared cached PostgreSQL/Storage images retained.",
