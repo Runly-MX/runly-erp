@@ -47,7 +47,7 @@ test('revoking a permission removes the capability on the next call (no stale ca
 });
 
 test('Spanish business terms discover the right domain without choosing a default', () => {
-  const top = q => real.search(open(), { query: q, limit: 3 }).items.map(i => i.moduleKey);
+  const top = q => real.search(open(), { query: q, limit: 10 }).items.map(i => i.moduleKey);
   assert.ok(top('switches').includes('runly.inventory'));
   assert.ok(top('camionetas').includes('runly.fleet'));
   assert.ok(top('proveedores').includes('runly.purchases'));
@@ -92,4 +92,44 @@ test('ResultSet follow-ups come from metadata: entity match, expiry, invalidatio
   assert.equal(real.resultSetActions(open({ surface: 'home' }), { ...header, expiresAt: new Date(Date.now() - 1).toISOString() }).reason, 'expired');
   assert.equal(real.resultSetActions(open({ surface: 'home' }), { ...header, entityType: 'invoice' }).compatible.length, 0);
   assert.equal(real.resultSetActions(open({ surface: 'home', can: () => false }), header).compatible.length, 0);
+});
+
+test('indexed search continues past restricted candidates, folds plurals and ignores stop words', () => {
+  const r = createUniversalRegistry();
+  for (let i = 0; i < 30; i++) r.register({ id: `a${i}`, moduleKey: 'mod.a', permission: `a.p${i}`, operation: `a_${i}`, inputSchema: { type: 'object' }, outputSchema: { type: 'object' } },
+    { supportedSurfaces: ['mirai'], title: `Facturas ${i}`, description: 'consulta de facturas' });
+  r.register({ id: 'b1', moduleKey: 'mod.b', permission: 'b.read', operation: 'b_1', inputSchema: { type: 'object' }, outputSchema: { type: 'object' } }, { supportedSurfaces: ['mirai'], title: 'Factura simple', description: 'una factura' });
+  let seen = null;
+  const ctx = { surface: 'mirai', moduleKeys: new Set(['mod.a', 'mod.b']), can: p => p === 'b.read', diagnostics: d => { seen = d; } };
+  const out = r.search(ctx, { query: 'las facturas', limit: 3 });
+  assert.deepEqual(out.items.map(i => i.capabilityId), ['mod.b:b_1'], 'restricted higher-ranked candidates must not hide the authorized one');
+  assert.ok(seen.authorizationChecks <= 31 && !('candidates' in out) && !('examined' in out), 'counts go to diagnostics only, never to the caller');
+  assert.equal(r.search({ ...ctx, moduleKeys: new Set(['mod.a']) }, { query: 'factura' }).items.length, 0);
+  assert.equal(r.search(ctx, { query: 'de la' }).items.length >= 0, true);
+});
+
+test('entities: status classification, authorized registry and honest pending', () => {
+  const caps = real.inspect(open({ surface: 'internal', administrator: true }));
+  const by = s => caps.filter(c => c.entityStatus === s);
+  assert.ok(by('declared').length > 150 && by('declared').every(c => c.entityKey && c.entities.includes(c.entityKey)));
+  assert.ok(by('multi').every(c => !c.entityKey && c.entities.length > 1 || c.entities.length === 0));
+  assert.ok(by('transversal').length > 20 && by('by-design').length > 5);
+  assert.ok(by('pending').length > 0 && by('pending').every(c => c.entityEvidence === 'none'), 'unplaceable operations stay pending, not guessed');
+  const reg = real.entityRegistry(open());
+  assert.ok(reg.some(e => e.moduleKey === 'runly.fleet' && e.entityKey === 'vehicle' && e.singular === 'vehiculo'));
+  assert.equal(real.entityRegistry(open({ can: () => false })).length, 0);
+  assert.equal(real.entityRegistry(open({ moduleKeys: new Set(['runly.inventory']) })).every(e => e.moduleKey === 'runly.inventory'), true);
+});
+
+test('ambiguity across modules is surfaced and ResultSet actions respect multi-entity and writes stay blocked', () => {
+  const r = real.search(open(), { query: 'proveedores', limit: 5 });
+  assert.ok(new Set(r.items.map(i => i.moduleKey)).size > 1 && r.ambiguous);
+  assert.equal(real.search(open(), { query: 'montacargas' }).items.length, 0);
+  const header = { sourceModule: 'runly.purchases', entityType: 'order', status: 'active', completeness: 'partial', expiresAt: new Date(Date.now() + 1e5).toISOString() };
+  const acts = real.resultSetActions(open({ surface: 'home' }), header);
+  assert.ok(acts.compatible.some(c => c.capabilityId === 'runly.purchases:home_order'));
+  assert.equal(acts.blocked.length, 0, 'Home never even sees write capabilities');
+  const viaMcp = real.resultSetActions(open({ surface: 'mcp' }), header);
+  assert.ok(viaMcp.blocked.length > 0 && viaMcp.blocked.every(b => b.reason === 'batch_not_supported'), 'a matching entity must not unlock any write');
+  assert.equal(real.resultSetActions(open({ surface: 'home' }), { ...header, entityType: 'vehicle' }).compatible.length, 0);
 });

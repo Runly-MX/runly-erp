@@ -2,6 +2,8 @@
 
 Verdict: **MI02-A1 PARTIAL. NOT READY for MI02-A2 as-is: READY WITH CONDITIONS** (see Conditions). Local only, unpushed. MI01 candidate untouched.
 
+> Superseded by 38-MI02A1-FINAL-CLOSURE.md.
+
 Generated evidence (re-run to refresh): `node scripts/mirai-mi02a1/matrix.mjs` -> `evidence/mi02a1-parity-matrix.csv`; `perf.mjs` -> `evidence/mi02a1-scale.json`; `scenarios.mjs` -> `evidence/mi02a1-scenarios.md`.
 
 ## Blocked / not simulated

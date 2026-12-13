@@ -1,128 +1,420 @@
-[
- {
-  "capabilities": 10,
-  "tokensA_allSchemas": 934,
-  "tokensB_summaryCatalog": 121,
-  "tokensC_progressive": 542,
-  "tokensD_knownDomain": 342,
-  "tokensE_resultSet": 193,
-  "steps": {
-   "C": 3,
-   "D": 2,
-   "E": 2
+{
+ "synthetic": [
+  {
+   "capabilities": 10,
+   "legacy": {
+    "firstCallMs": 2.69,
+    "p50": 14.704,
+    "p95": 14.704,
+    "p99": 14.704,
+    "heapKB": 368,
+    "authChecksPerSearch": 20,
+    "examinedPerSearch": 10,
+    "tokensDiscoveryReply": 677,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 1
+   },
+   "indexed": {
+    "firstCallMs": 2.18,
+    "p50": 0.787,
+    "p95": 0.787,
+    "p99": 0.787,
+    "heapKB": 166,
+    "authChecksPerSearch": 12,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 719,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 1
+   }
   },
-  "p50ms": 1.611,
-  "p95ms": 1.611,
-  "concurrent50ms": 3.96,
-  "heapDeltaKB": -9222,
-  "authCallsPerSearch": 10,
-  "sql": 0,
-  "accuracyTop5": 1,
-  "schemasRequested": 1
- },
- {
-  "capabilities": 50,
-  "tokensA_allSchemas": 4689,
-  "tokensB_summaryCatalog": 612,
-  "tokensC_progressive": 547,
-  "tokensD_knownDomain": 342,
-  "tokensE_resultSet": 193,
-  "steps": {
-   "C": 3,
-   "D": 2,
-   "E": 2
+  {
+   "capabilities": 50,
+   "legacy": {
+    "firstCallMs": 1.18,
+    "p50": 0.702,
+    "p95": 0.767,
+    "p99": 0.767,
+    "heapKB": 477,
+    "authChecksPerSearch": 67,
+    "examinedPerSearch": 50,
+    "tokensDiscoveryReply": 681,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 3
+   },
+   "indexed": {
+    "firstCallMs": 1.61,
+    "p50": 0.172,
+    "p95": 0.358,
+    "p99": 0.358,
+    "heapKB": 227,
+    "authChecksPerSearch": 5,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 722,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 3
+   }
   },
-  "p50ms": 0.377,
-  "p95ms": 0.377,
-  "concurrent50ms": 13.14,
-  "heapDeltaKB": 4672,
-  "authCallsPerSearch": 50,
-  "sql": 0,
-  "accuracyTop5": 1,
-  "schemasRequested": 1
- },
- {
-  "capabilities": 100,
-  "tokensA_allSchemas": 9381,
-  "tokensB_summaryCatalog": 1224,
-  "tokensC_progressive": 547,
-  "tokensD_knownDomain": 342,
-  "tokensE_resultSet": 193,
-  "steps": {
-   "C": 3,
-   "D": 2,
-   "E": 2
+  {
+   "capabilities": 100,
+   "legacy": {
+    "firstCallMs": 1.27,
+    "p50": 1.081,
+    "p95": 1.355,
+    "p99": 1.355,
+    "heapKB": 743,
+    "authChecksPerSearch": 117,
+    "examinedPerSearch": 100,
+    "tokensDiscoveryReply": 681,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 6
+   },
+   "indexed": {
+    "firstCallMs": 1.75,
+    "p50": 0.187,
+    "p95": 0.666,
+    "p99": 0.666,
+    "heapKB": 409,
+    "authChecksPerSearch": 3,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 722,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 6
+   }
   },
-  "p50ms": 0.436,
-  "p95ms": 0.55,
-  "concurrent50ms": 14.74,
-  "heapDeltaKB": 4721,
-  "authCallsPerSearch": 100,
-  "sql": 0,
-  "accuracyTop5": 1,
-  "schemasRequested": 1
- },
- {
-  "capabilities": 250,
-  "tokensA_allSchemas": 23529,
-  "tokensB_summaryCatalog": 3135,
-  "tokensC_progressive": 547,
-  "tokensD_knownDomain": 342,
-  "tokensE_resultSet": 193,
-  "steps": {
-   "C": 3,
-   "D": 2,
-   "E": 2
+  {
+   "capabilities": 250,
+   "legacy": {
+    "firstCallMs": 3.55,
+    "p50": 4.438,
+    "p95": 9.186,
+    "p99": 9.186,
+    "heapKB": 1968,
+    "authChecksPerSearch": 267,
+    "examinedPerSearch": 250,
+    "tokensDiscoveryReply": 683,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 15
+   },
+   "indexed": {
+    "firstCallMs": 3.06,
+    "p50": 0.301,
+    "p95": 0.487,
+    "p99": 0.487,
+    "heapKB": 776,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 724,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 15
+   }
   },
-  "p50ms": 0.639,
-  "p95ms": 1.818,
-  "concurrent50ms": 33.59,
-  "heapDeltaKB": -3082,
-  "authCallsPerSearch": 250,
-  "sql": 0,
-  "accuracyTop5": 1,
-  "schemasRequested": 1
- },
- {
-  "capabilities": 500,
-  "tokensA_allSchemas": 47161,
-  "tokensB_summaryCatalog": 6371,
-  "tokensC_progressive": 550,
-  "tokensD_knownDomain": 342,
-  "tokensE_resultSet": 193,
-  "steps": {
-   "C": 3,
-   "D": 2,
-   "E": 2
+  {
+   "capabilities": 500,
+   "legacy": {
+    "firstCallMs": 4.96,
+    "p50": 3.391,
+    "p95": 5.361,
+    "p99": 5.71,
+    "heapKB": 3363,
+    "authChecksPerSearch": 517,
+    "examinedPerSearch": 500,
+    "tokensDiscoveryReply": 683,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 30
+   },
+   "indexed": {
+    "firstCallMs": 4.7,
+    "p50": 0.316,
+    "p95": 0.838,
+    "p99": 3.433,
+    "heapKB": 1517,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 724,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 30
+   }
   },
-  "p50ms": 1.361,
-  "p95ms": 2.64,
-  "concurrent50ms": 66.24,
-  "heapDeltaKB": 3723,
-  "authCallsPerSearch": 500,
-  "sql": 0,
-  "accuracyTop5": 1,
-  "schemasRequested": 1
- },
- {
-  "capabilities": 1000,
-  "tokensA_allSchemas": 94431,
-  "tokensB_summaryCatalog": 12847,
-  "tokensC_progressive": 550,
-  "tokensD_knownDomain": 342,
-  "tokensE_resultSet": 193,
-  "steps": {
-   "C": 3,
-   "D": 2,
-   "E": 2
+  {
+   "capabilities": 1000,
+   "legacy": {
+    "firstCallMs": 16.61,
+    "p50": 7.26,
+    "p95": 11.915,
+    "p99": 12.284,
+    "heapKB": 6746,
+    "authChecksPerSearch": 1017,
+    "examinedPerSearch": 1000,
+    "tokensDiscoveryReply": 683,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 59
+   },
+   "indexed": {
+    "firstCallMs": 12.96,
+    "p50": 0.504,
+    "p95": 2.235,
+    "p99": 3.597,
+    "heapKB": 2938,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 724,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 59
+   }
   },
-  "p50ms": 2.568,
-  "p95ms": 3.42,
-  "concurrent50ms": 137.86,
-  "heapDeltaKB": 10886,
-  "authCallsPerSearch": 1000,
-  "sql": 0,
-  "accuracyTop5": 1,
-  "schemasRequested": 1
+  {
+   "capabilities": 2500,
+   "legacy": {
+    "firstCallMs": 17.3,
+    "p50": 17.149,
+    "p95": 21.966,
+    "p99": 25.918,
+    "heapKB": 17959,
+    "authChecksPerSearch": 2517,
+    "examinedPerSearch": 2500,
+    "tokensDiscoveryReply": 687,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 148
+   },
+   "indexed": {
+    "firstCallMs": 28.97,
+    "p50": 0.612,
+    "p95": 1.209,
+    "p99": 2.281,
+    "heapKB": 7470,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 728,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 148
+   }
+  },
+  {
+   "capabilities": 5000,
+   "legacy": {
+    "firstCallMs": 23.24,
+    "p50": 43.673,
+    "p95": 69.077,
+    "p99": 103.927,
+    "heapKB": 6607,
+    "authChecksPerSearch": 5017,
+    "examinedPerSearch": 5000,
+    "tokensDiscoveryReply": 687,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 295
+   },
+   "indexed": {
+    "firstCallMs": 62.32,
+    "p50": 1.243,
+    "p95": 2.705,
+    "p99": 3.506,
+    "heapKB": 14871,
+    "authChecksPerSearch": 2,
+    "examinedPerSearch": 6,
+    "tokensDiscoveryReply": 728,
+    "top1": 1,
+    "top3": 1,
+    "top5": 1,
+    "samples": 295
+   }
+  }
+ ],
+ "restricted": [
+  {
+   "capabilities": 10,
+   "tokensA_allSchemas": 981,
+   "tokensB_summary": 121,
+   "tokensC_progressive": 1096,
+   "tokensD_knownDomain": 355,
+   "tokensE_resultSet": 193
+  },
+  {
+   "capabilities": 100,
+   "tokensA_allSchemas": 9847,
+   "tokensB_summary": 1224,
+   "tokensC_progressive": 1104,
+   "tokensD_knownDomain": 627,
+   "tokensE_resultSet": 193
+  },
+  {
+   "capabilities": 1000,
+   "tokensA_allSchemas": 99097,
+   "tokensB_summary": 12847,
+   "tokensC_progressive": 1110,
+   "tokensD_knownDomain": 627,
+   "tokensE_resultSet": 193
+  },
+  {
+   "capabilities": 5000,
+   "tokensA_allSchemas": 498231,
+   "tokensB_summary": 66981,
+   "tokensC_progressive": 1117,
+   "tokensD_knownDomain": 630,
+   "tokensE_resultSet": 193
+  },
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 0.72,
+   "p95": 0.72,
+   "authChecksPerSearch": 50,
+   "examinedPerSearch": 1000,
+   "recallOfAuthorizedTarget": 1
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 0.757,
+   "p95": 0.757,
+   "authChecksPerSearch": 2,
+   "examinedPerSearch": 6,
+   "recallOfAuthorizedTarget": 1
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 2.281,
+   "p95": 3.663,
+   "authChecksPerSearch": 250,
+   "examinedPerSearch": 5000,
+   "recallOfAuthorizedTarget": 1
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "scenario": "restricted-2-of-40-modules",
+   "p50": 2.182,
+   "p95": 8.053,
+   "authChecksPerSearch": 2,
+   "examinedPerSearch": 6,
+   "recallOfAuthorizedTarget": 1
+  }
+ ],
+ "concurrency": [
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "concurrent": 1,
+   "totalMs": 85.3,
+   "perSearchP95": 10.662
+  },
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "concurrent": 10,
+   "totalMs": 665.5,
+   "perSearchP95": 8.448
+  },
+  {
+   "capabilities": 1000,
+   "impl": "legacy",
+   "concurrent": 50,
+   "totalMs": 3181.7,
+   "perSearchP95": 8.357
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "concurrent": 1,
+   "totalMs": 6.7,
+   "perSearchP95": 0.947
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "concurrent": 10,
+   "totalMs": 37.5,
+   "perSearchP95": 0.618
+  },
+  {
+   "capabilities": 1000,
+   "impl": "indexed",
+   "concurrent": 50,
+   "totalMs": 117.3,
+   "perSearchP95": 0.409
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "concurrent": 1,
+   "totalMs": 341,
+   "perSearchP95": 36.164
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "concurrent": 10,
+   "totalMs": 3792.9,
+   "perSearchP95": 43.306
+  },
+  {
+   "capabilities": 5000,
+   "impl": "legacy",
+   "concurrent": 50,
+   "totalMs": 24316.6,
+   "perSearchP95": 61.607
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "concurrent": 1,
+   "totalMs": 37,
+   "perSearchP95": 6.186
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "concurrent": 10,
+   "totalMs": 274.1,
+   "perSearchP95": 4.283
+  },
+  {
+   "capabilities": 5000,
+   "impl": "indexed",
+   "concurrent": 50,
+   "totalMs": 1109,
+   "perSearchP95": 3.881
+  }
+ ],
+ "real": {
+  "mcpTools": 74,
+  "searches": 8,
+  "p50": 0.114,
+  "p95": 12.195,
+  "authChecksPerSearch": 3,
+  "examinedPerSearch": 6.6
  }
-]
+}

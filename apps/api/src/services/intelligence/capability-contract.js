@@ -37,13 +37,17 @@ export function normalizeCapability(definition,metadata,knownEntities){
   if(!['none','technical','business-on-confirmation','business','configuration'].includes(sideEffectLevel)||operationKind==='read'&&['business','business-on-confirmation','configuration'].includes(sideEffectLevel))throw Error('Read capability cannot acquire business mutations');
   const entityKey=metadata.entityKey??null;
   if(entityKey&&!knownEntities.has(`${definition.moduleKey}:${entityKey}`))throw Error('Unknown capability entity');
+  const entityStatus=metadata.entityStatus??(entityKey?'declared':'pending');
+  if(!['declared','multi','transversal','by-design','pending'].includes(entityStatus)||entityStatus==='declared'&&!entityKey)throw Error('Invalid entity classification');
+  const entityList=[...new Set(metadata.entities??(entityKey?[entityKey]:[]))];
+  if(entityList.some(e=>!knownEntities.has(`${definition.moduleKey}:${e}`)))throw Error('Unknown capability entity');
   const requiredPermissions=[...new Set([definition.permission,definition.readPermission,...metadata.requiredPermissions??[]].filter(Boolean))];
   if(requiredPermissions.some(p=>typeof p!=='string'||!identifier.test(p)))throw Error('Invalid capability permissions');
   return {
-    schemaVersion:CAPABILITY_SCHEMA_VERSION,capabilityId,moduleKey:definition.moduleKey,entityKey,operation:definition.operation,
+    schemaVersion:CAPABILITY_SCHEMA_VERSION,capabilityId,moduleKey:definition.moduleKey,entityKey,entityStatus,entities:entityList,entityEvidence:metadata.entityEvidence??'none',operation:definition.operation,
     operationKind,purpose:metadata.purpose??'get',title:String(metadata.title??definition.operation).slice(0,160),description:String(metadata.description??metadata.title??definition.operation).slice(0,1200),
     moduleTitle:String(metadata.moduleTitle??definition.moduleKey).slice(0,100),category:metadata.category??definition.moduleKey,
-    aliases:[...new Set(metadata.aliases??[])].map(String).slice(0,100),supportedLocales:metadata.supportedLocales??['es'],
+    aliases:[...new Set(metadata.aliases??[])].map(String).slice(0,100),weakAliases:[...new Set(metadata.weakAliases??[])].map(String).slice(0,100),supportedLocales:metadata.supportedLocales??['es'],
     supportedFilters:metadata.supportedFilters??[],supportedOperators:metadata.supportedOperators??[],supportedAggregations:metadata.supportedAggregations??[],supportedSort:metadata.supportedSort??{customizable:false,fields:[]},
     pagination:metadata.pagination??null,requiredPermissions,authorizationScope:metadata.authorizationScope??{company:true,records:'service',fields:'service',areas:'service'},
     dataClasses:metadata.dataClasses??['business'],supportedSurfaces:[...new Set(metadata.supportedSurfaces)],

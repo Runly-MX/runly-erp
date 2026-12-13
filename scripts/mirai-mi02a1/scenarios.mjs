@@ -22,7 +22,7 @@ for (const [name, q, mod, kind, note] of S) {
   const inMod = hits.filter(h => h.moduleKey === mod);
   const discovered = inMod.length > 0;
   const op = kind === 'write' ? inMod.find(h => h.operationKind === 'modification') : inMod.find(h => h.operationKind === 'read');
-  const contract = op ? `top-ranked: ${op.capabilityId}` : 'none found';
+  const contract = op ? `candidate: ${op.capabilityId}` : 'none found';
   const exec = !op ? 'no' : kind === 'write' ? 'proposal only (human approval)' : 'read via MCP/MirAI';
   rows.push(`| ${name} | ${discovered ? 'approved' : kind === 'write' ? 'absent (expected: capability does not exist yet)' : 'FAILED'} | ${contract} | permission-gated (catalog) | ${exec} | ${note} |`);
 }

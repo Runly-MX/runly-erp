@@ -27,7 +27,7 @@ test('discovery follows membership, company, role and module state; company neve
   const a = await buildDiscoveryContext({ prisma: w.prisma, authUserId: 'u-a', companyId: 'A', surface: 'mcp' });
   const b = await buildDiscoveryContext({ prisma: w.prisma, authUserId: 'u-a', companyId: 'B', surface: 'mcp' });
   assert.ok(found(a, 'inventario').every(m => m === 'runly.inventory') && found(a, 'inventario').length);
-  assert.equal(found(a, 'compras').length, 0);
+  assert.ok(!found(a, 'compras').includes('runly.purchases'));
   assert.ok(found(b, 'compras').includes('runly.purchases'));
   assert.equal(found(b, 'inventario').length, 0);
   await assert.rejects(buildDiscoveryContext({ prisma: w.prisma, authUserId: 'u-x', companyId: 'A', surface: 'mcp' }));

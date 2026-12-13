@@ -114,3 +114,5 @@ Especificación, evidencias, cuotas y rollback: [19](19-MI01C-SPEC.md), [20](20-
 Especificación, configuración y resultado: [22](22-MI01D-SPEC.md), [23](23-MI01D-CONFIGURATION.md), [24](24-MI01D-REPORT.md), [25](25-MI01D-TEST-MATRIX.md).
 
 - 2026-12-13 MI02-A1: reuse the MCP universal registry (no parallel one); prepare+commit collapse into one modification capability; MirAI sees reads only until A2.
+
+- 2026-12-13 MI02-A1 final: entity classifier (not a second registry), indexed discovery with lazy authorization, weak/strong aliases; PG lab prepared not executed. See 38.
