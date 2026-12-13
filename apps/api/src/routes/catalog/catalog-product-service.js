@@ -334,7 +334,12 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
 
   async function getProductById({ companyId, id }) {
     const rows = await prisma.$queryRaw`
-      SELECT p.*, c.name AS category_name
+      SELECT p.*, c.name AS category_name,
+        (EXISTS(SELECT 1 FROM catalog_stock_movement m WHERE m.product_id = p.id AND m.source_type IS DISTINCT FROM 'OPENING_BALANCE')
+          OR EXISTS(SELECT 1 FROM pos_order_line l WHERE l.product_id = p.id)
+          OR EXISTS(SELECT 1 FROM pos_terminal_stock_quota q WHERE q.product_id = p.id)
+          OR EXISTS(SELECT 1 FROM edge_stock_delegation d WHERE d.product_id = p.id)
+          OR EXISTS(SELECT 1 FROM catalog_stock_balance b WHERE b.product_id = p.id AND b.quantity <> 0)) AS unit_locked
       FROM catalog_product p
       LEFT JOIN catalog_category c ON c.id = p.category_id AND c.company_id = p.company_id
       WHERE p.id = ${id}::uuid AND p.company_id = ${companyId}::uuid
@@ -345,7 +350,12 @@ export function createCatalogProductService({ prisma, supabaseAdmin }) {
 
   async function getFullProductById({ companyId, id }) {
     const rows = await prisma.$queryRaw`
-      SELECT p.*, c.name AS category_name
+      SELECT p.*, c.name AS category_name,
+        (EXISTS(SELECT 1 FROM catalog_stock_movement m WHERE m.product_id = p.id AND m.source_type IS DISTINCT FROM 'OPENING_BALANCE')
+          OR EXISTS(SELECT 1 FROM pos_order_line l WHERE l.product_id = p.id)
+          OR EXISTS(SELECT 1 FROM pos_terminal_stock_quota q WHERE q.product_id = p.id)
+          OR EXISTS(SELECT 1 FROM edge_stock_delegation d WHERE d.product_id = p.id)
+          OR EXISTS(SELECT 1 FROM catalog_stock_balance b WHERE b.product_id = p.id AND b.quantity <> 0)) AS unit_locked
       FROM catalog_product p
       LEFT JOIN catalog_category c ON c.id = p.category_id AND c.company_id = p.company_id
       WHERE p.id = ${id}::uuid AND p.company_id = ${companyId}::uuid

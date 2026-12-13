@@ -9,6 +9,7 @@ import { detectFieldConflicts } from './catalogRules.js'
 export const FIELD_LABELS = {
   name: 'Nombre', slug: 'Dirección web', description: 'Descripción', category_id: 'Categoría', attributes: 'Atributos',
   price: 'Precio', compare_price: 'Precio anterior', currency: 'Moneda', sku: 'SKU', barcode: 'Código de barras',
+  quantity_unit: 'Unidad de venta', quantity_min: 'Cantidad mínima', quantity_step: 'Incremento permitido',
   weight: 'Peso', track_stock: 'Controlar existencias', meta_title: 'Título para buscadores',
   meta_description: 'Descripción para buscadores', product_type: 'Tipo', cover_asset_id: 'Imagen', images: 'Imágenes',
 }

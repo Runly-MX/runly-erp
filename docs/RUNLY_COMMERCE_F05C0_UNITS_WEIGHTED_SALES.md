@@ -85,3 +85,34 @@ CP0 (diseños de devolución/corte en Edge permanente, reimpresión, prueba de i
 **Verificación CP1-V.** Online: 13 + 8 pruebas del recorrido; sync 8, refunds 4, commercial 7, quota 5, receipt-profile 3, recovery 15, restaurant 21, retail 13 (todas verdes tras estos cambios); contrato 4; vectores JS 1; vectores Rust 1.
 
 **Dictamen CP1-V: APTO en laboratorio** (migración histórica y limpia, contrato, compatibilidad). Condiciones: migración no probada sobre datos reales de un cliente; pendiente aplicarla a bases compartidas con autorización del propietario.
+
+## 8. Catálogo visual (2026-12-12)
+
+La pestaña **Venta** del artículo (`ProductSaleTab.jsx`) tiene la tarjeta **Unidad de venta**: unidad (pieza, kilogramo, litro, metro), cantidad mínima e incremento permitido, con ejemplos generados con la configuración (p. ej. `0.050 kg, 0.060 kg, 0.100 kg`), el título del precio cambia a "Precio por kilogramo" y avisa que los artículos medidos solo se cobran con conexión. La unidad queda deshabilitada cuando el artículo ya tiene movimientos, ventas, cupos, delegaciones o saldo (`unit_locked` calculado en backend con la misma regla del trigger); mínimo e incremento siguen editables porque no alteran el historial. Las reglas se aplican en backend (esquema Zod, restricciones de base y `409 UNIT_LOCKED`), no solo en pantalla. No hay conversión entre unidad comercial y unidad base: una unidad canónica por artículo. El alta rápida crea artículos por pieza; la unidad se configura después en la pestaña Venta.
+
+Prueba en navegador real (Chromium, API y web del árbol de trabajo, pila desechable; `.e2e/f05c0-catalog-units-ui.mjs`): configurar kilogramo con 0.050/0.010 y guardar, ver ejemplos, rechazo en pantalla de 0.0555 y de mínimo menor que incremento, rechazo del API de decimales de más, unidad desconocida, mínimo menor que incremento y pieza fraccionaria, y artículo con saldo con unidad deshabilitada y `409 UNIT_LOCKED`. Resultado: **OK**; capturas locales `.artifacts/f05c0-catalog-unit-*.png`.
+
+## 9. CP2 (POS autónomo Windows, SQLite/Rust, básculas, cupos, consolidación): NO INICIADO en la parte nativa
+
+Qué existe: el contrato canónico de cantidades en Rust y JS con vectores compartidos (sección 7); la aritmética monetaria nativa (`money.rs`) ya trabaja con cantidades de 3 decimales; la central bloquea artículos medidos hacia dispositivos de solo piezas y rechaza sus ventas si llegaran. Qué **no** existe y por tanto sigue bloqueado: columnas SQLite de cantidad exacta (`cart_reserve.qty`, `stock_consumption.qty`, `refund_line.qty/sold_qty`, `sale_line.qty` son `INTEGER > 0` con triggers de inmutabilidad), carrito y captura de cantidad en la interfaz del POS, aplicación de lectura de báscula con confirmación, cupos fraccionarios, consolidación de ventas fraccionarias autónomas y los laboratorios con el binario Windows. Ninguna venta fraccionaria autónoma está habilitada (la proyección sigue marcándolas no disponibles). No se midió rendimiento nativo.
+
+Plan concreto de CP2 (orden):
+1. Migración SQLite `018`: reconstruir `cart_reserve`, `sale_line`, `stock_consumption`, `refund_line` añadiendo `qty_milli INTEGER` (relleno `qty * 1000` desde datos existentes; el `qty` histórico no se reinterpreta y queda como respaldo de lectura), con triggers de inmutabilidad y de devolución reescritos sobre `qty_milli`; prueba de actualización desde almacenes `017` con ventas, cola, folios, identidad y trabajos de impresión pendientes (no desde base vacía).
+2. Rust: `cart_add`/`cart_set_qty`/`charge_confirm`/disponibilidad/consumo con `quantity::validate_sale`; el catálogo local descarga unidad, mínimo, incremento y marca `quantityContract` para consumidores nuevos; consumidores antiguos siguen sin ver artículos medidos.
+3. Cupos: ampliar `pos_terminal_stock_quota` a milésimas con generación, unidad y firma; quitar el trigger de bloqueo solo para terminales con la capacidad nueva.
+4. Importación central: la venta fraccionaria autónoma se acepta únicamente con capacidad declarada, unidad coincidente y consumo exacto de cupo; acuse y reintento idempotentes.
+5. UI del POS: entrada explícita de cantidad (teclado y táctil), aviso de precisión, aplicación de lectura MT-SICS solo estable/vigente/de unidad compatible/dentro de mínimo e incremento y con confirmación del operador; Enter de escáner o báscula nunca cobra.
+6. Laboratorio con el binario Windows real, simulador de báscula y PostgreSQL desechable (los 16 pasos del encargo) y mediciones release (p50/p95/n).
+
+## 10. Dictámenes de esta entrega
+
+| Alcance | Dictamen |
+|---|---|
+| CP1-V (migración histórica y limpia, contrato exacto entre motores, compatibilidad de artículos y de versiones) | APTO en laboratorio, con las condiciones de la sección 7 |
+| Catálogo visual | APTO en navegador real sobre pila desechable |
+| CP2 nativo (SQLite/Rust, POS, básculas, cupos, consolidación) | NO ENTREGADO: bloqueo explícito vigente |
+| F05-C0 | NO CERRADA. Producción y piloto NO APTO |
+
+## 11. Plan de CP3 (Edge), sin iniciar
+
+Requiere CP2. Pasos: (1) delegaciones y cupos de Edge a milésimas con unidad y generación (migración de `edge_stock_delegation`/`edge_stock_release`, evento de protocolo versionado); (2) el motor comercial compartido del Edge ya valida con `commerce-quantity`: habilitar `project` para dos cajas reales con 1 kg y dos solicitudes simultáneas de 0.600; (3) contingencia con cupos fraccionarios (agotamiento exacto, no liberar por expiración, devoluciones bloqueadas); (4) sincronización Edge-central con acuses y paquetes de recuperación que conserven cantidad, unidad y precisión originales.
