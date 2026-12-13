@@ -56,8 +56,9 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
   let stamp = null;
   const readStamp = () => prisma.$queryRawUnsafe(`
     SELECT (SELECT updated_at FROM instance_config WHERE key = $1)::text AS s,
-           (SELECT max(updated_at)::text || ':' || count(*) FROM ai_company_config) AS c`, SETTINGS_KEY)
-    .then((r) => `${r[0]?.s}|${r[0]?.c}`).catch(() => null);
+           (SELECT max(updated_at)::text || ':' || count(*) FROM ai_company_config) AS c,
+           (SELECT coalesce(max(updated_at)::text, '') || ':' || count(*) FROM ai_credential) AS k`, SETTINGS_KEY)
+    .then((r) => `${r[0]?.s}|${r[0]?.c}|${r[0]?.k}`).catch(() => null);
   async function ensureFresh() {
     const now = await readStamp();
     if (now === null) return false;
