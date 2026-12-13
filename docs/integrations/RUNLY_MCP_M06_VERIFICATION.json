@@ -1,6 +1,7 @@
 {
   "date": "2026-12-13",
   "implementationCommit": "2d2238a8d",
+  "acceptanceCandidateCommit": "64c2e3165",
   "nativeAcceptance": { "command": "node scripts/test-mcp-inventory-postgres.mjs", "passed": 8, "failed": 0, "skipped": 0 },
   "legacyAcceptance": { "command": "node scripts/test-mcp-inventory-postgres.mjs --legacy", "inspector": "2.11.0, cached offline; DCR/PKCE/consent and Streamable HTTP", "passed": 205, "failed": 0, "skipped": 0, "legacyInventorySearchSqlQueries": 15 },
   "mcpDirected": { "selection": "MCP test files excluding postgres/readiness and mcp.integration; includes native inventory, universal registry and operations safety", "passed": 101, "failed": 0, "skipped": 0 },
@@ -16,7 +17,7 @@
     "ownedFilesFindings": 0,
     "valuesDisclosed": false
   },
-  "github": { "remoteMainObserved": "113b856da3d4879ae2a32799dbc49b78f9d60158", "m06Pushed": false },
+  "github": { "remoteMainObserved": "1cad5b675ab437ffe77750f9600e307cb38ec984", "implementationCommitAvailableRemotely": true, "acceptanceCandidateAvailableRemotely": false, "pushedByThisSession": false, "note": "Concurrent session published an ancestor containing the first M06 block during final closure." },
   "imagePublished": false,
   "deployed": false,
   "commercialClientCertified": false,

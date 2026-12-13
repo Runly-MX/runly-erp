@@ -1,6 +1,6 @@
 # Runly MCP M06 — Inventory Intelligence & Operations
 
-Estado al 2026-12-13: **APTO CON LIMITACIONES para integración local de Inventarios**. Implementación en `main`, sin push, imagen nueva ni despliegue. ChatGPT comercial, Claude y el piloto M05-D siguen **NO CERTIFICADOS**; producción **NO APTO**. Un commit publicado no demuestra que una imagen o instancia lo ejecute.
+Estado al 2026-12-13: **APTO CON LIMITACIONES para integración local de Inventarios**. Implementación en `main`; esta sesión no ejecutó push, publicación de imagen ni despliegue. ChatGPT comercial, Claude y el piloto M05-D siguen **NO CERTIFICADOS**; producción **NO APTO**. Un commit publicado no demuestra que una imagen o instancia lo ejecute.
 
 Base solicitada: candidato M06-P0 `7e7e3265e`, informe `113b856da`. Se comprobó que el remoto contenía ese informe al iniciar. La sesión concurrente de MirAI incorporó después `f21d47cf9`; sus archivos, tokens y cambios quedaron fuera de los commits de M06. Implementación principal propia: `2d2238a8d`.
 
@@ -132,4 +132,4 @@ Para el piloto, el propietario debe identificar digest/candidato realmente activ
 
 Pendientes: diagnóstico M05-D por el propietario, publicación y despliegue explícitos, kit de cuenta comercial más casos M06 de snapshot/grupo/importación/recibo, verticales de todos los tipos de Compras en M07 y carga sostenida de producción. Esta entrega no extiende el alcance a M07 ni convierte esos gates en aprobados.
 
-En la última comprobación, `origin/main` seguía en `113b856da`; M06 permanecía únicamente en commits locales `2d2238a8d` y `64c2e3165`. No se inició una publicación para resolver esa diferencia.
+La comprobación final encontró `origin/main` en `1cad5b675`, publicado concurrentemente por otra sesión. Su historia incluye `2d2238a8d`, pero no `64c2e3165` ni los commits de cierre de esta tarea. Por tanto, el primer bloque funcional está disponible en GitHub y la aceptación completa sigue local. Esta sesión no ejecutó push ni inició una publicación para resolver esa diferencia. Ninguno de esos hechos acredita imagen publicada o despliegue.
