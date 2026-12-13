@@ -5,7 +5,7 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
 import { createInventoryGuestService } from '../../../../services/inventory-guest-service.js';
-import { createInventoryGuestItems } from '../../../../services/inventory-guest-items.js';
+import { createGuestAuditBridge, createInventoryGuestItems } from '../../../../services/inventory-guest-items.js';
 import { canManageArea, createInventoryScope } from '../../../../services/inventory-scope.js';
 import { createAttemptGuard } from '../../../lms/lms-invite-core.js';
 import { createInventoryGuestRouter } from '../guest-routes.js';
@@ -14,6 +14,20 @@ import { createAuthMiddleware } from '../../../../services/auth-middleware.js';
 import { createFakeDb } from '../../../../services/__tests__/inventory-guest-fake.js';
 
 const CO = '01900000-0000-7000-8000-00000000c001';
+it('guest audit preparation overrides a forged owner and actor without mutating the input', () => {
+  const entry = { companyId: CO, auditEntry: { actorId: 'owner', action: 'inventory.item.created', metadata: { source: 'test', actor: { kind: 'user', id: 'owner' } } } };
+  const wrapped = createGuestAuditBridge({
+    bridge: { prepareAudit: value => ({ ...value, auditEntry: { ...value.auditEntry, actorId: 'administrator' } }) },
+    guest: { id: 'guest', email: 'guest@example.test' },
+  });
+  const prepared = wrapped.prepareAudit(entry);
+  assert.equal(prepared.auditEntry.actorId, null);
+  assert.deepEqual(prepared.auditEntry.metadata.actor, { kind: 'guest', id: 'guest', name: null, email: 'guest@example.test' });
+  assert.equal(prepared.auditEntry.metadata.source, 'test');
+  assert.equal(prepared.companyId, CO);
+  assert.equal(entry.auditEntry.actorId, 'owner');
+  assert.equal(entry.auditEntry.metadata.actor.id, 'owner');
+});
 const CO2 = '01900000-0000-7000-8000-00000000c002';
 const AREA_A = '01900000-0000-7000-8000-0000000000aa';
 const AREA_A1 = '01900000-0000-7000-8000-0000000000a1'; // child of A
@@ -42,7 +56,7 @@ function build() {
     invItem: [mkItem(IA, CO, AREA_A, 'A'), mkItem(IA1, CO, AREA_A1, 'A1'), mkItem(IB, CO, AREA_B, 'B'), mkItem(IG, CO, null, 'G'), mkItem(IX, CO2, AREA_X, 'X')],
   });
   const audits = [];
-  const bridge = { logAndPublish: async (args) => { audits.push(args); return {}; } };
+  const bridge = { logAndPublish: async (args) => { audits.push(args); return {}; }, publishFromAudit: async (args) => { audits.push(args); } };
   const guestService = createInventoryGuestService({ prisma: db, appBaseUrl: () => 'https://app.example.com', attemptGuard: createAttemptGuard() });
   const uploads = [];
   const supabaseAdmin = { storage: { from: () => ({ upload: async (key) => { uploads.push(key); return { error: null }; } }) } };
@@ -203,6 +217,9 @@ describe('guest writes', () => {
     const audit = t.audits.find((a) => a.auditEntry.action === 'inventory.item.created');
     assert.equal(audit.auditEntry.actorId, null);
     assert.deepEqual(audit.auditEntry.metadata.actor, { kind: 'guest', id: editor.id, name: null, email: 'e@b.co' });
+    const durable = t.db.auditLog.rows.find(a => a.entityId === created.id && a.action === 'inventory.item.created');
+    assert.equal(durable.actorId, null);
+    assert.deepEqual(durable.metadata.actor, audit.auditEntry.metadata.actor);
     assert.match(audit.hint.summary, /e@b\.co \(proveedor\)/);
     for (const areaId of [AREA_B, AREA_X, null, undefined]) {
       const res = await t.req(editor.token, 'POST', '/inventory/guest/items', { name: 'No', ...(areaId !== undefined ? { areaId } : {}) });
@@ -234,6 +251,7 @@ describe('guest writes', () => {
     assert.equal(t.db.invItem.rows.find((i) => i.id === IA1).name, 'Renombrado');
     const audit = t.audits.find((a) => a.auditEntry.action === 'inventory.item.updated');
     assert.equal(audit.auditEntry.metadata.actor.kind, 'guest');
+    assert.equal(t.db.auditLog.rows.find(a => a.entityId === IA1 && a.action === 'inventory.item.updated').metadata.actor.id, editor.id);
     for (const id of [IB, IG, IX]) {
       assert.equal((await t.req(editor.token, 'PATCH', `/inventory/guest/items/${id}`, { name: 'Hacked' })).status, 404, id);
     }

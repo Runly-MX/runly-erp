@@ -105,13 +105,18 @@ const ACTION_VERBS = { 'inventory.item.created': 'dio de alta el activo', 'inven
 export function createGuestAuditBridge({ bridge, guest }) {
   const label = `${guest.name || guest.email} (proveedor)`;
   const actor = { kind: 'guest', id: guest.id, name: guest.name ?? null, email: guest.email };
-  return {
-    ...bridge,
-    logAndPublish: ({ auditEntry, hint, companyId }) => bridge.logAndPublish({
+  const prepareAudit = (entry) => {
+    const { auditEntry, hint, companyId } = bridge.prepareAudit?.(entry) ?? entry;
+    return {
       auditEntry: { ...auditEntry, actorId: null, metadata: { ...(auditEntry.metadata ?? {}), actor } },
       hint: { ...(hint ?? {}), summary: hint?.summary ?? `${label} ${ACTION_VERBS[auditEntry.action] ?? 'realizó'} ${hint?.label ?? ''}`.trim() },
       companyId,
-    }),
+    };
+  };
+  return {
+    ...bridge,
+    prepareAudit,
+    logAndPublish: (entry) => bridge.logAndPublish(prepareAudit(entry)),
   };
 }
 

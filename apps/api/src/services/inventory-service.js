@@ -559,7 +559,7 @@ export function createInventoryService({ prisma, activityBridge, withinTransacti
       return target[prop];
     } });
     const service = createInventoryService({ prisma: client, withinTransaction: true, activityBridge: {
-      logAndPublish: async entry => { pending.push(entry); },
+      logAndPublish: async entry => { pending.push(bridge.prepareAudit?.(entry) ?? entry); },
     } });
     const item = await service.createItem(data, companyId, creatorId, options);
     for (const { auditEntry, hint } of pending) {
@@ -576,7 +576,7 @@ export function createInventoryService({ prisma, activityBridge, withinTransacti
       const pending = [], afterCommit = [];
       const updated = await prisma.$transaction(async tx => {
         const client = new Proxy(tx, { get(target, prop) { return prop === '$transaction' ? fn => fn(tx) : target[prop]; } });
-        const service = createInventoryService({ prisma: client, withinTransaction: true, activityBridge: { logAndPublish: async entry => { pending.push(entry); } } });
+        const service = createInventoryService({ prisma: client, withinTransaction: true, activityBridge: { logAndPublish: async entry => { pending.push(bridge.prepareAudit?.(entry) ?? entry); } } });
         const item = await service.updateItem(id, data, companyId, { afterWrite, actorAuthId, scope });
         for (const { auditEntry, hint } of pending) {
           const audit = await tx.auditLog.create({ data: { ...auditEntry, companyId } });
