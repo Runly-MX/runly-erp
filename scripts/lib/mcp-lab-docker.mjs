@@ -50,6 +50,9 @@ export function createLabDocker({ owner, socket = process.env.RUNLY_LAB_ENGINE =
     const server = net.createServer(client => {
       if (sockets.size >= 32) return client.destroy();
       sockets.add(client); client.setNoDelay(true);
+      // A closed upstream is expected during readiness probes and teardown.
+      // Handle the client reset so the owner can still reach finally cleanup.
+      client.on('error',()=>client.destroy());
       const child = spawn('wsl', ['-d','docker-desktop','-u','root','--','nsenter','-t',pid,'-n','-m','--','socat','STDIO',`TCP:${ip}:${port}`],{windowsHide:true});
       children.add(child); child.stderr.resume(); child.stdin.on('error',()=>client.destroy());
       client.pipe(child.stdin); child.stdout.pipe(client);
