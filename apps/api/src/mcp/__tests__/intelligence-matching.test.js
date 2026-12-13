@@ -22,3 +22,17 @@ test('match fanout stays bounded and truncation is explicit', () => {
   assert.ok(result.results[0].matches.every(m => m.matchType === 'exact'));
   assert.throws(() => findEvidence(['a', 'b'], [{ text: 'a'.repeat(17 * 1024 * 1024) }], { match: 'phrase' }), { code: 'comparison_budget' });
 });
+
+test('literal search indexes 165, 1000 and 10000 identifiers without per-identifier calls', t => {
+  for (const count of [165, 1000, 10000]) {
+    const terms = Array.from({ length: count }, (_, i) => `${String(i).padStart(8, '0')}-DEMO`);
+    const pages = [];
+    for (let offset = 0; offset < count; offset += 100) pages.push({ fileId: `synthetic-${offset}`, unit: 1, source: 'ocr', text: terms.slice(offset, offset + 100).join('\n') });
+    const memory = process.memoryUsage().rss, cpu = process.cpuUsage(), start = performance.now();
+    const result = findEvidence(terms, pages);
+    assert.equal(result.limited, false);
+    assert.equal(result.results.length, count);
+    assert.ok(result.results.every(r => r.matches.length === 1 && r.matches[0].matchType === 'exact'));
+    t.diagnostic(JSON.stringify({ engine: 'literal-index', identifiers: count, elapsedMs: Math.round(performance.now() - start), cpu: process.cpuUsage(cpu), rssDelta: process.memoryUsage().rss - memory, resultBytes: Buffer.byteLength(JSON.stringify(result)) }));
+  }
+});

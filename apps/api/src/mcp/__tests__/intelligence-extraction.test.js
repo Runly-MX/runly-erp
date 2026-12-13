@@ -63,5 +63,9 @@ test('safe ZIP: bounded real extraction, traversal, compression bombs and legacy
   const bomb = new JSZip(); bomb.file('large.txt', '0'.repeat(1024 * 1024));
   const bombBytes = await bomb.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
   assert.throws(() => inspectZip(bombBytes));
+  const lyingHeader = Buffer.from(bombBytes);
+  const central = lyingHeader.indexOf(Buffer.from('504b0102', 'hex'));
+  lyingHeader.writeUInt32LE(1024, central + 24);
+  assert.throws(() => inspectZip(lyingHeader), { code: 'unsafe_archive' }, 'actual inflated bytes cannot exceed a forged central-directory size');
   await assert.rejects(extractIsolated(Buffer.from('d0cf11e0a1b11ae10000', 'hex'), { name: 'old.xls' }), { code: 'xls_not_supported' });
 });

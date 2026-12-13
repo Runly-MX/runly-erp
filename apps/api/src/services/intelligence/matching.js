@@ -50,7 +50,13 @@ export function findEvidence(terms, pages, { match = 'exact', rules = {}, approx
     const priority = { exact: 0, normalized_exact: 1, phrase: 2, fulltext: 3, partial: 4, approximate: 5 };
     hits.sort((a, b) => priority[a.matchType] - priority[b.matchType] || String(a.fileId ?? '').localeCompare(String(b.fileId ?? '')) || (a.unit ?? 0) - (b.unit ?? 0));
     if (hits.length > 50 || (index.get(key)?.length ?? 0) === 100) limited = true;
-    return { value, matches: hits.slice(0, 50) };
+    const selected = []; let bytes = 0;
+    for (const hit of hits.slice(0, 50)) {
+      const size = Buffer.byteLength(JSON.stringify(hit));
+      if (bytes + size > 24000) { limited = true; break; }
+      selected.push(hit); bytes += size;
+    }
+    return { value, matches: selected };
   });
   return { results, limited };
 }

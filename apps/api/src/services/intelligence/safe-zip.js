@@ -1,3 +1,5 @@
+import { inflateRawSync } from 'node:zlib';
+
 // Inspect the central directory BEFORE any entry is inflated. No extraction to
 // disk; nested archives, links, encryption and ambiguous paths fail closed.
 export function inspectZip(buffer) {
@@ -29,9 +31,18 @@ export function inspectZip(buffer) {
     if (/vbaProject|activeX/i.test(name)) fail();
     names.add(name.toLowerCase()); total += unpacked;
     if (total > 64 * 1024 * 1024) fail();
-    entries.push({ name, size: unpacked });
+    entries.push({ name, size: unpacked, method, packed, dataOffset: local + 30 + localLen + localExtra });
     at += 46 + len + extra + comment;
   }
   if (at !== end) fail();
+  // Declared lengths are untrusted too. Verify each payload with a hard inflate
+  // bound before JSZip/ExcelJS can allocate based on its actual expansion.
+  for (const entry of entries) {
+    const packed = buffer.subarray(entry.dataOffset, entry.dataOffset + entry.packed);
+    let expanded;
+    try { expanded = entry.method === 0 ? packed : inflateRawSync(packed, { maxOutputLength: Math.max(1, entry.size + 1) }); }
+    catch { fail(); }
+    if (expanded.length !== entry.size) fail();
+  }
   return { entries, expandedBytes: total };
 }
