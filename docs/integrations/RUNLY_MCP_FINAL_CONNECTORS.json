@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-13",
+  "candidateToolCount": 74,
+  "currentConnector": {
+    "name": "Runly Aero",
+    "visibleToolCount": 64,
+    "unchanged": true,
+    "observation": "Tool metadata available in this conversation only; not a live tools/list or authorization test.",
+    "missingComparedWithCandidate": [
+      "runly_intelligence_query",
+      "runly_intelligence_run",
+      "runly_files_prepare",
+      "runly_files_commit",
+      "runly_core_query",
+      "runly_core_prepare",
+      "runly_core_commit",
+      "runly_inventory_query",
+      "runly_inventory_prepare",
+      "runly_inventory_commit"
+    ]
+  },
+  "independentPilotConnection": {
+    "status": "NOT_CREATED_OR_CERTIFIED",
+    "serverUrl": "https://pilot.example/mcp",
+    "catalogRefresh": "Must reconnect or refresh the independently managed connector and inspect tool schemas/allowlist; editing plugin.json or server source does not refresh this conversation."
+  },
+  "commercialCertification": {
+    "chatgpt": "NO CERTIFICADO",
+    "claude": "NO CERTIFICADO",
+    "otherClients": "NO CERTIFICADO"
+  },
+  "directorySearch": "Runly returned no directory entries; no existing connector permissions or settings changed."
+}

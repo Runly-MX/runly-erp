@@ -1,0 +1,162 @@
+{
+  "date": "2026-12-13",
+  "sourceSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+  "status": "historical measurements from unchanged MCP components, not pilot load or new OCR certification",
+  "scenarios": [
+    {
+      "name": "165-one-approval-create",
+      "sql": 2561,
+      "mcpCalls": 2,
+      "responseBytes": 3938,
+      "elapsedMs": 1724,
+      "rssBefore": 521138176,
+      "rssAfter": 532480000,
+      "approvalCount": 1,
+      "actualOriginalsParsed": [
+        "pdf",
+        "csv"
+      ]
+    },
+    {
+      "name": "165-existing-option-update-preserves-other-properties",
+      "sql": 4581,
+      "mcpCalls": 2,
+      "responseBytes": 4190,
+      "elapsedMs": 2491,
+      "rssBefore": 532746240,
+      "rssAfter": 553992192,
+      "approvalCount": 1
+    },
+    {
+      "name": "1000-xlsx-reconcile-import-recovery",
+      "sql": 16991,
+      "mcpCalls": 35,
+      "responseBytes": 42462,
+      "elapsedMs": 12168,
+      "rssBefore": 652185600,
+      "rssAfter": 901464064,
+      "maxBatch": 200,
+      "approvedImportBatches": 5,
+      "imported": 897,
+      "existing": 100,
+      "duplicateOrInvalid": 3,
+      "concurrency": 5,
+      "rowsInSource": 1000
+    },
+    {
+      "name": "10000-snapshot-page-aggregate-renew",
+      "sql": 115,
+      "mcpCalls": 4,
+      "responseBytes": 23664,
+      "elapsedMs": 1079,
+      "rssBefore": 925581312,
+      "rssAfter": 934895616,
+      "captured": 10000,
+      "maxBatch": 200,
+      "batches": 50,
+      "pageSize": 50
+    },
+    {
+      "name": "M07-PDF-order-one-approved-effect-concurrent-recovery",
+      "sql": 616,
+      "mcpCalls": 6,
+      "responseBytes": 8518,
+      "elapsedMs": 659,
+      "rssBefore": 316096512,
+      "rssAfter": 330780672,
+      "originalFormat": "pdf",
+      "lines": 3,
+      "approvals": 1
+    },
+    {
+      "name": "M08-photo-draft-repair-preserved-vehicle-lost-response-recovery",
+      "sql": 316,
+      "mcpCalls": 6,
+      "responseBytes": 7338,
+      "elapsedMs": 321,
+      "rssBefore": 464617472,
+      "rssAfter": 474226688,
+      "approvals": 1,
+      "newOcrWorkers": 0,
+      "physicalVerification": false
+    },
+    {
+      "name": "fleet-200-native-create",
+      "sql": 3721,
+      "mcpCalls": 3,
+      "responseBytes": 13610,
+      "elapsedMs": 2865,
+      "rssBefore": 506613760,
+      "rssAfter": 539561984,
+      "approvals": 1,
+      "rows": 200
+    },
+    {
+      "name": "fleet-200-snapshot-update",
+      "sql": 3539,
+      "mcpCalls": 2,
+      "responseBytes": 4122,
+      "elapsedMs": 3391,
+      "rssBefore": 546242560,
+      "rssAfter": 599818240,
+      "approvals": 1,
+      "rows": 200,
+      "excludedLateInsertion": true
+    },
+    {
+      "name": "purchases-50-native-create",
+      "sql": 2031,
+      "mcpCalls": 3,
+      "responseBytes": 13926,
+      "elapsedMs": 1414,
+      "rssBefore": 599924736,
+      "rssAfter": 625463296,
+      "approvals": 1,
+      "rows": 50
+    },
+    {
+      "name": "purchases-50-snapshot-update",
+      "sql": 1558,
+      "mcpCalls": 2,
+      "responseBytes": 4438,
+      "elapsedMs": 1150,
+      "rssBefore": 631824384,
+      "rssAfter": 657297408,
+      "approvals": 1,
+      "rows": 50,
+      "excludedLateInsertion": true
+    },
+    {
+      "name": "M10-PDF-OCR-Inventory-Purchases-independent-approvals-and-recovery",
+      "mcpCalls": 19,
+      "responseBytes": 63873,
+      "sql": 6302,
+      "elapsedMs": 5482,
+      "rssBefore": 334323712,
+      "rssAfter": 460840960
+    },
+    {
+      "name": "M10-Fleet-document-report-plan-and-unchanged-vehicle",
+      "mcpCalls": 7,
+      "responseBytes": 22018,
+      "sql": 786,
+      "elapsedMs": 698,
+      "rssBefore": 466079744,
+      "rssAfter": 466890752
+    }
+  ],
+  "missingCurrentCandidateMeasurements": [
+    "165-photo OCR search with a live worker",
+    "RME3 bulk SQL/RSS/latency counters (functional 200-row checkpoint passed previously)",
+    "Pilot network/DB/Storage/worker contention at certified concurrency"
+  ],
+  "policy": {
+    "pilotMaximumConcurrentBulkPlans": 1,
+    "maximumBatch": 200,
+    "selectionMaximum": 10000,
+    "selectionMaximumBytes": 33554432,
+    "uncertainRetry": "never automatically redispatch",
+    "productionLoadCertified": false
+  },
+  "assessment": "Bulk paths make thousands of SQL calls and can exceed 900 MiB process RSS in the 1000-row scenario. Bounded batches completed locally; no demonstrated timeout in recorded checkpoints. Pilot headroom, latency and concurrency must be measured before declaring performance APTO. Avoid unbounded simultaneous imports; no arbitrary optimization or budget increase."
+}

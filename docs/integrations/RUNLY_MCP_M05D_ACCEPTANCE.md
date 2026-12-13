@@ -1,5 +1,7 @@
 # M05-D — prueba desde la cuenta real
 
+La certificación completa de MCP 2.0 utiliza ahora el [kit final de ocho escenarios M11–M14](RUNLY_MCP_FINAL_ACCEPTANCE.md). Los 16 pasos siguientes se conservan como protocolo histórico de M05-D; sus conteos antiguos de herramientas no describen el candidato actual de 74.
+
 Estado inicial de las 16 pruebas: **NO EJECUTADAS en ChatGPT**. Los parsers locales y los resultados de M05-C no sustituyen estos pasos. Registrar por paso cliente, fecha, herramienta/operación ejecutada, identificadores de resultado, resultado observado y error, sin tokens ni URLs de descarga firmadas. La evidencia operativa con IDs reales permanece privada.
 
 ## Archivos descargables

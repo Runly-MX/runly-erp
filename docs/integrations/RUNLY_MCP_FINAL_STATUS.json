@@ -1,0 +1,197 @@
+{
+  "date": "2026-12-13",
+  "release": "Runly MCP 2.0.0-rc.1",
+  "candidateSha": "6ccfbb494dd4df6e0243d0513f56272d32050843",
+  "candidateIsCurrentMain": false,
+  "scope": "Only explicit candidate publication can advance; concurrent MirAI and later commits excluded from proposed artifact",
+  "status": "PREPARED_AWAITING_EXACT_PUSH_AND_CI_AUTHORIZATION",
+  "completedCommercialRelease": false,
+  "toolCount": 74,
+  "ci": {
+    "exactShaRuns": 0,
+    "checkedVia": "GitHub connector push workflow lookup",
+    "status": "NOT_RUN",
+    "required": [
+      "Quality Gates release full_suite=true",
+      "Security Gates disposable_stack=true",
+      "UUID Policy",
+      "Supabase Schema Ownership Policy"
+    ]
+  },
+  "localEvidence": {
+    "previousM09M10": {
+      "passed": 565,
+      "failed": 0,
+      "skipped": 0,
+      "reused": true,
+      "notEquivalentToFinalCI": true
+    },
+    "currentMcpUnits": {
+      "passed": 107,
+      "failed": 0,
+      "skipped": 0,
+      "sourceCheck": "MCP, intelligence, compiler, engine and dependency paths identical to candidate before executing against existing dependencies"
+    },
+    "currentContractTests": {
+      "passed": 108,
+      "failed": 0,
+      "skipped": 0,
+      "context": "Current shared checkout; not exact candidate CI"
+    },
+    "candidateStaticGates": {
+      "eslint": "PASS",
+      "privacy": "PASS",
+      "companyScope": "PASS",
+      "dependencyPolicy": "PASS",
+      "uuid": "PASS",
+      "schemaOwnership": "PASS",
+      "performanceSourceGuards": "PASS"
+    },
+    "typecheck": "No tsconfig/jsconfig or typecheck script in the consulted JavaScript repository; no invented pass",
+    "archiveHarness": "Not certified: contract dependencies missing from extracted workspace, then parser child intentionally cleared import hooks. Reported failed runs retained as harness failures, not passing tests. No sandbox restriction weakened.",
+    "candidateGitleaks": "Exact candidate index scan still running; not reported as passed"
+  },
+  "pilot": {
+    "observation": "Owner read-only command output, no remote mutation",
+    "apiTools": 67,
+    "clientMetadataTools": 64,
+    "migrations": 338,
+    "incompleteMigrations": 0,
+    "mcpContentMigrationsFinished": 14,
+    "contentWorkerContainers": 0,
+    "registeredWorkers": 0,
+    "readyHeartbeats": 0,
+    "contentCredentialsConfigured": false,
+    "enabledCompanyNamedE2E": 0,
+    "previousDigests": "Recorded privately, no source labels; cannot map deployed artifacts to a commit"
+  },
+  "artifacts": {
+    "required": [
+      "api",
+      "content-worker"
+    ],
+    "web": "compatibility/source must be verified, candidate rebuild proposed",
+    "worker": "reuse if existing compatibility is proven; otherwise separately approve same-SHA build",
+    "built": false,
+    "pushed": false,
+    "promoted": false,
+    "sbom": "1007-component lockfile source inventory prepared privately; not image SBOM",
+    "imageScan": "NOT_RUN",
+    "platform": "Pilot architecture not yet collected"
+  },
+  "security": {
+    "currentAudit": "RUNLY_MCP_FINAL_SECURITY.json",
+    "currentCounts": {
+      "critical": 0,
+      "high": 22,
+      "moderate": 5,
+      "low": 1
+    },
+    "artifactVerdict": "NOT_CERTIFIED"
+  },
+  "performance": {
+    "report": "RUNLY_MCP_FINAL_PERFORMANCE.json",
+    "pilotVerdict": "NOT_CERTIFIED",
+    "condition": "One bulk plan at a time initially, bounded batches; operator condition, not a newly enforced concurrency limiter"
+  },
+  "verdicts": {
+    "infrastructure": {
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Local transport/registry/OAuth evidence; deployed server differs"
+    },
+    "documentIntelligence": {
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Local parsers and original-source tests; commercial transfer pending"
+    },
+    "ocr": {
+      "status": "NO CERTIFICADO",
+      "evidence": "Historical worker acceptance exists, current pilot has no worker"
+    },
+    "inventory": {
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Local native regression and bounded operations"
+    },
+    "procurement": {
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Local native workflow/relations/receipts"
+    },
+    "fleet": {
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Local vehicle/report/evidence preservation; native limitations retained"
+    },
+    "rme3": {
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Actual local install/publish/revision/CRUD and restrictions"
+    },
+    "crossDomain": {
+      "status": "APTO CON LIMITACIONES",
+      "evidence": "Local plans with independent approvals; no distributed transaction"
+    },
+    "security": {
+      "status": "NO CERTIFICADO",
+      "evidence": "Source residual analysis available; exact CI/image scans pending"
+    },
+    "performance": {
+      "status": "NO CERTIFICADO",
+      "evidence": "Recorded local costs; pilot headroom/load and new RME3 counters missing"
+    },
+    "regression": {
+      "status": "NO CERTIFICADO",
+      "evidence": "Prior565 and current directed units do not replace final candidate CI"
+    },
+    "chatgpt": {
+      "status": "NO CERTIFICADO",
+      "evidence": "Independent74-tool connection and8 scenarios pending"
+    },
+    "claude": {
+      "status": "NO CERTIFICADO",
+      "evidence": "No separate authorized commercial session tested"
+    },
+    "pilot": {
+      "status": "NO APTO",
+      "evidence": "67tools; no OCR worker/credentials/heartbeat or enabled E2E company"
+    },
+    "production": {
+      "status": "NO APTO",
+      "evidence": "No authorization or commercial/pilot/artifact certification"
+    },
+    "publication": {
+      "status": "NO CERTIFICADO",
+      "evidence": "Exact push not authorized or executed"
+    },
+    "deployment": {
+      "status": "NO CERTIFICADO",
+      "evidence": "No candidate image deployed; previous digests privately recorded"
+    }
+  },
+  "resources": {
+    "servicesStarted": 0,
+    "imagesBuilt": 0,
+    "volumesCreated": 0,
+    "heavyReservation": "MI01E owns; respected",
+    "sourceArchiveBytes": 205015040,
+    "sourceArchive": "Retained: automatic review rejected its checked Windows recursive removal with generic blocked-by-policy. Manual removal requested; no alternate deletion attempted.",
+    "temporaryIndex": "private candidate index only; never inherited by tests again",
+    "earlierBlockedResources": "untouched",
+    "sourceArchiveCleanup": "BLOCKED_AUTOMATIC_REVIEW",
+    "retainedSourceSbomBytes": 202076,
+    "retainedClientKitZipBytes": 35714,
+    "retentionReason": "Unique source inventory and prepared input for pending commercial certification; no live module or runtime resources",
+    "windowsFreeBeforeExtractionBytes": {
+      "C": 401555705856,
+      "D": 349746257920
+    },
+    "windowsFreeLastObservedBytes": {
+      "C": 401521917952,
+      "D": 349514842112
+    }
+  },
+  "gitIncident": {
+    "accidentalCommit": "e051624c2",
+    "restoredBy": "a21f3f441",
+    "verificationCommit": "c6aecfdec",
+    "restoration": "Working files preserved; forward restoration, no reset or history rewrite; candidate precedes incident"
+  },
+  "noProductionMutation": true,
+  "noAeroMutation": true
+}
