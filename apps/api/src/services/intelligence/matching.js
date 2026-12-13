@@ -4,14 +4,19 @@ export const tokens = text => String(text ?? '').match(/[\p{L}\p{N}][\p{L}\p{N}.
 const confusionKey = text => text.replace(/[O0]/g, '0').replace(/[I1]/g, '1').replace(/[S5]/g, '5').replace(/[B8]/g, '8');
 export function findEvidence(terms, pages, { match = 'exact', rules = {}, approximate = false } = {}) {
   const index = new Map(), confusion = new Map();
-  for (const page of pages) {
+  let limited = false, evidenceCount = 0;
+  if (match !== 'exact' && pages.reduce((n, p) => n + p.text.length, 0) * terms.length > 32 * 1024 * 1024) throw Object.assign(new Error('Acota la búsqueda de texto o utiliza coincidencia exacta.'), { code: 'comparison_budget', status: 422 });
+  outer: for (const page of pages) {
+    const reference = { ...page }; delete reference.text; delete reference.codes;
     for (const raw of new Set([...tokens(page.text), ...(page.codes ?? []).map(c => c.value)])) {
-      const key = normalizeValue(raw, rules), evidence = { ...page, rawValue: raw };
-      delete evidence.text; delete evidence.codes;
+      const key = normalizeValue(raw, rules);
+      if (index.size >= 50000 && !index.has(key) || evidenceCount >= 100000) { limited = true; break outer; }
+      const evidence = { ...reference, rawValue: raw };
       const at = Math.max(0, page.text.indexOf(raw));
       evidence.snippet = page.text.slice(Math.max(0, at - 60), at + raw.length + 100);
       if (!index.has(key)) index.set(key, []);
-      if (index.get(key).length < 100) index.get(key).push(evidence);
+      if (index.get(key).length < 100) { index.get(key).push(evidence); evidenceCount++; }
+      else limited = true;
       if (page.source === 'ocr') {
         const ckey = confusionKey(key);
         if (!confusion.has(ckey)) confusion.set(ckey, new Set());
@@ -19,24 +24,26 @@ export function findEvidence(terms, pages, { match = 'exact', rules = {}, approx
       }
     }
   }
-  let limited = false;
   const results = terms.map(value => {
     const key = normalizeValue(value, rules), hits = [];
+    const add = evidence => { if (hits.length < 100) hits.push(evidence); else limited = true; };
     if (match === 'exact') {
-      for (const e of index.get(key) ?? []) hits.push({ ...e, matchType: e.rawValue === value ? 'exact' : 'normalized_exact' });
+      for (const e of index.get(key) ?? []) add({ ...e, matchType: e.rawValue === value ? 'exact' : 'normalized_exact' });
     } else if (match === 'contains') {
-      for (const [token, evidence] of index) if (token.includes(key)) for (const e of evidence) hits.push({ ...e, matchType: e.rawValue === value ? 'exact' : 'partial' });
+      for (const e of index.get(key) ?? []) add({ ...e, matchType: e.rawValue === value ? 'exact' : 'normalized_exact' });
+      for (const [token, evidence] of index) if (token !== key && token.includes(key)) for (const e of evidence) add({ ...e, matchType: 'partial' });
     } else {
       for (const page of pages) {
         const text = normalizeValue(page.text, rules);
-        const found = match === 'phrase' ? text.includes(key) : tokens(key).every(t => new Set(tokens(text)).has(t));
-        if (found) { const { text: _text, codes: _codes, ...reference } = page; hits.push({ ...reference, rawValue: value, matchType: match }); }
+        const textTokens = match === 'fulltext' ? new Set(tokens(text)) : null;
+        const found = match === 'phrase' ? text.includes(key) : tokens(key).every(t => textTokens.has(t));
+        if (found) { const reference = { ...page }; delete reference.text; delete reference.codes; add({ ...reference, rawValue: value, matchType: match }); }
       }
     }
     if (approximate && key.length >= 4 && match === 'exact') {
       for (const candidate of confusion.get(confusionKey(key)) ?? []) {
         if (candidate === key || candidate.length !== key.length || [...candidate].filter((c, i) => c !== key[i]).length !== 1) continue;
-        for (const e of index.get(candidate) ?? []) if (e.source === 'ocr') hits.push({ ...e, matchType: 'approximate', reason: 'one_ocr_confusable_character' });
+        for (const e of index.get(candidate) ?? []) if (e.source === 'ocr') add({ ...e, matchType: 'approximate', reason: 'one_ocr_confusable_character' });
       }
     }
     // A stable bound is visible, never silently interpreted as exhaustion.

@@ -9,6 +9,7 @@ import { fingerprint, decided } from './domain-runtime.js';
 import { companyInput, proposalSchema, resultSchema } from './contracts.js';
 import { insist } from './config.js';
 import { inspectZip } from '../services/intelligence/safe-zip.js';
+import { detectMime } from '../services/content-intelligence/temp-jobs.js';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const fileRef = z.strictObject({ download_url: z.url().max(8192), file_id: z.string().min(1).max(200), mime_type: z.string().max(100).optional(), file_name: z.string().min(1).max(255).optional() });
@@ -32,7 +33,11 @@ const OFFICE_TYPES = [
 function textType(buffer, declared, name) {
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { return null; }
-  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|<[A-Za-z!?/]/.test(text)) return null;
+  if (/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) return null;
+  if (declared === 'application/json' || /\.json$/i.test(name ?? '')) {
+    try { JSON.parse(text); return ['application/json', '.json']; } catch { return null; }
+  }
+  if (/<[A-Za-z!?/]/.test(text)) return null;
   return declared === 'text/csv' || /\.csv$/i.test(name ?? '') ? ['text/csv', '.csv'] : ['text/plain', '.txt'];
 }
 export function officeType(buffer) {
@@ -73,8 +78,15 @@ export async function readImportFiles(files, download = readCatalogBytes) {
     insist(buffer.length > 0 && buffer.length <= MAX_BYTES && total <= 30 * 1024 * 1024, 'file_too_large', 'Máximo 10 MB por archivo y 30 MB por propuesta.', 422);
     const declared = ref.mime_type?.toLowerCase() === 'text/xml' ? 'application/xml' : ref.mime_type?.toLowerCase() ?? '';
     const hex = buffer.subarray(0, 12).toString('hex');
-    const type = hex.startsWith('89504e470d0a1a0a') ? ['image/png', '.png'] : hex.startsWith('ffd8ff') ? ['image/jpeg', '.jpg'] : /^(GIF87a|GIF89a)/.test(buffer.subarray(0, 6).toString()) ? ['image/gif', '.gif'] : buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP' ? ['image/webp', '.webp'] : buffer.subarray(0, 5).toString() === '%PDF-' ? ['application/pdf', '.pdf'] : isSafeXml(buffer) ? ['application/xml', '.xml'] : officeType(buffer) ?? textType(buffer, declared, ref.file_name);
-    insist(type, 'file_type_rejected', 'Esta carga admite originales JPEG, PNG, GIF, WebP, PDF, XML UTF-8 sin DTD ni contenido activo, Word (.docx), PowerPoint (.pptx) o Excel (.xlsx) sin macros, y texto UTF-8 (.txt, .csv). No se convierte ni reconstruye contenido.', 422);
+    const media = detectMime(buffer);
+    let archive = null;
+    if (hex.startsWith('504b0304')) {
+      const checked = inspectZip(buffer), office = officeType(buffer);
+      insist(office || !checked.entries.some(e => e.name === '[Content_Types].xml'), 'file_type_rejected', 'Paquete Office no compatible.');
+      archive = office ?? ['application/zip', '.zip'];
+    }
+    const type = hex.startsWith('89504e470d0a1a0a') ? ['image/png', '.png'] : hex.startsWith('ffd8ff') ? ['image/jpeg', '.jpg'] : /^(GIF87a|GIF89a)/.test(buffer.subarray(0, 6).toString()) ? ['image/gif', '.gif'] : buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP' ? ['image/webp', '.webp'] : buffer.subarray(0, 5).toString() === '%PDF-' ? ['application/pdf', '.pdf'] : media?.startsWith('image/') ? [media, `.${media.split('/')[1]}`] : isSafeXml(buffer) ? ['application/xml', '.xml'] : archive ?? textType(buffer, declared, ref.file_name);
+    insist(type, 'file_type_rejected', 'Usa imágenes reconocidas por su firma, PDF, XML seguro, DOCX/PPTX/XLSX sin macros, JSON, texto UTF-8 o ZIP seguro. No se convierte ni reconstruye contenido.', 422);
     // Clients (ChatGPT image generation) often label a WebP as PNG or vice versa; the signature above decides, so only non-image mismatches are rejected.
     // Windows labels CSV as application/vnd.ms-excel.
     const sameFamily = (declared.startsWith('image/') && type[0].startsWith('image/')) || (type[0].startsWith('text/') && (declared.startsWith('text/') || declared === 'application/vnd.ms-excel'));

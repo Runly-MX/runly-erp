@@ -13,3 +13,12 @@ test('exact identifiers have boundaries, punctuation and zeroes; OCR candidates 
   assert.equal(one.results[0].matches[0].matchType, 'approximate');
   assert.equal(one.results[0].matches[0].rawValue, '00123-OO');
 });
+
+test('match fanout stays bounded and truncation is explicit', () => {
+  const pages = Array.from({ length: 300 }, (_, unit) => ({ fileId: `file-${unit}`, unit, source: 'ocr', text: '00123-DEMO X00123-DEMO' }));
+  const result = findEvidence(['00123-DEMO'], pages, { match: 'contains' });
+  assert.equal(result.limited, true);
+  assert.equal(result.results[0].matches.length, 50);
+  assert.ok(result.results[0].matches.every(m => m.matchType === 'exact'));
+  assert.throws(() => findEvidence(['a', 'b'], [{ text: 'a'.repeat(17 * 1024 * 1024) }], { match: 'phrase' }), { code: 'comparison_budget' });
+});

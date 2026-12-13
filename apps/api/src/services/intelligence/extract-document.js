@@ -10,6 +10,17 @@ const xml = text => {
   if (/<!DOCTYPE|<!ENTITY/i.test(text) || XMLValidator.validate(text) !== true) fail('unsafe_xml');
   return new XMLParser({ ignoreAttributes: false, parseTagValue: false, parseAttributeValue: false, processEntities: false }).parse(text);
 };
+function flattenXml(value) {
+  const record = {}, stack = [{ value, path: '', depth: 0 }]; let nodes = 0;
+  while (stack.length) {
+    const entry = stack.pop();
+    if (++nodes > 10000 || entry.depth > 32) fail('xml_limit');
+    if (entry.value != null && typeof entry.value === 'object') {
+      for (const [key, child] of Object.entries(entry.value)) stack.push({ value: child, path: entry.path ? `${entry.path}.${key}` : key, depth: entry.depth + 1 });
+    } else record[entry.path] = String(entry.value ?? '');
+  }
+  return record;
+}
 export async function extractDocument(bytes, { name = '', encoding = 'utf-8', delimiter, declaredMime = '' } = {}) {
   const pages = [], tables = [], warnings = [];
   let format, mimeType, partial = false, totalUnits = 0, archiveEntries;
@@ -91,7 +102,7 @@ export async function extractDocument(bytes, { name = '', encoding = 'utf-8', de
         if (result.format === 'zip') fail('nested_archive');
         if (result.needsOcr) fail('zip_ocr_not_supported');
         archiveEntries.push({ name: entry.name, ...result });
-        for (const p of result.pages) page(p.text, `${entry.name}: ${p.reference}`);
+        for (const p of result.pages) pages.push({ ...p, originalUnit: p.unit, unit: pages.length + 1, reference: `${entry.name}: ${p.reference}`, archiveEntry: entry.name });
         for (const t of result.tables) tables.push({ ...t, reference: `${entry.name}: ${t.reference}` });
         partial ||= result.state === 'partial';
       }
@@ -109,7 +120,8 @@ export async function extractDocument(bytes, { name = '', encoding = 'utf-8', de
       if (records.length > 10000) fail('table_limit');
       tables.push({ reference: 'JSON', records }); page(text, 'JSON');
     } else if (ext === 'xml' || /^(?:<\?xml|<[^>]+>)/.test(text.trimStart())) {
-      format = 'xml'; mimeType = 'application/xml'; xml(text); page(text, 'XML');
+      format = 'xml'; mimeType = 'application/xml'; const data = xml(text); page(text, 'XML');
+      tables.push({ reference: 'XML', records: [flattenXml(data)] });
     } else if (['csv', 'tsv'].includes(ext) || declaredMime === 'text/csv') {
       format = ext === 'tsv' ? 'tsv' : 'csv'; mimeType = format === 'csv' ? 'text/csv' : 'text/tab-separated-values';
       const values = parse(text, { delimiter: delimiter ?? (format === 'tsv' ? '\t' : ','), bom: true, skip_empty_lines: true, max_record_size: 65536, cast: false });
@@ -118,6 +130,7 @@ export async function extractDocument(bytes, { name = '', encoding = 'utf-8', de
       page(text, 'Tabla');
     } else { format = ext === 'md' ? 'markdown' : 'text'; mimeType = 'text/plain'; page(text, 'Documento'); }
   }
+  if (pages.length > 200) fail('unit_limit');
   if (JSON.stringify({ pages, tables, archiveEntries }).length > MAX_TEXT) fail('result_limit');
   if (declaredMime && !['application/octet-stream', mimeType].includes(declaredMime)
     && !(mimeType.startsWith('text/') && (declaredMime.startsWith('text/') || declaredMime === 'application/vnd.ms-excel'))) fail('mime_mismatch');

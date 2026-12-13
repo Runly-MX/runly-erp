@@ -14,6 +14,7 @@ test('real CSV, JSON and XML preserve identifier strings and reject unsafe XML',
   await assert.rejects(extractIsolated(Buffer.from('<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x>&e;</x>'), { name: 'test.xml' }));
   const xml = await extractIsolated(Buffer.from('<invoice><serial>00123</serial></invoice>'), { name: 'test.xml' });
   assert.match(xml.pages[0].text, /00123/);
+  assert.equal(xml.tables[0].records[0]['invoice.serial'], '00123');
 });
 
 test('real XLSX multi-sheet values, zero formats, cached formulas and provenance', async () => {

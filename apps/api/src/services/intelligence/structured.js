@@ -12,7 +12,7 @@ export function normalizeValue(raw, rules = {}) {
 }
 
 // Explicit column/label mapping, never model inference or character repair.
-export function extractRows(document, { mode = 'table', table = 0, fields, delimiter = ',', rules = {} }, sourceId) {
+export function extractRows(document, { mode = 'table', table = 0, fields, delimiter = ',', rules = {}, skipLines = 0 }, sourceId) {
   if (!fields?.length || fields.length > 32 || fields.some(f => !fieldName(f.field))) invalid('Declara campos válidos.');
   if (new Set(fields.map(f => f.field)).size !== fields.length) invalid('Hay campos repetidos.');
   const out = [];
@@ -43,7 +43,7 @@ export function extractRows(document, { mode = 'table', table = 0, fields, delim
   } else {
     for (const p of document.pages ?? []) {
       const lines = p.text.split(/\r?\n/);
-      for (let i = 0; i < lines.length; i++) {
+      for (let i = skipLines; i < lines.length; i++) {
         if (!lines[i].trim()) continue;
         if (mode === 'labels') {
           const values = fields.map(f => { const label = String(f.column); return lines[i].startsWith(`${label}:`) ? lines[i].slice(label.length + 1) : null; });

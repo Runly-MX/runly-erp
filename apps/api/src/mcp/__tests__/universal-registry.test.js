@@ -21,6 +21,9 @@ test('universal registry requires authorization, isolates descriptions and versi
   full.inputSchema.properties.serial.type = 'number';
   assert.equal(r.list({ ...ctx, detail: true })[0].inputSchema.properties.serial.type, 'string');
   assert.equal(r.list({ ...ctx, available: new Set() }).length, 0);
+  const reordered = createUniversalRegistry();
+  reordered.register({ ...d, inputSchema: { properties: { serial: { type: 'string' } }, type: 'object' } });
+  assert.equal(reordered.list(ctx)[0].contractHash, compact.contractHash);
 });
 
 test('all existing transport tools remain and inventory is described without execution', () => {

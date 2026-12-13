@@ -5,9 +5,25 @@ import { Readable } from 'node:stream';
 import PizZip from 'pizzip';
 import { readImportFiles } from '../file-import.js';
 import { readCatalogBytes } from '../../services/catalog/catalog-download.js';
+import { readFile } from 'node:fs/promises';
+import JSZip from 'jszip';
 
 const file = { file_id: 'file-test', download_url: 'https://files.example.test/original?signature=private' };
 const png = Buffer.from('89504e470d0a1a0a00000000', 'hex');
+
+test('originales HEIC, JSON y ZIP: conservar bytes, preflight y no aceptar macros como ZIP genérico', async () => {
+  const heic = await readFile(new URL('../../../../content-worker/fixtures/label.heic', import.meta.url));
+  const [image] = await readImportFiles([{ ...file, file_name: 'synthetic.heic' }], async () => ({ buffer: heic }));
+  assert.equal(image.manifest.mimeType, 'image/heic'); assert.deepEqual(image.buffer, heic);
+  const json = Buffer.from('{"serial":"00123","note":"<script>dato no confiable</script>"}');
+  const [data] = await readImportFiles([{ ...file, file_name: 'synthetic.json', mime_type: 'application/json' }], async () => ({ buffer: json }));
+  assert.equal(data.manifest.mimeType, 'application/json'); assert.deepEqual(data.buffer, json);
+  const zip = new JSZip(); zip.file('data.csv', 'serial\n00123');
+  const bytes = await zip.generateAsync({ type: 'nodebuffer' });
+  assert.equal((await readImportFiles([{ ...file, file_name: 'synthetic.zip' }], async () => ({ buffer: bytes })))[0].manifest.mimeType, 'application/zip');
+  const bad = new JSZip(); bad.file('[Content_Types].xml', '<Types>macroEnabled</Types>'); bad.file('word/document.xml', '<x/>');
+  await assert.rejects(readImportFiles([{ ...file, file_name: 'bad.docx' }], async () => ({ buffer: await bad.generateAsync({ type: 'nodebuffer' }) })), { code: 'file_type_rejected' });
+});
 test('originales: bytes y hash, nombre/tipo opcionales, sin URL en manifiesto', async () => {
   const [loaded] = await readImportFiles([file], async (_url, options) => { assert.equal(options.httpsOnly, true); return { buffer: png }; });
   assert.deepEqual(loaded.buffer, png);

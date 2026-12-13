@@ -26,14 +26,17 @@ export function reconcileRows(expected, observed, { keys, properties = [], rules
     const incomplete = values.some(v => v == null || v === '');
     const key = JSON.stringify(values.map(v => normalizeValue(v, rules))), candidates = incomplete ? [] : right.map.get(key) ?? [];
     const differences = [];
+    let propertyIncomplete = false;
     for (const i of candidates.slice(0, 50)) for (const p of properties) {
-      const before = row.values?.[p.expected], actual = observed[i].values?.[p.observed];
+      const hasExpected = Object.hasOwn(row.values ?? {}, p.expected), hasObserved = Object.hasOwn(observed[i].values ?? {}, p.observed);
+      const before = hasExpected ? row.values[p.expected] : undefined, actual = hasObserved ? observed[i].values[p.observed] : undefined;
+      propertyIncomplete ||= !hasExpected || !hasObserved;
       if (differences.length < 20 && normalizeValue(before, rules) !== normalizeValue(actual, rules)) differences.push({ observedIndex: i, expectedField: p.expected, observedField: p.observed, expected: before ?? null, observed: actual ?? null });
     }
     const literal = candidates.slice(0, 50).some(i => keys.every(k => (row.rawValues ?? row.values)?.[k.expected] === (observed[i].rawValues ?? observed[i].values)?.[k.observed]));
     const duplicate = (left.map.get(key)?.length ?? 0) > 1 || candidates.length > 1;
     rows.push({ index, key: values, values: row.values, rawValues: row.rawValues ?? row.values, provenance: row.provenance,
-      status: incomplete ? 'incomplete' : !candidates.length ? 'missing' : differences.length ? 'discrepancy' : duplicate ? 'review_required' : literal ? 'exact' : 'normalized_exact',
+      status: incomplete || propertyIncomplete ? 'incomplete' : !candidates.length ? 'missing' : differences.length ? 'discrepancy' : duplicate ? 'review_required' : literal ? 'exact' : 'normalized_exact',
       duplicate, observedCount: candidates.length, candidatesLimited: candidates.length > 50,
       observed: candidates.slice(0, 50).map(i => ({ index: i, provenance: observed[i].provenance })), differences });
     resultBytes += Buffer.byteLength(JSON.stringify(rows.at(-1)));

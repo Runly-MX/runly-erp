@@ -1,7 +1,7 @@
 import { folderVisibleWhere } from '../files/visibility.js';
 import { createCompanyModuleService } from '../company-module-service.js';
 
-const fail = (message = 'Carpeta no disponible.', status = 404) => { throw Object.assign(new Error(message), { status, code: status === 409 ? 'ambiguous_path' : 'not_found' }); };
+const fail = (message = 'Carpeta no disponible.', status = 404) => { throw Object.assign(new Error(message), { status, code: status === 409 ? 'ambiguous_path' : status === 404 ? 'not_found' : 'invalid_scope' }); };
 const safeMetadata = f => ({ id: f.id, name: f.originalName, mimeType: f.mimeType, sizeBytes: Number(f.sizeBytes),
   folderId: f.folderId, revision: f.contentRevision, createdAt: f.createdAt, updatedAt: f.updatedAt,
   tags: Array.isArray(f.metadata?.tags) ? f.metadata.tags.filter(t => typeof t === 'string').slice(0, 50) : [],
@@ -46,6 +46,7 @@ export function createFileDiscovery({ prisma, files }) {
     return [...ids];
   }
   async function where(ctx, input) {
+    if (input.fromDate && input.toDate && new Date(input.fromDate) > new Date(input.toDate)) fail('Rango de fechas no válido.', 422);
     const fc = await fileContext(ctx);
     // Scopes narrow the existing Files ACL; they never grant record access.
     const moduleRows = await prisma.runlyModule.findMany({ where: { enabled: true, status: 'INSTALLED' }, select: { id: true, key: true, manifest: true } });
@@ -54,6 +55,8 @@ export function createFileDiscovery({ prisma, files }) {
     const constraints = [await files.visibility.listWhere(fc), { OR: [{ moduleKey: null }, { moduleKey: { in: [...new Set(['runly.files', 'atlas.files', ...allowed])] } }] }];
     if (input.folderId) constraints.push({ folderId: { in: await folderIds(ctx, input.folderId, input.recursive) } });
     if (input.mimePrefix) constraints.push({ mimeType: { startsWith: input.mimePrefix } });
+    if (input.evidenceClass === 'image') constraints.push({ mimeType: { startsWith: 'image/' } }, { mimeType: { not: 'image/svg+xml' } });
+    if (input.evidenceClass === 'document') constraints.push({ NOT: { mimeType: { startsWith: 'image/' } } });
     if (input.moduleKey) constraints.push({ moduleKey: input.moduleKey });
     if (input.fromDate || input.toDate) constraints.push({ createdAt: { ...(input.fromDate ? { gte: new Date(input.fromDate) } : {}), ...(input.toDate ? { lte: new Date(input.toDate) } : {}) } });
     for (const p of input.properties ?? []) constraints.push({ metadata: { path: ['properties', p.key], equals: p.value } });
