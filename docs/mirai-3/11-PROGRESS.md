@@ -128,3 +128,5 @@ Leer en orden 00, 03, 07, 09 y 12; ejecutar `sources.mjs --check`; revisar Git y
 - 2026-12-13 MI02-A2 PARTIAL: code + tests with doubles; PG and real-service runs pending (39-MI02A2-READ-INTEGRATION-REPORT.md).
 
 - 2026-12-13 MI02-A3: laboratorio PostgreSQL real ejecutado (a3-real.mjs); 7 lecturas reales, aislamiento y revocacion verificados; PARCIAL. Ver 40-MI02A3-REAL-VALIDATION-REPORT.md.
+
+- 2026-12-14 MI02-B/C: propuestas de MirAI abiertas en Home tras MIRAI_UNIVERSAL_WRITES con 6 acciones verificadas; 4 turnos + controles en PostgreSQL real; PARCIAL. Ver 41-MI02BC-ACTIONS-REPORT.md.

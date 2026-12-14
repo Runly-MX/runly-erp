@@ -128,6 +128,8 @@ export const homeMessageSchema = z.discriminatedUnion("kind", [
     route: z.enum(["chat", "general", "live"]).optional(),
     cancelled: z.boolean().optional(),
     vision: z.array(visionCard).max(2).optional(),
+    // A MirAI action proposal; its state is read live and only its author can see it.
+    proposalId: z.string().uuid().optional(),
   }).strict(),
 ]);
 

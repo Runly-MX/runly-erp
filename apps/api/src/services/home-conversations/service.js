@@ -446,6 +446,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
       records: (out.records ?? []).slice(0, 5), uses: uses.slice(0, 8),
       ...(out.route ? { route: out.route } : {}),
       ...(out.vision?.length ? { vision: out.vision } : {}),
+      ...(out.proposalId ? { proposalId: out.proposalId } : {}),
     };
     const parsed = homeMessageSchema.safeParse(home);
     return { body: String(out.text ?? '').slice(0, 4000), home: parsed.success ? parsed.data : { ...home, results: [], records: [] }, run: out.run, cancelled: Boolean(out.cancelled) };

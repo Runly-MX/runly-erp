@@ -29,6 +29,7 @@ import { createAutomationsMiraiCapabilities } from "../automations/mirai-capabil
 import { createDocumentsMiraiCapabilities } from "../documents/mirai-capabilities.js";
 import { createGrowthMiraiCapabilities } from "../growth/mirai-capabilities.js";
 import { createCallsMiraiCapabilities } from "../calls/mirai-capabilities.js";
+import { guardUpdates, homeActionAllowed } from "./mirai-write-policy.js";
 import { createChatAttachmentAccess } from "./chat-attachment-access.js";
 
 function createActionNotePoster({ prisma, broadcaster }) {
@@ -105,14 +106,16 @@ export function createMiraiActionsStack({ prisma, broadcaster = null, notificati
   const attachments = listMessages && signAttachmentUrl
     ? createChatAttachmentAccess({ prisma, listMessages, signAttachmentUrl })
     : null;
-  const capabilities=createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments});
+  const capabilities=guardUpdates(createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments}),prisma);
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
   const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities });
   const proposalService = createMiraiProposalService({
     prisma, registry, postNote: createActionNotePoster({ prisma, broadcaster }),
+    allowAction: (ctx, key) => ctx.surface !== "home" || homeActionAllowed(process.env, key),
   });
   const toolset = createModuleToolset({ prisma, registry, proposalService });
   return {
+    proposalService,
     moduleTools: {
       toolset,
       attachMessage: proposalService.attachMessage,

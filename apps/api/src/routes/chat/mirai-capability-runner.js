@@ -33,6 +33,17 @@ export function compactResult(value, maxChars = MAX_RESULT_CHARS) {
   return { ...out, truncado: true, filasRecibidas: out[key].length, filasTotalesEnPagina: total, nota: "Resultado recortado: pide una pagina o un filtro mas especifico." };
 }
 
+// Field allowlists for reads whose service returns raw table rows. Privacy is decided here by field, never by truncation.
+// The MCP tool keeps its public shape; only what reaches the model is projected. Financing, notes and ids of other tables stay out.
+export const READ_PROJECTIONS = {
+  fleet_vehicles_page: { rows: "data", fields: ["id", "plate", "brand", "model_name", "year", "color", "status", "economic_group_number", "economic_individual_number"] },
+};
+export function project(operation, value) {
+  const p = READ_PROJECTIONS[operation];
+  if (!p || !Array.isArray(value?.[p.rows])) return value;
+  return { ...value, [p.rows]: value[p.rows].map(r => Object.fromEntries(p.fields.filter(f => f in r).map(f => [f, r[f]]))) };
+}
+
 // Which capabilities a MirAI turn may run: reads of allowed modules with a classified entity and an in-process executor.
 export const runnableFor = allowed => m => m.operationKind === "read" && allowed.has(m.moduleKey) && ["declared", "multi"].includes(m.entityStatus) && ["service-read", "home-query"].includes(m.implementationReference?.runtime);
 
@@ -77,7 +88,7 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
       if (adapter.guard) await adapter.guard(definition, input, exec);
       const result = await definition.run(input, exec);
       if (result?.error) return { error: String(result.error).slice(0, 300) };
-      return compactResult(wire(result));
+      return compactResult(project(target.operation, wire(result)));
     } catch (error) {
       if (error?.issues) return { error: "Parametros invalidos.", parametros: paramsOf(reg().universal.schema(dctx, id)?.inputSchema ?? {}), detalle: error.issues.slice(0, 3).map(i => `${i.path.join(".")}: ${i.message}`) };
       return { error: String(error?.message ?? "No se pudo consultar.").slice(0, 300) };

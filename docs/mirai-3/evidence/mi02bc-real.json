@@ -1,0 +1,204 @@
+{
+ "generatedAt": "2026-12-14T00:11:01.574Z",
+ "journeys": [
+  {
+   "name": "crear contacto",
+   "rounds": 3,
+   "tools": [
+    6,
+    10,
+    10
+   ],
+   "inputTokens": [
+    1632,
+    2625,
+    2821
+   ],
+   "ms": 67,
+   "sql": 26,
+   "proposalId": "01a271e3-777e-76f6-92e6-31be4dfb8cd3",
+   "replyText": "Lista para confirmar en la tarjeta.",
+   "verified": "contacto Delta Servicios en BD, tipo supplier, 1 fila de auditoria"
+  },
+  {
+   "name": "actualizar equipo",
+   "rounds": 3,
+   "tools": [
+    6,
+    11,
+    11
+   ],
+   "inputTokens": [
+    1633,
+    3074,
+    3325
+   ],
+   "ms": 74,
+   "sql": 49,
+   "proposalId": "01a271e3-77f9-720c-aa7a-52cf2c56ae2b",
+   "replyText": "Lista para confirmar.",
+   "verified": "estado maintenance, ubicacion Bodega Norte y notas en BD"
+  },
+  {
+   "name": "crear tarea",
+   "rounds": 3,
+   "tools": [
+    6,
+    10,
+    10
+   ],
+   "inputTokens": [
+    1631,
+    3013,
+    3232
+   ],
+   "ms": 38,
+   "sql": 31,
+   "proposalId": "01a271e3-788d-790f-a2fe-7b89a20d792d",
+   "replyText": "Lista para confirmar.",
+   "verified": "tarea creada en el proyecto, prioridad HIGH"
+  },
+  {
+   "name": "crear equipo",
+   "rounds": 3,
+   "tools": [
+    6,
+    11,
+    11
+   ],
+   "inputTokens": [
+    1632,
+    3073,
+    3259
+   ],
+   "ms": 39,
+   "sql": 35,
+   "proposalId": "01a271e3-78e2-771b-bb71-35aa1ad202db",
+   "replyText": "Lista para confirmar.",
+   "verified": "equipo con serie SN-BC-0001 creado una vez"
+  }
+ ],
+ "controls": [
+  {
+   "name": "cancelacion sin modificar y confirmacion posterior rechazada (409)"
+  },
+  {
+   "name": "3 confirmaciones concurrentes: 1 efecto, 2 rechazadas"
+  },
+  {
+   "name": "reintento posterior rechazado"
+  },
+  {
+   "name": "revocacion antes de confirmar: failed, sin cambio",
+   "error": "Ya no tienes permiso para esta accion."
+  },
+  {
+   "name": "multiempresa: confirmar ajeno 404, empresa ajena sin permiso, registro de Y inalcanzable"
+  },
+  {
+   "name": "conflicto concurrente: rechazado, cambio ajeno intacto",
+   "error": "El registro cambio despues de preparar la propuesta. Pidelo de nuevo para ver los valores actuales."
+  },
+  {
+   "name": "propuesta vencida rechazada y marcada expired"
+  },
+  {
+   "name": "acciones fuera de la lista verificada (eliminar, otras, desconocida) rechazadas desde Home"
+  },
+  {
+   "name": "campo personalizado bloqueado desde Home (MI02-D)"
+  },
+  {
+   "name": "parametros manipulados (companyId del modelo)",
+   "item": "Indica el itemId (de inventory_search) y los campos a cambiar.",
+   "contact": "aceptada: companyId ignorado por el esquema"
+  },
+  {
+   "name": "flag apagado: sin propose_action; encendido: sin herramienta de confirmar para el modelo",
+   "toolsOn": [
+    "list_modules",
+    "use_module",
+    "propose_action",
+    "cancel_proposal",
+    "find_capabilities",
+    "run_capability"
+   ]
+  },
+  {
+   "name": "identidad de la propuesta = actor autenticado",
+   "modelSentActorId": "ignorado/rechazado",
+   "result": "creada con actor real"
+  }
+ ],
+ "projectionAudit": [
+  {
+   "id": "runly.inventory:inventory_deep_search",
+   "keys": 13,
+   "sensitive": []
+  },
+  {
+   "id": "runly.fleet:fleet_vehicles_page",
+   "keys": 14,
+   "sensitive": []
+  },
+  {
+   "id": "runly.projects:projects_list_tasks",
+   "keys": 9,
+   "sensitive": []
+  },
+  {
+   "id": "runly.purchases:purchases_deep_search",
+   "keys": 10,
+   "sensitive": []
+  },
+  {
+   "id": "runly.files:files_search",
+   "keys": 15,
+   "sensitive": []
+  },
+  {
+   "id": "runly.contacts:contacts_search",
+   "keys": 10,
+   "sensitive": []
+  },
+  {
+   "id": "runly.inventory:inventory_evidence",
+   "keys": 12,
+   "sensitive": []
+  }
+ ],
+ "readTurn": {
+  "rounds": 3,
+  "toolsPerRound": [
+   6,
+   6,
+   6
+  ],
+  "inputTokensPerRound": [
+   1625,
+   1996,
+   2333
+  ],
+  "ms": 345,
+  "sql": 25,
+  "text": "Tienes 3 switches."
+ },
+ "group": {
+  "total": 6,
+  "grouped": "[]",
+  "truth": [
+   {
+    "name": "Laptop",
+    "n": 2
+   },
+   {
+    "name": "Switch",
+    "n": 4
+   }
+  ]
+ },
+ "summary": {
+  "journeys": 4,
+  "controls": 12
+ }
+}

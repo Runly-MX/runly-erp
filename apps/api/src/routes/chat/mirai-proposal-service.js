@@ -43,10 +43,11 @@ export function toPublicProposal(row) {
   };
 }
 
-export function createMiraiProposalService({ prisma, registry, postNote = null }) {
+export function createMiraiProposalService({ prisma, registry, postNote = null, allowAction = null }) {
   // ctx: { companyId, actorProfileId, actorAuthUserId, conversationId, surface, threadId }
   async function propose(ctx, { actionKey, args }) {
     const surface = ctx.surface === "panel" ? "panel" : "direct";
+    if (allowAction && !allowAction(ctx, String(actionKey ?? ""))) return { error: "Esa accion no esta habilitada desde aqui." };
     const resolved = await registry.resolve(ctx, String(actionKey ?? ""));
     if (resolved.error) return { error: resolved.error };
     const { action, scope } = resolved;
