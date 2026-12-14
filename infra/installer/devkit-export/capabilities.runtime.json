@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T03:29:08.203Z",
+  "generatedAt": "2026-12-14T17:21:23.516Z",
   "externals": [
     "@atlas/sdk",
     "@atlas/ui",
@@ -32,6 +32,7 @@
     "ActivityTimeline",
     "AddressFieldsSection",
     "AdvancedFileViewer",
+    "AdvancedFileViewerBase",
     "AIFlowSteps",
     "AIUploadDropzone",
     "Alert",
@@ -449,6 +450,7 @@
     "useSwipeToReply",
     "useViewMode",
     "VideoPlayer",
+    "ViewerEnhancerContext",
     "ViewerImageEditingContext",
     "viewerShareLink",
     "ViewerSharingContext",
@@ -469,6 +471,7 @@
     "ActivityTimeline",
     "AddressFieldsSection",
     "AdvancedFileViewer",
+    "AdvancedFileViewerBase",
     "AIFlowSteps",
     "AIUploadDropzone",
     "Alert",
@@ -886,6 +889,7 @@
     "useSwipeToReply",
     "useViewMode",
     "VideoPlayer",
+    "ViewerEnhancerContext",
     "ViewerImageEditingContext",
     "viewerShareLink",
     "ViewerSharingContext",
