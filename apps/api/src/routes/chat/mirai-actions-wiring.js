@@ -7,7 +7,7 @@ import { createScopedErpContextResolver } from "./mirai-scoped-context.js";
 import { createMiraiCapabilityRegistry } from "./mirai-capability-registry.js";
 import { createBulkLifecycle } from "./mirai-bulk-actions.js";
 import { createMiraiProposalService } from "./mirai-proposal-service.js";
-import { createModuleToolset } from "./mirai-module-tools.js";
+import { compactSchema, createModuleToolset } from "./mirai-module-tools.js";
 import { createMiraiProposalRoutes } from "./mirai-proposal-routes.js";
 import { createCalendarMiraiCapabilities } from "../calendar/mirai-capabilities.js";
 import { createCalendarEventEffects } from "../calendar/calendar-event-effects.js";
@@ -128,6 +128,8 @@ export function createMiraiActionsStack({ getResultSets = null, prisma, broadcas
     moduleTools: {
       toolset,
       attachMessage: proposalService.attachMessage,
+      // CIA02: an action's contract (description + compact parameters) for the conversational planner; null when the reader cannot use it.
+      describeAction: async (ctx, key) => { const r = await registry.resolve(ctx, key); return r.error ? null : { accion: key, descripcion: String(r.action.description ?? '').slice(0, 300), parametros: compactSchema(r.action.parameters) }; },
     },
     createRoutes: ({ requirePermission, resolveProfileId }) =>
       createMiraiProposalRoutes({ requirePermission, proposalService, resolveProfileId }),

@@ -34,7 +34,11 @@ export function parseFieldUpdate(text) {
 }
 
 // A request to change something: used so a provider failure never reads like "the summary could not be completed".
-export const isWriteIntent = (text) => new RegExp(`^\\s*(?:${VERB}|elimin\\w*|borr\\w*|mueve|mover|marca\\w*|crea\\w*|da de alta)\\b`).test(fold(text));
+// Cost gate for the planner (anywhere in the sentence); the model decides what it means.
+export const isWriteIntent = (text) => /\b(?:actualiz|modific|cambi|edit|pon|asign|agreg|agrega|anad|anot|incluy|ajust|defin|establec|registr|corrig|elimin|borr|mueve|mover|marca|crea|dale|cargale|haz|hazle)\w*/.test(fold(text));
+
+// Strict: the sentence STARTS with a change verb (wording of a provider failure only).
+export const startsWithChange = (text) => new RegExp(`^\\s*(?:${VERB}|elimin\\w*|borr\\w*|mueve|mover|marca\\w*|crea\\w*|da de alta)\\b`).test(fold(text));
 
 export const writeBlockedText = (stop) => `${stopText({ ...stop, partialResultsAvailable: false })} No se modifico nada. Vuelve a pedirlo en un momento.`;
 

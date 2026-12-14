@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { createInventoryChatActions, INVENTORY_ACTION_TOOLS } from '../inventory-chat-actions.js';
 import { createInventoryAccess } from '../inventory-access.js';
 import { canWriteArea } from '../inventory-scope.js';
+import { createInventoryCatalogService } from '../inventory-catalog-service.js';
+import { fieldKey, matchField } from './custom-field-match.js';
 
 const LINK = (id) => `/app/m/runly.inventory?itemId=${id}`;
 const KIND_LABEL = { brand: 'Marca', category: 'Tipo', location: 'Ubicacion', model: 'Modelo', customField: 'Campo personalizado', item: 'Equipo' };
@@ -31,16 +33,15 @@ const updateArgs = z.object({
   model: z.string().trim().max(255).optional(),
   purchaseDate: z.iso.date().nullable().optional(),
   warrantyExpiry: z.iso.date().nullable().optional(),
-  customField: z.object({ field: z.string().trim().min(1).max(100), value: z.string().trim().min(1).max(2000) }).strict().optional(),
+  customField: z.object({ field: z.string().trim().min(1).max(100), value: z.string().trim().min(1).max(2000), create: z.boolean().optional() }).strict().optional(),
 }).strict();
-// "sub ubicación" / "sububicación" / "sub_ubicacion" all collapse to the same key.
-const fieldKey = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const deleteArgs = z.object({ itemId: z.string().min(1) }).strict();
 
 const prepareCreateDef = INVENTORY_ACTION_TOOLS.find((t) => t.function.name === 'inventory_prepare_create').function;
 
 export function createInventoryMiraiActions({ prisma, inventoryService }) {
   const chatActions = createInventoryChatActions({ prisma });
+  const catalog = createInventoryCatalogService({ prisma });
   const access = createInventoryAccess({ prisma });
   const scopeOf = (actx) => access.scopeFor({ companyId: actx.companyId, actorId: actx.actorProfileId });
   const READ_ONLY_AREA = 'No tienes permiso de edicion en el area de ese equipo.';
@@ -135,7 +136,7 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
         model: { type: 'string' },
         purchaseDate: { type: 'string', description: 'YYYY-MM-DD' },
         warrantyExpiry: { type: 'string', description: 'YYYY-MM-DD' },
-        customField: { type: 'object', description: 'Valor de un campo personalizado que YA existe (no lo crea): { field: nombre del campo, value }.', properties: { field: { type: 'string' }, value: { type: 'string' } } },
+        customField: { type: 'object', description: 'Valor de un campo personalizado: { field: nombre, value, create }. create=true SOLO si el usuario pide agregar/crear un campo que no existe (requiere permiso de administrar campos).', properties: { field: { type: 'string' }, value: { type: 'string' }, create: { type: 'boolean' } } },
       },
       required: ['itemId'],
     },
@@ -166,19 +167,28 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
 
       if (a.customField) {
         const defs = await prisma.invCustomField.findMany({ where: { companyId: actx.companyId, enabled: true }, select: { id: true, label: true, fieldKey: true, fieldType: true, options: true } });
-        const hit = defs.filter((f) => fieldKey(f.label) === fieldKey(a.customField.field) || fieldKey(f.fieldKey) === fieldKey(a.customField.field));
-        if (hit.length !== 1) return { error: hit.length ? `Hay varios campos llamados "${a.customField.field}".` : `No existe el campo personalizado "${a.customField.field}". No se crea desde aqui: crealo en Inventario y vuelve a pedirlo.` };
-        const f = hit[0];
+        const m = matchField(defs, a.customField.field);
         let value = a.customField.value;
-        if (f.fieldType === 'select') {
-          const opts = (f.options ?? []).map((o) => (typeof o === 'string' ? o : o.value));
-          const exact = opts.find((o) => fieldKey(o) === fieldKey(value));
-          if (!exact) return { error: `"${value}" no es una opcion del campo "${f.label}". Opciones: ${opts.slice(0, 10).join(', ') || '(ninguna)'}.` };
-          value = exact;
-        } else if (['number', 'boolean', 'date', 'email', 'url'].includes(f.fieldType)) return { error: `El campo "${f.label}" es de tipo ${f.fieldType}; desde aqui solo se asignan campos de texto o de seleccion.` };
-        const row = await prisma.invItem.findFirst({ where: { id: item.id, companyId: actx.companyId }, select: { customValues: { select: { fieldId: true, value: true } } } });
-        const current = row?.customValues?.find((c) => c.fieldId === f.id)?.value ?? null;
-        if (current !== value) { data.customValues = [{ fieldId: f.id, value }]; fields.push({ label: f.label, before: current ?? '(vacio)', value }); }
+        if (m.ambiguous) return { error: `Hay varios campos que coinciden con "${a.customField.field}": ${m.ambiguous.join(', ')}. Dime cual.` };
+        if (m.none) {
+          if (!a.customField.create) return { error: `No existe el campo personalizado "${a.customField.field}". Puedo crearlo si me lo pides (requiere permiso para administrar campos).` };
+          if (!actx.isAdmin && !actx.permissionSet?.has?.('inventory.customfield.manage')) return { error: 'No tienes permiso para crear campos personalizados (inventory.customfield.manage).' };
+          const label = a.customField.field.replace(/^./, (c) => c.toUpperCase());
+          data.newField = { label, fieldKey: fieldKey(label).slice(0, 50) };
+          data.newFieldValue = value;
+          fields.push({ label: 'Campo nuevo', value: `${label} (texto, se asigna por equipo)` }, { label, before: '(vacio)', value });
+        } else {
+          const f = m.field;
+          if (f.fieldType === 'select') {
+            const opts = (f.options ?? []).map((o) => (typeof o === 'string' ? o : o.value));
+            const exact = opts.find((o) => fieldKey(o) === fieldKey(value));
+            if (!exact) return { error: `"${value}" no es una opcion del campo "${f.label}". Opciones: ${opts.slice(0, 10).join(', ') || '(ninguna)'}.` };
+            value = exact;
+          } else if (['number', 'boolean', 'date', 'email', 'url'].includes(f.fieldType)) return { error: `El campo "${f.label}" es de tipo ${f.fieldType}; desde aqui solo se asignan campos de texto o de seleccion.` };
+          const row = await prisma.invItem.findFirst({ where: { id: item.id, companyId: actx.companyId }, select: { customValues: { select: { fieldId: true, value: true } } } });
+          const current = row?.customValues?.find((c) => c.fieldId === f.id)?.value ?? null;
+          if (current !== value) { data.customValues = [{ fieldId: f.id, value }]; fields.push({ label: f.label, before: current ?? '(vacio)', value }); }
+        }
       }
 
       if (!Object.keys(data).length) return { error: 'No indicaste ningun cambio respecto al equipo actual.' };
@@ -186,7 +196,17 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
     },
     async execute(input, actx) {
       await assertWritable(actx, input.itemId);
-      const item = await inventoryService.updateItem(input.itemId, input.data, actx.companyId, { actorAuthId: actx.actorAuthUserId ?? null });
+      const { newField, newFieldValue, ...data } = input.data;
+      if (newField) {
+        // Re-checked at confirm time: another person may have created it since (no duplicates).
+        const defs = await prisma.invCustomField.findMany({ where: { companyId: actx.companyId, enabled: true }, select: { id: true, label: true, fieldKey: true } });
+        const m = matchField(defs, newField.label);
+        if (m.ambiguous) throw new Error('Hay varios campos con ese nombre; revisalo en Inventario.');
+        if (!m.field && !actx.isAdmin && !actx.permissionSet?.has?.('inventory.customfield.manage')) throw new Error('Ya no tienes permiso para crear campos personalizados.');
+        const def = m.field ?? await catalog.createCustomField({ label: newField.label, fieldKey: newField.fieldKey, fieldType: 'text', onDemand: true }, actx.companyId);
+        data.customValues = [{ fieldId: def.id, value: newFieldValue }];
+      }
+      const item = await inventoryService.updateItem(input.itemId, data, actx.companyId, { actorAuthId: actx.actorAuthUserId ?? null });
       return { id: item.id, summary: `Equipo actualizado: ${item.name}`, link: LINK(item.id) };
     },
   };

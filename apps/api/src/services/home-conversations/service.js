@@ -554,7 +554,17 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     }
 
     const reference = input.replyTo ? await referenceOf(isNew ? null : id, input.replyTo, await accessOf(ctx),ctx) : null;
-    const reply = await replyFor(isNew?null:id, input, ctx, signal, onEvent, reference);
+    // CIA02: a proposal needs a stored conversation; for a new one it is created on demand (once) and reused by the write below.
+    let early = null;
+    const ensureConversation = isNew ? async () => (early ??= await prisma.$transaction(async (tx) => {
+      const [conv] = await tx.$queryRaw`
+        INSERT INTO chat_conversations (type, surface, title, created_by_user_id, company_id, is_public)
+        VALUES ('mirai', 'home', ${autoTitleFrom(input.text.trim()) ?? DEFAULT_TITLE}, ${ctx.actorProfileId}::uuid, ${ctx.companyId}::uuid, false)
+        RETURNING id`;
+      await tx.$executeRaw`INSERT INTO chat_conversation_members (conversation_id, user_id, role) VALUES (${conv.id}::uuid, ${ctx.actorProfileId}::uuid, 'owner')`;
+      return conv.id;
+    })) : null;
+    const reply = await replyFor(isNew?null:id, input, { ...ctx, ensureConversation }, signal, onEvent, reference);
     const mirai = input.user.kind === 'mirai' ? getMirai() : null;
     const retainedIds=[reply?.home?.resultSetId,...(reply?.home?.results??[]).map(r=>r.resultSetId)].filter(Boolean);
     if ((signal?.aborted || reply?.cancelled) && !retainedIds.length) {
@@ -569,7 +579,8 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     try {
       const out = await prisma.$transaction(async (tx) => {
         let conversationId = id;
-        if (isNew) {
+        if (isNew && early) conversationId = early;
+        else if (isNew) {
           const [conv] = await tx.$queryRaw`
             INSERT INTO chat_conversations (type, surface, title, created_by_user_id, company_id, is_public)
             VALUES ('mirai', 'home', ${autoTitleFrom(text) ?? DEFAULT_TITLE}, ${ctx.actorProfileId}::uuid, ${ctx.companyId}::uuid, false)
