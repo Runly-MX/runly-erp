@@ -1,0 +1,14 @@
+{
+ "generatedAt": "2026-12-14T18:37:11.277Z",
+ "checks": [
+  "default: the three new Purchases writes are listed, OFF, and cannot be prepared",
+  "instance enable: only the enabled keys prepare; nothing changes before confirm; the others stay off",
+  "a company cannot enable what the instance did not",
+  "company disable: prepare refused and the already-prepared receipt fails on confirm, no receipt written",
+  "company isolation: another company keeps the instance policy",
+  "MIRAI_WRITE_ACTIONS is a ceiling: keys outside it are blocked even if the instance enabled them",
+  "receipt: confirmed once, duplicate refused, excess over the real pending quantity (6) refused",
+  "instance disables the Purchases read module: the new reads leave the effective set",
+  "and re-enabling brings them back"
+ ]
+}

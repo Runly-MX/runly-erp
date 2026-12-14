@@ -49,13 +49,14 @@ try {
     const c = await mkCase(company);
     const total = lines.reduce((t, l) => t + l.q * l.p, 0);
     const o = await db.purchaseOrder.create({ data: { companyId: company, caseId: c.id, supplierId: supplier?.id ?? null, number, sequence: 8000 + (++seq), status, currency, issueDate: new Date(`${issue}T00:00:00Z`), subtotal: total, tax: 0, total } });
-    for (const [i, l] of lines.entries()) await db.purchaseLine.create({ data: { companyId: company, ownerType: 'PURCHASE_ORDER', ownerId: o.id, description: l.d, quantity: l.q, unitAmount: l.p, total: l.q * l.p, unit: l.u ?? 'pza', sortOrder: i, receivedQuantity: l.r ?? 0, itemKind: 'GOODS' } });
+    for (const [i, l] of lines.entries()) await db.purchaseLine.create({ data: { companyId: company, ownerType: 'PURCHASE_ORDER', ownerId: o.id, description: l.d, quantity: l.q, unitAmount: l.p, total: l.q * l.p, unit: 'u' in l ? l.u : 'pza', sortOrder: i, receivedQuantity: l.r ?? 0, itemKind: 'GOODS' } });
     return o;
   }
   const draft = await order(X, { number: 'OC-LAB-D', status: 'DRAFT', supplier: sup['Ana Proveedora'], lines: [{ d: 'Cable UTP cat6', q: 10, p: 25 }, { d: 'Conector RJ45', q: 100, p: 2 }] });
   const issued = await order(X, { number: 'OC-LAB-I', status: 'ISSUED', supplier: sup['Ana Proveedora'], lines: [{ d: 'Switch 24p', q: 4, p: 5000 }, { d: 'Rack 12U', q: 2, p: 3000 }, { d: 'Patch panel', q: 1, p: 900 }] });
   const partial = await order(X, { number: 'OC-LAB-P', status: 'PARTIALLY_RECEIVED', supplier: sup['Carla Servicios'], currency: 'USD', lines: [{ d: 'Switch 24p', q: 5, p: 280, r: 2 }, { d: 'Licencia', q: 3, p: 100, r: 3 }] });
   const received = await order(X, { number: 'OC-LAB-R', status: 'RECEIVED', supplier: sup['Ana Proveedora'], issue: '2026-10-05', lines: [{ d: 'Switch 24p', q: 2, p: 4800, r: 2 }] });
+  const mixed = await order(X, { number: 'OC-LAB-U', status: 'ISSUED', supplier: sup['Ana Proveedora'], lines: [{ d: 'Cable bobina', q: 100, p: 10, u: 'm', r: 40 }, { d: 'Cajas', q: 10, p: 20, u: 'caja' }, { d: 'Etiquetas', q: 5, p: 1, u: null }, { d: 'Switch 24p', q: 3, p: 4900, u: 'PZA ', r: 1 }] });
   const foreign = await order(Y, { number: 'OC-LAB-Y', status: 'ISSUED', lines: [{ d: 'Switch 24p', q: 9, p: 1, }] });
   // received quantity that disagrees with receipts: planted inconsistency (line says 2 received, no receipt rows exist)
   const issuedLines = await db.purchaseLine.findMany({ where: { ownerId: issued.id }, orderBy: { sortOrder: 'asc' } });
@@ -84,14 +85,20 @@ try {
   assert.ok((await run('runly.purchases:purchases_order_detail', { orderId: foreign.id })).error); ok('isolation: another company order detail is not found');
 
   const pending = await run('runly.purchases:purchases_pending_delivery', {});
-  assert.ok(!pending.error, pending.error); assert.equal(pending.total, 2);
+  assert.ok(!pending.error, pending.error); assert.equal(pending.total, 3);
   const byNumber = Object.fromEntries(pending.ordenes.map((o) => [o.numero, o]));
-  assert.equal(byNumber['OC-LAB-P'].pendiente, '3'); assert.equal(byNumber['OC-LAB-P'].partidasPendientes, 1); assert.equal(byNumber['OC-LAB-P'].moneda, 'USD');
-  assert.equal(byNumber['OC-LAB-I'].partidasPendientes, 2); assert.ok(!byNumber['OC-LAB-R'] && !byNumber['OC-LAB-D']); ok('read: pending delivery (partial + issued, none received/draft), per-order quantities');
+  assert.ok(!byNumber['OC-LAB-R'] && !byNumber['OC-LAB-D']);
+  const unit = (o, u) => o.porUnidad.find((x) => x.unidad === u);
+  assert.equal(unit(byNumber['OC-LAB-P'], 'pza').pendiente, '3'); assert.equal(byNumber['OC-LAB-P'].moneda, 'USD'); assert.equal(byNumber['OC-LAB-I'].partidasPendientes, 2);
+  assert.deepEqual(byNumber['OC-LAB-U'].porUnidad.map((x) => [x.unidad, x.pendiente]).sort(), [['(sin unidad)', '5'], ['caja', '10'], ['m', '60'], ['pza', '2']], 'units are never added together and PZA/pza fold to one unit');
+  const totals = Object.fromEntries(pending.totalesPorUnidad.map((t) => [t.unidad, t]));
+  assert.deepEqual(['pza', 'm', 'caja', '(sin unidad)'].map((u) => [totals[u].pendiente, totals[u].partidasPendientes, totals[u].ordenes]), [['11', 4, 3], ['60', 1, 1], ['10', 1, 1], ['5', 1, 1]]);
+  assert.equal(pending.totalesPorUnidad.length, 4); assert.equal(byNumber['OC-LAB-U'].partidas.length, 4); assert.equal(byNumber['OC-LAB-U'].partidas.find((l) => l.partida === 'Cable bobina').pendiente, '60');
+  ok('read: pending delivery grouped by real unit (pza/m/caja/unknown), exact per-line detail, no invented conversions');
   const onlyCarla = await run('runly.purchases:purchases_pending_delivery', { supplierName: 'Carla' });
   assert.deepEqual(onlyCarla.ordenes.map((o) => o.numero), ['OC-LAB-P']); ok('read: pending delivery filtered by supplier');
   const page1 = await run('runly.purchases:purchases_pending_delivery', { limit: 1 });
-  assert.equal(page1.ordenes.length, 1); assert.equal(page1.siguiente, 1); ok('read: pagination reports the next offset');
+  assert.equal(page1.ordenes.length, 1); assert.equal(page1.siguiente, 1); assert.equal(page1.totalesPorUnidad.length, 4, 'unit totals cover the whole filter, not the page'); ok('read: pagination reports the next offset');
 
   const issues = await run('runly.purchases:purchases_quantity_issues', {});
   assert.ok(!issues.error, issues.error);
@@ -111,7 +118,7 @@ try {
   const spendOrders = await run('runly.purchases:purchases_spend_summary', { kind: 'orders', groupBy: 'supplier', from: '2026-11-01', to: '2026-11-30' });
   assert.ok(spendOrders.significado.includes('ORDENADO')); assert.ok(spendOrders.actual.grupos.every((g) => g.pagado === undefined)); ok('read: ordered amount is labelled as ordered, never as paid');
   const docs = await run('runly.purchases:purchases_search_documents', { kind: 'orders', search: 'OC-LAB' });
-  assert.ok(!docs.error, docs.error); assert.equal(docs.total, 4); ok('read: document search (previously excluded) works without workflow setup');
+  assert.ok(!docs.error, docs.error); assert.equal(docs.total, 5); ok('read: document search (previously excluded) works without workflow setup');
   const apps = await run('runly.purchases:purchases_list_approvals', {});
   assert.ok(!apps.error, apps.error); assert.equal(apps.total, 0); ok('read: approvals inbox (previously excluded), read only');
 
@@ -133,7 +140,7 @@ try {
   const { createEntityAttachments } = await import('../../apps/api/src/routes/chat/entity-attachments.js');
   const card = await createChatExtraEntityTypes({ prisma: db }).resolve('purchase_order', X, partial.id, alice.id);
   const det = Object.fromEntries(card.details.map((d) => [d.label, d.value]));
-  assert.equal(det['Proveedor'], 'Carla Servicios'); assert.equal(det['Moneda'], 'USD'); assert.equal(det['Partidas'], '2'); assert.match(det['Recepción'], /1 de 2/);
+  assert.equal(det['Proveedor'], 'Carla Servicios'); assert.equal(det['Moneda'], 'USD'); assert.equal(det['Partidas'], '2'); assert.match(det['Recepción'], /1 de 2/); assert.equal(det['Pendiente de recibir'], '3 pza');
   assert.match(card.url, /\/purchases\/orders\//); ok('card: order shows supplier, currency, lines and reception summary with a real link');
   const mkFile = (name, extra = {}) => db.fileAsset.create({ data: { bucket: 'lab', objectKey: `purchases-lab/${name}`, originalName: name, mimeType: 'application/pdf', sizeBytes: 10, moduleKey: 'runly.files', entityType: 'AtlasFile', entityId: X, uploadedById: alice.id, ...extra } }).catch((e) => { console.error('fileAsset fixture:', e.message.slice(0, 200)); return null; });
   const fOpen = await mkFile('oc-lab-p.pdf'), fMentions = await mkFile('inventario-sin-relacion.pdf');
@@ -149,16 +156,16 @@ try {
   // ---- shared execution context: persistent selections -----------------------------------------------------------------------
   const sel = await run('runly.purchases:purchases_select', { entity: 'orders', query: { where: { field: 'status', op: 'eq', value: 'ISSUED' } } });
   assert.ok(!sel.error, JSON.stringify(sel)); const sid = sel.selectionId ?? sel.data?.selectionId; assert.ok(sid, JSON.stringify(sel));
-  assert.equal(sel.capturedCount ?? sel.data?.capturedCount, 1); ok('selection: purchases_select works from MirAI without an MCP session');
+  assert.equal(sel.capturedCount ?? sel.data?.capturedCount, 2); ok('selection: purchases_select works from MirAI without an MCP session');
   const read1 = await run('runly.purchases:purchases_selection_read', { entity: 'orders', selectionId: sid });
-  assert.ok(!read1.error, JSON.stringify(read1)); assert.equal((read1.items ?? read1.data?.items).length, 1); ok('selection: read back in the same conversation');
+  assert.ok(!read1.error, JSON.stringify(read1)); assert.equal((read1.items ?? read1.data?.items).length, 2); ok('selection: read back in the same conversation');
   const sameUserOtherConv = await run('runly.purchases:purchases_selection_read', { entity: 'orders', selectionId: sid }, rc(alice, X, conv2));
   assert.ok(sameUserOtherConv.error); ok('selection: another conversation of the same user cannot reuse it');
   const otherUser = await run('runly.purchases:purchases_selection_read', { entity: 'orders', selectionId: sid }, rc(carol, Y, convC));
   assert.ok(otherUser.error); ok('selection: another user/company cannot reuse it');
   const noConv = await run('runly.purchases:purchases_select', { entity: 'orders', ids: [issued.id] }, { ...R, conversationId: null });
   assert.ok(noConv.error); ok('selection: no conversation, no selection (fails closed)');
-  const derived = await run('runly.purchases:purchases_selection_derive', { entity: 'orders', selectionIds: [sid], excludeIds: [issued.id] });
+  const derived = await run('runly.purchases:purchases_selection_derive', { entity: 'orders', selectionIds: [sid], excludeIds: [issued.id, mixed.id] });
   assert.ok(derived.error, 'an empty derived selection must be refused'); ok('selection: derive refuses an empty result');
   const foreignSel = await run('runly.purchases:purchases_select', { entity: 'orders', ids: [foreign.id] });
   assert.ok(foreignSel.error); ok('selection: ids from another company are not selectable');

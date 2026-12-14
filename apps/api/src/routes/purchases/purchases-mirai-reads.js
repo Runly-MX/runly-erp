@@ -74,7 +74,7 @@ export function createPurchasesMiraiReads({ prisma, filesService = createFilesSe
     name: "purchases_pending_delivery",
     permission: "purchases.read",
     definition: {
-      description: "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes (solo partidas de bienes), calculadas en el servidor. Filtra por proveedor o estado (ISSUED, PARTIALLY_RECEIVED). Pagina con offset.",
+      description: "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes POR UNIDAD DE MEDIDA (solo partidas de bienes), calculadas en el servidor; nunca suma unidades distintas ni convierte entre ellas. Incluye totales por unidad, ordenes afectadas y el detalle exacto de partidas pendientes. Filtra por proveedor o estado (ISSUED, PARTIALLY_RECEIVED). Pagina con offset.",
       parameters: { type: "object", properties: { supplierName: { type: "string" }, status: { type: "string", enum: OPEN_STATES }, offset: { type: "integer", minimum: 0 }, limit: { type: "integer", minimum: 1, maximum: PAGE } } },
     },
     async run(args, actx) {
@@ -82,20 +82,38 @@ export function createPurchasesMiraiReads({ prisma, filesService = createFilesSe
       const sup = await supplierIds(actx.companyId, args?.supplierName); if (sup.error) return sup;
       const states = OPEN_STATES.includes(args?.status) ? [args.status] : OPEN_STATES;
       const offset = clamp(args?.offset, 0, 100000, 0), limit = clamp(args?.limit, 1, PAGE, PAGE);
-      const base = Prisma.sql`FROM purchase_order o JOIN purchase_line l ON l.owner_id = o.id AND l.owner_type = 'PURCHASE_ORDER' AND l.company_id = o.company_id
-        WHERE o.company_id = ${actx.companyId}::uuid AND o.status = ANY(${states}) AND COALESCE(l.item_kind,'GOODS') = 'GOODS' ${supplierFilter(sup.ids)}`;
-      const [rows, totals] = await Promise.all([
-        prisma.$queryRaw`SELECT o.id, o.number, o.status, o.currency, o.supplier_id, o.expected_date, SUM(l.quantity) AS ordered, SUM(l.received_quantity) AS received,
-            SUM(GREATEST(l.quantity - l.received_quantity, 0)) AS pending, COUNT(*) FILTER (WHERE l.received_quantity < l.quantity) AS pending_lines, COUNT(*) AS goods_lines
-          ${base} GROUP BY o.id HAVING COUNT(*) FILTER (WHERE l.received_quantity < l.quantity) > 0 ORDER BY o.expected_date ASC NULLS LAST, o.number ASC OFFSET ${offset} LIMIT ${limit}`,
-        prisma.$queryRaw`SELECT COUNT(*)::int AS n FROM (SELECT o.id ${base} GROUP BY o.id HAVING COUNT(*) FILTER (WHERE l.received_quantity < l.quantity) > 0) t`,
+      // One row per (order, unit key). The unit key is the literal unit text (trimmed, case-folded); there is no unit-equivalence table in the ERP, so no conversion exists.
+      const grouped = Prisma.sql`WITH g AS (
+          SELECT o.id, o.number, o.status, o.currency, o.supplier_id, o.expected_date, COALESCE(NULLIF(lower(btrim(l.unit)), ''), '(sin unidad)') AS unit,
+            SUM(l.quantity) AS ordered, SUM(l.received_quantity) AS received, SUM(GREATEST(l.quantity - l.received_quantity, 0)) AS pending,
+            COUNT(*) FILTER (WHERE l.received_quantity < l.quantity) AS pending_lines
+          FROM purchase_order o JOIN purchase_line l ON l.owner_id = o.id AND l.owner_type = 'PURCHASE_ORDER' AND l.company_id = o.company_id
+          WHERE o.company_id = ${actx.companyId}::uuid AND o.status = ANY(${states}) AND COALESCE(l.item_kind,'GOODS') = 'GOODS' ${supplierFilter(sup.ids)}
+          GROUP BY o.id, 7 HAVING COUNT(*) FILTER (WHERE l.received_quantity < l.quantity) > 0)`;
+      const [rows, units, count] = await Promise.all([
+        prisma.$queryRaw`${grouped} SELECT id, number, status, currency, supplier_id, expected_date, SUM(pending_lines)::int AS pending_lines,
+            jsonb_agg(jsonb_build_object('unidad', unit, 'pedida', ordered, 'recibida', received, 'pendiente', pending, 'partidasPendientes', pending_lines) ORDER BY unit) AS units
+          FROM g GROUP BY id, number, status, currency, supplier_id, expected_date ORDER BY expected_date ASC NULLS LAST, number ASC OFFSET ${offset} LIMIT ${limit}`,
+        prisma.$queryRaw`${grouped} SELECT unit, SUM(pending) AS pending, SUM(pending_lines)::int AS pending_lines, COUNT(DISTINCT id)::int AS orders FROM g GROUP BY unit ORDER BY unit`,
+        prisma.$queryRaw`${grouped} SELECT COUNT(DISTINCT id)::int AS n FROM g`,
       ]);
-      const names = rows.length ? new Map((await prisma.contact.findMany({ where: { companyId: actx.companyId, id: { in: rows.map((r) => r.supplier_id).filter(Boolean) } }, select: { id: true, name: true } })).map((c) => [c.id, c.name])) : new Map();
-      const total = totals[0]?.n ?? 0;
+      const ids = rows.map((r) => r.id);
+      const [names, lineRows] = await Promise.all([
+        rows.length ? prisma.contact.findMany({ where: { companyId: actx.companyId, id: { in: rows.map((r) => r.supplier_id).filter(Boolean) } }, select: { id: true, name: true } }).then((cs) => new Map(cs.map((c) => [c.id, c.name]))) : new Map(),
+        ids.length ? prisma.$queryRaw`SELECT l.id, l.owner_id, l.description, l.unit, l.quantity, l.received_quantity, l.sort_order FROM purchase_line l
+          WHERE l.company_id = ${actx.companyId}::uuid AND l.owner_type = 'PURCHASE_ORDER' AND l.owner_id = ANY(${ids}::uuid[]) AND COALESCE(l.item_kind,'GOODS') = 'GOODS' AND l.received_quantity < l.quantity
+          ORDER BY l.owner_id, l.sort_order LIMIT 300` : [],
+      ]);
+      const byOrder = new Map();
+      for (const l of lineRows) (byOrder.get(l.owner_id) ?? byOrder.set(l.owner_id, []).get(l.owner_id)).push({ lineId: l.id, partida: l.description, unidad: l.unit ?? "(sin unidad)", pedida: q4(l.quantity), recibida: q4(l.received_quantity), pendiente: q4(Number(l.quantity) - Number(l.received_quantity)) });
+      const total = count[0]?.n ?? 0;
       return {
         total, offset, siguiente: offset + rows.length < total ? offset + rows.length : null,
-        nota: "Las cantidades se suman entre partidas solo como referencia; pueden tener unidades distintas. Revisa el detalle por partida con purchases_order_detail.",
-        ordenes: rows.map((r) => ({ orderId: r.id, numero: r.number, estado: r.status, proveedor: names.get(r.supplier_id) ?? null, moneda: r.currency, entregaEsperada: day(r.expected_date), partidasDeBienes: Number(r.goods_lines), partidasPendientes: Number(r.pending_lines), pedida: q4(r.ordered), recibida: q4(r.received), pendiente: q4(r.pending), link: `/app/m/runly.purchases/purchases/orders/${r.id}` })),
+        totalesPorUnidad: units.map((u) => ({ unidad: u.unit, pendiente: q4(u.pending), partidasPendientes: u.pending_lines, ordenes: u.orders })),
+        nota: "Las cantidades se agrupan por unidad de medida tal como se capturo; no se suman unidades distintas ni se convierten (el ERP no define equivalencias).",
+        ordenes: rows.map((r) => ({ orderId: r.id, numero: r.number, estado: r.status, proveedor: names.get(r.supplier_id) ?? null, moneda: r.currency, entregaEsperada: day(r.expected_date), partidasPendientes: r.pending_lines,
+          porUnidad: r.units.map((u) => ({ unidad: u.unidad, pedida: q4(u.pedida), recibida: q4(u.recibida), pendiente: q4(u.pendiente), partidasPendientes: u.partidasPendientes })),
+          partidas: byOrder.get(r.id) ?? [], link: `/app/m/runly.purchases/purchases/orders/${r.id}` })),
       };
     },
   };
