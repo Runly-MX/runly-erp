@@ -36,6 +36,8 @@ export const analyticsFiltersSchema = z.object({
   // Exact identifier (case-insensitive), e.g. drilling into a repeated serial.
   serialNumber: z.string().trim().min(1).max(255).optional(),
   assetTag: z.string().trim().min(1).max(100).optional(),
+  // fieldId::value of a custom field (CIA03).
+  customField: z.string().trim().min(3).max(400).optional(),
 }).strict();
 
 // Grouping dimensions: a registered field each, never a column name from the caller.

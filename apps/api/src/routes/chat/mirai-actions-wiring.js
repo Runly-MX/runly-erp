@@ -129,7 +129,7 @@ export function createMiraiActionsStack({ getResultSets = null, prisma, broadcas
       toolset,
       attachMessage: proposalService.attachMessage,
       // CIA02: an action's contract (description + compact parameters) for the conversational planner; null when the reader cannot use it.
-      describeAction: async (ctx, key) => { const r = await registry.resolve(ctx, key); return r.error ? null : { accion: key, descripcion: String(r.action.description ?? '').slice(0, 300), parametros: compactSchema(r.action.parameters) }; },
+      describeAction: async (ctx, key) => { const r = await registry.resolve(ctx, key); return r.error ? null : { accion: key, idParam: r.action.parameters?.required?.[0] ?? Object.keys(r.action.parameters?.properties ?? {}).find((k) => /Id$/.test(k)), descripcion: String(r.action.description ?? '').slice(0, 300), parametros: compactSchema(r.action.parameters) }; },
     },
     createRoutes: ({ requirePermission, resolveProfileId }) =>
       createMiraiProposalRoutes({ requirePermission, proposalService, resolveProfileId }),

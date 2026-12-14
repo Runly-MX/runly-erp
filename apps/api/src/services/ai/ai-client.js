@@ -138,6 +138,11 @@ export async function chatComplete({
     }
     signal?.removeEventListener("abort", onCancel);
     if (res.status >= 500) charged += 1;
+    if (res.status === 429) {
+      // A DAILY quota (tokens or requests per day) will not clear in seconds: say so and do not spend another attempt on it.
+      const detail = (await res.text().catch(() => "")).slice(0, 600);
+      if (/per day|\(TPD\)|\(RPD\)/i.test(detail)) throw new AiClientError(`${provider} alcanzo su limite diario.`, { status: 429, attempts: attempt + 1, failure: "budget", charged, stopReason: "provider_budget" });
+    }
     if (res.status === 429 || res.status >= 500) {
       let retryAfterMs = null;
       if (respectRateLimit && res.status === 429) {

@@ -59,7 +59,7 @@ const TEXT = {
   monthly_budget: 'Se alcanzó el presupuesto de IA configurado. Las consultas exactas de Runly siguen disponibles.',
   operation_budget: 'Esta operación alcanzó el presupuesto de IA que tenía reservado.',
   provider_credits: 'El servicio de IA no tiene saldo disponible. Las consultas exactas de Runly siguen disponibles.',
-  provider_budget: 'El proveedor de IA alcanzó su cuota o presupuesto configurado.',
+  provider_budget: 'El proveedor de IA alcanzó su cuota (por ejemplo, el límite diario de tokens) y se restablece solo con el tiempo. Las consultas exactas de Runly siguen disponibles.',
   rate: 'El servicio de IA está temporalmente saturado. Espera un momento antes de volver a preguntar.',
   provider_unavailable: 'El servicio de IA no está disponible en este momento.',
   unsupported_capability: 'El modelo seleccionado no puede procesar ese tipo de contenido o herramientas.',

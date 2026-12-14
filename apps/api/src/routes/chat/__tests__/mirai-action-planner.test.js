@@ -10,7 +10,7 @@ const base = (over = {}) => {
   return { log, args: {
     prisma: { invCustomField: { findMany: async () => [{ label: 'Sub ubicación' }] }, $queryRaw: async () => [], invItem: { findFirst: async () => null } },
     env, ctx: { companyId: 'c', actorProfileId: 'u', conversationId: 'cv' },
-    runTool: async () => ENTITY, describeAction: async (_c, key) => ({ accion: key, parametros: {} }),
+    runTool: async () => ENTITY, describeAction: async (_c, key) => ({ accion: key, idParam: 'itemId', parametros: {} }),
     propose: async (a) => { log.proposed.push(a); return { proposalId: 'p1' }; },
     callModel: async () => { log.model += 1; return { content: '{"accion":"proponer","entidad":0,"args":{"customField":{"field":"Sub ubicación","value":"T1"}}}' }; },
     userText: 'Tengo este registro xmals19212, agrégale un campo personalizado de tipo sububicaicon y con el valor de T1', ...over,
@@ -29,7 +29,7 @@ test('model id arguments cannot redirect the change: the resolved entity id alwa
   assert.equal(log.proposed[0].args.itemId, 'i1');
 });
 test('reads and unrelated sentences never reach the model', async () => {
-  const { log, args } = base({ userText: 'donde esta xmals19212' });
+  const { log, args } = base({ userText: '¿donde esta xmals19212?' });
   assert.equal(await planAction(args), null); assert.equal(log.model, 0);
 });
 test('model says "ninguna" -> normal flow; "aclarar" -> the question, nothing proposed', async () => {

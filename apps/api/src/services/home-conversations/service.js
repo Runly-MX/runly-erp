@@ -443,7 +443,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const home = {
       v: HOME_MESSAGE_VERSION, origin: 'mirai', kind: 'answer',
       results: (out.results ?? []).filter((r) => access.sourceAvailable(r.sourceKey)).slice(0, 2),
-      records: (out.records ?? []).slice(0, 5), uses: uses.slice(0, 8),
+      records: (out.records ?? []).slice(0, 5), uses: uses.slice(0, 8), reconciliations: (out.reconciliations ?? []).slice(0, 3),
       ...(out.route ? { route: out.route } : {}),
       ...(out.vision?.length ? { vision: out.vision } : {}),
       ...(out.proposalId ? { proposalId: out.proposalId } : {}),
@@ -564,11 +564,24 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
       await tx.$executeRaw`INSERT INTO chat_conversation_members (conversation_id, user_id, role) VALUES (${conv.id}::uuid, ${ctx.actorProfileId}::uuid, 'owner')`;
       return conv.id;
     })) : null;
-    const reply = await replyFor(isNew?null:id, input, { ...ctx, ensureConversation }, signal, onEvent, reference);
+    // "No empty conversations": an on-demand one is dropped again when the turn ends without storing anything (never one that holds a message or a proposal).
+    const dropEarly = async () => {
+      if (!early) return;
+      try {
+        await prisma.$transaction(async (tx) => {
+          const [{ n }] = await tx.$queryRaw`SELECT (SELECT count(*) FROM chat_messages WHERE conversation_id = ${early}::uuid) + (SELECT count(*) FROM mirai_action_proposals WHERE conversation_id = ${early}::uuid) AS n`;
+          if (Number(n) > 0) return;
+          await tx.$executeRaw`DELETE FROM chat_conversation_members WHERE conversation_id = ${early}::uuid`;
+          await tx.$executeRaw`DELETE FROM chat_conversations WHERE id = ${early}::uuid`;
+        });
+      } catch { /* a leftover empty conversation is harmless; never mask the turn's own error */ }
+    };
+    const reply = await replyFor(isNew?null:id, input, { ...ctx, ensureConversation }, signal, onEvent, reference).catch(async (err) => { await dropEarly(); throw err; });
     const mirai = input.user.kind === 'mirai' ? getMirai() : null;
     const retainedIds=[reply?.home?.resultSetId,...(reply?.home?.results??[]).map(r=>r.resultSetId)].filter(Boolean);
     if ((signal?.aborted || reply?.cancelled) && !retainedIds.length) {
       if (reply?.run) await mirai?.recordRun?.(reply.run, { conversationId: isNew ? null : id, triggerMessageId: null, cancelled: true });
+      await dropEarly();
       throw new HomeConversationError('Consulta cancelada.', 499);
     }
     const userHome = { ...userMessageOf(input.user), ...(reference ? { ref: reference.ref } : {}) };
@@ -631,6 +644,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
         const winner = await storedTurn(input.clientKey, ctx);
         if (winner) return { conversation: conversationOf(await owned(winner.conversationId, ctx)), user: winner.user, reply: winner.reply, replayed: true };
       }
+      await dropEarly();
       if(err instanceof ResultSetError)throw new HomeConversationError(err.message,err.status);
       throw err;
     }

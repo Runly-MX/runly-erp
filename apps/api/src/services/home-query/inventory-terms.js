@@ -12,6 +12,7 @@ export const TERM_DIMENSIONS = {
   locationId: 'Ubicación',
   areaId: 'Área',
   conditionId: 'Condición',
+  customField: 'Campo personalizado',
 };
 const MAX_PHRASE = 4;
 const CATALOG_LIMIT = 2000;
@@ -91,13 +92,15 @@ export function matchTerms(terms, entries) {
 export async function loadCatalogEntries(prisma, companyId, scope) {
   const where = { companyId, enabled: true };
   const pick = { id: true, name: true };
-  const [brands, categories, locations, areas, models, conditions] = await Promise.all([
+  const [brands, categories, locations, areas, models, conditions, customValues] = await Promise.all([
     prisma.invBrand.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invCategory.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invLocation.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invArea.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invModel.findMany({ where, select: pick, take: CATALOG_LIMIT }),
     prisma.invCondition.findMany({ where, select: pick, take: CATALOG_LIMIT }),
+    // CIA03: values people typed in text/select custom fields ("T1") are filterable words, as fieldId::value.
+    prisma.invCustomFieldValue?.findMany({ where: { value: { not: null }, field: { companyId, enabled: true, fieldType: { in: ['text', 'select'] } } }, distinct: ['fieldId', 'value'], select: { fieldId: true, value: true }, take: CATALOG_LIMIT }) ?? [],
   ]);
   const visibleArea = (a) => !scope || scope.all || canViewArea(scope, a.id);
   return [
@@ -107,6 +110,7 @@ export async function loadCatalogEntries(prisma, companyId, scope) {
     ...areas.filter(visibleArea).map((r) => ({ filterKey: 'areaId', id: r.id, label: r.name })),
     ...models.map((r) => ({ filterKey: 'modelId', id: r.id, label: r.name })),
     ...conditions.map((r) => ({ filterKey: 'conditionId', id: r.id, label: r.name })),
+    ...(customValues ?? []).filter((r) => r.value.trim()).map((r) => ({ filterKey: 'customField', id: `${r.fieldId}::${r.value}`, label: r.value })),
   ];
 }
 
@@ -114,6 +118,11 @@ export async function loadCatalogEntries(prisma, companyId, scope) {
 export async function labelIdFilters(prisma, companyId, filters, scope) {
   const tables = { brandId: 'invBrand', categoryId: 'invCategory', locationId: 'invLocation', areaId: 'invArea', modelId: 'invModel', conditionId: 'invCondition' };
   const out = {};
+  if (filters.customField) {
+    const at = String(filters.customField).indexOf('::');
+    const field = at > 0 ? await prisma.invCustomField.findFirst({ where: { id: String(filters.customField).slice(0, at), companyId }, select: { label: true } }) : null;
+    out.customField = field ? `${field.label} = ${String(filters.customField).slice(at + 2)}` : null;
+  }
   await Promise.all(Object.entries(tables).map(async ([key, table]) => {
     const id = filters[key];
     if (!id) return;
