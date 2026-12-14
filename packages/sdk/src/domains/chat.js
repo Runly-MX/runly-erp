@@ -261,6 +261,9 @@ export function createChatDomain(request, withAuthHeaders, toQueryString, reques
     previewEntity: (entityType, recordId, token) =>
       request(`/chat/entities/preview${toQueryString({ entityType, recordId })}`, { headers: withAuthHeaders(token) }),
 
+    entityAttachments: (entityType, recordId, token) =>
+      request(`/chat/entities/attachments${toQueryString({ entityType, recordId })}`, { headers: withAuthHeaders(token) }),
+
     toggleReaction: (messageId, emoji, token, { attachmentId } = {}) =>
       request(`/chat/messages/${encodeURIComponent(messageId)}/reactions`, {
         method: "POST",

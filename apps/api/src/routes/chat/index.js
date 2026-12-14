@@ -59,6 +59,7 @@ import { createChatMemberAvatarService } from "./chat-member-avatar-service.js";
 import { createChatMentionsService } from "./chat-mentions-service.js";
 import { createChatReactionsService, ChatReactionsError } from "./chat-reactions-service.js";
 import { createChatEntityReferencesService } from "./chat-entity-references-service.js";
+import { createEntityAttachments } from "./entity-attachments.js";
 import { createChatEntitySearchService } from "./chat-entity-search-service.js";
 import { createContactsService } from "../../services/contacts-service.js";
 import { createFilesService } from "../../services/files-service.js";
@@ -129,6 +130,7 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
     inventoryService,
   });
   const entitySearchService = createChatEntitySearchService({ prisma, fleetService });
+  const entityAttachments = createEntityAttachments({ prisma });
   const chatService = createChatService({ prisma, supabaseAdmin, notificationService, broadcaster, permissionsService, mentionsService, entityReferencesService, channelLinksService });
   const chatExternalInboxService = createChatExternalInboxService({ prisma, broadcaster });
   const guestService = createGuestChatService({ prisma, supabaseAdmin, notificationService, broadcaster });
@@ -586,6 +588,21 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
       return c.json({ data });
     } catch (err) {
       return handleError(c, err, "Error cargando la vista previa.");
+    }
+  });
+
+  // GET /chat/entities/attachments?entityType=&recordId= — files really linked to a record the reader can open (card galleries).
+  internal.get("/entities/attachments", requirePermission("chat.conversations.create"), async (c) => {
+    try {
+      const entityType = c.req.query("entityType") ?? "", recordId = c.req.query("recordId") ?? "";
+      const authUserId = c.get("authUserId"), companyId = c.get("companyId");
+      const [record] = await entityReferencesService.resolveEntityRefs({ authUserId, companyId, entityRefs: [{ entityType, recordId }] });
+      if (!record) return c.json({ error: "Registro no disponible." }, 404);
+      const uc = c.get("userContext");
+      const data = await entityAttachments.list({ companyId, profileId: await resolveUserProfileId(prisma, authUserId), admin: Boolean(uc?.isAdmin), permissions: uc?.permissionSet instanceof Set ? uc.permissionSet : new Set(uc?.permissionSet ?? []), entityType, recordId });
+      return c.json({ data });
+    } catch (err) {
+      return handleError(c, err, "Error cargando los archivos del registro.");
     }
   });
 

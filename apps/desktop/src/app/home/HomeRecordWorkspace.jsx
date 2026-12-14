@@ -1,6 +1,7 @@
 // A record chosen in the Home input, shown in place like an answer: photo or icon, title,
 // status, every detail one click away from the clipboard, and a button to open the full
 // record. Same permission-aware preview the Chat cards use; loaded on demand.
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
@@ -11,6 +12,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { runly } from "../../lib/runly";
 import { fadeRise } from "../../lib/motion";
 import { EntityTypeTile } from "../../modules/runly.chat/components/EntityTypeTile";
+import { EntityAttachments, useEntityAttachments } from "../../modules/runly.chat/components/EntityAttachments";
 import { EntityStatusChip } from "../../modules/runly.chat/components/EntityPreviewContent";
 import { ENTITY_TYPE_BY_VALUE } from "../../modules/runly.chat/lib/entityReferenceTypes";
 
@@ -31,6 +33,14 @@ export default function HomeRecordWorkspace({ work, onClose }) {
     retry: false,
   });
   const data = query.data;
+  const [viewing, setViewing] = useState(-1);
+  const files = useEntityAttachments(entityType, recordId).data ?? [];
+  const firstImage = files.findIndex((f) => f.isImage);
+  const images = files.filter((f) => f.isImage).length;
+  // The record's own photo wins; otherwise its first real image attachment stands in for the generic icon.
+  const declared = data?.photoFileId ?? data?.avatarFileId ?? data?.coverImageFileId ?? null;
+  const mainId = declared ?? files[firstImage]?.id ?? null;
+  const mainIndex = Math.max(0, files.findIndex((f) => f.id === mainId));
   const label = ENTITY_TYPE_BY_VALUE[entityType]?.label ?? "Registro";
 
   return (
@@ -50,7 +60,12 @@ export default function HomeRecordWorkspace({ work, onClose }) {
         {data && (
           <>
             <div className="flex items-start gap-4">
-              <EntityTypeTile reference={data} size={80} />
+              {mainId && files.length ? (
+                <button type="button" onClick={() => setViewing(mainIndex)} aria-label="Ver fotografías" className="relative shrink-0 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50">
+                  <EntityTypeTile reference={declared ? data : { ...data, coverImageFileId: mainId }} size={80} />
+                  {images > 1 && <span className="absolute bottom-1 right-1 rounded-full bg-black/60 px-1.5 text-[10px] font-medium text-white">{images}</span>}
+                </button>
+              ) : <EntityTypeTile reference={data} size={80} />}
               <div className="min-w-0 flex-1">
                 <h2 className="break-words text-lg font-semibold leading-snug text-[hsl(var(--foreground))]">{data.title}</h2>
                 {data.subtitle && <p className="break-words text-sm text-[hsl(var(--muted-foreground))]">{data.subtitle}</p>}
@@ -69,6 +84,7 @@ export default function HomeRecordWorkspace({ work, onClose }) {
                 ))}
               </dl>
             )}
+            <EntityAttachments entityType={entityType} recordId={recordId} viewing={viewing} onViewing={setViewing} />
           </>
         )}
       </div>
