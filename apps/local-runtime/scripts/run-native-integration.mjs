@@ -25,7 +25,7 @@ try{
     if(build.error||build.status!==0){failed=true;console.error(`BUILD FAILED ${test}`);continue}
     const exe=join(target,'debug','deps',`${test}${suffix}${process.platform==='win32'?'.exe':''}`)
     const r=spawnSync(exe,['--test-threads=1'],{cwd:root,env:{...env,TEMP:temp,TMP:temp,TMPDIR:temp},stdio:'inherit'})
-    if(r.error||r.status!==0){failed=true;console.error(`TEST FAILED ${test}`)}
+    if(r.error||r.status!==0){failed=true;console.error(`TEST FAILED ${test} (exit ${r.status===null?'none':'0x'+(r.status>>>0).toString(16)}${r.signal?`, signal ${r.signal}`:''}${r.error?`, ${r.error.code??r.error.message}`:''})`)}
   }
 }finally{
   // Only files from this invocation are removed; old locked executables and other sessions' targets are untouched.
