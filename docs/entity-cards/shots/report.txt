@@ -1,0 +1,14 @@
+alice/itemA: 14 files, cover first, no duplicates (join + record_link of the same photo), OCR-only document excluded
+bob (area B): 404 on the area-A item with no names; on his item only the public photo and the file shared with him
+company isolation: other company gets 404 both ways; a foreign-company file linked by mistake is never listed
+client-supplied refs: unsupported types, malformed and unknown ids return nothing
+contact: native sourceEntityId lists the readable file; the restricted one stays hidden from bob (relation is not access)
+revoked share: the file disappears on the next request
+revoked inventory read: 404 (a reopened conversation re-resolves with current permissions)
+SQL statements per request (pg_stat_statements delta, warm): 0 files = 36 (early exit), 4 relations = 43, 14 files = 43; the record resolution shared with the preview is most of them
+latency median of 15 (ms): /chat/entities/preview 60, /chat/entities/attachments 14 files 76
+download URL answers Content-Disposition: attachment; filename=Manual-de-instalacion-y-puesta-en-march
+desktop-light: card 6091 ms, cover opens the 4th photo, 4+3 thumbs, 4+3 docs, ctrl+click on Abrir, viewer next/close keeps scroll, PDF preview, real download, empty record clean, 2 attachment requests, 6 thumbnail batches, 0 originals before viewer
+desktop-dark: card 5452 ms, cover opens the 4th photo, 4+3 thumbs, 4+3 docs, ctrl+click on Abrir, viewer next/close keeps scroll, PDF preview, real download, empty record clean, 2 attachment requests, 6 thumbnail batches, 0 originals before viewer
+phone-light: card 5181 ms, cover opens the 4th photo, 4+3 thumbs, 4+3 docs, ctrl+click on Abrir, viewer next/close keeps scroll, PDF preview, real download, empty record clean, 2 attachment requests, 6 thumbnail batches, 0 originals before viewer
+phone-dark: card 5195 ms, cover opens the 4th photo, 4+3 thumbs, 4+3 docs, ctrl+click on Abrir, viewer next/close keeps scroll, PDF preview, real download, empty record clean, 2 attachment requests, 6 thumbnail batches, 0 originals before viewer

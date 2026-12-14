@@ -3,7 +3,7 @@
 // record. Same permission-aware preview the Chat cards use; loaded on demand.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import { ArrowLeft, Copy, ExternalLink } from "lucide-react";
@@ -23,7 +23,6 @@ function copy(value, label) {
 export default function HomeRecordWorkspace({ work, onClose }) {
   const { session } = useAuth();
   const token = session?.access_token;
-  const navigate = useNavigate();
   const { entityType, recordId } = work;
   const query = useQuery({
     queryKey: ["chat-entity-preview", entityType, recordId],
@@ -44,18 +43,20 @@ export default function HomeRecordWorkspace({ work, onClose }) {
   const label = ENTITY_TYPE_BY_VALUE[entityType]?.label ?? "Registro";
 
   return (
-    <motion.section initial="hidden" animate="show" variants={fadeRise} aria-label={`${label}: ${work.title ?? ""}`} className="fluid-glass fluid-glass-strong mx-auto w-full max-w-2xl overflow-hidden rounded-[1.75rem]">
+    <motion.section initial="hidden" animate="show" variants={fadeRise} aria-label={`${label}: ${data?.title ?? work.title ?? ""}`} className="fluid-glass fluid-glass-strong mx-auto w-full max-w-2xl overflow-hidden rounded-[1.75rem]">
       <header className="flex items-center gap-2 px-3 py-2.5">
         <Button type="button" variant="ghost" size="sm" className="gap-1.5" aria-label="Volver a Inicio" onClick={onClose}><ArrowLeft size={15} aria-hidden /> Inicio</Button>
         <span className="min-w-0 flex-1 truncate text-center text-xs font-medium text-[hsl(var(--muted-foreground))]">{label}</span>
-        <Button type="button" size="sm" className="gap-1.5" disabled={!(data?.url ?? work.target)} onClick={() => navigate(data?.url ?? work.target)}><ExternalLink size={14} aria-hidden /> Abrir</Button>
+        {(data?.url ?? work.target)
+          ? <Button asChild size="sm" className="gap-1.5"><Link to={data?.url ?? work.target}><ExternalLink size={14} aria-hidden /> Abrir</Link></Button>
+          : <Button type="button" size="sm" className="gap-1.5" disabled><ExternalLink size={14} aria-hidden /> Abrir</Button>}
       </header>
       <div className="space-y-4 px-5 pb-5 pt-1">
         {query.isLoading && (
           <div className="flex items-center gap-4"><Skeleton className="h-20 w-20 rounded-xl" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/3" /></div></div>
         )}
         {query.isError && (
-          <ErrorState className="py-6" title="No se puede mostrar aquí" description="Ábrelo completo para verlo." showReport={false} onRetry={() => navigate(work.target)} />
+          <ErrorState className="py-6" title="No se puede mostrar aquí" description="Ábrelo completo para verlo." showReport={false} onRetry={() => query.refetch()} />
         )}
         {data && (
           <>

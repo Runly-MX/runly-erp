@@ -47,8 +47,12 @@ export function EntityAttachments({ entityType, recordId, className, viewing: vi
   const indexOf = (f) => files.findIndex((x) => x.id === f.id);
   const download = async (f) => {
     const url = (await runly.files.getSignedUrl(f.id, token).catch(() => null))?.data?.signedUrl;
-    if (url) window.open(url, "_blank", "noopener");
-    else toast.error("No se pudo descargar el archivo.");
+    if (!url) { toast.error("No se pudo descargar el archivo."); return; }
+    // Storage answers a signed URL with `download=` as an attachment, so the file is saved instead of opened.
+    const a = document.createElement("a");
+    a.href = `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(f.originalName)}`;
+    a.download = f.originalName; a.rel = "noopener noreferrer";
+    a.click();
   };
   const shownImages = allImages ? images : images.slice(0, MAX_THUMBS);
   const shownDocs = allDocs ? docs : docs.slice(0, MAX_DOCS);
