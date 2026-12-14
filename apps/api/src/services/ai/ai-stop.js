@@ -6,7 +6,7 @@ export const STOP_REASONS = Object.freeze(['completed', 'context_window', 'reque
 const RETRYABLE = new Set(['rate', 'provider_unavailable', 'timeout']);
 const RECOVERABLE = new Set([...RETRYABLE, 'context_window', 'request_input', 'operation_input', 'payload_too_large', 'output_limit']);
 const LEGACY_FALLBACK = new Set(['rate', 'provider_unavailable', 'timeout', 'monthly_budget', 'operation_budget', 'provider_credits', 'provider_budget']);
-const NUMBERS = ['round', 'estimatedInputTokens', 'reservedOutputTokens', 'operationInputUsed', 'operationInputRemaining',
+const NUMBERS = ['resetMs', 'round', 'estimatedInputTokens', 'reservedOutputTokens', 'operationInputUsed', 'operationInputRemaining',
   'applicableLimit', 'reductionNeededTokens'];
 const STAGES = new Set(['admission', 'classification', 'chat', 'vision', 'tools', 'retrieval', 'final', 'transport', 'routing']);
 const ORIGINS = new Set(['admission', 'provider', 'policy', 'execution', 'configuration']);

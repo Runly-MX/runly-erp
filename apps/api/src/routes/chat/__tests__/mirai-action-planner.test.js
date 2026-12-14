@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planAction } from '../mirai-action-planner.js';
+import { destinationQuestion, planAction } from '../mirai-action-planner.js';
 import { matchField } from '../../../services/capabilities/custom-field-match.js';
 
 const env = { MIRAI_UNIVERSAL_WRITES: 'true' };
@@ -59,7 +59,7 @@ test('field matching: typos resolve only when unambiguous', () => {
 });
 
 test('a question that is a request reaches the planner; a plain information question does not', async () => {
-  for (const t of ['¿Puedes ponerle T1 al XMALS19212?', 'Me ayudas a cambiarle la ubicacion al XMALS19212?', 'Ese equipo ya está en T1 (XMALS19212)']) {
+  for (const t of ['¿Puedes ponerle T1 de sub ubicación al XMALS19212?', 'Me ayudas a cambiarle la sububicación a T1 al XMALS19212?', 'Ese equipo ya está en T1 sub ubicación (XMALS19212)']) {
     const { log, args } = base({ userText: t });
     assert.equal((await planAction(args)).proposalId, 'p1', t); assert.equal(log.model, 1);
   }
@@ -86,4 +86,38 @@ test('by name: one match proceeds, several ask which one, none says so; no model
   assert.equal(none.error, 'notfound');
   const greet = base({ userText: 'Gracias, era todo.' });
   assert.equal(await planAction(greet.args), null); assert.equal(greet.log.model, 0);
+});
+
+test('a short reply reaches the planner only when it answers a pending clarification, with the earlier messages as data', async () => {
+  const withRuns = (error) => async (strings) => (strings.join('').includes('chat_mirai_run') ? (error ? [{ error }] : []) : strings.join('').includes('FROM chat_messages') && strings.join('').includes('sender_type, body')
+    ? [{ sender_type: 'assistant', body: '¿Ubicación principal o Sub ubicación?' }, { sender_type: 'user', body: 'El XMALS19212 está en T4' }] : []);
+  const seen = [];
+  const mk = (error, userText) => base({ userText, callModel: async (m) => { seen.push(JSON.parse(m[1].content)); return { content: '{"accion":"proponer","entidad":0,"args":{"customField":{"field":"Sub ubicación","value":"T4"}}}' }; } });
+  const a = mk('direct-clarify', 'Sub ubicación'); a.args.prisma.$queryRaw = withRuns('direct-clarify');
+  assert.equal((await planAction(a.args)).proposalId, 'p1');
+  assert.deepEqual(seen[0].previo.map((p) => p.de), ['persona', 'mirai']);
+  const b = mk(null, 'Sub ubicación'); b.args.prisma.$queryRaw = withRuns(null);
+  assert.equal(await planAction(b.args), null); assert.equal(b.log.model, 0);
+  const c = mk(null, 'Gracias'); c.args.prisma.$queryRaw = withRuns(null);
+  assert.equal(await planAction(c.args), null); assert.equal(c.log.model, 0);
+});
+
+test('a value that fits a native parameter and a similarly named custom field is asked about, never guessed; naming either settles it', () => {
+  const fieldLabels = ['Sub ubicación', 'Zona'];
+  const ask = (args, haystack) => destinationQuestion({ args, fieldLabels, haystack });
+  const asProposed = { customField: { field: 'Sub ubicación', value: 'T4' } };
+  assert.match(ask(asProposed, 'El XMALS19212 está en T4'), /ubicación principal o en el campo Sub ubicación/);
+  assert.match(ask({ location: 'T4' }, 'El XMALS19212 está en T4'), /ubicación principal o en el campo Sub ubicación/);
+  assert.equal(ask(asProposed, 'Ponle T4 en sububicaicon'), null, 'the field was named (typo included)');
+  assert.equal(ask({ location: 'T4' }, 'ponle T4 a la ubicación principal'), null, 'the native one was named');
+  assert.equal(ask(asProposed, 'Mejor T2 | Sub ubicación: T4 -> T1'), null, 'the earlier operation names it');
+  assert.equal(ask({ customField: { field: 'Zona', value: 'A' } }, 'Ponle A'), null, 'no native parameter of that name competes');
+  assert.equal(ask({ customField: { field: 'Edificio', value: 'B', create: true } }, 'agrega Edificio B'), null);
+});
+
+test('"que" opens a wish ("que la tarea quede en alta"), not a question, when an article follows', async () => {
+  const { isQuestion } = await import('../mirai-action-planner.js');
+  assert.equal(isQuestion('Que la tarea Revisar inventario quede con prioridad baja'), false);
+  assert.equal(isQuestion('¿Qué ubicación tiene?'), true);
+  assert.equal(isQuestion('que ubicacion tiene el xmals19212'), true);
 });

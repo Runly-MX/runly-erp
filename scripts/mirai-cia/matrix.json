@@ -54,7 +54,7 @@
       "user": "manager",
       "provider": "ok",
       "llmCalls": 1,
-      "text": "Cámbialo a T2",
+      "text": "Cámbialo a T2 en la sub ubicación",
       "plan": {
         "accion": "proponer",
         "entidad": 0,
@@ -82,7 +82,7 @@
       "user": "manager",
       "provider": "ok",
       "llmCalls": 1,
-      "text": "Haz lo mismo con mxl0000002",
+      "text": "Haz lo mismo con mxl0000002, sub ubicación T2",
       "plan": {
         "accion": "proponer",
         "entidad": 0,
@@ -480,7 +480,7 @@
       "scope": "natural"
     },
     {
-      "id": "N03-actually-not",
+      "id": "N03-where-is-ambiguous",
       "conversation": "new",
       "user": "manager",
       "provider": "ok",
@@ -497,13 +497,8 @@
         }
       },
       "expect": {
-        "proposal": true,
-        "after": {
-          "field": "Sub ubicación",
-          "value": "T4",
-          "item": "second"
-        },
-        "target": "second"
+        "proposal": false,
+        "body": "principal"
       },
       "scope": "natural"
     },
@@ -810,6 +805,256 @@
         }
       },
       "scope": "natural-holdout"
+    },
+    {
+      "id": "Z01-note-it-stayed",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Anota que el mxl0000002 quedó en la T3, en sububicación",
+      "scope": "certification",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T3"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T3",
+          "item": "second"
+        },
+        "target": "second"
+      }
+    },
+    {
+      "id": "Z02-arrow-shorthand",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "xmals19212 → T5 (sub ubicación)",
+      "scope": "certification",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T5"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T5"
+        }
+      }
+    },
+    {
+      "id": "Z03-would-it-be-possible",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "¿Sería posible que le pongas T6 de sub ubicación al xmals19212?",
+      "scope": "certification",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T6"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T6"
+        }
+      }
+    },
+    {
+      "id": "Z04-area-is-ambiguous",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Mi equipo xmals19212 está ahora en el área T7",
+      "scope": "certification",
+      "plan": {
+        "accion": "aclarar",
+        "pregunta": "¿Lo registro como ubicación principal o en el campo Sub ubicación?"
+      },
+      "expect": {
+        "proposal": false,
+        "body": "\\?"
+      }
+    },
+    {
+      "id": "Z05-where-is-ambiguous",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "El xmals19212 está en T4",
+      "scope": "certification",
+      "plan": {
+        "accion": "aclarar",
+        "pregunta": "¿Lo registro como ubicación principal o en el campo Sub ubicación?"
+      },
+      "expect": {
+        "proposal": false,
+        "body": "\\?"
+      }
+    },
+    {
+      "id": "Z06-seems-to-me",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Me parece que el xmals19212 ya estaba en T1",
+      "scope": "certification",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false
+      }
+    },
+    {
+      "id": "Z07-contact-changed-number",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 2,
+      "text": "Pedro Ramírez cambió de número, ahora es 5544332211",
+      "find": "Pedro Ramírez",
+      "scope": "certification",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "phone": "5544332211"
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "action": "contacts.contact.update",
+        "sql": {
+          "q": "SELECT phone AS v FROM contact WHERE id = $1",
+          "fixture": "pedro",
+          "equals": "5544332211"
+        }
+      }
+    },
+    {
+      "id": "Z08-task-raise",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 2,
+      "text": "Que la tarea Revisar inventario quede con prioridad baja",
+      "find": "Revisar inventario",
+      "scope": "certification",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "priority": "LOW"
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "action": "projects.task.update",
+        "sql": {
+          "q": "SELECT priority::text AS v FROM task WHERE id = $1",
+          "fixture": "task2",
+          "equals": "LOW"
+        }
+      }
+    },
+    {
+      "id": "Z09-ambiguous-person",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Ponle el correo ana@example.test a María González",
+      "find": "María González",
+      "scope": "certification",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false,
+        "body": "parecidos"
+      }
+    },
+    {
+      "id": "Z10-reader-asks",
+      "conversation": "new",
+      "user": "reader",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Anótale T9 como sub ubicación al xmals19212",
+      "scope": "certification",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T9"
+          }
+        }
+      },
+      "expect": {
+        "proposal": false
+      }
+    },
+    {
+      "id": "Z11-dime-info",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Dime en qué sub ubicación está el xmals19212",
+      "scope": "certification",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false
+      }
+    },
+    {
+      "id": "Z12-other-company",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 0,
+      "text": "Ponle T1 al ZZZ9999991",
+      "scope": "certification",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false
+      }
     }
   ],
   "conversations": [
@@ -1219,6 +1464,71 @@
             "toolResultHas": [
               "OC-0006180"
             ]
+          },
+          "realSkip": true
+        }
+      ]
+    },
+    {
+      "id": "V3-clarify-then-correct",
+      "user": "manager",
+      "steps": [
+        {
+          "text": "El XMALS19212 está en T4",
+          "plan": {
+            "accion": "aclarar",
+            "pregunta": "¿Lo registro como ubicación principal o en el campo Sub ubicación?"
+          },
+          "expect": {
+            "noProposal": true,
+            "bodyMatch": "Sub ubicación"
+          },
+          "realSkip": false
+        },
+        {
+          "text": "Sub ubicación",
+          "plan": {
+            "accion": "proponer",
+            "entidad": 0,
+            "args": {
+              "customField": {
+                "field": "Sub ubicación",
+                "value": "T4"
+              }
+            }
+          },
+          "expect": {
+            "proposalConfirm": {
+              "field": "Sub ubicación",
+              "value": "T4"
+            }
+          },
+          "realSkip": false
+        },
+        {
+          "text": "Mejor T2",
+          "plan": {
+            "accion": "proponer",
+            "entidad": 0,
+            "args": {
+              "customField": {
+                "field": "Sub ubicación",
+                "value": "T2"
+              }
+            }
+          },
+          "expect": {
+            "proposalConfirm": {
+              "field": "Sub ubicación",
+              "value": "T2"
+            }
+          },
+          "realSkip": false
+        },
+        {
+          "text": "Gracias",
+          "expect": {
+            "noProposal": true
           },
           "realSkip": true
         }

@@ -107,7 +107,7 @@ try {
     if (rateStrikes >= 3) { console.log('STOP: persistent provider saturation'); break }
     try {
       await gap()
-      if (!REAL && c.id.startsWith('N01')) await new Promise((r) => setTimeout(r, 61000)) // per-person turn limit: 20/min
+      if (!REAL && (c.id.startsWith('N01') || c.id.startsWith('Z06'))) await new Promise((r) => setTimeout(r, 61000)) // per-person turn limit: 20/min
       await s.q(`DELETE FROM inv_custom_field_value WHERE item_id = ANY($1::uuid[])`, [[ids.serial, ids.second]])
       const client = as[c.user]
       mode = 'ok'; conv = null; version = null
@@ -118,7 +118,7 @@ try {
       const out = await turn(client, c.text)
       const ms = Date.now() - t0, mine = calls.slice(before), planner = mine.filter((x) => x.planner)
       const x = c.expect, home = out.reply.home
-      if (!REAL && c.provider === 'ok') assert.equal(planner.length, c.llmCalls, `planner calls ${planner.length}`)
+      if (!REAL && c.provider === 'ok') assert.equal(planner.length, c.llmCalls, `planner calls ${planner.length}: ${String(out.reply.body).slice(0, 200)}`)
       else if (!REAL) assert.ok(planner.length >= 1 && planner.length <= 2, `planner calls ${planner.length}`)
       if (REAL) { const [r] = (await s.q(`SELECT coalesce(sum(input_tokens),0)::int i, coalesce(sum(output_tokens),0)::int o, max(latency_ms)::int l, count(*)::int n, string_agg(coalesce(error,''),',') e FROM chat_mirai_run WHERE conversation_id = $1 AND created_at >= to_timestamp($2)`, [conv, t0 / 1000 - 1])).rows; real.push({ id: c.id, ms, ...r }); if (/rate/.test(r.e)) rateStrikes += 1 }
       assert.equal(Boolean(home.proposalId), x.proposal, `proposal: ${out.reply.body}`)
@@ -183,6 +183,7 @@ try {
   for (const conv0 of matrix.conversations) {
     if (!picked(conv0.id)) continue
     conv = null; version = null
+    if (!REAL && conv0.id.startsWith('V3')) await new Promise((r) => setTimeout(r, 61000)) // per-person turn limit
     const client = as[conv0.user]
     for (const [n, st] of conv0.steps.entries()) {
       const name = `${conv0.id} step ${n + 1}: ${st.text.slice(0, 40)}`
@@ -195,6 +196,8 @@ try {
         const mine = calls.slice(before), x = st.expect ?? {}
         vars.rs = out.reply.home.results?.[0]?.resultSetId ?? vars.rs
         const blocks = out.reply.home.results ?? []
+        if (x.noProposal) assert.ok(!out.reply.home.proposalId, out.reply.body)
+        if (x.bodyMatch) assert.match(out.reply.body, new RegExp(x.bodyMatch))
         if (x.proposalConfirm) {
           assert.ok(out.reply.home.proposalId, out.reply.body)
           const item = ids[x.proposalConfirm.item ?? 'serial']

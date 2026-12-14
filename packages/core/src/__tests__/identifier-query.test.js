@@ -24,3 +24,8 @@ test("identifierMatch places the identifier without rewriting the value", () => 
   assert.equal(identifierMatch("52 NT", "52NT"), "exact");
   assert.equal(identifierMatch("ZZZ", "52NT"), null);
 });
+
+test("a long statement that mentions equipment and a code is not a lookup", () => {
+  assert.equal(parseIdentifierQuery("Mi equipo xmals19212 está ahora en el área T7 del almacén"), null);
+  assert.deepEqual(parseIdentifierQuery("¿tenemos el equipo 5CD1234XYZ?")?.q, "5CD1234XYZ");
+});

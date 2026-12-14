@@ -13,9 +13,11 @@ import { bootPurchasesStack } from './stack.mjs'
 const SHOTS = resolve('docs/mirai-enterprise/cia04-shots'); await mkdir(SHOTS, { recursive: true })
 const TEXT = 'Tengo este registro xmals19212, agrégale un campo personalizado de tipo sububicaicon y con el valor de T1'
 const textOf = (m) => (typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content ?? ''))
+let down = false
 const sim = createServer((req, res) => {
   let raw = ''; req.on('data', (c) => { raw += c })
   req.on('end', () => {
+    if (down) { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"Rate limit reached on tokens per day (TPD): Limit 200000. Please try again in 3h2m."}}') }
     const msgs = JSON.parse(raw || '{}').messages ?? []
     const content = /Eres el planificador/.test(textOf(msgs[0])) ? JSON.stringify({ accion: 'proponer', entidad: 0, args: { customField: { field: 'Sub ubicación', value: 'T1' } } }) : 'ok'
     res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -39,6 +41,7 @@ try {
 
   const configs = [
     ['desktop-chromium', 'chromium', { width: 1440, height: 950 }],
+    ['desktop-webkit', 'webkit', { width: 1280, height: 800 }],
     ['android-chromium', 'chromium', { width: 412, height: 915 }],
     ['iphone-webkit', 'webkit', { width: 390, height: 844 }],
   ]
@@ -82,7 +85,28 @@ try {
     const confirm = page.getByRole('button', { name: /^Confirmar/ }).first()
     await confirm.waitFor({ timeout: 90000 })
     await shot('2-proposal'); await noOverflow('proposal')
+    // 4. Inside the open conversation a short reply continues it first; an explicit search keeps its own row on top.
+    const dock = page.getByLabel('Buscar o ir a cualquier parte de Runly').first()
+    await dock.fill('T2'); await page.waitForTimeout(900)
+    const short = await page.getByRole('listbox', { name: 'Resultados' }).innerText()
+    assert.match(short.split('\n').find((l) => l.trim()) ?? '', /Preguntar a MirAI|Continuar con MirAI/, `${tag}: a short reply leads with MirAI\n${short.slice(0, 200)}`)
+    await shot('4-short-reply')
+    await dock.fill('busca laptops'); await page.waitForTimeout(900)
+    const explicit = await page.getByRole('listbox', { name: 'Resultados' }).innerText()
+    assert.match(explicit.split('\n').find((l) => l.trim()) ?? '', /Buscar/, `${tag}: explicit search keeps the first row`)
+    await dock.fill('')
+    out.push(`${tag}: short reply continues the conversation, explicit search still first`)
     if (first) { assert.equal(await valueOf(), null, 'nothing written before confirming'); await confirm.click(); await page.waitForTimeout(2500); assert.equal(await valueOf(), 'T1'); await shot('3-confirmed'); first = false; await s.q(`DELETE FROM inv_custom_field_value WHERE item_id = $1`, [itemId]) }
+    if (tag === 'desktop-chromium-light') {
+      // Daily quota: the message says so (with the provider's own reset), nothing is claimed as done, earlier results stay.
+      down = true
+      await dock.fill('Ponle T3 de sub ubicación al xmals19212'); await dock.press('Enter')
+      await page.getByText(/cuota/).first().waitFor({ timeout: 60000 })
+      const body = await page.locator('body').innerText()
+      assert.match(body, /unas 3 h|3 h/, 'the reset figure of the provider is shown'); assert.ok(!/resumen/i.test(body.split('cuota')[1] ?? ''), 'no summary wording on a modification')
+      await shot('5-quota'); down = false
+      out.push(`${tag}: daily quota message with reset, earlier card kept`)
+    }
     // WebKit refuses some cross-port 127.0.0.1 requests of the disposable stack (CORS between ports); that is harness, not product.
     const real = errors.filter((e) => !(engine === 'webkit' && /access control checks/.test(e)))
     assert.deepEqual(real, [], `${tag}: page errors`)

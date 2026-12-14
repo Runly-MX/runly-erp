@@ -40,7 +40,8 @@ export const isWriteIntent = (text) => /\b(?:actualiz|modific|cambi|edit|pon|asi
 // Strict: the sentence STARTS with a change verb (wording of a provider failure only).
 export const startsWithChange = (text) => new RegExp(`^\\s*(?:${VERB}|elimin\\w*|borr\\w*|mueve|mover|marca\\w*|crea\\w*|da de alta)\\b`).test(fold(text));
 
-export const writeBlockedText = (stop) => `${stopText({ ...stop, partialResultsAvailable: false })} No se modifico nada. Vuelve a pedirlo en un momento.`;
+// A daily quota does not clear in a moment: say what happened and that nothing changed, without "try again in a moment".
+export const writeBlockedText = (stop) => `${stopText({ ...stop, partialResultsAvailable: false })} No se modifico nada.${stop?.stopReason === 'provider_budget' ? '' : ' Vuelve a pedirlo en un momento.'}`;
 
 // propose(args): runs the turn's propose_action tool. -> { text, proposalId?, error? } or null when this turn is not for this route.
 export async function directFieldUpdate({ prisma, propose, companyId }, text) {

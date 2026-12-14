@@ -69,7 +69,8 @@ function runCommand(id) {
 }
 
 // analytics (Home only): { current, onQuery(query, text) } adds deterministic query rows (Home 2.1).
-// inConversation (Home composer of an open MirAI conversation): any sentence of 3+ words continues the conversation first.
+// inConversation (Home composer of an open MirAI conversation): whatever is typed (even "T2" or "si") continues the conversation first;
+// an explicit search ("busca ...") keeps its own row above it, and the / @ # > ? prefixes keep their modes.
 export function useCommandEngine({ query, active, activeModule = null, analytics = null, inConversation = false }) {
   const { availableModules } = useRuntimeModules();
   const isOnline = useOfflineStore((s) => s.isOnline);
@@ -157,7 +158,7 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
       settingsPages: visibleSettingsPages(availableModules, userProfile),
     });
     // An instruction in natural language: MirAI first, records that match it, and none of the generic suggestions.
-    const natural = miraiAvailable && !mode && !scope.moduleKey && (isNaturalRequest(text) || (inConversation && text.trim().split(/\s+/).length >= 3 && !/^[/@#>?]/.test(text.trim())));
+    const natural = miraiAvailable && !mode && !scope.moduleKey && (isNaturalRequest(text) || (inConversation && text.trim().length > 0 && !/^[/@#>?]/.test(text.trim())));
     const extras = buildSearchExtras({ scope, response, searching: searchActive, askMirai: natural ? trimmedQuery : miraiAvailable && searchActive && !loading && !mode && searchText.length >= 3 ? searchText : null });
     const colorOf = (key) => availableModules.find((m) => m.key === key)?.color;
     const top = [...(universal?.top ?? [])];

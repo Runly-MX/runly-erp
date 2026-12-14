@@ -1,19 +1,19 @@
 {
  "summary": {
-  "universalCapabilities": 335,
+  "universalCapabilities": 336,
   "universalModification": 99,
   "miraiActions": 60,
   "miraiActionsNew": 17,
   "certified": 6,
   "stagedExisting": 11,
   "homeVerified": 7,
-  "integratedReads": 55,
+  "integratedReads": 56,
   "stagedReads": 15,
   "byStatus": {
    "blocked": 33,
    "certified": 6,
    "existing-unverified": 2,
-   "integrated-read": 55,
+   "integrated-read": 56,
    "integrated-read-staged": 15,
    "integrated-staged": 25,
    "needs-adaptation": 2,
@@ -174,8 +174,8 @@
     "integratedWrites": 6
    },
    "runly.purchases": {
-    "total": 47,
-    "reads": 32,
+    "total": 48,
+    "reads": 33,
     "writes": 15,
     "integratedWrites": 2
    },
@@ -6456,6 +6456,26 @@
    "moduleLabel": "Compras",
    "entity": "order",
    "operation": "purchases_order_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "description": "Equipos recibidos de UNA orden de compra (vinculo real orden -> equipo creado desde la partida): nombre, numero de serie, numero de activo, estado y partida de origen. Usa orderId o el numero de la orden. Si no hay vincu",
+   "policyKey": "read:runly.purchases",
+   "title": "Equipos recibidos de UNA orden de compra (vinculo real orden -> equipo creado desde la partida):",
+   "capabilityId": "runly.purchases:purchases_order_items",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "order",
+   "operation": "purchases_order_items",
    "kind": "read",
    "service": "service-read",
    "mcp": true,

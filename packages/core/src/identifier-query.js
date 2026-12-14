@@ -59,6 +59,8 @@ export function parseIdentifierQuery(text) {
   // No keyword: one mixed letters+digits code of 5+ characters next to an equipment word or a serial hint
   // ("¿tenemos el equipo 5CD1234XYZ?"). Years, quantities and plain numbers never qualify.
   if (!entity && !ID_HINT.test(s)) return null;
+  // A longer sentence that merely mentions the equipment and a code is a statement or an instruction ("mi equipo X esta ahora en el area T7"), not a lookup.
+  if (s.split(/\s+/).length > 8) return null;
   const codes = (s.match(TOKEN) ?? []).map(cleanToken).filter((t) => t.length >= 5 && mixed(t) && !WORD.test(t));
   return codes.length === 1 ? { q: codes[0], match: "contains", entity } : null;
 }

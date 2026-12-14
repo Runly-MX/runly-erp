@@ -25,3 +25,12 @@ test('the provider\'s own reset figure is used when given and never assumed othe
   assert.match(stopText({ stopReason: 'provider_budget', resetMs: 13 * 60 * 1000 }), /unas 13 min/);
   assert.doesNotMatch(stopText({ stopReason: 'provider_budget' }), /restablece en unas/);
 });
+
+test('the reset figure survives the router rebuilding the stop, and a quota block never says "in a moment"', async () => {
+  const { stopDiagnostic, stopText } = await import('../ai-stop.js');
+  const { writeBlockedText } = await import('../../../routes/chat/mirai-direct-actions.js');
+  const stop = stopDiagnostic('provider_budget', { resetMs: 10_800_000 });
+  assert.match(stopText(stop), /unas 3 h/);
+  assert.doesNotMatch(writeBlockedText(stop), /en un momento/);
+  assert.match(writeBlockedText({ stopReason: 'rate' }), /en un momento/);
+});
