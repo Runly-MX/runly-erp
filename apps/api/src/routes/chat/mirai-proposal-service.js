@@ -28,12 +28,14 @@ export function buildActionContext(prisma, scope, ctx) {
 
 export function toPublicProposal(row) {
   const expired = row.status === "pending" && new Date(row.expires_at).getTime() <= Date.now();
+  // `failed` rows carry how it ended: partial (some records changed) or unknown (interrupted; nothing is retried).
+  const outcome = row.status === "failed" ? row.result?.outcome : null;
   return {
     id: row.id,
     actionKey: row.action_key,
     operation: row.operation,
     destructive: Boolean(row.destructive),
-    status: expired ? "expired" : row.status,
+    status: expired ? "expired" : outcome === "partial" ? "partial" : outcome === "unknown" ? "unconfirmed" : row.status,
     preview: row.preview,
     result: row.result ?? null,
     error: row.error ?? null,
@@ -83,7 +85,20 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
     };
   }
 
+  // An action left in `executing` (process died) has an UNKNOWN outcome. Never retried: the person is told to check the records.
+  const STALE_EXECUTING_MIN = 5;
+  async function reconcile(id) {
+    await prisma.$executeRaw`
+      UPDATE mirai_action_proposals
+      SET status = 'failed', decided_at = NOW(), result = ${JSON.stringify({ outcome: "unknown" })}::jsonb,
+          error = 'La ejecucion se interrumpio y no se pudo confirmar si se aplico. No se reintento: revisa los registros afectados.'
+      WHERE id = ${id}::uuid AND status = 'executing'
+        AND (result->>'claimedAt')::timestamptz < NOW() - make_interval(mins => ${STALE_EXECUTING_MIN})
+    `;
+  }
+
   async function loadOwned(id, ctx) {
+    if (UUID_RE.test(String(id ?? ""))) await reconcile(id);
     if (!UUID_RE.test(String(id ?? ""))) throw new ChatServiceError("Propuesta no encontrada.", 404);
     const [row] = await prisma.$queryRaw`SELECT * FROM mirai_action_proposals WHERE id = ${id}::uuid LIMIT 1`;
     if (!row || row.actor_profile_id !== ctx.actorProfileId || row.company_id !== ctx.companyId) {
@@ -99,7 +114,7 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
   async function confirm(id, ctx) {
     await loadOwned(id, ctx);
     const [claimed] = await prisma.$queryRaw`
-      UPDATE mirai_action_proposals SET status = 'executing'
+      UPDATE mirai_action_proposals SET status = 'executing', result = jsonb_build_object('claimedAt', NOW())
       WHERE id = ${id}::uuid AND status = 'pending' AND expires_at > NOW()
       RETURNING *
     `;
@@ -124,6 +139,7 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
         status = "executed";
       } catch (err) {
         error = String(err?.message ?? err).slice(0, 300);
+        if (err?.partial) result = err.partial;
       }
     }
 

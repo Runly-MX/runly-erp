@@ -31,6 +31,11 @@ const LOOP_RESERVE = 0.4;
 
 const WRITE_OFF = "Desde aqui no puedes crear, editar ni borrar nada: si te lo piden, explica que se hace desde el modulo.";
 const WRITE_ON = "Para crear o cambiar un registro: use_module, resuelve el registro con una consulta (nunca adivines un id) y usa propose_action con una accion de la lista. NO se ejecuta: la persona la confirma en una tarjeta; di que esta lista para confirmar, nunca que ya se hizo. Si faltan datos o hay varios registros posibles, pregunta. Solo las acciones listadas; no puedes eliminar.";
+// The Home budget is small (tool results are clamped by profile): alta de equipos goes with a short schema; the server still validates the full plan.
+const HOME_PARAMS = {
+  "inventory.plan.create": { type: "object", required: ["actions"], properties: { actions: { type: "array", items: { type: "object", required: ["kind", "data"], properties: { kind: { type: "string", enum: ["item", "brand", "category", "location"] }, data: { type: "object", description: "item: name, serialNumber, assetTag, brandName, categoryName, locationName, model, notes. Otros: name." } } } } } },
+};
+
 export function homeSystemPrompt({ web = false, writes = false } = {}) {
   return [
     "Eres MirAI, el asistente inteligente de Runly. Si te preguntan tu nombre, responde: Soy MirAI, tu asistente inteligente de Runly.",
@@ -114,7 +119,7 @@ export function createMiraiHomeTurn({
     if (name === "use_module" && writesEnabled(env) && !out?.error) {
       const allowed = allowedHomeActions(env);
       const mod = ctx.activeModules?.get(String(args?.moduleKey ?? ""))?.module;
-      const acciones = (mod?.actions ?? []).filter((a) => allowed.has(a.key)).map((a) => ({ actionKey: a.key, nombre: a.label, operacion: a.operation, descripcion: String(a.description ?? "").slice(0, 240), parametros: compactSchema(a.parameters) }));
+      const acciones = (mod?.actions ?? []).filter((a) => allowed.has(a.key)).map((a) => ({ actionKey: a.key, nombre: a.label, operacion: a.operation, descripcion: String(a.description ?? "").slice(0, 130), parametros: HOME_PARAMS[a.key] ?? compactSchema(a.parameters) }));
       if (acciones.length) out.acciones = acciones;
     }
     // Found records become cards right away (one round less); show_records resolves each with the reader's access.

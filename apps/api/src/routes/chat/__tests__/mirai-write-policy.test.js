@@ -9,7 +9,8 @@ test('writes are off by default and the narrowing env never widens the verified 
   const on = { MIRAI_UNIVERSAL_WRITES: 'true' };
   assert.equal(allowedHomeActions(on).size, VERIFIED_HOME_ACTIONS.length);
   assert.deepEqual([...allowedHomeActions({ ...on, MIRAI_WRITE_ACTIONS: 'contacts.contact.create,inventory.item.delete' })], ['contacts.contact.create']);
-  assert.ok(!VERIFIED_HOME_ACTIONS.some((k) => /delete|bulk/.test(k)));
+  assert.ok(!VERIFIED_HOME_ACTIONS.some((k) => /delete/.test(k)));
+  assert.deepEqual(VERIFIED_HOME_ACTIONS.filter((k) => /bulk/.test(k)), ['inventory.items.bulk_update']);
   assert.equal(homeActionAllowed(on, 'inventory.item.delete'), false);
 });
 

@@ -1,0 +1,216 @@
+{
+ "generatedAt": "2026-12-14T00:56:05.697Z",
+ "journeys": [
+  {
+   "name": "Necesidades Aeropuerto (3 switches)",
+   "rounds": 4,
+   "tools": [
+    7,
+    12,
+    12,
+    12
+   ],
+   "inputTokens": [
+    2141,
+    4261,
+    4453,
+    4728
+   ],
+   "ms": 268,
+   "sql": 201,
+   "proposalId": "01a2720c-c24e-7ed3-bf20-59d566b59e89",
+   "replyText": "Lista para confirmar en la tarjeta.",
+   "verified": "1 valor asignado, 1 ya cumplia, 1 valor anterior (Operación) conservado"
+  },
+  {
+   "name": "ubicacion masiva (laptops)",
+   "rounds": 4,
+   "tools": [
+    7,
+    12,
+    12,
+    12
+   ],
+   "inputTokens": [
+    2133,
+    4253,
+    4445,
+    4691
+   ],
+   "ms": 168,
+   "sql": 201,
+   "proposalId": "01a2720c-c665-7a01-b1a5-c9ca9e93b406",
+   "replyText": "Lista para confirmar en la tarjeta.",
+   "verified": "2 laptops en Aeropuerto Terminal 2"
+  },
+  {
+   "name": "tokens 3",
+   "rounds": 4,
+   "tools": [
+    7,
+    12,
+    12,
+    12
+   ],
+   "inputTokens": [
+    2130,
+    4250,
+    4442,
+    4680
+   ],
+   "ms": 176,
+   "sql": 200,
+   "proposalId": "01a2720c-d733-743f-aaaf-d87b7078da18",
+   "replyText": "Lista para confirmar en la tarjeta."
+  },
+  {
+   "name": "tokens 50",
+   "rounds": 4,
+   "tools": [
+    7,
+    12,
+    12,
+    12
+   ],
+   "inputTokens": [
+    2130,
+    4250,
+    4442,
+    4681
+   ],
+   "ms": 220,
+   "sql": 200,
+   "proposalId": "01a2720c-d80e-74dd-9d1e-b7379fc24d04",
+   "replyText": "Lista para confirmar en la tarjeta."
+  },
+  {
+   "name": "tokens 200",
+   "rounds": 4,
+   "tools": [
+    7,
+    12,
+    12,
+    12
+   ],
+   "inputTokens": [
+    2130,
+    4250,
+    4443,
+    4682
+   ],
+   "ms": 234,
+   "sql": 200,
+   "proposalId": "01a2720c-d90c-77ec-82c1-909dc36f3c8b",
+   "replyText": "Lista para confirmar en la tarjeta."
+  }
+ ],
+ "controls": [
+  {
+   "name": "reemplazo solo con onExisting=replace explicito"
+  },
+  {
+   "name": "campo u opcion inexistente: se informa y no se crea",
+   "campo": "No existe el campo personalizado \"Proyecto\". No se crea desde aqui: cr",
+   "opcion": "\"Otra cosa\" no es una opcion del campo \"Grupo\". Opciones: Necesidades "
+  },
+  {
+   "name": "estado masivo con exclusion: el excluido no cambia"
+  },
+  {
+   "name": "cancelar masivo sin modificar"
+  },
+  {
+   "name": "confirmacion triple de 50 equipos: 50 cambios y 50 auditorias, sin duplicar"
+  },
+  {
+   "name": "revocacion antes de confirmar masivo: sin cambios",
+   "error": "Ya no tienes permiso para esta accion."
+  },
+  {
+   "name": "multiempresa: confirmar ajeno 404 y resultado ajeno inutilizable",
+   "error": "No tienes permiso para esa accion o el modulo no esta activo."
+  },
+  {
+   "name": "conflicto concurrente: aborta antes de escribir (0 de 200 cambiados)",
+   "error": "La seleccion ya no es valida (vencio o cambio). No se modifico nada; vuelve a pedirlo."
+  },
+  {
+   "name": "resultado vencido rechazado",
+   "error": "El resultado expiró. Actualiza la consulta."
+  },
+  {
+   "name": "201 equipos: rechazado por el maximo (200)"
+  },
+  {
+   "name": "interrupcion: executing viejo -> sin confirmar (no se reintenta); reciente sigue executing"
+  },
+  {
+   "name": "fallo parcial: estado partial, 49 aplicados y 1 fallido informados con precision",
+   "error": "Se modificaron 49 de 50 equipos; 1 no se modificaron (boom)."
+  }
+ ],
+ "preview": [
+  {
+   "label": "Cambio",
+   "value": "Grupo: Necesidades Aeropuerto"
+  },
+  {
+   "label": "Seleccionados",
+   "value": "3"
+  },
+  {
+   "label": "Se modificaran",
+   "value": "1"
+  },
+  {
+   "label": "Ya cumplen",
+   "value": "1"
+  },
+  {
+   "label": "Con otro valor (se conservan)",
+   "value": "1"
+  }
+ ],
+ "tokensBySelection": [
+  {
+   "n": 3,
+   "rounds": 4,
+   "inputTokens": [
+    2130,
+    4250,
+    4442,
+    4680
+   ],
+   "total": 15502,
+   "proposalBytes": 270
+  },
+  {
+   "n": 50,
+   "rounds": 4,
+   "inputTokens": [
+    2130,
+    4250,
+    4442,
+    4681
+   ],
+   "total": 15503,
+   "proposalBytes": 272
+  },
+  {
+   "n": 200,
+   "rounds": 4,
+   "inputTokens": [
+    2130,
+    4250,
+    4443,
+    4682
+   ],
+   "total": 15505,
+   "proposalBytes": 274
+  }
+ ],
+ "summary": {
+  "journeys": 5,
+  "controls": 12
+ }
+}

@@ -6,6 +6,7 @@ export const VERIFIED_HOME_ACTIONS = Object.freeze([
   'inventory.plan.create', 'inventory.item.update',
   'contacts.contact.create', 'contacts.contact.update',
   'projects.task.create', 'projects.task.update',
+  'inventory.items.bulk_update',
 ]);
 
 export const writesEnabled = (env = process.env) => String(env.MIRAI_UNIVERSAL_WRITES ?? '').toLowerCase() === 'true';

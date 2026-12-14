@@ -18,6 +18,8 @@ const STATUS = {
   superseded: "Reemplazado",
   expired: "Vencido",
   failed: "Fallo",
+  partial: "Parcial",
+  unconfirmed: "Sin confirmar",
 };
 
 export function MiraiProposalCard({ proposalId, conversationId }) {
@@ -47,7 +49,7 @@ export function MiraiProposalCard({ proposalId, conversationId }) {
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="font-medium">{proposal.preview?.title ?? "Accion propuesta"}</p>
-        <Badge variant={proposal.status === "failed" ? "destructive" : proposal.status === "executed" ? "default" : "secondary"}>
+        <Badge variant={["failed", "partial", "unconfirmed"].includes(proposal.status) ? "destructive" : proposal.status === "executed" ? "default" : "secondary"}>
           {STATUS[proposal.status] ?? proposal.status}
         </Badge>
       </div>
@@ -67,7 +69,7 @@ export function MiraiProposalCard({ proposalId, conversationId }) {
           </div>
         ))}
       </dl>
-      {proposal.status === "failed" && proposal.error && (
+      {["failed", "partial", "unconfirmed"].includes(proposal.status) && proposal.error && (
         <p className="mt-2 text-xs text-[hsl(var(--destructive))]">{proposal.error}</p>
       )}
       {proposal.status === "executed" && proposal.result?.link && (

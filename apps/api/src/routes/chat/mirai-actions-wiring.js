@@ -30,6 +30,7 @@ import { createDocumentsMiraiCapabilities } from "../documents/mirai-capabilitie
 import { createGrowthMiraiCapabilities } from "../growth/mirai-capabilities.js";
 import { createCallsMiraiCapabilities } from "../calls/mirai-capabilities.js";
 import { guardUpdates, homeActionAllowed } from "./mirai-write-policy.js";
+import { addBulkActions } from "./mirai-bulk-actions.js";
 import { createChatAttachmentAccess } from "./chat-attachment-access.js";
 
 function createActionNotePoster({ prisma, broadcaster }) {
@@ -101,12 +102,12 @@ export function createMiraiModuleCapabilities({prisma,broadcaster=null,notificat
   ];
 }
 
-export function createMiraiActionsStack({ prisma, broadcaster = null, notificationService = null, resolveUserContext, calendarEventService, listMessages = null, signAttachmentUrl = null }) {
+export function createMiraiActionsStack({ getResultSets = null, prisma, broadcaster = null, notificationService = null, resolveUserContext, calendarEventService, listMessages = null, signAttachmentUrl = null }) {
   // Lets capabilities read chat attachments with the caller's own access (ledger statement import).
   const attachments = listMessages && signAttachmentUrl
     ? createChatAttachmentAccess({ prisma, listMessages, signAttachmentUrl })
     : null;
-  const capabilities=guardUpdates(createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments}),prisma);
+  const capabilities=addBulkActions(guardUpdates(createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments}),prisma),{prisma,getResultSets});
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
   const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities });
   const proposalService = createMiraiProposalService({
