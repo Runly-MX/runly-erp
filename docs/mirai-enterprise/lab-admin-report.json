@@ -1,0 +1,77 @@
+{
+ "generatedAt": "2026-12-14T16:10:53.429Z",
+ "checks": [
+  "default: staged action unavailable in Home, reason \"not-enabled\" in the panel",
+  "discovery: use_module gate hides it",
+  "restricted, deletion and unknown keys cannot be enabled (400)",
+  "instance enable: Home process prepares it on the next turn, no effect in SQL before confirmation",
+  "confirm executes once; duplicate confirm refused",
+  "staged read module follows the panel (read:runly.notes)",
+  "optimistic concurrency: stale revision answers 409",
+  "company Y inherits the instance policy",
+  "a company payload cannot grant what the instance did not enable",
+  "company X disables it: refused for X",
+  "company Y still allowed (isolation)",
+  "disable after prepare: the pending proposal fails and writes nothing",
+  "instance can switch a certified action off",
+  "MIRAI_WRITE_ACTIONS is a ceiling: panel enable cannot widen it, the panel shows \"infrastructure\"",
+  "legacy MIRAI_WRITE_ACTIONS install keeps its behavior unchanged",
+  "legacy list does not widen silently: other staged actions stay off",
+  "MIRAI_UNIVERSAL_WRITES=false blocks everything regardless of the panel",
+  "persistence: a fresh runtime reads the same policy after restart",
+  "audit: 14 rows with actor, scope and key diffs only"
+ ],
+ "auditSample": [
+  {
+   "action": "ai.capabilities.update",
+   "metadata": {
+    "enabled": {
+     "added": [
+      "files.folder.create",
+      "read:runly.notes"
+     ],
+     "removed": []
+    },
+    "profile": "custom",
+    "disabled": {
+     "added": [],
+     "removed": []
+    }
+   }
+  },
+  {
+   "action": "ai.capabilities.update",
+   "metadata": {
+    "enabled": {
+     "added": [
+      "files.folder.create",
+      "read:runly.notes"
+     ],
+     "removed": []
+    },
+    "profile": "custom",
+    "disabled": {
+     "added": [],
+     "removed": []
+    }
+   }
+  },
+  {
+   "action": "ai.capabilities.update",
+   "metadata": {
+    "enabled": {
+     "added": [
+      "files.folder.create",
+      "read:runly.notes"
+     ],
+     "removed": []
+    },
+    "profile": "custom",
+    "disabled": {
+     "added": [],
+     "removed": []
+    }
+   }
+  }
+ ]
+}

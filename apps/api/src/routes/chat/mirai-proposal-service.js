@@ -144,10 +144,10 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
     // Policy may have changed since the proposal was prepared (administrator, another process): re-check it for Home conversations too.
     const [conv] = allowAction ? await prisma.$queryRaw`SELECT surface FROM chat_conversations WHERE id = ${claimed.conversation_id}::uuid` : [];
     const stillAllowed = !allowAction || await allowAction({ ...ctx, surface: conv?.surface === "home" ? "home" : ctx.surface, companyId: claimed.company_id }, claimed.action_key);
-    if (resolved.error) {
-      error = "Ya no tienes permiso para esta accion.";
-    } else if (!stillAllowed) {
+    if (!stillAllowed) {
       error = "Esta accion fue deshabilitada despues de preparar la propuesta. No se ejecuto.";
+    } else if (resolved.error) {
+      error = "Ya no tienes permiso para esta accion.";
     } else {
       try {
         result = await resolved.action.execute(claimed.input, buildActionContext(prisma, resolved.scope, ctx));
