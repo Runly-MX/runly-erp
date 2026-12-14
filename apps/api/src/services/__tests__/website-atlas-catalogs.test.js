@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,existsSync} from 'node:fs'
 import {WEBSITE_BUILDER_CATALOGS as catalogs} from '../../routes/website/builder-catalogs.js'
 import {sectionsToDocument,documentToSections} from '../../routes/website/page-document.js'
 import {normalizeWebsiteDocument} from '../website-draft-service.js'
@@ -10,8 +10,10 @@ import {inspectWebsiteTemplate,catalogDigest} from '@runly/studio-interchange/we
 test('Atlas catalogs preserve old ZIPs and round-trip free responsive elements through ERP validation',async()=>{
   assert.equal(catalogDigest(catalogs['0.3.5']),'0e6f77787d7351448f05dc87af8b1f2bb701170a1077eacc76633d548216d248')
   assert.ok(!catalogs['0.3.5'].blocks.some(b=>b.type==='BoxBlock'))
-  const hub=JSON.parse(readFileSync(new URL('../../../../../../runly-developer-hub/packages/contracts/website-builder-catalogs/0.6.0.json',import.meta.url)))
-  assert.equal(catalogDigest(catalogs['0.6.0']),catalogDigest(hub))
+  assert.equal(catalogDigest(catalogs['0.6.0']),'3312db9ad9d580be7126bba66295914534edfd4a1a09e3add660bd8f01b1ba9b')
+  // The sibling Hub checkout only exists on developer machines; CI relies on the pinned digest above.
+  const hubFile=new URL('../../../../../../runly-developer-hub/packages/contracts/website-builder-catalogs/0.6.0.json',import.meta.url)
+  if(existsSync(hubFile))assert.equal(catalogDigest(catalogs['0.6.0']),catalogDigest(JSON.parse(readFileSync(hubFile))))
   assert.equal(catalogDigest(catalogs['0.6.1']),'49bd05df8c974119eb526c5c4dce1209bc022ed02d323563f5fdf88b5d5780a1')
   for(const builderVersion of ['0.3.5','0.6.0','0.6.1','0.6.2','0.6.3']){
     const catalog=catalogs[builderVersion]
