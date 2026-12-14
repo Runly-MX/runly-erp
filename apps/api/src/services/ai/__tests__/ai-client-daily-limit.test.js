@@ -15,3 +15,13 @@ test('a per-minute 429 still retries and stays "rate"', async () => {
   await assert.rejects(chatComplete({ provider: 'groq', baseUrl: 'http://x', apiPath: '/y', model: 'm', messages: [], fetchImpl, retryDelayMs: 1 }), (e) => e.stop.stopReason === 'rate');
   assert.equal(n, 2);
 });
+
+test('the provider\'s own reset figure is used when given and never assumed otherwise', async () => {
+  const { resetFromDetail } = await import('../ai-client.js');
+  const { stopText } = await import('../ai-stop.js');
+  assert.equal(resetFromDetail('... (TPD): Limit 200000. Please try again in 13m22.5s.'), (13 * 60 + 22.5) * 1000);
+  assert.equal(resetFromDetail('Please try again in 2h5m.'), 125 * 60 * 1000);
+  assert.equal(resetFromDetail('Limit reached (TPD)'), null);
+  assert.match(stopText({ stopReason: 'provider_budget', resetMs: 13 * 60 * 1000 }), /unas 13 min/);
+  assert.doesNotMatch(stopText({ stopReason: 'provider_budget' }), /restablece en unas/);
+});

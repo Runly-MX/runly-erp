@@ -57,3 +57,33 @@ test('field matching: typos resolve only when unambiguous', () => {
   assert.ok(matchField(f, 'color').none);
   assert.ok(matchField([{ label: 'Zona A', fieldKey: 'zona_a' }, { label: 'Zona B', fieldKey: 'zona_b' }], 'zona').ambiguous);
 });
+
+test('a question that is a request reaches the planner; a plain information question does not', async () => {
+  for (const t of ['¿Puedes ponerle T1 al XMALS19212?', 'Me ayudas a cambiarle la ubicacion al XMALS19212?', 'Ese equipo ya está en T1 (XMALS19212)']) {
+    const { log, args } = base({ userText: t });
+    assert.equal((await planAction(args)).proposalId, 'p1', t); assert.equal(log.model, 1);
+  }
+  for (const t of ['¿Qué ubicación tiene XMALS19212?', 'Cuantos hay en T1 como el XMALS19212', '¿Qué pasaría si le cambio la ubicación al XMALS19212?']) {
+    const { log, args } = base({ userText: t });
+    assert.equal(await planAction(args), null, t); assert.equal(log.model, 0);
+  }
+});
+test('by name: one match proceeds, several ask which one, none says so; no model-free guessing', async () => {
+  const person = (id, titulo) => ({ tipo: 'contact', id, titulo, detalle: '' });
+  const run = (registros) => {
+    const calls = [];
+    const b = base({ userText: 'Actualiza el correo de María González', runTool: async () => ({ registros }),
+      callModel: async (m) => { calls.push(m[0].content.slice(0, 7)); return { content: /buscar/.test(m[0].content) ? '{"buscar":"María González"}' : '{"accion":"proponer","entidad":0,"args":{"email":"m@x.mx"}}' }; } });
+    return { ...b, calls };
+  };
+  const one = run([person('c1', 'María González')]);
+  assert.equal((await planAction(one.args)).proposalId, 'p1'); assert.equal(one.calls.length, 2);
+  assert.equal(one.log.proposed[0].actionKey, 'contacts.contact.update'); assert.equal(one.log.proposed[0].args.itemId, 'c1');
+  const many = run([person('c1', 'María González'), person('c2', 'Maria Gonzalez Ruiz')]);
+  const m = await planAction(many.args);
+  assert.equal(m.error, 'clarify'); assert.match(m.text, /Ruiz/); assert.equal(many.log.proposed.length, 0);
+  const none = await planAction(run([]).args);
+  assert.equal(none.error, 'notfound');
+  const greet = base({ userText: 'Gracias, era todo.' });
+  assert.equal(await planAction(greet.args), null); assert.equal(greet.log.model, 0);
+});

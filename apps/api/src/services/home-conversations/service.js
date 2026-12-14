@@ -170,6 +170,19 @@ export function contextsOfReply(stored, home) {
 
 // getQueryService: () => Promise<HomeQueryService> (the catalog that follows Builder installs).
 // getMirai: () => MirAI service | null (createChatRouter builds it); resolveUserContext: authUserId -> { isAdmin, permissionSet }.
+// "No empty conversations": an on-demand conversation is removed when its turn ends without storing anything (never one
+// that holds a message or a proposal). A leftover empty one is harmless, so a failure here never masks the turn's own error.
+export async function dropEmptyConversation(prisma, conversationId) {
+  try {
+    await prisma.$transaction(async (tx) => {
+      const [{ n }] = await tx.$queryRaw`SELECT (SELECT count(*) FROM chat_messages WHERE conversation_id = ${conversationId}::uuid) + (SELECT count(*) FROM mirai_action_proposals WHERE conversation_id = ${conversationId}::uuid) AS n`;
+      if (Number(n) > 0) return;
+      await tx.$executeRaw`DELETE FROM chat_conversation_members WHERE conversation_id = ${conversationId}::uuid`;
+      await tx.$executeRaw`DELETE FROM chat_conversations WHERE id = ${conversationId}::uuid`;
+    });
+  } catch { /* see above */ }
+}
+
 export function createHomeConversationsService({ prisma, getQueryService, getMirai = () => null, resolveUserContext = null }) {
   // The same turn sent twice at once (a retry while the first is still running, two tabs) runs once.
   const inflight = new Map();
@@ -565,17 +578,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
       return conv.id;
     })) : null;
     // "No empty conversations": an on-demand one is dropped again when the turn ends without storing anything (never one that holds a message or a proposal).
-    const dropEarly = async () => {
-      if (!early) return;
-      try {
-        await prisma.$transaction(async (tx) => {
-          const [{ n }] = await tx.$queryRaw`SELECT (SELECT count(*) FROM chat_messages WHERE conversation_id = ${early}::uuid) + (SELECT count(*) FROM mirai_action_proposals WHERE conversation_id = ${early}::uuid) AS n`;
-          if (Number(n) > 0) return;
-          await tx.$executeRaw`DELETE FROM chat_conversation_members WHERE conversation_id = ${early}::uuid`;
-          await tx.$executeRaw`DELETE FROM chat_conversations WHERE id = ${early}::uuid`;
-        });
-      } catch { /* a leftover empty conversation is harmless; never mask the turn's own error */ }
-    };
+    const dropEarly = () => (early ? dropEmptyConversation(prisma, early) : Promise.resolve());
     const reply = await replyFor(isNew?null:id, input, { ...ctx, ensureConversation }, signal, onEvent, reference).catch(async (err) => { await dropEarly(); throw err; });
     const mirai = input.user.kind === 'mirai' ? getMirai() : null;
     const retainedIds=[reply?.home?.resultSetId,...(reply?.home?.results??[]).map(r=>r.resultSetId)].filter(Boolean);

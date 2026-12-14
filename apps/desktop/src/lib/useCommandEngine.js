@@ -37,6 +37,7 @@ import { useChatFloatStore } from "../modules/runly.chat/store/chatFloatStore";
 import { useMiraiStatus } from "../modules/runly.chat/hooks/useMirAI";
 import { openMiraiSidebar } from "../modules/runly.chat/lib/miraiPageContext";
 import { isMiraiTabHidden, setMiraiTabHidden, useMiraiTabHidden } from "../modules/runly.chat/lib/miraiTabPreference";
+import { isNaturalRequest } from "./universal/intents";
 import { buildUniversal } from "./universal/universalItems";
 import { performIntent } from "./universal/performIntent";
 import { mergeContentResults, unreadItems, withPeopleActions } from "./universal/contextResults";
@@ -68,7 +69,8 @@ function runCommand(id) {
 }
 
 // analytics (Home only): { current, onQuery(query, text) } adds deterministic query rows (Home 2.1).
-export function useCommandEngine({ query, active, activeModule = null, analytics = null }) {
+// inConversation (Home composer of an open MirAI conversation): any sentence of 3+ words continues the conversation first.
+export function useCommandEngine({ query, active, activeModule = null, analytics = null, inConversation = false }) {
   const { availableModules } = useRuntimeModules();
   const isOnline = useOfflineStore((s) => s.isOnline);
   const { session, userProfile } = useAuth();
@@ -154,7 +156,9 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
       quickActions: QUICK_ACTIONS,
       settingsPages: visibleSettingsPages(availableModules, userProfile),
     });
-    const extras = buildSearchExtras({ scope, response, searching: searchActive, askMirai: miraiAvailable && searchActive && !loading && !mode && searchText.length >= 3 ? searchText : null });
+    // An instruction in natural language: MirAI first, records that match it, and none of the generic suggestions.
+    const natural = miraiAvailable && !mode && !scope.moduleKey && (isNaturalRequest(text) || (inConversation && text.trim().split(/\s+/).length >= 3 && !/^[/@#>?]/.test(text.trim())));
+    const extras = buildSearchExtras({ scope, response, searching: searchActive, askMirai: natural ? trimmedQuery : miraiAvailable && searchActive && !loading && !mode && searchText.length >= 3 ? searchText : null });
     const colorOf = (key) => availableModules.find((m) => m.key === key)?.color;
     const top = [...(universal?.top ?? [])];
     if (wantUnread) {
@@ -166,9 +170,14 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
     }
     let found = withPeopleActions(base.sections, { chatAvailable: hasModule("runly.chat"), color: colorOf("runly.chat") });
     found = mergeContentResults(found, content.data, { color: colorOf("runly.files") });
+    if (natural) {
+      const generic = new Set(["modules", "pages", "settings", "commands", "actions", "search:help", "assistant", "intents", "drafts"]);
+      const all = [...extras.bottom, ...top.filter((sec) => !generic.has(sec.id)), ...extras.top, ...found.filter((sec) => !generic.has(sec.id))];
+      return { sections: all, flat: all.flatMap((sec) => sec.items) };
+    }
     const all = [...top, ...extras.top, ...found, ...(universal?.bottom ?? []), ...extras.bottom];
     return { sections: all, flat: all.flatMap((sec) => sec.items) };
-  }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, loading, searchText, miraiAvailable, scope.moduleKey, scope.canWiden, scope.label, searchActive, universal, plan.moduleKey, wantUnread, chatList, userProfile?.id, content.data]);
+  }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, loading, searchText, miraiAvailable, scope.moduleKey, scope.canWiden, scope.label, searchActive, inConversation, universal, plan.moduleKey, wantUnread, chatList, userProfile?.id, content.data]);
 
   const searching = searchActive && loading;
   const showEmpty = searchActive && !loading && !error && flat.length === 0 && isReallyEmpty(response);

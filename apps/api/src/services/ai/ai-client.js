@@ -23,7 +23,7 @@ const DEFAULT_RETRY_DELAY_MS = 1200;
 const DEFAULT_MAX_ATTEMPTS = 2;
 
 export class AiClientError extends Error {
-  constructor(message, { status = 502, retryAfterMs = null, attempts = null, failure = null, charged = 0, stopReason = null, stage = 'transport', origin = 'provider' } = {}) {
+  constructor(message, { status = 502, retryAfterMs = null, attempts = null, failure = null, charged = 0, stopReason = null, stage = 'transport', origin = 'provider', resetMs = null } = {}) {
     super(message);
     this.name = "AiClientError";
     this.status = status;
@@ -35,7 +35,15 @@ export class AiClientError extends Error {
     this.charged = charged;
     this.stop = stopDiagnostic(stopReason ?? reasonOf({ failure, status }), { stage, origin,
       fallbackEligible: ['rate', 'server', 'timeout', 'network', 'credits', 'budget', 'model'].includes(failure) });
+    if (resetMs) this.stop = { ...this.stop, resetMs };
   }
+}
+
+// "Please try again in 13m22.5s" (the provider's own figure; never assumed when absent).
+export function resetFromDetail(detail = '') {
+  const m = /try again in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i.exec(detail);
+  if (!m || (!m[1] && !m[2] && !m[3])) return null;
+  return Math.round(((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000);
 }
 
 // Status (and gateway error type) -> failure class. 402 = no credits; 403 with a limit/budget type = key or budget
@@ -141,7 +149,7 @@ export async function chatComplete({
     if (res.status === 429) {
       // A DAILY quota (tokens or requests per day) will not clear in seconds: say so and do not spend another attempt on it.
       const detail = (await res.text().catch(() => "")).slice(0, 600);
-      if (/per day|\(TPD\)|\(RPD\)/i.test(detail)) throw new AiClientError(`${provider} alcanzo su limite diario.`, { status: 429, attempts: attempt + 1, failure: "budget", charged, stopReason: "provider_budget" });
+      if (/\((?:TPD|RPD)\)/i.test(detail)) throw new AiClientError(`${provider} alcanzo su limite diario.`, { status: 429, attempts: attempt + 1, failure: "budget", charged, stopReason: "provider_budget", resetMs: resetFromDetail(detail) });
     }
     if (res.status === 429 || res.status >= 500) {
       let retryAfterMs = null;

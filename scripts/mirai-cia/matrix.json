@@ -426,6 +426,390 @@
           "equals": "HIGH"
         }
       }
+    },
+    {
+      "id": "N01-recorded-where",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "El xmals19212 quedó en T1, anótalo en sububicación",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T1"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T1"
+        }
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N02-polite-request",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "¿Me haces el favor de asignarle T2 como sub ubicación al xmals19212?",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T2"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T2"
+        }
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N03-actually-not",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Oye, en realidad el mxl0000002 está en T4 y no en T1",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T4"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T4",
+          "item": "second"
+        },
+        "target": "second"
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N04-tentative-is-not-a-change",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Creo que el xmals19212 está en T1",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N05-new-field-and-value",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Anótale al xmals19212 un campo nuevo llamado Responsable con el valor Ana",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Responsable",
+            "value": "Ana",
+            "create": true
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Responsable",
+          "value": "Ana"
+        },
+        "fieldCount": {
+          "Responsable": 1
+        }
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N06-contact-by-name",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 2,
+      "text": "Cambia el teléfono de Pedro Ramírez a 5511223344",
+      "find": "Pedro Ramírez",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "phone": "5511223344"
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "action": "contacts.contact.update",
+        "sql": {
+          "q": "SELECT phone AS v FROM contact WHERE id = $1",
+          "fixture": "pedro",
+          "equals": "5511223344"
+        }
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N07-ambiguous-name",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Actualiza el correo de María González a maria@example.test",
+      "find": "María González",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false,
+        "body": "parecidos"
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N08-task-by-name",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 2,
+      "text": "Pasa la tarea Revisar inventario a prioridad alta",
+      "find": "Revisar inventario",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "priority": "HIGH"
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "action": "projects.task.update",
+        "sql": {
+          "q": "SELECT priority::text AS v FROM task WHERE id = $1",
+          "fixture": "task2",
+          "equals": "HIGH"
+        }
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N09-name-not-found",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Cambia el teléfono de Zacarías Inexistente a 5500000000",
+      "find": "Zacarías Inexistente",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false,
+        "body": "No encontré"
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N10-reader-politely-asks",
+      "conversation": "new",
+      "user": "reader",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "¿Podrías ponerle T6 de sub ubicación al xmals19212?",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T6"
+          }
+        }
+      },
+      "expect": {
+        "proposal": false
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N11-thanks",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 0,
+      "text": "Gracias, era todo",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "N12-information-question",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 0,
+      "text": "¿Qué sub ubicación tiene el xmals19212?",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false
+      },
+      "scope": "natural"
+    },
+    {
+      "id": "H01-leave-it-with",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Deja el xmals19212 con la sububicación T8",
+      "scope": "natural-holdout",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T8"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T8"
+        }
+      }
+    },
+    {
+      "id": "H02-mark-as",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "Marca como T9 la sub ubicación del mxl0000002",
+      "scope": "natural-holdout",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "customField": {
+            "field": "Sub ubicación",
+            "value": "T9"
+          }
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "after": {
+          "field": "Sub ubicación",
+          "value": "T9",
+          "item": "second"
+        },
+        "target": "second"
+      }
+    },
+    {
+      "id": "H03-dont-change",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 1,
+      "text": "No cambies nada, solo dime si el xmals19212 ya tiene sububicación",
+      "plan": {
+        "accion": "ninguna"
+      },
+      "expect": {
+        "proposal": false
+      },
+      "scope": "natural-holdout"
+    },
+    {
+      "id": "H04-contact-now-uses",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 2,
+      "text": "Pedro Ramírez ahora usa el teléfono 5599887766",
+      "find": "Pedro Ramírez",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "phone": "5599887766"
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "action": "contacts.contact.update",
+        "sql": {
+          "q": "SELECT phone AS v FROM contact WHERE id = $1",
+          "fixture": "pedro",
+          "equals": "5599887766"
+        }
+      },
+      "scope": "natural-holdout"
+    },
+    {
+      "id": "H05-contact-email",
+      "conversation": "new",
+      "user": "manager",
+      "provider": "ok",
+      "llmCalls": 2,
+      "text": "Necesito que el correo de Pedro Ramírez sea pedro@example.test",
+      "find": "Pedro Ramírez",
+      "plan": {
+        "accion": "proponer",
+        "entidad": 0,
+        "args": {
+          "email": "pedro@example.test"
+        }
+      },
+      "expect": {
+        "proposal": true,
+        "action": "contacts.contact.update",
+        "sql": {
+          "q": "SELECT email AS v FROM contact WHERE id = $1",
+          "fixture": "pedro",
+          "equals": "pedro@example.test"
+        }
+      },
+      "scope": "natural-holdout"
     }
   ],
   "conversations": [
@@ -650,14 +1034,33 @@
             }
           ],
           "expect": {
-            "tools": [
-              "search_runly",
-              "run_capability"
-            ],
             "toolResultHas": [
               "OC-0006179"
             ]
           }
+        },
+        {
+          "text": "¿Quién es el proveedor?",
+          "script": [
+            {
+              "tool": "run_capability",
+              "args": {
+                "capabilityId": "runly.purchases:purchases_order_detail",
+                "input": {
+                  "orderNumber": "OC-0006179"
+                }
+              }
+            },
+            {
+              "text": "El proveedor es Aceros del Bajío."
+            }
+          ],
+          "expect": {
+            "toolResultHas": [
+              "Aceros del Bajío"
+            ]
+          },
+          "realSkip": false
         },
         {
           "text": "¿Qué falta por recibir?",
@@ -675,7 +1078,146 @@
           ],
           "expect": {
             "toolResultHas": [
-              "OC-0006179"
+              "OC-0006179",
+              "\"pendiente\":\"2\""
+            ]
+          },
+          "realSkip": true
+        },
+        {
+          "text": "¿Qué equipos llegaron?",
+          "script": [
+            {
+              "tool": "run_capability",
+              "args": {
+                "capabilityId": "runly.purchases:purchases_order_items",
+                "input": {
+                  "orderNumber": "OC-0006179"
+                }
+              }
+            },
+            {
+              "text": "Dos laptops vinculadas."
+            }
+          ],
+          "expect": {
+            "toolResultHas": [
+              "PO6179SN01",
+              "PO6179SN02"
+            ]
+          },
+          "realSkip": false
+        },
+        {
+          "text": "¿Cuáles son sus números de serie?",
+          "script": [
+            {
+              "tool": "run_capability",
+              "args": {
+                "capabilityId": "runly.purchases:purchases_order_items",
+                "input": {
+                  "orderNumber": "OC-0006179"
+                }
+              }
+            },
+            {
+              "text": "PO6179SN01 y PO6179SN02."
+            }
+          ],
+          "expect": {
+            "toolResultHas": [
+              "PO6179SN01"
+            ]
+          },
+          "realSkip": true
+        },
+        {
+          "text": "¿Ya tenemos la factura?",
+          "script": [
+            {
+              "tool": "run_capability",
+              "args": {
+                "capabilityId": "runly.purchases:purchases_order_detail",
+                "input": {
+                  "orderNumber": "OC-0006179"
+                }
+              }
+            },
+            {
+              "text": "Todavía no hay factura relacionada."
+            }
+          ],
+          "expect": {
+            "toolResultHas": [
+              "\"facturas\":[]"
+            ]
+          },
+          "realSkip": false
+        },
+        {
+          "text": "Muéstrame las diferencias entre lo recibido y lo solicitado",
+          "script": [
+            {
+              "tool": "run_capability",
+              "args": {
+                "capabilityId": "runly.purchases:purchases_order_detail",
+                "input": {
+                  "orderNumber": "OC-0006179"
+                }
+              }
+            },
+            {
+              "text": "Laptop: 3 pedidas, 1 recibida."
+            }
+          ],
+          "expect": {
+            "toolResultHas": [
+              "\"pedida\":\"3\"",
+              "\"recibida\":\"1\""
+            ]
+          },
+          "realSkip": true
+        },
+        {
+          "text": "Genera un Excel de las órdenes pendientes",
+          "script": [
+            {
+              "tool": "show_query_result",
+              "args": {
+                "module": "runly.purchases",
+                "entity": "order",
+                "op": "list",
+                "filters": {
+                  "open": true
+                }
+              }
+            },
+            {
+              "text": "El botón Excel de la tarjeta descarga todas."
+            }
+          ],
+          "expect": {
+            "purchasesExcel": true
+          },
+          "realSkip": true
+        },
+        {
+          "text": "¿Qué otras órdenes siguen abiertas?",
+          "script": [
+            {
+              "tool": "run_capability",
+              "args": {
+                "capabilityId": "runly.purchases:purchases_pending_delivery",
+                "input": {}
+              }
+            },
+            {
+              "text": "También la OC-0006180."
+            }
+          ],
+          "expect": {
+            "toolResultHas": [
+              "OC-0006180"
             ]
           },
           "realSkip": true

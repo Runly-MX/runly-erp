@@ -119,4 +119,14 @@ export function classifyQuery(text) {
   return { kind: null, sources: null };
 }
 
+// A sentence that is an instruction or a question to a person (not a search term): Home then continues with MirAI first and
+// drops the generic suggestions (quick actions, module pages, help articles) that only match its words by chance.
+// Pure text, no request: it only reorders what the composer already has.
+const REQUEST_WORDS = /\b(?:actualiz|modific|cambi|edit|pon|ponle|ponme|agreg|anad|asign|corrig|registr|cre[ae]|elimin|borr|marc|muev|mov|dale|haz|genera|muestr|dime|dame|quiero|necesito|puedes|podrias|podria|ayud|tengo este|tengo esta|va en|esta en|debe|deberia|falto)\w*/;
+export function isNaturalRequest(text) {
+  const t = String(text ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (t.split(/\s+/).length < 3 || /^[/@#>?]/.test(t)) return false;
+  return REQUEST_WORDS.test(t);
+}
+
 export { PEOPLE_SOURCES };

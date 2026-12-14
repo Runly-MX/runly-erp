@@ -13,7 +13,7 @@ export function createPurchasesAdapter(dependencies) {
   const workflow = companyId => prisma.purchaseWorkflow.findFirst({ where: { companyId, enabled: true, isDefault: true }, orderBy: { createdAt: 'asc' } });
   async function availableOperations(a) {
     // Reads cover history, so they never depend on the workflow or its capabilities; only writes and the approvals inbox do.
-    const current = await workflow(a.companyId), keys = new Set(['purchases_pending', 'purchases_search_documents', 'purchases_spend_summary', 'purchases_order_detail', 'purchases_pending_delivery', 'purchases_quantity_issues', 'purchases_price_history']);
+    const current = await workflow(a.companyId), keys = new Set(['purchases_pending', 'purchases_search_documents', 'purchases_spend_summary', 'purchases_order_detail', 'purchases_pending_delivery', 'purchases_quantity_issues', 'purchases_price_history', 'purchases_order_items']);
     if (!current) return keys;
     if (await createPurchaseEconomicMode({ prisma }).companyMode(a.companyId) !== 'DOCUMENTARY' && hasCapability(current.capabilities, ['invoices', 'purchaseOrders'])) keys.add('purchases.documents.import');
     if (hasCapability(current.capabilities, 'requests')) keys.add('purchases.request.create');

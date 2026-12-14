@@ -90,3 +90,18 @@ test('Block E search turn: recipe only on both sides, no hits or snippets accept
   assert.equal(homeTurnSchema.safeParse({ clientKey: 'k-s0000003', user: { kind: 'search', q: 'x', scope: 'everywhere' } }).success, false);
   assert.equal(homeTurnSchema.parse({ clientKey: 'k-s0000004', user: { kind: 'search', q: 'cisco' } }).user.scope, 'all');
 });
+
+test('an on-demand conversation is removed only when nothing was stored in it', async () => {
+  const { dropEmptyConversation } = await import('../service.js');
+  const run = async (n, failTx = false) => {
+    const sql = [];
+    const tx = { $queryRaw: async () => [{ n }], $executeRaw: async (strings) => { sql.push(strings.join('?')); } };
+    const prisma = { $transaction: async (fn) => { if (failTx) throw new Error('db'); return fn(tx); } };
+    await dropEmptyConversation(prisma, '01938c5e-0000-7000-8000-000000000001');
+    return sql;
+  };
+  const empty = await run(0);
+  assert.equal(empty.length, 2); assert.match(empty[1], /DELETE FROM chat_conversations/);
+  assert.deepEqual(await run(2), [], 'a message or a proposal keeps it');
+  assert.deepEqual(await run(0, true), [], 'a database error is swallowed, never masking the turn error');
+});

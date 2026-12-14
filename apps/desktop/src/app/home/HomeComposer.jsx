@@ -145,7 +145,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const [open, setOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [miraiMode, setMiraiMode] = useState(false);
-  const engine = useCommandEngine({ query, active: open && !miraiMode, analytics: onQuery ? { current: queryPlan, onQuery } : null });
+  const engine = useCommandEngine({ query, active: open && !miraiMode, analytics: onQuery ? { current: queryPlan, onQuery } : null, inConversation: variant === "dock" || opensUp || focusOnMount });
   const { modeMeta, trimmedQuery, searching, searchingContent, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
   // The dock always opens its results above; a desktop composer pinned to the bottom (a conversation) does too.
@@ -239,6 +239,15 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
       clearScope();
       setOpen(false);
       if (!focusOnMount) inputRef.current?.blur(); // the conversation composer keeps focus for the next message
+      return;
+    }
+    // "Continuar con MirAI": the sentence is sent as it is, in this same Home conversation (no navigation).
+    if (item.kind === "mirai-ask" && canMirai) {
+      onMiraiSend(item.text);
+      setQuery("");
+      clearScope();
+      setOpen(false);
+      if (!focusOnMount) inputRef.current?.blur();
       return;
     }
     // Choosing MirAI in the results switches the composer to MirAI mode instead of opening the side panel.

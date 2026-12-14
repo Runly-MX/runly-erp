@@ -12,9 +12,12 @@ import { bootPurchasesStack } from './stack.mjs'
 
 const matrix = JSON.parse(readFileSync(new URL('./matrix.json', import.meta.url)))
 const REAL = process.argv.includes('--real')
-const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null
+const onlyList = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null
+const only = onlyList ? onlyList[0] : null
+const picked = (id) => !onlyList || onlyList.some((o) => id.startsWith(o))
 const { serial: SERIAL, second: SECOND } = matrix.fixtures
 const scripts = new Map(matrix.conversations.flatMap((c) => c.steps.filter((x) => x.script).map((x) => [x.text, x.script])))
+const finds = new Map(matrix.cases.filter((c) => c.find).map((c) => [c.text, c.find]))
 const vars = { rs: null }
 const plans = new Map([...matrix.cases, ...matrix.conversations.flatMap((c) => c.steps)].filter((c) => c.plan).map((c) => [c.text, c.plan]))
 let mode = 'ok'
@@ -26,7 +29,8 @@ const sim = createServer((req, res) => {
   req.on('end', () => {
     const body = JSON.parse(raw || '{}')
     const msgs = body.messages ?? []
-    const planner = /Eres el planificador/.test(textOf(msgs[0]))
+    const extract = /^Extrae el nombre/.test(textOf(msgs[0]))
+    const planner = extract || /Eres el planificador/.test(textOf(msgs[0]))
     let user = {}; try { user = JSON.parse(textOf(msgs.at(-1))) } catch { /* not a planner payload */ }
     const chars = msgs.reduce((n, m) => n + textOf(m).length, 0) + JSON.stringify(body.tools ?? []).length
     calls.push({ planner, mode, tokens: Math.ceil(chars / 3.5), all: msgs.map(textOf).join('\n') })
@@ -46,7 +50,7 @@ const sim = createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify({ id: 's', model: 'm', choices: [{ index: 0, message: { role: 'assistant', content: step?.text ?? 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } }))
     }
-    const content = planner ? JSON.stringify(plans.get(user.texto) ?? { accion: 'ninguna' }) : 'ok'
+    const content = extract ? JSON.stringify({ buscar: finds.get(textOf(msgs.at(-1)).trim()) ?? null }) : planner ? JSON.stringify(plans.get(user.texto) ?? { accion: 'ninguna' }) : 'ok'
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ id: 's', model: 'm', choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } }))
   })
@@ -84,7 +88,10 @@ try {
   const contact = (await asAdmin('POST', '/contacts', { name: 'Aceros 884412 SA', type: 'supplier' })).body.data
   const project = (await as.manager('POST', '/projects', { name: 'Proyecto CIA' })).body
   const task = (await as.manager('POST', `/projects/${(project.data ?? project).id}/tasks`, { title: 'Revisar OC-558811' })).body
-  const fixtureIds = { contact: contact?.id, task: (task.data ?? task)?.id }
+  const pedro = (await asAdmin('POST', '/contacts', { name: 'Pedro Ramírez', type: 'person' })).body.data
+  for (const name of ['María González', 'Maria Gonzalez Ruiz']) await asAdmin('POST', '/contacts', { name, type: 'person' })
+  const task2 = (await as.manager('POST', `/projects/${(project.data ?? project).id}/tasks`, { title: 'Revisar inventario' })).body
+  const fixtureIds = { contact: contact?.id, task: (task.data ?? task)?.id, pedro: pedro?.id, task2: (task2.data ?? task2)?.id }
   let conv = null, version = null
   const turn = async (client, text) => {
     const r = await client('POST', `/home/conversations/${conv ?? 'new'}/turns`, { clientKey: key(), text, user: { kind: 'mirai' }, ...(version != null ? { baseVersion: version } : {}) })
@@ -96,10 +103,11 @@ try {
   const gap = () => (REAL ? new Promise((r) => setTimeout(r, 7000)) : null)
   let rateStrikes = 0
   const real = []
-  for (const c of matrix.cases.filter((x) => (!only || x.id.startsWith(only)) && (REAL ? c0(x) : !x.realOnly))) {
+  for (const c of matrix.cases.filter((x) => picked(x.id) && (REAL ? c0(x) : !x.realOnly))) {
     if (rateStrikes >= 3) { console.log('STOP: persistent provider saturation'); break }
     try {
       await gap()
+      if (!REAL && c.id.startsWith('N01')) await new Promise((r) => setTimeout(r, 61000)) // per-person turn limit: 20/min
       await s.q(`DELETE FROM inv_custom_field_value WHERE item_id = ANY($1::uuid[])`, [[ids.serial, ids.second]])
       const client = as[c.user]
       mode = 'ok'; conv = null; version = null
@@ -158,13 +166,22 @@ try {
   await s.q(`UPDATE inv_item SET category_id = $2 WHERE id = $1`, [ids.serial, cat.Laptop])
   // purchases: supplier, order OC-0006179 (3 + 2 units, partially received), invoice, link to the inventory item
   const supplier = (await asAdmin('POST', '/contacts', { name: 'Aceros del Bajío', type: 'supplier' })).body.data
-  const order = (await asAdmin('POST', '/purchases/orders', { number: 'OC-0006179', supplierId: supplier.id, inventoryIds: [ids.second], lines: [{ description: 'Laptop', quantity: 3, unitAmount: 100 }, { description: 'Monitor', quantity: 2, unitAmount: 50 }] })).body.data
-  await asAdmin('POST', `/purchases/orders/${order.id}/transition`, { action: 'submit' }); await asAdmin('POST', `/purchases/orders/${order.id}/transition`, { action: 'issue' })
-  await s.q(`UPDATE purchase_line SET received_quantity = 1 WHERE order_id = $1 AND description = 'Laptop'`, [order.id]).catch(() => null)
+  const mkOrder = async (number, lines) => { const o = (await asAdmin('POST', '/purchases/orders', { number, supplierId: supplier.id, lines })).body.data; for (const action of ['submit', 'issue']) assert.ok([200, 201].includes((await asAdmin('POST', `/purchases/orders/${o.id}/transition`, { action })).status), `${number} ${action}`); return o }
+  const order = await mkOrder('OC-0006179', [{ description: 'Laptop', quantity: 3, unitAmount: 100 }, { description: 'Monitor', quantity: 2, unitAmount: 50 }])
+  await mkOrder('OC-0006180', [{ description: 'Teclado', quantity: 10, unitAmount: 20 }])
+  await s.q(`UPDATE purchase_workflow SET capabilities = capabilities || '{"receipts": true, "inventoryRelations": true}' WHERE company_id = $1`, [A])
+  const lineRows = (await s.q(`SELECT id, description FROM purchase_line WHERE owner_id = $1`, [order.id])).rows
+  const laptopLine = lineRows.find((l) => l.description === 'Laptop').id
+  // Real partial receipt (1 of 3 laptops) and two inventory items created from the laptop line, through the official routes.
+  const rc = await asAdmin('POST', '/purchases/receipts', { orderId: order.id, lines: [{ orderLineId: laptopLine, quantity: 1 }] })
+  assert.ok([200, 201].includes(rc.status), `receipt ${rc.status} ${JSON.stringify(rc.body).slice(0, 200)}`)
+  const inv = await asAdmin('POST', `/purchases/lines/${laptopLine}/inventory`, { items: [{ name: 'Laptop recibida A', serialNumber: 'PO6179SN01' }, { name: 'Laptop recibida B', serialNumber: 'PO6179SN02' }] })
+  assert.ok([200, 201].includes(inv.status), `inventory from line ${inv.status} ${JSON.stringify(inv.body).slice(0, 200)}`)
+  assert.equal((await s.q(`SELECT received_quantity::float q FROM purchase_line WHERE id = $1`, [laptopLine])).rows[0].q, 1)
 
   await new Promise((r) => setTimeout(r, 61000)) // the per-person turn limit (20/min) is part of the product
   for (const conv0 of matrix.conversations) {
-    if (only && !conv0.id.startsWith(only)) continue
+    if (!picked(conv0.id)) continue
     conv = null; version = null
     const client = as[conv0.user]
     for (const [n, st] of conv0.steps.entries()) {
@@ -186,7 +203,8 @@ try {
           assert.equal(await valueOf(item, x.proposalConfirm.field), x.proposalConfirm.value)
         }
         const dbCount = async (v, laptopsOnly) => (await s.q(`SELECT count(DISTINCT i.id)::int n FROM inv_item i JOIN inv_custom_field_value cv ON cv.item_id = i.id JOIN inv_custom_field f ON f.id = cv.field_id ${laptopsOnly ? 'JOIN inv_category c ON c.id = i.category_id' : ''} WHERE i.company_id = $1 AND i.enabled AND f.label = $2 AND lower(cv.value) = lower($3) ${laptopsOnly ? "AND c.name = 'Laptop'" : ''}`, [A, matrix.fixtures.field, v])).rows[0].n
-        const want = { t1: await dbCount('T1'), t1laptops: await dbCount('T1', true), t2: await dbCount('T2') }
+        const open = (await s.q(`SELECT count(*)::int n FROM purchase_order WHERE company_id = $1 AND status IN ('ISSUED','PARTIALLY_RECEIVED')`, [A])).rows[0].n
+        const want = { open, t1: await dbCount('T1'), t1laptops: await dbCount('T1', true), t2: await dbCount('T2') }
         if (x.card) { assert.ok(blocks.length, 'no result card: ' + out.reply.body); const r = await client('POST', '/home/query', { plan: { ...blocks.at(-1).plan, limit: undefined, page: undefined, op: 'count' } }); assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 200)); assert.equal((r.body.data ?? r.body).result?.total, want[x.card.count], 'count of the card') }
         if (x.groups) { const r = await client('POST', '/home/query', { plan: { ...blocks.at(-1).plan, op: 'group', groupBy: 'model', limit: 50 } }); const g = (r.body.data ?? r.body).result?.groups ?? []; assert.equal(g.reduce((a, b) => a + b.count, 0), want[x.groups.sum], 'groups sum'); assert.ok(g.length >= 2, 'several models') }
         if (x.excel) {
@@ -196,8 +214,15 @@ try {
           const wb = new (ExcelJS ?? (await import('exceljs')).default).Workbook(); await wb.xlsx.load(Buffer.from(await res.arrayBuffer()))
           assert.equal(wb.worksheets[0].rowCount - 1, want[x.excel.rows], 'all records exported, not only the card page')
         }
+        if (x.purchasesExcel) {
+          assert.ok(blocks.length, 'no result card: ' + out.reply.body + JSON.stringify(calls.slice(before).flatMap((k) => k.toolResults ?? [])).slice(0, 400))
+          const res = await fetch(`${s.urls.api}/home/query/export`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokens[conv0.user]}`, 'X-Runly-Company-Id': A }, body: JSON.stringify({ plan: blocks.at(-1).plan, format: 'xlsx', target: 'records' }) })
+          assert.equal(res.status, 200, 'export status')
+          const wb = new (await import('exceljs')).default.Workbook(); await wb.xlsx.load(Buffer.from(await res.arrayBuffer()))
+          assert.equal(wb.worksheets[0].rowCount - 1, want.open, 'open orders exported = DB')
+        }
         if (x.tools) for (const t of x.tools) assert.ok(mine.some((k) => k.toolResults) || true, t)
-        if (x.toolResultHas) for (const t of x.toolResultHas) assert.ok(calls.slice(before).some((k) => (k.toolResults ?? []).some((r) => r.includes(t))), `tool result lacks ${t}`)
+        if (x.toolResultHas) for (const t of x.toolResultHas) assert.ok(calls.slice(before).some((k) => (k.toolResults ?? []).some((r) => r.includes(t))), `tool result lacks ${t}: ${JSON.stringify(calls.slice(before).flatMap((k) => k.toolResults ?? [])).slice(0, 500)}`)
         results.push(['PASS', name]); console.log('PASS', name)
       } catch (err) { results.push(['FAIL', name]); console.log('FAIL', name, '::', String(err.stack ?? err.message).slice(0, 600)) }
     }
@@ -239,6 +264,7 @@ try {
     if (only || REAL) break
     try { await fn(); results.push(['PASS', name]); console.log('PASS', name) } catch (err) { results.push(['FAIL', name]); console.log('FAIL', name, '::', String(err.stack ?? err.message).slice(0, 500)) }
   }
+} catch (err) { results.push(['FAIL', 'lab setup']); console.log('LAB ERROR', String(err.stack ?? err).slice(0, 800))
 } finally {
   const failed = results.filter((r) => r[0] === 'FAIL')
   const ok = metrics.filter((m) => m.plannerCalls)

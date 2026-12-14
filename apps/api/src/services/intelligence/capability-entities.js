@@ -14,7 +14,7 @@ export const ENTITY_RULES = {
     t('^inventory_(schema|catalog)$', 'by-design'), t('^inventory_(evidence|ocr_|content_read|file_versions)', 'multi', 'item', 'file'),
     t('^inventory_procurement$|^inventory\\.relate_purchase$', 'multi', 'item', 'order')],
   'runly.purchases': [t('^home_order$', 'declared', 'order'), t('^home_invoice$', 'declared', 'invoice'), t('^purchases\\.request\\.create$', 'declared', 'request'),
-    t('^purchases_schema$', 'by-design'), t('^purchases_(order_detail|pending_delivery|price_history)$', 'declared', 'order'), t('^purchases_quantity_issues$', 'multi', 'order', 'receipt'), t('^purchases_(files|history|content_|evidence_|file_versions)', 'transversal'),
+    t('^purchases_schema$', 'by-design'), t('^purchases_(order_detail|pending_delivery|price_history|order_items)$', 'declared', 'order'), t('^purchases_quantity_issues$', 'multi', 'order', 'receipt'), t('^purchases_(files|history|content_|evidence_|file_versions)', 'transversal'),
     t('^purchases_(pending|search_documents|list_approvals|spend_summary|deep_search|aggregate|select|selection_|source|reconcile|result_|receipt_read|relations)|^purchases\\.(approval|documents|records)', 'multi', 'request', 'quote', 'order', 'invoice', 'receipt')],
   'runly.fleet': [t('^home_vehicle$|^fleet_(vehicles_|vehicle_)|^fleet\\.vehicle\\.', 'declared', 'vehicle'), t('^home_service$|^fleet_reports_page$', 'declared', 'service'),
     t('^fleet_drivers_search$', 'declared', 'driver'), t('^fleet\\.insurance\\.', 'declared', 'insurance_policy'), t('^fleet_schema$', 'by-design'),

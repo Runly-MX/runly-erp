@@ -70,7 +70,8 @@ const TEXT = {
   configuration_error: 'La configuración de IA no permite completar esta operación. Un administrador puede revisarla.',
   invalid_request: 'El servicio de IA no pudo procesar la solicitud.', internal_error: 'No fue posible completar la operación.',
 };
-export const stopText = (stop) => `${TEXT[stop?.stopReason] ?? TEXT.internal_error}${stop?.partialResultsAvailable ? ' Se encontraron resultados; siguen disponibles aunque no se pudo completar el resumen.' : ''}`;
+const waitText = (ms) => (ms >= 3600000 ? `${Math.round(ms / 360000) / 10} h` : `${Math.max(1, Math.round(ms / 60000))} min`);
+export const stopText = (stop) => `${TEXT[stop?.stopReason] ?? TEXT.internal_error}${stop?.stopReason === 'provider_budget' && stop.resetMs ? ` Según el proveedor, se restablece en unas ${waitText(stop.resetMs)}.` : ''}${stop?.partialResultsAvailable ? ' Se encontraron resultados; siguen disponibles aunque no se pudo completar el resumen.' : ''}`;
 export const publicStop = (stop) => ({ stopReason: stop.stopReason, partialResultsAvailable: stop.partialResultsAvailable });
 export const abortReason = signal => signal?.reason?.name === 'TimeoutError' ? 'timeout' : 'cancelled';
 export class AiStopError extends Error {

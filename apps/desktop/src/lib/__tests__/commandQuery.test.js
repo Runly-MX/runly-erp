@@ -63,3 +63,9 @@ test("recents show on an empty query only, newest first and deduped", () => {
   const typed = buildCommandItems({ availableModules: modules, query: "inv", recents: list });
   assert.ok(!typed.sections.some((s) => s.id === "recent"));
 });
+
+import { isNaturalRequest } from "../universal/intents.js";
+test("natural requests are recognized by meaning words, not by a phrase list or a question mark", () => {
+  for (const t of ["Tengo este registro xmals19212, agrégale un campo personalizado", "¿Puedes ponerle T1 al XMALS19212?", "Ese equipo ya está en T1", "Actualiza el correo de María González"]) assert.equal(isNaturalRequest(t), true, t);
+  for (const t of ["laptop dell latitude", "xmals19212", "inventario", "/hat", "@mirai hola", "ordenes de compra"]) assert.equal(isNaturalRequest(t), false, t);
+});

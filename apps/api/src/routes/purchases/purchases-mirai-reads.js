@@ -176,5 +176,29 @@ export function createPurchasesMiraiReads({ prisma, filesService = createFilesSe
     },
   };
 
-  return [purchases_order_detail, purchases_pending_delivery, purchases_quantity_issues, purchases_price_history];
+  const purchases_order_items = {
+    name: "purchases_order_items",
+    permission: "purchases.read",
+    definition: {
+      description: "Equipos recibidos de UNA orden de compra (vinculo real orden -> equipo creado desde la partida): nombre, numero de serie, numero de activo, estado y partida de origen. Usa orderId o el numero de la orden. Si no hay vinculos lo dice: nunca se infieren por nombre.",
+      parameters: { type: "object", properties: { orderId: { type: "string" }, orderNumber: { type: "string" }, offset: { type: "integer", minimum: 0 } } },
+    },
+    async run(args, actx) {
+      const denied = mustRead(actx); if (denied) return denied;
+      const where = UUID.test(String(args?.orderId ?? "")) ? { id: args.orderId, companyId: actx.companyId } : args?.orderNumber ? { number: String(args.orderNumber), companyId: actx.companyId } : null;
+      if (!where) return { error: "Indica orderId o el numero de la orden." };
+      const order = await prisma.purchaseOrder.findFirst({ where, select: { id: true, number: true } });
+      if (!order) return { error: "No encontre esa orden de compra, o no pertenece a esta empresa." };
+      const rels = await prisma.entityRelation.findMany({ where: { companyId: actx.companyId, sourceType: "purchase_order", sourceId: order.id, targetType: "inventory_item" }, select: { targetId: true, metadata: true }, take: 500 });
+      if (!rels.length) return { orden: order.number, total: 0, equipos: [], nota: "Esta orden no tiene articulos de inventario vinculados: la recepcion por si sola no crea articulos ni numeros de serie." };
+      if (!actx.can("inventory.item.read")) return { orden: order.number, total: rels.length, equipos: [], nota: "Hay articulos vinculados, pero no tienes permiso para ver Inventario." };
+      const offset = clamp(args?.offset, 0, 100000, 0);
+      const items = await prisma.invItem.findMany({ where: { companyId: actx.companyId, id: { in: rels.map((r) => r.targetId) }, enabled: true }, select: { id: true, name: true, serialNumber: true, assetTag: true, adminStatus: true }, orderBy: { name: "asc" }, skip: offset, take: PAGE });
+      const line = new Map(rels.map((r) => [r.targetId, r.metadata?.purchaseLineId ?? null]));
+      return { orden: order.number, total: rels.length, siguiente: offset + items.length < rels.length ? offset + items.length : null,
+        equipos: items.map((i) => ({ itemId: i.id, nombre: i.name, serie: i.serialNumber, activo: i.assetTag, estado: i.adminStatus, partida: line.get(i.id) })) };
+    },
+  };
+
+  return [purchases_order_detail, purchases_order_items, purchases_pending_delivery, purchases_quantity_issues, purchases_price_history];
 }
