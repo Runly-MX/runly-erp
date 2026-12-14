@@ -48,6 +48,9 @@ export function createHomeDomain({ request, requestBlob, withAuthHeaders, fetchI
     query: (plan, token, signal) => post('/home/query', { plan }, token, signal),
     resultSet: (id, conversationId, options, token, signal) => request(`/home/result-sets/${encodeURIComponent(id)}?${new URLSearchParams({conversationId,...options})}`,{headers:withAuthHeaders(token),onlineOnly:true,signal}),
     resultSets: (conversationId, token, signal) => request(`/home/result-sets?${new URLSearchParams({conversationId})}`,{headers:withAuthHeaders(token),onlineOnly:true,signal}),
+    // MirAI document reconciliation results (conversation-bound, access revalidated on every read): page/filter and download.
+    documentResult: (conversationId, alias, params, token, signal) => request(`/chat/conversations/${encodeURIComponent(conversationId)}/mirai-documents/${encodeURIComponent(alias)}?${new URLSearchParams(params)}`, { headers: withAuthHeaders(token), onlineOnly: true, signal }),
+    documentExport: (conversationId, alias, params, token, signal) => requestBlob(`/chat/conversations/${encodeURIComponent(conversationId)}/mirai-documents/${encodeURIComponent(alias)}/export?${new URLSearchParams(params)}`, { headers: withAuthHeaders(token), signal, withMeta: true }),
     resultSetAction: (id, action, body, token, signal) => post(`/home/result-sets/${encodeURIComponent(id)}/${encodeURIComponent(action)}`,body,token,signal),
     // target 'table' (the result as shown) or 'records' (every matching item); format xlsx|csv|pdf -> { blob, headers }
     exportQuery: ({ plan, format, target = 'table', title }, token, signal) => file('/home/query/export', { plan, format, target, title }, token, signal),

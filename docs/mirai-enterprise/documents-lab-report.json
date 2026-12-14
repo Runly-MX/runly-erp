@@ -1,0 +1,409 @@
+{
+ "generatedAt": "2026-12-14T20:12:34.228Z",
+ "scenarios": [
+  {
+   "id": "S03",
+   "title": "XLSX con series: ceros, letras y guiones intactos",
+   "passed": true,
+   "ms": 665,
+   "evidence": {
+    "tables": 1,
+    "rows": 5
+   }
+  },
+  {
+   "id": "S04",
+   "title": "CSV con ceros iniciales y una celda con formula: texto literal",
+   "passed": true,
+   "ms": 602,
+   "evidence": {
+    "format": "csv"
+   }
+  },
+  {
+   "id": "S05",
+   "title": "Word con tabla: filas y encabezados",
+   "passed": true,
+   "ms": 53,
+   "evidence": {
+    "tables": 1
+   }
+  },
+  {
+   "id": "S01",
+   "title": "PDF con texto y tabla: tabla aproximada marcada como tal",
+   "passed": true,
+   "ms": 204,
+   "evidence": {
+    "method": "pdf-layout",
+    "headers": [
+     "Serie",
+     "Descripcion",
+     "Cantidad",
+     "Precio"
+    ],
+    "rows": 2
+   }
+  },
+  {
+   "id": "S02",
+   "title": "PDF escaneado: pendiente sin OCR local; con OCR publicado solo candidatos",
+   "passed": true,
+   "ms": 301,
+   "evidence": {
+    "candidates": 3
+   }
+  },
+  {
+   "id": "S06",
+   "title": "Fotografias con etiqueta (PNG y HEIC): OCR publicado -> candidatos con origen",
+   "passed": true,
+   "ms": 142,
+   "evidence": {
+    "formats": [
+     "png",
+     "heic"
+    ]
+   }
+  },
+  {
+   "id": "S07",
+   "title": "Dos listas de series: coincide, faltante, sobrante, candidato y duplicado",
+   "passed": true,
+   "ms": 50,
+   "evidence": {
+    "expectedRows": 4,
+    "observedRows": 5,
+    "exact": 1,
+    "normalized": 0,
+    "difference": 0,
+    "missing": 2,
+    "extra": 2,
+    "duplicate": 1,
+    "ambiguous": 0,
+    "withCandidates": 2,
+    "differenceKinds": {},
+    "totalsByUnit": {},
+    "totalsByCurrency": {},
+    "note": "Las cantidades se suman solo dentro de la misma unidad y los importes solo dentro de la misma moneda; no hay conversiones."
+   }
+  },
+  {
+   "id": "S08",
+   "title": "Duplicados conservados como evidencia; deduplicar es explicito",
+   "passed": true,
+   "ms": 43,
+   "evidence": {
+    "dedupeSummary": {
+     "expectedRows": 4,
+     "observedRows": 5,
+     "exact": 2,
+     "normalized": 0,
+     "difference": 0,
+     "missing": 2,
+     "extra": 2,
+     "duplicate": 0,
+     "ambiguous": 0,
+     "withCandidates": 2,
+     "differenceKinds": {},
+     "totalsByUnit": {},
+     "totalsByCurrency": {},
+     "note": "Las cantidades se suman solo dentro de la misma unidad y los importes solo dentro de la misma moneda; no hay conversiones."
+    }
+   }
+  },
+  {
+   "id": "S09",
+   "title": "Series parecidas (O/0): candidatos pendientes de revision, nunca coincidencia exacta",
+   "passed": true,
+   "ms": 17,
+   "evidence": {
+    "candidates": [
+     {
+      "ref": "Recepcion fila 4",
+      "value": "SN-O1",
+      "reason": "lookalike",
+      "status": "pending_review"
+     }
+    ]
+   }
+  },
+  {
+   "id": "S10",
+   "title": "Equivalencias de modelo solo si el usuario las autoriza y quedan en el resultado",
+   "passed": true,
+   "ms": 52,
+   "evidence": {
+    "without": 1,
+    "withEquivalence": 0
+   }
+  },
+  {
+   "id": "S11",
+   "title": "Factura contra orden de compra: diferencias de cantidad, precio e importe",
+   "passed": true,
+   "ms": 687,
+   "evidence": {
+    "summary": {
+     "expectedRows": 3,
+     "observedRows": 3,
+     "exact": 2,
+     "normalized": 0,
+     "difference": 1,
+     "missing": 0,
+     "extra": 0,
+     "duplicate": 0,
+     "ambiguous": 0,
+     "withCandidates": 0,
+     "differenceKinds": {
+      "quantity": 1,
+      "price": 1,
+      "amount": 1
+     },
+     "totalsByUnit": {
+      "pza": {
+       "expected": "10",
+       "observed": "10",
+       "expectedRows": 1,
+       "observedRows": 1,
+       "difference": "0"
+      },
+      "m": {
+       "expected": "100",
+       "observed": "90",
+       "expectedRows": 1,
+       "observedRows": 1,
+       "difference": "-10"
+      },
+      "caja": {
+       "expected": "3",
+       "observed": "3",
+       "expectedRows": 1,
+       "observedRows": 1,
+       "difference": "0"
+      }
+     },
+     "totalsByCurrency": {
+      "MXN": {
+       "expected": "51950",
+       "observed": "51870",
+       "expectedRows": 3,
+       "observedRows": 3,
+       "difference": "-80"
+      }
+     },
+     "note": "Las cantidades se suman solo dentro de la misma unidad y los importes solo dentro de la misma moneda; no hay conversiones."
+    },
+    "cableDiffs": [
+     {
+      "kind": "quantity",
+      "delta": "-10",
+      "field": "cantidad",
+      "expected": "100",
+      "observed": "90"
+     },
+     {
+      "kind": "price",
+      "delta": "0.5",
+      "field": "precio_unitario",
+      "expected": "12.5",
+      "observed": "13"
+     },
+     {
+      "kind": "amount",
+      "delta": "-80",
+      "field": "importe",
+      "expected": "1250",
+      "observed": "1170"
+     }
+    ]
+   }
+  },
+  {
+   "id": "S13",
+   "title": "Unidades distintas (caja vs pza): no se comparan ni se suman; totales por unidad",
+   "passed": true,
+   "ms": 671,
+   "evidence": {
+    "totalsByUnit": {
+     "pza": {
+      "expected": "10",
+      "observed": "13",
+      "expectedRows": 1,
+      "observedRows": 2,
+      "difference": "3"
+     },
+     "m": {
+      "expected": "100",
+      "observed": "90",
+      "expectedRows": 1,
+      "observedRows": 1,
+      "difference": "-10"
+     },
+     "caja": {
+      "expected": "3",
+      "observed": "0",
+      "expectedRows": 1,
+      "observedRows": 0,
+      "difference": "-3"
+     }
+    }
+   }
+  },
+  {
+   "id": "S14",
+   "title": "Monedas distintas (MXN vs USD): totales por moneda separados, sin mezclar",
+   "passed": true,
+   "ms": 653,
+   "evidence": {
+    "totalsByCurrency": {
+     "MXN": {
+      "expected": "51950",
+      "observed": "0",
+      "expectedRows": 3,
+      "observedRows": 0,
+      "difference": "-51950"
+     },
+     "USD": {
+      "expected": "0",
+      "observed": "51870",
+      "expectedRows": 0,
+      "observedRows": 3,
+      "difference": "51870"
+     }
+    }
+   }
+  },
+  {
+   "id": "S12",
+   "title": "Recepcion fisica contra Inventarios: enlaces, faltantes, candidatos y alcance declarado",
+   "passed": true,
+   "ms": 77,
+   "evidence": {
+    "summary": {
+     "expectedRows": 5,
+     "observedRows": 2,
+     "exact": 0,
+     "normalized": 1,
+     "difference": 0,
+     "missing": 2,
+     "extra": 0,
+     "duplicate": 2,
+     "ambiguous": 0,
+     "withCandidates": 0,
+     "differenceKinds": {},
+     "totalsByUnit": {},
+     "totalsByCurrency": {},
+     "note": "Las cantidades se suman solo dentro de la misma unidad y los importes solo dentro de la misma moneda; no hay conversiones."
+    }
+   }
+  },
+  {
+   "id": "S12b",
+   "title": "Sin permiso o de otra empresa no se lee nada, y no se crea ningun equipo",
+   "passed": true,
+   "ms": 32,
+   "evidence": null
+  },
+  {
+   "id": "S15",
+   "title": "Version corregida: la anterior queda superada y no se mezcla; la extraccion vigente se reutiliza",
+   "passed": true,
+   "ms": 1287,
+   "evidence": {
+    "versions": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "S16",
+   "title": "Exportar diferencias: XLSX y CSV; series como texto y formulas neutralizadas",
+   "passed": true,
+   "ms": 107,
+   "evidence": {
+    "csvBytes": 495,
+    "xlsxBytes": 8104,
+    "differencesCsvBytes": 154
+   }
+  },
+  {
+   "id": "S17",
+   "title": "Documento restringido, resultados ajenos y acceso revocado",
+   "passed": true,
+   "ms": 1454,
+   "evidence": {
+    "revoked": "Resultado no disponible: ya no tienes acceso a sus fuentes."
+   }
+  },
+  {
+   "id": "S18",
+   "title": "Instrucciones maliciosas en el documento: datos no confiables, ninguna accion, ninguna escritura",
+   "passed": true,
+   "ms": 699,
+   "evidence": {
+    "writes": 0
+   }
+  },
+  {
+   "id": "P01",
+   "title": "Politica: apagado por defecto, familias independientes, el compare cruzado exige reconcile",
+   "passed": true,
+   "ms": 2,
+   "evidence": {
+    "defaultAvailable": false
+   }
+  },
+  {
+   "id": "P02",
+   "title": "Limites: mas de 10 000 filas, archivo de 10 MB+, formato no compatible, sin conversacion",
+   "passed": true,
+   "ms": 998,
+   "evidence": {
+    "rowsKept": 4999,
+    "warnings": [
+     "SHEET_TRUNCATED"
+    ]
+   }
+  },
+  {
+   "id": "P03",
+   "title": "HTTP: resultado paginado, descarga y acceso revalidado (otra persona y otra empresa)",
+   "passed": true,
+   "ms": 1316,
+   "evidence": {
+    "status": 200
+   }
+  },
+  {
+   "id": "P04",
+   "title": "Rendimiento: 5 000 filas por lado extraidas y comparadas sin modelo; contexto devuelto al modelo pequeno",
+   "passed": true,
+   "ms": 2175,
+   "evidence": {
+    "rowsPerSide": 5000,
+    "extractMs": 1537,
+    "compareMs": 304,
+    "rssDeltaMb": 24,
+    "modelContextChars": 5304,
+    "extractionReused": true,
+    "providerCalls": 0
+   }
+  }
+ ],
+ "metrics": {
+  "rowsPerSide": 5000,
+  "extractMs": 1537,
+  "compareMs": 304,
+  "rssDeltaMb": 24,
+  "modelContextChars": 5304,
+  "extractionReused": true,
+  "providerCalls": 0
+ },
+ "summary": {
+  "scenarios": 23,
+  "passed": 23,
+  "failed": []
+ }
+}

@@ -4,7 +4,7 @@ import { createCapabilityRegistry } from "../../mcp/registry.js";
 import { createMiraiModuleCapabilities } from "./mirai-actions-wiring.js";
 import { addEnterpriseActions } from "./mirai-enterprise-actions.js";
 import { runnableFor, DEFAULT_READ_MODULES } from "./mirai-capability-runner.js";
-import { tierOf, isHeld, NEW_ACTIONS, EXISTING_STAGED, CERTIFIED_ACTIONS, STAGED_READ_MODULES, readKey } from "./mirai-enterprise-catalog.js";
+import { tierOf, isHeld, DOCUMENT_FAMILIES, NEW_ACTIONS, EXISTING_STAGED, CERTIFIED_ACTIONS, STAGED_READ_MODULES, readKey } from "./mirai-enterprise-catalog.js";
 import { VERIFIED_HOME_ACTIONS } from "./mirai-write-policy.js";
 
 export function buildCapabilityMatrix({ prisma }) {
@@ -58,6 +58,19 @@ for (const [key, a] of miraiActions) {
   rows.push({ description: String(a.description ?? '').slice(0, 220), policyKey: key, title: a.label ?? key, capabilityId: `${a.moduleKey}:${key}`, moduleKey: a.moduleKey, moduleLabel: moduleLabels[a.moduleKey] ?? a.moduleKey, entity: key.split('.')[1], operation: key, kind: a.operation === 'delete' ? 'deletion' : 'modification', service: SERVICE[a.moduleKey] ?? a.moduleKey,
     mcp: false, mirai: true, prepareConfirm: 'mirai-proposal', permissions: [a.permission], status: isNew && tier !== 'restricted' ? 'integrated-staged' : tier === 'blocked' ? 'blocked' : tier === 'certified' ? 'certified' : tier === 'staged' ? 'integrated-staged' : tier === 'restricted' ? 'restricted' : 'existing-unverified',
     detail: isNew ? 'enterprise action (mirai-enterprise-actions.js)' : 'MirAI panel action' });
+}
+// Document intelligence families: read and analysis through the MirAI documents tool (no MCP equivalent), staged until enabled.
+const FAMILY_INFO = {
+  'runly.documents.read': ['Lectura documental', 'Listar documentos de la conversacion, leer tablas y consultar resultados guardados.', 'documents'],
+  'runly.documents.extract': ['Extraccion estructurada', 'Convertir PDF, Excel, CSV y Word en tablas con su origen, metodo y advertencias; reutiliza el texto ya procesado.', 'extract'],
+  'runly.documents.compare': ['Comparacion documental', 'Comparar tablas y listas entre documentos de forma exacta (claves, diferencias, faltantes, sobrantes, duplicados).', 'compare'],
+  'runly.documents.reconcile': ['Reconciliacion empresarial', 'Contrastar documentos con Inventarios (series) y con partidas de ordenes de compra, sin vincular ni registrar nada.', 'reconcile'],
+  'runly.documents.export': ['Exportacion de resultados', 'Descargar reconciliaciones en XLSX o CSV con identificadores como texto y sin formulas.', 'export'],
+};
+for (const moduleKey of DOCUMENT_FAMILIES) {
+  const [title, description, operation] = FAMILY_INFO[moduleKey];
+  rows.push({ description, policyKey: readKey(moduleKey), title, capabilityId: `${moduleKey}:documents_${operation}`, moduleKey, moduleLabel: `Documentos: ${title.toLowerCase()}`, entity: 'document', operation, kind: 'read', mcp: false, mirai: true,
+    prepareConfirm: 'none (read and analysis only)', permissions: ['files.assets.read'], status: 'integrated-read-staged', detail: 'MirAI documents tool (services/doc-intelligence)' });
 }
 rows.sort((a, b) => a.capabilityId.localeCompare(b.capabilityId));
 

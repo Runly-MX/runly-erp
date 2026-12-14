@@ -24,6 +24,7 @@ import { FragmentBar, MessageActions, useSelectedText } from "./MessageActions";
 
 const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
 const ResultSetCard = lazy(() => import('../ResultSetCard'));
+const ReconciliationCard = lazy(() => import("../../../modules/runly.chat/components/ReconciliationCard").then((m) => ({ default: m.ReconciliationCard })));
 const HomeAttachmentWorkspace = lazy(() => import("../HomeAttachmentWorkspace"));
 const HomeRecordWorkspace = lazy(() => import("../HomeRecordWorkspace"));
 const ClarifyLazy = lazy(() => import("../HomeQueryWorkspace").then((m) => ({ default: m.Clarify })));
@@ -465,6 +466,7 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
       {home.proposalId && !home.restricted && <HomeProposal proposalId={home.proposalId} conversationId={conversationId} />}
       {(home.vision ?? []).map((card, i) => <VisionCard key={`${message.id}:v${i}`} card={card} />)}
       {(home.results ?? []).map((r, i) => r.resultSetId?<Suspense key={`${message.id}:${i}`} fallback={<Fallback/>}><ResultSetCard resultSetId={r.resultSetId} conversationId={conversationId} title={r.title} onContinue={onContinueFrom}/></Suspense>:<AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} onRowReference={canReply ? (row) => reply(rowReference(message, "mirai", r.title)(row)) : null} />)}
+      {!home.restricted && (home.reconciliations ?? []).map((r) => <Suspense key={`${message.id}:${r.alias}`} fallback={<Fallback/>}><ReconciliationCard block={{ alias: r.alias, conversationId }} /></Suspense>)}
       {(home.records ?? []).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {home.records.map((r) => (

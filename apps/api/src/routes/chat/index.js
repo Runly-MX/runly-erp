@@ -71,6 +71,11 @@ import { createInventoryService } from "../../services/inventory-service.js";
 import { createTasksService } from "../projects/tasks-service.js";
 import { createCalendarEventService } from "../calendar/calendar-event-service.js";
 import { createFleetService } from "../fleet/fleet-service.js";
+import { createFilesService as createDocsFilesService } from "../../services/files-service.js";
+import { createContentIntelligence } from "../../services/content-intelligence/service.js";
+import { createDocumentIntelligence } from "../../services/doc-intelligence/service.js";
+import { createMiraiDocuments } from "./mirai-documents.js";
+import { registerMiraiDocumentRoutes } from "./mirai-documents-routes.js";
 
 function handleError(c, err, fallback) {
   if (err instanceof UserAccessError || err instanceof ChatServiceError || err instanceof GuestChatServiceError || err instanceof ChatPermissionsError || err instanceof ChatReactionsError || err instanceof ChatModerationServiceError) {
@@ -204,8 +209,15 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
   // asking it would get calling the REST endpoint directly.
   const callTranscriptService = createCallTranscriptService({ prisma });
   const miraiActions = createMiraiActionsStack({ getResultSets: homeQuery ? async () => (await homeQuery()).resultSets ?? null : null, prisma, broadcaster, notificationService, resolveUserContext, calendarEventService, listMessages: chatService.listMessages, signAttachmentUrl });
+  // Document intelligence for MirAI (read/analysis only): the files service authorizes, Content Intelligence supplies published OCR.
+  const docsFiles = createDocsFilesService({ prisma, supabaseAdmin });
+  const documentIntelligence = createDocumentIntelligence({
+    prisma, filesService: docsFiles, content: createContentIntelligence({ prisma, filesService: docsFiles, supabaseAdmin }), getHomeQuery: homeQuery,
+    readBytes: async (file) => { const read = await supabaseAdmin.storage.from(file.bucket).download(file.objectKey); return read.error || !read.data ? null : Buffer.from(await read.data.arrayBuffer()); },
+  });
   const miraiService = createMiraiService({
     prisma,
+    documentTools: createMiraiDocuments({ docs: documentIntelligence }),
     visionService,
     chatSearchService,
     listMessages: chatService.listMessages,
@@ -229,6 +241,7 @@ export function createChatRouter({ prisma, supabaseAdmin, authMiddleware, requir
   // ================================================================
   const internal = new Hono();
   internal.use("*", authMiddleware);
+  registerMiraiDocumentRoutes({ internal, requirePermission, docs: documentIntelligence, resolveProfileId: (authUserId) => resolveUserProfileId(prisma, authUserId), handleError });
   // Revalidate corporate access even while an old session remains open.
   internal.use('*', async (c, next) => {
     const path = new URL(c.req.url).pathname;

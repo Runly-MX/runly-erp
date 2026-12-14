@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-14T19:39:32.747Z",
+ "generatedAt": "2026-12-14T20:13:52.526Z",
  "checks": [
   "held: restricted and unavailable even when the server environment names them",
   "default: the three new Purchases writes are listed, OFF, and cannot be prepared",

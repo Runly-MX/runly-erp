@@ -27,6 +27,7 @@ export function capabilityCatalog() {
     if (r.kind === "read") {
       const eligible = PILOT_READ_MODULES.includes(r.moduleKey) || STAGED_READ_MODULES.includes(r.moduleKey);
       if (!eligible || !["integrated-read", "integrated-read-staged"].includes(r.status)) { m.registeredOnly++; continue; }
+      if (r.moduleKey.startsWith("runly.documents.")) { readUnits.set(r.moduleKey, { id: readKey(r.moduleKey), capabilityId: readKey(r.moduleKey), title: r.title, description: r.description, kind: "read", operation: "read", entity: null, permissions: new Set(r.permissions), count: 1, documents: true, tier: "staged", configurable: true }); continue; }
       const u = readUnits.get(r.moduleKey) ?? { id: readKey(r.moduleKey), capabilityId: readKey(r.moduleKey), title: `Consultas de ${r.moduleLabel}`, description: "", kind: "read", operation: "read", entity: null, permissions: new Set(), count: 0, tier: PILOT_READ_MODULES.includes(r.moduleKey) ? "certified" : "staged", configurable: true };
       u.count++; r.permissions.forEach((p) => u.permissions.add(p)); readUnits.set(r.moduleKey, u);
       continue;
@@ -36,7 +37,7 @@ export function capabilityCatalog() {
     m.items.push({ id: r.policyKey, capabilityId: r.capabilityId, title: spanishTitle(r.title, r.description), description: r.description, kind: "write", operation: r.operation, entity: r.entity, permissions: r.permissions, tier, configurable: ["certified", "staged"].includes(tier), mcp: r.mcp });
   }
   for (const [moduleKey, u] of readUnits) {
-    u.description = `${u.count} consultas de solo lectura sobre ${modules.get(moduleKey).label.toLowerCase()}.`;
+    if (!u.documents) u.description = `${u.count} consultas de solo lectura sobre ${modules.get(moduleKey).label.toLowerCase()}.`;
     mod({ moduleKey }).items.unshift({ ...u, permissions: [...u.permissions] });
   }
   const list = [...modules.values()].filter((m) => m.items.length || m.registeredOnly).sort((a, b) => a.label.localeCompare(b.label, "es"));

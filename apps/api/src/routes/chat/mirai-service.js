@@ -131,6 +131,7 @@ export function createMiraiService({
   moduleTools = null, // { toolset, attachMessage } from mirai-actions-wiring.js
   showRecords = null, // { def, run } from mirai-record-links.js (direct conversation only)
   showQueryResult = null, // { def, run } from mirai-query-result.js (direct conversation only)
+  documentTools = null, // { def, run, available } from mirai-documents.js (Home turns)
 }) {
   const fetchFn = fetchImpl ?? globalThis.fetch;
   // One router instance serves both mirai_classify (called before every
@@ -988,7 +989,7 @@ export function createMiraiService({
   // Home 3 Block C: explicit MirAI turns inside Home conversations (same transport, limits and tools).
   const home = createMiraiHomeTurn({
     prisma, env, callGroqRaw, classifyTurn, callWeb, checkRate, checkLiveRate, webEnabled, webProvider, model,
-    coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch,
+    coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch, documentTools,
     capabilityRunner: createMiraiCapabilityRunner({ prisma, env, registry: () => createCapabilityRegistry({ prisma }) }),
     canRoute: (task) => aiRouter.plan(task).targets.length > 0,
   });
