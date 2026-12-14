@@ -165,6 +165,7 @@
  },
  "rows": [
   {
+   "description": "Historial propio en la empresa autorizada; excluye la actividad de otras personas.",
    "policyKey": "read:runly.activity",
    "title": "Historial propio en la empresa autorizada; excluye la actividad de otras personas.",
    "capabilityId": "runly.activity:activity_mine",
@@ -184,6 +185,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Horas trabajadas por persona en un rango (ISO). Sin rango usa las ultimas 24 h. Devuelve hasta 30 personas ordenadas por horas.",
    "policyKey": "read:runly.attendance",
    "title": "Horas trabajadas por persona en un rango (ISO).",
    "capabilityId": "runly.attendance:attendance_hours",
@@ -203,6 +205,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Horas por persona frente a su turno en un rango de fechas (maximo 93 dias; sin rango, la ultima semana): horas trabajadas, extras (contadas y por aprobar), retardos, salidas tempranas y faltas. Solo horas, sin pagos. Has",
    "policyKey": "read:runly.attendance",
    "title": "Horas por persona frente a su turno en un rango de fechas (maximo 93 dias; sin rango, la ultima semana):",
    "capabilityId": "runly.attendance:attendance_overtime",
@@ -222,6 +225,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Busca personas de Asistencia por nombre o codigo y dice si estan dentro ahora, su turno, grupo, categoria y si estan vinculadas a RH. Hasta 10 resultados.",
    "policyKey": "read:runly.attendance",
    "title": "Busca personas de Asistencia por nombre o codigo y dice si estan dentro ahora, su turno, grupo, categoria y si",
    "capabilityId": "runly.attendance:attendance_person_status",
@@ -241,6 +245,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Quien esta dentro ahora segun las checadas (ultimas 24 h): total y desglose por tipo, grupo/contratista y categoria, mas hasta 30 nombres.",
    "policyKey": "read:runly.attendance",
    "title": "Quien esta dentro ahora segun las checadas (ultimas 24 h):",
    "capabilityId": "runly.attendance:attendance_presence_now",
@@ -260,6 +265,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Cumplimiento de cuotas minimas de contratistas ahora: por cuota, requeridos, presentes, asistentes del dia y cuantos faltan.",
    "policyKey": "read:runly.attendance",
    "title": "Cumplimiento de cuotas minimas de contratistas ahora:",
    "capabilityId": "runly.attendance:attendance_quota_compliance",
@@ -279,6 +285,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Crea una automatizacion de la empresa (queda EN PAUSA hasta que el usuario la active). Consulta antes automations_catalog. trigger: { type: 'event', event } | { type: 'schedule', every: 'hour'|'day'|'week'|'month', at: '",
    "policyKey": "automations.automation.create",
    "title": "Crear automatizacion",
    "capabilityId": "runly.automations:automations.automation.create",
@@ -298,6 +305,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Elimina una automatizacion (key de automations_list). Su historial se conserva.",
    "policyKey": "automations.automation.delete",
    "title": "Eliminar automatizacion",
    "capabilityId": "runly.automations:automations.automation.delete",
@@ -317,6 +325,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Activa o pausa una automatizacion existente (key de automations_list).",
    "policyKey": "automations.automation.set_enabled",
    "title": "Activar o pausar automatizacion",
    "capabilityId": "runly.automations:automations.automation.set_enabled",
@@ -336,6 +345,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Calendarios propios y compartidos accesibles.",
    "policyKey": "read:runly.calendar",
    "title": "Calendarios propios y compartidos accesibles.",
    "capabilityId": "runly.calendar:calendar_calendars",
@@ -355,6 +365,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Eventos paginados con fechas ISO y zona horaria explícita; rango máximo de 62 días.",
    "policyKey": "read:runly.calendar",
    "title": "Eventos paginados con fechas ISO y zona horaria explícita; rango máximo de 62 días.",
    "capabilityId": "runly.calendar:calendar_events_page",
@@ -374,6 +385,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Encuentra huecos libres en el calendario del usuario dentro de un horario de trabajo, en un rango de fechas locales.",
    "policyKey": "read:runly.calendar",
    "title": "Encuentra huecos libres en el calendario del usuario dentro de un horario de trabajo, en un rango de fechas lo",
    "capabilityId": "runly.calendar:calendar_free_slots",
@@ -393,6 +405,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Lista eventos del calendario del usuario en un rango de fechas locales, con un filtro de texto opcional.",
    "policyKey": "read:runly.calendar",
    "title": "Lista eventos del calendario del usuario en un rango de fechas locales, con un filtro de texto opcional.",
    "capabilityId": "runly.calendar:calendar_list_events",
@@ -412,6 +425,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Totales exactos de eventos y horas ocupadas del usuario en un rango, agrupados por dia, semana o calendario.",
    "policyKey": "read:runly.calendar",
    "title": "Totales exactos de eventos y horas ocupadas del usuario en un rango, agrupados por dia, semana o calendario.",
    "capabilityId": "runly.calendar:calendar_summary",
@@ -431,6 +445,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Agrega participantes (userProfileIds) a un evento propio o gestionado.",
    "policyKey": "calendar.event.attendees.add",
    "title": "Agregar participantes",
    "capabilityId": "runly.calendar:calendar.event.attendees.add",
@@ -451,6 +466,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Crea un evento en el calendario del usuario. Si no dice calendario, usa el suyo por defecto; sin hora de fin dura 1 hora.",
    "policyKey": "calendar.event.create",
    "title": "Crear evento",
    "capabilityId": "runly.calendar:calendar.event.create",
@@ -471,6 +487,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Elimina un evento existente. Requiere el eventId de list_my_calendar.",
    "policyKey": "calendar.event.delete",
    "title": "Eliminar evento",
    "capabilityId": "runly.calendar:calendar.event.delete",
@@ -490,6 +507,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Cambia un evento existente (titulo, horario, lugar, calendario, descripcion). Requiere el eventId de list_my_calendar; envia solo los campos que cambian.",
    "policyKey": "calendar.event.update",
    "title": "Editar evento",
    "capabilityId": "runly.calendar:calendar.event.update",
@@ -510,6 +528,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Consulta Home de evento,eventos: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.calendar",
    "title": "Consulta Home de evento,eventos:",
    "capabilityId": "runly.calendar:home_event",
@@ -529,6 +548,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Resumen exacto de un Board: paginas con conteo de elementos por tipo, hotspots por estado, registros vinculados y colaboradores. Requiere boardId (de canvas_boards o del contexto de pantalla).",
    "policyKey": "read:runly.canvas",
    "title": "Resumen exacto de un Board:",
    "capabilityId": "runly.canvas:canvas_board_summary",
@@ -548,6 +568,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Lista los tipos (plantillas) de Board de Canvas con su uso recomendado. Todos los tipos tienen las mismas herramientas; la plantilla solo identifica el uso.",
    "policyKey": "read:runly.canvas",
    "title": "Lista los tipos (plantillas) de Board de Canvas con su uso recomendado.",
    "capabilityId": "runly.canvas:canvas_board_types",
@@ -567,6 +588,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Busca los Boards de Canvas del usuario. Devuelve el total exacto y hasta 30 Boards con boardId, tipo, paginas, colaboradores y fecha de edicion.",
    "policyKey": "read:runly.canvas",
    "title": "Busca los Boards de Canvas del usuario.",
    "capabilityId": "runly.canvas:canvas_boards",
@@ -586,6 +608,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Busca hotspots en los Boards del usuario por texto (titulo/descripcion), estado o Board. Devuelve el total exacto y hasta 30 hotspots con hotspotId, Board, pagina y registros vinculados.",
    "policyKey": "read:runly.canvas",
    "title": "Busca hotspots en los Boards del usuario por texto (titulo/descripcion), estado o Board.",
    "capabilityId": "runly.canvas:canvas_hotspots",
@@ -605,6 +628,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Crea un Board de Canvas con nombre, descripcion opcional y tipo (blank, plan, technical-map, diagram, layout, pdf-review, site-map; por defecto blank). Usa canvas_board_types si el usuario duda del tipo.",
    "policyKey": "canvas.board.create",
    "title": "Crear Board",
    "capabilityId": "runly.canvas:canvas.board.create",
@@ -625,6 +649,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Cambia titulo, descripcion, estado (ACTIVE, REVIEW, RESOLVED, INACTIVE), color (#RRGGBB) o icono de un hotspot. El icono es un nombre de lucide en kebab-case (p. ej. fire-extinguisher, plug-zap, cctv, droplet, wifi, wren",
    "policyKey": "canvas.hotspot.update",
    "title": "Actualizar hotspot",
    "capabilityId": "runly.canvas:canvas.hotspot.update",
@@ -645,6 +670,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Árbol de categorías del catálogo.",
    "policyKey": "read:runly.catalog",
    "title": "Árbol de categorías del catálogo.",
    "capabilityId": "runly.catalog:catalog_categories",
@@ -664,6 +690,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Producto con descripción, atributos, imágenes y variantes.",
    "policyKey": "read:runly.catalog",
    "title": "Producto con descripción, atributos, imágenes y variantes.",
    "capabilityId": "runly.catalog:catalog_product_detail",
@@ -683,6 +710,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Productos del catálogo (precio, stock, publicado) con paginación.",
    "policyKey": "read:runly.catalog",
    "title": "Productos del catálogo (precio, stock, publicado) con paginación.",
    "capabilityId": "runly.catalog:catalog_products_page",
@@ -702,6 +730,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "catalog.category.create",
    "policyKey": "catalog.category.create",
    "title": "catalog category create",
    "capabilityId": "runly.catalog:catalog.category.create",
@@ -722,6 +751,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "catalog.product.create",
    "policyKey": "catalog.product.create",
    "title": "catalog product create",
    "capabilityId": "runly.catalog:catalog.product.create",
@@ -742,6 +772,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "catalog.product.update",
    "policyKey": "catalog.product.update",
    "title": "catalog product update",
    "capabilityId": "runly.catalog:catalog.product.update",
@@ -762,6 +793,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Solo metadatos de conversaciones donde participas. No lee mensajes ni envía contenido.",
    "policyKey": "read:runly.chat",
    "title": "Solo metadatos de conversaciones donde participas.",
    "capabilityId": "runly.chat:chat_my_conversations",
@@ -781,6 +813,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Grabaciones de llamadas de tus conversaciones en la empresa autorizada: solo metadatos (título, fecha, duración, estado) y un enlace a Runly. No entrega el video ni URLs firmadas; para el contenido usa chat_transcripts.",
    "policyKey": "read:runly.chat",
    "title": "Grabaciones de llamadas de tus conversaciones en la empresa autorizada:",
    "capabilityId": "runly.chat:chat_recordings",
@@ -800,6 +833,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Minuta y/o resumen ejecutivo ya generados de una transcripción (estructura: objetivo, desarrollo por tema con minutos, compromisos, riesgos, decisiones abiertas). Solo lectura: se generan desde Runly (Transcripción > Min",
    "policyKey": "read:runly.chat",
    "title": "Minuta y/o resumen ejecutivo ya generados de una transcripción (estructura:",
    "capabilityId": "runly.chat:chat_transcript_documents",
@@ -819,6 +853,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Leer el texto de una transcripción con marcas [mm:ss] y hablantes, por tramos. Si hasMore es true, repite con fromMs = nextFromMs. Para reuniones largas prefiere chat_transcript_documents (minuta/resumen) o chat_transcri",
    "policyKey": "read:runly.chat",
    "title": "Leer el texto de una transcripción con marcas [mm:ss] y hablantes, por tramos.",
    "capabilityId": "runly.chat:chat_transcript_read",
@@ -838,6 +873,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Buscar una palabra o frase (sin distinguir mayúsculas ni acentos) dentro de una transcripción; devuelve los fragmentos con su minuto para poder citarlos.",
    "policyKey": "read:runly.chat",
    "title": "Buscar una palabra o frase (sin distinguir mayúsculas ni acentos) dentro de una transcripción; devuelve los fr",
    "capabilityId": "runly.chat:chat_transcript_search",
@@ -857,6 +893,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Transcripciones listas de llamadas de tus conversaciones en la empresa autorizada. Devuelve metadatos y si ya hay minuta/resumen generados; lee el contenido con chat_transcript_read, chat_transcript_search o chat_transcr",
    "policyKey": "read:runly.chat",
    "title": "Transcripciones listas de llamadas de tus conversaciones en la empresa autorizada.",
    "capabilityId": "runly.chat:chat_transcripts",
@@ -876,6 +913,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Obtiene el detalle de un contacto: datos generales, canales, direcciones y personas relacionadas (si es una empresa).",
    "policyKey": "read:runly.contacts",
    "title": "Obtiene el detalle de un contacto:",
    "capabilityId": "runly.contacts:contacts_detail",
@@ -895,6 +933,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Busca contactos (clientes, proveedores, personas o empresas) por nombre, correo, telefono, RFC o etiqueta.",
    "policyKey": "read:runly.contacts",
    "title": "Busca contactos (clientes, proveedores, personas o empresas) por nombre, correo, telefono, RFC o etiqueta.",
    "capabilityId": "runly.contacts:contacts_search",
@@ -914,6 +953,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Totales exactos de contactos, agrupados por tipo, etiqueta o mes de alta (ultimos 12 meses).",
    "policyKey": "read:runly.contacts",
    "title": "Totales exactos de contactos, agrupados por tipo, etiqueta o mes de alta (ultimos 12 meses).",
    "capabilityId": "runly.contacts:contacts_summary",
@@ -933,6 +973,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Crea un contacto (cliente, proveedor, persona o empresa).",
    "policyKey": "contacts.contact.create",
    "title": "Crear contacto",
    "capabilityId": "runly.contacts:contacts.contact.create",
@@ -953,6 +994,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Elimina (deshabilita) un contacto existente. Usa el contactId de contacts_search o el nombre.",
    "policyKey": "contacts.contact.delete",
    "title": "Eliminar contacto",
    "capabilityId": "runly.contacts:contacts.contact.delete",
@@ -972,6 +1014,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Cambia los datos de un contacto existente. Usa el contactId de contacts_search o el nombre; envia solo los campos que cambian.",
    "policyKey": "contacts.contact.update",
    "title": "Editar contacto",
    "capabilityId": "runly.contacts:contacts.contact.update",
@@ -992,6 +1035,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "cross_domain_relations",
    "policyKey": "read:runly.core",
    "title": "cross_domain_relations",
    "capabilityId": "runly.core:cross_domain_relations",
@@ -1011,6 +1055,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Registros recientes sobre los que la identidad puede ejecutar una acción ahora (condiciones evaluadas con los datos reales). Máximo 100.",
    "policyKey": "read:runly.core",
    "title": "Registros recientes sobre los que la identidad puede ejecutar una acción ahora (condiciones evaluadas con los ",
    "capabilityId": "runly.core:module_action_eligible",
@@ -1030,6 +1075,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Ejecuta una acción declarativa de un módulo sobre hasta 100 registros, con la identidad aprobadora. Requiere aprobación en Runly del contenido exacto.",
    "policyKey": "module_action_run",
    "title": "module action run",
    "capabilityId": "runly.core:module_action_run",
@@ -1049,6 +1095,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Acciones declarativas que la identidad puede ejecutar hoy en los módulos propios de la empresa: entidad, parámetros, ubicaciones, límite de registros, confirmación y tipo (negocio).",
    "policyKey": "read:runly.core",
    "title": "Acciones declarativas que la identidad puede ejecutar hoy en los módulos propios de la empresa:",
    "capabilityId": "runly.core:module_actions_list",
@@ -1068,6 +1115,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "module_deep_search",
    "policyKey": "read:runly.core",
    "title": "module_deep_search",
    "capabilityId": "runly.core:module_deep_search",
@@ -1087,6 +1135,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "module_files",
    "policyKey": "read:runly.core",
    "title": "module_files",
    "capabilityId": "runly.core:module_files",
@@ -1106,6 +1155,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "module_receipt_read",
    "policyKey": "read:runly.core",
    "title": "module_receipt_read",
    "capabilityId": "runly.core:module_receipt_read",
@@ -1125,6 +1175,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_reconcile",
    "policyKey": "read:runly.core",
    "title": "module_reconcile",
    "capabilityId": "runly.core:module_reconcile",
@@ -1144,6 +1195,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_record_set_create",
    "policyKey": "read:runly.core",
    "title": "module_record_set_create",
    "capabilityId": "runly.core:module_record_set_create",
@@ -1163,6 +1215,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "module_record_set_read",
    "policyKey": "read:runly.core",
    "title": "module_record_set_read",
    "capabilityId": "runly.core:module_record_set_read",
@@ -1182,6 +1235,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "module_record_set_release",
    "policyKey": "read:runly.core",
    "title": "module_record_set_release",
    "capabilityId": "runly.core:module_record_set_release",
@@ -1201,6 +1255,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_records",
    "policyKey": "module_records",
    "title": "module records",
    "capabilityId": "runly.core:module_records",
@@ -1220,6 +1275,7 @@
    "detail": "prepare/execute exists in MCP; not bridged to the MirAI executor"
   },
   {
+   "description": "module_result_read",
    "policyKey": "read:runly.core",
    "title": "module_result_read",
    "capabilityId": "runly.core:module_result_read",
@@ -1239,6 +1295,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_result_source",
    "policyKey": "read:runly.core",
    "title": "module_result_source",
    "capabilityId": "runly.core:module_result_source",
@@ -1258,6 +1315,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_schema",
    "policyKey": "read:runly.core",
    "title": "module_schema",
    "capabilityId": "runly.core:module_schema",
@@ -1277,6 +1335,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "module_select",
    "policyKey": "read:runly.core",
    "title": "module_select",
    "capabilityId": "runly.core:module_select",
@@ -1296,6 +1355,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_select_result",
    "policyKey": "read:runly.core",
    "title": "module_select_result",
    "capabilityId": "runly.core:module_select_result",
@@ -1315,6 +1375,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_selection_derive",
    "policyKey": "read:runly.core",
    "title": "module_selection_derive",
    "capabilityId": "runly.core:module_selection_derive",
@@ -1334,6 +1395,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_selection_from_source",
    "policyKey": "read:runly.core",
    "title": "module_selection_from_source",
    "capabilityId": "runly.core:module_selection_from_source",
@@ -1353,6 +1415,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_selection_read",
    "policyKey": "read:runly.core",
    "title": "module_selection_read",
    "capabilityId": "runly.core:module_selection_read",
@@ -1372,6 +1435,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_selection_release",
    "policyKey": "read:runly.core",
    "title": "module_selection_release",
    "capabilityId": "runly.core:module_selection_release",
@@ -1391,6 +1455,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_selection_renew",
    "policyKey": "read:runly.core",
    "title": "module_selection_renew",
    "capabilityId": "runly.core:module_selection_renew",
@@ -1410,6 +1475,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "module_source",
    "policyKey": "read:runly.core",
    "title": "module_source",
    "capabilityId": "runly.core:module_source",
@@ -1429,6 +1495,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "native_coverage",
    "policyKey": "read:runly.core",
    "title": "native_coverage",
    "capabilityId": "runly.core:native_coverage",
@@ -1448,6 +1515,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "native_source",
    "policyKey": "read:runly.core",
    "title": "native_source",
    "capabilityId": "runly.core:native_source",
@@ -1467,6 +1535,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "operation_plan_advance",
    "policyKey": "read:runly.core",
    "title": "operation_plan_advance",
    "capabilityId": "runly.core:operation_plan_advance",
@@ -1486,6 +1555,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "operation_plan_create",
    "policyKey": "read:runly.core",
    "title": "operation_plan_create",
    "capabilityId": "runly.core:operation_plan_create",
@@ -1505,6 +1575,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "operation_plan_read",
    "policyKey": "read:runly.core",
    "title": "operation_plan_read",
    "capabilityId": "runly.core:operation_plan_read",
@@ -1524,6 +1595,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "operation_plan_recover",
    "policyKey": "read:runly.core",
    "title": "operation_plan_recover",
    "capabilityId": "runly.core:operation_plan_recover",
@@ -1543,6 +1615,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "operation_plan_release",
    "policyKey": "read:runly.core",
    "title": "operation_plan_release",
    "capabilityId": "runly.core:operation_plan_release",
@@ -1562,6 +1635,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "operation_plan_run",
    "policyKey": "operation_plan_run",
    "title": "operation plan run",
    "capabilityId": "runly.core:operation_plan_run",
@@ -1581,6 +1655,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "operations_contract",
    "policyKey": "read:runly.core",
    "title": "operations_contract",
    "capabilityId": "runly.core:operations_contract",
@@ -1600,6 +1675,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Tipos de documento que se pueden generar con plantillas (vehiculo, empleado, contacto, orden de compra, constancia, documento general...), con sus campos y formatos. Consultalo antes de generar un documento.",
    "policyKey": "read:runly.documents",
    "title": "Tipos de documento que se pueden generar con plantillas (vehiculo, empleado, contacto, orden de compra, consta",
    "capabilityId": "runly.documents:documents_kinds",
@@ -1619,6 +1695,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Metadatos de un archivo con acceso individual revalidado.",
    "policyKey": "read:runly.documents",
    "title": "Metadatos de un archivo con acceso individual revalidado.",
    "capabilityId": "runly.documents:documents_metadata",
@@ -1638,6 +1715,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Buscar metadatos de archivos autorizados; sin URLs firmadas ni claves de almacenamiento.",
    "policyKey": "read:runly.documents",
    "title": "Buscar metadatos de archivos autorizados; sin URLs firmadas ni claves de almacenamiento.",
    "capabilityId": "runly.documents:documents_search",
@@ -1657,6 +1735,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Plantillas de documentos que la persona puede usar (propias y de la empresa), con formato, visibilidad y si estan publicadas. Opcional: kind para un solo tipo.",
    "policyKey": "read:runly.documents",
    "title": "Plantillas de documentos que la persona puede usar (propias y de la empresa), con formato, visibilidad y si es",
    "capabilityId": "runly.documents:documents_templates",
@@ -1676,6 +1755,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Genera un documento (Word, Excel, PowerPoint o PDF) con una plantilla y lo guarda en Archivos. Consulta antes documents_kinds y documents_templates. kind: key del tipo. sourceId: id del registro (vehiculo, empleado, cont",
    "policyKey": "documents.document.generate",
    "title": "Generar documento desde una plantilla",
    "capabilityId": "runly.documents:documents.document.generate",
@@ -1695,6 +1775,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "content_read",
    "policyKey": "read:runly.files",
    "title": "content_read",
    "capabilityId": "runly.files:content_read",
@@ -1714,6 +1795,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "content_status",
    "policyKey": "read:runly.files",
    "title": "content_status",
    "capabilityId": "runly.files:content_status",
@@ -1733,6 +1815,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "file_details",
    "policyKey": "read:runly.files",
    "title": "file_details",
    "capabilityId": "runly.files:file_details",
@@ -1752,6 +1835,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "Destinos soportados para adjuntos en los módulos instalados y autorizados: native aparece en su panel; private-reference queda como referencia privada en Archivos, sin modificar el registro. Cada carga exige files:write ",
    "policyKey": "read:runly.files",
    "title": "Destinos soportados para adjuntos en los módulos instalados y autorizados:",
    "capabilityId": "runly.files:files_attachment_targets",
@@ -1771,6 +1855,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Metadatos de un archivo con acceso individual revalidado.",
    "policyKey": "read:runly.files",
    "title": "Metadatos de un archivo con acceso individual revalidado.",
    "capabilityId": "runly.files:files_metadata",
@@ -1790,6 +1875,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Listar metadatos de adjuntos nativos o referencias privadas de un registro autorizado. Revalida permisos individuales y consentimiento del módulo. No descarga contenido ni genera URLs firmadas.",
    "policyKey": "read:runly.files",
    "title": "Listar metadatos de adjuntos nativos o referencias privadas de un registro autorizado.",
    "capabilityId": "runly.files:files_record_attachments",
@@ -1809,6 +1895,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Buscar metadatos de archivos autorizados; sin URLs firmadas ni claves de almacenamiento.",
    "policyKey": "read:runly.files",
    "title": "Buscar metadatos de archivos autorizados; sin URLs firmadas ni claves de almacenamiento.",
    "capabilityId": "runly.files:files_search",
@@ -1828,6 +1915,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Solicitar OCR o reindexación del archivo autorizado; consume la cuota y política existentes. Requiere aprobación web.",
    "policyKey": "files.content.process",
    "title": "files content process",
    "capabilityId": "runly.files:files.content.process",
@@ -1848,6 +1936,7 @@
    "detail": "prepare/execute exists in MCP; not bridged to the MirAI executor"
   },
   {
+   "description": "Cambia el nombre de UN archivo existente (fileId de la busqueda de archivos).",
    "policyKey": "files.file.rename",
    "title": "Renombrar archivo",
    "capabilityId": "runly.files:files.file.rename",
@@ -1867,6 +1956,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Crea una carpeta de archivos (privada por defecto), opcionalmente dentro de otra (parentId).",
    "policyKey": "files.folder.create",
    "title": "Crear carpeta",
    "capabilityId": "runly.files:files.folder.create",
@@ -1886,6 +1976,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "folder_items",
    "policyKey": "read:runly.files",
    "title": "folder_items",
    "capabilityId": "runly.files:folder_items",
@@ -1905,6 +1996,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "folder_resolve",
    "policyKey": "read:runly.files",
    "title": "folder_resolve",
    "capabilityId": "runly.files:folder_resolve",
@@ -1924,6 +2016,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "folders_list",
    "policyKey": "read:runly.files",
    "title": "folders_list",
    "capabilityId": "runly.files:folders_list",
@@ -1943,6 +2036,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "Consulta Home de archivo,archivos: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.files",
    "title": "Consulta Home de archivo,archivos:",
    "capabilityId": "runly.files:home_file",
@@ -1962,6 +2056,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "intelligence_capabilities",
    "policyKey": "read:runly.files",
    "title": "intelligence_capabilities",
    "capabilityId": "runly.files:intelligence_capabilities",
@@ -1981,6 +2076,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "reconcile_start",
    "policyKey": "read:runly.files",
    "title": "reconcile_start",
    "capabilityId": "runly.files:reconcile_start",
@@ -2000,6 +2096,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "result_export",
    "policyKey": "read:runly.files",
    "title": "result_export",
    "capabilityId": "runly.files:result_export",
@@ -2019,6 +2116,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "result_read",
    "policyKey": "read:runly.files",
    "title": "result_read",
    "capabilityId": "runly.files:result_read",
@@ -2038,6 +2136,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "result_release",
    "policyKey": "read:runly.files",
    "title": "result_release",
    "capabilityId": "runly.files:result_release",
@@ -2057,6 +2156,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "result_status",
    "policyKey": "read:runly.files",
    "title": "result_status",
    "capabilityId": "runly.files:result_status",
@@ -2076,6 +2176,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "search_start",
    "policyKey": "read:runly.files",
    "title": "search_start",
    "capabilityId": "runly.files:search_start",
@@ -2095,6 +2196,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "source_extract",
    "policyKey": "read:runly.files",
    "title": "source_extract",
    "capabilityId": "runly.files:source_extract",
@@ -2114,6 +2216,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "source_read",
    "policyKey": "read:runly.files",
    "title": "source_read",
    "capabilityId": "runly.files:source_read",
@@ -2133,6 +2236,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "source_release",
    "policyKey": "read:runly.files",
    "title": "source_release",
    "capabilityId": "runly.files:source_release",
@@ -2152,6 +2256,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "source_rows",
    "policyKey": "read:runly.files",
    "title": "source_rows",
    "capabilityId": "runly.files:source_rows",
@@ -2171,6 +2276,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "source_status",
    "policyKey": "read:runly.files",
    "title": "source_status",
    "capabilityId": "runly.files:source_status",
@@ -2190,6 +2296,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "sources_analyze",
    "policyKey": "read:runly.files",
    "title": "sources_analyze",
    "capabilityId": "runly.files:sources_analyze",
@@ -2209,6 +2316,7 @@
    "detail": "runtime=intelligence; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_aggregate",
    "policyKey": "read:runly.fleet",
    "title": "fleet_aggregate",
    "capabilityId": "runly.fleet:fleet_aggregate",
@@ -2228,6 +2336,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "fleet_content_read",
    "policyKey": "read:runly.fleet",
    "title": "fleet_content_read",
    "capabilityId": "runly.fleet:fleet_content_read",
@@ -2247,6 +2356,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_content_search",
    "policyKey": "read:runly.fleet",
    "title": "fleet_content_search",
    "capabilityId": "runly.fleet:fleet_content_search",
@@ -2266,6 +2376,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_deep_search",
    "policyKey": "read:runly.fleet",
    "title": "fleet_deep_search",
    "capabilityId": "runly.fleet:fleet_deep_search",
@@ -2285,6 +2396,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Busca choferes por nombre, telefono o numero de licencia (texto libre) y/o estado. Devuelve hasta 30 con driverId y el total real.",
    "policyKey": "read:runly.fleet",
    "title": "Busca choferes por nombre, telefono o numero de licencia (texto libre) y/o estado.",
    "capabilityId": "runly.fleet:fleet_drivers_search",
@@ -2304,6 +2416,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "fleet_evidence_read",
    "policyKey": "read:runly.fleet",
    "title": "fleet_evidence_read",
    "capabilityId": "runly.fleet:fleet_evidence_read",
@@ -2323,6 +2436,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_file_versions",
    "policyKey": "read:runly.fleet",
    "title": "fleet_file_versions",
    "capabilityId": "runly.fleet:fleet_file_versions",
@@ -2342,6 +2456,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_files",
    "policyKey": "read:runly.fleet",
    "title": "fleet_files",
    "capabilityId": "runly.fleet:fleet_files",
@@ -2361,6 +2476,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_history",
    "policyKey": "read:runly.fleet",
    "title": "fleet_history",
    "capabilityId": "runly.fleet:fleet_history",
@@ -2380,6 +2496,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_receipt_read",
    "policyKey": "read:runly.fleet",
    "title": "fleet_receipt_read",
    "capabilityId": "runly.fleet:fleet_receipt_read",
@@ -2399,6 +2516,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_reconcile",
    "policyKey": "read:runly.fleet",
    "title": "fleet_reconcile",
    "capabilityId": "runly.fleet:fleet_reconcile",
@@ -2418,6 +2536,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "Reportes operativos y de mantenimiento de Flota con paginación.",
    "policyKey": "read:runly.fleet",
    "title": "Reportes operativos y de mantenimiento de Flota con paginación.",
    "capabilityId": "runly.fleet:fleet_reports_page",
@@ -2437,6 +2556,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "fleet_result_read",
    "policyKey": "read:runly.fleet",
    "title": "fleet_result_read",
    "capabilityId": "runly.fleet:fleet_result_read",
@@ -2456,6 +2576,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_result_source",
    "policyKey": "read:runly.fleet",
    "title": "fleet_result_source",
    "capabilityId": "runly.fleet:fleet_result_source",
@@ -2475,6 +2596,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_schema",
    "policyKey": "read:runly.fleet",
    "title": "fleet_schema",
    "capabilityId": "runly.fleet:fleet_schema",
@@ -2494,6 +2616,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_select",
    "policyKey": "read:runly.fleet",
    "title": "fleet_select",
    "capabilityId": "runly.fleet:fleet_select",
@@ -2513,6 +2636,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_select_result",
    "policyKey": "read:runly.fleet",
    "title": "fleet_select_result",
    "capabilityId": "runly.fleet:fleet_select_result",
@@ -2532,6 +2656,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_selection_derive",
    "policyKey": "read:runly.fleet",
    "title": "fleet_selection_derive",
    "capabilityId": "runly.fleet:fleet_selection_derive",
@@ -2551,6 +2676,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_selection_from_source",
    "policyKey": "read:runly.fleet",
    "title": "fleet_selection_from_source",
    "capabilityId": "runly.fleet:fleet_selection_from_source",
@@ -2570,6 +2696,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_selection_read",
    "policyKey": "read:runly.fleet",
    "title": "fleet_selection_read",
    "capabilityId": "runly.fleet:fleet_selection_read",
@@ -2589,6 +2716,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_selection_release",
    "policyKey": "read:runly.fleet",
    "title": "fleet_selection_release",
    "capabilityId": "runly.fleet:fleet_selection_release",
@@ -2608,6 +2736,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_selection_renew",
    "policyKey": "read:runly.fleet",
    "title": "fleet_selection_renew",
    "capabilityId": "runly.fleet:fleet_selection_renew",
@@ -2627,6 +2756,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "fleet_source",
    "policyKey": "read:runly.fleet",
    "title": "fleet_source",
    "capabilityId": "runly.fleet:fleet_source",
@@ -2646,6 +2776,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "Conteos exactos de vehiculos activos por estado o tipo, y polizas de seguro (no verificacion vehicular, que este modulo no modela) que vencen en los proximos N dias (30 por defecto).",
    "policyKey": "read:runly.fleet",
    "title": "Conteos exactos de vehiculos activos por estado o tipo, y polizas de seguro (no verificacion vehicular, que es",
    "capabilityId": "runly.fleet:fleet_summary",
@@ -2665,6 +2796,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Obtiene el detalle de un vehiculo: conductor asignado, poliza de seguro activa y su vencimiento.",
    "policyKey": "read:runly.fleet",
    "title": "Obtiene el detalle de un vehiculo:",
    "capabilityId": "runly.fleet:fleet_vehicle_detail",
@@ -2684,6 +2816,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Metadatos de documentos de un vehículo de la empresa.",
    "policyKey": "read:runly.fleet",
    "title": "Metadatos de documentos de un vehículo de la empresa.",
    "capabilityId": "runly.fleet:fleet_vehicle_documents",
@@ -2703,6 +2836,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Vehículos con paginación y búsqueda.",
    "policyKey": "read:runly.fleet",
    "title": "Vehículos con paginación y búsqueda.",
    "capabilityId": "runly.fleet:fleet_vehicles_page",
@@ -2722,6 +2856,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Busca vehiculos por matricula, marca, modelo, numero economico o conductor (texto libre) y/o estado. Devuelve hasta 30 con vehicleId y el total real.",
    "policyKey": "read:runly.fleet",
    "title": "Busca vehiculos por matricula, marca, modelo, numero economico o conductor (texto libre) y/o estado.",
    "capabilityId": "runly.fleet:fleet_vehicles_search",
@@ -2741,6 +2876,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Crea una poliza de seguro para un vehiculo (aseguradora, numero, vigencia). Usa el vehicleId de fleet_vehicles_search o la matricula.",
    "policyKey": "fleet.insurance.create",
    "title": "Crear poliza de seguro",
    "capabilityId": "runly.fleet:fleet.insurance.create",
@@ -2761,6 +2897,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Cambia el vencimiento, la prima, la cobertura o las notas de una poliza existente. Usa el polizaId que devuelve fleet_vehicle_detail.",
    "policyKey": "fleet.insurance.update",
    "title": "Editar poliza de seguro",
    "capabilityId": "runly.fleet:fleet.insurance.update",
@@ -2781,6 +2918,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Registra un mantenimiento de un vehiculo como reporte en borrador. Requiere subtype y fecha o kilometraje del proximo servicio.",
    "policyKey": "fleet.maintenance.log",
    "title": "Registrar mantenimiento",
    "capabilityId": "runly.fleet:fleet.maintenance.log",
@@ -2800,6 +2938,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "fleet.records.command",
    "policyKey": "fleet.records.command",
    "title": "fleet records command",
    "capabilityId": "runly.fleet:fleet.records.command",
@@ -2819,6 +2958,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "fleet.records.create",
    "policyKey": "fleet.records.create",
    "title": "fleet records create",
    "capabilityId": "runly.fleet:fleet.records.create",
@@ -2838,6 +2978,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "fleet.records.update",
    "policyKey": "fleet.records.update",
    "title": "fleet records update",
    "capabilityId": "runly.fleet:fleet.records.update",
@@ -2857,6 +2998,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "Da de alta un vehiculo (matricula, marca, modelo, anio, color, estado, conductor asignado).",
    "policyKey": "fleet.vehicle.create",
    "title": "Crear vehiculo",
    "capabilityId": "runly.fleet:fleet.vehicle.create",
@@ -2877,6 +3019,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Desactiva (da de baja logica) a un vehiculo existente. Usa el vehicleId de fleet_vehicles_search o la matricula.",
    "policyKey": "fleet.vehicle.deactivate",
    "title": "Desactivar vehiculo",
    "capabilityId": "runly.fleet:fleet.vehicle.deactivate",
@@ -2896,6 +3039,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Registra el kilometraje actual de un vehiculo como reporte en borrador. Indica vehicleId o la placa exacta.",
    "policyKey": "fleet.vehicle.mileage.log",
    "title": "Registrar kilometraje",
    "capabilityId": "runly.fleet:fleet.vehicle.mileage.log",
@@ -2915,6 +3059,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Cambia el estado, conductor asignado, color o notas de un vehiculo existente. Usa el vehicleId de fleet_vehicles_search o la matricula; envia solo los campos que cambian.",
    "policyKey": "fleet.vehicle.update",
    "title": "Editar vehiculo",
    "capabilityId": "runly.fleet:fleet.vehicle.update",
@@ -2935,6 +3080,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Consulta Home de servicio,servicios: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.fleet",
    "title": "Consulta Home de servicio,servicios:",
    "capabilityId": "runly.fleet:home_service",
@@ -2954,6 +3100,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Consulta Home de vehículo,vehículos: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.fleet",
    "title": "Consulta Home de vehículo,vehículos:",
    "capabilityId": "runly.fleet:home_vehicle",
@@ -2973,6 +3120,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Departamentos de la empresa.",
    "policyKey": "read:runly.hr",
    "title": "Departamentos de la empresa.",
    "capabilityId": "runly.hr:hr_departments",
@@ -2992,6 +3140,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Obtiene el expediente de un colaborador: datos de contacto, puesto, departamento, supervisor y colaboradores a su cargo.",
    "policyKey": "read:runly.hr",
    "title": "Obtiene el expediente de un colaborador:",
    "capabilityId": "runly.hr:hr_employee_detail",
@@ -3011,6 +3160,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Empleados de la empresa con paginación y búsqueda.",
    "policyKey": "read:runly.hr",
    "title": "Empleados de la empresa con paginación y búsqueda.",
    "capabilityId": "runly.hr:hr_employees_page",
@@ -3030,6 +3180,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Busca colaboradores por nombre, codigo, correo, puesto o departamento (texto libre) y/o estado. Devuelve hasta 30 con employeeId y el total real.",
    "policyKey": "read:runly.hr",
    "title": "Busca colaboradores por nombre, codigo, correo, puesto o departamento (texto libre) y/o estado.",
    "capabilityId": "runly.hr:hr_employees_search",
@@ -3049,6 +3200,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Conteos exactos de colaboradores activos (enabled), agrupados por departamento, puesto, estado o mes de ingreso (ultimos 12 meses).",
    "policyKey": "read:runly.hr",
    "title": "Conteos exactos de colaboradores activos (enabled), agrupados por departamento, puesto, estado o mes de ingres",
    "capabilityId": "runly.hr:hr_headcount_summary",
@@ -3068,6 +3220,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Puestos de la empresa.",
    "policyKey": "read:runly.hr",
    "title": "Puestos de la empresa.",
    "capabilityId": "runly.hr:hr_positions",
@@ -3087,6 +3240,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Buscar cuentas elegibles de la empresa; excluye vínculos ya ocupados. Para editar una cuenta existente indica employeeId. Nunca vincular por coincidencia de nombre ambigua.",
    "policyKey": "read:runly.hr",
    "title": "Buscar cuentas elegibles de la empresa; excluye vínculos ya ocupados.",
    "capabilityId": "runly.hr:hr_users_eligible",
@@ -3106,6 +3260,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Da de alta un colaborador (nombre, puesto, departamento, contacto, tipo de empleo, fecha de ingreso).",
    "policyKey": "hr.employee.create",
    "title": "Dar de alta colaborador",
    "capabilityId": "runly.hr:hr.employee.create",
@@ -3126,6 +3281,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Desactiva (da de baja logica) a un colaborador existente. Usa el employeeId de hr_employees_search o el nombre.",
    "policyKey": "hr.employee.deactivate",
    "title": "Desactivar colaborador",
    "capabilityId": "runly.hr:hr.employee.deactivate",
@@ -3145,6 +3301,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Cambia los datos de un colaborador existente (puesto, departamento, contacto, tipo de empleo, estado, notas). Usa el employeeId de hr_employees_search o el nombre; envia solo los campos que cambian. No cambia el supervis",
    "policyKey": "hr.employee.update",
    "title": "Editar colaborador",
    "capabilityId": "runly.hr:hr.employee.update",
@@ -3165,6 +3322,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Buscar perfiles activos de la empresa para resolver referencias por ID. No crea usuarios ni concede roles.",
    "policyKey": "read:runly.identity",
    "title": "Buscar perfiles activos de la empresa para resolver referencias por ID.",
    "capabilityId": "runly.identity:identity_candidates",
@@ -3184,6 +3342,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Consulta Home de activo,activos: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.inventory",
    "title": "Consulta Home de activo,activos:",
    "capabilityId": "runly.inventory:home_item",
@@ -3203,6 +3362,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_aggregate",
    "policyKey": "read:runly.inventory",
    "title": "inventory_aggregate",
    "capabilityId": "runly.inventory:inventory_aggregate",
@@ -3222,6 +3382,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_catalog",
    "policyKey": "read:runly.inventory",
    "title": "inventory_catalog",
    "capabilityId": "runly.inventory:inventory_catalog",
@@ -3241,6 +3402,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_content_read",
    "policyKey": "read:runly.inventory",
    "title": "inventory_content_read",
    "capabilityId": "runly.inventory:inventory_content_read",
@@ -3260,6 +3422,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_deep_search",
    "policyKey": "read:runly.inventory",
    "title": "inventory_deep_search",
    "capabilityId": "runly.inventory:inventory_deep_search",
@@ -3279,6 +3442,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_evidence",
    "policyKey": "read:runly.inventory",
    "title": "inventory_evidence",
    "capabilityId": "runly.inventory:inventory_evidence",
@@ -3298,6 +3462,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_file_versions",
    "policyKey": "read:runly.inventory",
    "title": "inventory_file_versions",
    "capabilityId": "runly.inventory:inventory_file_versions",
@@ -3317,6 +3482,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_ocr_result_read",
    "policyKey": "read:runly.inventory",
    "title": "inventory_ocr_result_read",
    "capabilityId": "runly.inventory:inventory_ocr_result_read",
@@ -3336,6 +3502,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_ocr_search",
    "policyKey": "read:runly.inventory",
    "title": "inventory_ocr_search",
    "capabilityId": "runly.inventory:inventory_ocr_search",
@@ -3355,6 +3522,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_procurement",
    "policyKey": "read:runly.inventory",
    "title": "inventory_procurement",
    "capabilityId": "runly.inventory:inventory_procurement",
@@ -3374,6 +3542,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_receipt_read",
    "policyKey": "read:runly.inventory",
    "title": "inventory_receipt_read",
    "capabilityId": "runly.inventory:inventory_receipt_read",
@@ -3393,6 +3562,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_reconcile",
    "policyKey": "read:runly.inventory",
    "title": "inventory_reconcile",
    "capabilityId": "runly.inventory:inventory_reconcile",
@@ -3412,6 +3582,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_resolve",
    "policyKey": "read:runly.inventory",
    "title": "inventory_resolve",
    "capabilityId": "runly.inventory:inventory_resolve",
@@ -3431,6 +3602,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "inventory_result_read",
    "policyKey": "read:runly.inventory",
    "title": "inventory_result_read",
    "capabilityId": "runly.inventory:inventory_result_read",
@@ -3450,6 +3622,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_result_source",
    "policyKey": "read:runly.inventory",
    "title": "inventory_result_source",
    "capabilityId": "runly.inventory:inventory_result_source",
@@ -3469,6 +3642,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_schema",
    "policyKey": "read:runly.inventory",
    "title": "inventory_schema",
    "capabilityId": "runly.inventory:inventory_schema",
@@ -3488,6 +3662,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_select",
    "policyKey": "read:runly.inventory",
    "title": "inventory_select",
    "capabilityId": "runly.inventory:inventory_select",
@@ -3507,6 +3682,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_select_result",
    "policyKey": "read:runly.inventory",
    "title": "inventory_select_result",
    "capabilityId": "runly.inventory:inventory_select_result",
@@ -3526,6 +3702,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_selection_derive",
    "policyKey": "read:runly.inventory",
    "title": "inventory_selection_derive",
    "capabilityId": "runly.inventory:inventory_selection_derive",
@@ -3545,6 +3722,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_selection_from_source",
    "policyKey": "read:runly.inventory",
    "title": "inventory_selection_from_source",
    "capabilityId": "runly.inventory:inventory_selection_from_source",
@@ -3564,6 +3742,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_selection_read",
    "policyKey": "read:runly.inventory",
    "title": "inventory_selection_read",
    "capabilityId": "runly.inventory:inventory_selection_read",
@@ -3583,6 +3762,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_selection_release",
    "policyKey": "read:runly.inventory",
    "title": "inventory_selection_release",
    "capabilityId": "runly.inventory:inventory_selection_release",
@@ -3602,6 +3782,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_selection_renew",
    "policyKey": "read:runly.inventory",
    "title": "inventory_selection_renew",
    "capabilityId": "runly.inventory:inventory_selection_renew",
@@ -3621,6 +3802,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory_source",
    "policyKey": "read:runly.inventory",
    "title": "inventory_source",
    "capabilityId": "runly.inventory:inventory_source",
@@ -3640,6 +3822,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "inventory.assign",
    "policyKey": "inventory.assign",
    "title": "inventory assign",
    "capabilityId": "runly.inventory:inventory.assign",
@@ -3660,6 +3843,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "inventory.attach",
    "policyKey": "inventory.attach",
    "title": "inventory attach",
    "capabilityId": "runly.inventory:inventory.attach",
@@ -3680,6 +3864,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "inventory.bulk_create",
    "policyKey": "inventory.bulk_create",
    "title": "inventory bulk create",
    "capabilityId": "runly.inventory:inventory.bulk_create",
@@ -3700,6 +3885,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "inventory.bulk_update",
    "policyKey": "inventory.bulk_update",
    "title": "inventory bulk update",
    "capabilityId": "runly.inventory:inventory.bulk_update",
@@ -3720,6 +3906,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "inventory.comment",
    "policyKey": "inventory.comment",
    "title": "inventory comment",
    "capabilityId": "runly.inventory:inventory.comment",
@@ -3740,6 +3927,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "Asigna UN equipo a un colaborador (responsable). employee es el nombre o codigo; employeeId si ya lo tienes.",
    "policyKey": "inventory.item.assign",
    "title": "Asignar equipo",
    "capabilityId": "runly.inventory:inventory.item.assign",
@@ -3759,6 +3947,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Agrega un comentario (observacion) a UN equipo.",
    "policyKey": "inventory.item.comment",
    "title": "Comentar equipo",
    "capabilityId": "runly.inventory:inventory.item.comment",
@@ -3778,6 +3967,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Asigna el valor de UN campo personalizado de UN equipo existente. field es la etiqueta o clave del campo; value el nuevo valor (null lo vacia). Requiere itemId de inventory_search.",
    "policyKey": "inventory.item.custom_field.set",
    "title": "Campo personalizado de equipo",
    "capabilityId": "runly.inventory:inventory.item.custom_field.set",
@@ -3797,6 +3987,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Elimina (da de baja logica) un equipo existente. Requiere el itemId de inventory_search.",
    "policyKey": "inventory.item.delete",
    "title": "Eliminar equipo",
    "capabilityId": "runly.inventory:inventory.item.delete",
@@ -3816,6 +4007,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Relaciona un archivo YA existente (fileId de la busqueda de archivos) con UN equipo como evidencia.",
    "policyKey": "inventory.item.file.attach",
    "title": "Adjuntar evidencia a equipo",
    "capabilityId": "runly.inventory:inventory.item.file.attach",
@@ -3835,6 +4027,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Registra la devolucion de UN equipo asignado.",
    "policyKey": "inventory.item.return",
    "title": "Devolver equipo",
    "capabilityId": "runly.inventory:inventory.item.return",
@@ -3854,6 +4047,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Cambia un equipo existente (nombre, estado, ubicacion, serie, numero de activo, notas, modelo, fechas de compra/garantia). Requiere el itemId de inventory_search; envia solo los campos que cambian.",
    "policyKey": "inventory.item.update",
    "title": "Editar equipo",
    "capabilityId": "runly.inventory:inventory.item.update",
@@ -3873,6 +4067,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Prepara una propuesta revisable, NO escribe. Solo si el usuario pide crear. Cada acción tiene kind y data. brand/category/location: name y description opcional; category es el TIPO concreto del equipo (Laptop, Celular...",
    "policyKey": "inventory.plan.create",
    "title": "Dar de alta equipos",
    "capabilityId": "runly.inventory:inventory.plan.create",
@@ -3892,6 +4087,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "inventory.relate_purchase",
    "policyKey": "inventory.relate_purchase",
    "title": "inventory relate purchase",
    "capabilityId": "runly.inventory:inventory.relate_purchase",
@@ -3912,6 +4108,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "inventory.return",
    "policyKey": "inventory.return",
    "title": "inventory return",
    "capabilityId": "runly.inventory:inventory.return",
@@ -3932,6 +4129,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "Lista las cuentas (bancarias o de efectivo) que el usuario puede ver, con su saldo actual exacto. Ej: 'cuanto tenemos en el banco', 'saldo de BBVA'.",
    "policyKey": "read:runly.ledger",
    "title": "Lista las cuentas (bancarias o de efectivo) que el usuario puede ver, con su saldo actual exacto.",
    "capabilityId": "runly.ledger:ledger_accounts",
@@ -3951,6 +4149,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Categorias disponibles para clasificar movimientos (propias del usuario y del sistema).",
    "policyKey": "read:runly.ledger",
    "title": "Categorias disponibles para clasificar movimientos (propias del usuario y del sistema).",
    "capabilityId": "runly.ledger:ledger_categories",
@@ -3970,6 +4169,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Grupos contables accesibles por membresía.",
    "policyKey": "read:runly.ledger",
    "title": "Grupos contables accesibles por membresía.",
    "capabilityId": "runly.ledger:ledger_groups",
@@ -3989,6 +4189,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Busca movimientos (depositos/retiros) en las cuentas del usuario, con totales exactos por moneda. Filtra por cuenta, rango de fechas, tipo, categoria, texto o rango de monto.",
    "policyKey": "read:runly.ledger",
    "title": "Busca movimientos (depositos/retiros) en las cuentas del usuario, con totales exactos por moneda.",
    "capabilityId": "runly.ledger:ledger_search_transactions",
@@ -4008,6 +4209,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Totales exactos de depositos y retiros agrupados por categoria, mes o cuenta, siempre separados por moneda. Puede comparar contra el periodo anterior de igual duracion.",
    "policyKey": "read:runly.ledger",
    "title": "Totales exactos de depositos y retiros agrupados por categoria, mes o cuenta, siempre separados por moneda.",
    "capabilityId": "runly.ledger:ledger_summary",
@@ -4027,6 +4229,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Movimientos paginados de una cuenta accesible.",
    "policyKey": "read:runly.ledger",
    "title": "Movimientos paginados de una cuenta accesible.",
    "capabilityId": "runly.ledger:ledger_transactions_page",
@@ -4046,6 +4249,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Analiza un estado de cuenta adjunto en el chat (PDF, imagen, CSV o XLSX) y propone los movimientos a importar en una cuenta. Usa el attachmentId del archivo.",
    "policyKey": "ledger.statement.import",
    "title": "Importar estado de cuenta",
    "capabilityId": "runly.ledger:ledger.statement.import",
@@ -4065,6 +4269,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Registra un deposito o retiro en una cuenta. Indica la cuenta (accountId o nombre/banco), fecha, nombre y el monto (deposito o retiro).",
    "policyKey": "ledger.transaction.create",
    "title": "Registrar movimiento",
    "capabilityId": "runly.ledger:ledger.transaction.create",
@@ -4085,6 +4290,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Elimina (deshabilita) un movimiento existente. Usa el transactionId de ledger_search_transactions.",
    "policyKey": "ledger.transaction.delete",
    "title": "Eliminar movimiento",
    "capabilityId": "runly.ledger:ledger.transaction.delete",
@@ -4104,6 +4310,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Cambia los datos de un movimiento existente. Usa el transactionId de ledger_search_transactions; envia solo los campos que cambian.",
    "policyKey": "ledger.transaction.update",
    "title": "Editar movimiento",
    "capabilityId": "runly.ledger:ledger.transaction.update",
@@ -4124,6 +4331,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Una actividad: instrucciones, configuración, rúbrica, puntos y materiales descargables (nombre y tipo, sin enlaces de descarga).",
    "policyKey": "read:runly.lms",
    "title": "Una actividad:",
    "capabilityId": "runly.lms:lms_assessment_activity_detail",
@@ -4143,6 +4351,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Una evaluación completa: configuración (tiempo global, intentos, ventana), actividades con puntos y número de preguntas/materiales, enlace público y si ya se puede publicar.",
    "policyKey": "read:runly.lms",
    "title": "Una evaluación completa:",
    "capabilityId": "runly.lms:lms_assessment_detail",
@@ -4162,6 +4371,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Evaluadores y lectores asignados a una evaluación. Sin lista, cualquier persona con permiso de calificar o ver resultados puede revisarla.",
    "policyKey": "read:runly.lms",
    "title": "Evaluadores y lectores asignados a una evaluación.",
    "capabilityId": "runly.lms:lms_assessment_graders",
@@ -4181,6 +4391,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Participantes registrados o asignados de una evaluación con el estado de cada sesión (sin respuestas ni archivos).",
    "policyKey": "read:runly.lms",
    "title": "Participantes registrados o asignados de una evaluación con el estado de cada sesión (sin respuestas ni archiv",
    "capabilityId": "runly.lms:lms_assessment_participants",
@@ -4200,6 +4411,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Preguntas y ponderaciones de un cuestionario de evaluación, con su forma de autoría completa (options con id y correct, config) para editarlas con lms.assessment.question.update.",
    "policyKey": "read:runly.lms",
    "title": "Preguntas y ponderaciones de un cuestionario de evaluación, con su forma de autoría completa (options con id y",
    "capabilityId": "runly.lms:lms_assessment_questions",
@@ -4219,6 +4431,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Resultados consolidados de una evaluación: una fila por participante con puntajes por actividad, pendientes de revisión y decisión. Solo si la persona es revisora de esa evaluación.",
    "policyKey": "read:runly.lms",
    "title": "Resultados consolidados de una evaluación:",
    "capabilityId": "runly.lms:lms_assessment_results",
@@ -4238,6 +4451,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Expediente de una sesión de participante (respuestas, entregas, puntos e historial). Solo si la persona es revisora de esa evaluación; no incluye enlaces de descarga de archivos.",
    "policyKey": "read:runly.lms",
    "title": "Expediente de una sesión de participante (respuestas, entregas, puntos e historial).",
    "capabilityId": "runly.lms:lms_assessment_review",
@@ -4257,6 +4471,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Registro público de una evaluación: si el enlace está activo, la URL real, modo de acceso, formulario de registro y aviso de privacidad.",
    "policyKey": "read:runly.lms",
    "title": "Registro público de una evaluación:",
    "capabilityId": "runly.lms:lms_assessment_share",
@@ -4276,6 +4491,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Evaluaciones independientes de la empresa (no cursos): estado, actividades, puntos máximos, configuración y participantes. Consúltalo antes de crear una para no duplicar.",
    "policyKey": "read:runly.lms",
    "title": "Evaluaciones independientes de la empresa (no cursos):",
    "capabilityId": "runly.lms:lms_assessments",
@@ -4295,6 +4511,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Plantillas de certificado para certificateTemplateId de un curso: origen (design, docx, pptx, pdf), etiquetas {{…}} de Word/PowerPoint, campos colocados de un PDF, cursos que la usan y la guía de etiquetas para crear una",
    "policyKey": "read:runly.lms",
    "title": "Plantillas de certificado para certificateTemplateId de un curso:",
    "capabilityId": "runly.lms:lms_certificate_templates",
@@ -4314,6 +4531,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Curso con descripción, secciones y lecciones (tipo, título, duración, gratis/vista previa, configuración y número de preguntas).",
    "policyKey": "read:runly.lms",
    "title": "Curso con descripción, secciones y lecciones (tipo, título, duración, gratis/vista previa, configuración y núm",
    "capabilityId": "runly.lms:lms_course_detail",
@@ -4333,6 +4551,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Cursos de la empresa: estado, conteos de secciones/lecciones/alumnos, enlace compartido y guía de autoría.",
    "policyKey": "read:runly.lms",
    "title": "Cursos de la empresa:",
    "capabilityId": "runly.lms:lms_courses",
@@ -4352,6 +4571,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Alumnos inscritos en un curso con avance, estado, vencimiento y certificado (solo lectura).",
    "policyKey": "read:runly.lms",
    "title": "Alumnos inscritos en un curso con avance, estado, vencimiento y certificado (solo lectura).",
    "capabilityId": "runly.lms:lms_enrollments",
@@ -4371,6 +4591,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Lección completa: contenido markdown, enlace embebido, configuración del examen o la tarea.",
    "policyKey": "read:runly.lms",
    "title": "Lección completa:",
    "capabilityId": "runly.lms:lms_lesson_detail",
@@ -4390,6 +4611,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Preguntas de un examen con su forma de autoría completa (options con id y correct, config), en el mismo formato que aceptan lms.question.create/update.",
    "policyKey": "read:runly.lms",
    "title": "Preguntas de un examen con su forma de autoría completa (options con id y correct, config), en el mismo format",
    "capabilityId": "runly.lms:lms_quiz_questions",
@@ -4409,6 +4631,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Agregar una actividad al final de la evaluación: cuestionario (luego agrega preguntas con lms.assessment.question.create) o entrega (texto y/o archivos, con puntos o rúbrica).",
    "policyKey": "lms.assessment.activity.create",
    "title": "lms assessment activity create",
    "capabilityId": "runly.lms:lms.assessment.activity.create",
@@ -4428,6 +4651,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Quitar una actividad de la evaluación (se desactiva; las sesiones ya iniciadas conservan su copia).",
    "policyKey": "lms.assessment.activity.delete",
    "title": "lms assessment activity delete",
    "capabilityId": "runly.lms:lms.assessment.activity.delete",
@@ -4447,6 +4671,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Orden completo de las actividades activas; cada id exactamente una vez.",
    "policyKey": "lms.assessment.activity.reorder",
    "title": "lms assessment activity reorder",
    "capabilityId": "runly.lms:lms.assessment.activity.reorder",
@@ -4466,6 +4691,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Editar título, instrucciones o settings de una actividad (se combinan con los actuales). El tipo no cambia. Para la rúbrica usa lms.assessment.rubric.update.",
    "policyKey": "lms.assessment.activity.update",
    "title": "lms assessment activity update",
    "capabilityId": "runly.lms:lms.assessment.activity.update",
@@ -4485,6 +4711,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Crear en una sola propuesta una evaluación en borrador con hasta 10 actividades (cuestionarios con sus preguntas y puntos, entregas con rúbrica) y su configuración. La forma más eficiente de armar una evaluación; no publ",
    "policyKey": "lms.assessment.build",
    "title": "lms assessment build",
    "capabilityId": "runly.lms:lms.assessment.build",
@@ -4504,6 +4731,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Crear una evaluación independiente en borrador (no es un curso). settings: timeLimitMinutes (cronómetro global), maxSessions (intentos), ventana, passingPoints. Para crearla con actividades en una sola propuesta usa lms.",
    "policyKey": "lms.assessment.create",
    "title": "lms assessment create",
    "capabilityId": "runly.lms:lms.assessment.create",
@@ -4523,6 +4751,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Agregar o cambiar de rol a evaluadores/lectores de la evaluación (se combinan con la lista actual; solo personas activas de la empresa). Con lista, solo ellos revisan esta evaluación. Los permisos de la app no se modific",
    "policyKey": "lms.assessment.grader.assign",
    "title": "lms assessment grader assign",
    "capabilityId": "runly.lms:lms.assessment.grader.assign",
@@ -4542,6 +4771,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Quitar personas de la lista de revisión. Si la lista queda vacía, vuelve a aplicar la regla general (cualquiera con permiso de calificar o ver resultados). Acción sensible.",
    "policyKey": "lms.assessment.grader.remove",
    "title": "lms assessment grader remove",
    "capabilityId": "runly.lms:lms.assessment.grader.remove",
@@ -4561,6 +4791,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Asociar un archivo que ya está en Runly como material descargable de una actividad (máx. 50). Para un archivo del chat: runly_files_import_prepare/commit sin destino y usa aquí el id del archivo guardado. No se transfier",
    "policyKey": "lms.assessment.material.attach",
    "title": "lms assessment material attach",
    "capabilityId": "runly.lms:lms.assessment.material.attach",
@@ -4580,6 +4811,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Quitar un material de una actividad; el archivo permanece en Archivos. Consulta lms_assessment_activity_detail para los ids.",
    "policyKey": "lms.assessment.material.remove",
    "title": "lms assessment material remove",
    "capabilityId": "runly.lms:lms.assessment.material.remove",
@@ -4599,6 +4831,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Agregar de 1 a 50 preguntas al final de un cuestionario de evaluación (cada pregunta con sus points, que son su ponderación).\nPregunta: { kind, prompt (markdown), points? (1-1000, 1), explanation?, options?, config? }. P",
    "policyKey": "lms.assessment.question.create",
    "title": "lms assessment question create",
    "capabilityId": "runly.lms:lms.assessment.question.create",
@@ -4618,6 +4851,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Quitar una pregunta del cuestionario (las sesiones ya iniciadas la conservan).",
    "policyKey": "lms.assessment.question.delete",
    "title": "lms assessment question delete",
    "capabilityId": "runly.lms:lms.assessment.question.delete",
@@ -4637,6 +4871,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Orden completo de las preguntas activas del cuestionario; cada id exactamente una vez.",
    "policyKey": "lms.assessment.question.reorder",
    "title": "lms assessment question reorder",
    "capabilityId": "runly.lms:lms.assessment.question.reorder",
@@ -4656,6 +4891,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Editar una pregunta (solo los campos enviados; points cambia su ponderación). Consulta lms_assessment_questions para su forma actual.",
    "policyKey": "lms.assessment.question.update",
    "title": "lms assessment question update",
    "capabilityId": "runly.lms:lms.assessment.question.update",
@@ -4675,6 +4911,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Reemplazar la rúbrica de una actividad de entrega: hasta 15 criterios {label, points, description?}; la actividad pasa a valer exactamente la suma. rubric [] la quita y vuelve a settings.maxPoints.",
    "policyKey": "lms.assessment.rubric.update",
    "title": "lms assessment rubric update",
    "capabilityId": "runly.lms:lms.assessment.rubric.update",
@@ -4694,6 +4931,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Generar un enlace público nuevo: el anterior deja de funcionar de inmediato. Acción sensible.",
    "policyKey": "lms.assessment.share.rotate",
    "title": "lms assessment share rotate",
    "capabilityId": "runly.lms:lms.assessment.share.rotate",
@@ -4713,6 +4951,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Activar o desactivar el enlace público y configurar el registro: accessMode open|invite, dedupeByEmail, intakeFields (campos extra del formulario; el correo siempre se pide con dedupe) y consent {required, noticeText}. L",
    "policyKey": "lms.assessment.share.update",
    "title": "lms assessment share update",
    "capabilityId": "runly.lms:lms.assessment.share.update",
@@ -4732,6 +4971,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "published: habilita el registro y las sesiones (requiere al menos una actividad y que cada cuestionario tenga preguntas); draft: despublicar; archived: archivar. Es una acción sensible: requiere confirmación explícita en",
    "policyKey": "lms.assessment.status",
    "title": "lms assessment status",
    "capabilityId": "runly.lms:lms.assessment.status",
@@ -4751,6 +4991,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Editar título, resumen, descripción y configuración (tiempo global, intentos, fechas, puntos mínimos). Los settings enviados se combinan con los actuales. El estado se cambia con lms.assessment.status.",
    "policyKey": "lms.assessment.update",
    "title": "lms assessment update",
    "capabilityId": "runly.lms:lms.assessment.update",
@@ -4770,6 +5011,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Crear una plantilla de certificado con un archivo .docx, .pptx o .pdf que ya está en Runly. Para un archivo del chat: runly_files_import_prepare/commit sin destino y usa aquí el id del archivo guardado.\nWord/PowerPoint s",
    "policyKey": "lms.certificate_template.create",
    "title": "lms certificate template create",
    "capabilityId": "runly.lms:lms.certificate_template.create",
@@ -4789,6 +5031,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Crear un curso en borrador (no visible para alumnos hasta publicarlo con lms.course.status).",
    "policyKey": "lms.course.create",
    "title": "lms course create",
    "capabilityId": "runly.lms:lms.course.create",
@@ -4808,6 +5051,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Orden completo del curso: todas las secciones con todas sus lecciones activas, cada una exactamente una vez. Sirve para reordenar secciones y mover o reordenar lecciones entre secciones. Consulta lms_course_detail antes.",
    "policyKey": "lms.course.reorder",
    "title": "lms course reorder",
    "capabilityId": "runly.lms:lms.course.reorder",
@@ -4827,6 +5071,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "published: visible en el catálogo interno (y en su enlace compartido si está activo); draft: despublicar; archived: archivar. Publicar requiere al menos una lección.",
    "policyKey": "lms.course.status",
    "title": "lms course status",
    "capabilityId": "runly.lms:lms.course.status",
@@ -4846,6 +5091,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Editar datos del curso: título, resumen, descripción markdown, categoría, nivel, duración estimada, orden secuencial, autoinscripción y plantilla de certificado.",
    "policyKey": "lms.course.update",
    "title": "lms course update",
    "capabilityId": "runly.lms:lms.course.update",
@@ -4865,6 +5111,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Agregar una lección al final de una sección: text, embed, quiz (con questions opcionales) o assignment. Video subido y archivos se agregan en la app; usa embed con YouTube o Vimeo como alternativa.",
    "policyKey": "lms.lesson.create",
    "title": "lms lesson create",
    "capabilityId": "runly.lms:lms.lesson.create",
@@ -4884,6 +5131,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Quitar una lección del curso (se desactiva; el historial de los alumnos se conserva).",
    "policyKey": "lms.lesson.disable",
    "title": "lms lesson disable",
    "capabilityId": "runly.lms:lms.lesson.disable",
@@ -4903,6 +5151,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Editar título, contenido markdown, enlace embebido, duración, required, preview o settings (se combinan con los actuales). sectionId mueve la lección al final de otra sección del mismo curso.",
    "policyKey": "lms.lesson.update",
    "title": "lms lesson update",
    "capabilityId": "runly.lms:lms.lesson.update",
@@ -4922,6 +5171,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Agregar de 1 a 50 preguntas al final de un examen (lección quiz).\nPregunta: { kind, prompt (markdown), points? (1-1000, 1), explanation?, options?, config? }. Por tipo:\nsingle: options [{text, correct}] 2-20 con exactame",
    "policyKey": "lms.question.create",
    "title": "lms question create",
    "capabilityId": "runly.lms:lms.question.create",
@@ -4941,6 +5191,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Quitar una pregunta del examen (los intentos anteriores la conservan).",
    "policyKey": "lms.question.delete",
    "title": "lms question delete",
    "capabilityId": "runly.lms:lms.question.delete",
@@ -4960,6 +5211,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Orden completo de las preguntas activas del examen; cada id exactamente una vez.",
    "policyKey": "lms.question.reorder",
    "title": "lms question reorder",
    "capabilityId": "runly.lms:lms.question.reorder",
@@ -4979,6 +5231,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Editar una pregunta; solo se cambian los campos enviados (forma por tipo en lms.question.create). Consulta lms_quiz_questions para conocer su forma actual.",
    "policyKey": "lms.question.update",
    "title": "lms question update",
    "capabilityId": "runly.lms:lms.question.update",
@@ -4998,6 +5251,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Crear en una sola propuesta una sección al final del curso con hasta 20 lecciones (text, embed, quiz con sus preguntas, assignment). La forma más eficiente de armar un curso: una propuesta por sección.",
    "policyKey": "lms.section.build",
    "title": "lms section build",
    "capabilityId": "runly.lms:lms.section.build",
@@ -5017,6 +5271,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Agregar una sección vacía al final del curso. free: true abre sus lecciones sin inscribirse. Para crearla con lecciones usa lms.section.build.",
    "policyKey": "lms.section.create",
    "title": "lms section create",
    "capabilityId": "runly.lms:lms.section.create",
@@ -5036,6 +5291,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Eliminar definitivamente una sección sin lecciones activas. Mueve o desactiva sus lecciones antes.",
    "policyKey": "lms.section.delete",
    "title": "lms section delete",
    "capabilityId": "runly.lms:lms.section.delete",
@@ -5055,6 +5311,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Renombrar una sección o cambiar free (lecciones abiertas sin inscripción).",
    "policyKey": "lms.section.update",
    "title": "lms section update",
    "capabilityId": "runly.lms:lms.section.update",
@@ -5074,6 +5331,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Carpetas accesibles del usuario.",
    "policyKey": "read:runly.notes",
    "title": "Carpetas accesibles del usuario.",
    "capabilityId": "runly.notes:notes_folders",
@@ -5093,6 +5351,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Devuelve el contenido (texto plano, hasta 5000 caracteres desde `offset`) de UNA nota por noteId; si es una subpagina indica `subpaginaDe`. Si `truncado` es true, vuelve a llamar con `siguienteOffset` para leer la siguie",
    "policyKey": "read:runly.notes",
    "title": "Devuelve el contenido (texto plano, hasta 5000 caracteres desde `offset`) de UNA nota por noteId; si es una su",
    "capabilityId": "runly.notes:notes_get",
@@ -5112,6 +5371,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Notas accesibles del contexto autorizado con paginación.",
    "policyKey": "read:runly.notes",
    "title": "Notas accesibles del contexto autorizado con paginación.",
    "capabilityId": "runly.notes:notes_page",
@@ -5131,6 +5391,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Busca notas del usuario por texto (titulo/contenido), etiqueta o carpeta. Devuelve el total exacto y hasta 30 notas con noteId y un extracto corto. Las subpaginas (notas anidadas dentro de otra) tambien aparecen; traen `",
    "policyKey": "read:runly.notes",
    "title": "Busca notas del usuario por texto (titulo/contenido), etiqueta o carpeta.",
    "capabilityId": "runly.notes:notes_search",
@@ -5150,6 +5411,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Etiquetas del usuario.",
    "policyKey": "read:runly.notes",
    "title": "Etiquetas del usuario.",
    "capabilityId": "runly.notes:notes_tags",
@@ -5169,6 +5431,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Agrega texto AL FINAL de una nota existente sin reemplazar ni borrar lo que ya tiene. Admite markdown ligero: # ## ### encabezados, - viñetas, - [ ] / - [x] tareas y parrafos. Imagenes: una linea ![texto alternativo](htt",
    "policyKey": "notes.note.append",
    "title": "Agregar texto a una nota",
    "capabilityId": "runly.notes:notes.note.append",
@@ -5189,6 +5452,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Crea una nota con titulo, contenido (texto plano), carpeta y etiquetas opcionales. Las carpetas/etiquetas deben existir ya; usa notes_search o pide al usuario que las cree primero si no.",
    "policyKey": "notes.note.create",
    "title": "Crear nota",
    "capabilityId": "runly.notes:notes.note.create",
@@ -5209,6 +5473,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Mueve una nota a la papelera (borrado logico, recuperable); sus subpaginas van con ella. Requiere el noteId de notes_search. Solo el dueno de la nota puede eliminarla.",
    "policyKey": "notes.note.delete",
    "title": "Eliminar nota",
    "capabilityId": "runly.notes:notes.note.delete",
@@ -5228,6 +5493,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Cambia el titulo y/o la carpeta de una nota existente. Requiere el noteId de notes_search. No toca el contenido.",
    "policyKey": "notes.note.rename_move",
    "title": "Renombrar/mover nota",
    "capabilityId": "runly.notes:notes.note.rename_move",
@@ -5248,6 +5514,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Presupuestos del usuario por categoria, con lo gastado y el porcentaje del mes.",
    "policyKey": "read:runly.pfm",
    "title": "Presupuestos del usuario por categoria, con lo gastado y el porcentaje del mes.",
    "capabilityId": "runly.pfm:pfm_budgets",
@@ -5267,6 +5534,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Categorias de gasto o ingreso disponibles para el usuario.",
    "policyKey": "read:runly.pfm",
    "title": "Categorias de gasto o ingreso disponibles para el usuario.",
    "capabilityId": "runly.pfm:pfm_categories",
@@ -5286,6 +5554,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Lista las carteras del usuario (propias y compartidas) con saldo, tipo y moneda.",
    "policyKey": "read:runly.pfm",
    "title": "Lista las carteras del usuario (propias y compartidas) con saldo, tipo y moneda.",
    "capabilityId": "runly.pfm:pfm_list_wallets",
@@ -5305,6 +5574,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Movimientos nativos de una cartera autorizada; paginación por página. Para movimientos reflejados de Ledger usar la búsqueda unificada.",
    "policyKey": "read:runly.pfm",
    "title": "Movimientos nativos de una cartera autorizada; paginación por página.",
    "capabilityId": "runly.pfm:pfm_native_movements_page",
@@ -5324,6 +5594,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Resumen financiero del usuario para un mes: saldo total, disponible, deuda de tarjetas, inversiones, gasto e ingreso del mes, mes anterior y gasto por categoria.",
    "policyKey": "read:runly.pfm",
    "title": "Resumen financiero del usuario para un mes:",
    "capabilityId": "runly.pfm:pfm_overview",
@@ -5343,6 +5614,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Busca movimientos del usuario a traves de TODAS sus carteras, con totales exactos por moneda. Filtra por rango de fechas (o mes), cartera, categoria, direccion, estado o texto.",
    "policyKey": "read:runly.pfm",
    "title": "Busca movimientos del usuario a traves de TODAS sus carteras, con totales exactos por moneda.",
    "capabilityId": "runly.pfm:pfm_search_movements",
@@ -5362,6 +5634,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Totales exactos de movimientos (POSTED) agrupados por categoria, mes, comercio o cartera, siempre separados por moneda. Puede comparar contra el periodo anterior de igual duracion.",
    "policyKey": "read:runly.pfm",
    "title": "Totales exactos de movimientos (POSTED) agrupados por categoria, mes, comercio o cartera, siempre separados po",
    "capabilityId": "runly.pfm:pfm_spending_summary",
@@ -5381,6 +5654,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Cargos y movimientos pendientes en los proximos N dias (por defecto 14, maximo 60).",
    "policyKey": "read:runly.pfm",
    "title": "Cargos y movimientos pendientes en los proximos N dias (por defecto 14, maximo 60).",
    "capabilityId": "runly.pfm:pfm_upcoming",
@@ -5400,6 +5674,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "pfm.budget.create",
    "policyKey": "pfm.budget.create",
    "title": "pfm budget create",
    "capabilityId": "runly.pfm:pfm.budget.create",
@@ -5420,6 +5695,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "pfm.budget.update",
    "policyKey": "pfm.budget.update",
    "title": "pfm budget update",
    "capabilityId": "runly.pfm:pfm.budget.update",
@@ -5440,6 +5716,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "Registra un gasto o ingreso en una cartera. Si no dice cartera y el usuario solo tiene una cartera propia (no vinculada a un banco), usa esa.",
    "policyKey": "pfm.movement.create",
    "title": "Registrar movimiento",
    "capabilityId": "runly.pfm:pfm.movement.create",
@@ -5460,6 +5737,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Elimina un movimiento existente. Requiere el movementId de pfm_search_movements.",
    "policyKey": "pfm.movement.delete",
    "title": "Eliminar movimiento",
    "capabilityId": "runly.pfm:pfm.movement.delete",
@@ -5479,6 +5757,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Cambia un movimiento existente (monto, fecha, categoria, comercio, nota, tipo). Requiere el movementId de pfm_search_movements; envia solo los campos que cambian.",
    "policyKey": "pfm.movement.update",
    "title": "Editar movimiento",
    "capabilityId": "runly.pfm:pfm.movement.update",
@@ -5499,6 +5778,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Consulta Home de tarea,tareas: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.projects",
    "title": "Consulta Home de tarea,tareas:",
    "capabilityId": "runly.projects:home_task",
@@ -5518,6 +5798,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Proyecto accesible, miembros, estados y permisos individuales.",
    "policyKey": "read:runly.projects",
    "title": "Proyecto accesible, miembros, estados y permisos individuales.",
    "capabilityId": "runly.projects:projects_detail",
@@ -5537,6 +5818,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Lista los proyectos del usuario (owner o miembro) con su progreso exacto (tareas completadas / total). Devuelve el total de proyectos y hasta 30.",
    "policyKey": "read:runly.projects",
    "title": "Lista los proyectos del usuario (owner o miembro) con su progreso exacto (tareas completadas / total).",
    "capabilityId": "runly.projects:projects_list_projects",
@@ -5556,6 +5838,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Lista o busca tareas en los proyectos del usuario (donde es owner o miembro). Filtra por proyecto, asignado, estado, prioridad, rango de vencimiento, texto libre o vencidas. Devuelve el total exacto y hasta 30 tareas con",
    "policyKey": "read:runly.projects",
    "title": "Lista o busca tareas en los proyectos del usuario (donde es owner o miembro).",
    "capabilityId": "runly.projects:projects_list_tasks",
@@ -5575,6 +5858,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Proyectos accesibles con paginación.",
    "policyKey": "read:runly.projects",
    "title": "Proyectos accesibles con paginación.",
    "capabilityId": "runly.projects:projects_page",
@@ -5594,6 +5878,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Tarea accesible con responsables, fechas, dependencias y registros vinculados (tipo, id y etiqueta).",
    "policyKey": "read:runly.projects",
    "title": "Tarea accesible con responsables, fechas, dependencias y registros vinculados (tipo, id y etiqueta).",
    "capabilityId": "runly.projects:projects_task_detail",
@@ -5613,6 +5898,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Totales exactos de tareas del usuario en sus proyectos: por estado, por asignado y por proyecto, mas vencidas y que vencen esta semana. Filtra opcionalmente por proyecto.",
    "policyKey": "read:runly.projects",
    "title": "Totales exactos de tareas del usuario en sus proyectos:",
    "capabilityId": "runly.projects:projects_task_summary",
@@ -5632,6 +5918,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Tiempo registrado en un proyecto: total, por persona, por semana y contra lo estimado. Los dueños del proyecto ven el de todos; los demas solo el propio.",
    "policyKey": "read:runly.projects",
    "title": "Tiempo registrado en un proyecto:",
    "capabilityId": "runly.projects:projects_time_summary",
@@ -5651,6 +5938,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Carga de trabajo de un proyecto: por persona y semana, las horas planeadas (estimaciones de tareas abiertas repartidas entre sus fechas, lunes a viernes) contra su capacidad semanal, y las tareas sin fecha o sin estimaci",
    "policyKey": "read:runly.projects",
    "title": "Carga de trabajo de un proyecto:",
    "capabilityId": "runly.projects:projects_workload",
@@ -5670,6 +5958,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Crea un proyecto (name, description, color). Sin duplicar nombres.",
    "policyKey": "projects.project.create",
    "title": "Crear proyecto",
    "capabilityId": "runly.projects:projects.project.create",
@@ -5690,6 +5979,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Edita un proyecto del que eres propietario (projectId y data).",
    "policyKey": "projects.project.update",
    "title": "Actualizar proyecto",
    "capabilityId": "runly.projects:projects.project.update",
@@ -5710,6 +6000,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Agrega un comentario a UNA tarea existente (taskId de la busqueda de tareas).",
    "policyKey": "projects.task.comment",
    "title": "Comentar tarea",
    "capabilityId": "runly.projects:projects.task.comment",
@@ -5729,6 +6020,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Crea una tarea en un proyecto del usuario (debe ser MEMBER u OWNER de ese proyecto). El proyecto se busca por nombre; sin estado indicado usa el estado por defecto del proyecto.",
    "policyKey": "projects.task.create",
    "title": "Crear tarea",
    "capabilityId": "runly.projects:projects.task.create",
@@ -5749,6 +6041,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Elimina una tarea existente (y sus subtareas). Requiere el taskId de projects_list_tasks.",
    "policyKey": "projects.task.delete",
    "title": "Eliminar tarea",
    "capabilityId": "runly.projects:projects.task.delete",
@@ -5768,6 +6061,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Cambia una tarea existente (titulo, estado, asignado, prioridad, fecha de vencimiento). Requiere el taskId de projects_list_tasks; envia solo los campos que cambian.",
    "policyKey": "projects.task.update",
    "title": "Editar tarea",
    "capabilityId": "runly.projects:projects.task.update",
@@ -5788,6 +6082,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Registra tiempo trabajado en una tarea (a nombre del usuario). Requiere el taskId de projects_list_tasks y los minutos (1 a 1440); la fecha es opcional (YYYY-MM-DD, por defecto ahora).",
    "policyKey": "projects.time.log",
    "title": "Registrar tiempo",
    "capabilityId": "runly.projects:projects.time.log",
@@ -5808,6 +6103,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "Consulta Home de factura,facturas: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.purchases",
    "title": "Consulta Home de factura,facturas:",
    "capabilityId": "runly.purchases:home_invoice",
@@ -5827,6 +6123,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "Consulta Home de orden de compra,órdenes de compra: lista, cuenta y agrupa; conserva resultados.",
    "policyKey": "read:runly.purchases",
    "title": "Consulta Home de orden de compra,órdenes de compra:",
    "capabilityId": "runly.purchases:home_order",
@@ -5846,6 +6143,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "purchases_aggregate",
    "policyKey": "read:runly.purchases",
    "title": "purchases_aggregate",
    "capabilityId": "runly.purchases:purchases_aggregate",
@@ -5865,6 +6163,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "purchases_content_read",
    "policyKey": "read:runly.purchases",
    "title": "purchases_content_read",
    "capabilityId": "runly.purchases:purchases_content_read",
@@ -5884,6 +6183,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_content_search",
    "policyKey": "read:runly.purchases",
    "title": "purchases_content_search",
    "capabilityId": "runly.purchases:purchases_content_search",
@@ -5903,6 +6203,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_deep_search",
    "policyKey": "read:runly.purchases",
    "title": "purchases_deep_search",
    "capabilityId": "runly.purchases:purchases_deep_search",
@@ -5922,6 +6223,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "purchases_evidence_read",
    "policyKey": "read:runly.purchases",
    "title": "purchases_evidence_read",
    "capabilityId": "runly.purchases:purchases_evidence_read",
@@ -5941,6 +6243,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_file_versions",
    "policyKey": "read:runly.purchases",
    "title": "purchases_file_versions",
    "capabilityId": "runly.purchases:purchases_file_versions",
@@ -5960,6 +6263,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_files",
    "policyKey": "read:runly.purchases",
    "title": "purchases_files",
    "capabilityId": "runly.purchases:purchases_files",
@@ -5979,6 +6283,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_history",
    "policyKey": "read:runly.purchases",
    "title": "purchases_history",
    "capabilityId": "runly.purchases:purchases_history",
@@ -5998,6 +6303,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Lista las aprobaciones de compras pendientes de decision, con su id, documento, proveedor y motivo.",
    "policyKey": "read:runly.purchases",
    "title": "Lista las aprobaciones de compras pendientes de decision, con su id, documento, proveedor y motivo.",
    "capabilityId": "runly.purchases:purchases_list_approvals",
@@ -6017,6 +6323,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Que hay pendiente en Compras: aprobaciones por decidir, ordenes en borrador, facturas vencidas y ordenes por recibir.",
    "policyKey": "read:runly.purchases",
    "title": "Que hay pendiente en Compras:",
    "capabilityId": "runly.purchases:purchases_pending",
@@ -6036,6 +6343,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "purchases_receipt_read",
    "policyKey": "read:runly.purchases",
    "title": "purchases_receipt_read",
    "capabilityId": "runly.purchases:purchases_receipt_read",
@@ -6055,6 +6363,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_reconcile",
    "policyKey": "read:runly.purchases",
    "title": "purchases_reconcile",
    "capabilityId": "runly.purchases:purchases_reconcile",
@@ -6074,6 +6383,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_relations",
    "policyKey": "read:runly.purchases",
    "title": "purchases_relations",
    "capabilityId": "runly.purchases:purchases_relations",
@@ -6093,6 +6403,7 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
+   "description": "purchases_result_read",
    "policyKey": "read:runly.purchases",
    "title": "purchases_result_read",
    "capabilityId": "runly.purchases:purchases_result_read",
@@ -6112,6 +6423,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_result_source",
    "policyKey": "read:runly.purchases",
    "title": "purchases_result_source",
    "capabilityId": "runly.purchases:purchases_result_source",
@@ -6131,6 +6443,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_schema",
    "policyKey": "read:runly.purchases",
    "title": "purchases_schema",
    "capabilityId": "runly.purchases:purchases_schema",
@@ -6150,6 +6463,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Busca expedientes, solicitudes, cotizaciones, ordenes, recepciones o facturas de compras por numero, proveedor o estado. En ordenes, recepciones y facturas tambien encuentra el documento por el numero de activo, serie, m",
    "policyKey": "read:runly.purchases",
    "title": "Busca expedientes, solicitudes, cotizaciones, ordenes, recepciones o facturas de compras por numero, proveedor",
    "capabilityId": "runly.purchases:purchases_search_documents",
@@ -6169,6 +6483,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_select",
    "policyKey": "read:runly.purchases",
    "title": "purchases_select",
    "capabilityId": "runly.purchases:purchases_select",
@@ -6188,6 +6503,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_select_result",
    "policyKey": "read:runly.purchases",
    "title": "purchases_select_result",
    "capabilityId": "runly.purchases:purchases_select_result",
@@ -6207,6 +6523,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_selection_derive",
    "policyKey": "read:runly.purchases",
    "title": "purchases_selection_derive",
    "capabilityId": "runly.purchases:purchases_selection_derive",
@@ -6226,6 +6543,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_selection_from_source",
    "policyKey": "read:runly.purchases",
    "title": "purchases_selection_from_source",
    "capabilityId": "runly.purchases:purchases_selection_from_source",
@@ -6245,6 +6563,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_selection_read",
    "policyKey": "read:runly.purchases",
    "title": "purchases_selection_read",
    "capabilityId": "runly.purchases:purchases_selection_read",
@@ -6264,6 +6583,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_selection_release",
    "policyKey": "read:runly.purchases",
    "title": "purchases_selection_release",
    "capabilityId": "runly.purchases:purchases_selection_release",
@@ -6283,6 +6603,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_selection_renew",
    "policyKey": "read:runly.purchases",
    "title": "purchases_selection_renew",
    "capabilityId": "runly.purchases:purchases_selection_renew",
@@ -6302,6 +6623,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "purchases_source",
    "policyKey": "read:runly.purchases",
    "title": "purchases_source",
    "capabilityId": "runly.purchases:purchases_source",
@@ -6321,6 +6643,7 @@
    "detail": "runtime=selection-bound; module outside the read pilot or denied"
   },
   {
+   "description": "Totales exactos de compras (facturadas u ordenadas), comparados contra el periodo anterior de la misma duracion (por defecto, este trimestre vs el anterior). Agrupa por proveedor, mes o estado.",
    "policyKey": "read:runly.purchases",
    "title": "Totales exactos de compras (facturadas u ordenadas), comparados contra el periodo anterior de la misma duracio",
    "capabilityId": "runly.purchases:purchases_spend_summary",
@@ -6340,6 +6663,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Aprueba o rechaza una aprobacion de compras pendiente. Requiere el approvalId de purchases_list_approvals. Las aprobaciones de compras no estan asignadas a una persona especifica: cualquiera con permiso para decidir pued",
    "policyKey": "purchases.approval.decide",
    "title": "Decidir aprobacion de compra",
    "capabilityId": "runly.purchases:purchases.approval.decide",
@@ -6359,6 +6683,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "purchases.documents.create_from_source",
    "policyKey": "purchases.documents.create_from_source",
    "title": "purchases documents create from source",
    "capabilityId": "runly.purchases:purchases.documents.create_from_source",
@@ -6378,6 +6703,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "Registra en lote (hasta 50 por propuesta) órdenes de compra y facturas de proveedor, por ejemplo filas de un Excel o datos leídos de PDFs, remisiones o actas. Si el folio ya existe (las facturas también por proveedor) se",
    "policyKey": "purchases.documents.import",
    "title": "purchases documents import",
    "capabilityId": "runly.purchases:purchases.documents.import",
@@ -6397,6 +6723,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "Crea uno o varios inventarios (uno por pieza, con su serie o numero de activo) desde un concepto de bienes de una orden de compra o factura, y los deja vinculados al documento. Si el documento tiene varios conceptos de b",
    "policyKey": "purchases.inventory.create_from_document",
    "title": "Crear inventarios desde compra",
    "capabilityId": "runly.purchases:purchases.inventory.create_from_document",
@@ -6416,6 +6743,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Vincula inventarios que ya existen a una orden de compra o factura, buscandolos por numero de serie, numero de activo o folio exactos.",
    "policyKey": "purchases.inventory.link_existing",
    "title": "Vincular inventarios a compra",
    "capabilityId": "runly.purchases:purchases.inventory.link_existing",
@@ -6435,6 +6763,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "Crea una orden de compra EN BORRADOR (no la emite ni paga). supplier es el nombre del proveedor; lines las partidas.",
    "policyKey": "purchases.order.create",
    "title": "Crear orden de compra",
    "capabilityId": "runly.purchases:purchases.order.create",
@@ -6454,6 +6783,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Edita una orden de compra en BORRADOR (fechas, notas, proveedor, partidas). Las ordenes emitidas no se editan aqui.",
    "policyKey": "purchases.order.update",
    "title": "Actualizar orden de compra",
    "capabilityId": "runly.purchases:purchases.order.update",
@@ -6473,6 +6803,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Registra la recepcion completa (todas las cantidades pendientes) de una orden de compra emitida. Requiere el orderId o numero de orden de purchases_search_documents.",
    "policyKey": "purchases.receipt.create",
    "title": "Registrar recepcion de compra",
    "capabilityId": "runly.purchases:purchases.receipt.create",
@@ -6492,6 +6823,7 @@
    "detail": "MirAI panel action"
   },
   {
+   "description": "purchases.records.append_lines",
    "policyKey": "purchases.records.append_lines",
    "title": "purchases records append lines",
    "capabilityId": "runly.purchases:purchases.records.append_lines",
@@ -6511,6 +6843,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "purchases.records.command",
    "policyKey": "purchases.records.command",
    "title": "purchases records command",
    "capabilityId": "runly.purchases:purchases.records.command",
@@ -6530,6 +6863,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "purchases.records.create",
    "policyKey": "purchases.records.create",
    "title": "purchases records create",
    "capabilityId": "runly.purchases:purchases.records.create",
@@ -6549,6 +6883,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "purchases.records.update",
    "policyKey": "purchases.records.update",
    "title": "purchases records update",
    "capabilityId": "runly.purchases:purchases.records.update",
@@ -6568,6 +6903,7 @@
    "detail": "bulk / selection or receipt bound / external effects"
   },
   {
+   "description": "Crea una solicitud de compra en borrador (sin conceptos de linea; se completan despues en Compras).",
    "policyKey": "purchases.request.create",
    "title": "Crear solicitud de compra",
    "capabilityId": "runly.purchases:purchases.request.create",
@@ -6588,6 +6924,7 @@
    "detail": "MirAI proposal executor"
   },
   {
+   "description": "studio_apply_changes",
    "policyKey": "studio_apply_changes",
    "title": "studio apply changes",
    "capabilityId": "runly.studio:studio_apply_changes",
@@ -6608,6 +6945,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Contrato, fuentes, variantes y guía de documentos editables.",
    "policyKey": "read:runly.studio",
    "title": "Contrato, fuentes, variantes y guía de documentos editables.",
    "capabilityId": "runly.studio:studio_composition_guide",
@@ -6627,6 +6965,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "studio_create_design",
    "policyKey": "studio_create_design",
    "title": "studio create design",
    "capabilityId": "runly.studio:studio_create_design",
@@ -6647,6 +6986,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Diseño accesible, documento completo, revisión y permisos.",
    "policyKey": "read:runly.studio",
    "title": "Diseño accesible, documento completo, revisión y permisos.",
    "capabilityId": "runly.studio:studio_design_detail",
@@ -6666,6 +7006,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Buscar diseños accesibles. Devuelve una página de metadatos y enlaces.",
    "policyKey": "read:runly.studio",
    "title": "Buscar diseños accesibles.",
    "capabilityId": "runly.studio:studio_designs",
@@ -6685,6 +7026,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Buscar iconos con licencia; iconId devuelve detalle y geometría editable del catálogo.",
    "policyKey": "read:runly.studio",
    "title": "Buscar iconos con licencia; iconId devuelve detalle y geometría editable del catálogo.",
    "capabilityId": "runly.studio:studio_icon_search",
@@ -6704,6 +7046,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Imágenes autorizadas mediante Files; solo metadatos y fileAssetId, sin URLs.",
    "policyKey": "read:runly.studio",
    "title": "Imágenes autorizadas mediante Files; solo metadatos y fileAssetId, sin URLs.",
    "capabilityId": "runly.studio:studio_media",
@@ -6723,6 +7066,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Resumen autorizado de Studio, recuentos por alcance y contrato vigente.",
    "policyKey": "read:runly.studio",
    "title": "Resumen autorizado de Studio, recuentos por alcance y contrato vigente.",
    "capabilityId": "runly.studio:studio_overview",
@@ -6742,6 +7086,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Revisión informativa de geometría, tipografía y contraste, sin rasterización.",
    "policyKey": "read:runly.studio",
    "title": "Revisión informativa de geometría, tipografía y contraste, sin rasterización.",
    "capabilityId": "runly.studio:studio_review_design",
@@ -6761,6 +7106,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Documento y permisos de una plantilla autorizada.",
    "policyKey": "read:runly.studio",
    "title": "Documento y permisos de una plantilla autorizada.",
    "capabilityId": "runly.studio:studio_template_detail",
@@ -6780,6 +7126,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "studio_template_publish",
    "policyKey": "studio_template_publish",
    "title": "studio template publish",
    "capabilityId": "runly.studio:studio_template_publish",
@@ -6800,6 +7147,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "studio_template_save",
    "policyKey": "studio_template_save",
    "title": "studio template save",
    "capabilityId": "runly.studio:studio_template_save",
@@ -6819,6 +7167,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "studio_template_update",
    "policyKey": "studio_template_update",
    "title": "studio template update",
    "capabilityId": "runly.studio:studio_template_update",
@@ -6838,6 +7187,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Plantillas Runly, personales propias y empresariales autorizadas.",
    "policyKey": "read:runly.studio",
    "title": "Plantillas Runly, personales propias y empresariales autorizadas.",
    "capabilityId": "runly.studio:studio_templates",
@@ -6857,6 +7207,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "studio_update_design",
    "policyKey": "studio_update_design",
    "title": "studio update design",
    "capabilityId": "runly.studio:studio_update_design",
@@ -6877,6 +7228,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "Bloques disponibles para las páginas. Sin types: lista compacta (campo:tipo/opciones). Con types: detalle con defaultProps para escribir esos bloques. Incluye el formato de sections y la guía de diseño.",
    "policyKey": "read:runly.website",
    "title": "Bloques disponibles para las páginas.",
    "capabilityId": "runly.website:website_block_catalog",
@@ -6896,6 +7248,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Imágenes públicas de la empresa con URL permanente, aptas para páginas y productos.",
    "policyKey": "read:runly.website",
    "title": "Imágenes públicas de la empresa con URL permanente, aptas para páginas y productos.",
    "capabilityId": "runly.website:website_media",
@@ -6915,6 +7268,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Sitio de la empresa, tema, páginas (rutas y estado) y datos del negocio. Punto de partida para crear o editar el sitio.",
    "policyKey": "read:runly.website",
    "title": "Sitio de la empresa, tema, páginas (rutas y estado) y datos del negocio.",
    "capabilityId": "runly.website:website_overview",
@@ -6934,6 +7288,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Página con su borrador en formato sections, para editarla y reenviarla completa con website.pages.draft.",
    "policyKey": "read:runly.website",
    "title": "Página con su borrador en formato sections, para editarla y reenviarla completa con website.pages.draft.",
    "capabilityId": "runly.website:website_page_detail",
@@ -6953,6 +7308,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "Historial de releases inmutables del sitio.",
    "policyKey": "read:runly.website",
    "title": "Historial de releases inmutables del sitio.",
    "capabilityId": "runly.website:website_releases",
@@ -6972,6 +7328,7 @@
    "detail": "runtime=service-read; module outside the read pilot or denied"
   },
   {
+   "description": "website.pages.draft",
    "policyKey": "website.pages.draft",
    "title": "website pages draft",
    "capabilityId": "runly.website:website.pages.draft",
@@ -6992,6 +7349,7 @@
    "detail": "single-record prepare/execute exists; module not in the requested set"
   },
   {
+   "description": "website.pages.publish",
    "policyKey": "website.pages.publish",
    "title": "website pages publish",
    "capabilityId": "runly.website:website.pages.publish",
@@ -7011,6 +7369,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "website.publication.rollback",
    "policyKey": "website.publication.rollback",
    "title": "website publication rollback",
    "capabilityId": "runly.website:website.publication.rollback",
@@ -7030,6 +7389,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "website.publication.unpublish",
    "policyKey": "website.publication.unpublish",
    "title": "website publication unpublish",
    "capabilityId": "runly.website:website.publication.unpublish",
@@ -7049,6 +7409,7 @@
    "detail": "blocked by policy pattern"
   },
   {
+   "description": "website.site.setup",
    "policyKey": "website.site.setup",
    "title": "website site setup",
    "capabilityId": "runly.website:website.site.setup",
