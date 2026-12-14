@@ -1,0 +1,63 @@
+{
+ "checks": [
+  "API: user without permissions gets 403 on read and write",
+  "API: catalog from the server, restricted entries not configurable",
+  "desktop-light: instance + company flows, no overflow, contrast clean",
+  "desktop-dark: instance + company flows, no overflow, contrast clean",
+  "phone-light: instance + company flows, no overflow, contrast clean",
+  "phone-dark: instance + company flows, no overflow, contrast clean",
+  "company cannot switch on what the instance has not enabled (disabled switch with reason)",
+  "infrastructure block: notice + locked switch, panel enable does not widen it",
+  "user without permission never sees the Capacidades section"
+ ],
+ "contrast": [
+  {
+   "tag": "desktop-light",
+   "n": "instance",
+   "scanned": 89,
+   "failures": 0
+  },
+  {
+   "tag": "desktop-light",
+   "n": "company",
+   "scanned": 57,
+   "failures": 0
+  },
+  {
+   "tag": "desktop-dark",
+   "n": "instance",
+   "scanned": 89,
+   "failures": 0
+  },
+  {
+   "tag": "desktop-dark",
+   "n": "company",
+   "scanned": 57,
+   "failures": 0
+  },
+  {
+   "tag": "phone-light",
+   "n": "instance",
+   "scanned": 82,
+   "failures": 0
+  },
+  {
+   "tag": "phone-light",
+   "n": "company",
+   "scanned": 64,
+   "failures": 0
+  },
+  {
+   "tag": "phone-dark",
+   "n": "instance",
+   "scanned": 82,
+   "failures": 0
+  },
+  {
+   "tag": "phone-dark",
+   "n": "company",
+   "scanned": 64,
+   "failures": 0
+  }
+ ]
+}

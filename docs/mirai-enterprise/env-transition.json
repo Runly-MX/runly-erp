@@ -1,0 +1,50 @@
+[
+ {
+  "case": "unset",
+  "writesNoPanel": 6,
+  "stagedNoPanel": 0,
+  "writesPanelAllOn": 31,
+  "stagedPanelAllOn": 25,
+  "readModules": 6
+ },
+ {
+  "case": "empty value",
+  "writesNoPanel": 6,
+  "stagedNoPanel": 0,
+  "writesPanelAllOn": 31,
+  "stagedPanelAllOn": 25,
+  "readModules": 6
+ },
+ {
+  "case": "explicit: the six",
+  "writesNoPanel": 6,
+  "stagedNoPanel": 0,
+  "writesPanelAllOn": 6,
+  "stagedPanelAllOn": 0,
+  "readModules": 6
+ },
+ {
+  "case": "explicit: one certified only",
+  "writesNoPanel": 1,
+  "stagedNoPanel": 0,
+  "writesPanelAllOn": 1,
+  "stagedPanelAllOn": 0,
+  "readModules": 1
+ },
+ {
+  "case": "explicit: unknown ids",
+  "writesNoPanel": 1,
+  "stagedNoPanel": 0,
+  "writesPanelAllOn": 1,
+  "stagedPanelAllOn": 0,
+  "readModules": 2
+ },
+ {
+  "case": "explicit: restricted + delete",
+  "writesNoPanel": 1,
+  "stagedNoPanel": 0,
+  "writesPanelAllOn": 1,
+  "stagedPanelAllOn": 0,
+  "readModules": 1
+ }
+]

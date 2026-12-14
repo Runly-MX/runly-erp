@@ -52,6 +52,7 @@ export function AiCapabilitiesPanel({ token, company = false, scopeKey }) {
   const q = filter.q.trim().toLowerCase();
   const visible = data.modules.map((m) => ({ ...m, items: m.items.filter((i) => (filter.kind === "all" || i.kind === filter.kind) && (!q || `${i.title} ${i.description} ${m.label} ${i.id}`.toLowerCase().includes(q))) })).filter((m) => m.items.length || (!q && filter.kind === "all" && m.registeredOnly));
   const s = data.summary, env = data.env;
+  const configurable = items.filter((i) => i.configurable).length, restricted = items.length - configurable;
 
   return (
     <div className="space-y-4">
@@ -61,7 +62,7 @@ export function AiCapabilitiesPanel({ token, company = false, scopeKey }) {
             <div key={l} className="rounded-md border border-[hsl(var(--border))] p-3"><p className="text-xs text-[hsl(var(--muted-foreground))]">{l}</p><p className="text-xl font-semibold">{v}</p></div>
           ))}
         </div>
-        <p className="mt-3 text-xs text-[hsl(var(--muted-foreground))]">El registro universal tiene {s.registered} capacidades ({s.registeredModification} de modificación); {s.listed} son administrables aquí. El resto no es ejecutable desde MirAI. Toda escritura exige confirmación humana y los permisos del usuario.</p>
+        <p className="mt-3 text-xs text-[hsl(var(--muted-foreground))]">El registro universal tiene {s.registered} capacidades ({s.registeredModification} de modificación); {configurable} se administran aquí; {restricted} más se muestran como restringidas o bloqueadas y no se pueden activar. El resto no es ejecutable desde MirAI. Toda escritura exige confirmación humana y los permisos del usuario.</p>
       </SectionCard>
 
       {(!env.writesMaster || !env.readsMaster || env.writeList.length > 0 || env.readModules.length > 0) && (
@@ -75,8 +76,8 @@ export function AiCapabilitiesPanel({ token, company = false, scopeKey }) {
       )}
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="min-w-0 flex-1"><SearchInput value={filter.q} onChange={(v) => setFilter((f) => ({ ...f, q: typeof v === "string" ? v : v?.target?.value ?? "" }))} onClear={() => setFilter((f) => ({ ...f, q: "" }))} placeholder="Buscar módulo u operación" /></div>
-        <SegmentedControl ariaLabel="Tipo de operación" value={filter.kind} onChange={(kind) => setFilter((f) => ({ ...f, kind }))} options={KINDS} />
+        <div className="w-full min-w-0 md:flex-1"><SearchInput value={filter.q} onChange={(v) => setFilter((f) => ({ ...f, q: typeof v === "string" ? v : v?.target?.value ?? "" }))} onClear={() => setFilter((f) => ({ ...f, q: "" }))} placeholder="Buscar módulo u operación" /></div>
+        <div className="w-full md:w-72 md:shrink-0"><SegmentedControl ariaLabel="Tipo de operación" value={filter.kind} onChange={(kind) => setFilter((f) => ({ ...f, kind }))} options={KINDS} /></div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-[hsl(var(--muted-foreground))]">Perfil rápido</span>

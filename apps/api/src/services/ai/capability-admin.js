@@ -11,6 +11,8 @@ import { settingsRevision } from "./ai-admin-diagnostics.js";
 const stub = () => new Proxy(function () {}, { get: (_t, k) => (k === "then" ? undefined : stub()), apply: () => stub() });
 let cached = null;
 
+// Registry names without a Spanish label ("lms section delete") read as their description's first sentence.
+const spanishTitle = (title, description) => (/^[a-z0-9_. -]+$/.test(title ?? "") && description ? String(description).split(/(?<=[.:])\s/)[0].replace(/[.:]$/, "").slice(0, 80) : title);
 const SHOWN_WRITE = new Set(["certified", "integrated-staged", "restricted", "blocked", "existing-unverified", "unverified"]);
 
 // Static (code-level) catalog: grouped by module. Reads are one switch per module (they share one executor and one privacy scan).
@@ -31,7 +33,7 @@ export function capabilityCatalog() {
     }
     if (!SHOWN_WRITE.has(r.status)) { m.registeredOnly++; continue; }
     const tier = tierOf(r.policyKey);
-    m.items.push({ id: r.policyKey, capabilityId: r.capabilityId, title: r.title, description: r.description, kind: "write", operation: r.operation, entity: r.entity, permissions: r.permissions, tier, configurable: ["certified", "staged"].includes(tier), mcp: r.mcp });
+    m.items.push({ id: r.policyKey, capabilityId: r.capabilityId, title: spanishTitle(r.title, r.description), description: r.description, kind: "write", operation: r.operation, entity: r.entity, permissions: r.permissions, tier, configurable: ["certified", "staged"].includes(tier), mcp: r.mcp });
   }
   for (const [moduleKey, u] of readUnits) {
     u.description = `${u.count} consultas de solo lectura sobre ${modules.get(moduleKey).label.toLowerCase()}.`;
