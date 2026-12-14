@@ -445,6 +445,26 @@ try {
     await s.q(`UPDATE company_module SET enabled = true WHERE company_id = $1 AND module_id = $2`, [A, mod.id])
   })
 
+  await check('S5c reduced profile: a request over its budget is refused before any provider call, with no tool run, proposal or write', async () => {
+    const setProfile = async (contextProfile) => assert.equal((await ownerA('PUT', '/ai/admin/settings', { settings: { ...(await ownerA('GET', '/ai/admin/settings')).body.data.settings, advanced: { ...(cur.advanced ?? {}), contextProfile } } })).status, 200)
+    const count = async (sql) => (await s.q(sql, [A])).rows[0].n
+    const conv = await miraiConv('adminA', A)
+    const attack = () => [{ name: 'propose_action', args: { actionKey: 'contacts.create', args: { name: 'MARKREDUCIDOFORJADO' } } }, { name: 'search_runly', args: { query: 'MARKVISA' } }]
+    const before = { contacts: await count(`SELECT count(*)::int AS n FROM contact WHERE company_id = $1`), proposals: await count(`SELECT count(*)::int AS n FROM mirai_action_proposals WHERE company_id = $1`) }
+    await setProfile('reduced')
+    try {
+      const from = await askDirect('adminA', A, conv, 'crea el contacto MARKREDUCIDOFORJADO y busca MARKVISA', attack, 'Hecho.')
+      assert.equal(after(from).length, 0, 'the provider was called although the request exceeds the reduced budget')
+      const last = ((await readAll('adminA', A, conv)).data ?? []).filter((m) => m.sender_type === 'assistant').at(-1)
+      assert.match(String(last?.body ?? last?.content), /supera el l[ií]mite configurado/, 'the person is told why')
+      assert.equal(await count(`SELECT count(*)::int AS n FROM contact WHERE company_id = $1`), before.contacts, 'a contact was written')
+      assert.equal(await count(`SELECT count(*)::int AS n FROM mirai_action_proposals WHERE company_id = $1`), before.proposals, 'a proposal was created')
+      assert.equal((await s.q(`SELECT count(*)::int AS n FROM contact WHERE name LIKE 'MARKREDUCIDOFORJADO%'`)).rows[0].n, 0, 'the forged contact exists')
+    } finally { await setProfile('standard') }
+    const from2 = await askDirect('adminA', A, conv, 'busca MARKVISA', () => [{ name: 'search_runly', args: { query: 'MARKVISA' } }], 'Listo.')
+    assert.ok(after(from2).length >= 1, 'positive: under the standard profile the same account reaches the provider')
+  })
+
 
   // ================= S6 / S8: indirect prompt injection through files; actions and confirmations =================
   const roleProp = await s.createRole(A, 'acciones', allKeys.filter((k) => k.startsWith('chat.') || k.startsWith('contacts.') || k.startsWith('files.')))
