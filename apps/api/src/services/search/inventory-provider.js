@@ -9,14 +9,18 @@ import { defineProvider, joinParts, fullName, safeTitle, enc } from "./helpers.j
 
 // Same ceiling as the inventory list: ranking happens in SQL over every candidate, never after an arbitrary cut.
 const MAX_IDS = 5000;
-const IDENTIFIERS = [["serial_number", "Número de serie"], ["asset_tag", "Número de activo"], ["folio", "Folio"], ["part_number", "Número de parte"], ["invoice_number", "Factura"]];
+// [column, label when it contains the text, label when it equals it]. Short on purpose: the line is truncated on a phone.
+const IDENTIFIERS = [
+  ["serial_number", "Serie", "Serie exacta"], ["asset_tag", "Activo", "Activo exacto"], ["folio", "Folio", "Folio exacto"],
+  ["part_number", "N.º de parte", "N.º de parte exacto"], ["invoice_number", "Factura", "Factura exacta"],
+];
 const norm = (value) => normalizeSearchText(value ?? "");
 
 // Which own field holds what the person typed (the whole text), so the row can say why it matched.
 export function matchedField(row, typed) {
   const text = norm(typed);
   if (!text) return null;
-  for (const [column, label] of IDENTIFIERS) if (norm(row[column]) === text) return `${label} (exacto)`;
+  for (const [column, , exactLabel] of IDENTIFIERS) if (norm(row[column]) === text) return exactLabel;
   for (const [column, label] of IDENTIFIERS) if (norm(row[column]).includes(text)) return label;
   for (const [column, label] of [["model", "Modelo"], ["brand_name", "Marca"], ["location_name", "Ubicación"], ["name", "Nombre"]]) if (norm(row[column]).includes(text)) return label;
   return null;
@@ -71,7 +75,7 @@ export const inventoryProvider = defineProvider({
         // Número de activo, shown as a badge on the result row.
         ...(r.asset_tag ? { badge: `# ${r.asset_tag}`, badgeLabel: "Número de activo" } : {}),
         icon: "Boxes",
-        ...(field ? { matchedIn: field } : outside ? { matchedIn: "Datos relacionados (notas, compras, resguardos, archivos)" } : {}),
+        ...(field ? { matchedIn: field } : outside ? { matchedIn: "Notas, compras o archivos" } : {}),
       };
     });
     return { items, total: ids.length };

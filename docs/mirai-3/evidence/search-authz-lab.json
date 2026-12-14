@@ -1,0 +1,75 @@
+{
+  "at": "2026-12-14T14:14:47.755Z",
+  "results": [
+    {
+      "name": "alice no localiza una serie exacta de un area ajena",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "alice no la localiza por fragmento ni por activo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "alice localiza la serie exacta de su area",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "alice localiza su equipo propio aunque este en otra area (regla own)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "la etiqueta S/N tampoco filtra el area",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "otra empresa con la misma serie no ve el equipo de X",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "un usuario sin permiso de inventario falla cerrado",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runSearch sin permiso no devuelve el grupo de inventario",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runSearch con permiso y area ajena no devuelve la serie",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lista: total y paginacion con 130 coincidencias",
+      "ok": true,
+      "detail": "total=130 p1=50 p3=30"
+    },
+    {
+      "name": "lista: serie exacta devuelve ese equipo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lista: el filtro de estado sigue aplicando sobre una serie exacta",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lista: el alcance por area sigue aplicando sobre una serie exacta",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lista: un administrador si la ve",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
