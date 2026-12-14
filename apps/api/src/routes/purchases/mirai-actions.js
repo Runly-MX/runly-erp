@@ -24,6 +24,7 @@
 //     common "ya llego la orden completa" case); a partial receipt still
 //     requires the Recepciones screen.
 import { z } from "zod";
+import { planReceipt } from "../../services/purchase-receipts-service.js";
 
 const PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"];
 const optText = (max) => z.string().trim().max(max).nullable().optional();
@@ -44,6 +45,8 @@ const registerReceiptArgs = z.object({
   orderId: z.string().min(1).optional(),
   orderNumber: z.string().trim().min(1).max(40).optional(),
   notes: optText(2000),
+  // Partial reception: lineNumber is the position shown by purchases_order_detail; omit `lines` to receive everything still pending.
+  lines: z.array(z.object({ lineNumber: z.number().int().min(1).max(500).optional(), orderLineId: z.string().min(1).optional(), quantity: z.number().positive() }).refine((l) => l.lineNumber || l.orderLineId)).min(1).max(200).optional(),
 });
 
 export function createPurchasesMiraiActions({ prisma, procurement, receipts }) {
@@ -93,7 +96,7 @@ export function createPurchasesMiraiActions({ prisma, procurement, receipts }) {
     },
     async execute(input, actx) {
       const request = await procurement.createRequest(actx.companyId, actx.actorProfileId, input);
-      return { id: request.id, summary: `Solicitud de compra creada: ${request.number} (${request.title})`, link: `/app/m/runly.purchases/requests/${request.id}` };
+      return { id: request.id, summary: `Solicitud de compra creada: ${request.number} (${request.title})`, link: `/app/m/runly.purchases/purchases/requests/${request.id}` };
     },
   };
 
@@ -144,10 +147,10 @@ export function createPurchasesMiraiActions({ prisma, procurement, receipts }) {
     operation: "create",
     label: "Registrar recepcion de compra",
     permission: "purchases.receipt.create",
-    description: "Registra la recepcion completa (todas las cantidades pendientes) de una orden de compra emitida. Requiere el orderId o numero de orden de purchases_search_documents.",
+    description: "Registra la recepcion de una orden de compra emitida: completa (todas las cantidades pendientes) o parcial indicando lines [{lineNumber, quantity}] (lineNumber de purchases_order_detail). Cambia el estado de la orden y las cantidades recibidas; no crea inventario ni asientos. Requiere orderId o numero de orden.",
     parameters: {
       type: "object",
-      properties: { orderId: { type: "string" }, orderNumber: { type: "string" }, notes: { type: "string" } },
+      properties: { orderId: { type: "string" }, orderNumber: { type: "string" }, notes: { type: "string" }, lines: { type: "array", items: { type: "object", properties: { lineNumber: { type: "integer" }, quantity: { type: "number" } }, required: ["quantity"] } } },
     },
     async prepare(args, actx) {
       const parsed = registerReceiptArgs.safeParse(args);
@@ -157,25 +160,39 @@ export function createPurchasesMiraiActions({ prisma, procurement, receipts }) {
       if (found.error) return { error: found.error };
       const { order } = found;
       if (!["ISSUED", "PARTIALLY_RECEIVED"].includes(order.status)) return { error: "Solo se pueden recibir ordenes emitidas." };
-      const orderLines = await prisma.purchaseLine.findMany({ where: { companyId: actx.companyId, ownerType: "PURCHASE_ORDER", ownerId: order.id } });
-      const pending = orderLines
-        .map((line) => ({ orderLineId: line.id, description: line.description, quantity: Math.round((Number(line.quantity) - Number(line.receivedQuantity)) * 10000) / 10000 }))
-        .filter((line) => line.quantity > 0);
-      if (!pending.length) return { error: "Esa orden ya fue recibida por completo." };
+      const orderLines = (await prisma.purchaseLine.findMany({ where: { companyId: actx.companyId, ownerType: "PURCHASE_ORDER", ownerId: order.id }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }));
+      const round = (v) => Math.round(v * 10000) / 10000;
+      let requested;
+      if (a.lines) {
+        requested = [];
+        for (const l of a.lines) {
+          const target = l.orderLineId ? orderLines.find((x) => x.id === l.orderLineId) : orderLines[l.lineNumber - 1];
+          if (!target) return { error: `La orden tiene ${orderLines.length} partida(s); no existe la partida ${l.lineNumber ?? l.orderLineId}.` };
+          requested.push({ orderLineId: target.id, quantity: l.quantity });
+        }
+      } else {
+        requested = orderLines.map((line) => ({ orderLineId: line.id, quantity: round(Number(line.quantity) - Number(line.receivedQuantity)) })).filter((line) => line.quantity > 0);
+        if (!requested.length) return { error: "Esa orden ya fue recibida por completo." };
+      }
+      let plan;
+      try { plan = planReceipt(orderLines, requested); } catch (error) { return { error: error.message }; } // same math and over-receipt guard the service applies on confirm
+      const byId = new Map(orderLines.map((l, i) => [l.id, { l, n: i + 1 }]));
       return {
-        input: { orderId: order.id, lines: pending.map(({ orderLineId, quantity }) => ({ orderLineId, quantity })), notes: a.notes ?? null },
+        input: { orderId: order.id, lines: plan.lines.map((u) => ({ orderLineId: u.lineId, quantity: u.quantity })), notes: a.notes ?? null },
+        targetId: order.id,
         preview: {
           title: "Registrar recepcion",
           fields: [
             { label: "Orden", value: order.number },
-            ...pending.map((line) => ({ label: line.description || "Concepto", value: `${line.quantity}` })),
+            ...plan.lines.map((u) => { const { l, n } = byId.get(u.lineId); return { label: `Partida ${n}: ${l.description || "Concepto"}`, value: `recibe ${u.quantity} (acumulado ${u.receivedQuantity} de ${round(Number(l.quantity))}${l.unit ? ` ${l.unit}` : ""})` }; }),
+            { label: "Estado resultante de la orden", value: plan.orderStatus === "RECEIVED" ? "Recibida por completo" : "Parcialmente recibida" },
           ],
         },
       };
     },
     async execute(input, actx) {
       const receipt = await receipts.create(actx.companyId, actx.actorProfileId, input);
-      return { id: receipt.id, summary: `Recepcion ${receipt.number} registrada.`, link: `/app/m/runly.purchases/receipts/${receipt.id}` };
+      return { id: receipt.id, summary: `Recepcion ${receipt.number} registrada.`, link: `/app/m/runly.purchases/purchases/receipts/${receipt.id}` };
     },
   };
 

@@ -5,15 +5,16 @@
 // inbox and a spend summary with period comparison. Aggregates are computed
 // in SQL/Prisma or exact JS arithmetic over the filtered rows, never left
 // for the model to add up from a partial list.
+import { Prisma } from "@prisma/client";
 import { toLocalIso } from "@runly/core";
-import { KINDS, num, supplierNames } from "../../services/purchases-shared.js";
+import { KINDS, supplierNames } from "../../services/purchases-shared.js";
 import { hasCapability } from "../../services/purchases-service.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
 
 const LIST_MAX = 30;
 const CASE_GATE = ["requests", "quotes", "approvals"];
 const SEARCHABLE_KINDS = ["requests", "quotes", "orders", "receipts", "invoices", "cases"];
-const SPEND_KINDS = { invoices: "purchaseInvoice", orders: "purchaseOrder" };
+const day = (v) => v.toISOString().slice(0, 10); // eslint-disable-line no-restricted-syntax -- UTC-midnight DATE bounds
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function gateFor(kind) {
@@ -46,26 +47,16 @@ function resolveRange(from, to) {
   return { current: { start, end }, previous: { start: prevStart, end: start } };
 }
 
-function sumByDimension(rows, dimension, names) {
-  const groups = new Map();
-  let total = 0;
-  for (const row of rows) {
-    const amount = num(row.total);
-    total += amount;
-    const key = dimension === "supplier" ? (names.get(row.supplierId) ?? "(sin proveedor)")
-      : dimension === "status" ? row.status
-      : String(row.issueDate ?? "").slice(0, 7);
-    const currency = row.currency ?? "MXN";
-    const groupKey = `${key}|${currency}`;
-    groups.set(groupKey, (groups.get(groupKey) ?? 0) + amount);
-  }
-  const grupos = [...groups.entries()]
-    .map(([key, amount]) => {
-      const [grupo, moneda] = key.split("|");
-      return { grupo, moneda, total: Math.round(amount * 100) / 100 };
-    })
-    .sort((a, b) => b.total - a.total);
-  return { total: Math.round(total * 100) / 100, grupos };
+// Totals stay per currency: different currencies are never added. `rows` come from SQL aggregation (one row per group + currency).
+const money = (v) => new Prisma.Decimal(v ?? 0).toFixed(2);
+function foldGroups(rows, names) {
+  const totals = new Map();
+  const grupos = rows.map((r) => {
+    const t = totals.get(r.currency) ?? { moneda: r.currency, total: new Prisma.Decimal(0), pagado: new Prisma.Decimal(0), documentos: 0 };
+    t.total = t.total.plus(r.total ?? 0); t.pagado = t.pagado.plus(r.paid ?? 0); t.documentos += Number(r.n); totals.set(r.currency, t);
+    return { grupo: r.grp == null ? "(sin dato)" : (names?.get(r.grp) ?? String(r.grp)), moneda: r.currency, total: money(r.total), pagado: r.paid == null ? undefined : money(r.paid), documentos: Number(r.n) };
+  }).sort((x, y) => x.moneda.localeCompare(y.moneda) || Number(y.total) - Number(x.total));
+  return { totalesPorMoneda: [...totals.values()].map((t) => ({ moneda: t.moneda, total: money(t.total), pagado: t.pagado.isZero() && !rows.some((r) => r.paid != null) ? undefined : money(t.pagado), documentos: t.documentos })), grupos };
 }
 
 export function createPurchasesMiraiQueries({ prisma, workflow, procurement, listing, assistantContext, publicLookup = createPublicLookup({ env: process.env }) }) {
@@ -190,24 +181,24 @@ export function createPurchasesMiraiQueries({ prisma, workflow, procurement, lis
     async run(args, actx) {
       const caps = await workflow.getCapabilities(actx.companyId).catch(() => ({ capabilities: {} }));
       const kind = ["invoices", "orders"].includes(args?.kind) ? args.kind : (caps.capabilities.invoices !== false ? "invoices" : "orders");
-      const model = SPEND_KINDS[kind];
       const groupBy = ["supplier", "month", "status"].includes(args?.groupBy) ? args.groupBy : "supplier";
       const supplier = await resolveSupplier(actx.companyId, args?.supplierName);
       if (supplier.error) return { error: supplier.error };
       const range = resolveRange(args?.from, args?.to);
       if (range.error) return { error: range.error };
 
-      const select = { supplierId: true, total: true, currency: true, status: true, issueDate: true };
-      const baseWhere = { total: { not: null }, companyId: actx.companyId, status: { notIn: ["CANCELLED", "DRAFT"] }, ...(supplier.supplierId ? { supplierId: supplier.supplierId } : {}) };
-      const [currentRows, previousRows] = await Promise.all([
-        prisma[model].findMany({ where: { ...baseWhere, issueDate: { gte: range.current.start, lt: range.current.end } }, select }),
-        prisma[model].findMany({ where: { ...baseWhere, issueDate: { gte: range.previous.start, lt: range.previous.end } }, select }),
-      ]);
-      const names = await supplierNames(prisma, actx.companyId, [...currentRows, ...previousRows].map((r) => r.supplierId));
-      const actual = sumByDimension(currentRows, groupBy, names);
-      const anterior = sumByDimension(previousRows, groupBy, names);
-      const variacionPct = anterior.total > 0 ? Math.round(((actual.total - anterior.total) / anterior.total) * 10000) / 100 : null;
-      return { documento: kind, actual, anterior, variacionPct };
+      const table = Prisma.raw(kind === "invoices" ? "purchase_invoice" : "purchase_order");
+      const paid = kind === "invoices" ? Prisma.sql`SUM(paid_amount)` : Prisma.sql`NULL::numeric`;
+      const dim = groupBy === "supplier" ? Prisma.sql`supplier_id::text` : groupBy === "status" ? Prisma.sql`status` : Prisma.sql`to_char(issue_date, 'YYYY-MM')`;
+      const period = (r) => prisma.$queryRaw`SELECT ${dim} AS grp, currency, SUM(total) AS total, ${paid} AS paid, COUNT(*) AS n FROM ${table}
+        WHERE company_id = ${actx.companyId}::uuid AND total IS NOT NULL AND status NOT IN ('CANCELLED','DRAFT') AND issue_date >= ${r.start} AND issue_date < ${r.end}
+        ${supplier.supplierId ? Prisma.sql`AND supplier_id = ${supplier.supplierId}::uuid` : Prisma.empty} GROUP BY 1, 2`;
+      const [currentRows, previousRows] = await Promise.all([period(range.current), period(range.previous)]);
+      const names = groupBy === "supplier" ? await supplierNames(prisma, actx.companyId, [...currentRows, ...previousRows].map((r) => r.grp).filter(Boolean)) : null;
+      const actual = foldGroups(currentRows, names), anterior = foldGroups(previousRows, names);
+      const prev = new Map(anterior.totalesPorMoneda.map((t) => [t.moneda, Number(t.total)]));
+      const variacionPorMoneda = actual.totalesPorMoneda.map((t) => ({ moneda: t.moneda, variacionPct: prev.get(t.moneda) > 0 ? Math.round(((Number(t.total) - prev.get(t.moneda)) / prev.get(t.moneda)) * 10000) / 100 : null }));
+      return { documento: kind, significado: kind === "invoices" ? "Importe facturado (y pagado) de facturas no canceladas ni en borrador." : "Importe ORDENADO en ordenes emitidas (no implica recepcion, factura ni pago).", periodo: { actual: [day(range.current.start), day(range.current.end)], anterior: [day(range.previous.start), day(range.previous.end)] }, actual, anterior, variacionPorMoneda };
     },
   };
 

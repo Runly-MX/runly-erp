@@ -12,6 +12,9 @@ const SOURCES = {
   contact: { native: "Contact" },
   hr_employee: { native: "HrEmployee" },
   vehicle: { native: "FleetVehicle" },
+  // Purchases keep their own explicit file join (purchase_file): that join, and nothing inferred from text or OCR, is the relation.
+  purchase_order: { purchase: "PURCHASE_ORDER" },
+  purchase_invoice: { purchase: "PURCHASE_INVOICE" },
 };
 export const ATTACHMENT_ENTITY_TYPES = Object.keys(SOURCES);
 
@@ -24,12 +27,17 @@ export function createEntityAttachments({ prisma, visibility = createFileVisibil
     const add = (id, rank) => { if (!order.has(id)) order.set(id, rank); };
     const can = (key) => admin || permissions?.has?.(key);
     const [joined, native, links] = await Promise.all([
-      source.join
+      source.purchase
+        ? prisma.$queryRaw(Prisma.sql`SELECT f.file_asset_id AS id FROM purchase_file f
+            WHERE f.company_id = ${companyId}::uuid AND f.owner_type = ${source.purchase} AND f.owner_id = ${recordId}::uuid ORDER BY f.created_at LIMIT ${MAX_FILES}`)
+        : source.join
         ? prisma.$queryRaw(Prisma.sql`SELECT f.file_asset_id AS id, f.is_cover AS cover FROM inv_item_file f
             WHERE f.item_id = ${recordId}::uuid ORDER BY f.is_cover DESC, f.sort_order, f.created_at LIMIT ${MAX_FILES}`)
         : [],
-      prisma.$queryRaw(Prisma.sql`SELECT id FROM file_asset WHERE entity_id = ${companyId}::uuid AND entity_type = ${source.native}
-        AND enabled = true AND metadata->>'sourceEntityId' = ${recordId} ORDER BY is_cover DESC, sort_order, created_at LIMIT ${MAX_FILES}`),
+      source.native
+        ? prisma.$queryRaw(Prisma.sql`SELECT id FROM file_asset WHERE entity_id = ${companyId}::uuid AND entity_type = ${source.native}
+          AND enabled = true AND metadata->>'sourceEntityId' = ${recordId} ORDER BY is_cover DESC, sort_order, created_at LIMIT ${MAX_FILES}`)
+        : [],
       prisma.$queryRaw(Prisma.sql`SELECT file_id AS id, permission FROM runly_content.record_link
         WHERE company_id = ${companyId}::uuid AND record_id = ${recordId} ORDER BY created_at LIMIT ${MAX_FILES}`).catch(() => []),
     ]);

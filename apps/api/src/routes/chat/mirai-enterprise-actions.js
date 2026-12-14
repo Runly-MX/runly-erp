@@ -20,6 +20,7 @@ import { createNativeDomainProvider } from "../../services/intelligence/native-d
 import { fingerprint } from "../../mcp/domain-runtime.js";
 import { parameterSchema } from "../../mcp/contracts.js";
 import { transactionClient, wire } from "../../mcp/state.js";
+import { miraiBinding } from "./mirai-execution-scope.js";
 
 const STALE = "El registro cambio despues de preparar la propuesta. Pidelo de nuevo para ver los valores actuales.";
 const uuid = z.string().uuid();
@@ -37,7 +38,7 @@ async function accessFor(prisma, actx, def) {
   await access.module(a, def.moduleKey);
   const domain = def.moduleKey.slice(6);
   const scopes = [`${domain}:read`, `${domain}:write`, "contacts:write", "hr:read", "inventory:read"];
-  return { ...a, actorProfile: a.profile, mcpIdentity: { ownerId: actx.actorAuthUserId, grantId: null, companyId: actx.companyId },
+  return { ...a, actorProfile: a.profile, mcpIdentity: miraiBinding(actx) ?? { ownerId: actx.actorAuthUserId, grantId: null, companyId: actx.companyId },
     mcpScopes: scopes, readScopes: scopes, writeScopes: scopes, assertModule: (key) => access.module(a, key) };
 }
 
@@ -261,7 +262,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
     async run({ raw }, ctx) {
       const { data } = await purchases.validate(ctx, "orders", "create", raw, null);
       const order = await purchases.execute(ctx, "orders", "create", data, null, []);
-      return { id: order.id, summary: `Orden de compra ${order.number ?? ""} creada en borrador.`.replace("  ", " "), link: `/app/m/runly.purchases/orders/${order.id}` };
+      return { id: order.id, summary: `Orden de compra ${order.number ?? ""} creada en borrador.`.replace("  ", " "), link: `/app/m/runly.purchases/purchases/orders/${order.id}` };
     },
   });
 
@@ -281,7 +282,60 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
       const current = await prisma.purchaseOrder.findFirst({ where: { id: orderId, companyId: ctx.companyId } });
       const { data } = await purchases.validate(ctx, "orders", "update", raw, current);
       await purchases.execute(ctx, "orders", "update", data, orderId, []);
-      return { id: orderId, summary: "Orden de compra actualizada.", link: `/app/m/runly.purchases/orders/${orderId}` };
+      return { id: orderId, summary: "Orden de compra actualizada.", link: `/app/m/runly.purchases/purchases/orders/${orderId}` };
+    },
+  });
+
+  // Lines of a DRAFT order go back through the same validated update (replaceLines) so totals, gates and economic mode are the service's.
+  const lineIn = line.extend({ itemKind: z.enum(["GOODS", "SERVICE"]).optional() });
+  const asInput = (l) => ({ description: l.description, quantity: Number(l.quantity), unit: l.unit ?? undefined, unitAmount: Number(l.unitAmount ?? 0), taxRate: Number(l.taxRate ?? 0), itemKind: l.itemKind ?? "GOODS", ...(l.inventoryCategoryId ? { categoryId: l.inventoryCategoryId } : {}) });
+  const orderLines = (ctx, orderId) => prisma.purchaseLine.findMany({ where: { companyId: ctx.companyId, ownerType: "PURCHASE_ORDER", ownerId: orderId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  async function draftOrder(ctx, orderId) {
+    const current = await prisma.purchaseOrder.findFirst({ where: { id: orderId, companyId: ctx.companyId } });
+    if (!current) throw new Error("No encontre esa orden de compra.");
+    if (current.status !== "DRAFT") throw new Error("Solo se editan partidas de ordenes en borrador; esta orden ya fue emitida o cerrada.");
+    return current;
+  }
+  const lineText = (l) => `${l.description}${l.quantity ? ` x ${l.quantity}${l.unit ? ` ${l.unit}` : ""}` : ""}${l.unitAmount != null ? ` a ${l.unitAmount}` : ""}`;
+  async function saveLines(ctx, orderId, lines) {
+    const current = await draftOrder(ctx, orderId);
+    const raw = { lines };
+    const { data } = await purchases.validate(ctx, "orders", "update", raw, current);
+    await purchases.execute(ctx, "orders", "update", data, orderId, []);
+  }
+  const orderLineAdd = define(prisma, { key: "purchases.order.line.add", moduleKey: "runly.purchases", operation: "update", label: "Agregar partidas a orden de compra", permission: "purchases.order.update", description: "Agrega una o varias partidas al FINAL de una orden de compra en BORRADOR, sin tocar las existentes. No emite, recibe ni paga." }, {
+    schema: z.strictObject({ orderId: uuid, lines: z.array(lineIn).min(1).max(50) }),
+    version: orderVersion,
+    async plan(a, ctx) {
+      const current = await draftOrder(ctx, a.orderId), existing = (await orderLines(ctx, a.orderId)).map(asInput);
+      if (existing.length + a.lines.length > 200) return { error: "La orden excederia 200 partidas." };
+      await purchases.validate(ctx, "orders", "update", { lines: [...existing, ...a.lines.map(asInput)] }, current);
+      return { input: { orderId: a.orderId, add: a.lines }, targetId: a.orderId, preview: { title: "Agregar partidas (borrador)", fields: [{ label: "Orden", value: current.number }, { label: "Partidas actuales", value: String(existing.length) }, ...a.lines.map((l, i) => ({ label: `Nueva ${i + 1}`, value: lineText(l) }))] } };
+    },
+    async run({ orderId, add }, ctx) {
+      const existing = (await orderLines(ctx, orderId)).map(asInput);
+      await saveLines(ctx, orderId, [...existing, ...add.map(asInput)]);
+      return { id: orderId, summary: `${add.length} partida(s) agregada(s) a la orden.`, link: `/app/m/runly.purchases/purchases/orders/${orderId}` };
+    },
+  });
+
+  const orderLineUpdate = define(prisma, { key: "purchases.order.line.update", moduleKey: "runly.purchases", operation: "update", label: "Modificar partida de orden de compra", permission: "purchases.order.update", description: "Cambia cantidad, unidad, precio unitario, tasa de impuesto o descripcion de UNA partida (lineNumber de purchases_order_detail) de una orden en BORRADOR." }, {
+    schema: z.strictObject({ orderId: uuid, lineNumber: z.number().int().min(1).max(200), description: text(500).optional(), quantity: z.number().positive().optional(), unit: z.string().max(20).optional(), unitAmount: z.number().min(0).optional(), taxRate: z.number().min(0).max(1).optional() }),
+    version: orderVersion,
+    async plan(a, ctx) {
+      const current = await draftOrder(ctx, a.orderId), rows = await orderLines(ctx, a.orderId), target = rows[a.lineNumber - 1];
+      if (!target) return { error: `La orden tiene ${rows.length} partida(s); no existe la numero ${a.lineNumber}.` };
+      const changes = Object.fromEntries(["description", "quantity", "unit", "unitAmount", "taxRate"].filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
+      if (!Object.keys(changes).length) return { error: "No indicaste ningun cambio." };
+      const before = asInput(target), after = { ...before, ...changes };
+      await purchases.validate(ctx, "orders", "update", { lines: rows.map((r, i) => (i === a.lineNumber - 1 ? after : asInput(r))) }, current);
+      return { input: { orderId: a.orderId, lineId: target.id, changes }, targetId: a.orderId, preview: { title: "Modificar partida (borrador)", fields: [{ label: "Orden", value: current.number }, { label: `Partida ${a.lineNumber}`, before: lineText(before), value: lineText(after) }] } };
+    },
+    async run({ orderId, lineId, changes }, ctx) {
+      const rows = await orderLines(ctx, orderId);
+      if (!rows.some((r) => r.id === lineId)) throw new Error(STALE);
+      await saveLines(ctx, orderId, rows.map((r) => (r.id === lineId ? { ...asInput(r), ...changes } : asInput(r))));
+      return { id: orderId, summary: "Partida actualizada.", link: `/app/m/runly.purchases/purchases/orders/${orderId}` };
     },
   });
 
@@ -362,7 +416,7 @@ export function createEnterpriseModules({ prisma, getRegistry }) {
   ];
   return [
     own("runly.inventory", "Inventario", "", [customFieldSet, assign, giveBack, comment, attachFile]),
-    own("runly.purchases", "Compras", "", [orderCreate, orderUpdate]),
+    own("runly.purchases", "Compras", "", [orderCreate, orderUpdate, orderLineAdd, orderLineUpdate]),
     own("runly.fleet", "Flota", "", [mileage, maintenance]),
     own("runly.projects", "Proyectos", "", [taskComment, bridged[0], bridged[1]]),
     own("runly.calendar", "Calendario", "", [bridged[2]]),

@@ -1,0 +1,68 @@
+{
+ "generatedAt": "2026-12-14T18:07:43.583Z",
+ "journeys": [
+  {
+   "key": "purchases.order.line.add",
+   "ok": true,
+   "proposalId": "01a275bd-3d76-7447-9456-ef3f154b51f8",
+   "ms": 222
+  },
+  {
+   "key": "purchases.order.line.update",
+   "ok": true,
+   "proposalId": "01a275bd-3e47-7de6-a597-0b7374589e5b",
+   "ms": 229
+  },
+  {
+   "key": "purchases.receipt.create",
+   "ok": true,
+   "proposalId": "01a275bd-3fbb-7736-b870-d85ff73420b7",
+   "ms": 102
+  }
+ ],
+ "controls": [
+  "read: order detail with ordered/received/pending per line",
+  "read: invoices related through an explicit relation, billed vs paid kept apart",
+  "isolation: another company order detail is not found",
+  "read: pending delivery (partial + issued, none received/draft), per-order quantities",
+  "read: pending delivery filtered by supplier",
+  "read: pagination reports the next offset",
+  "read: quantity inconsistencies (over-received, received without receipts)",
+  "read: price history per currency (never mixed), excludes drafts and other companies",
+  "read: spend summary keeps MXN and USD apart, invoiced vs paid",
+  "read: ordered amount is labelled as ordered, never as paid",
+  "read: document search (previously excluded) works without workflow setup",
+  "read: approvals inbox (previously excluded), read only",
+  "read: record history (order)",
+  "read: attached files listed without signed URLs",
+  "read: schema (discovery of entities and fields)",
+  "context: discovery finds the pending-delivery capability and the added context is measured",
+  "card: order shows supplier, currency, lines and reception summary with a real link",
+  "card: files shown are the ones joined to the order (a file that only mentions it is not shown)",
+  "card: another company never sees the order files",
+  "selection: purchases_select works from MirAI without an MCP session",
+  "selection: read back in the same conversation",
+  "selection: another conversation of the same user cannot reuse it",
+  "selection: another user/company cannot reuse it",
+  "selection: no conversation, no selection (fails closed)",
+  "selection: derive refuses an empty result",
+  "selection: ids from another company are not selectable",
+  "selection: revoked permission invalidates the persistent selection",
+  "selection: released explicitly",
+  "write: line add keeps existing lines and recomputes the order total",
+  "write: lines of an issued order cannot be changed",
+  "isolation: another company order is not found by the write",
+  "write: nonexistent line number is refused, never guessed",
+  "write: concurrent change between propose and confirm is refused",
+  "write: receiving more than pending is refused at propose time",
+  "write: confirming the same receipt proposal twice records it once",
+  "isolation: another company order cannot be received",
+  "write: full receipt proposal of the remaining quantities changes nothing until confirmed"
+ ],
+ "measurements": {
+  "fixedToolDefinitionChars": 798,
+  "findResultChars": 1226,
+  "pendingResultChars": 885,
+  "detailResultChars": 1068
+ }
+}

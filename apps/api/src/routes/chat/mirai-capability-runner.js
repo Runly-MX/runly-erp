@@ -9,6 +9,7 @@ import { createMcpAccess } from "../../mcp/access.js";
 import { parameterSchema } from "../../mcp/contracts.js";
 import { wire } from "../../mcp/state.js";
 import { allowedReadModules, refreshPolicy } from "./mirai-enterprise-catalog.js";
+import { miraiBinding, selectionBoundAllowed } from "./mirai-execution-scope.js";
 
 export const DEFAULT_READ_MODULES = ["runly.inventory", "runly.purchases", "runly.fleet", "runly.projects", "runly.files", "runly.contacts"];
 const MAX_RESULT_CHARS = 6000;
@@ -68,9 +69,9 @@ export function project(operation, value) {
 // Which capabilities a MirAI turn may run: reads of allowed modules with a classified entity and an in-process executor.
 // Reads the MI02-E privacy scan could not execute with real data (structured inputs, unavailable, or needing Purchases flow setup) stay out of the pilot
 // until they are scanned; MIRAI_READ_DENY adds more at runtime. Everything else still passes `redact` and the owning service's authorization.
-export const PILOT_READ_DENY = ["files_record_attachments", "inventory_ocr_search", "purchases_list_approvals", "purchases_search_documents", "purchases_spend_summary"];
+export const PILOT_READ_DENY = ["files_record_attachments", "inventory_ocr_search"];
 const denied = (m, extra, base) => base.includes(m.operation ?? m.capabilityId?.split(":").pop()) || extra.has(m.capabilityId) || extra.has(m.capabilityId?.split(":").pop());
-export const runnableFor = (allowed, env = process.env, base = PILOT_READ_DENY) => m => !denied(m, new Set(String(env.MIRAI_READ_DENY ?? "").split(",").map(s => s.trim()).filter(Boolean)), base) && m.operationKind === "read" && allowed.has(m.moduleKey) && ["declared", "multi"].includes(m.entityStatus) && ["service-read", "home-query"].includes(m.implementationReference?.runtime);
+export const runnableFor = (allowed, env = process.env, base = PILOT_READ_DENY) => m => !denied(m, new Set(String(env.MIRAI_READ_DENY ?? "").split(",").map(s => s.trim()).filter(Boolean)), base) && m.operationKind === "read" && allowed.has(m.moduleKey) && (["declared", "multi"].includes(m.entityStatus) && ["service-read", "home-query"].includes(m.implementationReference?.runtime) || ["selection-bound", "service-read"].includes(m.implementationReference?.runtime) && selectionBoundAllowed(m.moduleKey, m.operation ?? m.capabilityId?.split(":").pop()));
 
 export function createMiraiCapabilityRunner({ prisma, registry, env = process.env, modules = null, deny = PILOT_READ_DENY }) {
   let cached = null;
@@ -111,7 +112,8 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
       await access.module(actx, target.moduleKey);
       if (definition.readPermission && !actx.can(definition.readPermission)) return { error: "No tienes permiso para esa consulta." };
       const domain = target.moduleKey.slice(6);
-      const identity = { ownerId: ctx.actorAuthUserId, grantId: null, companyId: ctx.companyId };
+      const identity = miraiBinding(ctx) ?? { ownerId: ctx.actorAuthUserId, grantId: null, companyId: ctx.companyId };
+      if (selectionBoundAllowed(target.moduleKey, target.operation) && !identity.grantId) return { error: "Esta consulta necesita una conversacion activa." };
       const exec = { ...actx, actorProfile: actx.profile, mcpIdentity: identity, mcpScopes: [...allowedFor(ctx.companyId)].map(m => `${m.slice(6)}:read`) };
       const input = (definition.inputSchema ?? parameterSchema(definition.definition?.parameters ?? definition.parameters)).parse(args?.input ?? {});
       if (adapter.guard) await adapter.guard(definition, input, exec);

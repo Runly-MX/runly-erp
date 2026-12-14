@@ -46,7 +46,8 @@ test('unscanned reads stay out of the pilot and MIRAI_READ_DENY can only add exc
   const m = (id) => ({ capabilityId: `runly.fleet:${id}`, moduleKey: 'runly.fleet', operationKind: 'read', entityStatus: 'declared', implementationReference: { runtime: 'service-read' } });
   const allow = runnableFor(new Set(['runly.fleet']), {});
   assert.equal(allow(m('fleet_vehicles_page')), true);
-  assert.equal(allow(m('purchases_spend_summary')), false);
+  assert.equal(allow({ ...m('purchases_spend_summary'), moduleKey: 'runly.fleet' }), true, 'the three Purchases reads left the deny list once scanned in the Purchases lab');
+  assert.equal(allow(m('inventory_ocr_search')), false);
   assert.equal(runnableFor(new Set(['runly.fleet']), { MIRAI_READ_DENY: 'fleet_vehicles_page' })(m('fleet_vehicles_page')), false);
 });
 

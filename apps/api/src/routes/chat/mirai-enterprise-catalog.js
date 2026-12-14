@@ -16,13 +16,14 @@ export const RESTRICTED_ACTIONS = Object.freeze(["inventory.items.bulk_update"])
 // Introduced by the enterprise expansion: invisible and unusable on EVERY surface (panel included) until enabled.
 export const NEW_ACTIONS = Object.freeze([
   "inventory.item.custom_field.set", "inventory.item.assign", "inventory.item.return", "inventory.item.comment", "inventory.item.file.attach",
-  "purchases.order.create", "purchases.order.update", "fleet.vehicle.mileage.log", "fleet.maintenance.log",
+  "purchases.order.create", "purchases.order.update", "purchases.order.line.add", "purchases.order.line.update", "fleet.vehicle.mileage.log", "fleet.maintenance.log",
   "projects.project.create", "projects.project.update", "projects.task.comment", "calendar.event.attendees.add", "files.file.rename", "files.folder.create",
 ]);
 // Already usable in the MirAI panel before this work; verified in the enterprise lab so the Home may opt into them.
 export const EXISTING_STAGED = Object.freeze([
   "calendar.event.create", "calendar.event.update", "notes.note.create", "notes.note.rename_move", "notes.note.append",
   "fleet.vehicle.create", "fleet.vehicle.update", "fleet.insurance.create", "fleet.insurance.update", "projects.time.log",
+  "purchases.receipt.create", // lab-verified in the Purchases lab (partial + complete, no effect before confirm, duplicate refused); still OFF until enabled
 ]);
 // Read modules beyond the published pilot (DEFAULT_READ_MODULES): verified in the enterprise lab, enabled only by naming them in MIRAI_READ_MODULES.
 export const STAGED_READ_MODULES = Object.freeze(["runly.calendar", "runly.notes"]);

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-14T16:10:53.429Z",
+ "generatedAt": "2026-12-14T18:06:41.265Z",
  "checks": [
   "default: staged action unavailable in Home, reason \"not-enabled\" in the panel",
   "discovery: use_module gate hides it",
@@ -19,7 +19,7 @@
   "legacy list does not widen silently: other staged actions stay off",
   "MIRAI_UNIVERSAL_WRITES=false blocks everything regardless of the panel",
   "persistence: a fresh runtime reads the same policy after restart",
-  "audit: 14 rows with actor, scope and key diffs only"
+  "audit: 8 rows with actor, scope and key diffs only"
  ],
  "auditSample": [
   {
@@ -40,36 +40,26 @@
    }
   },
   {
-   "action": "ai.capabilities.update",
+   "action": "ai.company.capabilities.update",
    "metadata": {
-    "enabled": {
-     "added": [
-      "files.folder.create",
-      "read:runly.notes"
-     ],
-     "removed": []
-    },
-    "profile": "custom",
+    "profile": null,
     "disabled": {
-     "added": [],
+     "added": [
+      "files.folder.create"
+     ],
      "removed": []
     }
    }
   },
   {
-   "action": "ai.capabilities.update",
+   "action": "ai.company.capabilities.update",
    "metadata": {
-    "enabled": {
-     "added": [
-      "files.folder.create",
-      "read:runly.notes"
-     ],
-     "removed": []
-    },
-    "profile": "custom",
+    "profile": null,
     "disabled": {
      "added": [],
-     "removed": []
+     "removed": [
+      "files.folder.create"
+     ]
     }
    }
   }

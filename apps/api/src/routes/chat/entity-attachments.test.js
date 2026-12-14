@@ -11,7 +11,7 @@ function build({ join = [], native = [], links = [], visible }) {
   const prisma = {
     $queryRaw: async (q) => {
       const sql = q.strings.join("?");
-      if (sql.includes("inv_item_file")) return join.map((id) => ({ id }));
+      if (sql.includes("inv_item_file") || sql.includes("purchase_file")) return join.map((id) => ({ id }));
       if (sql.includes("record_link")) return links;
       return native.map((id) => ({ id }));
     },
@@ -38,4 +38,10 @@ test("unsupported type or bad id returns nothing without querying", async () => 
   const { svc } = build({ visible: [] });
   assert.deepEqual(await svc.list({ ...args, entityType: "task" }), []);
   assert.deepEqual(await svc.list({ ...args, recordId: "x" }), []);
+});
+
+test("purchase orders use the explicit purchase file join and never the OCR/native lookup", async () => {
+  const { svc } = build({ join: ["pdf-oc", "restricted"], native: ["ocr-only"], visible: ["pdf-oc", "ocr-only"] });
+  const out = await svc.list({ ...args, entityType: "purchase_order" });
+  assert.deepEqual(out.map((f) => f.id), ["pdf-oc"]);
 });

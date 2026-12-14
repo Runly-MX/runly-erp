@@ -4,7 +4,7 @@
 // interruption recovery, ambiguity, default-off gating, administrative disable.
 // Usage: RUNLY_MI02A1_LAB_URL=postgresql://...runly_mi02a1_lab_e node scripts/mirai-enterprise/lab.mjs   (see scripts/mirai-mi02a1/lab-up.sh)
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { connect, seed } from '../mirai-mi02a1/pg-seed.mjs';
 import { STAGED_ACTIONS, NEW_ACTIONS, EXISTING_STAGED } from '../../apps/api/src/routes/chat/mirai-enterprise-catalog.js';
 
@@ -209,10 +209,13 @@ try {
   // audit trail
   assert.ok(await n(`SELECT count(*) n FROM audit_log WHERE action LIKE 'mirai.action.%' AND company_id=$1::uuid`, X) >= out.journeys.filter((j) => j.ok).length); ok('audit: every executed proposal left an audit_log row');
 
+  // Purchases actions are exercised, with the same propose/confirm/duplicate journey, by scripts/mirai-purchases/lab.mjs; its report counts here.
+  let purchasesLab = []; try { purchasesLab = JSON.parse(readFileSync('docs/mirai-enterprise/purchases-lab-report.json', 'utf8')).journeys.filter((j) => j.ok).map((j) => j.key); } catch { /* run the purchases lab first */ }
+  const covered = (k) => out.journeys.some((j) => j.key === k && j.ok) || (k.startsWith('purchases.') && purchasesLab.includes(k));
   const failed = out.journeys.filter((j) => !j.ok);
   out.summary = { journeys: out.journeys.length, passed: out.journeys.length - failed.length, failed: failed.map((j) => j.key), controls: out.controls.length,
-    newCovered: NEW_ACTIONS.filter((k) => out.journeys.some((j) => j.key === k && j.ok)).length, newTotal: NEW_ACTIONS.length,
-    existingCovered: EXISTING_STAGED.filter((k) => out.journeys.some((j) => j.key === k && j.ok)), existingMissing: EXISTING_STAGED.filter((k) => !out.journeys.some((j) => j.key === k && j.ok)) };
+    newCovered: NEW_ACTIONS.filter(covered).length, newTotal: NEW_ACTIONS.length,
+    existingCovered: EXISTING_STAGED.filter(covered), existingMissing: EXISTING_STAGED.filter((k) => !covered(k)) };
   mkdirSync('docs/mirai-enterprise', { recursive: true });
   writeFileSync('docs/mirai-enterprise/lab-report.json', JSON.stringify(out, null, 1));
   console.log(JSON.stringify(out.summary, null, 1));

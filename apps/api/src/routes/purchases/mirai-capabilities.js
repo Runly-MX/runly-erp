@@ -8,6 +8,7 @@
 import { createPurchasesServices } from "./index.js";
 import { createPurchasesAssistantContext } from "../../services/purchases-assistant-context.js";
 import { createPurchasesMiraiQueries } from "./purchases-mirai-queries.js";
+import { createPurchasesMiraiReads } from "./purchases-mirai-reads.js";
 import { createPurchasesMiraiActions } from "./mirai-actions.js";
 import { createPurchasesInventoryMiraiActions } from "./mirai-inventory-actions.js";
 
@@ -20,7 +21,7 @@ export function createPurchasesMiraiCapabilities({ prisma, broadcaster = null })
     moduleKey: "runly.purchases",
     label: "Compras",
     summary: "Solicitudes, ordenes, recepciones y facturas de compra: pendientes, busqueda (tambien por series separadas por coma) y gasto por proveedor; crear solicitudes, decidir aprobaciones, registrar recepciones, crear inventarios desde una orden o factura y vincular inventarios existentes.",
-    tools: createPurchasesMiraiQueries({ prisma, workflow, procurement, listing, assistantContext }),
+    tools: [...createPurchasesMiraiQueries({ prisma, workflow, procurement, listing, assistantContext }), ...createPurchasesMiraiReads({ prisma })],
     actions: [
       ...createPurchasesMiraiActions({ prisma, procurement, receipts }),
       ...createPurchasesInventoryMiraiActions({ prisma, inventory, relations }),

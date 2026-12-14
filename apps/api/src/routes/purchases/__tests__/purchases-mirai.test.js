@@ -100,17 +100,15 @@ test("purchases_list_approvals exposes approvalId for follow-up decisions", asyn
 });
 
 test("purchases_spend_summary: custom range groups by supplier and computes the comparison", async () => {
-  const rows = { current: [{ supplierId: "s1", total: 300, currency: "MXN", status: "PENDING", issueDate: new Date("2026-07-15") }], previous: [{ supplierId: "s1", total: 200, currency: "MXN", status: "PENDING", issueDate: new Date("2026-04-15") }] };
+  // SQL-aggregated rows (one per group and currency): the sum happens in the database, never in the model or in JS floats.
   let call = 0;
-  const prisma = {
-    purchaseInvoice: { findMany: async () => (call++ === 0 ? rows.current : rows.previous) },
-    contact: { findMany: async () => [{ id: "s1", name: "ACME" }] },
-  };
+  const current = [{ grp: "s1", currency: "MXN", total: "300.00", paid: null, n: 1 }, { grp: "s1", currency: "USD", total: "40.00", paid: null, n: 1 }];
+  const previous = [{ grp: "s1", currency: "MXN", total: "200.00", paid: null, n: 1 }];
+  const prisma = { $queryRaw: async () => (call++ === 0 ? current : previous), contact: { findMany: async () => [{ id: "s1", name: "ACME" }] } };
   const [, , , spend] = createPurchasesMiraiQueries({ prisma, workflow: fakeWorkflow(), procurement: fakeProcurement(), listing: fakeListing(), assistantContext: fakeAssistantContext() });
   const out = await spend.run({ from: "2026-07-01", to: "2026-09-30", groupBy: "supplier" }, actx);
-  assert.equal(out.actual.total, 300);
-  assert.equal(out.anterior.total, 200);
-  assert.equal(out.variacionPct, 50);
+  assert.deepEqual(out.actual.totalesPorMoneda.map((t) => [t.moneda, t.total]), [["MXN", "300.00"], ["USD", "40.00"]], "currencies are never added together");
+  assert.deepEqual(out.variacionPorMoneda, [{ moneda: "MXN", variacionPct: 50 }, { moneda: "USD", variacionPct: null }]);
   assert.equal(out.actual.grupos[0].grupo, "ACME");
 });
 

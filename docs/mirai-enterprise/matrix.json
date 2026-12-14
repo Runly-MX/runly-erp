@@ -1,23 +1,23 @@
 {
  "summary": {
-  "universalCapabilities": 331,
+  "universalCapabilities": 335,
   "universalModification": 99,
-  "miraiActions": 58,
-  "miraiActionsNew": 15,
+  "miraiActions": 60,
+  "miraiActionsNew": 17,
   "certified": 6,
-  "stagedExisting": 10,
+  "stagedExisting": 11,
   "homeVerified": 7,
-  "integratedReads": 40,
+  "integratedReads": 55,
   "stagedReads": 10,
   "byStatus": {
    "blocked": 33,
    "certified": 6,
-   "existing-unverified": 3,
-   "integrated-read": 40,
+   "existing-unverified": 2,
+   "integrated-read": 55,
    "integrated-read-staged": 10,
-   "integrated-staged": 25,
+   "integrated-staged": 28,
    "needs-adaptation": 2,
-   "read-not-runnable": 182,
+   "read-not-runnable": 171,
    "restricted": 16,
    "reusable-not-prioritized": 38,
    "unverified": 6
@@ -144,10 +144,10 @@
     "integratedWrites": 6
    },
    "runly.purchases": {
-    "total": 41,
-    "reads": 28,
-    "writes": 13,
-    "integratedWrites": 2
+    "total": 47,
+    "reads": 32,
+    "writes": 15,
+    "integratedWrites": 5
    },
    "runly.studio": {
     "total": 15,
@@ -6279,8 +6279,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=service-read; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "purchases_history",
@@ -6299,8 +6299,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=service-read; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "Lista las aprobaciones de compras pendientes de decision, con su id, documento, proveedor y motivo.",
@@ -6319,8 +6319,28 @@
    "permissions": [
     "purchases.approval.decide"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=service-read; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "description": "Detalle de UNA orden de compra: proveedor, estado, moneda e importes, partidas con cantidad pedida/recibida/pendiente, recepciones, facturas relacionadas y documentos. Usa orderId o el numero de la orden.",
+   "policyKey": "read:runly.purchases",
+   "title": "Detalle de UNA orden de compra:",
+   "capabilityId": "runly.purchases:purchases_order_detail",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "order",
+   "operation": "purchases_order_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "Que hay pendiente en Compras: aprobaciones por decidir, ordenes en borrador, facturas vencidas y ordenes por recibir.",
@@ -6331,6 +6351,66 @@
    "moduleLabel": "Compras",
    "entity": "request",
    "operation": "purchases_pending",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "description": "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes (solo partidas de bienes), calculadas en el servidor. Filtra por proveedor o estado (ISSUED, PARTIALLY_RECEIVED). Pagina con offset",
+   "policyKey": "read:runly.purchases",
+   "title": "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes (solo partidas de bie",
+   "capabilityId": "runly.purchases:purchases_pending_delivery",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "order",
+   "operation": "purchases_pending_delivery",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "description": "Precios historicos de un producto o concepto en ordenes de compra (excluye borradores y canceladas): ultimas compras con fecha, proveedor y precio unitario, y minimo/maximo/ultimo por moneda. Nunca mezcla monedas.",
+   "policyKey": "read:runly.purchases",
+   "title": "Precios historicos de un producto o concepto en ordenes de compra (excluye borradores y canceladas):",
+   "capabilityId": "runly.purchases:purchases_price_history",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "order",
+   "operation": "purchases_price_history",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "description": "Inconsistencias de cantidades en ordenes: recibido mayor que lo pedido, cantidad recibida distinta de la suma de sus recepciones netas de reversos, ordenes RECEIVED con partidas pendientes y ordenes sin recibir con recep",
+   "policyKey": "read:runly.purchases",
+   "title": "Inconsistencias de cantidades en ordenes:",
+   "capabilityId": "runly.purchases:purchases_quantity_issues",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "order",
+   "operation": "purchases_quantity_issues",
    "kind": "read",
    "service": "service-read",
    "mcp": true,
@@ -6459,8 +6539,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=service-read; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "Busca expedientes, solicitudes, cotizaciones, ordenes, recepciones o facturas de compras por numero, proveedor o estado. En ordenes, recepciones y facturas tambien encuentra el documento por el numero de activo, serie, m",
@@ -6479,8 +6559,8 @@
    "permissions": [
     "purchases.read"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=service-read; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "purchases_select",
@@ -6499,8 +6579,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "purchases_select_result",
@@ -6539,8 +6619,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "purchases_selection_from_source",
@@ -6579,8 +6659,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "purchases_selection_release",
@@ -6599,8 +6679,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "purchases_selection_renew",
@@ -6619,8 +6699,8 @@
    "permissions": [
     "purchases.access"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "purchases_source",
@@ -6659,8 +6739,8 @@
    "permissions": [
     "purchases.read"
    ],
-   "status": "read-not-runnable",
-   "detail": "runtime=service-read; module outside the read pilot or denied"
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
    "description": "Aprueba o rechaza una aprobacion de compras pendiente. Requiere el approvalId de purchases_list_approvals. Las aprobaciones de compras no estan asignadas a una persona especifica: cualquiera con permiso para decidir pued",
@@ -6783,6 +6863,46 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
+   "description": "Agrega una o varias partidas al FINAL de una orden de compra en BORRADOR, sin tocar las existentes. No emite, recibe ni paga.",
+   "policyKey": "purchases.order.line.add",
+   "title": "Agregar partidas a orden de compra",
+   "capabilityId": "runly.purchases:purchases.order.line.add",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "order",
+   "operation": "purchases.order.line.add",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.order.update"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "description": "Cambia cantidad, unidad, precio unitario, tasa de impuesto o descripcion de UNA partida (lineNumber de purchases_order_detail) de una orden en BORRADOR.",
+   "policyKey": "purchases.order.line.update",
+   "title": "Modificar partida de orden de compra",
+   "capabilityId": "runly.purchases:purchases.order.line.update",
+   "moduleKey": "runly.purchases",
+   "moduleLabel": "Compras",
+   "entity": "order",
+   "operation": "purchases.order.line.update",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.order.update"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
    "description": "Edita una orden de compra en BORRADOR (fechas, notas, proveedor, partidas). Las ordenes emitidas no se editan aqui.",
    "policyKey": "purchases.order.update",
    "title": "Actualizar orden de compra",
@@ -6803,7 +6923,7 @@
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
-   "description": "Registra la recepcion completa (todas las cantidades pendientes) de una orden de compra emitida. Requiere el orderId o numero de orden de purchases_search_documents.",
+   "description": "Registra la recepcion de una orden de compra emitida: completa (todas las cantidades pendientes) o parcial indicando lines [{lineNumber, quantity}] (lineNumber de purchases_order_detail). Cambia el estado de la orden y l",
    "policyKey": "purchases.receipt.create",
    "title": "Registrar recepcion de compra",
    "capabilityId": "runly.purchases:purchases.receipt.create",
@@ -6819,7 +6939,7 @@
    "permissions": [
     "purchases.receipt.create"
    ],
-   "status": "existing-unverified",
+   "status": "integrated-staged",
    "detail": "MirAI panel action"
   },
   {
