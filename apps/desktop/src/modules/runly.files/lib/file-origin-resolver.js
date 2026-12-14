@@ -41,14 +41,13 @@ export function fileRecordLink(file) {
   return route && UUID.test(String(id ?? "")) ? { path: route[0](id), label: route[1] } : null;
 }
 
-// Every record the file really belongs to: the server's authorized owners (inventory attachment join, explicit links)
-// plus the legacy metadata link, deduplicated by path. Several owners are all listed; none is chosen for the reader.
+// Every record the file really belongs to: only the server's authorized owners (record exists in the company, the reader holds
+// the module permission and area scope). metadata.sourceEntityId alone is never enough. Several owners are all listed.
 export function fileOwnerLinks(file) {
   const out = [];
-  const add = (path, label) => { if (path && !out.some((o) => o.path === path)) out.push({ path, label }); };
-  for (const o of file?.owners ?? []) add(o.path, o.moduleKey === "runly.inventory" ? "Abrir el equipo" : `Abrir ${o.title ?? "el registro"}`);
-  const legacy = fileRecordLink(file);
-  if (legacy) add(legacy.path, legacy.label);
+  for (const o of file?.owners ?? []) {
+    if (o.path && !out.some((x) => x.path === o.path)) out.push({ path: o.path, label: o.moduleKey === "runly.inventory" && o.label === "Inventario" ? "Abrir el equipo" : `Abrir ${o.title ?? "el registro"}` });
+  }
   return out;
 }
 

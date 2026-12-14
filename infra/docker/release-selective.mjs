@@ -91,7 +91,7 @@ function main() {
     must("tar", ["-xf", path.relative(repoRoot, archive).split(path.sep).join("/"), "-C", path.relative(repoRoot, source).split(path.sep).join("/")], { cwd: repoRoot });
     for (const key of options.images) {
       const extra = key === "web" ? ["--build-arg", "VITE_RUNLY_API_URL=http://localhost:4010"] : [];
-      must("docker", ["buildx", "build", "--builder", "runly-multiplatform", "--platform", "linux/amd64", "--load", "--pull=false", "--label", `org.opencontainers.image.revision=${sha}`, ...extra, "-f", path.join(source, `infra/docker/${key}.Dockerfile`), "-t", shaTag(key, sha), source], { cwd: repoRoot, stdio: "inherit" });
+      must("docker", ["buildx", "build", "--builder", "runly-multiplatform", "--platform", "linux/amd64", "--load", "--pull=false", "--label", `org.opencontainers.image.revision=${sha}`, "--build-arg", `RUNLY_BUILD_SHA=${sha.slice(0, 12)}`, ...extra, "-f", path.join(source, `infra/docker/${key}.Dockerfile`), "-t", shaTag(key, sha), source], { cwd: repoRoot, stdio: "inherit" });
       record.images[key] = { ...record.images[key], tag: shaTag(key, sha), localImageId: must("docker", ["inspect", "--format", "{{.Id}}", shaTag(key, sha)]) };
     }
   }
