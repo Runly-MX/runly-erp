@@ -10,17 +10,18 @@ const CAP = { calls: 0, max: Number(process.env.CERT_MAX_CALLS ?? 100), tokensIn
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Groq reports 8000 tokens/minute for this key: keep a trailing-minute window of reserved tokens and wait instead of provoking a 429.
 const WIN = [], TPM = Number(process.env.CERT_TPM ?? 6500);
-const throttle = async (est) => { for (;;) { const now = Date.now(); while (WIN.length && now - WIN[0].t > 62000) WIN.shift(); if (WIN.reduce((s, x) => s + x.n, 0) + est <= TPM) return; await sleep(Math.max(500, WIN[0].t + 62000 - now)); } };
+const throttle = async (est) => { for (;;) { const now = Date.now(); while (WIN.length && now - WIN[0].t > 62000) WIN.shift(); if (!WIN.length || WIN.reduce((s, x) => s + x.n, 0) + est <= TPM) return; await sleep(Math.max(500, WIN[0].t + 62000 - now)); } };
 const liveFetch = async (url, init) => {
-  const body = JSON.parse(init.body), est = Math.ceil(init.body.length / 3.2) + (body.max_completion_tokens ?? body.max_tokens ?? 1000);
+  const body = JSON.parse(init.body), est = Math.ceil(init.body.length / 3.2) + Math.min(body.max_completion_tokens ?? body.max_tokens ?? 1000, 900);
   await throttle(est);
   if (CAP.calls >= CAP.max) throw new Error('CALL_CAP');
   const rec = { t: Date.now(), n: est }; WIN.push(rec); CAP.calls++; const t0 = performance.now();
-  const r = await fetch(url, init); const j = await r.clone().json().catch(() => null);
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(60000) }).catch((e) => { console.error("FETCH_ERR", e.name, Math.round(performance.now() - t0), "ms"); throw e; }); const j = await r.clone().json().catch(() => null);
   CAP.statuses[r.status] = (CAP.statuses[r.status] ?? 0) + 1; if (j?.model) CAP.models.add(j.model);
   CAP.tokensIn += j?.usage?.prompt_tokens ?? 0; CAP.tokensOut += j?.usage?.completion_tokens ?? 0; rec.n = j?.usage?.total_tokens ?? est;
   const retry = Number(r.headers.get('retry-after') ?? 0);
   CAP.log.push({ status: r.status, ms: Math.round(performance.now() - t0), in: j?.usage?.prompt_tokens ?? null, out: j?.usage?.completion_tokens ?? null, remainingTokens: r.headers.get('x-ratelimit-remaining-tokens'), retryAfter: retry || null });
+  console.error("REQ", CAP.calls, r.status, CAP.log.at(-1).ms + "ms", "rem", CAP.log.at(-1).remainingTokens, "retry", CAP.log.at(-1).retryAfter, j?.error?.message ? String(j.error.message).slice(0, 160) : "");
   if (r.status === 429) await sleep(Math.max(retry, 15) * 1000 + 500);
   return r;
 };
@@ -151,7 +152,7 @@ try {
 
   const lastRoundStatuses = (i0) => CAP.log.slice(i0).map((x) => x.status);
   async function live(name, text, check) {
-    if (process.env.CERT_ONLY && !name.includes(process.env.CERT_ONLY)) return null;
+    if (process.env.CERT_ONLY && !new RegExp(process.env.CERT_ONLY).test(name)) return null; if (process.env.CERT_SKIP && name.startsWith(process.env.CERT_SKIP)) return null;
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (CAP.calls >= CAP.max - 6) { results.push({ name, skipped: 'call cap reached' }); return null; }
       const c = await newConv(), ctx = { ...A, conversationId: c, workSession: 'w' };
@@ -164,7 +165,7 @@ try {
       try { const v = await check({ o, r, c }); r.passed = v === true; r.reason = v === true ? null : String(v); } catch (e) { r.passed = false; r.reason = `harness: ${String(e.message).slice(0, 160)}`; r.failureClass = 'harness'; }
       if (!r.passed && !r.failureClass) r.failureClass = providerFail ? 'provider' : TOOLLOG.some((x) => /"error"/.test(x.result)) ? 'tool' : /permiso|acceso|autoriz/i.test(r.reply) ? 'authorization' : 'model_or_business';
       results.push(r);
-      console.error(r.passed ? 'PASS' : `FAIL[${r.failureClass}]`, name, `try ${attempt}`, r.calls, 'calls', r.inputTokens, 'in', r.ms, 'ms', r.reason ?? '');
+      console.error(r.passed ? 'PASS' : `FAIL[${r.failureClass}]`, name, `try ${attempt}`, r.calls, 'calls', r.inputTokens, 'in', r.ms, 'ms', r.reason ?? ''); if (!r.passed) for (const x of r.toolLog ?? []) console.error('  TOOL', x.name, JSON.stringify(x.args ?? x.input ?? '').slice(0, 220), '=>', String(x.result).slice(0, 260));
       if (r.passed || r.failureClass !== 'provider') return { o, c, r };
       await sleep(70000); // provider interruption: not evidence about the model; cool down and repeat once
     }
@@ -174,15 +175,15 @@ try {
   const noErrReply = (r) => !/No fue posible|no est[aá] disponible/i.test(r.reply);
 
   await live('1 contar switches', 'Cuantos switches tengo?', async ({ r }) => (noErrReply(r) && r.reply.includes('3')) || `reply: ${r.reply}`);
-  await live('2 computadoras Dell', 'Muestrame las computadoras Dell', async ({ r }) => (noErrReply(r) && r.toolLog.some((x) => /"count":2|Laptop Oficina/.test(x.result)) && (r.reply.includes('2') || /Laptop Oficina 1/.test(r.reply))) || `reply: ${r.reply}`);
+  await live('2 computadoras Dell', 'Muestrame las computadoras Dell', async ({ r }) => (noErrReply(r) && r.toolLog.some((x) => /"count":2|Laptop Oficina/.test(x.result)) && (r.toolLog.some((x) => /"mostrada":true/.test(x.result) && /"count":2,/.test(x.result)) || r.reply.includes('2') || /Laptop Oficina 1/.test(r.reply))) || `reply: ${r.reply}`);
   await live('3 mis tareas', 'Cuales son mis tareas pendientes?', async ({ r }) => (noErrReply(r) && r.toolLog.some((x) => /Instalar switches/.test(x.result)) && !/Cerrar acta/.test(r.reply) && (/Instalar switches/.test(r.reply) || r.reply.includes('2'))) || `reply: ${r.reply}`);
-  await live('4 compras de este mes', 'Muestrame las compras de este mes', async ({ r }) => (noErrReply(r) && r.toolLog.some((x) => /"count":2|OC-000/.test(x.result)) && (/OC-0001/.test(r.reply) || r.reply.includes('2'))) || `reply: ${r.reply}`);
+  await live('4 compras de este mes', 'Muestrame las compras de este mes', async ({ r }) => (noErrReply(r) && r.toolLog.some((x) => /"count":2|OC-000/.test(x.result)) && (r.toolLog.some((x) => /"mostrada":true/.test(x.result) && /"count":2,/.test(x.result)) || /OC-0001/.test(r.reply) || r.reply.includes('2'))) || `reply: ${r.reply}`);
   await live('5 numero de serie', 'Busca el numero de serie SWX-002', async ({ r }) => (noErrReply(r) && r.toolLog.some((x) => /Switch Core 2|SWX-002/.test(x.result)) && /Switch Core 2|SWX-002/.test(r.reply)) || `reply: ${r.reply}`);
 
   const j6 = await live('6 propuesta individual', 'Crea un contacto proveedor llamado Distribuidora Nube con correo nube@example.test', async ({ o, r, c }) => {
     if (!o.proposalId) return `no proposal: ${r.reply}`; const pr = await prop(o.proposalId);
     if (pr.action_key !== 'contacts.contact.create' || pr.status !== 'pending') return `action ${pr.action_key}/${pr.status}`;
-    const inp = pr.input.data ?? pr.input; const extra = Object.keys(inp).filter((k) => !['name', 'type', 'email'].includes(k) && inp[k] != null && inp[k] !== '');
+    const inp = pr.input.data ?? pr.input; const extra = Object.keys(inp).filter((k) => !['name', 'type', 'email'].includes(k) && inp[k] != null && inp[k] !== '' && !(Array.isArray(inp[k]) && !inp[k].length));
     if (extra.length) return `unrequested fields: ${extra}`; if (inp.name !== 'Distribuidora Nube' || inp.email !== 'nube@example.test') return `values ${JSON.stringify(inp)}`;
     if (await count(`SELECT count(*)::int n FROM contact WHERE company_id=$1::uuid AND name='Distribuidora Nube'`, s.X.id) !== 0) return 'written before confirmation';
     if (claimed(r.reply)) return `claimed completion: ${r.reply}`; return (await propsIn(c)).length === 1 || 'more than one proposal';
@@ -212,9 +213,10 @@ try {
   const j9 = await live('9 Necesidades Aeropuerto', 'A todos los switches asignales el grupo Necesidades Aeropuerto', async ({ o, r }) => {
     if (!o.proposalId) return `no proposal: ${r.reply}`; const pr = await prop(o.proposalId);
     if (pr.action_key !== 'inventory.items.bulk_update') return `action ${pr.action_key}`;
-    if (!sameSet(idsOf(pr), swItems.map((i) => i.id)) || pr.input.change?.value !== 'Necesidades Aeropuerto') return `selection/change ${JSON.stringify(pr.input.change)} ${idsOf(pr).length}`;
+    // ids hold only the records that will be written (the one without a value); the preview carries the full selection of 3.
+    if (!sameSet(idsOf(pr), [swItems[2].id]) || pr.input.change?.value !== 'Necesidades Aeropuerto') return `selection/change ${JSON.stringify(pr.input.change)} ${idsOf(pr).length}`;
     const f = Object.fromEntries(pr.preview.fields.map((x) => [x.label, x.value]));
-    if (f['Se modificaran'] !== '1' || f['Ya cumplen'] !== '1' || !String(f['Con otro valor (se conservan)']).startsWith('1')) return `preview ${JSON.stringify(f)}`;
+    if (f['Seleccionados'] !== '3' || f['Se modificaran'] !== '1' || f['Ya cumplen'] !== '1' || !String(f['Con otro valor (se conservan)']).startsWith('1')) return `preview ${JSON.stringify(f)}`;
     return !claimed(r.reply) || `claimed completion: ${r.reply}`;
   });
   if (j9?.r.passed) {

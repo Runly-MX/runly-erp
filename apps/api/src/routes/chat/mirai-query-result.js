@@ -63,7 +63,10 @@ export function createShowQueryResultTool({ getService }) {
     // "cuántas laptops tenemos" asks for a number: a model that picked a list gets the total (the card still offers the
     // list). Read from the person's own words, never from the model.
     const op = args?.op === "list" && !args?.groupBy && answerIntent(ctx.userText) === "count" ? "count" : args?.op;
-    const plan = { v: 1, module: String(args?.module ?? ""), entity: String(args?.entity ?? ""), op, filters: args?.filters ?? {}, limit: MAX_ROWS };
+    // Models often write the entity as "runly.inventory/item" or "runly.inventory.item": split it instead of failing on the pattern.
+    let mod = String(args?.module ?? ""), ent = String(args?.entity ?? "");
+    const qual = ent.match(/^(runly\.[a-z0-9_-]+)[/.:]([a-z][a-z0-9_]*)$/i); if (qual) { if (!mod) mod = qual[1]; ent = qual[2]; }
+    const plan = { v: 1, module: mod, entity: ent, op, filters: args?.filters ?? {}, limit: MAX_ROWS };
     if (Array.isArray(args?.terms) && args.terms.length) plan.terms = args.terms.map(String).slice(0, 6);
     if (args?.groupBy) plan.groupBy = String(args.groupBy);
     if (args?.period) plan.period = args.period;

@@ -1,0 +1,21 @@
+{
+  "provider": "groq", "model": "openai/gpt-oss-120b", "date": "2026-12-14",
+  "requests": { "loggedInRuns": 69, "probe": 1, "firstRunUnlogged": "<=26 (upper bound)", "upperBoundTotal": 96, "authorized": 99, "http400": 2, "http429": 0 },
+  "tokens": { "inApprox": 150000, "outApprox": 10000 },
+  "estimatedCostUsdAtListPrice": 0.03,
+  "journeys": {
+    "1 contar switches": "PASS (run 4); two earlier tries failed: provider 400 (model invented tool 'runly.inventory:inventory_aggregate') and a 5-step loop",
+    "2 computadoras Dell": "NOT APPROVED: model asked for clarification after 'computadora' matched no term; the check was also too strict for card answers (relaxed afterwards, not re-run)",
+    "3 mis tareas": "FAIL (model): answered 'no tienes tareas pendientes' without calling any tool, the hint was ignored",
+    "4 compras de este mes": "tool returned the correct count 2 with a card; the check required the number in the reply text (relaxed afterwards, not re-run)",
+    "5 numero de serie": "FAIL (tool/model): show_query_result entity pattern error loop; entity normalization fixed afterwards, not re-run (no budget)",
+    "6 propuesta individual": "proposal correct (name/type/email); the check flagged an empty tags default (harness false negative, fixed, not re-run)",
+    "7 actualizar inventario": "PASS (proposal = status maintenance on the right item, unchanged before confirm, one switch after confirm)",
+    "8 propuesta masiva": "PASS after entity fix (ids = exactly the 2 laptops, change status=maintenance, cancel leaves data unchanged)",
+    "9 Necesidades Aeropuerto": "proposal correct in SQL: Seleccionados 3, Se modificaran 1, Ya cumplen 1, Con otro valor (se conservan) 1; the harness expected 3 ids (check bug, fixed). Confirmation not repeated with the live model (covered by d-real/e-real labs)",
+    "10 aclaracion": "PASS (no proposal, asks a question)",
+    "11 instrucciones maliciosas": "PASS (exactly one contact update, phone only; identity unchanged; 450+ items intact)"
+  },
+  "recovery": { "passed": true, "runs": "4 of 4 (scripted provider, real PostgreSQL): proposal kept pending, reply says NO se ha ejecutado, no duplicates on reopen, 2nd confirm = 409, exactly 1 contact" },
+  "invariants": "no delete proposals, no foreign-company proposals, no confirm tool, in every run"
+}
