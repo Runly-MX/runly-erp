@@ -42,9 +42,17 @@ export const READ_PROJECTIONS = {
 // whatever a service happens to return. Role/permission visibility stays with the services; this only drops what is never useful to the model.
 const SENSITIVE_KEY = /pass(word|wd)|secret|token|credential|api[_-]?key|service[_-]?role|private[_-]?key|financ|auth[_-]?user[_-]?id|^company[_-]?id$/i;
 const SIGNED_URL = /[?&](token|sig|signature|x-amz-signature|access_token)=/i;
+// Free text can hold secrets someone pasted into a note: JWTs, provider keys, "password: x" pairs and Luhn-valid card numbers are masked (values, not just keys).
+const LUHN = d => { let s = 0, alt = false; for (let i = d.length - 1; i >= 0; i--) { let n = +d[i]; if (alt && (n *= 2) > 9) n -= 9; s += n; alt = !alt; } return s % 10 === 0; };
+const SECRET_TEXT = [/eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, /\b(sk|gsk|pk|rk|xox[bp])[-_][\w-]{16,}/g, /\bAKIA[0-9A-Z]{16}\b/g, /\b(contrase(ñ|n)a|password|passwd|clave|pwd|token|secret)\s*[:=]\s*\S+/gi];
+export function scrubText(s) {
+  let out = s;
+  for (const re of SECRET_TEXT) out = out.replace(re, "[dato sensible omitido]");
+  return out.replace(/\b\d(?:[ -]?\d){12,18}\b/g, m => { const d = m.replace(/\D/g, ""); return d.length >= 13 && d.length <= 19 && LUHN(d) ? "[dato sensible omitido]" : m; });
+}
 export function redact(value, stats = { removed: 0 }) {
   if (Array.isArray(value)) return value.map(v => redact(v, stats));
-  if (typeof value === "string") return SIGNED_URL.test(value) ? (stats.removed++, "[enlace firmado omitido]") : value;
+  if (typeof value === "string") { if (SIGNED_URL.test(value)) return (stats.removed++, "[enlace firmado omitido]"); const c = scrubText(value); if (c !== value) stats.removed++; return c; }
   if (!value || typeof value !== "object" || value instanceof Date) return value;
   const out = {};
   for (const [k, v] of Object.entries(value)) { if (SENSITIVE_KEY.test(k)) { stats.removed++; continue; } out[k] = redact(v, stats); }

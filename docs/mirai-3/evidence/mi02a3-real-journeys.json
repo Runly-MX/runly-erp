@@ -1,10 +1,10 @@
 {
- "generatedAt": "2026-12-14T02:01:30.574Z",
+ "generatedAt": "2026-12-14T02:30:38.173Z",
  "journeys": [
   {
    "label": "switches (inventario)",
    "capability": "runly.inventory:inventory_deep_search",
-   "ms": 438.2,
+   "ms": 937.1,
    "sql": 16,
    "bytes": 754,
    "tokens": 189,
@@ -13,7 +13,7 @@
   {
    "label": "vehiculos (flota)",
    "capability": "runly.fleet:fleet_vehicles_page",
-   "ms": 16.6,
+   "ms": 16.3,
    "sql": 2,
    "bytes": 666,
    "tokens": 167,
@@ -22,7 +22,7 @@
   {
    "label": "mis tareas (proyectos)",
    "capability": "runly.projects:projects_list_tasks",
-   "ms": 26.5,
+   "ms": 38.1,
    "sql": 9,
    "bytes": 389,
    "tokens": 98,
@@ -31,7 +31,7 @@
   {
    "label": "ordenes de compra",
    "capability": "runly.purchases:purchases_deep_search",
-   "ms": 32.2,
+   "ms": 50.3,
    "sql": 9,
    "bytes": 409,
    "tokens": 103,
@@ -40,7 +40,7 @@
   {
    "label": "archivos",
    "capability": "runly.files:files_search",
-   "ms": 32.3,
+   "ms": 52.6,
    "sql": 12,
    "bytes": 1352,
    "tokens": 338,
@@ -49,7 +49,7 @@
   {
    "label": "contactos \"Ana\"",
    "capability": "runly.contacts:contacts_search",
-   "ms": 10.7,
+   "ms": 22.2,
    "sql": 4,
    "bytes": 195,
    "tokens": 49,
@@ -58,7 +58,7 @@
   {
    "label": "evidencias de equipo",
    "capability": "runly.inventory:inventory_evidence",
-   "ms": 44.8,
+   "ms": 68.1,
    "sql": 19,
    "bytes": 514,
    "tokens": 129,

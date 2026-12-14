@@ -134,3 +134,5 @@ Leer en orden 00, 03, 07, 09 y 12; ejecutar `sources.mjs --check`; revisar Git y
 - 2026-12-14 MI02-D: bulk_update de Inventarios + campo personalizado + conciliacion de executing; PG real y navegador desktop/movil; PARCIAL. Ver 42-MI02D-BULK-REPORT.md.
 
 - 2026-12-14 MI02-E: candidato de piloto 935624a82, PG real + navegador desktop/movil; APTO CON CONDICIONES. Ver 43-MI02E-PILOT-CANDIDATE.md.
+
+- 2026-12-14 Pilot release: NO APTO PARA PILOTO (certificacion real incompleta). Ver 44-PILOT-RELEASE-REPORT.md.

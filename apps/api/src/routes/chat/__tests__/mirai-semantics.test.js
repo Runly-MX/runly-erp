@@ -18,3 +18,7 @@ test('mine and previous-result references; the hint stays null when nothing appl
   assert.equal(semanticsHint('cuantos switches tengo', now), null);
   assert.match(semanticsHint('mis tareas de este mes', now), /mis.*usuario autenticado/s);
 });
+
+test('"mis tareas" names the capability input that means the authenticated user', () => {
+  assert.match(semanticsHint('cuales son mis tareas pendientes', new Date(2026, 11, 14)), /projects_list_tasks.*"assignee":"yo"/);
+});

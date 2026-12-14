@@ -1,0 +1,54 @@
+{
+ "provider": "groq",
+ "models": [
+  "openai/gpt-oss-120b"
+ ],
+ "calls": 2,
+ "statuses": {
+  "200": 2
+ },
+ "tokensIn": 3057,
+ "tokensOut": 243,
+ "passed": 0,
+ "total": 1,
+ "results": [
+  {
+   "name": "computadoras Dell",
+   "text": "Muestrame las computadoras Dell",
+   "calls": 2,
+   "inputTokens": 3057,
+   "outputTokens": 243,
+   "ms": 3401,
+   "sql": 19,
+   "tools": [
+    "find_capabilities",
+    "show_query_result"
+   ],
+   "toolLog": [
+    {
+     "name": "show_query_result",
+     "args": "{\"entity\":\"item\",\"filters\":{\"brand\":\"Dell\",\"category\":\"computadora\"},\"maxItems\":6,\"module\":\"runly.inventory\",\"op\":\"list\",\"page\":1}",
+     "result": "{\"error\":\"Filtros no válidos.\"}"
+    }
+   ],
+   "proposalId": null,
+   "reply": "El servicio de IA no está disponible en este momento.",
+   "error": "provider_unavailable",
+   "passed": false
+  }
+ ],
+ "callLog": [
+  {
+   "status": 200,
+   "ms": 477,
+   "in": 1386,
+   "out": 129
+  },
+  {
+   "status": 200,
+   "ms": 502,
+   "in": 1671,
+   "out": 114
+  }
+ ]
+}

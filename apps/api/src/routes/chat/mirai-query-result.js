@@ -94,7 +94,7 @@ export function createShowQueryResultTool({ getService }) {
       }
       const out = await service.run(plan, { actorAuthUserId: ctx.actorAuthUserId, companyId: ctx.companyId, actorProfileId: ctx.actorProfileId });
       if (out.status === "needs_input") {
-        return { necesita_aclarar: true, ambiguas: (out.ambiguities ?? []).map((a) => ({ palabra: a.term, opciones: a.options.map((o) => `${o.dimension}: ${o.label}`) })), sin_coincidencia: out.unmatched ?? [], note: "Pregunta al usuario cual quiere antes de volver a llamar." };
+        return { necesita_aclarar: true, ambiguas: (out.ambiguities ?? []).map((a) => ({ palabra: a.term, opciones: a.options.map((o) => `${o.dimension}: ${o.label}`) })), sin_coincidencia: out.unmatched ?? [], note: (out.ambiguities ?? []).length ? "Pregunta al usuario cual quiere antes de volver a llamar." : "Esas palabras no coinciden con ningun tipo, estado ni marca. Si es un numero de serie, folio o texto exacto, no repitas esta herramienta: usa find_capabilities y run_capability (busqueda de inventario). Si no, pregunta al usuario." };
       }
       const block = blockOf(out);
       (ctx.erpModules??=new Set()).add(out.source.module);
@@ -111,7 +111,9 @@ export function createShowQueryResultTool({ getService }) {
       }
       return { mostrada: true, total: out.result.total ?? null, ...digestOf(out.result, block.source.columns), note: "La tarjeta ya se muestra al usuario con el boton para abrir la lista; responde en una frase, sin repetir la tabla." };
     } catch (err) {
-      return { error: String(err?.message ?? "No se pudo consultar.").slice(0, 200) };
+      const message = String(err?.message ?? "No se pudo consultar.").slice(0, 200);
+      // A model that guesses filter keys (brand, category) loops on a bare error: say where those words go.
+      return /Filtros no v/i.test(message) ? { error: message, note: "filters solo acepta las claves propias del tipo de registro (estado, ubicacion, area...). Marca, modelo, categoria o texto libre van en terms, por ejemplo terms:[\"Dell\",\"laptop\"]. No repitas el mismo filtro." } : { error: message };
     }
   }
   async function revalidateResults(ctx){

@@ -126,3 +126,5 @@ Especificación, configuración y resultado: [22](22-MI01D-SPEC.md), [23](23-MI0
 - MI02-D: acciones masivas sobre ResultSet congelado (max 200, validar-todo-primero, escritura por equipo, parcial reportado); 'Grupo' = campo select existente, no se crea nada implicito; interrupcion = unconfirmed sin reintento; orden de compra no incorporada (sin relacion en el modelo).
 
 - MI02-E: lecturas con redact + lista de exclusion del piloto (5); pistas deterministas MI03; el ResultSet congelado se libera al cancelar/reemplazar; parcial nombra fallidos; interrupcion con evidencia, sin reintento. Candidato 935624a82.
+
+- Pilot release: certificacion con Groq (gpt-oss-120b, 50 llamadas, ~0.013 USD) 3/11; correcciones de guia en show_query_result y pista de 'mis tareas'; enmascarado de secretos en texto libre; veredicto NO APTO hasta repetir con modelo real.

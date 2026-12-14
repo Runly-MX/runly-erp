@@ -28,7 +28,7 @@ export function semanticsHint(text, now = new Date()) {
   const parts = [];
   const periods = resolvePeriods(text, now);
   if (periods.length) parts.push(`periodos: ${periods.map((p) => `${p.label}=${p.from}..${p.to}`).join('; ')}`);
-  if (refersToMine(text)) parts.push('"mis"/"que registre" = el usuario autenticado (nunca pidas su id; usa los filtros "mine"/responsable del usuario si la herramienta los ofrece, o aclara que no existen)');
+  if (refersToMine(text)) parts.push(`"mis"/"que registre" = el usuario autenticado (nunca pidas su id)${/tarea/.test(norm(text)) ? '; tareas: find_capabilities + run_capability projects_list_tasks con input {"assignee":"yo"}' : ''}`);
   if (refersToPrevious(text)) parts.push('"esos/los demas" = el ultimo resultado de la conversacion (usa su resultSetId; no repitas la consulta)');
   return parts.length ? `Lectura determinista de la pregunta (hoy ${iso(now.getFullYear(), now.getMonth(), now.getDate())}): ${parts.join(' | ')}. Si una modificacion depende de una interpretacion dudosa, pide aclaracion antes de proponerla.` : null;
 }

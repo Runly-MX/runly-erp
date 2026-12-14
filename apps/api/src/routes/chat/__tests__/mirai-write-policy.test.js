@@ -48,3 +48,20 @@ test('unscanned reads stay out of the pilot and MIRAI_READ_DENY can only add exc
   assert.equal(allow(m('purchases_spend_summary')), false);
   assert.equal(runnableFor(new Set(['runly.fleet']), { MIRAI_READ_DENY: 'fleet_vehicles_page' })(m('fleet_vehicles_page')), false);
 });
+
+test('secrets pasted into free text are masked without touching serials or normal notes', async () => {
+  const { scrubText } = await import('../mirai-capability-runner.js');
+  const M = '[dato sensible omitido]';
+  assert.equal(scrubText('wifi contraseña: Hunter2! del piso 3'), `wifi ${M} del piso 3`);
+  assert.equal(scrubText('usar Bearer eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4f'), `usar Bearer ${M}`);
+  assert.equal(scrubText('key gsk_abcdefghijklmnopqrstuvwx fin'), `key ${M} fin`);
+  assert.equal(scrubText('tarjeta 4111 1111 1111 1111 vence 12/28'), `tarjeta ${M} vence 12/28`);
+  assert.equal(scrubText('serie 1234567890123 y folio SWX-001, equipo de red'), 'serie 1234567890123 y folio SWX-001, equipo de red');
+});
+
+test('staged activation: individual actions first, bulk only when MIRAI_WRITE_ACTIONS is lifted', () => {
+  const stage2 = { MIRAI_UNIVERSAL_WRITES: 'true', MIRAI_WRITE_ACTIONS: VERIFIED_HOME_ACTIONS.filter((k) => k !== 'inventory.items.bulk_update').join(',') };
+  assert.equal(homeActionAllowed(stage2, 'inventory.item.update'), true);
+  assert.equal(homeActionAllowed(stage2, 'inventory.items.bulk_update'), false);
+  assert.equal(homeActionAllowed({ MIRAI_UNIVERSAL_WRITES: 'true' }, 'inventory.items.bulk_update'), true);
+});

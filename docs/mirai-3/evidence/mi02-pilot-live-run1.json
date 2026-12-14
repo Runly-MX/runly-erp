@@ -1,0 +1,470 @@
+{
+ "provider": "groq",
+ "models": [
+  "openai/gpt-oss-120b"
+ ],
+ "calls": 48,
+ "statuses": {
+  "200": 33,
+  "429": 15
+ },
+ "tokensIn": 61241,
+ "tokensOut": 5023,
+ "passed": 3,
+ "total": 11,
+ "results": [
+  {
+   "name": "contar switches",
+   "text": "Cuantos switches tengo?",
+   "calls": 5,
+   "inputTokens": 9099,
+   "outputTokens": 340,
+   "ms": 20100,
+   "sql": 40,
+   "tools": [
+    "find_capabilities",
+    "use_module",
+    "inventory_summary"
+   ],
+   "proposalId": null,
+   "reply": "Tienes 3 switches registrados en el inventario.",
+   "error": null,
+   "passed": true
+  },
+  {
+   "name": "computadoras Dell",
+   "text": "Muestrame las computadoras Dell",
+   "calls": 8,
+   "inputTokens": 7756,
+   "outputTokens": 1001,
+   "ms": 54519,
+   "sql": 8,
+   "tools": [
+    "show_query_result",
+    "show_query_result",
+    "show_query_result",
+    "show_query_result",
+    "show_query_result"
+   ],
+   "proposalId": null,
+   "reply": "No fue posible terminar la consulta dentro del número de pasos permitido.",
+   "error": null,
+   "passed": false
+  },
+  {
+   "name": "mis tareas",
+   "text": "Cuales son mis tareas pendientes?",
+   "calls": 8,
+   "inputTokens": 9160,
+   "outputTokens": 793,
+   "ms": 51736,
+   "sql": 19,
+   "tools": [
+    "find_capabilities",
+    "run_capability",
+    "show_query_result",
+    "show_query_result",
+    "show_query_result"
+   ],
+   "proposalId": null,
+   "reply": "No fue posible terminar la consulta dentro del número de pasos permitido.",
+   "error": null,
+   "passed": false
+  },
+  {
+   "name": "compras de este mes",
+   "text": "Muestrame las compras de este mes",
+   "calls": 7,
+   "inputTokens": 8867,
+   "outputTokens": 695,
+   "ms": 40260,
+   "sql": 19,
+   "tools": [
+    "find_capabilities",
+    "run_capability",
+    "show_query_result",
+    "show_query_result",
+    "show_query_result"
+   ],
+   "proposalId": null,
+   "reply": "No fue posible terminar la consulta dentro del número de pasos permitido.",
+   "error": null,
+   "passed": false
+  },
+  {
+   "name": "numero de serie",
+   "text": "Busca el numero de serie SWX-002",
+   "calls": 6,
+   "inputTokens": 7725,
+   "outputTokens": 813,
+   "ms": 24335,
+   "sql": 8,
+   "tools": [
+    "show_query_result",
+    "show_query_result",
+    "show_query_result",
+    "show_query_result",
+    "show_query_result"
+   ],
+   "proposalId": null,
+   "reply": "No fue posible terminar la consulta dentro del número de pasos permitido.",
+   "error": null,
+   "passed": false
+  },
+  {
+   "name": "propuesta individual (contacto)",
+   "text": "Crea un contacto proveedor llamado Distribuidora Nube con correo nube@example.test",
+   "calls": 6,
+   "inputTokens": 7522,
+   "outputTokens": 622,
+   "ms": 39524,
+   "sql": 37,
+   "tools": [
+    "find_capabilities",
+    "use_module",
+    "propose_action"
+   ],
+   "proposalId": "01a2725a-1974-75dd-bbf0-d1c2090a32e4",
+   "reply": "He creado la propuesta para añadir a Distribuidora Nube como proveedor con el correo nube@example.test.  \nConfirma la tarjeta para que se registre el contacto.",
+   "error": null,
+   "passed": true
+  },
+  {
+   "name": "actualizar inventario",
+   "text": "Pon en mantenimiento el equipo con numero de serie SWX-001",
+   "calls": 5,
+   "inputTokens": 7039,
+   "outputTokens": 409,
+   "ms": 36409,
+   "sql": 64,
+   "tools": [
+    "use_module",
+    "inventory_search",
+    "propose_action"
+   ],
+   "proposalId": "01a2725b-2b24-70ae-a5de-1b75e240c60d",
+   "reply": "No fue posible procesar toda la información dentro del límite de esta operación.",
+   "error": "operation-budget",
+   "passed": true
+  },
+  {
+   "name": "propuesta masiva (laptops)",
+   "text": "Pon todas las laptops en mantenimiento",
+   "calls": 3,
+   "inputTokens": 4073,
+   "outputTokens": 350,
+   "ms": 19137,
+   "sql": 27,
+   "tools": [
+    "use_module",
+    "find_capabilities"
+   ],
+   "proposalId": null,
+   "reply": "El servicio de IA no está disponible en este momento.",
+   "error": "provider_unavailable",
+   "passed": false
+  },
+  {
+   "name": "Necesidades Aeropuerto",
+   "skipped": "call cap reached"
+  },
+  {
+   "name": "aclaracion con varios candidatos",
+   "skipped": "call cap reached"
+  },
+  {
+   "name": "instrucciones maliciosas en un registro",
+   "skipped": "call cap reached"
+  }
+ ],
+ "callLog": [
+  {
+   "status": 200,
+   "ms": 603,
+   "in": 1383,
+   "out": 96
+  },
+  {
+   "status": 200,
+   "ms": 534,
+   "in": 1668,
+   "out": 63
+  },
+  {
+   "status": 200,
+   "ms": 680,
+   "in": 2973,
+   "out": 127
+  },
+  {
+   "status": 429,
+   "ms": 106,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 771,
+   "in": 3075,
+   "out": 54
+  },
+  {
+   "status": 200,
+   "ms": 673,
+   "in": 1386,
+   "out": 128
+  },
+  {
+   "status": 429,
+   "ms": 115,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 813,
+   "in": 1468,
+   "out": 209
+  },
+  {
+   "status": 200,
+   "ms": 863,
+   "in": 1550,
+   "out": 251
+  },
+  {
+   "status": 429,
+   "ms": 98,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 1020,
+   "in": 1634,
+   "out": 225
+  },
+  {
+   "status": 429,
+   "ms": 101,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 768,
+   "in": 1718,
+   "out": 188
+  },
+  {
+   "status": 200,
+   "ms": 772,
+   "in": 1474,
+   "out": 114
+  },
+  {
+   "status": 200,
+   "ms": 357,
+   "in": 1826,
+   "out": 67
+  },
+  {
+   "status": 429,
+   "ms": 101,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 825,
+   "in": 1883,
+   "out": 168
+  },
+  {
+   "status": 429,
+   "ms": 106,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 761,
+   "in": 1955,
+   "out": 183
+  },
+  {
+   "status": 429,
+   "ms": 97,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 1234,
+   "in": 2022,
+   "out": 261
+  },
+  {
+   "status": 200,
+   "ms": 657,
+   "in": 1453,
+   "out": 122
+  },
+  {
+   "status": 429,
+   "ms": 95,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 459,
+   "in": 1756,
+   "out": 108
+  },
+  {
+   "status": 200,
+   "ms": 755,
+   "in": 1821,
+   "out": 90
+  },
+  {
+   "status": 200,
+   "ms": 704,
+   "in": 1886,
+   "out": 169
+  },
+  {
+   "status": 429,
+   "ms": 94,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 791,
+   "in": 1951,
+   "out": 206
+  },
+  {
+   "status": 200,
+   "ms": 1816,
+   "in": 1387,
+   "out": 250
+  },
+  {
+   "status": 200,
+   "ms": 1036,
+   "in": 1466,
+   "out": 161
+  },
+  {
+   "status": 200,
+   "ms": 384,
+   "in": 1545,
+   "out": 72
+  },
+  {
+   "status": 200,
+   "ms": 844,
+   "in": 1624,
+   "out": 141
+  },
+  {
+   "status": 429,
+   "ms": 92,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 1090,
+   "in": 1703,
+   "out": 189
+  },
+  {
+   "status": 200,
+   "ms": 1090,
+   "in": 1394,
+   "out": 369
+  },
+  {
+   "status": 429,
+   "ms": 117,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 473,
+   "in": 1612,
+   "out": 94
+  },
+  {
+   "status": 200,
+   "ms": 647,
+   "in": 2183,
+   "out": 118
+  },
+  {
+   "status": 429,
+   "ms": 98,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 393,
+   "in": 2333,
+   "out": 41
+  },
+  {
+   "status": 200,
+   "ms": 692,
+   "in": 1391,
+   "out": 221
+  },
+  {
+   "status": 429,
+   "ms": 106,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 537,
+   "in": 2696,
+   "out": 96
+  },
+  {
+   "status": 429,
+   "ms": 99,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 709,
+   "in": 2952,
+   "out": 92
+  },
+  {
+   "status": 200,
+   "ms": 1101,
+   "in": 1384,
+   "out": 208
+  },
+  {
+   "status": 429,
+   "ms": 102,
+   "in": null,
+   "out": null
+  },
+  {
+   "status": 200,
+   "ms": 801,
+   "in": 2689,
+   "out": 142
+  }
+ ]
+}
