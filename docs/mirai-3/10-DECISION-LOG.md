@@ -124,3 +124,5 @@ Especificación, configuración y resultado: [22](22-MI01D-SPEC.md), [23](23-MI0
 - MI02-B/C: no se creo un sistema de propuestas nuevo; se abrio el existente al Home con lista verificada (sin eliminar/masivo/campos personalizados) y guarda de conflicto por updatedAt en las actualizaciones.
 
 - MI02-D: acciones masivas sobre ResultSet congelado (max 200, validar-todo-primero, escritura por equipo, parcial reportado); 'Grupo' = campo select existente, no se crea nada implicito; interrupcion = unconfirmed sin reintento; orden de compra no incorporada (sin relacion en el modelo).
+
+- MI02-E: lecturas con redact + lista de exclusion del piloto (5); pistas deterministas MI03; el ResultSet congelado se libera al cancelar/reemplazar; parcial nombra fallidos; interrupcion con evidencia, sin reintento. Candidato 935624a82.
