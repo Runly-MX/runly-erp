@@ -62,6 +62,7 @@ import { ViewerTextSheet, ViewerTextSidebar, useViewerPanelWide } from "./Viewer
 import { ImageEditorDialog } from "./ImageEditorDialog.jsx";
 import { ViewerImageEditingContext } from "../lib/viewer-image-editing.js";
 import { ViewerSharingContext } from "../lib/viewer-sharing.js";
+import { ViewerEnhancerContext } from "../lib/viewer-enhancer.js";
 import { useCoarsePointer } from "../hooks/usePointerCapabilities.js";
 import { useViewerTouchGestures } from "../hooks/useViewerTouchGestures.js";
 import { MAX_ZOOM, MIN_ZOOM, useViewerImageTransform } from "../hooks/useViewerImageTransform.js";
@@ -75,8 +76,17 @@ const HLS_MIME_TYPES = new Set(["application/vnd.apple.mpegurl", "application/x-
 // the loading cost the filmstrip must avoid. Farther files show the generic
 // file icon until they enter the window.
 const THUMB_WINDOW = 3;
+// Image thumbnails come from a batched resolver (one request per ~50), so they preload much further than signed URLs.
+const IMAGE_THUMB_WINDOW = 24;
 
-export function AdvancedFileViewer({
+// Entry point: routes through the app-level enhanced viewer (recognized text) unless the caller supplies its own text panel.
+export function AdvancedFileViewer(props) {
+  const Enhanced = useContext(ViewerEnhancerContext);
+  if (Enhanced && !props.renderSidePanel && !props.textMode) return <Enhanced {...props} />;
+  return <AdvancedFileViewerBase {...props} />;
+}
+
+export function AdvancedFileViewerBase({
   open,
   onOpenChange,
   files,
@@ -268,8 +278,8 @@ export function AdvancedFileViewer({
     const wanted = [];
     if (file && kind === "image") wanted.push([file, "content"]);
     if (multi && filmstripOpen) {
-      const end = Math.min(files.length - 1, activeIndex + THUMB_WINDOW);
-      for (let i = Math.max(0, activeIndex - THUMB_WINDOW); i <= end; i++) {
+      const end = Math.min(files.length - 1, activeIndex + IMAGE_THUMB_WINDOW);
+      for (let i = Math.max(0, activeIndex - IMAGE_THUMB_WINDOW); i <= end; i++) {
         if (files[i] && getFileKind(files[i]) === "image" && !files[i].thumbnailUrl) wanted.push([files[i], "card"]);
       }
     }

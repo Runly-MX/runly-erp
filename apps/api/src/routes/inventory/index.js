@@ -21,7 +21,7 @@ import { createInventoryModelService } from '../../services/inventory-model-serv
 import { createCoreTargetConnections } from '../../services/connections/core-target-connections.js';
 import { attachUserAvatarUrls } from '../../lib/attach-user-avatars.js';
 import { findActiveDuplicates } from '../../services/inventory-identifiers.js';
-import { listInventoryMedia } from '../../services/inventory-media.js';
+import { listInventoryMedia, ocrFileIds } from '../../services/inventory-media.js';
 import { createInventorySearch } from '../../services/inventory-search-service.js';
 import { prepareParentLink, withoutParentField, loadComponents, attachComponentInfo, linkComponents, componentsOf } from '../../services/inventory-item-components.js';
 import { preparePurchaseLinks, withoutPurchaseLinkFields, composeAfterWrite, loadPurchaseLinks, loadPurchaseNumbersForItems, purchaseLinkFields } from '../../services/inventory-purchase-links.js';
@@ -366,7 +366,9 @@ export function createInventoryRouter({
           console.warn("[inventory] media search failed, using basic search:", searchErr?.code ?? searchErr?.name ?? "error");
         }
       }
-      return c.json(await listInventoryMedia(prisma, companyId, { kind, search, itemId, itemIds, sort, page, pageSize }, await scopeOf(c)));
+      // Text recognized inside photos/documents (labels, serials) also matches; absent or failing OCR never breaks the gallery.
+      const fileIds = String(search ?? "").trim() ? await ocrFileIds(prisma, companyId, search).catch(() => []) : undefined;
+      return c.json(await listInventoryMedia(prisma, companyId, { kind, search, itemId, itemIds, fileIds, sort, page, pageSize }, await scopeOf(c)));
     } catch (err) {
       return c.json({ error: "No se pudo cargar la galería." }, 500);
     }

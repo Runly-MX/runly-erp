@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AdvancedFileViewer, createUrlBatcher } from '@runly/ui';
+import { AdvancedFileViewerBase as AdvancedFileViewer, createUrlBatcher } from '@runly/ui';
 import { toast } from 'sonner';
 import { contentPageText } from '@runly/core/browser';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -13,8 +13,11 @@ import { RecognizedTextLayer } from './RecognizedTextLayer';
 
 const key = (unit, index) => `${unit}:${index}`;
 
-export function FilesContentViewer({ initialQuery = '', ...props }) {
-  const file = props.files?.[props.activeIndex];
+export function FilesContentViewer({ initialQuery = '', files: sourceFiles, ...rest }) {
+  // Recognized text is keyed by the file asset id; hosts such as galleries list their own row ids next to `fileAssetId`.
+  const files = useMemo(() => sourceFiles?.map(f => (f?.fileAssetId && f.fileAssetId !== f.id ? { ...f, id: f.fileAssetId } : f)), [sourceFiles]);
+  const props = { ...rest, files };
+  const file = files?.[props.activeIndex];
   const { session } = useAuth();
   const token = session?.access_token;
   // Read through a ref: a token refresh must not hand the viewer a new resolver (that re-signs and swaps the open image).

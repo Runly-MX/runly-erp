@@ -15,6 +15,7 @@ import { AuthProvider } from "../auth/AuthProvider";
 import { OfficeProvider } from "../providers/OfficeProvider";
 import { ImageEditingProvider } from "../providers/ImageEditingProvider";
 import { ViewerSharingProvider } from "../providers/ViewerSharingProvider";
+import { ViewerContentProvider } from "../providers/ViewerContentProvider";
 const AcceptInvitationScreen = lazy(() => import("../company/AcceptInvitationScreen.jsx").then((m) => ({ default: m.AcceptInvitationScreen })));
 const SharedResourceScreen = lazy(() => import("../company/SharedResourceScreen.jsx").then((m) => ({ default: m.SharedResourceScreen })));
 const McpConnectionScreen = lazy(() => import("./McpConnectionScreen.jsx").then((m) => ({ default: m.McpConnectionScreen })));
@@ -171,6 +172,7 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
                 <OfficeProvider>
                 <ImageEditingProvider>
                 <ViewerSharingProvider>
+                <ViewerContentProvider>
                 <BugReportHost />
                 {/* Inner boundary: a render crash anywhere in the routed tree
                     (e.g. a screen crash below) must not unmount BugReportHost
@@ -262,6 +264,7 @@ function App({ initialServerUrl = null, requiresServerSetup = false, bootstrapEr
                   <Route path="*" element={<Suspense fallback={null}><PublicWebsiteEntry /></Suspense>} />
                 </Routes>
                 </ErrorBoundary>
+                </ViewerContentProvider>
                 </ViewerSharingProvider>
                 </ImageEditingProvider>
                 </OfficeProvider>
