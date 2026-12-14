@@ -5,7 +5,8 @@ export function createHealthRoutes({ readiness, formatLogTimestamp, getConfigure
   app.get('/health', c => {
     const time = now();
     c.header('Cache-Control', 'no-store');
-    return c.json({ ok: true, name: 'Runly API', time: time.toISOString(),
+    // Release commit baked into the image (RUNLY_BUILD_SHA); lets support tell which API answers.
+    return c.json({ ok: true, name: 'Runly API', build: process.env.RUNLY_BUILD_SHA || 'dev', time: time.toISOString(),
       localTime: formatLogTimestamp(time), timeZone: getConfiguredTimeZone() });
   });
   app.get('/ready', async c => {

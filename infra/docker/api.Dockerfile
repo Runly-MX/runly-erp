@@ -100,6 +100,8 @@ RUN sed -i 's/\r$//' /entrypoint.sh /drop-privileges.sh && chmod 0755 /entrypoin
   && apk add --no-cache su-exec \
   && addgroup -S -g 10001 runly && adduser -S -D -H -u 10001 -G runly runly \
   && mkdir -p /app/modules/custom /app/apps/api/bundles && chown -R runly:runly /app/modules/custom /app/apps/api/bundles
+ARG RUNLY_BUILD_SHA=unknown
+ENV RUNLY_BUILD_SHA=$RUNLY_BUILD_SHA
 EXPOSE 4010
 ENTRYPOINT ["/drop-privileges.sh"]
 CMD ["/entrypoint.sh"]

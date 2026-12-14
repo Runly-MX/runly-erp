@@ -70,7 +70,8 @@ export function mergeContentResults(sections, contentData, { color } = {}) {
         source: "files_content",
         badge: kind.badge,
         badgeLabel: kind.label,
-        target: FILE_TARGET(f.id),
+        // A file that really belongs to one record opens that record; with none or several it opens the file itself.
+        target: f.owners?.length === 1 ? f.owners[0].path : FILE_TARGET(f.id),
         blocked: false,
       };
     });

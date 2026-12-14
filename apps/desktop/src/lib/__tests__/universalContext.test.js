@@ -52,3 +52,11 @@ test("people: an explicit message row after each user, only with Chat", () => {
   assert.match(out[0].items[0].subtitle, /^Ver perfil/);
   assert.equal(withPeopleActions(sections, { chatAvailable: false }), sections);
 });
+
+test("a content hit owned by exactly one record opens that record; several owners open the file", () => {
+  const hit = (owners) => ({ id: "f1", originalName: "IMG.jpg", owners, contentMatch: { source: "ocr", snippet: "6136056931414308", terms: ["6136056931414308"] } });
+  const target = (owners) => mergeContentResults([], [hit(owners)])[0].items[0].target;
+  assert.equal(target([{ path: "/app/m/runly.inventory/inventory/i1" }]), "/app/m/runly.inventory/inventory/i1");
+  assert.equal(target([{ path: "/a" }, { path: "/b" }]), "/app/m/runly.files/files/f1");
+  assert.equal(target(undefined), "/app/m/runly.files/files/f1");
+});

@@ -90,6 +90,11 @@ export default defineConfig({
   plugins: [
     ...(process.env.RUNLY_PERF_GRAPH === '1' ? [moduleInventoryPlugin()] : []),
     nativeHostHeaders(),
+    {
+      // <base>build.json = the commit this bundle was built from, to compare with API /health `build` (stale-cache checks).
+      name: "runly-build-stamp",
+      generateBundle() { this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ build: process.env.RUNLY_BUILD_SHA || "dev" }) }); },
+    },
     tailwindcss(),
     react(),
     runlyDevImportmapPlugin(),

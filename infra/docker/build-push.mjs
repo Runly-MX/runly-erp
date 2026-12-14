@@ -289,6 +289,7 @@ function ensureBuildxBuilder() {
   run("docker", ["buildx", "inspect", BUILDER, "--bootstrap"]);
 }
 
+const buildSha = git(["rev-parse", "--short=12", "HEAD"])?.trim() || "unknown";
 if (localBuildMode) {
   // --build only: single-platform local build for quick testing/inspection.
   // Loads the image into the local Docker daemon (current host platform only).
@@ -298,7 +299,7 @@ if (localBuildMode) {
   ensureBuildxBuilder();
   for (const { tag, dockerfile, label } of images) {
     console.log(`\n--- Building ${label} (${tag}) ---`);
-    run("docker", ["buildx", "build", "--builder", BUILDER, "--platform", "linux/amd64", "--load", "-f", dockerfile, "-t", tag, "."]);
+    run("docker", ["buildx", "build", "--builder", BUILDER, "--platform", "linux/amd64", "--load", "--build-arg", `RUNLY_BUILD_SHA=${buildSha}`, "-f", dockerfile, "-t", tag, "."]);
   }
   // Cleanup belongs to the owning session; other sessions may need dangling images.
   console.log("\nLocal build done. Images are loaded into your local Docker daemon.");
@@ -317,6 +318,7 @@ if (localBuildMode) {
     run("docker", [
       "buildx", "build",
       "--platform", PLATFORMS,
+      "--build-arg", `RUNLY_BUILD_SHA=${buildSha}`,
       "-f", dockerfile,
       "-t", tag,
       "--push",

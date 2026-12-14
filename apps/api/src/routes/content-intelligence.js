@@ -6,6 +6,7 @@ import { tenantActiveContext } from '../lib/active-context.js';
 import { createRequireInstanceAdmin } from '../lib/platform-owner.js';
 import { ContentError, createContentIntelligence } from '../services/content-intelligence/service.js';
 import { createRecordLinks } from '../services/content-intelligence/record-links.js';
+import { createFileOwners } from '../services/content-intelligence/file-owners.js';
 
 const filtersSchema = z.strictObject({ folderId: z.uuid().optional(), mime: z.string().max(100).optional(),
   fromDate: z.iso.datetime().optional(), toDate: z.iso.datetime().optional(),
@@ -22,6 +23,7 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
   const app = new Hono();
   const service = createContentIntelligence({ prisma, filesService, supabaseAdmin });
   const links = createRecordLinks({ prisma, authorized: service.authorized, result: service.result });
+  const fileOwners = createFileOwners({ prisma });
   const adminStatus = async scope => {
     const data = await service.status(scope);
     // Provisioned is an Installer fact; connected/operational require a recent authenticated heartbeat.
@@ -77,7 +79,12 @@ export function createContentIntelligenceRouter({ prisma, filesService, supabase
   app.post('/content/temp/:id/cancel', authMiddleware, read, wrap(async c => c.json({ data: await service.temp.cancel(tempCtx(c), workSession(c), z.uuid().parse(c.req.param('id'))) })));
   app.delete('/content/temp/:id', authMiddleware, read, wrap(async c => c.json({ data: await service.temp.discard(tempCtx(c), workSession(c), z.uuid().parse(c.req.param('id'))) })));
   app.delete('/content/temp', authMiddleware, read, wrap(async c => c.json({ data: await service.temp.discard(tempCtx(c), workSession(c)) })));
-  app.get('/content/search', authMiddleware, read, wrap(async c => c.json(await service.search(args(c), c.req.query()))));
+  app.get('/content/search', authMiddleware, read, wrap(async c => {
+    const a = args(c);
+    const found = await service.search(a, c.req.query());
+    const t = a.activeContext;
+    return c.json({ ...found, data: await fileOwners.attach({ companyId: t.companyId, profileId: t.profileId, admin: Boolean(t.isAdmin), permissionSet: t.permissionSet }, found.data) });
+  }));
   app.get('/content/files/:id', authMiddleware, read, wrap(async c => c.json({ data: await service.result(args(c), { unit: c.req.query('unit') && /^\d{1,3}$/.test(c.req.query('unit')) ? c.req.query('unit') : null }) })));
   app.post('/content/files/:id/process', authMiddleware, processFiles, wrap(async c => {
     const input = z.strictObject({ quality: z.enum(['fast','balanced','accurate']).optional(), reprocess: z.boolean().default(false) }).parse(await c.req.json());

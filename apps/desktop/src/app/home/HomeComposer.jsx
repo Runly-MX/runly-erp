@@ -19,6 +19,7 @@ import { ModuleIcon } from "../../components/ModuleCard";
 import { ScopeChip } from "../../components/ScopeChip";
 import { FileTypeIcon, fileTypeStyle } from "../../components/FileTypeIcon";
 import { ACCEPT, kindOf, pastedFiles } from "../../lib/universal/query/attachments";
+import { rowClick, rowHref } from "../../lib/universal/rowLink";
 import { recordRefOf } from "../../lib/universal/recordSources";
 import { parseSearch, parseSearchRefinement, refineSearch } from "../../lib/universal/query/search";
 
@@ -58,14 +59,17 @@ function AttachmentChip({ file, onRemove }) {
 // Rows animate only when they mount: a row that survives the next keystroke keeps
 // its key and never replays. `delay` staggers the first batch after opening.
 function ResultRow({ item, id, selected, onRun, onHover, highlightId, delay }) {
+  const href = rowHref(item);
+  const Row = href ? "a" : "div";
   return (
-    <div
+    <Row
       id={id}
       role="option"
       aria-selected={selected}
       aria-disabled={item.blocked || undefined}
+      {...(href ? { href, tabIndex: -1, draggable: false } : {})}
       onMouseDown={(e) => e.preventDefault()}
-      onClick={() => onRun(item)}
+      onClick={href ? rowClick(() => onRun(item)) : () => onRun(item)}
       onMouseMove={selected ? undefined : onHover}
       style={delay ? { animationDelay: `${delay}ms` } : undefined}
       className={cn(
@@ -98,7 +102,7 @@ function ResultRow({ item, id, selected, onRun, onHover, highlightId, delay }) {
           {item.badge}
         </span>
       )}
-    </div>
+    </Row>
   );
 }
 

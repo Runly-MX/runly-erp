@@ -110,7 +110,8 @@ export function classifyQuery(text) {
   const t = String(text ?? "").trim();
   if (!t || /\s/.test(t)) return { kind: null, sources: null };
   if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(t)) return { kind: "email", sources: PEOPLE_SOURCES };
-  if (/^\+?[\d\s()-]{8,}$/.test(t) && t.replace(/\D/g, "").length >= 8) return { kind: "phone", sources: PEOPLE_SOURCES };
+  // A bare run of digits (a 16-digit serial, a folio) is not narrowed to people: it may be a phone or an identifier.
+  if (/^\+?[\d\s()-]{8,}$/.test(t) && /[+\s()-]/.test(t) && t.replace(/\D/g, "").length >= 8) return { kind: "phone", sources: PEOPLE_SOURCES };
   const compact = t.replace(/-/g, "");
   if (/^[a-z]{3}\d{3,4}[a-z]?$/i.test(compact) || /^[a-z]{1,3}-?\d{2,3}-?[a-z]{1,3}$/i.test(t)) return { kind: "plate", sources: null };
   if (/^(oc|po|fac|f|inv|req|sol|cot)[-_]?\d{2,}$/i.test(t)) return { kind: "folio", sources: null };

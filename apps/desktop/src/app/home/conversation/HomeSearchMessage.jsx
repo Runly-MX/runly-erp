@@ -1,12 +1,12 @@
 // Block E search answer (deterministic, no model): records from GET /search and files from GET /content/search, the
 // index Content Intelligence already keeps. Only the recipe is stored; hits are read when shown, with the reader's
 // permissions at that moment. Changing the scope is a new turn of the conversation.
-import { Suspense, lazy, useCallback, useState } from "react";
+import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ExternalLink, FolderOpen, Info, Loader2, Lock, Search, SearchX, X } from "lucide-react";
 import { identifierMatch } from "@runly/core/browser";
-import { Button, cn } from "@runly/ui";
+import { Button, MediaThumb, cn, createUrlBatcher } from "@runly/ui";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useActiveCompany } from "../../../company/ActiveCompanyProvider";
 import { runly } from "../../../lib/runly";
@@ -16,7 +16,7 @@ import { matchKind } from "../../../lib/universal/contextResults";
 import { useRuntimeModules } from "../../useRuntimeModules";
 import { isFreshReply } from "./useHomeConversation";
 import { OriginBadge } from "./HomeMessages";
-import { fileRecordLink } from "../../../modules/runly.files/lib/file-origin-resolver";
+import { fileOwnerLinks } from "../../../modules/runly.files/lib/file-origin-resolver";
 
 const FilesContentViewer = lazy(() => import("../../../modules/runly.files/components/FilesContentViewer").then((m) => ({ default: m.FilesContentViewer })));
 
@@ -60,19 +60,27 @@ function Badge({ children, title }) {
   return <span title={title} className="shrink-0 rounded-full bg-[hsl(var(--foreground)/0.06)] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">{children}</span>;
 }
 
-function FileHit({ file, onOpen, moduleName, q }) {
+function FileHit({ file, onOpen, moduleName, q, thumbResolver }) {
   const m = file.contentMatch;
   const kind = matchKind(m);
   const origin = !file.moduleKey || file.moduleKey === "runly.files" ? "Archivos" : `Adjunto en ${moduleName(file.moduleKey)}`;
-  const record = fileRecordLink(file);
+  const owners = fileOwnerLinks(file);
+  const isImage = String(file.mimeType ?? "").startsWith("image/");
   return (
     <li className="flex min-w-0 gap-3 rounded-[1rem] p-2.5 hover:bg-[hsl(var(--foreground)/0.04)]">
-      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", fileTypeStyle(file.mimeType, file.originalName).tile)}>
-        <FileTypeIcon mimeType={file.mimeType} name={file.originalName} size={16} />
-      </span>
+      {isImage ? (
+        // Lazy, small variant (never the original); the thumbnail opens the existing viewer.
+        <button type="button" onClick={() => onOpen(file)} aria-label={`Vista rápida de ${file.originalName ?? "la imagen"}`} className="h-14 w-14 shrink-0 cursor-pointer overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-(--brand-primary)/50">
+          <MediaThumb item={{ fileAssetId: file.id, mimeType: file.mimeType, contentRevision: file.contentRevision }} resolveSignedUrl={thumbResolver} variant="tile" className="h-14 w-14" />
+        </button>
+      ) : (
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", fileTypeStyle(file.mimeType, file.originalName).tile)}>
+          <FileTypeIcon mimeType={file.mimeType} name={file.originalName} size={16} />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="min-w-0 max-w-full truncate text-sm font-medium">{file.originalName ?? "Documento"}</span>
+          <Link to={owners.length === 1 ? owners[0].path : fileTarget(file.id, m ? q : "")} className="min-w-0 max-w-full truncate text-sm font-medium hover:underline">{file.originalName ?? "Documento"}</Link>
           {m ? <Badge title={kind.label}>{m.source === "ocr" ? "OCR" : "Contenido"}</Badge> : <Badge title="Coincide en el nombre o los datos del archivo">Nombre</Badge>}
           {m?.partial && <Badge title="El texto buscado aparece dentro de una palabra o código más largo">Parcial</Badge>}
           {m?.approximate && <Badge title="La coincidencia no es exacta">Aproximada</Badge>}
@@ -82,9 +90,12 @@ function FileHit({ file, onOpen, moduleName, q }) {
         </p>
         {m?.snippet && <Snippet text={m.snippet} terms={m.terms ?? []} />}
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <Button asChild variant="outline" size="sm" className="gap-1.5"><Link to={fileTarget(file.id, m ? q : "")}><FolderOpen size={13} aria-hidden /> Abrir en Archivos</Link></Button>
+          {/* The record that owns the file is the main action; with several owners all are listed, none is picked. */}
+          {owners.map((o, i) => (
+            <Button key={o.path} asChild variant={i === 0 && owners.length === 1 ? "outline" : "ghost"} size="sm" className="gap-1.5"><Link to={o.path}><ExternalLink size={13} aria-hidden /> {o.label}</Link></Button>
+          ))}
+          <Button asChild variant={owners.length ? "ghost" : "outline"} size="sm" className="gap-1.5"><Link to={fileTarget(file.id, m ? q : "")}><FolderOpen size={13} aria-hidden /> Abrir en Archivos</Link></Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => onOpen(file)}>Vista rápida</Button>
-          {record && <Button asChild variant="ghost" size="sm" className="gap-1.5"><Link to={record.path}><ExternalLink size={13} aria-hidden /> {record.label}</Link></Button>}
         </div>
       </div>
     </li>
@@ -105,7 +116,7 @@ function RecordGroup({ group, q, match }) {
                 <span className="block truncate text-sm font-medium">{item.title}</span>
                 {item.subtitle && <span className="block truncate text-xs text-[hsl(var(--muted-foreground))]">{item.subtitle}</span>}
               </span>
-              {place ? <Badge title="Dónde aparece el dato buscado">{MATCH_TEXT[place]}</Badge> : <Badge title="Coincide en el nombre o los datos del registro">Nombre o datos</Badge>}
+              {item.matchedIn ? <Badge title="Dónde aparece el dato buscado">{item.matchedIn}</Badge> : place ? <Badge title="Dónde aparece el dato buscado">{MATCH_TEXT[place]}</Badge> : <Badge title="Coincide en el nombre o los datos del registro">Nombre o datos</Badge>}
             </Link>
           </li>
         ))}
@@ -132,6 +143,7 @@ function SearchResults({ recipe }) {
   const { availableModules } = useRuntimeModules();
   const moduleName = useCallback((key) => availableModules.find((m) => m.key === key)?.name ?? key, [availableModules]);
   const [viewing, setViewing] = useState(null);
+  const thumbResolver = useMemo(() => createUrlBatcher(async (ids, variant) => (await runly.files.batchSignedUrls(ids, token, { variant }).catch(() => null))?.data ?? {}), [token, activeCompanyId]);
   const { q, scope, fileKind, match } = recipe;
   const navigate = useNavigate();
   const base = ["home-search", activeCompanyId, q, scope, fileKind];
@@ -168,7 +180,7 @@ function SearchResults({ recipe }) {
       {hits.length > 0 && (
         <div>
           <p className="px-2.5 pb-1 text-[11px] font-medium text-[hsl(var(--muted-foreground))]">Archivos</p>
-          <ul>{hits.map((f) => <FileHit key={f.id} file={f} onOpen={setViewing} moduleName={moduleName} q={q} />)}</ul>
+          <ul>{hits.map((f) => <FileHit key={f.id} file={f} onOpen={setViewing} moduleName={moduleName} q={q} thumbResolver={thumbResolver} />)}</ul>
           {files.hasNextPage && (
             <Button type="button" variant="ghost" size="sm" className="gap-1.5" disabled={files.isFetchingNextPage} onClick={() => files.fetchNextPage()}>
               {files.isFetchingNextPage && <Loader2 size={13} className="animate-spin" aria-hidden />} Ver más archivos
@@ -194,11 +206,10 @@ function SearchResults({ recipe }) {
             activeIndex={0}
             onIndexChange={() => {}}
             fileLinks={(f) => {
-              const record = fileRecordLink(f);
               const go = (path) => { setViewing(null); navigate(path); };
               return [
+                ...fileOwnerLinks(f).map((o, i) => ({ key: `record-${i}`, label: o.label, icon: ExternalLink, onSelect: () => go(o.path) })),
                 { key: "files", label: "Ver en Archivos", icon: FolderOpen, onSelect: () => go(fileTarget(f.id, f.contentMatch ? q : "")) },
-                ...(record ? [{ key: "record", label: record.label, icon: ExternalLink, onSelect: () => go(record.path) }] : []),
               ];
             }}
             onResolveSignedUrl={async (f) => (await runly.files.getSignedUrl(f.id, token).catch(() => null))?.data?.signedUrl ?? null}

@@ -124,3 +124,8 @@ test("search plan: skip command phrases, narrow mentions and identifiers", async
   assert.deepEqual(buildUniversal({ mode: null, text: "ana@example.com", modules }).search.sources, ["contacts", "users", "employees"]);
   assert.equal(buildUniversal({ mode: "modules", text: "nota", modules }).top[0].items[0].action.type, "draft-note");
 });
+
+test("a bare 16-digit serial is not narrowed to people; a formatted phone still is", () => {
+  assert.equal(classifyQuery("6136056931414308").sources, null);
+  assert.deepEqual(classifyQuery("+52-81-8345-6700").sources, ["contacts", "users", "employees"]);
+});

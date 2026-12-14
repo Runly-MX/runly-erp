@@ -9,6 +9,7 @@ import { PALETTE_MODES } from "../lib/commandQuery";
 import { useCommandEngine } from "../lib/useCommandEngine";
 import { ScopeChip } from "./ScopeChip";
 import { glassTileStyle, itemAccent } from "../lib/paletteAccent";
+import { rowClick, rowHref } from "../lib/universal/rowLink";
 
 export function CommandPalette({ activeModule }) {
   const { isOpen, closeCommand, openCommand } = useCommandStore();
@@ -209,11 +210,12 @@ export function CommandPalette({ activeModule }) {
                       runningIndex += 1;
                       const idx = runningIndex;
                       const isSelected = idx === selectedIndex;
+                      const href = rowHref(item);
+                      const Row = href ? "a" : "button";
                       return (
-                        <button type="button"
+                        <Row {...(href ? { href, onClick: rowClick(() => runItem(item)) } : { type: "button", onClick: () => runItem(item) })}
                           key={item.key}
                           data-cmd-idx={idx}
-                          onClick={() => runItem(item)}
                           onMouseEnter={() => setSelectedIndex(idx)}
                           className={`w-full flex items-center gap-3 py-2.5 px-3 rounded-lg transition-colors duration-100 text-left ${
                             item.blocked
@@ -266,7 +268,7 @@ export function CommandPalette({ activeModule }) {
                               {item.badge}
                             </span>
                           )}
-                        </button>
+                        </Row>
                       );
                     })}
                   </div>
