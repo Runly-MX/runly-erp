@@ -39,3 +39,12 @@ export async function pdfTable(title, header, rows, { text = true } = {}) {
 }
 export const pngBytes = () => Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 export const heicBytes = () => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic', 'latin1'), Buffer.alloc(32)]);
+
+// Synthetic CFDI 4.0 (no real taxpayer data). Overrides drop or break attributes to exercise the reader's warnings.
+export function cfdi({ uuid = '11111111-2222-3333-4444-555555555555', moneda = 'MXN', tipoCambio = '', total = '53700.00', conceptos, omit = [] } = {}) {
+  const lines = conceptos ?? [['Switch 24p', '10', 'Pieza', '4800.00', '48000.00'], ['Cable UTP cat6', '90', 'Metro', '13.00', '1170.00'], ['Patch panel', '3', 'Caja', '900.00', '2700.00']];
+  const at = (k, v) => (omit.includes(k) || v === '' ? '' : ` ${k}="${v}"`);
+  const body = lines.map(([d, q, u, p, i], n) => `<cfdi:Concepto ClaveProdServ="43222600" NoIdentificacion="SKU-${n + 1}" Cantidad="${q}" ClaveUnidad="H87" Unidad="${u}" Descripcion="${d}" ValorUnitario="${p}" Importe="${i}" ObjetoImp="02"><cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="${i}" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="${(Number(i) * 0.16).toFixed(2)}"/></cfdi:Traslados></cfdi:Impuestos></cfdi:Concepto>`).join('');
+  return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Serie="A" Folio="1234"${at('Fecha', '2026-11-12T10:00:00')} SubTotal="51870.00"${at('Moneda', moneda)}${at('TipoCambio', tipoCambio)} Total="${total}" TipoDeComprobante="I"><cfdi:CfdiRelacionados TipoRelacion="04"><cfdi:CfdiRelacionado UUID="99999999-0000-0000-0000-000000000000"/></cfdi:CfdiRelacionados><cfdi:Emisor Rfc="AAA010101AAA" Nombre="Proveedor Sintetico SA" RegimenFiscal="601"/><cfdi:Receptor Rfc="BBB020202BBB" Nombre="Cliente Sintetico SA" UsoCFDI="G03"/><cfdi:Conceptos>${body}</cfdi:Conceptos><cfdi:Impuestos TotalImpuestosTrasladados="8299.20"/><cfdi:Complemento>${omit.includes('UUID') ? '' : `<tfd:TimbreFiscalDigital Version="1.1" UUID="${uuid}"/>`}</cfdi:Complemento></cfdi:Comprobante>`, 'utf8');
+}
+export const xxeXml = () => Buffer.from('<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" Total="&xxe;"/>', 'utf8');

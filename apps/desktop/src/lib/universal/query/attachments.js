@@ -3,8 +3,8 @@
 // comparison. No React, unit-tested with node --test.
 
 export const ATTACH_LIMITS = Object.freeze({ files: 5, fileBytes: 10 * 1024 * 1024, totalBytes: 20 * 1024 * 1024, concurrency: 2 });
-export const ACCEPT = ".xlsx,.csv,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.heic";
-const KINDS = { xlsx: "sheet", csv: "sheet", pdf: "document", docx: "document", txt: "document", md: "document", png: "image", jpg: "image", jpeg: "image", webp: "image", heic: "image" };
+export const ACCEPT = ".xlsx,.csv,.pdf,.docx,.xml,.txt,.md,.png,.jpg,.jpeg,.webp,.heic";
+const KINDS = { xlsx: "sheet", csv: "sheet", pdf: "document", docx: "document", xml: "xml", txt: "document", md: "document", png: "image", jpg: "image", jpeg: "image", webp: "image", heic: "image" };
 
 export const extOf = (name) => (/\.([a-z0-9]{1,5})$/i.exec(String(name ?? ""))?.[1] ?? "").toLowerCase();
 export const kindOf = (name) => KINDS[extOf(name)] ?? null;

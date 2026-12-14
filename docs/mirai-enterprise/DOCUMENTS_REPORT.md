@@ -30,13 +30,13 @@ service, the tool, two routes, the Home card, and the capability-administration 
 
 | Format | Method | Tables | Serials | Limits |
 |---|---|---|---|---|
-| XLSX | sheet reader | yes (first sheet; more sheets flagged `MORE_SHEETS_NOT_READ`) | text kept; lossy columns flagged `LOSSY_IDENTIFIER_COLUMNS` | 10 MB, 10 000 rows (`SHEET_TRUNCATED`) |
+| XLSX | sheet reader | yes: every sheet is listed; `sheet`/`sheets` select explicitly (up to 10 sheets, never auto-combined: stacking needs identical headers, otherwise `incompatible_sheets`); an ambiguous workbook answers `ambiguous_table` with the names | text kept; lossy columns flagged `LOSSY_IDENTIFIER_COLUMNS` | 10 MB, 10 000 rows (`SHEET_TRUNCATED`) |
 | CSV | sheet reader | yes | leading zeros kept | same |
 | DOCX | own safe reader (JSZip, entry and size limits, DOCTYPE/ENTITY refused) | yes; merged cells are not expanded | exact text | same |
 | PDF with text | layout reader | approximate, always marked `approximate` | exact text | rebuilt tables are candidates, not facts |
 | PDF scanned | published Content Intelligence OCR only | none: identifier candidates (`candidato`) with page and line | candidates | without published OCR the source is `pending_processing`; nothing is invented |
 | JPG, PNG, HEIC | published OCR only | identifier candidates | candidates | same as scanned PDF |
-| Fiscal XML (CFDI) | evaluated, not implemented | | | deliberately no fiscal module; a future structured source |
+| Fiscal XML (CFDI 3.3/4.0) | own reader (`cfdi.js`, fast-xml-parser, entities off, DOCTYPE/ENTITY refused, 5 MB) | Conceptos plus Comprobante header; every value stays a string | exact text | not validated with SAT: the result carries `CFDI_NOT_VALIDATED_WITH_SAT` and a notice that reading the XML does not prove authenticity; absent/invalid fields are `CFDI_MISSING:*` / `CFDI_INVALID_NUMBER:*`; USD without TipoCambio is flagged |
 
 OCR text is never promoted to a table of facts: recognition is evidence to review.
 
@@ -96,19 +96,46 @@ Regressions on the final tree: chat, AI and document unit suites 734/734; MCP 12
 63/63; enterprise administration lab 19/19; Purchases lab 37 controls, 3 journeys, 0 failed; Purchases administration 10 checks; enterprise lab
 passes; matrix `--check` unchanged at 335 universal capabilities; ESLint clean.
 
+## Round 3: direct attachments, sheets, CFDI, ResultSet side, panel, lifecycle
+
+* **Direct attachments.** In Home, "Analizar con MirAI" uploads the files of an attachments message to
+  `POST /conversations/:id/mirai-documents/attach`; the server reads them with the same deterministic readers and keeps only the structured reading in the
+  intelligence store (bound to identity, company and conversation, 45 min TTL, 10 MB cap, extension check, `files.assets.read`). Nothing is written to
+  `file_asset`, and nothing is sent to the AI provider. The original is not stored: the reading is the source (F1, F2...). Same name and content is reused;
+  same name with new content becomes version+1 and supersedes the previous one. Images and scans show `pending_processing` and point to "Reconocer texto".
+  `DELETE .../mirai-documents/:alias` releases one.
+* **ResultSet side.** `resultSet` is accepted wherever a side is (`sourceId`, `inventory`, `purchaseOrder`). It is read through
+  `homeQuery.resultSets.read` (authorization and staleness revalidated on every read, up to 2000 rows); a partial set is marked `partial` with a warning
+  that travels with the result; non-list sets are refused. Entity links keep `inventory_item` / `purchase_order` identity.
+* **Side panel.** The `documents` tool is now offered on the `direct` and `panel` surfaces through the same executor and authorization (text results only:
+  no card, no export, no attach there).
+* **Result lifecycle.** Cap stays 16 live rows per owner, shared with MCP. At the cap a new version first frees its own predecessor and the conversation's
+  superseded sources; otherwise the error lists the conversation's aliases and `op=release`. A result still referenced by a chat message needs `force`.
+  `list` returns `cuota`. Conversations stay separate; MCP rows count but are never listed or released from here.
+
+## Round 3 evidence
+
+* Lab `scripts/mirai-documents/lab.mjs`: 37 scenarios (A01-A03 direct attach, M01-M02 sheets, M03 identifiers over 15 digits and leading zeros, C01-C02 CFDI
+  including XXE and malformed, R01-R03 ResultSet side/partial/revoked, Q01-Q03 quota, referenced result, empty/oversize/foreign formats), PostgreSQL real.
+* Browser `scripts/verify-documents-attach.mjs`: two files attached from Home (XLSX + CSV), prepared as F1/F2, compared, card shown, `file_asset`
+  unchanged; desktop and phone, light and dark (`documents-attach-shots/`).
+* Cert harness `scripts/mirai-documents/cert-live.mjs`: nine journeys on the real Home turn, real documents tool, real query service and real router.
+  `CERT_DRY=yes` (scripted provider) passes 9/9 (`documents-cert-dry.json`); that is a harness check, not a model certification. `CERT_LIVE=yes` uses Groq
+  with the throttle and `CERT_MAX_CALLS` and was NOT run.
+
 ## Limitations (real)
 
-* PDF tables are rebuilt from layout and approximate; OCR yields candidates only; DOCX merged cells are not expanded; only the first sheet of a workbook is read.
-* Spreadsheets attached in Home live in the browser; the tool works from stored Runly files or the OCR text of temporary attachments.
-* Only Home turns get the tool; the MirAI side panel is not wired.
-* The 16 live rows per owner are shared with MCP: a long document session may need `release`.
-* Fiscal XML, invoice-to-order linking and automatic receipts are not implemented (by scope).
-* Result as a comparison side (ResultSet against document) is not implemented; documents, Inventory and orders are.
-* Not certified with a real model.
+* PDF tables are rebuilt from layout and approximate; OCR yields candidates only; DOCX merged cells are not expanded.
+* Workbooks with more than 10 sheets are read up to 10; a Home-attached file is kept as its structured reading, not as the original.
+* The side panel has text results only (no card, export or attach).
+* The 16 live rows per owner are shared with MCP.
+* A CFDI is read, never validated against SAT, and never linked to an order automatically; invoice linking and automatic receipts are not implemented.
+* A ResultSet side reads at most 2000 rows and flags partial sets.
+* Not certified with a real model; the capabilities stay OFF by default.
 
 ## Pending: real-model certification (no credits spent)
 
-Plan in `DOCUMENTS_CERT_PLAN.md`: nine journeys with SQL verifiers, to run only with explicit authorization on the Purchases cert-live harness.
+Plan in `DOCUMENTS_CERT_PLAN.md`: nine journeys with SQL verifiers. The harness exists (`scripts/mirai-documents/cert-live.mjs`, dry 9/9 with a scripted provider); the live run needs provider quota and an explicit cap.
 
 ## Git note
 

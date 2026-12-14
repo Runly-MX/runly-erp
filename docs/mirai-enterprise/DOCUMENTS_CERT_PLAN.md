@@ -1,8 +1,8 @@
-# Document Intelligence: real-model certification plan (not run)
+# Document Intelligence: real-model certification plan (harness ready, live run not done)
 
 No commercial credits were spent in the implementation round. This plan is ready to run only with the owner's explicit authorization and a
-request/cost cap, on the Purchases harness (`scripts/mirai-purchases/cert-live.mjs`: throttled provider fetch, call cap, human confirmation through
-the lab mechanism) with the fixtures of `scripts/mirai-documents/lab.mjs` (synthetic only). The families `runly.documents.*` must be enabled
+request/cost cap, with `scripts/mirai-documents/cert-live.mjs` (real Home turn, real documents tool, real query service; `CERT_DRY=yes` scripted provider passes 9/9 and
+is NOT a certification; `CERT_LIVE=yes CERT_MAX_CALLS=n` uses Groq with the throttle) with the fixtures of `scripts/mirai-documents/lab.mjs` (synthetic only). The families `runly.documents.*` must be enabled
 through `MIRAI_READ_MODULES` in the harness. Nothing in these journeys writes, so no confirmation step is involved.
 
 | # | Prompt (Spanish, as a user) | Verifier (SQL and result checks) |

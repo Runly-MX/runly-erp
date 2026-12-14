@@ -211,6 +211,7 @@ export function createMiraiHomeTurn({
         const known = !capabilityRunner?.enabled() ? null
           : refersToMine(userText) && /tarea/.test(plain) ? { what: 'tareas del usuario', args: { capabilityId: 'runly.projects:projects_list_tasks', input: { assignee: 'yo' } } }
           : serial ? { what: `equipos con numero de serie ${serial}`, args: { capabilityId: 'runly.inventory:inventory_deep_search', input: { where: { field: 'serialNumber', op: 'eq', value: serial } } } } : null;
+        const documentsLine = documentTools?.available(ctx) ? await documentTools.context(ctx).catch(() => null) : null;
         let preRead = null;
         if (known) {
           const t0 = Date.now(), res = await capabilityRunner.run('run_capability', known.args, tctx).catch(() => ({ error: 'fallo' }));
@@ -219,7 +220,7 @@ export function createMiraiHomeTurn({
         }
         const built = buildContext({
           profile, inputLimit: Math.min(policy.requestInputLimit, policy.operationInputLimit - budget.spent),
-          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null, documentTools?.available(ctx) ? documentTools.hint : null, semanticsHint(userText), preRead],
+          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null, documentTools?.available(ctx) ? documentTools.hint : null, documentsLine, semanticsHint(userText), preRead],
           current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
           requiredTools: true,

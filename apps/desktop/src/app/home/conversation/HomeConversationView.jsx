@@ -110,7 +110,7 @@ export default function HomeConversationView({ conv, sources, isMobile, composer
               {m.role === "user" ? (
                 <>
                   <UserMessage message={m} pending={pendingByKey.get(m.clientKey)} onRetry={() => conv.retry(m.clientKey)} onCancel={() => conv.cancel(m.clientKey)} />
-                  {m.home?.kind === "attachments" && !m.pending && <AttachmentsBlock message={m} />}
+                  {m.home?.kind === "attachments" && !m.pending && <AttachmentsBlock message={m} conversationId={conv.conversation?.id} />}
                   {m.home?.kind === "mirai" && ["sending", "stopped"].includes(pendingByKey.get(m.clientKey)?.status) && (
                     <LiveAnswer pending={pendingByKey.get(m.clientKey)} onStop={() => conv.stop(m.clientKey)} onRetry={() => conv.retry(m.clientKey)} onDiscard={() => conv.cancel(m.clientKey)} />
                   )}

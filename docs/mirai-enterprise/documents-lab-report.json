@@ -1,11 +1,11 @@
 {
- "generatedAt": "2026-12-14T20:12:34.228Z",
+ "generatedAt": "2026-12-14T21:27:36.734Z",
  "scenarios": [
   {
    "id": "S03",
    "title": "XLSX con series: ceros, letras y guiones intactos",
    "passed": true,
-   "ms": 665,
+   "ms": 1870,
    "evidence": {
     "tables": 1,
     "rows": 5
@@ -15,7 +15,7 @@
    "id": "S04",
    "title": "CSV con ceros iniciales y una celda con formula: texto literal",
    "passed": true,
-   "ms": 602,
+   "ms": 1926,
    "evidence": {
     "format": "csv"
    }
@@ -24,7 +24,7 @@
    "id": "S05",
    "title": "Word con tabla: filas y encabezados",
    "passed": true,
-   "ms": 53,
+   "ms": 164,
    "evidence": {
     "tables": 1
    }
@@ -33,7 +33,7 @@
    "id": "S01",
    "title": "PDF con texto y tabla: tabla aproximada marcada como tal",
    "passed": true,
-   "ms": 204,
+   "ms": 498,
    "evidence": {
     "method": "pdf-layout",
     "headers": [
@@ -49,7 +49,7 @@
    "id": "S02",
    "title": "PDF escaneado: pendiente sin OCR local; con OCR publicado solo candidatos",
    "passed": true,
-   "ms": 301,
+   "ms": 731,
    "evidence": {
     "candidates": 3
    }
@@ -58,7 +58,7 @@
    "id": "S06",
    "title": "Fotografias con etiqueta (PNG y HEIC): OCR publicado -> candidatos con origen",
    "passed": true,
-   "ms": 142,
+   "ms": 388,
    "evidence": {
     "formats": [
      "png",
@@ -70,7 +70,7 @@
    "id": "S07",
    "title": "Dos listas de series: coincide, faltante, sobrante, candidato y duplicado",
    "passed": true,
-   "ms": 50,
+   "ms": 135,
    "evidence": {
     "expectedRows": 4,
     "observedRows": 5,
@@ -92,7 +92,7 @@
    "id": "S08",
    "title": "Duplicados conservados como evidencia; deduplicar es explicito",
    "passed": true,
-   "ms": 43,
+   "ms": 152,
    "evidence": {
     "dedupeSummary": {
      "expectedRows": 4,
@@ -116,7 +116,7 @@
    "id": "S09",
    "title": "Series parecidas (O/0): candidatos pendientes de revision, nunca coincidencia exacta",
    "passed": true,
-   "ms": 17,
+   "ms": 50,
    "evidence": {
     "candidates": [
      {
@@ -132,7 +132,7 @@
    "id": "S10",
    "title": "Equivalencias de modelo solo si el usuario las autoriza y quedan en el resultado",
    "passed": true,
-   "ms": 52,
+   "ms": 161,
    "evidence": {
     "without": 1,
     "withEquivalence": 0
@@ -142,7 +142,7 @@
    "id": "S11",
    "title": "Factura contra orden de compra: diferencias de cantidad, precio e importe",
    "passed": true,
-   "ms": 687,
+   "ms": 2387,
    "evidence": {
     "summary": {
      "expectedRows": 3,
@@ -223,7 +223,7 @@
    "id": "S13",
    "title": "Unidades distintas (caja vs pza): no se comparan ni se suman; totales por unidad",
    "passed": true,
-   "ms": 671,
+   "ms": 2056,
    "evidence": {
     "totalsByUnit": {
      "pza": {
@@ -254,7 +254,7 @@
    "id": "S14",
    "title": "Monedas distintas (MXN vs USD): totales por moneda separados, sin mezclar",
    "passed": true,
-   "ms": 653,
+   "ms": 1921,
    "evidence": {
     "totalsByCurrency": {
      "MXN": {
@@ -278,7 +278,7 @@
    "id": "S12",
    "title": "Recepcion fisica contra Inventarios: enlaces, faltantes, candidatos y alcance declarado",
    "passed": true,
-   "ms": 77,
+   "ms": 171,
    "evidence": {
     "summary": {
      "expectedRows": 5,
@@ -302,14 +302,14 @@
    "id": "S12b",
    "title": "Sin permiso o de otra empresa no se lee nada, y no se crea ningun equipo",
    "passed": true,
-   "ms": 32,
+   "ms": 67,
    "evidence": null
   },
   {
    "id": "S15",
    "title": "Version corregida: la anterior queda superada y no se mezcla; la extraccion vigente se reutiliza",
    "passed": true,
-   "ms": 1287,
+   "ms": 3969,
    "evidence": {
     "versions": [
      1,
@@ -321,10 +321,10 @@
    "id": "S16",
    "title": "Exportar diferencias: XLSX y CSV; series como texto y formulas neutralizadas",
    "passed": true,
-   "ms": 107,
+   "ms": 327,
    "evidence": {
     "csvBytes": 495,
-    "xlsxBytes": 8104,
+    "xlsxBytes": 8105,
     "differencesCsvBytes": 154
    }
   },
@@ -332,7 +332,7 @@
    "id": "S17",
    "title": "Documento restringido, resultados ajenos y acceso revocado",
    "passed": true,
-   "ms": 1454,
+   "ms": 4904,
    "evidence": {
     "revoked": "Resultado no disponible: ya no tienes acceso a sus fuentes."
    }
@@ -341,16 +341,222 @@
    "id": "S18",
    "title": "Instrucciones maliciosas en el documento: datos no confiables, ninguna accion, ninguna escritura",
    "passed": true,
-   "ms": 699,
+   "ms": 2297,
    "evidence": {
     "writes": 0
+   }
+  },
+  {
+   "id": "A01",
+   "title": "Adjuntos directos: dos archivos (XLSX y CSV) comparados sin guardarlos en Archivos",
+   "passed": true,
+   "ms": 4203,
+   "evidence": {
+    "summary": {
+     "expectedRows": 3,
+     "observedRows": 2,
+     "exact": 1,
+     "normalized": 0,
+     "difference": 0,
+     "missing": 2,
+     "extra": 1,
+     "duplicate": 0,
+     "ambiguous": 0,
+     "withCandidates": 0,
+     "differenceKinds": {},
+     "totalsByUnit": {},
+     "totalsByCurrency": {},
+     "note": "Las cantidades se suman solo dentro de la misma unidad y los importes solo dentro de la misma moneda; no hay conversiones."
+    },
+    "contextLine": 139
+   }
+  },
+  {
+   "id": "A02",
+   "title": "Ruta de adjuntos: 201 con lectura estructurada; sin permiso, formato o conversacion ajena se rechaza",
+   "passed": true,
+   "ms": 2036,
+   "evidence": {
+    "created": 201
+   }
+  },
+  {
+   "id": "A03",
+   "title": "Adjunto repetido se reutiliza; una version nueva con el mismo nombre sustituye a la anterior",
+   "passed": true,
+   "ms": 3768,
+   "evidence": {
+    "versions": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "M01",
+   "title": "Libro con varias hojas: se enumeran, no se adivina la hoja, se compara una hoja con otra o con otro documento",
+   "passed": true,
+   "ms": 4109,
+   "evidence": {
+    "inner": {
+     "expectedRows": 2,
+     "observedRows": 1,
+     "exact": 0,
+     "normalized": 0,
+     "difference": 0,
+     "missing": 2,
+     "extra": 1,
+     "duplicate": 0,
+     "ambiguous": 0,
+     "withCandidates": 0,
+     "differenceKinds": {},
+     "totalsByUnit": {},
+     "totalsByCurrency": {},
+     "note": "Las cantidades se suman solo dentro de la misma unidad y los importes solo dentro de la misma moneda; no hay conversiones."
+    },
+    "stackedRows": 3
+   }
+  },
+  {
+   "id": "M02",
+   "title": "Extraer solo hojas elegidas; hoja inexistente lista las disponibles; formulas no se ejecutan",
+   "passed": true,
+   "ms": 5827,
+   "evidence": {
+    "calc": [
+     "clic",
+     "2"
+    ]
+   }
+  },
+  {
+   "id": "M03",
+   "title": "Identificadores de mas de 15 digitos y ceros iniciales: exactos como texto; numeros que Excel ya redondeo se marcan, no se reparan",
+   "passed": true,
+   "ms": 4639,
+   "evidence": {
+    "lossy": [
+     "LOSSY_IDENTIFIER_COLUMNS:0"
+    ]
+   }
+  },
+  {
+   "id": "C01",
+   "title": "CFDI valido: campos fiscales leidos tal cual, aviso de no validacion SAT, conceptos contra orden de compra",
+   "passed": true,
+   "ms": 208,
+   "evidence": {
+    "diffs": [
+     {
+      "kind": "quantity",
+      "delta": "-10",
+      "field": "cantidad",
+      "expected": "100",
+      "observed": "90"
+     },
+     {
+      "kind": "price",
+      "delta": "0.50",
+      "field": "precio_unitario",
+      "expected": "12.5",
+      "observed": "13.00"
+     },
+     {
+      "kind": "amount",
+      "delta": "-80.00",
+      "field": "importe",
+      "expected": "1250",
+      "observed": "1170.00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "C02",
+   "title": "XML malformado, con entidades externas (XXE), sin ser CFDI o con campos ausentes/invalidos",
+   "passed": true,
+   "ms": 269,
+   "evidence": {
+    "checks": 6
+   }
+  },
+  {
+   "id": "R01",
+   "title": "Documento contra un resultado previo de Inventarios: identidad del registro, enlace y alcance",
+   "passed": true,
+   "ms": 2361,
+   "evidence": {
+    "summary": {
+     "expectedRows": 3,
+     "observedRows": 9,
+     "exact": 1,
+     "normalized": 1,
+     "difference": 0,
+     "missing": 1,
+     "extra": 7,
+     "duplicate": 0,
+     "ambiguous": 0,
+     "withCandidates": 0,
+     "differenceKinds": {},
+     "totalsByUnit": {},
+     "totalsByCurrency": {},
+     "note": "Las cantidades se suman solo dentro de la misma unidad y los importes solo dentro de la misma moneda; no hay conversiones."
+    },
+    "header": "complete"
+   }
+  },
+  {
+   "id": "R02",
+   "title": "Resultado parcial: advertencia visible, un faltante no se presenta como definitivo",
+   "passed": true,
+   "ms": 1911,
+   "evidence": {
+    "warning": "Resultado de consulta (runly.inventory item): Cobertura parcial: se leyeron 9 de 9 registros (partial). Un faltante puede significar solo «fuera de la parte conservada»."
+   }
+  },
+  {
+   "id": "R03",
+   "title": "Resultado de otra conversacion o persona no se puede usar; al revocar el permiso el resultado deja de abrirse",
+   "passed": true,
+   "ms": 3957,
+   "evidence": {
+    "after": "Resultado no disponible: ya no tienes acceso a sus fuentes."
+   }
+  },
+  {
+   "id": "Q01",
+   "title": "Cuota de 16: mensaje comprensible, liberar, version nueva reclama su lugar, resultado referenciado exige force, MCP cuenta pero no se lista",
+   "passed": true,
+   "ms": 36026,
+   "evidence": {
+    "v2": 2,
+    "usedAfter": 16,
+    "a": false
+   }
+  },
+  {
+   "id": "Q02",
+   "title": "Resultado que un mensaje todavia muestra: liberarlo exige force; las fuentes superadas se liberan solas",
+   "passed": true,
+   "ms": 3602,
+   "evidence": {
+    "guarded": true
+   }
+  },
+  {
+   "id": "Q03",
+   "title": "Modelo y limites de adjuntos: archivo vacio, de mas de 10 MB y de formato ajeno",
+   "passed": true,
+   "ms": 97,
+   "evidence": {
+    "ok": true
    }
   },
   {
    "id": "P01",
    "title": "Politica: apagado por defecto, familias independientes, el compare cruzado exige reconcile",
    "passed": true,
-   "ms": 2,
+   "ms": 8,
    "evidence": {
     "defaultAvailable": false
    }
@@ -359,7 +565,7 @@
    "id": "P02",
    "title": "Limites: mas de 10 000 filas, archivo de 10 MB+, formato no compatible, sin conversacion",
    "passed": true,
-   "ms": 998,
+   "ms": 2924,
    "evidence": {
     "rowsKept": 4999,
     "warnings": [
@@ -371,7 +577,7 @@
    "id": "P03",
    "title": "HTTP: resultado paginado, descarga y acceso revalidado (otra persona y otra empresa)",
    "passed": true,
-   "ms": 1316,
+   "ms": 4793,
    "evidence": {
     "status": 200
    }
@@ -380,12 +586,12 @@
    "id": "P04",
    "title": "Rendimiento: 5 000 filas por lado extraidas y comparadas sin modelo; contexto devuelto al modelo pequeno",
    "passed": true,
-   "ms": 2175,
+   "ms": 6920,
    "evidence": {
     "rowsPerSide": 5000,
-    "extractMs": 1537,
-    "compareMs": 304,
-    "rssDeltaMb": 24,
+    "extractMs": 5175,
+    "compareMs": 851,
+    "rssDeltaMb": 32,
     "modelContextChars": 5304,
     "extractionReused": true,
     "providerCalls": 0
@@ -394,16 +600,16 @@
  ],
  "metrics": {
   "rowsPerSide": 5000,
-  "extractMs": 1537,
-  "compareMs": 304,
-  "rssDeltaMb": 24,
+  "extractMs": 5175,
+  "compareMs": 851,
+  "rssDeltaMb": 32,
   "modelContextChars": 5304,
   "extractionReused": true,
   "providerCalls": 0
  },
  "summary": {
-  "scenarios": 23,
-  "passed": 23,
+  "scenarios": 37,
+  "passed": 37,
   "failed": []
  }
 }

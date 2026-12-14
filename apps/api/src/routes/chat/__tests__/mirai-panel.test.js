@@ -133,3 +133,23 @@ test("clearPanelThread soft-deletes; next getPanelThread creates a fresh one", a
   const after = await service.getPanelThread({ ownerProfileId: "p1", hostConversationId: "hc1" });
   assert.equal(after.threadId, null); // stub: disabled -> INSERT returns [] and SELECT returns []
 });
+
+test("the side panel offers the documents tool and runs it with the panel context (same executor, same authorization)", async () => {
+  const seen = [];
+  const documentTools = { def: { type: "function", function: { name: "documents", description: "d", parameters: { type: "object", properties: {} } } }, available: () => true, hint: "", context: async () => null,
+    run: async (args, ctx) => { seen.push({ args, surface: ctx.surface, conversationId: ctx.conversationId, owner: ctx.actorProfileId }); return { fuentes: [] }; } };
+  let offered = false, calls = 0;
+  const fetchImpl = async (_u, opts) => {
+    const body = JSON.parse(opts.body);
+    const isClassifier = !body.tools && String(body.messages?.[0]?.content ?? "").startsWith("Eres un clasificador");
+    if (isClassifier) return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "chat" } }] }), text: async () => "" };
+    if (body.tools?.some((t) => t.function?.name === "documents")) offered = true;
+    const message = calls++ === 0 ? { content: "", tool_calls: [{ id: "d1", type: "function", function: { name: "documents", arguments: JSON.stringify({ op: "list" }) } }] } : { content: "Sin documentos." };
+    return { ok: true, status: 200, json: async () => ({ model: body.model, choices: [{ message }] }), text: async () => "" };
+  };
+  const service = createMiraiService({ prisma: makePrisma(), env: { GROQ_API_KEY: "k" }, fetchImpl, listMessages: async () => ({ data: [] }), chatSearchService: {}, visionService: {},
+    insertAssistantMessage: async () => ({ id: "x", created_at: new Date() }), broadcaster: { broadcastToChannel: async () => {} }, documentTools });
+  await service.handlePanelMessage({ companyId: "co1", ownerProfileId: "p1", ownerAuthUserId: "a1", hostConversationId: "hc1", threadId: "th1", content: "que documentos tengo" });
+  assert.equal(offered, true);
+  assert.deepEqual(seen.map((s) => [s.surface, s.conversationId, s.owner]), [["panel", "hc1", "p1"]]);
+});

@@ -224,11 +224,14 @@ export function createMiraiService({
   // Core tools: always-on chat tools + web_search (if enabled); module tools
   // (mirai-module-tools.js) join per-ctx once a module is active for the turn.
   const coreDefs = [...TOOL_DEFS, ...(webSearch.enabled ? [webSearch.def] : [])];
+  // Home turns build their own tool list; the MirAI conversation and the side panel share this one (text results: no card, no export there).
+  const DOC_SURFACES = new Set(["direct", "panel"]);
   const getTools = (ctx) => [
     ...coreDefs,
     // Cards live in chat_messages.metadata, which the private panel doesn't have.
     ...(showRecords && ctx.surface === "direct" ? [showRecords.def] : []),
     ...(showQueryResult && ctx.surface === "direct" ? [showQueryResult.def] : []),
+    ...(documentTools && DOC_SURFACES.has(ctx.surface) && documentTools.available(ctx) ? [documentTools.def] : []),
     ...(moduleTools ? moduleTools.toolset.getTools(ctx) : []),
   ];
   const runTool = async (name, args, ctx) => {
@@ -236,6 +239,7 @@ export function createMiraiService({
     if (name === "web_search") return webSearch.run(args, ctx);
     if (name === "show_records" && showRecords && ctx.surface === "direct") return showRecords.run(args, ctx);
     if (name === "show_query_result" && showQueryResult && ctx.surface === "direct") return showQueryResult.run(args, ctx);
+    if (name === "documents" && documentTools && DOC_SURFACES.has(ctx.surface)) return documentTools.run(args, ctx);
     const r = moduleTools ? await moduleTools.toolset.run(name, args, ctx) : undefined;
     return r ?? { error: `Herramienta desconocida: ${name}` };
   };

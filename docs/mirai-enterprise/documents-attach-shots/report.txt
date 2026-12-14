@@ -1,0 +1,5 @@
+desktop-light: two files attached in the browser (XLSX + CSV), prepared for MirAI as F1/F2, compared, card shown
+desktop-dark: two files attached in the browser (XLSX + CSV), prepared for MirAI as F1/F2, compared, card shown
+phone-light: two files attached in the browser (XLSX + CSV), prepared for MirAI as F1/F2, compared, card shown
+phone-dark: two files attached in the browser (XLSX + CSV), prepared for MirAI as F1/F2, compared, card shown
+file_asset unchanged: the attachments were never stored

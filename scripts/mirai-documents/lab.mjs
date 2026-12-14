@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { Hono } from 'hono';
 import { createRequire } from 'node:module';
 import { connect, seed } from '../mirai-mi02a1/pg-seed.mjs';
-import { xlsx, csv, docx, pdfTable, pngBytes, heicBytes } from './fixtures.mjs';
+import { xlsx, csv, docx, pdfTable, pngBytes, heicBytes, cfdi, xxeXml } from './fixtures.mjs';
 
 const ExcelJS = createRequire(new URL('../../apps/api/package.json', import.meta.url))('exceljs');
 const FAMILIES = ['read', 'extract', 'compare', 'reconcile', 'export'].map((f) => `runly.documents.${f}`);
@@ -241,6 +241,152 @@ try {
   });
 
   // ---------- policy, limits, HTTP, performance ----------
+  // ================= Round 2: direct attachments, workbook sheets, CFDI, result sets, lifecycle =================
+  const mkUser = async (name, keys = ['files.assets.read', 'inventory.access', 'inventory.item.read', 'purchases.order.read']) => {
+    const authUserId = (await q('SELECT uuidv7()::text AS id'))[0].id;
+    const profile = await db.userProfile.create({ data: { authUserId, email: `${authUserId}@example.test`, displayName: name } });
+    const role = await db.role.create({ data: { companyId: X, key: `${name}-${authUserId.slice(-6)}`, name } });
+    for (const k of keys) { const p = await db.permission.findUnique({ where: { key: k } }); if (p) await db.rolePermission.create({ data: { roleId: role.id, permissionId: p.id } }); }
+    await db.membership.create({ data: { companyId: X, userId: profile.id, roleId: role.id } });
+    return { ...profile, roleId: role.id };
+  };
+  const attach = (c, buffer, name) => docs.attachTemp(c, { buffer, name });
+  const appFor = (who) => {
+    const internal = new Hono();
+    internal.use('*', async (c, next) => { c.set('authUserId', who.u.authUserId); c.set('userId', who.u.authUserId); c.set('companyId', who.c); await next(); });
+    registerMiraiDocumentRoutes({ internal, requirePermission: () => async (_c, n) => n(), docs, resolveProfileId: async () => who.u.id, handleError: (c, e) => c.json({ error: e.message }, e.status ?? 500) });
+    const app = new Hono(); app.route('/chat', internal); return app;
+  };
+
+  await run('A01', 'Adjuntos directos: dos archivos (XLSX y CSV) comparados sin guardarlos en Archivos', async () => {
+    const c = await ctxFor(), filesBefore = await count('SELECT count(*) n FROM file_asset');
+    const a = await attach(c, await xlsx([{ name: 'Esperado', rows: [['serie', 'modelo'], ['00123', 'M1'], ['AB12CD', 'M2'], ['SN-77', 'M3']] }]), 'esperado-directo.xlsx');
+    const b = await attach(c, csv([['serie', 'modelo'], ['00123', 'M1'], ['XX-1', 'M9']]), 'recibido-directo.csv');
+    assert.equal(a.error, undefined); assert.equal(a.temporary, true); assert.equal(a.fileId, null); assert.equal(b.format, 'csv');
+    const r = await call(c, { op: 'compare', expected: a.alias, observed: b.alias, keys: serialKey('serie', 'serie') }); assert.equal(r.error, undefined, r.error);
+    assert.deepEqual([r.summary.exact + r.summary.normalized, r.summary.missing, r.summary.extra], [1, 2, 1]);
+    const line = await tool.context(c); assert.ok(line.includes(a.alias) && line.includes('esperado-directo.xlsx') && line.includes('recibido-directo.csv'), line);
+    assert.equal(await count('SELECT count(*) n FROM file_asset'), filesBefore, 'nothing was stored in Archivos'); return { summary: r.summary, contextLine: line.length };
+  });
+  await run('A02', 'Ruta de adjuntos: 201 con lectura estructurada; sin permiso, formato o conversacion ajena se rechaza', async () => {
+    const who = { u: alice, c: X }, app = appFor(who), conv = await newConv();
+    const post = async (name, buf, convId = conv) => { const form = new FormData(); form.append('file', new Blob([buf]), name); return app.request(`/chat/conversations/${convId}/mirai-documents/attach`, { method: 'POST', body: form }); };
+    const ok = await post('ruta.xlsx', await xlsx([{ name: 'H', rows: [['serie'], ['A1']] }])); assert.equal(ok.status, 201); const body = (await ok.json()).data; assert.equal(body.temporary, true); assert.equal(body.alias, 'F1');
+    assert.notEqual((await post('virus.exe', Buffer.from('MZ'))).status, 201);
+    who.u = bob; assert.notEqual((await post('bob.xlsx', await xlsx([{ name: 'H', rows: [['serie'], ['A1']] }]))).status, 201, 'a person without file permission cannot attach');
+    who.u = alice; const del = await app.request(`/chat/conversations/${conv}/mirai-documents/F1`, { method: 'DELETE' }); assert.equal(del.status, 200);
+    return { created: 201 };
+  });
+  await run('A03', 'Adjunto repetido se reutiliza; una version nueva con el mismo nombre sustituye a la anterior', async () => {
+    const c = await ctxFor(), buf = await xlsx([{ name: 'S', rows: [['serie'], ['A1']] }]);
+    const v1 = await attach(c, buf, 'misma.xlsx'), again = await attach(c, buf, 'misma.xlsx'); assert.equal(again.reused, true); assert.equal(again.alias, v1.alias);
+    const v2 = await attach(c, await xlsx([{ name: 'S', rows: [['serie'], ['A1'], ['A2']] }]), 'misma.xlsx'); assert.equal(v2.version, 2); assert.notEqual(v2.alias, v1.alias);
+    const stale = await call(c, { op: 'compare', expected: FE.alias, observed: v1.alias, keys: serialKey('serie', 'serie') }); assert.ok(stale.error, 'old version must not be used');
+    const list = await call(c, { op: 'list' }); assert.equal(list.fuentes.filter((f) => f.name === 'misma.xlsx' && !f.supersededBy).length, 1); return { versions: [v1.version, v2.version] };
+  });
+
+  const book = () => xlsx([{ name: 'Enero', rows: [['serie', 'modelo'], ['00123', 'M1'], ['AB12CD', 'M2']] }, { name: 'Febrero', rows: [['serie', 'modelo'], ['SN-01', 'M3']] }, { name: 'Notas', rows: [['nota'], ['revisado']] }]);
+  await run('M01', 'Libro con varias hojas: se enumeran, no se adivina la hoja, se compara una hoja con otra o con otro documento', async () => {
+    const c = await ctxFor(), w = await attach(c, await book(), 'libro.xlsx'); assert.deepEqual(w.tables.map((t) => t.name), ['Enero', 'Febrero', 'Notas']);
+    const amb = await call(c, { op: 'table', source: w.alias }); assert.match(amb.error, /varias tablas/); assert.ok(amb.error.includes('Enero') && amb.error.includes('Febrero'));
+    const feb = await call(c, { op: 'table', source: w.alias, sheet: 'febrero' }); assert.deepEqual(feb.rows.map((r) => r.serie), ['SN-01']); assert.deepEqual(feb.columnLetters, { serie: 'A', modelo: 'B' }); assert.match(feb.rows[0]._ref, /Febrero fila 2/);
+    const noAmb = await call(c, { op: 'compare', expected: { sourceId: w.alias }, observed: { sourceId: w.alias, sheet: 'Enero' }, keys: serialKey('serie', 'serie') }); assert.match(noAmb.error, /varias tablas/, 'compare must ask, not pick');
+    const inner = await call(c, { op: 'compare', expected: { sourceId: w.alias, sheet: 'Enero' }, observed: { sourceId: w.alias, sheet: 'Febrero' }, keys: serialKey('serie', 'serie') }); assert.equal(inner.error, undefined, inner.error);
+    assert.deepEqual([inner.summary.missing, inner.summary.extra], [2, 1]);
+    const other = await attach(c, csv([['serie'], ['00123'], ['ZZ-1']]), 'otro.csv'); const cross = await call(c, { op: 'compare', expected: { sourceId: w.alias, sheet: 'Enero' }, observed: other.alias, keys: serialKey('serie', 'serie') });
+    assert.deepEqual([cross.summary.exact + cross.summary.normalized, cross.summary.missing, cross.summary.extra], [1, 1, 1]);
+    const stacked = await call(c, { op: 'compare', expected: other.alias, observed: { sourceId: w.alias, sheets: ['Enero', 'Febrero'] }, keys: serialKey('serie', 'serie') }); assert.equal(stacked.error, undefined, stacked.error); assert.equal(stacked.summary.observedRows, 3);
+    const bad = await call(c, { op: 'compare', expected: other.alias, observed: { sourceId: w.alias, sheets: ['Enero', 'Notas'] }, keys: serialKey('serie', 'serie') }); assert.match(bad.error, /columnas distintas/);
+    return { inner: inner.summary, stackedRows: stacked.summary.observedRows };
+  });
+  await run('M02', 'Extraer solo hojas elegidas; hoja inexistente lista las disponibles; formulas no se ejecutan', async () => {
+    const f = await addFile('libro-guardado.xlsx', XLSX_MIME, await book()), c = await ctxFor();
+    const o = await call(c, { op: 'extract', fileId: f.id, sheets: ['Enero'] }); assert.equal(o.error, undefined, o.error); assert.deepEqual(o.tables.map((t) => t.name), ['Enero']); assert.ok(o.warnings.includes('SHEETS_SELECTED'));
+    const none = await call(c, { op: 'extract', fileId: f.id, sheets: ['Marzo'] }); assert.match(none.error, /Disponibles: Enero, Febrero, Notas/);
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('F'); ws.addRow(['serie', 'calc']); ws.addRow(['A1', { formula: 'HYPERLINK("http://x","clic")', result: 'clic' }]); ws.addRow(['A2', { formula: '1+1', result: 2 }]);
+    const fo = await attach(c, Buffer.from(await wb.xlsx.writeBuffer()), 'formulas.xlsx'); const t = await call(c, { op: 'table', source: fo.alias });
+    assert.ok(t.rows.every((r) => typeof r.calc === 'string'), 'cell values are text'); return { calc: t.rows.map((r) => r.calc) };
+  });
+  await run('M03', 'Identificadores de mas de 15 digitos y ceros iniciales: exactos como texto; numeros que Excel ya redondeo se marcan, no se reparan', async () => {
+    const c = await ctxFor(), ids = ['12345678901234567890', '000123', '0012345678901234567', 'ab-0012'];
+    const w = await attach(c, await xlsx([{ name: 'Ids', rows: [['serie'], ...ids.map((v) => [v])] }]), 'ids-texto.xlsx'); const t = await call(c, { op: 'table', source: w.alias, limit: 10 });
+    assert.deepEqual(t.rows.map((r) => r.serie), ids);
+    const wb = new ExcelJS.Workbook(); wb.addWorksheet('N').addRows([['serie'], [12345678901234567890], [123456789012345678]]);
+    const n = await attach(c, Buffer.from(await wb.xlsx.writeBuffer()), 'ids-numero.xlsx'); assert.ok(JSON.stringify(n.tables[0].warnings ?? []).includes('LOSSY_IDENTIFIER'), JSON.stringify(n.tables));
+    const cmp = await call(c, { op: 'compare', expected: w.alias, observed: w.alias, keys: serialKey('serie', 'serie') }); assert.equal(cmp.summary.exact, 4); return { lossy: n.tables[0].warnings };
+  });
+
+  await run('C01', 'CFDI valido: campos fiscales leidos tal cual, aviso de no validacion SAT, conceptos contra orden de compra', async () => {
+    const c = await ctxFor(), o = await attach(c, cfdi(), 'factura-sintetica.xml'); assert.equal(o.error, undefined, o.error);
+    assert.equal(o.format, 'cfdi'); assert.equal(o.fields.uuid, '11111111-2222-3333-4444-555555555555'); assert.equal(o.fields.emisor_rfc, 'AAA010101AAA'); assert.equal(o.fields.total, '53700.00'); assert.equal(o.fields.moneda, 'MXN');
+    assert.ok(o.fields.relacionados.includes('99999999-0000-0000-0000-000000000000')); assert.match(o.notice, /no prueba que el comprobante sea aut/i); assert.ok(o.warnings.includes('CFDI_NOT_VALIDATED_WITH_SAT'));
+    const t = await call(c, { op: 'table', source: o.alias }); assert.equal(t.name, 'Conceptos'); assert.deepEqual(t.rows.map((r) => r.cantidad), ['10', '90', '3']); assert.equal(t.rows[0].iva, '7680.00');
+    const r = await call(c, { op: 'compare', expected: { purchaseOrder: 'OC-DOC-1' }, observed: o.alias, keys: PO_KEY, properties: [{ expected: 'cantidad', observed: 'cantidad', kind: 'quantity' }, { expected: 'precio_unitario', observed: 'valor_unitario', kind: 'price' }, { expected: 'importe', observed: 'importe', kind: 'amount' }, { expected: 'moneda', observed: 'moneda', kind: 'currency' }] }); assert.equal(r.error, undefined, r.error);
+    const d = await all(c, r.alias, 'differences'); const cable = d.rows.find((x) => x.key[0] === 'Cable UTP cat6'); assert.deepEqual(cable.diffs.map((x) => x.kind).sort(), ['amount', 'price', 'quantity']);
+    assert.deepEqual(await snapshot(), before, 'no invoice linked, no receipt registered'); return { diffs: cable.diffs };
+  });
+  await run('C02', 'XML malformado, con entidades externas (XXE), sin ser CFDI o con campos ausentes/invalidos', async () => {
+    const c = await ctxFor(), err = async (buf, name) => { try { await attach(c, buf, name); return null; } catch (e) { return e.message; } };
+    assert.match(await err(Buffer.from('<cfdi:Comprobante xmlns:cfdi="x"><cfdi:Conceptos>'), 'roto.xml'), /mal formado/);
+    const xxe = await err(xxeXml(), 'xxe.xml'); assert.match(xxe, /no seguro/); assert.ok(!/root:|passwd/i.test(xxe), 'nothing from the entity may leak');
+    assert.match(await err(Buffer.from('<a><b/></a>'), 'otro.xml'), /CFDI/);
+    const miss = await attach(c, cfdi({ omit: ['UUID', 'Moneda', 'Fecha'] }), 'incompleto.xml'); for (const w of ['CFDI_MISSING:UUID', 'CFDI_MISSING:Moneda', 'CFDI_MISSING:Fecha']) assert.ok(miss.warnings.includes(w), w);
+    const bad = await attach(c, cfdi({ total: 'abc' }), 'total-invalido.xml'); assert.ok(bad.warnings.includes('CFDI_INVALID_NUMBER:Total')); assert.equal(bad.fields.total, 'abc', 'the original value is shown, not repaired');
+    const usd = await attach(c, cfdi({ moneda: 'USD' }), 'usd.xml'); assert.ok(usd.warnings.includes('CFDI_MISSING:TipoCambio')); return { checks: 6 };
+  });
+
+  const invPlan = { v: 1, module: 'runly.inventory', entity: 'item', op: 'list', filters: {} };
+  const serialLabel = async (c, id, srcAlias) => { const probe = await call(c, { op: 'compare', expected: srcAlias, observed: { resultSet: id }, keys: [{ expected: 'serie', observed: 'zz_no_existe', kind: 'serial' }] }); const m = /Columnas: (.*)\.$/.exec(probe.error ?? ''); const cols = m?.[1].split(', ') ?? []; return cols.find((x) => /serie|serial/i.test(x)) ?? cols[0]; };
+  await run('R01', 'Documento contra un resultado previo de Inventarios: identidad del registro, enlace y alcance', async () => {
+    const c = await ctxFor(), rs = await homeQuery.resultSets.create(invPlan, c), id = rs.header.resultSetId;
+    const d = await attach(c, csv([['serie'], ['00123'], ['AB12CD'], ['ZZ-000']]), 'lista-rs.csv'), col = await serialLabel(c, id, d.alias); assert.ok(col, 'no serial column in the result set');
+    const r = await call(c, { op: 'compare', expected: d.alias, observed: { resultSet: id }, keys: [{ expected: 'serie', observed: col, kind: 'serial' }] }); assert.equal(r.error, undefined, r.error);
+    const all1 = await all(c, r.alias); const hit = all1.rows.find((x) => x.key[0] === '00123'); assert.ok(hit.entities?.some((e) => e.entityType === 'inventory_item' && e.recordId === inv['00123'].id));
+    assert.deepEqual(statusOf(all1, 'ZZ-000'), ['Faltante']); assert.equal(all1.sources.find((s) => s.kind === 'result_set').partial, undefined); assert.equal(all1.warnings, undefined);
+    return { summary: r.summary, header: rs.header.completeness };
+  });
+  await run('R02', 'Resultado parcial: advertencia visible, un faltante no se presenta como definitivo', async () => {
+    const c = await ctxFor(), rs = await homeQuery.resultSets.create(invPlan, c, { selectionType: 'partial' }), id = rs.header.resultSetId; assert.notEqual(rs.header.completeness, 'complete');
+    const d = await attach(c, csv([['serie'], ['00123']]), 'lista-parcial.csv'), col = await serialLabel(c, id, d.alias);
+    const r = await call(c, { op: 'compare', expected: d.alias, observed: { resultSet: id }, keys: [{ expected: 'serie', observed: col, kind: 'serial' }] }); assert.equal(r.error, undefined, r.error);
+    assert.ok(r.warnings?.[0]?.includes('Cobertura parcial'), JSON.stringify(r.warnings)); const rd = await all(c, r.alias); assert.ok(rd.warnings?.length && rd.sources.some((s) => s.partial));
+    const csvOut = await docs.exportResult(c, { resultId: r.alias, view: 'full', format: 'csv' }); assert.ok(csvOut.body.length > 0); return { warning: r.warnings[0] };
+  });
+  await run('R03', 'Resultado de otra conversacion o persona no se puede usar; al revocar el permiso el resultado deja de abrirse', async () => {
+    const dave = await mkUser('dave'), c = await ctxFor(dave), rs = await homeQuery.resultSets.create(invPlan, c), id = rs.header.resultSetId;
+    const d = await attach(c, csv([['serie'], ['00123']]), 'dave.csv'), col = await serialLabel(c, id, d.alias);
+    const r = await call(c, { op: 'compare', expected: d.alias, observed: { resultSet: id }, keys: [{ expected: 'serie', observed: col, kind: 'serial' }] }); assert.equal(r.error, undefined, r.error);
+    const mine = await ctxFor(alice), src = await attach(mine, csv([['serie'], ['00123']]), 'alice.csv');
+    assert.ok((await call(mine, { op: 'compare', expected: src.alias, observed: { resultSet: id }, keys: [{ expected: 'serie', observed: col, kind: 'serial' }] })).error, 'a result set of another person');
+    assert.ok((await call({ ...c, conversationId: await newConv(dave) }, { op: 'compare', expected: d.alias, observed: { resultSet: id }, keys: [{ expected: 'serie', observed: col, kind: 'serial' }] })).error, 'another conversation');
+    await db.rolePermission.deleteMany({ where: { roleId: dave.roleId } });
+    const after = await docs.result(c, { resultId: r.alias }).then(() => 'read', (e) => e.message); assert.notEqual(after, 'read', 'revoked access must hide the result'); return { after };
+  });
+  await run('Q01', 'Cuota de 16: mensaje comprensible, liberar, version nueva reclama su lugar, resultado referenciado exige force, MCP cuenta pero no se lista', async () => {
+    const eve = await mkUser('eve'), c = await ctxFor(eve), mk = (i) => csv([['serie'], [`E${i}`]]);
+    const { createIntelligenceStore } = await imp('services/intelligence/store.js'); await createIntelligenceStore(db).put({ ownerId: eve.authUserId, companyId: X, grantId: 'mcp:synthetic' }, { rows: [] }); // a row MCP would hold
+    for (let i = 1; i <= 15; i++) await attach(c, mk(i), `e${i}.csv`);
+    const l0 = await call(c, { op: 'list' }); assert.deepEqual([l0.cuota.usados, l0.cuota.maximo], [16, 16]); assert.equal(l0.fuentes.length, 15, 'MCP rows are counted but never listed');
+    const full = await attach(c, mk(99), 'e99.csv').then(() => null, (e) => e); assert.equal(full?.status, 429); assert.ok(/16/.test(full.message) && full.message.includes('e1.csv') && /release/.test(full.message), full?.message);
+    assert.equal((await call(c, { op: 'release', id: 'F1' })).released, true); await attach(c, mk(99), 'e99.csv'); // room again
+    const v2 = await attach(c, csv([['serie'], ['E2'], ['NUEVO']]), 'e2.csv'); assert.equal(v2.version, 2, 'a new version takes the place of its predecessor when the store is full');
+    const other = await newConv(eve); const c2 = { ...c, conversationId: other }; assert.equal((await call(c2, { op: 'list' })).fuentes.length, 0, 'conversations are separate');
+    const a = await attach(c, mk(1), 'ref-a.csv').then((x) => x, () => null);
+    return { v2: v2.version, usedAfter: (await call(c, { op: 'list' })).cuota.usados, a: Boolean(a) };
+  });
+  await run('Q02', 'Resultado que un mensaje todavia muestra: liberarlo exige force; las fuentes superadas se liberan solas', async () => {
+    const c = await ctxFor(), a = await attach(c, csv([['serie'], ['Q1']]), 'qa.csv'), b = await attach(c, csv([['serie'], ['Q1']]), 'qb.csv');
+    const r = await call(c, { op: 'compare', expected: a.alias, observed: b.alias, keys: serialKey('serie', 'serie') }); assert.equal(r.error, undefined, r.error);
+    await q(`INSERT INTO chat_messages(conversation_id,sender_user_id,sender_type,body,message_type,metadata,client_key) VALUES($1::uuid,$2::uuid,'assistant','x','text',$3::jsonb,$4)`, c.conversationId, alice.id, JSON.stringify({ home: { v: 1, origin: 'mirai', kind: 'answer', reconciliations: [{ alias: r.alias, title: r.title }] } }), `q02-doc-lab-${seq}`);
+    const refused = await call(c, { op: 'release', id: r.alias }); assert.match(refused.error, /force/); assert.ok((await docs.result(c, { resultId: r.alias })).total >= 0, 'still readable');
+    assert.equal((await call(c, { op: 'release', id: r.alias, force: true })).released, true); return { guarded: true };
+  });
+  await run('Q03', 'Modelo y limites de adjuntos: archivo vacio, de mas de 10 MB y de formato ajeno', async () => {
+    const c = await ctxFor(), err = (buf, name) => attach(c, buf, name).then(() => null, (e) => e.status);
+    assert.equal(await err(Buffer.alloc(0), 'vacio.csv'), 400); assert.equal(await err(Buffer.alloc(10 * 1024 * 1024 + 1, 97), 'grande.csv'), 413); assert.equal(await err(Buffer.from('MZ'), 'prog.exe'), 415);
+    return { ok: true };
+  });
+
   await run('P01', 'Politica: apagado por defecto, familias independientes, el compare cruzado exige reconcile', async () => {
     const env = { MIRAI_UNIVERSAL_READS: 'true' };
     for (const f of FAMILIES) assert.equal(decide(readKey(f), { env }).available, false, f);

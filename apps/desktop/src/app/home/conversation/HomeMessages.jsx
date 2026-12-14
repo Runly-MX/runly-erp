@@ -153,7 +153,7 @@ export function LiveAnswer({ pending, onStop, onRetry, onDiscard }) {
 
 // Files never go to the server: while this tab has them they open here. After a reload, Excel and CSV kept for this work
 // session (45 min, this browser only) open again; otherwise the message asks to attach them again.
-export function AttachmentsBlock({ message }) {
+export function AttachmentsBlock({ message, conversationId = null }) {
   const refs = message.home.files.map((f) => f.refId);
   const [work, setWork] = useState(() => {
     const files = filesFor(refs);
@@ -177,7 +177,7 @@ export function AttachmentsBlock({ message }) {
     );
   }
   if (!work.files.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Quitaste los archivos de esta vista.</p>;
-  return <Suspense fallback={<Fallback />}><HomeAttachmentWorkspace work={work} onChange={setWork} /></Suspense>;
+  return <Suspense fallback={<Fallback />}><HomeAttachmentWorkspace work={work} onChange={setWork} conversationId={conversationId} /></Suspense>;
 }
 
 // CX4: a row or group of a result the person points at, as the reference part (their own quote of what they see).
