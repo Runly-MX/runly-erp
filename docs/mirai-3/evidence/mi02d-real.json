@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-14T00:56:05.697Z",
+ "generatedAt": "2026-12-14T01:58:34.941Z",
  "journeys": [
   {
    "name": "Necesidades Aeropuerto (3 switches)",
@@ -11,14 +11,14 @@
     12
    ],
    "inputTokens": [
-    2141,
-    4261,
-    4453,
-    4728
+    2229,
+    4349,
+    4541,
+    4816
    ],
-   "ms": 268,
+   "ms": 301,
    "sql": 201,
-   "proposalId": "01a2720c-c24e-7ed3-bf20-59d566b59e89",
+   "proposalId": "01a27245-f38f-7d66-beb2-fe36c7427b86",
    "replyText": "Lista para confirmar en la tarjeta.",
    "verified": "1 valor asignado, 1 ya cumplia, 1 valor anterior (Operación) conservado"
   },
@@ -32,14 +32,14 @@
     12
    ],
    "inputTokens": [
-    2133,
-    4253,
-    4445,
-    4691
+    2221,
+    4341,
+    4533,
+    4779
    ],
-   "ms": 168,
+   "ms": 191,
    "sql": 201,
-   "proposalId": "01a2720c-c665-7a01-b1a5-c9ca9e93b406",
+   "proposalId": "01a27245-f7cc-720d-82ab-4b03cfa7f965",
    "replyText": "Lista para confirmar en la tarjeta.",
    "verified": "2 laptops en Aeropuerto Terminal 2"
   },
@@ -53,14 +53,14 @@
     12
    ],
    "inputTokens": [
-    2130,
-    4250,
-    4442,
-    4680
+    2218,
+    4338,
+    4530,
+    4768
    ],
-   "ms": 176,
+   "ms": 278,
    "sql": 200,
-   "proposalId": "01a2720c-d733-743f-aaaf-d87b7078da18",
+   "proposalId": "01a27246-0ad5-7473-871b-a24c262ec881",
    "replyText": "Lista para confirmar en la tarjeta."
   },
   {
@@ -73,14 +73,14 @@
     12
    ],
    "inputTokens": [
-    2130,
-    4250,
-    4442,
-    4681
+    2218,
+    4338,
+    4530,
+    4769
    ],
-   "ms": 220,
+   "ms": 198,
    "sql": 200,
-   "proposalId": "01a2720c-d80e-74dd-9d1e-b7379fc24d04",
+   "proposalId": "01a27246-0bbc-708b-8649-20a89cd68a32",
    "replyText": "Lista para confirmar en la tarjeta."
   },
   {
@@ -93,14 +93,14 @@
     12
    ],
    "inputTokens": [
-    2130,
-    4250,
-    4443,
-    4682
+    2218,
+    4338,
+    4531,
+    4770
    ],
-   "ms": 234,
+   "ms": 186,
    "sql": 200,
-   "proposalId": "01a2720c-d90c-77ec-82c1-909dc36f3c8b",
+   "proposalId": "01a27246-0c78-7799-9107-ab982a39f385",
    "replyText": "Lista para confirmar en la tarjeta."
   }
  ],
@@ -146,7 +146,7 @@
   },
   {
    "name": "fallo parcial: estado partial, 49 aplicados y 1 fallido informados con precision",
-   "error": "Se modificaron 49 de 50 equipos; 1 no se modificaron (boom)."
+   "error": "Se modificaron 49 de 50 equipos; no se modifico 1 (boom)."
   }
  ],
  "preview": [
@@ -176,36 +176,36 @@
    "n": 3,
    "rounds": 4,
    "inputTokens": [
-    2130,
-    4250,
-    4442,
-    4680
+    2218,
+    4338,
+    4530,
+    4768
    ],
-   "total": 15502,
+   "total": 15854,
    "proposalBytes": 270
   },
   {
    "n": 50,
    "rounds": 4,
    "inputTokens": [
-    2130,
-    4250,
-    4442,
-    4681
+    2218,
+    4338,
+    4530,
+    4769
    ],
-   "total": 15503,
+   "total": 15855,
    "proposalBytes": 272
   },
   {
    "n": 200,
    "rounds": 4,
    "inputTokens": [
-    2130,
-    4250,
-    4443,
-    4682
+    2218,
+    4338,
+    4531,
+    4770
    ],
-   "total": 15505,
+   "total": 15857,
    "proposalBytes": 274
   }
  ],

@@ -45,7 +45,9 @@ export function toPublicProposal(row) {
   };
 }
 
-export function createMiraiProposalService({ prisma, registry, postNote = null, allowAction = null }) {
+// lifecycle: { [actionKey]: { onClose(row), evidence(row) } } — optional per-action hooks (release held resources; persistent evidence for unknown outcomes).
+export function createMiraiProposalService({ prisma, registry, postNote = null, allowAction = null, lifecycle = {} }) {
+  const closed = (rows) => Promise.all(rows.map((r) => lifecycle[r.action_key]?.onClose?.(r)?.catch?.(() => null)));
   // ctx: { companyId, actorProfileId, actorAuthUserId, conversationId, surface, threadId }
   async function propose(ctx, { actionKey, args }) {
     const surface = ctx.surface === "panel" ? "panel" : "direct";
@@ -62,11 +64,13 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
     }
     if (!prepared || prepared.error) return { error: prepared?.error ?? "No se pudo preparar la accion." };
 
-    await prisma.$executeRaw`
+    const superseded = await prisma.$queryRaw`
       UPDATE mirai_action_proposals SET status = 'superseded', decided_at = NOW()
       WHERE conversation_id = ${ctx.conversationId}::uuid AND actor_profile_id = ${scope.userId}::uuid
         AND surface = ${surface} AND status = 'pending'
+      RETURNING *
     `;
+    await closed(superseded);
     const [row] = await prisma.$queryRaw`
       INSERT INTO mirai_action_proposals
         (company_id, conversation_id, surface, thread_id, actor_profile_id, action_key, operation,
@@ -88,13 +92,19 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
   // An action left in `executing` (process died) has an UNKNOWN outcome. Never retried: the person is told to check the records.
   const STALE_EXECUTING_MIN = 5;
   async function reconcile(id) {
-    await prisma.$executeRaw`
+    const stale = await prisma.$queryRaw`
       UPDATE mirai_action_proposals
       SET status = 'failed', decided_at = NOW(), result = ${JSON.stringify({ outcome: "unknown" })}::jsonb,
           error = 'La ejecucion se interrumpio y no se pudo confirmar si se aplico. No se reintento: revisa los registros afectados.'
       WHERE id = ${id}::uuid AND status = 'executing'
         AND (result->>'claimedAt')::timestamptz < NOW() - make_interval(mins => ${STALE_EXECUTING_MIN})
+      RETURNING *
     `;
+    // Persistent evidence (e.g. which records already changed) is attached for the person to read; nothing is ever retried.
+    for (const row of stale) {
+      const evidence = await lifecycle[row.action_key]?.evidence?.(row).catch?.(() => null);
+      if (evidence) await prisma.$executeRaw`UPDATE mirai_action_proposals SET result = ${JSON.stringify({ outcome: "unknown", evidence })}::jsonb WHERE id = ${row.id}::uuid`;
+    }
   }
 
   async function loadOwned(id, ctx) {
@@ -178,6 +188,7 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
       RETURNING *
     `;
     if (!row) throw new ChatServiceError("La propuesta ya no esta pendiente.", 409);
+    await closed([row]);
     return toPublicProposal(row);
   }
 
@@ -186,8 +197,9 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
       UPDATE mirai_action_proposals SET status = 'cancelled', decided_at = NOW()
       WHERE conversation_id = ${ctx.conversationId}::uuid AND actor_profile_id = ${ctx.actorProfileId}::uuid
         AND surface = ${ctx.surface === "panel" ? "panel" : "direct"} AND status = 'pending'
-      RETURNING id
+      RETURNING *
     `;
+    await closed(rows);
     return { cancelled: rows.length };
   }
 

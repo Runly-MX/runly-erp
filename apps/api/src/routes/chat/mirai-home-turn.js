@@ -8,6 +8,7 @@
 import { toLocalIso, toLocalMonth } from "@runly/core";
 import { writesEnabled, allowedHomeActions } from "./mirai-write-policy.js";
 import { compactSchema } from "./mirai-module-tools.js";
+import { semanticsHint } from "./mirai-semantics.js";
 import { buildContext, clampToolResultFor, createOperationBudget, resolveContextProfile, CONTEXT_PROFILES } from "../../services/ai/context-builder.js";
 import { createAiMeter, estimateRequest, IMAGE_TOKENS, runUsageColumns } from "../../services/ai/ai-usage.js";
 import { abortReason, AiStopError, reasonOf, stopDiagnostic, stopText } from '../../services/ai/ai-stop.js';
@@ -196,7 +197,7 @@ export function createMiraiHomeTurn({
         const modulesLine = moduleTools ? await moduleTools.toolset.modulesLine(tctx).catch(() => null) : null;
         const built = buildContext({
           profile, inputLimit: Math.min(policy.requestInputLimit, policy.operationInputLimit - budget.spent),
-          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null],
+          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null, semanticsHint(userText)],
           current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
           requiredTools: true,

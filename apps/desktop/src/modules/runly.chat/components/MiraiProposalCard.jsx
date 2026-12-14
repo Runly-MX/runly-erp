@@ -72,6 +72,17 @@ export function MiraiProposalCard({ proposalId, conversationId }) {
       {["failed", "partial", "unconfirmed"].includes(proposal.status) && proposal.error && (
         <p className="mt-2 text-xs text-[hsl(var(--destructive))]">{proposal.error}</p>
       )}
+      {proposal.status === "partial" && proposal.result?.failed?.length > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          No modificados: {proposal.result.failed.slice(0, 10).map((f) => f.label ?? f.id.slice(0, 8)).join(", ")}
+          {proposal.result.failed.length > 10 ? ` y ${proposal.result.failed.length - 10} mas` : ""}
+        </p>
+      )}
+      {proposal.status === "unconfirmed" && proposal.result?.evidence && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {proposal.result.evidence.changedSincePrepare} de {proposal.result.evidence.selected} equipos parecen modificados. {proposal.result.evidence.note}
+        </p>
+      )}
       {proposal.status === "executed" && proposal.result?.link && (
         <Button size="sm" variant="ghost" className="mt-2" onClick={() => navigate(proposal.result.link)}>
           <ExternalLink className="h-4 w-4" />Ver registro

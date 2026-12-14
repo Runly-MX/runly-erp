@@ -67,7 +67,7 @@ try {
     const o = await home.homeTurn({ ctx: { ...A, workSession: 'w' }, text, pieces: { recent: [], retrieved: [], documents: [] } });
     const ms = +(performance.now() - t0).toFixed(0);
     const entries = o.run.context?.admission?.entries ?? [];
-    assert.ok(o.proposalId, `${name}: no proposal ${JSON.stringify(o.run.toolCalls).slice(0,600)}`);
+    assert.ok(o.proposalId, `${name}: no proposal ${JSON.stringify(o.run).slice(0,600)} ${JSON.stringify(o.run.toolCalls).slice(0,600)}`);
     const j = { name, rounds: sent.length, tools: entries.map((e) => e.toolCount), inputTokens: entries.map((e) => e.estimatedInputTokens), ms, sql: queries.length, proposalId: o.proposalId, replyText: o.text };
     out.journeys.push(j); return { o, j };
   };

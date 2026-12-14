@@ -37,7 +37,7 @@ test('discovery follows real memberships, grants, company modules and revocation
   const mkUser = async name => { const id = await uuid(); const p = await db.userProfile.create({ data: { authUserId: id, email: `${id}@example.test`, displayName: name } }); made.profiles.push(p.id); return p; };
   const [alice, bob] = [await mkUser('alice'), await mkUser('bob')];
   const perm = async key => { const p = await db.permission.create({ data: { key: `${key}.${tag}`, name: key } }); made.permissions.push(p.id); return p; };
-  const mod = async (key, acl) => { const m = await db.runlyModule.upsert({ where: { key }, update: {}, create: { key, name: key, version: '0.0.0', manifest: { acl: { module: acl } } } }); made.modules.push(m.id); return m; };
+  const mod = async (key, acl) => { const m = await db.runlyModule.upsert({ where: { key }, update: { manifest: { acl: { module: acl } } }, create: { key, name: key, version: '0.0.0', manifest: { acl: { module: acl } } } }); made.modules.push(m.id); return m; };
   const invMod = await mod('runly.inventory', 'inventory.item.read'), purMod = await mod('runly.purchases', 'purchases.access');
   const readInv = await db.permission.upsert({ where: { key: 'inventory.item.read' }, update: {}, create: { key: 'inventory.item.read', name: 'inv read' } });
   const access = await db.permission.upsert({ where: { key: 'purchases.access' }, update: {}, create: { key: 'purchases.access', name: 'pur access' } });

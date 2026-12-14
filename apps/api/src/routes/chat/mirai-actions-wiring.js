@@ -5,6 +5,7 @@
 // line to `capabilities`. Also owns the confirmation note posted back to chat.
 import { createScopedErpContextResolver } from "./mirai-scoped-context.js";
 import { createMiraiCapabilityRegistry } from "./mirai-capability-registry.js";
+import { createBulkLifecycle } from "./mirai-bulk-actions.js";
 import { createMiraiProposalService } from "./mirai-proposal-service.js";
 import { createModuleToolset } from "./mirai-module-tools.js";
 import { createMiraiProposalRoutes } from "./mirai-proposal-routes.js";
@@ -29,7 +30,7 @@ import { createAutomationsMiraiCapabilities } from "../automations/mirai-capabil
 import { createDocumentsMiraiCapabilities } from "../documents/mirai-capabilities.js";
 import { createGrowthMiraiCapabilities } from "../growth/mirai-capabilities.js";
 import { createCallsMiraiCapabilities } from "../calls/mirai-capabilities.js";
-import { guardUpdates, homeActionAllowed } from "./mirai-write-policy.js";
+import { guardUpdates, homeActionAllowed, writesEnabled } from "./mirai-write-policy.js";
 import { addBulkActions } from "./mirai-bulk-actions.js";
 import { createChatAttachmentAccess } from "./chat-attachment-access.js";
 
@@ -110,9 +111,11 @@ export function createMiraiActionsStack({ getResultSets = null, prisma, broadcas
   const capabilities=addBulkActions(guardUpdates(createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments}),prisma),{prisma,getResultSets});
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
   const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities });
+  if (writesEnabled(process.env) && process.env.MIRAI_CONTEXT_PROFILE !== "standard") console.warn("[runly.chat] MIRAI_UNIVERSAL_WRITES is on but MIRAI_CONTEXT_PROFILE is not 'standard': bulk proposals exceed the reduced input budget and will be refused.");
   const proposalService = createMiraiProposalService({
     prisma, registry, postNote: createActionNotePoster({ prisma, broadcaster }),
     allowAction: (ctx, key) => ctx.surface !== "home" || homeActionAllowed(process.env, key),
+    lifecycle: createBulkLifecycle({ prisma, getResultSets }),
   });
   const toolset = createModuleToolset({ prisma, registry, proposalService });
   return {

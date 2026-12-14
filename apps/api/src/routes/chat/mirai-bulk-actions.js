@@ -53,7 +53,7 @@ export function createBulkInventoryAction({ prisma, getResultSets }) {
     return { error: c.length ? `Hay varias ubicaciones que coinciden: ${c.map((l) => l.name).join(', ')}.` : `No encontre la ubicacion "${name}".` };
   }
 
-  const load = (actx, ids) => prisma.invItem.findMany({ where: { id: { in: ids }, companyId: actx.companyId, enabled: true }, select: { id: true, status: true, locationId: true, areaId: true, updatedAt: true, customValues: { select: { fieldId: true, value: true } } } });
+  const load = (actx, ids) => prisma.invItem.findMany({ where: { id: { in: ids }, companyId: actx.companyId, enabled: true }, select: { id: true, name: true, assetTag: true, status: true, locationId: true, areaId: true, updatedAt: true, customValues: { select: { fieldId: true, value: true } } } });
 
   return {
     key: 'inventory.items.bulk_update',
@@ -144,13 +144,13 @@ export function createBulkInventoryAction({ prisma, getResultSets }) {
       if (items.some((i) => !canWriteArea(scope, i.areaId))) throw new Error('Ya no tienes permiso de edicion sobre todos los equipos. No se modifico nada.');
       // The frozen selection did its job once applied (it also counts against the conversation's ResultSet quota).
       const release = () => rs.remove(rsCtx(actx, input.conversationId), input.resultSetId).catch(() => null);
-      const c = input.change, applied = [], failed = [];
+      const c = input.change, applied = [], failed = [], labels = new Map(items.map((i) => [i.id, i.name ?? i.assetTag ?? null]));
       for (const id of input.ids) {
         try {
           const data = c.status !== undefined ? { status: c.status } : c.locationId !== undefined ? { locationId: c.locationId } : { customValues: [{ fieldId: c.fieldId, value: c.value }] };
           await inventoryService.updateItem(id, data, actx.companyId, { actorAuthId: actx.actorAuthUserId ?? null });
           applied.push(id);
-        } catch (err) { failed.push({ id, error: String(err?.message ?? err).slice(0, 120) }); }
+        } catch (err) { failed.push({ id, label: labels.get(id) ?? null, error: String(err?.message ?? err).slice(0, 120) }); }
       }
       if (failed.length) {
         const e = new Error(`Se modificaron ${applied.length} de ${input.ids.length} equipos; no se modifico ${failed.length === 1 ? '1' : failed.length} (${failed[0].error}).`);
@@ -160,6 +160,26 @@ export function createBulkInventoryAction({ prisma, getResultSets }) {
       }
       await release();
       return { id: input.resultSetId, summary: `Se modificaron ${applied.length} equipos.`, applied: applied.length };
+    },
+  };
+}
+
+// Hooks for the proposal service: a cancelled/superseded proposal frees its frozen selection (it is private to the proposal, so no shared reference
+// breaks); an interrupted execution gets evidence of which records already changed (updated_at differs from the version stored at prepare).
+export function createBulkLifecycle({ prisma, getResultSets }) {
+  return {
+    'inventory.items.bulk_update': {
+      async onClose(row) {
+        const rs = await getResultSets?.(); const id = row.input?.resultSetId;
+        if (rs && id) await rs.remove({ companyId: row.company_id, actorProfileId: row.actor_profile_id, conversationId: row.conversation_id }, id);
+      },
+      async evidence(row) {
+        const ids = row.input?.ids ?? [], v = row.input?.versions ?? {};
+        if (!ids.length) return null;
+        const cur = await prisma.$queryRaw`SELECT id::text AS id, updated_at FROM inv_item WHERE id = ANY(${ids}::uuid[]) AND company_id = ${row.company_id}::uuid`;
+        const changed = cur.filter((r) => new Date(r.updated_at).toISOString() !== v[r.id]).length;
+        return { selected: ids.length, changedSincePrepare: changed, note: 'Estimado por fecha de modificacion; verifica en Inventario antes de repetir.' };
+      },
     },
   };
 }

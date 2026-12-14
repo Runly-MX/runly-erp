@@ -31,3 +31,20 @@ test('vehicle rows reach the model without financing, notes or company columns',
   assert.deepEqual(out.data[0], { id: 'v', plate: 'A', status: 'active' });
   assert.equal(out.pagination.total, 1);
 });
+
+test('read results never carry credentials, auth identities, company ids or signed links', async () => {
+  const { redact } = await import('../mirai-capability-runner.js');
+  const stats = { removed: 0 };
+  const out = redact({ items: [{ id: 'a', company_id: 'c', authUserId: 'u', api_key: 'k', name: 'ok', url: 'https://x/f?token=abc', link: 'https://x/f' }], pagination: { total: 1 } }, stats);
+  assert.deepEqual(out, { items: [{ id: 'a', name: 'ok', url: '[enlace firmado omitido]', link: 'https://x/f' }], pagination: { total: 1 } });
+  assert.equal(stats.removed, 4);
+});
+
+test('unscanned reads stay out of the pilot and MIRAI_READ_DENY can only add exclusions', async () => {
+  const { runnableFor } = await import('../mirai-capability-runner.js');
+  const m = (id) => ({ capabilityId: `runly.fleet:${id}`, moduleKey: 'runly.fleet', operationKind: 'read', entityStatus: 'declared', implementationReference: { runtime: 'service-read' } });
+  const allow = runnableFor(new Set(['runly.fleet']), {});
+  assert.equal(allow(m('fleet_vehicles_page')), true);
+  assert.equal(allow(m('purchases_spend_summary')), false);
+  assert.equal(runnableFor(new Set(['runly.fleet']), { MIRAI_READ_DENY: 'fleet_vehicles_page' })(m('fleet_vehicles_page')), false);
+});

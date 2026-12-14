@@ -38,6 +38,18 @@ export function compactResult(value, maxChars = MAX_RESULT_CHARS) {
 export const READ_PROJECTIONS = {
   fleet_vehicles_page: { rows: "data", fields: ["id", "plate", "brand", "model_name", "year", "color", "status", "economic_group_number", "economic_individual_number"] },
 };
+// Defense in depth for every read the model sees: credentials, internal auth identities, the company id and signed links never leave the server,
+// whatever a service happens to return. Role/permission visibility stays with the services; this only drops what is never useful to the model.
+const SENSITIVE_KEY = /pass(word|wd)|secret|token|credential|api[_-]?key|service[_-]?role|private[_-]?key|financ|auth[_-]?user[_-]?id|^company[_-]?id$/i;
+const SIGNED_URL = /[?&](token|sig|signature|x-amz-signature|access_token)=/i;
+export function redact(value, stats = { removed: 0 }) {
+  if (Array.isArray(value)) return value.map(v => redact(v, stats));
+  if (typeof value === "string") return SIGNED_URL.test(value) ? (stats.removed++, "[enlace firmado omitido]") : value;
+  if (!value || typeof value !== "object" || value instanceof Date) return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) { if (SENSITIVE_KEY.test(k)) { stats.removed++; continue; } out[k] = redact(v, stats); }
+  return out;
+}
 export function project(operation, value) {
   const p = READ_PROJECTIONS[operation];
   if (!p || !Array.isArray(value?.[p.rows])) return value;
@@ -45,15 +57,19 @@ export function project(operation, value) {
 }
 
 // Which capabilities a MirAI turn may run: reads of allowed modules with a classified entity and an in-process executor.
-export const runnableFor = allowed => m => m.operationKind === "read" && allowed.has(m.moduleKey) && ["declared", "multi"].includes(m.entityStatus) && ["service-read", "home-query"].includes(m.implementationReference?.runtime);
+// Reads the MI02-E privacy scan could not execute with real data (structured inputs, unavailable, or needing Purchases flow setup) stay out of the pilot
+// until they are scanned; MIRAI_READ_DENY adds more at runtime. Everything else still passes `redact` and the owning service's authorization.
+export const PILOT_READ_DENY = ["files_record_attachments", "inventory_ocr_search", "purchases_list_approvals", "purchases_search_documents", "purchases_spend_summary"];
+const denied = (m, extra, base) => base.includes(m.operation ?? m.capabilityId?.split(":").pop()) || extra.has(m.capabilityId) || extra.has(m.capabilityId?.split(":").pop());
+export const runnableFor = (allowed, env = process.env, base = PILOT_READ_DENY) => m => !denied(m, new Set(String(env.MIRAI_READ_DENY ?? "").split(",").map(s => s.trim()).filter(Boolean)), base) && m.operationKind === "read" && allowed.has(m.moduleKey) && ["declared", "multi"].includes(m.entityStatus) && ["service-read", "home-query"].includes(m.implementationReference?.runtime);
 
-export function createMiraiCapabilityRunner({ prisma, registry, env = process.env, modules = null }) {
+export function createMiraiCapabilityRunner({ prisma, registry, env = process.env, modules = null, deny = PILOT_READ_DENY }) {
   let cached = null;
   const reg = () => (cached ??= typeof registry === "function" ? registry() : registry); // built on first use: nothing is loaded while the flag is off
   const allowed = new Set(modules ?? (env.MIRAI_READ_MODULES ? env.MIRAI_READ_MODULES.split(",").map(s => s.trim()) : DEFAULT_READ_MODULES));
   // Default OFF: real users only get these tools when an operator sets MIRAI_UNIVERSAL_READS=true.
   const enabled = () => env.MIRAI_UNIVERSAL_READS === "true";
-  const runnable = runnableFor(allowed);
+  const runnable = runnableFor(allowed, env, deny);
   const context = ctx => buildDiscoveryContext({ prisma, authUserId: ctx.actorAuthUserId, companyId: ctx.companyId, surface: "mirai", cache: (ctx.capabilityCache ??= new Map()), policyAllows: runnable });
   const paramsOf = schema => { const s = modelInputSchema(schema); return Object.keys(s.properties ?? {}).map(k => (s.required ?? []).includes(k) ? `${k}*` : k); };
 
@@ -88,7 +104,7 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
       if (adapter.guard) await adapter.guard(definition, input, exec);
       const result = await definition.run(input, exec);
       if (result?.error) return { error: String(result.error).slice(0, 300) };
-      return compactResult(project(target.operation, wire(result)));
+      return compactResult(redact(project(target.operation, wire(result))));
     } catch (error) {
       if (error?.issues) return { error: "Parametros invalidos.", parametros: paramsOf(reg().universal.schema(dctx, id)?.inputSchema ?? {}), detalle: error.issues.slice(0, 3).map(i => `${i.path.join(".")}: ${i.message}`) };
       return { error: String(error?.message ?? "No se pudo consultar.").slice(0, 300) };
