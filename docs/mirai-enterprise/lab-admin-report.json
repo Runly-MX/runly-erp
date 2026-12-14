@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-14T18:06:41.265Z",
+ "generatedAt": "2026-12-14T20:13:45.519Z",
  "checks": [
   "default: staged action unavailable in Home, reason \"not-enabled\" in the panel",
   "discovery: use_module gate hides it",

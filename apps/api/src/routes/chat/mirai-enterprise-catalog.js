@@ -26,7 +26,9 @@ export const EXISTING_STAGED = Object.freeze([
   "purchases.receipt.create", // lab-verified in the Purchases lab (partial + complete, no effect before confirm, duplicate refused); still OFF until enabled
 ]);
 // Read modules beyond the published pilot (DEFAULT_READ_MODULES): verified in the enterprise lab, enabled only by naming them in MIRAI_READ_MODULES.
-export const STAGED_READ_MODULES = Object.freeze(["runly.calendar", "runly.notes"]);
+// Document intelligence families (read and analysis only; MirAI documents tool). One switch per family, OFF until the administrator enables it.
+export const DOCUMENT_FAMILIES = Object.freeze(["runly.documents.read", "runly.documents.extract", "runly.documents.compare", "runly.documents.reconcile", "runly.documents.export"]);
+export const STAGED_READ_MODULES = Object.freeze(["runly.calendar", "runly.notes", ...DOCUMENT_FAMILIES]);
 export const STAGED_ACTIONS = Object.freeze([...NEW_ACTIONS, ...EXISTING_STAGED]);
 
 // Implemented and verified against services and PostgreSQL, but NOT certified with a real model: held as "restricted" on every surface and

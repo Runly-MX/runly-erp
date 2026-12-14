@@ -73,7 +73,7 @@ export const READ_HOME_DOCUMENT_DEF = {
 // deps: closures and tools of mirai-service.js (same transport, limits and permission checks as the other surfaces).
 export function createMiraiHomeTurn({
   prisma, env, callGroqRaw, classifyTurn, callWeb, checkRate, checkLiveRate, webEnabled, webProvider, model,
-  coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch, capabilityRunner = null, canRoute = () => true,
+  coreDefs, runTool, moduleTools, showRecords, showQueryResult, webSearch, capabilityRunner = null, documentTools = null, canRoute = () => true,
 }) {
   // The admin may pin a context profile (Block D); a model with a larger window never widens it by itself.
   const profileNow = (ctx) => contextProfileFor(ctx?.companyId) ?? resolveContextProfile(env);
@@ -89,6 +89,7 @@ export function createMiraiHomeTurn({
       ...(showRecords ? [showRecords.def] : []),
       ...(capabilityRunner ? capabilityRunner.defs() : []),
       ...(ctx.documents?.length ? [READ_HOME_DOCUMENT_DEF] : []),
+      ...(documentTools?.available(ctx) ? [documentTools.def] : []),
       ...(ctx.images?.length && ctx.callVision ? [LOOK_AT_IMAGE_DEF] : []),
       ...(webSearch.enabled ? [webSearch.def] : []),
     ];
@@ -111,6 +112,7 @@ export function createMiraiHomeTurn({
   async function runHomeTool(name, args, ctx) {
     if (!homeTools(ctx).some((t) => t.function?.name === name)) return { error: `Herramienta no disponible aqui: ${name}` };
     if (name === "read_home_document") return readDocument(args, ctx);
+    if (name === "documents") return documentTools.run(args, ctx);
     if (name === "look_at_image") return lookAtImage(args, ctx, ctx.callVision);
     if (capabilityRunner?.has(name)) return capabilityRunner.run(name, args, ctx);
     if (name === "show_query_result") return showQueryResult.run(args, ctx);
@@ -199,6 +201,7 @@ export function createMiraiHomeTurn({
         const known = !capabilityRunner?.enabled() ? null
           : refersToMine(userText) && /tarea/.test(plain) ? { what: 'tareas del usuario', args: { capabilityId: 'runly.projects:projects_list_tasks', input: { assignee: 'yo' } } }
           : serial ? { what: `equipos con numero de serie ${serial}`, args: { capabilityId: 'runly.inventory:inventory_deep_search', input: { where: { field: 'serialNumber', op: 'eq', value: serial } } } } : null;
+        const documentsLine = documentTools?.available(ctx) ? await documentTools.context(ctx).catch(() => null) : null;
         let preRead = null;
         if (known) {
           const t0 = Date.now(), res = await capabilityRunner.run('run_capability', known.args, tctx).catch(() => ({ error: 'fallo' }));
@@ -207,7 +210,7 @@ export function createMiraiHomeTurn({
         }
         const built = buildContext({
           profile, inputLimit: Math.min(policy.requestInputLimit, policy.operationInputLimit - budget.spent),
-          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null, semanticsHint(userText), preRead],
+          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null, documentTools?.available(ctx) ? documentTools.hint : null, documentsLine, semanticsHint(userText), preRead],
           current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
           requiredTools: true,
@@ -288,7 +291,7 @@ export function createMiraiHomeTurn({
     return {
       vision: (tctx.visionCards ?? []).slice(0, 2),
       stop: meter.operation.stop,
-      text: sanitizeAssistantText(finalText, { markdown: true }), results, records: (tctx.recordLinks ?? []).map(({ entityType, recordId }) => ({ entityType, recordId })),
+      text: sanitizeAssistantText(finalText, { markdown: true }), results, reconciliations: (tctx.reconciliations ?? []).slice(0, 3), records: (tctx.recordLinks ?? []).map(({ entityType, recordId }) => ({ entityType, recordId })),
       modules, route, cancelled, run, proposalId: tctx.proposalId ?? null,
     };
   }

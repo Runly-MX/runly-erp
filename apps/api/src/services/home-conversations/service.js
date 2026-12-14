@@ -443,7 +443,7 @@ export function createHomeConversationsService({ prisma, getQueryService, getMir
     const home = {
       v: HOME_MESSAGE_VERSION, origin: 'mirai', kind: 'answer',
       results: (out.results ?? []).filter((r) => access.sourceAvailable(r.sourceKey)).slice(0, 2),
-      records: (out.records ?? []).slice(0, 5), uses: uses.slice(0, 8),
+      records: (out.records ?? []).slice(0, 5), uses: uses.slice(0, 8), reconciliations: (out.reconciliations ?? []).slice(0, 3),
       ...(out.route ? { route: out.route } : {}),
       ...(out.vision?.length ? { vision: out.vision } : {}),
       ...(out.proposalId ? { proposalId: out.proposalId } : {}),

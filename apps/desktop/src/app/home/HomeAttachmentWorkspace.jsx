@@ -8,7 +8,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { motion } from "motion/react";
-import { ArrowLeft, Loader2, Play, Save, X } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Play, Save, Sparkles, X } from "lucide-react";
 import { FileTypeIcon, fileTypeStyle } from "../../components/FileTypeIcon";
 import { Button, EmptyState, ErrorState, SelectField, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, cn } from "@runly/ui";
 import { useAuth } from "../../auth/AuthProvider";
@@ -32,7 +32,7 @@ const fmt = (v) => new Intl.NumberFormat("es-MX").format(v ?? 0);
 const DOC_KIND = { digital: "PDF con texto digital", scanned: "PDF escaneado", mixed: "PDF mixto (texto digital y escaneo)" };
 const STATUS = { pending: "Adjunto recibido", processing: "Procesando...", done: "Listo", error: "Error", cancelled: "Cancelado", unsupported: "Formato no compatible" };
 // What a finished reading made available: data of a sheet, text of a document, or a recognition still to come.
-const doneLabel = (data) => (data?.kind === "sheet" ? "Datos disponibles" : data?.kind === "image" || data?.scanned ? "Reconociendo texto" : "Texto disponible");
+const doneLabel = (data) => (data?.kind === "xml" ? "XML fiscal" : data?.kind === "sheet" ? "Datos disponibles" : data?.kind === "image" || data?.scanned ? "Reconociendo texto" : "Texto disponible");
 // Readings of this tab, by attachment: a re-render, a remount or a scroll back never reads the same file twice.
 const inspected = new Map();
 
@@ -204,11 +204,13 @@ function NeedsRecognition({ entry, data, url }) {
   );
 }
 
-export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
+export default function HomeAttachmentWorkspace({ work, onChange, onClose, conversationId = null }) {
   const { session, userProfile } = useAuth();
   const { activeCompanyId } = useActiveCompany();
   const token = session?.access_token;
   const [states, setStates] = useState({});
+  // Files given to MirAI on purpose: id -> { status: sending | ready | error, alias, name, error }. Only their exact reading is kept (45 min), never the file.
+  const [forMirai, setForMirai] = useState({});
   const titleId = useId();
   const ctxKey = contextKey({ companyId: activeCompanyId, userId: session?.user?.id, permissions: userProfile?.permissions });
   const ctxRef = useRef(ctxKey);
@@ -218,7 +220,7 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
     if (ctxRef.current === ctxKey) return;
     ctxRef.current = ctxKey;
     controllers.current.forEach((c) => c.abort());
-    setStates({});
+    setStates({}); setForMirai({});
   }, [ctxKey]);
   const [selected, setSelected] = useState(work.files[0]?.id ?? null);
   const controllers = useRef(new Map());
@@ -233,7 +235,27 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
     if (!work.files.some((f) => f.id === selected)) setSelected(work.files[0]?.id ?? null);
   }, [work.files, selected]);
 
+  async function sendToMirai() {
+    const todo = work.files.filter((f) => forMirai[f.id]?.status !== "ready" && forMirai[f.id]?.status !== "sending");
+    for (const entry of todo) {
+      setForMirai((m) => ({ ...m, [entry.id]: { status: "sending" } }));
+      try {
+        const res = await runly.home.documentAttach(conversationId, entry.file, token);
+        const d = res?.data ?? res;
+        setForMirai((m) => ({ ...m, [entry.id]: { status: "ready", alias: d.alias, note: d.note ?? null, pending: d.state === "pending_processing", sheets: (d.tables ?? []).length } }));
+      } catch (err) {
+        setForMirai((m) => ({ ...m, [entry.id]: { status: "error", error: err?.message ?? "No se pudo preparar el archivo." } }));
+      }
+    }
+  }
+  async function dropFromMirai(id) {
+    const alias = forMirai[id]?.alias;
+    setForMirai(({ [id]: _gone, ...rest }) => rest);
+    if (alias && conversationId) await runly.home.documentRelease(conversationId, alias, token).catch(() => null);
+  }
+
   async function processOne(entry) {
+    if (kindOf(entry.file.name) === "xml") { set(entry.id, { status: "done", data: { kind: "xml" } }); return; }
     if (inspected.has(entry.id)) { set(entry.id, { status: "done", data: inspected.get(entry.id) }); return; }
     const ctrl = new AbortController();
     controllers.current.set(entry.id, ctrl);
@@ -261,6 +283,7 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
 
   function remove(id) {
     controllers.current.get(id)?.abort();
+    if (forMirai[id]) dropFromMirai(id);
     const files = work.files.filter((f) => f.id !== id);
     setStates(({ [id]: _gone, ...rest }) => rest);
     if (files.length || !onClose) onChange({ ...work, files }); else onClose();
@@ -315,6 +338,31 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
         })}
       </ul>
 
+      {conversationId && (
+        <div className="mt-4 rounded-2xl fluid-glass p-3" aria-live="polite">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" className="gap-2" onClick={sendToMirai} disabled={work.files.every((f) => ["ready", "sending"].includes(forMirai[f.id]?.status))}>
+              <Sparkles size={15} aria-hidden /> Analizar con MirAI
+            </Button>
+            <p className="min-w-0 flex-1 text-xs text-[hsl(var(--muted-foreground))]">MirAI compara con la lectura exacta de estos archivos (no el archivo) durante 45 minutos. No se envían a ningún proveedor de IA ni se guardan en Archivos.</p>
+          </div>
+          {work.files.some((f) => forMirai[f.id]) && (
+            <ul className="mt-3 space-y-1 text-xs">
+              {work.files.filter((f) => forMirai[f.id]).map((f) => { const m = forMirai[f.id]; return (
+                <li key={f.id} className="flex items-center gap-2">
+                  {m.status === "sending" ? <Loader2 size={13} className="animate-spin" aria-hidden /> : m.status === "ready" ? <Check size={13} aria-hidden /> : <X size={13} aria-hidden />}
+                  <span className="min-w-0 truncate font-medium">{f.file.name}</span>
+                  <span className={cn(m.status === "error" ? "text-[hsl(var(--destructive))]" : "text-[hsl(var(--muted-foreground))]")}>
+                    {m.status === "sending" ? "preparando..." : m.status === "ready" ? `disponible como ${m.alias}${m.sheets > 1 ? ` · ${m.sheets} hojas o tablas` : ""}${m.pending ? " · imagen o escaneo: usa «Reconocer texto»" : ""}` : m.error}
+                  </span>
+                </li>
+              ); })}
+              {work.files.every((f) => forMirai[f.id]?.status === "ready") && <li className="pt-1 text-[hsl(var(--muted-foreground))]">Listo. Escribe, por ejemplo: «compara estos documentos por la columna Serie».</li>}
+            </ul>
+          )}
+        </div>
+      )}
+
       {pending && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button type="button" className="gap-2" onClick={processAll}><Play size={15} aria-hidden /> Procesar</Button>
@@ -333,6 +381,8 @@ export default function HomeAttachmentWorkspace({ work, onChange, onClose }) {
           <p className="text-sm text-[hsl(var(--muted-foreground))]">{st.error || "Este formato no se puede leer aquí."}</p>
         ) : st.status === "error" ? (
           <ErrorState title="No se pudo leer el archivo" description={st.error} showReport={false} onRetry={() => processOne(current)} />
+        ) : st.data.kind === "xml" ? (
+          <p className="text-sm text-[hsl(var(--muted-foreground))]">XML fiscal: se lee con «Analizar con MirAI» (conceptos, importes e impuestos tal como dice el archivo; no se valida ante el SAT).</p>
         ) : st.data.kind === "sheet" ? (
           <SheetDetail key={current.id} data={st.data} others={work.files.filter((f) => f.id !== current.id).map((f) => ({ id: f.id, name: f.file.name, data: states[f.id]?.status === "done" ? states[f.id].data : null }))} />
         ) : st.data.kind === "image" || st.data.scanned ? (

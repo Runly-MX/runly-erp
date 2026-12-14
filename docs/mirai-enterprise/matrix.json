@@ -8,13 +8,13 @@
   "stagedExisting": 11,
   "homeVerified": 7,
   "integratedReads": 55,
-  "stagedReads": 10,
+  "stagedReads": 15,
   "byStatus": {
    "blocked": 33,
    "certified": 6,
    "existing-unverified": 2,
    "integrated-read": 55,
-   "integrated-read-staged": 10,
+   "integrated-read-staged": 15,
    "integrated-staged": 25,
    "needs-adaptation": 2,
    "read-not-runnable": 171,
@@ -81,6 +81,36 @@
     "total": 5,
     "reads": 4,
     "writes": 1,
+    "integratedWrites": 0
+   },
+   "runly.documents.compare": {
+    "total": 1,
+    "reads": 1,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.documents.export": {
+    "total": 1,
+    "reads": 1,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.documents.extract": {
+    "total": 1,
+    "reads": 1,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.documents.read": {
+    "total": 1,
+    "reads": 1,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.documents.reconcile": {
+    "total": 1,
+    "reads": 1,
+    "writes": 0,
     "integratedWrites": 0
    },
    "runly.files": {
@@ -1773,6 +1803,101 @@
    ],
    "status": "unverified",
    "detail": "MirAI proposal executor"
+  },
+  {
+   "description": "Comparar tablas y listas entre documentos de forma exacta (claves, diferencias, faltantes, sobrantes, duplicados).",
+   "policyKey": "read:runly.documents.compare",
+   "title": "Comparacion documental",
+   "capabilityId": "runly.documents.compare:documents_compare",
+   "moduleKey": "runly.documents.compare",
+   "moduleLabel": "Documentos: comparacion documental",
+   "entity": "document",
+   "operation": "compare",
+   "kind": "read",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none (read and analysis only)",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "MirAI documents tool (services/doc-intelligence)"
+  },
+  {
+   "description": "Descargar reconciliaciones en XLSX o CSV con identificadores como texto y sin formulas.",
+   "policyKey": "read:runly.documents.export",
+   "title": "Exportacion de resultados",
+   "capabilityId": "runly.documents.export:documents_export",
+   "moduleKey": "runly.documents.export",
+   "moduleLabel": "Documentos: exportacion de resultados",
+   "entity": "document",
+   "operation": "export",
+   "kind": "read",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none (read and analysis only)",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "MirAI documents tool (services/doc-intelligence)"
+  },
+  {
+   "description": "Convertir PDF, Excel, CSV y Word en tablas con su origen, metodo y advertencias; reutiliza el texto ya procesado.",
+   "policyKey": "read:runly.documents.extract",
+   "title": "Extraccion estructurada",
+   "capabilityId": "runly.documents.extract:documents_extract",
+   "moduleKey": "runly.documents.extract",
+   "moduleLabel": "Documentos: extraccion estructurada",
+   "entity": "document",
+   "operation": "extract",
+   "kind": "read",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none (read and analysis only)",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "MirAI documents tool (services/doc-intelligence)"
+  },
+  {
+   "description": "Listar documentos de la conversacion, leer tablas y consultar resultados guardados.",
+   "policyKey": "read:runly.documents.read",
+   "title": "Lectura documental",
+   "capabilityId": "runly.documents.read:documents_documents",
+   "moduleKey": "runly.documents.read",
+   "moduleLabel": "Documentos: lectura documental",
+   "entity": "document",
+   "operation": "documents",
+   "kind": "read",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none (read and analysis only)",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "MirAI documents tool (services/doc-intelligence)"
+  },
+  {
+   "description": "Contrastar documentos con Inventarios (series) y con partidas de ordenes de compra, sin vincular ni registrar nada.",
+   "policyKey": "read:runly.documents.reconcile",
+   "title": "Reconciliacion empresarial",
+   "capabilityId": "runly.documents.reconcile:documents_reconcile",
+   "moduleKey": "runly.documents.reconcile",
+   "moduleLabel": "Documentos: reconciliacion empresarial",
+   "entity": "document",
+   "operation": "reconcile",
+   "kind": "read",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none (read and analysis only)",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "MirAI documents tool (services/doc-intelligence)"
   },
   {
    "description": "content_read",

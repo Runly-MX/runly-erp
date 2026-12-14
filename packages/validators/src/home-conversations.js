@@ -124,6 +124,8 @@ export const homeMessageSchema = z.discriminatedUnion("kind", [
     ...base, kind: z.literal("answer"),
     results: z.array(z.object({ plan: homePlanSchema, sourceKey: SOURCE_KEY, title: SHORT, resultSetId:RESULT_SET_ID.optional() }).strict()).max(2).default([]),
     records: z.array(z.object({ entityType: KEY, recordId: z.string().uuid() }).strict()).max(5).default([]),
+    // Document reconciliations MirAI produced: the alias only; rows are read when shown (access revalidated on every read).
+    reconciliations: z.array(z.object({ alias: z.string().regex(/^R\d{1,4}$/), title: SHORT }).strict()).max(3).default([]),
     uses: z.array(ACCESS_USE).max(8).default([]),
     route: z.enum(["chat", "general", "live"]).optional(),
     cancelled: z.boolean().optional(),

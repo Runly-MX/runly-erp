@@ -1,0 +1,6 @@
+route: paginated rows for the result, authorized
+route: unknown alias is refused
+desktop-light: card, filters, no overflow, record link opens in a tab with Ctrl+click, XLSX download
+desktop-dark: card, filters, no overflow, record link opens in a tab with Ctrl+click, XLSX download
+phone-light: card, filters, no overflow, record link opens in a tab with Ctrl+click, XLSX download
+phone-dark: card, filters, no overflow, record link opens in a tab with Ctrl+click, XLSX download

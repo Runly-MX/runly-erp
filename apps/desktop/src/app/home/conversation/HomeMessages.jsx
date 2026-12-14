@@ -24,6 +24,7 @@ import { FragmentBar, MessageActions, useSelectedText } from "./MessageActions";
 
 const HomeQueryWorkspace = lazy(() => import("../HomeQueryWorkspace"));
 const ResultSetCard = lazy(() => import('../ResultSetCard'));
+const ReconciliationCard = lazy(() => import("../../../modules/runly.chat/components/ReconciliationCard").then((m) => ({ default: m.ReconciliationCard })));
 const HomeAttachmentWorkspace = lazy(() => import("../HomeAttachmentWorkspace"));
 const HomeRecordWorkspace = lazy(() => import("../HomeRecordWorkspace"));
 const ClarifyLazy = lazy(() => import("../HomeQueryWorkspace").then((m) => ({ default: m.Clarify })));
@@ -152,7 +153,7 @@ export function LiveAnswer({ pending, onStop, onRetry, onDiscard }) {
 
 // Files never go to the server: while this tab has them they open here. After a reload, Excel and CSV kept for this work
 // session (45 min, this browser only) open again; otherwise the message asks to attach them again.
-export function AttachmentsBlock({ message }) {
+export function AttachmentsBlock({ message, conversationId = null }) {
   const refs = message.home.files.map((f) => f.refId);
   const [work, setWork] = useState(() => {
     const files = filesFor(refs);
@@ -176,7 +177,7 @@ export function AttachmentsBlock({ message }) {
     );
   }
   if (!work.files.length) return <p className="text-sm text-[hsl(var(--muted-foreground))]">Quitaste los archivos de esta vista.</p>;
-  return <Suspense fallback={<Fallback />}><HomeAttachmentWorkspace work={work} onChange={setWork} /></Suspense>;
+  return <Suspense fallback={<Fallback />}><HomeAttachmentWorkspace work={work} onChange={setWork} conversationId={conversationId} /></Suspense>;
 }
 
 // CX4: a row or group of a result the person points at, as the reference part (their own quote of what they see).
@@ -465,6 +466,7 @@ function AnswerMessage({ message, sources, onContinueFrom, onMirai, conversation
       {home.proposalId && !home.restricted && <HomeProposal proposalId={home.proposalId} conversationId={conversationId} />}
       {(home.vision ?? []).map((card, i) => <VisionCard key={`${message.id}:v${i}`} card={card} />)}
       {(home.results ?? []).map((r, i) => r.resultSetId?<Suspense key={`${message.id}:${i}`} fallback={<Fallback/>}><ResultSetCard resultSetId={r.resultSetId} conversationId={conversationId} title={r.title} onContinue={onContinueFrom}/></Suspense>:<AnswerResult key={`${message.id}:${i}`} result={r} sources={sources} open={fresh && i === 0} onContinueFrom={onContinueFrom} onMirai={onMirai} onRowReference={canReply ? (row) => reply(rowReference(message, "mirai", r.title)(row)) : null} />)}
+      {!home.restricted && (home.reconciliations ?? []).map((r) => <Suspense key={`${message.id}:${r.alias}`} fallback={<Fallback/>}><ReconciliationCard block={{ alias: r.alias, conversationId }} /></Suspense>)}
       {(home.records ?? []).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {home.records.map((r) => (

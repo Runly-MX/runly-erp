@@ -1,155 +1,155 @@
 {
- "generatedAt": "2026-12-14T19:42:50.734Z",
+ "generatedAt": "2026-12-14T20:14:09.981Z",
  "journeys": [
   {
    "key": "inventory.item.custom_field.set",
    "ok": true,
-   "proposalId": "01a27614-4ebf-78c7-a891-b7d2e5e13de5",
-   "ms": 288
+   "proposalId": "01a27630-fb4f-71b6-b365-f114d31c6974",
+   "ms": 290
   },
   {
    "key": "inventory.item.assign",
    "ok": true,
-   "proposalId": "01a27614-4fb8-7835-8d7c-1fc5f2f810b4",
-   "ms": 188
+   "proposalId": "01a27630-fc2c-79ba-96b8-071b75000aee",
+   "ms": 171
   },
   {
    "key": "inventory.item.return",
    "ok": true,
-   "proposalId": "01a27614-5073-7846-8a5e-03f9e6d2e83d",
-   "ms": 182
+   "proposalId": "01a27630-fcd5-7082-b0f5-6a53936e79e8",
+   "ms": 167
   },
   {
    "key": "inventory.item.comment",
    "ok": true,
-   "proposalId": "01a27614-511b-7858-ae2b-8b2f2c9dfa0c",
-   "ms": 131
+   "proposalId": "01a27630-fd7c-74d4-a2c7-4d20cd8e9974",
+   "ms": 134
   },
   {
    "key": "inventory.item.file.attach",
    "ok": true,
-   "proposalId": "01a27614-51b4-7302-b2cd-b69146d5fd88",
-   "ms": 211
+   "proposalId": "01a27630-fe0e-72b2-a668-4a6ade6e0d1c",
+   "ms": 198
   },
   {
    "key": "purchases.order.create",
    "ok": true,
-   "proposalId": "01a27614-527d-7ac5-8f02-17d77f2f3348",
-   "ms": 220
+   "proposalId": "01a27630-fec8-7d96-9842-2e753347377c",
+   "ms": 226
   },
   {
    "key": "purchases.order.update",
    "ok": true,
-   "proposalId": "01a27614-5364-71dd-982f-86dcdb730f8d",
-   "ms": 212
+   "proposalId": "01a27630-ffbd-7b37-8df0-160a201007ea",
+   "ms": 215
   },
   {
    "key": "fleet.vehicle.mileage.log",
    "ok": true,
-   "proposalId": "01a27614-542f-71ff-9bd4-98c69553c311",
-   "ms": 213
+   "proposalId": "01a27631-0090-7235-87b1-8ee651588259",
+   "ms": 232
   },
   {
    "key": "fleet.maintenance.log",
    "ok": true,
-   "proposalId": "01a27614-5506-7bae-af33-0cee729435d8",
-   "ms": 186
+   "proposalId": "01a27631-017c-7284-baa2-3e08992ca892",
+   "ms": 182
   },
   {
    "key": "projects.project.create",
    "ok": true,
-   "proposalId": "01a27614-57bf-7c27-8a95-75010b7932b0",
-   "ms": 679
+   "proposalId": "01a27631-03e4-7fc2-bcc9-c3aead185a64",
+   "ms": 595
   },
   {
    "key": "projects.project.update",
    "ok": true,
-   "proposalId": "01a27614-5875-71fd-a776-297c26250f3e",
-   "ms": 192
+   "proposalId": "01a27631-0475-716b-9261-fe11aee68973",
+   "ms": 155
   },
   {
    "key": "projects.task.comment",
    "ok": true,
-   "proposalId": "01a27614-5913-7054-b25b-6d6ec72064d0",
-   "ms": 124
+   "proposalId": "01a27631-0504-7cbc-8b0c-9bf647746436",
+   "ms": 118
   },
   {
    "key": "files.file.rename",
    "ok": true,
-   "proposalId": "01a27614-599a-7ebe-be79-06cf54f2c2d2",
-   "ms": 233
+   "proposalId": "01a27631-0583-7a03-9a0f-296bfce276b2",
+   "ms": 166
   },
   {
    "key": "files.folder.create",
    "ok": true,
-   "proposalId": "01a27614-5a70-7a0a-8e8f-aa8b4f25f3c4",
-   "ms": 107
+   "proposalId": "01a27631-0623-733f-9783-3090b53fce6a",
+   "ms": 108
   },
   {
    "key": "calendar.event.attendees.add",
    "ok": true,
-   "proposalId": "01a27614-5b0c-703f-856a-958509ad6893",
-   "ms": 222
+   "proposalId": "01a27631-06ca-7df8-96d3-f867a920ae1b",
+   "ms": 243
   },
   {
    "key": "calendar.event.create",
    "ok": true,
-   "proposalId": "01a27614-5bcf-7ab2-b8a9-3b75743cd326",
-   "ms": 101
+   "proposalId": "01a27631-0789-7148-9efb-a1a79918bcd9",
+   "ms": 100
   },
   {
    "key": "calendar.event.update",
    "ok": true,
-   "proposalId": "01a27614-5c2a-771e-bbb5-c9975e14edac",
-   "ms": 121
+   "proposalId": "01a27631-07df-7a7e-aa65-a13be086c9f7",
+   "ms": 89
   },
   {
    "key": "fleet.vehicle.create",
    "ok": true,
-   "proposalId": "01a27614-5c9a-7c56-a7f6-35b2ddbff038",
-   "ms": 94
+   "proposalId": "01a27631-0831-7737-bdf4-797e8f62ac37",
+   "ms": 70
   },
   {
    "key": "fleet.vehicle.update",
    "ok": true,
-   "proposalId": "01a27614-5cfb-7ac4-8ab4-8b1a88c57389",
-   "ms": 98
+   "proposalId": "01a27631-087f-7c47-9093-8159914c352d",
+   "ms": 92
   },
   {
    "key": "projects.time.log",
    "ok": true,
-   "proposalId": "01a27614-5d5f-78e4-93ae-85905d0e6150",
-   "ms": 88
+   "proposalId": "01a27631-08e3-71e4-b617-2319cd725a74",
+   "ms": 98
   },
   {
    "key": "fleet.insurance.create",
    "ok": true,
-   "proposalId": "01a27614-5db7-752f-8b7c-7384474a5117",
+   "proposalId": "01a27631-0940-7706-a23a-6e113dbb5e0e",
    "ms": 80
   },
   {
    "key": "fleet.insurance.update",
    "ok": true,
-   "proposalId": "01a27614-5e06-786f-af86-4a686d281a43",
-   "ms": 82
+   "proposalId": "01a27631-098c-7fbd-b839-51ee5ced0073",
+   "ms": 74
   },
   {
    "key": "notes.note.create",
    "ok": true,
-   "proposalId": "01a27614-5e55-7c52-ab55-0f61187fd580",
-   "ms": 73
+   "proposalId": "01a27631-09d1-7f29-91d6-8595f24c53e0",
+   "ms": 69
   },
   {
    "key": "notes.note.append",
    "ok": true,
-   "proposalId": "01a27614-5ea6-7e0f-a852-59dfdd16e0ee",
-   "ms": 81
+   "proposalId": "01a27631-0a1e-7cb4-904f-d1153a4ded7d",
+   "ms": 76
   },
   {
    "key": "notes.note.rename_move",
    "ok": true,
-   "proposalId": "01a27614-5ef5-7f7f-ae84-4f31463a88fb",
-   "ms": 73
+   "proposalId": "01a27631-0a6b-7723-9c39-869039009200",
+   "ms": 72
   }
  ],
  "controls": [
