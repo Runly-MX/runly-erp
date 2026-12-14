@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allowedHomeActions, homeActionAllowed, VERIFIED_HOME_ACTIONS } from '../mirai-write-policy.js';
-import { CERTIFIED_ACTIONS, NEW_ACTIONS, STAGED_ACTIONS, tierOf, panelActionVisible, disabledBy, capabilityState } from '../mirai-enterprise-catalog.js';
+import { CERTIFIED_ACTIONS, NEW_ACTIONS, STAGED_ACTIONS, HELD_ACTIONS, decide, tierOf, panelActionVisible, disabledBy, capabilityState } from '../mirai-enterprise-catalog.js';
 import { createEnterpriseModules } from '../mirai-enterprise-actions.js';
 import { createMiraiModuleCapabilities } from '../mirai-actions-wiring.js';
 import { aiSettingsSchema } from '../../../services/ai/ai-settings.js';
@@ -36,7 +36,7 @@ test('tiers: deletes and approvals are blocked, bulk restricted, never staged', 
   for (const k of ['inventory.item.delete', 'purchases.approval.decide', 'fleet.vehicle.deactivate', 'website.pages.publish']) assert.equal(tierOf(k), 'blocked');
   assert.equal(tierOf('inventory.items.bulk_update'), 'restricted');
   assert.equal(tierOf('inventory.item.update'), 'certified');
-  assert.ok(!STAGED_ACTIONS.some((k) => ['blocked', 'restricted'].includes(tierOf(k))));
+  assert.ok(!STAGED_ACTIONS.some((k) => !HELD_ACTIONS.includes(k) && ['blocked', 'restricted'].includes(tierOf(k))));
 });
 
 test('administrative disable: instance list, company list and module wildcard; empty lists change nothing', () => {
@@ -52,4 +52,15 @@ test('settings schema: capabilities.disabled defaults empty and a custom company
   const instance = aiSettingsSchema.parse({ capabilities: { disabled: ['a.b'] } }), own = aiSettingsSchema.parse({ capabilities: { disabled: ['c.d'] } });
   assert.deepEqual(aiSettingsSchema.parse({}).capabilities.disabled, []);
   assert.deepEqual(resolveCompanyConfig(instance, { mode: 'custom', settings: own }).settings.capabilities.disabled.sort(), ['a.b', 'c.d']);
+});
+
+test('held Purchases writes stay restricted through env list, instance enable-all, quick profile and panel visibility', () => {
+  const rt = { settings: () => ({ capabilities: { enabled: [...STAGED_ACTIONS] } }), companyRow: () => null };
+  for (const k of HELD_ACTIONS) {
+    for (const env of [on, { ...on, MIRAI_WRITE_ACTIONS: HELD_ACTIONS.join(',') }]) {
+      const d = decide(k, { env, companyId: 'c1', runtime: rt });
+      assert.deepEqual([d.available, d.blockedBy, tierOf(k)], [false, 'restricted', 'restricted'], k);
+    }
+    assert.equal(panelActionVisible(k, 'c1', { ...on, MIRAI_WRITE_ACTIONS: k }), false, k);
+  }
 });

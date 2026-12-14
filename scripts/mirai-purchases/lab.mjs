@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { connect, seed } from '../mirai-mi02a1/pg-seed.mjs';
-import { STAGED_ACTIONS } from '../../apps/api/src/routes/chat/mirai-enterprise-catalog.js';
+import { STAGED_ACTIONS, liftHoldForLab } from '../../apps/api/src/routes/chat/mirai-enterprise-catalog.js';
+liftHoldForLab(); // lab only: the writes are held in production until real-model certification
 
 process.env.MIRAI_UNIVERSAL_WRITES = 'true';
 process.env.MIRAI_CONTEXT_PROFILE = 'standard';

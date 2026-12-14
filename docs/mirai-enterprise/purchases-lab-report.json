@@ -1,23 +1,23 @@
 {
- "generatedAt": "2026-12-14T18:36:08.867Z",
+ "generatedAt": "2026-12-14T19:39:17.313Z",
  "journeys": [
   {
    "key": "purchases.order.line.add",
    "ok": true,
-   "proposalId": "01a275d7-426c-7f91-a6a3-7b015f1db941",
-   "ms": 184
+   "proposalId": "01a27611-2cc1-78e4-99f2-0d2cf4e083e7",
+   "ms": 299
   },
   {
    "key": "purchases.order.line.update",
    "ok": true,
-   "proposalId": "01a275d7-4310-751c-9339-85642daf0ff1",
-   "ms": 158
+   "proposalId": "01a27611-2ddf-75b9-ada1-d745134cd446",
+   "ms": 270
   },
   {
    "key": "purchases.receipt.create",
    "ok": true,
-   "proposalId": "01a275d7-4445-77cd-891e-c710d56bf7bc",
-   "ms": 105
+   "proposalId": "01a27611-3001-7cb3-97da-be1923c5cb7b",
+   "ms": 190
   }
  ],
  "controls": [

@@ -1,6 +1,7 @@
 {
- "generatedAt": "2026-12-14T18:37:11.277Z",
+ "generatedAt": "2026-12-14T19:39:32.747Z",
  "checks": [
+  "held: restricted and unavailable even when the server environment names them",
   "default: the three new Purchases writes are listed, OFF, and cannot be prepared",
   "instance enable: only the enabled keys prepare; nothing changes before confirm; the others stay off",
   "a company cannot enable what the instance did not",

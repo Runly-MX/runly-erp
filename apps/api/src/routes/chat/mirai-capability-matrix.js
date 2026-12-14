@@ -4,7 +4,7 @@ import { createCapabilityRegistry } from "../../mcp/registry.js";
 import { createMiraiModuleCapabilities } from "./mirai-actions-wiring.js";
 import { addEnterpriseActions } from "./mirai-enterprise-actions.js";
 import { runnableFor, DEFAULT_READ_MODULES } from "./mirai-capability-runner.js";
-import { tierOf, NEW_ACTIONS, EXISTING_STAGED, CERTIFIED_ACTIONS, STAGED_READ_MODULES, readKey } from "./mirai-enterprise-catalog.js";
+import { tierOf, isHeld, NEW_ACTIONS, EXISTING_STAGED, CERTIFIED_ACTIONS, STAGED_READ_MODULES, readKey } from "./mirai-enterprise-catalog.js";
 import { VERIFIED_HOME_ACTIONS } from "./mirai-write-policy.js";
 
 export function buildCapabilityMatrix({ prisma }) {
@@ -41,7 +41,7 @@ for (const c of universal) {
     detail = ok || staged ? 'universal runner (find_capabilities/run_capability), redacted + compacted' : `runtime=${runtime}; module outside the read pilot or denied`;
   } else {
     const tier = tierOf(key);
-    if (own) { status = NEW_ACTIONS.includes(key) ? 'integrated-staged' : tier === 'certified' ? 'certified' : tier === 'staged' ? 'integrated-staged' : tier; detail = 'MirAI proposal executor'; }
+    if (own) { status = isHeld(key) ? 'restricted' : NEW_ACTIONS.includes(key) ? 'integrated-staged' : tier === 'certified' ? 'certified' : tier === 'staged' ? 'integrated-staged' : tier; detail = 'MirAI proposal executor'; }
     else if (tier === 'blocked') { status = 'blocked'; detail = 'blocked by policy pattern'; }
     else if (tier === 'restricted') { status = 'restricted'; detail = 'bulk / selection or receipt bound / external effects'; }
     else if (/records\.|inventory\.(attach|relate|comment|assign|return|bulk)|documents\.create_from_source/.test(key)) { status = 'needs-adaptation'; detail = 'selection/receipt bound to an MCP grant session'; }
@@ -56,7 +56,7 @@ for (const [key, a] of miraiActions) {
   if (seen.has(key)) continue;
   const tier = tierOf(key), isNew = NEW_ACTIONS.includes(key);
   rows.push({ description: String(a.description ?? '').slice(0, 220), policyKey: key, title: a.label ?? key, capabilityId: `${a.moduleKey}:${key}`, moduleKey: a.moduleKey, moduleLabel: moduleLabels[a.moduleKey] ?? a.moduleKey, entity: key.split('.')[1], operation: key, kind: a.operation === 'delete' ? 'deletion' : 'modification', service: SERVICE[a.moduleKey] ?? a.moduleKey,
-    mcp: false, mirai: true, prepareConfirm: 'mirai-proposal', permissions: [a.permission], status: isNew ? 'integrated-staged' : tier === 'blocked' ? 'blocked' : tier === 'certified' ? 'certified' : tier === 'staged' ? 'integrated-staged' : tier === 'restricted' ? 'restricted' : 'existing-unverified',
+    mcp: false, mirai: true, prepareConfirm: 'mirai-proposal', permissions: [a.permission], status: isNew && tier !== 'restricted' ? 'integrated-staged' : tier === 'blocked' ? 'blocked' : tier === 'certified' ? 'certified' : tier === 'staged' ? 'integrated-staged' : tier === 'restricted' ? 'restricted' : 'existing-unverified',
     detail: isNew ? 'enterprise action (mirai-enterprise-actions.js)' : 'MirAI panel action' });
 }
 rows.sort((a, b) => a.capabilityId.localeCompare(b.capabilityId));
