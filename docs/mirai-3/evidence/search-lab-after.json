@@ -1,0 +1,122 @@
+{
+  "at": "2026-12-14T13:47:38.547Z",
+  "results": [
+    {
+      "name": "serial exacto (650 notas lo citan)",
+      "q": "7XK9-QR52NT-884",
+      "ok": true,
+      "ms": 106,
+      "first": "Laptop Latitude",
+      "matchedIn": "Número de serie (exacto)",
+      "total": 652
+    },
+    {
+      "name": "serial en minusculas",
+      "q": "7xk9-qr52nt-884",
+      "ok": true,
+      "ms": 87,
+      "first": "Laptop Latitude",
+      "matchedIn": "Número de serie (exacto)",
+      "total": 652
+    },
+    {
+      "name": "fragmento final (884)",
+      "q": "884",
+      "ok": true,
+      "ms": 107,
+      "first": "Laptop Latitude",
+      "matchedIn": "Número de serie",
+      "total": 652
+    },
+    {
+      "name": "fragmento medio (QR52NT)",
+      "q": "QR52NT",
+      "ok": true,
+      "ms": 78,
+      "first": "Laptop Latitude",
+      "matchedIn": "Número de serie",
+      "total": 652
+    },
+    {
+      "name": "numero de activo",
+      "q": "AST-0042",
+      "ok": true,
+      "ms": 47,
+      "first": "Laptop Latitude",
+      "matchedIn": "Número de activo (exacto)",
+      "total": 2
+    },
+    {
+      "name": "folio",
+      "q": "FOL-0042",
+      "ok": true,
+      "ms": 45,
+      "first": "Laptop Latitude",
+      "matchedIn": "Folio (exacto)",
+      "total": 1
+    },
+    {
+      "name": "marca + modelo",
+      "q": "Dell Latitude 5420",
+      "ok": true,
+      "ms": 90,
+      "first": "Dell Latitude 0",
+      "matchedIn": null,
+      "total": 652
+    },
+    {
+      "name": "ubicacion",
+      "q": "Almacen Norte",
+      "ok": true,
+      "ms": 78,
+      "first": "Laptop Latitude",
+      "matchedIn": "Ubicación",
+      "total": 1
+    },
+    {
+      "name": "campo personalizado",
+      "q": "Necesidades Aeropuerto",
+      "ok": true,
+      "ms": 82,
+      "first": "Laptop Latitude",
+      "matchedIn": "Datos relacionados (notas, compras, resguardos, archivos)",
+      "total": 1
+    },
+    {
+      "name": "serie parecida no es exacta",
+      "q": "7XK9-QR52NT-8840",
+      "ok": true,
+      "ms": 45,
+      "first": "Laptop Latitude B",
+      "matchedIn": "Número de serie (exacto)",
+      "total": 1
+    },
+    {
+      "name": "prefijo S/N",
+      "q": "S/N: 7XK9-QR52NT-884",
+      "ok": true,
+      "ms": 58,
+      "first": "Laptop Latitude",
+      "matchedIn": "Número de serie (exacto)",
+      "total": 1
+    },
+    {
+      "name": "inexistente",
+      "q": "ZZZ-NO-EXISTE-1",
+      "ok": true,
+      "ms": 45,
+      "first": null,
+      "matchedIn": null,
+      "total": 0
+    },
+    {
+      "name": "otra empresa no ve la serie",
+      "q": "7XK9-QR52NT-884",
+      "ok": true,
+      "ms": 15,
+      "first": "Equipo ajeno",
+      "matchedIn": "Número de serie (exacto)",
+      "total": 1
+    }
+  ]
+}

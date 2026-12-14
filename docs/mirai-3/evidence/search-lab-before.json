@@ -1,0 +1,122 @@
+{
+  "at": "2026-12-14T13:46:19.282Z",
+  "results": [
+    {
+      "name": "serial exacto (650 notas lo citan)",
+      "q": "7XK9-QR52NT-884",
+      "ok": false,
+      "ms": 83,
+      "first": "Dell Latitude 0",
+      "matchedIn": "Datos relacionados (notas, compras, resguardos, archivos)",
+      "total": 500
+    },
+    {
+      "name": "serial en minusculas",
+      "q": "7xk9-qr52nt-884",
+      "ok": false,
+      "ms": 55,
+      "first": "Dell Latitude 0",
+      "matchedIn": "Datos relacionados (notas, compras, resguardos, archivos)",
+      "total": 500
+    },
+    {
+      "name": "fragmento final (884)",
+      "q": "884",
+      "ok": false,
+      "ms": 49,
+      "first": "Dell Latitude 0",
+      "matchedIn": null,
+      "total": 500
+    },
+    {
+      "name": "fragmento medio (QR52NT)",
+      "q": "QR52NT",
+      "ok": false,
+      "ms": 56,
+      "first": "Dell Latitude 0",
+      "matchedIn": "Datos relacionados (notas, compras, resguardos, archivos)",
+      "total": 500
+    },
+    {
+      "name": "numero de activo",
+      "q": "AST-0042",
+      "ok": true,
+      "ms": 44,
+      "first": "Laptop Latitude",
+      "matchedIn": null,
+      "total": 2
+    },
+    {
+      "name": "folio",
+      "q": "FOL-0042",
+      "ok": true,
+      "ms": 48,
+      "first": "Laptop Latitude",
+      "matchedIn": "Datos relacionados (notas, compras, resguardos, archivos)",
+      "total": 1
+    },
+    {
+      "name": "marca + modelo",
+      "q": "Dell Latitude 5420",
+      "ok": false,
+      "ms": 57,
+      "first": "Dell Latitude 0",
+      "matchedIn": null,
+      "total": 500
+    },
+    {
+      "name": "ubicacion",
+      "q": "Almacen Norte",
+      "ok": true,
+      "ms": 79,
+      "first": "Laptop Latitude",
+      "matchedIn": "Datos relacionados (notas, compras, resguardos, archivos)",
+      "total": 1
+    },
+    {
+      "name": "campo personalizado",
+      "q": "Necesidades Aeropuerto",
+      "ok": true,
+      "ms": 72,
+      "first": "Laptop Latitude",
+      "matchedIn": "Datos relacionados (notas, compras, resguardos, archivos)",
+      "total": 1
+    },
+    {
+      "name": "serie parecida no es exacta",
+      "q": "7XK9-QR52NT-8840",
+      "ok": true,
+      "ms": 42,
+      "first": "Laptop Latitude B",
+      "matchedIn": null,
+      "total": 1
+    },
+    {
+      "name": "prefijo S/N",
+      "q": "S/N: 7XK9-QR52NT-884",
+      "ok": false,
+      "ms": 51,
+      "first": null,
+      "matchedIn": null,
+      "total": 0
+    },
+    {
+      "name": "inexistente",
+      "q": "ZZZ-NO-EXISTE-1",
+      "ok": true,
+      "ms": 38,
+      "first": null,
+      "matchedIn": null,
+      "total": 0
+    },
+    {
+      "name": "otra empresa no ve la serie",
+      "q": "7XK9-QR52NT-884",
+      "ok": true,
+      "ms": 15,
+      "first": "Equipo ajeno",
+      "matchedIn": null,
+      "total": 1
+    }
+  ]
+}

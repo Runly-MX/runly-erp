@@ -21,7 +21,14 @@ describe('inventory search', () => {
     const s = createInventorySearch({ prisma })
     assert.deepEqual(await s.searchItemIds(CO, 'dell juan'), ['a', 'b'])
     assert.deepEqual(await s.searchItemIds(CO, '  '), [])
-    assert.equal(calls, 1)
+    // One exact-identifier lookup plus one token query for the first term; nothing for the empty one.
+    assert.equal(calls, 2)
+  })
+  it('puts exact identifier matches first even when the token query is capped', async () => {
+    let call = 0
+    const prisma = { $queryRaw: async () => (call++ === 0 ? [{ id: 'exact' }] : [{ id: 'x1' }, { id: 'x2' }]) }
+    const ids = await createInventorySearch({ prisma }).searchItemIds(CO, 'S/N: ABC-123')
+    assert.equal(ids[0], 'exact')
   })
   it('buildInventoryWhere uses searchIds instead of contains', () => {
     const where = buildInventoryWhere(CO, { search: 'x', searchIds: ['a'], status: 'available' })

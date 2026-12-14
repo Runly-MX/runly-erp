@@ -67,3 +67,10 @@ test("searchReducer ignores stale responses", () => {
   s = searchReducer(s, { type: "error", id: 1 });
   assert.equal(s.status, "success");
 });
+
+test("buildSearchExtras: MirAI continuation row only when asked for", () => {
+  assert.equal(buildSearchExtras({ scope: null, searching: true, response: {} }).bottom.length, 0);
+  const { bottom } = buildSearchExtras({ scope: null, searching: true, response: {}, askMirai: "serie 7XK9" });
+  assert.equal(bottom[0].items[0].kind, "mirai-ask");
+  assert.equal(bottom[0].items[0].text, "serie 7XK9");
+});

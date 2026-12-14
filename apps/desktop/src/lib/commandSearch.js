@@ -67,7 +67,7 @@ export function isReallyEmpty(response) {
 
 // Extra keyboard-navigable sections: the "widen scope" row (top) and the
 // "Quizá buscabas" suggestions (bottom).
-export function buildSearchExtras({ scope, response, searching }) {
+export function buildSearchExtras({ scope, response, searching, askMirai = null }) {
   const top = [];
   const bottom = [];
   if (scope?.canWiden && searching) {
@@ -105,6 +105,16 @@ export function buildSearchExtras({ scope, response, searching }) {
         target: s.target || null,
         blocked: false,
       })),
+    });
+  }
+  // A plain search never starts a conversation by itself; this row lets the person carry the same text to Home and ask MirAI.
+  if (askMirai) {
+    bottom.push({
+      id: "search-ask-mirai",
+      title: "Preguntar a MirAI",
+      items: [{
+        key: "mirai-ask", kind: "mirai-ask", title: "Continuar con MirAI en Inicio", subtitle: `«${askMirai.slice(0, 60)}»`, keywords: [], icon: "Sparkles", color: null, text: askMirai, target: null, blocked: false,
+      }],
     });
   }
   return { top, bottom };

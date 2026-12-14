@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Prisma } from '@prisma/client';
-import { normalizeSearchText, tokenizeSearch, splitSearchTerms, escapeLike, likePattern, likeAny, buildTokenIntersectQuery } from '../search-tokens.js';
+import { normalizeSearchText, tokenizeSearch, splitSearchTerms, escapeLike, likePattern, likeAny, buildTokenIntersectQuery, identifierQuery } from '../search-tokens.js';
 
 describe('search-tokens', () => {
   it('splits comma separated terms', () => assert.deepEqual(splitSearchTerms('A1, B2;;a1\nC3 d'), ['A1', 'B2', 'C3 d']));
@@ -34,5 +34,12 @@ describe('search-tokens', () => {
     assert.ok(sql.values.includes('c1'));
     assert.match(sql.sql, /t0 AS .* UNION|t1 AS/s);
     assert.throws(() => buildTokenIntersectQuery({ tokens: [], sourcesFor: () => [], base: Prisma.sql`SELECT 1` }));
+  });
+  it('strips a typed label but never a real serial that starts like one', () => {
+    assert.equal(identifierQuery('S/N: AB-1'), 'AB-1');
+    assert.equal(identifierQuery('serie AB-1'), 'AB-1');
+    assert.equal(identifierQuery('SN1'), 'SN1');
+    assert.equal(identifierQuery('SN-100'), 'SN-100');
+    assert.equal(identifierQuery('a, b'), '');
   });
 });

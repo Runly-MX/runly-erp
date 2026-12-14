@@ -65,7 +65,7 @@ describe("provider SQL", () => {
     assert.equal(total, 2);
     assert.equal(items[0].title, "Laptop");
     assert.equal(items[0].subtitle, "Serie SN1 · Asignado a Ana Lopez");
-    assert.equal(items[0].matchedIn, undefined);
+    assert.equal(items[0].matchedIn, "Número de serie (exacto)");
   });
 
   it("inventory: a limited actor only matches items of their areas (and none without areas)", async () => {

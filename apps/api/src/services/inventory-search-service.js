@@ -4,7 +4,7 @@
 // helpers in lib/search-tokens.js. One raw query per search; per token a CTE
 // unions the id sets of all sources, then the token sets are intersected.
 import { Prisma } from '@prisma/client';
-import { tokenizeSearch, splitSearchTerms, likeAny, buildTokenIntersectQuery } from '../lib/search-tokens.js';
+import { tokenizeSearch, splitSearchTerms, likeAny, buildTokenIntersectQuery, identifierQuery, normalizeSearchText, normColumn } from '../lib/search-tokens.js';
 
 const EMPLOYEE_COLS = (a) => [`${a}.first_name`, `${a}.last_name`, `(${a}.first_name || ' ' || ${a}.last_name)`, `${a}.employee_code`, `${a}.work_email`, `${a}.personal_email`];
 const REL_ITEM_TYPE = 'inventory_item';
@@ -85,7 +85,21 @@ export function buildInventorySearchQuery(companyId, tokens, limit = 5000) {
   });
 }
 
+// Identifier columns compared for an exact (accent/case-insensitive) match. Unique per company among enabled items.
+export const INVENTORY_IDENTIFIER_COLUMNS = Object.freeze(['serial_number', 'asset_tag', 'folio', 'part_number', 'invoice_number']);
+
 export function createInventorySearch({ prisma }) {
+  // Items whose serial, asset tag, folio, part or invoice number IS the typed identifier. Looked up apart from the
+  // capped token search so a numerous set of partial matches can never push an exact identifier out of the results.
+  async function exactIdentifierIds(companyId, term) {
+    const typed = identifierQuery(term);
+    if (!typed) return [];
+    const exact = normalizeSearchText(typed);
+    const anyColumn = Prisma.join(INVENTORY_IDENTIFIER_COLUMNS.map((column) => Prisma.sql`${normColumn(column)} = ${exact}`), ' OR ');
+    const rows = await prisma.$queryRaw(Prisma.sql`SELECT id FROM inv_item WHERE company_id = ${companyId}::uuid AND enabled = true AND (${anyColumn})`);
+    return Array.isArray(rows) ? rows.map((row) => row.id) : [];
+  }
+
   // Returns matched item ids (company scoped, enabled only). Throws on DB errors:
   // callers decide the fallback.
   async function searchItemIds(companyId, term, { limit = 5000 } = {}) {
@@ -93,6 +107,7 @@ export function createInventorySearch({ prisma }) {
     // "A, B, C": every comma separated term is its own search; the ids are merged.
     const found = new Set();
     for (const part of splitSearchTerms(term)) {
+      for (const id of await exactIdentifierIds(companyId, part)) found.add(id);
       const tokens = tokenizeSearch(part);
       if (!tokens.length) continue;
       const rows = await prisma.$queryRaw(buildInventorySearchQuery(companyId, tokens, limit));
@@ -100,5 +115,5 @@ export function createInventorySearch({ prisma }) {
     }
     return [...found];
   }
-  return { searchItemIds };
+  return { searchItemIds, exactIdentifierIds };
 }

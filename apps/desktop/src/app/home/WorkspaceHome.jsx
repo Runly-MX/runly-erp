@@ -324,6 +324,17 @@ export function WorkspaceHome() {
     if (direct) { runQuery(direct, words); return; }
     conversation.send(withReply({ text: words || (replyTo ? "Explícame esto" : "Analiza el resultado activo"), user: { kind: "mirai", ...(images.length ? { images } : {}) } }));
   }
+  // Ctrl+K "Continuar con MirAI": the typed search arrives as ?ask=. It is consumed once, then removed from the URL;
+  // the turn goes through the normal MirAI path (server-side authorization, no ResultSet is created from a search).
+  const consumedAsk = useRef(false);
+  useEffect(() => {
+    const incoming = params.get("ask");
+    if (!incoming) { consumedAsk.current = false; return; }
+    if (consumedAsk.current || !miraiAvailable) return;
+    consumedAsk.current = true;
+    setParams((prev) => { const next = new URLSearchParams(prev); next.delete("ask"); return next; }, { replace: true });
+    askMirai(incoming.slice(0, 500));
+  }, [params, miraiAvailable]); // eslint-disable-line react-hooks/exhaustive-deps
   // Block E: a deterministic search turn (records + the existing file index). Only the recipe is stored.
   function runSearch(recipe, text) {
     if (replyTo?.askMirai) { askMirai(text); return; }

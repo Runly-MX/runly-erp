@@ -154,7 +154,7 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
       quickActions: QUICK_ACTIONS,
       settingsPages: visibleSettingsPages(availableModules, userProfile),
     });
-    const extras = buildSearchExtras({ scope, response, searching: searchActive });
+    const extras = buildSearchExtras({ scope, response, searching: searchActive, askMirai: miraiAvailable && searchActive && !loading && !mode && searchText.length >= 3 ? searchText : null });
     const colorOf = (key) => availableModules.find((m) => m.key === key)?.color;
     const top = [...(universal?.top ?? [])];
     if (wantUnread) {
@@ -168,7 +168,7 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
     found = mergeContentResults(found, content.data, { color: colorOf("runly.files") });
     const all = [...top, ...extras.top, ...found, ...(universal?.bottom ?? []), ...extras.bottom];
     return { sections: all, flat: all.flatMap((sec) => sec.items) };
-  }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, scope.moduleKey, scope.canWiden, scope.label, searchActive, universal, plan.moduleKey, wantUnread, chatList, userProfile?.id, content.data]);
+  }, [active, availableModules, contextModule, commands, text, mode, recents, isOnline, response, loading, searchText, miraiAvailable, scope.moduleKey, scope.canWiden, scope.label, searchActive, universal, plan.moduleKey, wantUnread, chatList, userProfile?.id, content.data]);
 
   const searching = searchActive && loading;
   const showEmpty = searchActive && !loading && !error && flat.length === 0 && isReallyEmpty(response);
@@ -206,6 +206,10 @@ export function useCommandEngine({ query, active, activeModule = null, analytics
     }
     if (item.kind === "query") {
       analytics?.onQuery?.(item.query, item.text);
+      return "done";
+    }
+    if (item.kind === "mirai-ask") {
+      navigate(`/app/home?ask=${encodeURIComponent(item.text.slice(0, 500))}`);
       return "done";
     }
     if (item.kind === "intent") {

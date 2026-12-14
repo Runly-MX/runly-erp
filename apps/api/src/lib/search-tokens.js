@@ -77,3 +77,10 @@ export function buildTokenIntersectQuery({ tokens, sourcesFor, base, limit = 500
   const cap = Math.max(1, Math.min(Number(limit) || 5000, 20000));
   return Prisma.sql`WITH ${Prisma.join(ctes, ', ')}, b AS (${base}) SELECT b.id FROM b WHERE ${Prisma.join(filters, ' AND ')} LIMIT ${cap}`;
 }
+
+// "S/N: ABC-123", "serie ABC-123", "no. de activo AST-1" -> "ABC-123". The stored value is never altered: this only cleans what the
+// person typed before comparing it with identifier columns. Returns '' when nothing usable is left.
+export function identifierQuery(raw) {
+  const text = String(raw ?? '').trim().replace(/^(?:s\/n|n\/s|sn|serie|serial|n[uú]mero de serie|no\.? de serie|n[uú]mero de activo|no\.? de activo|activo|folio)(?:\s*[:#]\s*|\s+)/i, '').trim();
+  return text.length <= 100 && !/[,;\n]/.test(text) ? text : '';
+}
