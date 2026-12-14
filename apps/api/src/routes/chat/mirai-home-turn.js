@@ -6,7 +6,7 @@
 // budgets, the tool loop and the run record (usage per call, classifier apart, context report without content).
 // Writes are off unless MIRAI_UNIVERSAL_WRITES=true; then the model may only PROPOSE a verified action (a card the person confirms).
 import { toLocalIso, toLocalMonth } from "@runly/core";
-import { writesEnabled, allowedHomeActions } from "./mirai-write-policy.js";
+import { writesEnabled, homeActionAllowed } from "./mirai-write-policy.js";
 import { compactSchema } from "./mirai-module-tools.js";
 import { semanticsHint, refersToMine, serialInText, needsErpData, hasDataEvidence, UNVERIFIED_TEXT } from "./mirai-semantics.js";
 import { buildContext, clampToolResultFor, createOperationBudget, resolveContextProfile, CONTEXT_PROFILES } from "../../services/ai/context-builder.js";
@@ -118,9 +118,8 @@ export function createMiraiHomeTurn({
     const out = await runTool(name, args, ctx);
     // With writes on, use_module also lists the verified actions (with compact schemas) so propose_action can name one.
     if (name === "use_module" && writesEnabled(env) && !out?.error) {
-      const allowed = allowedHomeActions(env);
       const mod = ctx.activeModules?.get(String(args?.moduleKey ?? ""))?.module;
-      const acciones = (mod?.actions ?? []).filter((a) => allowed.has(a.key)).map((a) => ({ actionKey: a.key, nombre: a.label, operacion: a.operation, descripcion: String(a.description ?? "").slice(0, 130), parametros: HOME_PARAMS[a.key] ?? compactSchema(a.parameters) }));
+      const acciones = (mod?.actions ?? []).filter((a) => homeActionAllowed(env, a.key, ctx.companyId)).map((a) => ({ actionKey: a.key, nombre: a.label, operacion: a.operation, descripcion: String(a.description ?? "").slice(0, 130), parametros: HOME_PARAMS[a.key] ?? compactSchema(a.parameters) }));
       if (acciones.length) out.acciones = acciones;
     }
     // Found records become cards right away (one round less); show_records resolves each with the reader's access.

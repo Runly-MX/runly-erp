@@ -51,7 +51,7 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
   // ctx: { companyId, actorProfileId, actorAuthUserId, conversationId, surface, threadId }
   async function propose(ctx, { actionKey, args }) {
     const surface = ctx.surface === "panel" ? "panel" : "direct";
-    if (allowAction && !allowAction(ctx, String(actionKey ?? ""))) return { error: "Esa accion no esta habilitada desde aqui." };
+    if (allowAction && !(await allowAction(ctx, String(actionKey ?? "")))) return { error: "Esa accion no esta habilitada desde aqui." };
     const resolved = await registry.resolve(ctx, String(actionKey ?? ""));
     if (resolved.error) return { error: resolved.error };
     const { action, scope } = resolved;
@@ -141,8 +141,13 @@ export function createMiraiProposalService({ prisma, registry, postNote = null, 
     let status = "failed";
     let result = null;
     let error = null;
+    // Policy may have changed since the proposal was prepared (administrator, another process): re-check it for Home conversations too.
+    const [conv] = allowAction ? await prisma.$queryRaw`SELECT surface FROM chat_conversations WHERE id = ${claimed.conversation_id}::uuid` : [];
+    const stillAllowed = !allowAction || await allowAction({ ...ctx, surface: conv?.surface === "home" ? "home" : ctx.surface, companyId: claimed.company_id }, claimed.action_key);
     if (resolved.error) {
       error = "Ya no tienes permiso para esta accion.";
+    } else if (!stillAllowed) {
+      error = "Esta accion fue deshabilitada despues de preparar la propuesta. No se ejecuto.";
     } else {
       try {
         result = await resolved.action.execute(claimed.input, buildActionContext(prisma, resolved.scope, ctx));

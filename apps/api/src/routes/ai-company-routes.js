@@ -13,6 +13,7 @@ import { microToUsd, usdToMicro } from "../services/ai/gateway/money.js";
 import { createAiUsageReport } from "../services/ai/ai-usage-report.js";
 import { effectiveDiagnostics, refreshAdministrativeRuntime } from '../services/ai/ai-admin-diagnostics.js';
 import { registerAiDiagnostics } from './ai-diagnostic-routes.js';
+import { registerAiCapabilities } from './ai-capability-routes.js';
 
 const usd = (v) => (v == null ? null : microToUsd(v));
 
@@ -22,6 +23,7 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
   const guard = [authMiddleware, requirePermission("core.ai.company.manage")];
   const report = createAiUsageReport({ prisma, runtime });
   registerAiDiagnostics(app,{prisma,runtime,guard,company:true});
+  registerAiCapabilities(app,{prisma,runtime,read:guard,write:guard,company:true});
 
   async function audit(c, action, metadata) {
     await prisma.auditLog.create({ data: { companyId: c.get("companyId"), actorId: c.get("userId") ?? null, moduleKey: "runly.chat", entityType: "ai_company_settings", action, metadata } }).catch(() => {});
@@ -77,7 +79,7 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
       if (!instance.companies.allowCustom) return c.json({ error: "El administrador de la instancia no permite configuración propia." }, 403);
       const parsed = administrativeSettingsSchema.safeParse(body?.settings);
       if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Configuración no válida." }, 400);
-      own = parsed.data;
+      own = { ...parsed.data, capabilities: parseCompanySettings(row?.settings)?.capabilities ?? { enabled: [], disabled: [] } };
       const variant = own.gateway.variant;
       if (own.gateway.enabled) {
         if (!instance.companies.allowedGateways.includes(variant)) return c.json({ error: "Este proveedor no está autorizado por la instancia." }, 403);

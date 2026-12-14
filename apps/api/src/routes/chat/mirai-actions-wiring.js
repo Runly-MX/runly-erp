@@ -33,7 +33,7 @@ import { createCallsMiraiCapabilities } from "../calls/mirai-capabilities.js";
 import { guardUpdates, homeActionAllowed, writesEnabled } from "./mirai-write-policy.js";
 import { addBulkActions } from "./mirai-bulk-actions.js";
 import { addEnterpriseActions } from "./mirai-enterprise-actions.js";
-import { panelActionVisible } from "./mirai-enterprise-catalog.js";
+import { panelActionVisible, refreshPolicy } from "./mirai-enterprise-catalog.js";
 import { createCapabilityRegistry } from "../../mcp/registry.js";
 import { createChatAttachmentAccess } from "./chat-attachment-access.js";
 
@@ -115,11 +115,11 @@ export function createMiraiActionsStack({ getResultSets = null, prisma, broadcas
   const getRegistry = () => (mcpRegistry ??= createCapabilityRegistry({ prisma }));
   const capabilities=addEnterpriseActions(addBulkActions(guardUpdates(createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments}),prisma),{prisma,getResultSets}),{prisma,getRegistry});
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
-  const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities, actionVisible: (key, companyId) => panelActionVisible(key, companyId) });
+  const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities, actionVisible: (key, companyId) => panelActionVisible(key, companyId), refresh: () => refreshPolicy() });
   if (writesEnabled(process.env) && process.env.MIRAI_CONTEXT_PROFILE !== "standard") console.warn("[runly.chat] MIRAI_UNIVERSAL_WRITES is on but MIRAI_CONTEXT_PROFILE is not 'standard': bulk proposals exceed the reduced input budget and will be refused.");
   const proposalService = createMiraiProposalService({
     prisma, registry, postNote: createActionNotePoster({ prisma, broadcaster }),
-    allowAction: (ctx, key) => ctx.surface !== "home" || homeActionAllowed(process.env, key, ctx.companyId),
+    allowAction: async (ctx, key) => { if (ctx.surface !== "home") return true; await refreshPolicy(); return homeActionAllowed(process.env, key, ctx.companyId); },
     lifecycle: createBulkLifecycle({ prisma, getResultSets }),
   });
   const toolset = createModuleToolset({ prisma, registry, proposalService });

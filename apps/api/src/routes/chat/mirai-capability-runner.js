@@ -8,6 +8,7 @@ import { modelInputSchema } from "../../services/intelligence/capability-contrac
 import { createMcpAccess } from "../../mcp/access.js";
 import { parameterSchema } from "../../mcp/contracts.js";
 import { wire } from "../../mcp/state.js";
+import { allowedReadModules, refreshPolicy } from "./mirai-enterprise-catalog.js";
 
 export const DEFAULT_READ_MODULES = ["runly.inventory", "runly.purchases", "runly.fleet", "runly.projects", "runly.files", "runly.contacts"];
 const MAX_RESULT_CHARS = 6000;
@@ -74,14 +75,17 @@ export const runnableFor = (allowed, env = process.env, base = PILOT_READ_DENY) 
 export function createMiraiCapabilityRunner({ prisma, registry, env = process.env, modules = null, deny = PILOT_READ_DENY }) {
   let cached = null;
   const reg = () => (cached ??= typeof registry === "function" ? registry() : registry); // built on first use: nothing is loaded while the flag is off
-  const allowed = new Set(modules ?? (env.MIRAI_READ_MODULES ? env.MIRAI_READ_MODULES.split(",").map(s => s.trim()) : DEFAULT_READ_MODULES));
+  // `modules` (tests, scripts) pins a fixed set. Otherwise the set is the effective policy for the turn's company (pilot modules by
+  // default, staged ones when granted, environment-named ones exactly as before; disabled lists applied): see mirai-enterprise-catalog.js.
+  const allowedFor = (companyId) => (modules ? new Set(modules) : allowedReadModules(companyId, env));
   // Default OFF: real users only get these tools when an operator sets MIRAI_UNIVERSAL_READS=true.
   const enabled = () => env.MIRAI_UNIVERSAL_READS === "true";
-  const runnable = runnableFor(allowed, env, deny);
-  const context = ctx => buildDiscoveryContext({ prisma, authUserId: ctx.actorAuthUserId, companyId: ctx.companyId, surface: "mirai", cache: (ctx.capabilityCache ??= new Map()), policyAllows: runnable });
+  const runnableAt = (companyId) => runnableFor(allowedFor(companyId), env, deny);
+  const context = ctx => buildDiscoveryContext({ prisma, authUserId: ctx.actorAuthUserId, companyId: ctx.companyId, surface: "mirai", cache: (ctx.capabilityCache ??= new Map()), policyAllows: runnableAt(ctx.companyId) });
   const paramsOf = schema => { const s = modelInputSchema(schema); return Object.keys(s.properties ?? {}).map(k => (s.required ?? []).includes(k) ? `${k}*` : k); };
 
   async function find(args, ctx) {
+    await refreshPolicy();
     const dctx = await context(ctx);
     const out = reg().universal.search(dctx, { query: String(args?.query ?? "").slice(0, 240), moduleKey: args?.moduleKey, limit: CANDIDATES });
     const items = out.items.map(i => {
@@ -94,6 +98,7 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
   }
 
   async function run(args, ctx) {
+    await refreshPolicy();
     const dctx = await context(ctx), id = String(args?.capabilityId ?? "");
     const target = reg().universal.resolve(dctx, id);
     if (!target) return { error: "Esa consulta no esta disponible para este usuario. Usa find_capabilities." };
@@ -107,7 +112,7 @@ export function createMiraiCapabilityRunner({ prisma, registry, env = process.en
       if (definition.readPermission && !actx.can(definition.readPermission)) return { error: "No tienes permiso para esa consulta." };
       const domain = target.moduleKey.slice(6);
       const identity = { ownerId: ctx.actorAuthUserId, grantId: null, companyId: ctx.companyId };
-      const exec = { ...actx, actorProfile: actx.profile, mcpIdentity: identity, mcpScopes: [...allowed].map(m => `${m.slice(6)}:read`) };
+      const exec = { ...actx, actorProfile: actx.profile, mcpIdentity: identity, mcpScopes: [...allowedFor(ctx.companyId)].map(m => `${m.slice(6)}:read`) };
       const input = (definition.inputSchema ?? parameterSchema(definition.definition?.parameters ?? definition.parameters)).parse(args?.input ?? {});
       if (adapter.guard) await adapter.guard(definition, input, exec);
       const result = await definition.run(input, exec);

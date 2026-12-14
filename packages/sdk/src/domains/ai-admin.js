@@ -9,8 +9,13 @@ export function createAiAdminDomain({ request, withAuthHeaders }) {
     activity: (filters = {}, token, signal) => data(request(`${base}/activity?${new URLSearchParams(Object.entries(filters).filter(([,v])=>v!==''&&v!=null))}`, { headers: withAuthHeaders(token), onlineOnly:true, signal })),
     operation: (id, token) => data(request(`${base}/activity/${encodeURIComponent(id)}`, {headers:withAuthHeaders(token),onlineOnly:true})),
   })
+  const capabilities = (base) => ({
+    get: (token) => data(request(`${base}/capabilities`, { headers: withAuthHeaders(token), onlineOnly: true })),
+    save: (body, token) => data(send('PUT', `${base}/capabilities`, body, token)),
+  })
   return {
     ...diagnostics('/ai/admin'),
+    capabilities: capabilities('/ai/admin'),
     get: (token) => data(request('/ai/admin/settings', { headers: withAuthHeaders(token), onlineOnly: true })),
     save: (settings, token, revision) => data(send('PUT', '/ai/admin/settings', { settings, revision }, token)),
     saveKey: (variant, key, token) => data(send('PUT', `/ai/admin/credentials/${variant}`, { key }, token)),
@@ -24,6 +29,7 @@ export function createAiAdminDomain({ request, withAuthHeaders }) {
     // D-MT: the active company's own AI (the server takes the company from the session, never from the call).
     company: {
       ...diagnostics('/ai/company'),
+      capabilities: capabilities('/ai/company'),
       get: (token) => data(request('/ai/company/settings', { headers: withAuthHeaders(token), onlineOnly: true })),
       save: (mode, settings, token, revision) => data(send('PUT', '/ai/company/settings', { mode, settings, revision }, token)),
       saveKey: (variant, key, token) => data(send('PUT', `/ai/company/credentials/${variant}`, { key }, token)),

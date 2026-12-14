@@ -33,9 +33,13 @@ export const aiSettingsSchema = z.object({
     allowedGateways: z.array(z.enum(["openrouter", "vercel"])).default(["openrouter", "vercel"]),
     allowOllama: z.boolean().default(true),
   }).default({ defaultMode: "inherit", allowCustom: true, allowedGateways: ["openrouter", "vercel"], allowOllama: true }),
-  // Write capabilities an administrator switched off: action keys or "module:<moduleKey>". Instance list applies to every
-  // company; a company's own list adds to it (mirai-enterprise-catalog.js disabledBy). Empty = nothing changes.
-  capabilities: z.object({ disabled: z.array(z.string().max(120)).max(500).default([]) }).default({ disabled: [] }),
+  // MirAI capability policy (routes/chat/mirai-enterprise-catalog.js): keys are action keys or "read:<moduleKey>"; disabled also accepts
+  // "module:<moduleKey>". The instance list applies to every company; a company's own disabled list adds to it. Empty = nothing changes.
+  capabilities: z.object({
+    // Instance only: staged actions / read modules an administrator granted ("module:" wildcards are never granted). A company copy ignores it.
+    enabled: z.array(z.string().max(120)).max(500).default([]),
+    disabled: z.array(z.string().max(120)).max(500).default([]),
+  }).default({ enabled: [], disabled: [] }),
   profile: z.enum(PROFILES).default("economy"),
   budget: z.object({
     monthlyUsd: z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Presupuesto no válido").nullable().default(null),

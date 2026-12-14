@@ -2,7 +2,7 @@
 // Writes stay behind MIRAI_UNIVERSAL_WRITES (separate from MIRAI_UNIVERSAL_READS). The existing proposal service still does
 // the work (persisted proposal, user confirmation on a card, permission re-check, atomic claim, audit); nothing here executes.
 // Only actions verified against real PostgreSQL are listed; deletes, bulk and configuration actions are never in the set.
-import { STAGED_ACTIONS, disabledBy } from './mirai-enterprise-catalog.js';
+import { STAGED_ACTIONS, decide, disabledBy } from './mirai-enterprise-catalog.js';
 
 export const VERIFIED_HOME_ACTIONS = Object.freeze([
   'inventory.plan.create', 'inventory.item.update',
@@ -25,7 +25,13 @@ export function allowedHomeActions(env = process.env) {
   return new Set(asked.length ? [...VERIFIED_HOME_ACTIONS, ...STAGED_ACTIONS].filter((k) => asked.includes(k)) : DEFAULT_HOME_ACTIONS);
 }
 
-export const homeActionAllowed = (env, key, companyId = null) => allowedHomeActions(env).has(key) && !disabledBy(key, companyId);
+// Home: the verified/staged set follows the effective policy (environment ceiling, instance grant, disabled lists); the one
+// bulk action keeps its legacy rule (only when the environment names it explicitly) and is never reachable from the panel.
+export const homeActionAllowed = (env, key, companyId = null) => {
+  if (!writesEnabled(env) || disabledBy(key, companyId)) return false;
+  if (BULK_ACTIONS.includes(key)) return allowedHomeActions(env).has(key);
+  return [...VERIFIED_HOME_ACTIONS, ...STAGED_ACTIONS].includes(key) && decide(key, { env, companyId }).available;
+};
 
 const VERSION = {
   'inventory.item.update': (prisma, a, id) => prisma.invItem.findFirst({ where: { id, companyId: a.companyId }, select: { updatedAt: true } }),

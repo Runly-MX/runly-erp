@@ -12,6 +12,7 @@ import { AiSimpleSettings } from "../components/ai/AiSimpleSettings.jsx";
 import { AiAdvancedSettings } from "../components/ai/AiAdvancedSettings.jsx";
 import { AiUsagePanel } from "../components/ai/AiUsagePanel.jsx";
 import { AiCompanyMode } from "../components/ai/AiCompanyMode.jsx";
+import { AiCapabilitiesPanel } from "../components/ai/AiCapabilitiesPanel.jsx";
 import { AiInstanceCompanies } from "../components/ai/AiInstanceCompanies.jsx";
 import {useActiveCompany} from '../../../company/ActiveCompanyProvider.jsx';
 import {guardNavigation} from '../../../lib/navigation-guard.js';
@@ -83,7 +84,7 @@ export default function AiSettingsScreen() {
             <AiSectionNavigation identityKey={`${active}-${session?.user?.id}-${activeCompanyId}`}
               value={section}
               onChange={v=>guardNavigation(()=>setView(v))}
-              options={[{value:'overview',label:'Resumen'},{ value: "simple", label: "Proveedores" }, ...(active === "instance" || customCompany ? [{ value: "advanced", label: "Modelos y enrutamiento" }] : []), { value: "usage", label: "Presupuesto" },{value:'activity',label:'Actividad'},{value:'diagnostic',label:'Diagnóstico'}]}
+              options={[{value:'overview',label:'Resumen'},{ value: "simple", label: "Proveedores" }, ...(active === "instance" || customCompany ? [{ value: "advanced", label: "Modelos y enrutamiento" }] : []), { value: "capabilities", label: "Capacidades" },{ value: "usage", label: "Presupuesto" },{value:'activity',label:'Actividad'},{value:'diagnostic',label:'Diagnóstico'}]}
             />
             <Suspense fallback={<Skeleton className="h-64 w-full"/>}>
             {section==='overview'&&<AiOverview data={query.data}/>}
@@ -92,6 +93,7 @@ export default function AiSettingsScreen() {
             {section === "simple" && active === "instance" && <><AiSimpleSettings data={query.data} token={token} onData={setData} /><AiInstanceCompanies token={token} data={query.data} onData={setData} /></>}
             {section === "simple" && customCompany && <AiSimpleSettings data={query.data} token={token} onData={setData} api={companyApi} company />}
             {section === "advanced" && <AiAdvancedSettings data={query.data} token={token} onData={setData} api={active === "company" ? companyApi : undefined} company={active === "company"} />}
+            {section === "capabilities" && <AiCapabilitiesPanel key={`${active}-${activeCompanyId}`} token={token} company={active === "company"} scopeKey={[active, session?.user?.id, activeCompanyId]} />}
             {section === "usage" && (active === "company"
               ? <AiUsagePanel token={token} scope="company" scopeKey={[session?.user?.id,activeCompanyId]} load={(r, t) => runly.aiAdmin.company.usage(r, t)} />
               : <AiUsagePanel token={token} scopeKey={[session?.user?.id,activeCompanyId]} />)}

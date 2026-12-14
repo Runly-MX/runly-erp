@@ -11,6 +11,7 @@ import { microToUsd } from "../services/ai/gateway/money.js";
 import { createAiUsageReport } from "../services/ai/ai-usage-report.js";
 import { effectiveDiagnostics, settingsRevision, refreshAdministrativeRuntime } from '../services/ai/ai-admin-diagnostics.js';
 import { registerAiDiagnostics } from './ai-diagnostic-routes.js';
+import { registerAiCapabilities } from './ai-capability-routes.js';
 
 const VARIANTS = ["openrouter", "vercel", "groq"];
 const usd = (v) => (v == null ? null : microToUsd(v));
@@ -22,6 +23,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
   const write = [authMiddleware, requirePermission("core.instance.update"), requireInstanceAdmin];
   const report = createAiUsageReport({ prisma, runtime });
   registerAiDiagnostics(app,{prisma,runtime,guard:read});
+  registerAiCapabilities(app,{prisma,runtime,read,write});
 
   async function audit(c, action, metadata) {
     await prisma.auditLog.create({ data: { actorId: c.get("userId") ?? null, moduleKey: "runly.chat", entityType: "ai_settings", action, metadata } }).catch(() => {});
@@ -51,7 +53,7 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
     const body = await c.req.json().catch(() => null);
     const parsed = administrativeSettingsSchema.safeParse(body?.settings ?? body);
     if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Configuración no válida." }, 400);
-    const next = parsed.data;
+    const next = { ...parsed.data, capabilities: runtime.settings().capabilities };
     if (next.gateway.enabled && !(await runtime.credentials.keyFor(next.gateway.variant))) {
       return c.json({ error: `Configura la clave de ${gatewayLabel(next.gateway.variant)} antes de activar el Gateway.` }, 400);
     }
