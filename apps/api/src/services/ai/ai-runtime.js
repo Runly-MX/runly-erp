@@ -142,6 +142,8 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
 
   // Whether a feature can use generative AI right now (replaces the GROQ_API_KEY checks).
   const available = (task, companyId) => plan(task, { companyId }).targets.length > 0;
+  // CIA01: configured, whatever the temporary circuit state (a rate-limit burst must not read as "not configured").
+  const configured = (task, companyId) => plan(task, { companyId, circuitOpen: () => false }).targets.length > 0;
 
   function status() {
     const p = resolveProviders(env);
@@ -155,7 +157,7 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
   }
 
   return {
-    env, fetchImpl, reload, ensureFresh, saveSettings, saveSnapshot, saveCompanyConfig, configFor, credCompany, plan, available, status, noteResult, circuitOpen,
+    env, fetchImpl, reload, ensureFresh, saveSettings, saveSnapshot, saveCompanyConfig, configFor, credCompany, plan, available, configured, status, noteResult, circuitOpen,
     companyRow: (id) => companyRows.get(id) ?? null,
     settings: () => settings, snapshot: () => snapshot, credentials, budget,
   };
@@ -175,6 +177,9 @@ export function aiUnavailableText(task, companyId) {
 }
 
 // For features that only need to know whether AI is usable (legacy rule without a runtime).
+export function isAiConfigured(task, env = process.env, companyId = null) {
+  return current ? current.configured(task, companyId) : isAiAvailable(task, env, companyId);
+}
 export function isAiAvailable(task, env = process.env, companyId = null) {
   const rt = current;
   if (rt) return rt.available(task, companyId);

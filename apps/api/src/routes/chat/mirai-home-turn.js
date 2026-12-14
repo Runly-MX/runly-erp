@@ -22,6 +22,7 @@ import { ChatServiceError } from "./chat-service-error.js";
 import { runMiraiToolLoop } from "./mirai-tool-loop.js";
 import { sanitizeAssistantText, WEB_PROMPT } from "./mirai-prompts.js";
 import { createThinkFilter } from "../../services/ai/ai-stream.js";
+import { directFieldUpdate, isWriteIntent, writeBlockedText } from "./mirai-direct-actions.js";
 import { LOOK_AT_IMAGE_DEF, lookAtImage, MAX_IMAGES } from "./mirai-vision.js";
 
 const WRITE_TOOLS = new Set(["propose_action", "cancel_proposal"]);
@@ -167,7 +168,11 @@ export function createMiraiHomeTurn({
     };
     // The classifier reads the same filtered history the answer does, never the raw conversation.
     emit({ type: "stage", stage: "understanding" });
-    const c = await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) })
+    // CIA01: one unambiguous modification is prepared without the provider (the person still confirms on the card).
+    const direct = moduleTools && ctx.conversationId && homeActionAllowed(env, "inventory.item.update", ctx.companyId)
+      ? await directFieldUpdate({ prisma, companyId: ctx.companyId, propose: (a) => moduleTools.toolset.run("propose_action", a, tctx) }, userText).catch(() => null) : null;
+    if (direct) toolLog.push({ name: "direct_inventory_update", ok: !direct.error, preexecuted: true });
+    const c = direct ? { route: "chat", ms: 0, mode: "direct" } : await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) })
       .catch(err => ({ route: 'chat', mode: 'model', stop: err.stop ?? stopDiagnostic(reasonOf(err)) }));
     // Live in the Home only through Tavily (the query alone); the compound model would re-read the conversation.
     let route = c.route === "live" && webProvider !== "tavily" ? "chat" : c.route;
@@ -176,7 +181,9 @@ export function createMiraiHomeTurn({
     let iterations = 0;
     let report = null;
 
-    if (route === "live") {
+    if (direct) {
+      finalText = direct.text; runError = direct.error ? `direct-${direct.error}` : runError;
+    } else if (route === "live") {
       if (!webEnabled) { finalText = "No tengo acceso a datos en vivo ni a internet."; runError = "web-disabled"; }
       else if (!checkLiveRate(ctx.actorProfileId)) { finalText = "Estoy limitando las busquedas en internet; intenta en unos minutos."; runError = "live-rate-limited"; }
       else {
@@ -270,8 +277,10 @@ export function createMiraiHomeTurn({
       finalText=cancelled?`La operación fue cancelada. ${recovered}`:recovered;
       meter.operation.stop=stopDiagnostic(meter.operation.stop.stopReason,{...meter.operation.stop,partialResultsAvailable:true});
     }
+    // A modification request the provider could not handle: say nothing was changed, never "the summary could not be completed".
+    if (!direct && !tctx.proposalId && isWriteIntent(userText) && meter.operation.stop?.stopReason !== 'completed') finalText = writeBlockedText(meter.operation.stop);
     // A claim about the company's data needs a tool result from this turn; otherwise it is not presented as an answer.
-    if (route === 'chat' && finalText && !tctx.proposalId && (meter.operation.stop?.stopReason ?? 'completed') === 'completed' && needsErpData(userText) && !hasDataEvidence(toolLog) && !/^\s*¿/.test(finalText)) { finalText = UNVERIFIED_TEXT; runError = runError ?? 'unverified-answer'; }
+    if (!direct && route === 'chat' && finalText && !tctx.proposalId && (meter.operation.stop?.stopReason ?? 'completed') === 'completed' && needsErpData(userText) && !hasDataEvidence(toolLog) && !/^\s*¿/.test(finalText)) { finalText = UNVERIFIED_TEXT; runError = runError ?? 'unverified-answer'; }
     // The provider can fail after a proposal was prepared: it is kept (the card is attached to the reply) and nothing ran.
     if (tctx.proposalId && meter.operation.stop?.stopReason !== 'completed') finalText = `${finalText ?? ''} La propuesta ya preparada se conservo y NO se ha ejecutado: revisala en la tarjeta y confirmala o cancelala.`.trim();
     meter.operation.outcome={queryState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'completed'):'unknown',resultState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'available'):'unknown'};

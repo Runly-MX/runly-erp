@@ -31,7 +31,10 @@ const updateArgs = z.object({
   model: z.string().trim().max(255).optional(),
   purchaseDate: z.iso.date().nullable().optional(),
   warrantyExpiry: z.iso.date().nullable().optional(),
+  customField: z.object({ field: z.string().trim().min(1).max(100), value: z.string().trim().min(1).max(2000) }).strict().optional(),
 }).strict();
+// "sub ubicación" / "sububicación" / "sub_ubicacion" all collapse to the same key.
+const fieldKey = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const deleteArgs = z.object({ itemId: z.string().min(1) }).strict();
 
 const prepareCreateDef = INVENTORY_ACTION_TOOLS.find((t) => t.function.name === 'inventory_prepare_create').function;
@@ -132,6 +135,7 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
         model: { type: 'string' },
         purchaseDate: { type: 'string', description: 'YYYY-MM-DD' },
         warrantyExpiry: { type: 'string', description: 'YYYY-MM-DD' },
+        customField: { type: 'object', description: 'Valor de un campo personalizado que YA existe (no lo crea): { field: nombre del campo, value }.', properties: { field: { type: 'string' }, value: { type: 'string' } } },
       },
       required: ['itemId'],
     },
@@ -159,6 +163,23 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
       if (a.model !== undefined && a.model !== (item.model ?? '')) { data.model = a.model; fields.push({ label: 'Modelo', before: item.model ?? '(vacio)', value: a.model }); }
       if (a.purchaseDate !== undefined && a.purchaseDate !== dayKey(item.purchaseDate)) { data.purchaseDate = a.purchaseDate; fields.push({ label: 'Compra', before: dayKey(item.purchaseDate) ?? '(vacio)', value: a.purchaseDate ?? '(vacio)' }); }
       if (a.warrantyExpiry !== undefined && a.warrantyExpiry !== dayKey(item.warrantyExpiry)) { data.warrantyExpiry = a.warrantyExpiry; fields.push({ label: 'Garantia', before: dayKey(item.warrantyExpiry) ?? '(vacio)', value: a.warrantyExpiry ?? '(vacio)' }); }
+
+      if (a.customField) {
+        const defs = await prisma.invCustomField.findMany({ where: { companyId: actx.companyId, enabled: true }, select: { id: true, label: true, fieldKey: true, fieldType: true, options: true } });
+        const hit = defs.filter((f) => fieldKey(f.label) === fieldKey(a.customField.field) || fieldKey(f.fieldKey) === fieldKey(a.customField.field));
+        if (hit.length !== 1) return { error: hit.length ? `Hay varios campos llamados "${a.customField.field}".` : `No existe el campo personalizado "${a.customField.field}". No se crea desde aqui: crealo en Inventario y vuelve a pedirlo.` };
+        const f = hit[0];
+        let value = a.customField.value;
+        if (f.fieldType === 'select') {
+          const opts = (f.options ?? []).map((o) => (typeof o === 'string' ? o : o.value));
+          const exact = opts.find((o) => fieldKey(o) === fieldKey(value));
+          if (!exact) return { error: `"${value}" no es una opcion del campo "${f.label}". Opciones: ${opts.slice(0, 10).join(', ') || '(ninguna)'}.` };
+          value = exact;
+        } else if (['number', 'boolean', 'date', 'email', 'url'].includes(f.fieldType)) return { error: `El campo "${f.label}" es de tipo ${f.fieldType}; desde aqui solo se asignan campos de texto o de seleccion.` };
+        const row = await prisma.invItem.findFirst({ where: { id: item.id, companyId: actx.companyId }, select: { customValues: { select: { fieldId: true, value: true } } } });
+        const current = row?.customValues?.find((c) => c.fieldId === f.id)?.value ?? null;
+        if (current !== value) { data.customValues = [{ fieldId: f.id, value }]; fields.push({ label: f.label, before: current ?? '(vacio)', value }); }
+      }
 
       if (!Object.keys(data).length) return { error: 'No indicaste ningun cambio respecto al equipo actual.' };
       return { input: { itemId: item.id, data }, targetId: item.id, preview: { title: 'Editar equipo', fields } };

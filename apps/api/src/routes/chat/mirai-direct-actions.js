@@ -1,0 +1,54 @@
+// CIA01: deterministic route for one unambiguous modification, so it does not depend on the LLM provider.
+// "Actualiza MXL6344391 con un campo personalizado que sea sub ubicación con valor de T1" -> proposal on the existing
+// inventory.item.update action (same permissions, area scope, version guard, confirmation card and audit). Nothing runs
+// here: the person still confirms. Anything the rules cannot settle returns null and goes to the model as before.
+import { stopText } from '../../services/ai/ai-stop.js';
+
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const VERB = '(?:actualiz|modific|cambi|edit|pon|asign|agreg|registr|establec)\\w*';
+const ID = '([a-z0-9][a-z0-9._-]{4,59})';
+// Fixed columns of an item: "cambia la ubicacion de X a Y" is not a custom field, the model handles it.
+const NATIVE = /^(ubicacion|estado|nombre|modelo|marca|tipo|categoria|serie|numero de serie|numero de activo|activo|notas?|garantia|compra)$/;
+const SHAPES = [
+  // "actualiza X con un campo personalizado que sea F con valor de V"
+  new RegExp(`^\\s*${VERB}\\s+(?:el\\s+|al\\s+)?(?:(?:equipo|articulo|activo)\\s+)?(?:(?:con\\s+)?(?:numero\\s+de\\s+)?(?:serie|activo)\\s+)?${ID}\\s+(?:con|y\\s+(?:ponle|agregale))\\s+(?:un\\s+|el\\s+)?campo(?:\\s+personalizado)?\\s+(?:que\\s+(?:sea|se\\s+llame)\\s+|llamado\\s+|de\\s+nombre\\s+)?(.+?)\\s+(?:con\\s+)?(?:el\\s+)?(?:valor|=)\\s*(?:de\\s+|:\\s*)?(.+?)\\s*[.!]?\\s*$`),
+  // "cambia la sub ubicacion de X a V"
+  new RegExp(`^\\s*${VERB}\\s+(?:la\\s+|el\\s+)?(?:campo\\s+(?:personalizado\\s+)?)?(.+?)\\s+(?:del?\\s+(?:equipo|articulo|activo)\\s+|de\\s+)${ID}\\s+(?:a|por|como|=|con)\\s+(?:el\\s+valor\\s+(?:de\\s+)?)?(.+?)\\s*[.!]?\\s*$`, ''),
+];
+
+// -> { identifier, field, value } or null. The identifier must contain a digit (never a plain word).
+export function parseFieldUpdate(text) {
+  const t = fold(text);
+  const keep = t.length === String(text).length;
+  for (const [i, re] of SHAPES.entries()) {
+    const m = re.exec(t);
+    if (!m) continue;
+    const [identifier, field, value] = i === 0 ? [m[1], m[2], m[3]] : [m[2], m[1], m[3]];
+    if (!/\d/.test(identifier) || (i === 1 && NATIVE.test(field.trim()))) continue;
+    const at = t.lastIndexOf(value);
+    const original = keep && at >= 0 ? String(text).slice(at, at + value.length) : value;
+    if (original.length > 200 || field.length > 100) continue;
+    return { identifier: identifier.toUpperCase(), field: field.trim(), value: original.trim() };
+  }
+  return null;
+}
+
+// A request to change something: used so a provider failure never reads like "the summary could not be completed".
+export const isWriteIntent = (text) => new RegExp(`^\\s*(?:${VERB}|elimin\\w*|borr\\w*|mueve|mover|marca\\w*|crea\\w*|da de alta)\\b`).test(fold(text));
+
+export const writeBlockedText = (stop) => `${stopText({ ...stop, partialResultsAvailable: false })} No se modifico nada. Vuelve a pedirlo en un momento.`;
+
+// propose(args): runs the turn's propose_action tool. -> { text, proposalId?, error? } or null when this turn is not for this route.
+export async function directFieldUpdate({ prisma, propose, companyId }, text) {
+  const p = parseFieldUpdate(text);
+  if (!p) return null;
+  const items = await prisma.invItem.findMany({
+    where: { companyId, enabled: true, OR: [{ serialNumber: { equals: p.identifier, mode: 'insensitive' } }, { assetTag: { equals: p.identifier, mode: 'insensitive' } }] },
+    take: 3, select: { id: true, name: true },
+  });
+  if (!items.length) return null;
+  if (items.length > 1) return { error: 'ambiguous', text: `Hay ${items.length} equipos con el identificador ${p.identifier}. Dime cual es (por su nombre o ubicacion) antes de cambiar nada.` };
+  const out = await propose({ actionKey: 'inventory.item.update', args: { itemId: items[0].id, customField: { field: p.field, value: p.value } } });
+  if (out?.proposalId) return { proposalId: out.proposalId, text: `Prepare el cambio de «${p.field}» a «${p.value}» en ${items[0].name ?? p.identifier}. Revisa la tarjeta y confirmala: todavia no se ha modificado nada.` };
+  return { error: 'prepare', text: `No pude preparar el cambio: ${out?.error ?? 'no se pudo preparar la accion.'}` };
+}

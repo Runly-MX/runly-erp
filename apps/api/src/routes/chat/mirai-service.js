@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import { toLocalIso } from "@runly/core";
 import { createAiRouter } from "../../services/ai/ai-router.js";
 import { AiClientError } from "../../services/ai/ai-client.js";
-import { aiUnavailableText, contextProfileFor, currentAiRuntime, isAiAvailable } from "../../services/ai/ai-runtime.js";
+import { aiUnavailableText, contextProfileFor, currentAiRuntime, isAiAvailable, isAiConfigured } from "../../services/ai/ai-runtime.js";
 import { createOperation } from "../../services/ai/budget.js";
 import { CONTEXT_PROFILES, createOperationBudget, resolveContextProfile } from "../../services/ai/context-builder.js";
 import { createPublicLookup } from "../../services/ai/public-lookup.js";
@@ -1002,6 +1002,7 @@ export function createMiraiService({
     recordRun: home.recordRun,
     publicLookup,
     isConfigured,
+    isProviderConfigured: () => isAiConfigured("mirai_chat", env),
     unavailableText: () => aiUnavailableText("mirai_chat"),
     isWebEnabled: () => webEnabled,
     getOrCreateMiraiProfile,
