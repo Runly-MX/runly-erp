@@ -7,7 +7,8 @@ test('writes are off by default and the narrowing env never widens the verified 
   assert.equal(writesEnabled({}), false);
   assert.equal(allowedHomeActions({}).size, 0);
   const on = { MIRAI_UNIVERSAL_WRITES: 'true' };
-  assert.equal(allowedHomeActions(on).size, VERIFIED_HOME_ACTIONS.length);
+  assert.equal(allowedHomeActions(on).size, VERIFIED_HOME_ACTIONS.length - 1);
+  assert.equal(homeActionAllowed(on, 'inventory.items.bulk_update'), false);
   assert.deepEqual([...allowedHomeActions({ ...on, MIRAI_WRITE_ACTIONS: 'contacts.contact.create,inventory.item.delete' })], ['contacts.contact.create']);
   assert.ok(!VERIFIED_HOME_ACTIONS.some((k) => /delete/.test(k)));
   assert.deepEqual(VERIFIED_HOME_ACTIONS.filter((k) => /bulk/.test(k)), ['inventory.items.bulk_update']);
@@ -59,9 +60,10 @@ test('secrets pasted into free text are masked without touching serials or norma
   assert.equal(scrubText('serie 1234567890123 y folio SWX-001, equipo de red'), 'serie 1234567890123 y folio SWX-001, equipo de red');
 });
 
-test('staged activation: individual actions first, bulk only when MIRAI_WRITE_ACTIONS is lifted', () => {
+test('staged activation: bulk is off by default and only an explicit MIRAI_WRITE_ACTIONS entry turns it on', () => {
   const stage2 = { MIRAI_UNIVERSAL_WRITES: 'true', MIRAI_WRITE_ACTIONS: VERIFIED_HOME_ACTIONS.filter((k) => k !== 'inventory.items.bulk_update').join(',') };
   assert.equal(homeActionAllowed(stage2, 'inventory.item.update'), true);
   assert.equal(homeActionAllowed(stage2, 'inventory.items.bulk_update'), false);
-  assert.equal(homeActionAllowed({ MIRAI_UNIVERSAL_WRITES: 'true' }, 'inventory.items.bulk_update'), true);
+  assert.equal(homeActionAllowed({ MIRAI_UNIVERSAL_WRITES: 'true' }, 'inventory.items.bulk_update'), false);
+  assert.equal(homeActionAllowed({ MIRAI_UNIVERSAL_WRITES: 'true', MIRAI_WRITE_ACTIONS: 'inventory.items.bulk_update' }, 'inventory.items.bulk_update'), true);
 });

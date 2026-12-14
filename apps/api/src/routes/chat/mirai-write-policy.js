@@ -11,11 +11,15 @@ export const VERIFIED_HOME_ACTIONS = Object.freeze([
 
 export const writesEnabled = (env = process.env) => String(env.MIRAI_UNIVERSAL_WRITES ?? '').toLowerCase() === 'true';
 
-// MIRAI_WRITE_ACTIONS may narrow the verified set, never widen it.
+// Pilot: bulk is never in the default set; it runs only when MIRAI_WRITE_ACTIONS names it explicitly.
+const BULK_ACTIONS = Object.freeze(['inventory.items.bulk_update']);
+const DEFAULT_HOME_ACTIONS = Object.freeze(VERIFIED_HOME_ACTIONS.filter((k) => !BULK_ACTIONS.includes(k)));
+
+// MIRAI_WRITE_ACTIONS may narrow the default set or opt into a verified bulk action, never widen past the verified list.
 export function allowedHomeActions(env = process.env) {
   if (!writesEnabled(env)) return new Set();
   const asked = String(env.MIRAI_WRITE_ACTIONS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return new Set(asked.length ? VERIFIED_HOME_ACTIONS.filter((k) => asked.includes(k)) : VERIFIED_HOME_ACTIONS);
+  return new Set(asked.length ? VERIFIED_HOME_ACTIONS.filter((k) => asked.includes(k)) : DEFAULT_HOME_ACTIONS);
 }
 
 export const homeActionAllowed = (env, key) => allowedHomeActions(env).has(key);

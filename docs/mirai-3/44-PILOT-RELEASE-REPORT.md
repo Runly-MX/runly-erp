@@ -133,3 +133,10 @@ Invariantes en todas las corridas: ninguna escritura sin confirmar, ninguna prop
 **Bloqueos criticos restantes**: ninguno para lecturas y escrituras individuales. Para masivas: 9 inestable y 10 fallido en la ultima corrida (no se pudo repetir: presupuesto agotado).
 
 **Liberacion**: `origin/main` esta en `db7285b8f` (ya publicado por otra via; yo no hice push); local = 1 commit del 89eda3fc7 mas esta entrega. No se revirtio ni reescribio historial. Procedimiento (cuando se autorice): 1) `git push origin main` (avance rapido); 2) `pnpm docker:release` y `./update-local.sh` en cada VPS (Claude no despliega); 3) flags apagados por defecto; activar por etapas como arriba; reversion = quitar el flag y reiniciar la API (sin migraciones).
+
+
+## Publicacion del piloto (2026-12-14)
+
+- Restriccion en servidor: `inventory.items.bulk_update` ya NO forma parte del conjunto por defecto. Con `MIRAI_UNIVERSAL_WRITES=true` y sin `MIRAI_WRITE_ACTIONS` se habilitan solo las 6 acciones individuales; la masiva exige nombrarla en `MIRAI_WRITE_ACTIONS` (no hacerlo en el piloto). Cubierto por `mirai-write-policy.test.js`.
+- Esto reemplaza el paso 3 de la activacion anterior ("quitar `MIRAI_WRITE_ACTIONS` habilita la masiva"): ya no es cierto.
+- Activacion: etapa 1 `MIRAI_UNIVERSAL_READS=true`; etapa 2 `MIRAI_UNIVERSAL_WRITES=true`, `MIRAI_CONTEXT_PROFILE=standard`, `MIRAI_WRITE_ACTIONS=inventory.plan.create,inventory.item.update,contacts.contact.create,contacts.contact.update,projects.task.create,projects.task.update` (lista separada por comas, sin espacios necesarios). Desactivar: quitar la variable o ponerla en `false` y reiniciar la API.
