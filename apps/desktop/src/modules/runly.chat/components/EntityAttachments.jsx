@@ -14,7 +14,7 @@ import { FileTypeIcon, fileTypeStyle } from "../../../components/FileTypeIcon";
 const FilesContentViewer = lazy(() => import("../../runly.files/components/FilesContentViewer").then((m) => ({ default: m.FilesContentViewer })));
 const MAX_THUMBS = 4;
 const MAX_DOCS = 4;
-const SUPPORTED = ["inventory_item", "contact", "hr_employee", "vehicle"];
+const SUPPORTED = ["inventory_item", "contact", "hr_employee", "vehicle", "purchase_order", "purchase_invoice"];
 
 export function useEntityAttachments(entityType, recordId) {
   const { session } = useAuth();

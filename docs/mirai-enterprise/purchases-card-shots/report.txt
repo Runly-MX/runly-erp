@@ -1,0 +1,8 @@
+preview: supplier, currency, reception summary and pending per unit (3 pza, 60 m kept apart), real deep link
+alice: documents joined to the order only (the file that merely mentions it is absent)
+bob: restricted document hidden and never named
+other company: 404
+desktop-light: summary visible, authorized documents shown (restricted ones hidden for others, checked via API), ctrl+click opens a tab, PDF in the Media Viewer, real download, deep link navigates
+desktop-dark: summary visible, authorized documents shown (restricted ones hidden for others, checked via API), ctrl+click opens a tab, PDF in the Media Viewer, real download, deep link navigates
+phone-light: summary visible, authorized documents shown (restricted ones hidden for others, checked via API), ctrl+click opens a tab, PDF in the Media Viewer, real download, deep link navigates
+phone-dark: summary visible, authorized documents shown (restricted ones hidden for others, checked via API), ctrl+click opens a tab, PDF in the Media Viewer, real download, deep link navigates

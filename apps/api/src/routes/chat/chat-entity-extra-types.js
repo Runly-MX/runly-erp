@@ -151,10 +151,14 @@ export function createChatExtraEntityTypes({ prisma }) {
       // Supplier and reception summary come from the order's own rows (never from text or OCR matches).
       const [supplier, lines] = await Promise.all([
         row.supplierId ? prisma.contact.findFirst({ where: { id: row.supplierId, companyId }, select: { name: true } }) : null,
-        prisma.purchaseLine.findMany({ where: { companyId, ownerType: "PURCHASE_ORDER", ownerId: recordId }, select: { quantity: true, receivedQuantity: true, itemKind: true } }),
+        prisma.purchaseLine.findMany({ where: { companyId, ownerType: "PURCHASE_ORDER", ownerId: recordId }, select: { quantity: true, receivedQuantity: true, itemKind: true, unit: true } }),
       ]);
       const goods = lines.filter((l) => (l.itemKind ?? "GOODS") === "GOODS");
       const complete = goods.filter((l) => Number(l.receivedQuantity) + 1e-9 >= Number(l.quantity)).length;
+      // Pending quantity per literal unit; different units are never added together.
+      const pendingByUnit = new Map();
+      for (const l of goods) { const left = Number(l.quantity) - Number(l.receivedQuantity); if (left > 1e-9) { const u = String(l.unit ?? "").trim().toLowerCase() || "sin unidad"; pendingByUnit.set(u, (pendingByUnit.get(u) ?? 0) + left); } }
+      const pendingText = [...pendingByUnit].map(([u, q]) => `${Math.round(q * 10000) / 10000} ${u}`).join(" · ");
       return {
         ...orderOption(row), entityType, recordId, title: `Orden ${row.number}`,
         url: `/app/m/runly.purchases/purchases/orders/${recordId}`, status: row.status, statusLabel: statusLabel(row.status),
@@ -163,6 +167,7 @@ export function createChatExtraEntityTypes({ prisma }) {
           { label: "Moneda", value: row.currency }, { label: "Total", value: money(row.total, row.currency) }, { label: "Fecha", value: dateOnly(row.issueDate) },
           { label: "Partidas", value: lines.length ? String(lines.length) : null },
           { label: "Recepción", value: goods.length ? `${complete} de ${goods.length} partidas de bienes recibidas por completo` : null },
+          { label: "Pendiente de recibir", value: pendingText || null },
           { label: "Entrega estimada", value: dateOnly(row.expectedDate) }, { label: "Referencia", value: row.supplierReference },
           { label: "Condiciones de pago", value: row.paymentTerms }, { label: "Notas", value: row.notes },
         ]),

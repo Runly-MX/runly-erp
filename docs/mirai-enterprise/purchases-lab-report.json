@@ -1,30 +1,30 @@
 {
- "generatedAt": "2026-12-14T18:07:43.583Z",
+ "generatedAt": "2026-12-14T18:36:08.867Z",
  "journeys": [
   {
    "key": "purchases.order.line.add",
    "ok": true,
-   "proposalId": "01a275bd-3d76-7447-9456-ef3f154b51f8",
-   "ms": 222
+   "proposalId": "01a275d7-426c-7f91-a6a3-7b015f1db941",
+   "ms": 184
   },
   {
    "key": "purchases.order.line.update",
    "ok": true,
-   "proposalId": "01a275bd-3e47-7de6-a597-0b7374589e5b",
-   "ms": 229
+   "proposalId": "01a275d7-4310-751c-9339-85642daf0ff1",
+   "ms": 158
   },
   {
    "key": "purchases.receipt.create",
    "ok": true,
-   "proposalId": "01a275bd-3fbb-7736-b870-d85ff73420b7",
-   "ms": 102
+   "proposalId": "01a275d7-4445-77cd-891e-c710d56bf7bc",
+   "ms": 105
   }
  ],
  "controls": [
   "read: order detail with ordered/received/pending per line",
   "read: invoices related through an explicit relation, billed vs paid kept apart",
   "isolation: another company order detail is not found",
-  "read: pending delivery (partial + issued, none received/draft), per-order quantities",
+  "read: pending delivery grouped by real unit (pza/m/caja/unknown), exact per-line detail, no invented conversions",
   "read: pending delivery filtered by supplier",
   "read: pagination reports the next offset",
   "read: quantity inconsistencies (over-received, received without receipts)",
@@ -62,7 +62,7 @@
  "measurements": {
   "fixedToolDefinitionChars": 798,
   "findResultChars": 1226,
-  "pendingResultChars": 885,
+  "pendingResultChars": 2854,
   "detailResultChars": 1068
  }
 }
