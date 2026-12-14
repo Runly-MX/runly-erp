@@ -1,6 +1,6 @@
 ---
 title: Páginas compuestas
-summary: Pantallas de módulo diseñadas visualmente o generadas por IA como datos (vista COMPOSED): layout responsivo, componentes empresariales, datos vinculados, acciones, parámetros de ruta, seguridad y compatibilidad con el resto del Constructor.
+summary: "Pantallas de módulo diseñadas visualmente o generadas por IA como datos (vista COMPOSED): layout responsivo, componentes empresariales, datos vinculados, acciones, parámetros de ruta, seguridad y compatibilidad con el resto del Constructor."
 order: 2.5
 ---
 Una **página compuesta** es una vista `COMPOSED` del módulo: un árbol serializable de componentes (sin JavaScript, sin CSS libre y sin SQL) que el Constructor edita visualmente y que Runly Developer puede generar con las mismas estructuras. El ERP la dibuja con el mismo renderer en el módulo instalado, en la vista previa y en el diseñador, así que lo que se diseña es lo que se publica.

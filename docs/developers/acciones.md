@@ -1,6 +1,6 @@
 ---
 title: Acciones
-summary: Botones declarativos de los módulos de Runly (aprobar, rechazar con motivo, asignar, cambiar estado, operaciones masivas): contrato, contexto, permisos, idempotencia y auditoría.
+summary: "Botones declarativos de los módulos de Runly (aprobar, rechazar con motivo, asignar, cambiar estado, operaciones masivas): contrato, contexto, permisos, idempotencia y auditoría."
 order: 5.6
 ---
 Una **acción** es un botón que el autor del módulo define como datos, sin código: aparece en el menú de cada fila, en el encabezado del registro o en la barra de selección múltiple, puede pedir datos y confirmación, y ejecuta pasos en el servidor. Requiere `engine.features.actions` (`RME3_CAPABILITIES.engine.features`); un manifiesto con acciones declara `requires.engineFeatures.actions` y un ERP anterior rechaza el módulo (`MODULE_REQUIRES_NEWER_RUNTIME`).
