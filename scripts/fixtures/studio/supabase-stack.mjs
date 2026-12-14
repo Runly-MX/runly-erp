@@ -143,7 +143,7 @@ export async function createStudioStack({apiImage='runly-studio-test:api-local',
       catch (error) {
         if (!error.message.includes('cause=IMAGE_MISSING')) throw error
         console.log(`Preparing disposable fixture image: ${image}`)
-        await compose(['pull', service], { log: join(directory, `pull-${service}.log`) })
+        await command('docker', ['pull', image], { log: join(directory, `pull-${service}.log`) })
       }
     }
   }
