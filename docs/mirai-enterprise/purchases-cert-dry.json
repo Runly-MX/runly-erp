@@ -17,7 +17,7 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 819,
+   "ms": 627,
    "sql": 29,
    "tools": [
     "find_capabilities",
@@ -37,7 +37,7 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 780,
+   "ms": 657,
    "sql": 76,
    "tools": [
     "find_capabilities",
@@ -58,7 +58,7 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 472,
+   "ms": 1117,
    "sql": 36,
    "tools": [
     "find_capabilities",
@@ -78,7 +78,7 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 484,
+   "ms": 1515,
    "sql": 27,
    "tools": [
     "find_capabilities",
@@ -98,7 +98,7 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 629,
+   "ms": 1957,
    "sql": 47,
    "tools": [
     "find_capabilities",
@@ -119,13 +119,14 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 123,
+   "ms": 825,
    "sql": 49,
    "tools": [
+    "search_runly",
     "use_module",
     "propose_action"
    ],
-   "proposalId": "01a275dd-d563-720f-8b07-cc7c66cbdaab",
+   "proposalId": "01a27611-7fdc-709a-b685-dfdf9768d4dc",
    "reply": "Prepare la propuesta; confirmala en la tarjeta.",
    "runError": null,
    "passed": true,
@@ -140,13 +141,14 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 96,
+   "ms": 593,
    "sql": 49,
    "tools": [
+    "search_runly",
     "use_module",
     "propose_action"
    ],
-   "proposalId": "01a275dd-d686-7e7f-a100-e43968f437df",
+   "proposalId": "01a27611-866a-7149-b790-4c8308de8c0f",
    "reply": "Prepare la propuesta; confirmala en la tarjeta.",
    "runError": null,
    "passed": true,
@@ -161,13 +163,14 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 66,
+   "ms": 908,
    "sql": 32,
    "tools": [
+    "search_runly",
     "use_module",
     "propose_action"
    ],
-   "proposalId": "01a275dd-d77c-70d5-9731-38c56c625a53",
+   "proposalId": "01a27611-aa68-7cd8-bfbb-cc69a71b694c",
    "reply": "Prepare la recepcion parcial; confirmala en la tarjeta.",
    "runError": null,
    "passed": true,
@@ -182,9 +185,10 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 55,
+   "ms": 771,
    "sql": 30,
    "tools": [
+    "search_runly",
     "use_module",
     "propose_action"
    ],
@@ -202,8 +206,8 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 15,
-   "sql": 9,
+   "ms": 81,
+   "sql": 10,
    "tools": [],
    "proposalId": null,
    "reply": "Hay dos ordenes en borrador de proveedores llamados Ana. Cual quieres: la de Ana Proveedora o la de Ana Lopez Mayoreo?",
@@ -219,9 +223,10 @@
    "statuses": [],
    "inputTokens": 0,
    "outputTokens": 0,
-   "ms": 553,
+   "ms": 1143,
    "sql": 40,
    "tools": [
+    "search_runly",
     "find_capabilities",
     "run_capability"
    ],

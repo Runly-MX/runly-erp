@@ -15,10 +15,10 @@
    "existing-unverified": 2,
    "integrated-read": 55,
    "integrated-read-staged": 10,
-   "integrated-staged": 28,
+   "integrated-staged": 25,
    "needs-adaptation": 2,
    "read-not-runnable": 171,
-   "restricted": 16,
+   "restricted": 19,
    "reusable-not-prioritized": 38,
    "unverified": 6
   },
@@ -147,7 +147,7 @@
     "total": 47,
     "reads": 32,
     "writes": 15,
-    "integratedWrites": 5
+    "integratedWrites": 2
    },
    "runly.studio": {
     "total": 15,
@@ -6363,9 +6363,9 @@
    "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
   },
   {
-   "description": "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes (solo partidas de bienes), calculadas en el servidor. Filtra por proveedor o estado (ISSUED, PARTIALLY_RECEIVED). Pagina con offset",
+   "description": "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes POR UNIDAD DE MEDIDA (solo partidas de bienes), calculadas en el servidor; nunca suma unidades distintas ni convierte entre ellas. ",
    "policyKey": "read:runly.purchases",
-   "title": "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes (solo partidas de bie",
+   "title": "Ordenes emitidas o parcialmente recibidas con cantidades pedidas, recibidas y pendientes POR UNIDAD DE MEDIDA ",
    "capabilityId": "runly.purchases:purchases_pending_delivery",
    "moduleKey": "runly.purchases",
    "moduleLabel": "Compras",
@@ -6879,7 +6879,7 @@
    "permissions": [
     "purchases.order.update"
    ],
-   "status": "integrated-staged",
+   "status": "restricted",
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
@@ -6899,7 +6899,7 @@
    "permissions": [
     "purchases.order.update"
    ],
-   "status": "integrated-staged",
+   "status": "restricted",
    "detail": "enterprise action (mirai-enterprise-actions.js)"
   },
   {
@@ -6939,7 +6939,7 @@
    "permissions": [
     "purchases.receipt.create"
    ],
-   "status": "integrated-staged",
+   "status": "restricted",
    "detail": "MirAI panel action"
   },
   {

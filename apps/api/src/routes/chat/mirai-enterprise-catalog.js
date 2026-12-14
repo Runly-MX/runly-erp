@@ -29,10 +29,19 @@ export const EXISTING_STAGED = Object.freeze([
 export const STAGED_READ_MODULES = Object.freeze(["runly.calendar", "runly.notes"]);
 export const STAGED_ACTIONS = Object.freeze([...NEW_ACTIONS, ...EXISTING_STAGED]);
 
+// Implemented and verified against services and PostgreSQL, but NOT certified with a real model: held as "restricted" on every surface and
+// every path (environment list, instance/company policy, quick profiles, grouped controls). Only an in-process call to liftHoldForLab
+// (certification labs) can lift it; there is no configuration that does. Remove a key from here once its real-model journeys pass.
+export const HELD_ACTIONS = Object.freeze(["purchases.order.line.add", "purchases.order.line.update", "purchases.receipt.create"]);
+const lifted = new Set();
+export function liftHoldForLab(keys = HELD_ACTIONS) { for (const k of keys) lifted.add(k); }
+export const isHeld = (key) => HELD_ACTIONS.includes(key) && !lifted.has(key);
+
 // Never integrable, whatever service exists (CLAUDE: no irreversible deletes, payments approval, permissions, critical configuration).
 export const BLOCKED_PATTERN = /(\.delete$|\.deactivate$|\.remove$|\.disable$|approval\.decide|\.publish|rollback|unpublish|permission|\.role\.|set_enabled|automation\.|\.setup$|statement\.import|module_action_run|operation_plan_run|\.transaction\.|\.movement\.|\.budget\.)/;
 
 export function tierOf(key) {
+  if (isHeld(key)) return "restricted";
   if (CERTIFIED_ACTIONS.includes(key)) return "certified";
   if (RESTRICTED_ACTIONS.includes(key) || /bulk|records\.(create|update|append_lines|command)|documents\.(import|create_from_source)|inventory\.(attach|relate_purchase|comment|assign|return)$/.test(key)) return "restricted";
   if (BLOCKED_PATTERN.test(key)) return "blocked";
@@ -89,7 +98,7 @@ export function decide(key, { env = process.env, companyId = null, runtime = cur
 
 // Visible to the MirAI panel and to confirmations: NEW keys follow the full policy; older panel actions only honour disabled lists.
 export function panelActionVisible(key, companyId, env = process.env) {
-  if (NEW_ACTIONS.includes(key)) return decide(key, { env, companyId }).available;
+  if (isHeld(key) || NEW_ACTIONS.includes(key)) return decide(key, { env, companyId }).available;
   return !disabledBy(key, companyId);
 }
 

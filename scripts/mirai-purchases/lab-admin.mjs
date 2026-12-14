@@ -22,6 +22,13 @@ const ok = (name) => { out.checks.push(name); console.error('ok  ', name); };
 const q = (sql, ...p) => db.$queryRawUnsafe(sql, ...p);
 const REFUSED = /habilitada|permiso|activo|deshabilit/i;
 const ADD = 'purchases.order.line.add', UPD = 'purchases.order.line.update', REC = 'purchases.receipt.create';
+{ // the three Purchases writes are held (restricted) until real-model certification: no env list can enable them
+  const { decide, tierOf, liftHoldForLab } = await import('../../apps/api/src/routes/chat/mirai-enterprise-catalog.js');
+  const env = { MIRAI_UNIVERSAL_WRITES: 'true', MIRAI_WRITE_ACTIONS: [ADD, UPD, REC].join(',') };
+  for (const k of [ADD, UPD, REC]) assert.deepEqual([tierOf(k), decide(k, { env }).available, decide(k, { env }).blockedBy], ['restricted', false, 'restricted'], k);
+  ok('held: restricted and unavailable even when the server environment names them');
+  liftHoldForLab(); // lab only: exercises the pipeline that a future certification will release
+}
 
 async function userContext(authUserId) {
   const profile = await db.userProfile.findUnique({ where: { authUserId } });
