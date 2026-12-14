@@ -260,6 +260,8 @@ export function createMiraiHomeTurn({
       finalText=cancelled?`La operación fue cancelada. ${recovered}`:recovered;
       meter.operation.stop=stopDiagnostic(meter.operation.stop.stopReason,{...meter.operation.stop,partialResultsAvailable:true});
     }
+    // The provider can fail after a proposal was prepared: it is kept (the card is attached to the reply) and nothing ran.
+    if (tctx.proposalId && meter.operation.stop?.stopReason !== 'completed') finalText = `${finalText ?? ''} La propuesta ya preparada se conservo y NO se ha ejecutado: revisala en la tarjeta y confirmala o cancelala.`.trim();
     meter.operation.outcome={queryState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'completed'):'unknown',resultState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'available'):'unknown'};
     const modules = [...new Set([...(tctx.activeModules?.keys() ?? []), ...(tctx.erpModules ?? []), ...results.map((r) => r.plan.module)])];
     const run = {

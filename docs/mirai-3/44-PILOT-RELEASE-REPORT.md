@@ -44,3 +44,15 @@ Las correcciones se verificaron solo de forma determinista (no hay llamadas para
 
 ## Activacion y reversion
 1. `MIRAI_UNIVERSAL_READS=true` (lecturas). 2. `MIRAI_UNIVERSAL_WRITES=true`, `MIRAI_CONTEXT_PROFILE=standard` y `MIRAI_WRITE_ACTIONS=inventory.plan.create,inventory.item.update,contacts.contact.create,contacts.contact.update,projects.task.create,projects.task.update` (individuales). 3. Quitar `MIRAI_WRITE_ACTIONS` (habilita `inventory.items.bulk_update`). Reversion: quitar el flag del nivel y reiniciar la API, o volver a la imagen anterior; no hay migraciones.
+
+## Actualizacion — certificacion final (2026-12-13)
+Veredicto: **NO APTO PARA PILOTO**. Los bloqueos de ejecucion no se pudieron resolver en esta sesion.
+
+- **Gitleaks (`check:secrets`)**: HECHO. Gitleaks 8.30.1 (checksum verificado, mismo procedimiento que `quality-gates.yml`): "no leaks found", 117 MB escaneados, privacidad 9950 archivos / 0 hallazgos, exit 0.
+- **Limites de Groq** (1 solicitud de sondeo): 8000 tokens/min y 1000 solicitudes/dia para `openai/gpt-oss-120b`. `cert-live.mjs` ya espacia las llamadas con una ventana de tokens por minuto y respeta Retry-After.
+- **Certificacion con modelo real (11 recorridos)**: NO EJECUTADA. Solicitudes usadas en esta ronda: 1 de 100 (el sondeo); costo 0. El script reescrito (`scripts/mirai-mi02a1/cert-live.mjs`) lleva prefiltro determinista sin gasto, verificacion contra SQL, clasificacion de fallos (proveedor/modelo/herramienta/autorizacion/arnes/resultado) y la prueba de recuperacion. Solo paso `node --check`.
+- **Recuperacion tras fallo del proveedor**: codigo agregado en `mirai-home-turn.js` (la propuesta ya preparada se conserva y el texto dice que NO se ejecuto). Sin ejecutar ni prueba unitaria; la cubre la seccion `recovery` del script.
+- **Guarda `verify-home-mirai-residual`**: NO EJECUTADA en esta ronda. RC2 la registro en verde (21/21) sobre su propio codigo tras reiniciar Docker; no es evidencia sobre `c136ea7aa`.
+- **Causa del bloqueo**: el motor de Docker responde a `docker version`, pero `docker ps -a`, `run` y `rm` se cuelgan (rc 124). `lab-up.sh` no produjo salida en mas de 6 minutos. Sin PostgreSQL desechable no hay recorridos reales ni guarda. Reiniciar Docker Desktop/WSL es decision del propietario (la sesion RC2 lo hizo con su autorizacion).
+- **Coordinacion RC2**: 17 commits locales sobre `origin/main` (`df26ec44f`), 0 por detras. MirAI: `4b6d5d867`, `f0fe13619`, `2eb8f078a`, `1ff0da88d`, `935624a82`, `6a37453c9`, `c136ea7aa`. Ajenos (RC2/docs): `3b27dd652`, `67ea0d313`, `071bbcbc7`, `007e8669b`, `322f97080`, `d16824a12`, `8e0255715`, `dfb926ed7` (merge), `1dc51c205`, `1f652d50f`. La sesion RC2 figura cerrada; un push publicaria todo junto.
+- **Siguiente paso exacto**: con Docker sano, `bash scripts/mirai-mi02a1/lab-up.sh mi02q-lab 55437`, clonar la base plantilla, `CERT_LIVE=yes node scripts/mirai-mi02a1/cert-live.mjs` (tope 100 llamadas / 1 USD) y luego `node scripts/security/verify-home-mirai-residual.mjs`.
