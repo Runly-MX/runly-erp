@@ -177,3 +177,13 @@ Core tools that stay outside modules: chat history/search/files, `describe_image
 Call transcript analysis keeps its own proposal flow
 (`transcript-proposal-registry.js`); MirAI can also read a transcript and
 propose actions through capabilities.
+
+## Enterprise expansion (MirAI 3.0, staged, off by default)
+
+Single-record writes that reuse existing services live in `routes/chat/mirai-enterprise-actions.js`; their state (certified,
+staged, restricted, blocked) is declared in `routes/chat/mirai-enterprise-catalog.js`. Staged actions are lab-verified but
+unavailable until `MIRAI_UNIVERSAL_WRITES=true` AND `MIRAI_WRITE_ACTIONS` names them (Home and panel). Staged read modules
+(`runly.calendar`, `runly.notes`) are enabled by adding them to `MIRAI_READ_MODULES`. Administrators can switch actions off with
+`capabilities.disabled` (action keys or `module:<moduleKey>`) in the AI settings of the instance or of a company.
+Regenerate the matrix with `node scripts/mirai-enterprise/matrix.mjs`; run the lab with `scripts/mirai-enterprise/lab.mjs`
+(see `docs/mirai-enterprise/REPORT.md`).

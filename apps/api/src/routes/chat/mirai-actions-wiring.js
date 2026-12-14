@@ -32,6 +32,9 @@ import { createGrowthMiraiCapabilities } from "../growth/mirai-capabilities.js";
 import { createCallsMiraiCapabilities } from "../calls/mirai-capabilities.js";
 import { guardUpdates, homeActionAllowed, writesEnabled } from "./mirai-write-policy.js";
 import { addBulkActions } from "./mirai-bulk-actions.js";
+import { addEnterpriseActions } from "./mirai-enterprise-actions.js";
+import { panelActionVisible } from "./mirai-enterprise-catalog.js";
+import { createCapabilityRegistry } from "../../mcp/registry.js";
 import { createChatAttachmentAccess } from "./chat-attachment-access.js";
 
 function createActionNotePoster({ prisma, broadcaster }) {
@@ -108,13 +111,15 @@ export function createMiraiActionsStack({ getResultSets = null, prisma, broadcas
   const attachments = listMessages && signAttachmentUrl
     ? createChatAttachmentAccess({ prisma, listMessages, signAttachmentUrl })
     : null;
-  const capabilities=addBulkActions(guardUpdates(createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments}),prisma),{prisma,getResultSets});
+  let mcpRegistry = null; // MCP adapters are built on first use of a bridged action, never at boot
+  const getRegistry = () => (mcpRegistry ??= createCapabilityRegistry({ prisma }));
+  const capabilities=addEnterpriseActions(addBulkActions(guardUpdates(createMiraiModuleCapabilities({prisma,broadcaster,notificationService,calendarEventService,attachments}),prisma),{prisma,getResultSets}),{prisma,getRegistry});
   const resolveScopedErpContext = createScopedErpContextResolver({ prisma, resolveUserContext });
-  const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities });
+  const registry = createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities, actionVisible: (key, companyId) => panelActionVisible(key, companyId) });
   if (writesEnabled(process.env) && process.env.MIRAI_CONTEXT_PROFILE !== "standard") console.warn("[runly.chat] MIRAI_UNIVERSAL_WRITES is on but MIRAI_CONTEXT_PROFILE is not 'standard': bulk proposals exceed the reduced input budget and will be refused.");
   const proposalService = createMiraiProposalService({
     prisma, registry, postNote: createActionNotePoster({ prisma, broadcaster }),
-    allowAction: (ctx, key) => ctx.surface !== "home" || homeActionAllowed(process.env, key),
+    allowAction: (ctx, key) => ctx.surface !== "home" || homeActionAllowed(process.env, key, ctx.companyId),
     lifecycle: createBulkLifecycle({ prisma, getResultSets }),
   });
   const toolset = createModuleToolset({ prisma, registry, proposalService });

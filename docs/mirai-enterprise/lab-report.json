@@ -1,0 +1,197 @@
+{
+ "generatedAt": "2026-12-14T15:46:15.909Z",
+ "journeys": [
+  {
+   "key": "inventory.item.custom_field.set",
+   "ok": true,
+   "proposalId": "01a2753b-b5b5-7aa4-b981-2c38bca1a873",
+   "ms": 266
+  },
+  {
+   "key": "inventory.item.assign",
+   "ok": true,
+   "proposalId": "01a2753b-b693-7392-9129-c118a6936c05",
+   "ms": 173
+  },
+  {
+   "key": "inventory.item.return",
+   "ok": true,
+   "proposalId": "01a2753b-b73b-7967-bc77-cd496e4545c4",
+   "ms": 167
+  },
+  {
+   "key": "inventory.item.comment",
+   "ok": true,
+   "proposalId": "01a2753b-b7e2-71ec-9851-172b13a07854",
+   "ms": 137
+  },
+  {
+   "key": "inventory.item.file.attach",
+   "ok": true,
+   "proposalId": "01a2753b-b87c-7acc-8113-fb746b81edbc",
+   "ms": 218
+  },
+  {
+   "key": "purchases.order.create",
+   "ok": true,
+   "proposalId": "01a2753b-b942-7a3d-8d74-5e8950c8f0a7",
+   "ms": 165
+  },
+  {
+   "key": "purchases.order.update",
+   "ok": true,
+   "proposalId": "01a2753b-b9e5-7b86-b360-9cff56600641",
+   "ms": 144
+  },
+  {
+   "key": "fleet.vehicle.mileage.log",
+   "ok": true,
+   "proposalId": "01a2753b-ba73-7a79-97ed-5ff3e3e2042f",
+   "ms": 130
+  },
+  {
+   "key": "fleet.maintenance.log",
+   "ok": true,
+   "proposalId": "01a2753b-baf3-7117-8ab8-ba669f08d725",
+   "ms": 118
+  },
+  {
+   "key": "projects.project.create",
+   "ok": true,
+   "proposalId": "01a2753b-bcba-76d4-8718-2c5d35dc0e9d",
+   "ms": 448
+  },
+  {
+   "key": "projects.project.update",
+   "ok": true,
+   "proposalId": "01a2753b-bd29-7730-b4b2-52c8b7d2f437",
+   "ms": 108
+  },
+  {
+   "key": "projects.task.comment",
+   "ok": true,
+   "proposalId": "01a2753b-bd8b-7477-b9ca-d2309727ac08",
+   "ms": 101
+  },
+  {
+   "key": "files.file.rename",
+   "ok": true,
+   "proposalId": "01a2753b-bdff-7304-b1c2-6c3d581a50a9",
+   "ms": 130
+  },
+  {
+   "key": "files.folder.create",
+   "ok": true,
+   "proposalId": "01a2753b-be73-7355-a0a3-53ade109e389",
+   "ms": 82
+  },
+  {
+   "key": "calendar.event.attendees.add",
+   "ok": true,
+   "proposalId": "01a2753b-bee8-780a-9ec6-8acc47d60915",
+   "ms": 211
+  },
+  {
+   "key": "calendar.event.create",
+   "ok": true,
+   "proposalId": "01a2753b-bfa2-7098-b19d-df48cf88a3c9",
+   "ms": 104
+  },
+  {
+   "key": "calendar.event.update",
+   "ok": true,
+   "proposalId": "01a2753b-c006-7af0-9761-736bca953f59",
+   "ms": 120
+  },
+  {
+   "key": "fleet.vehicle.create",
+   "ok": true,
+   "proposalId": "01a2753b-c082-7ba4-83ce-6df8ac8afe99",
+   "ms": 109
+  },
+  {
+   "key": "fleet.vehicle.update",
+   "ok": true,
+   "proposalId": "01a2753b-c0e3-7cf6-821a-19da37ee2389",
+   "ms": 90
+  },
+  {
+   "key": "projects.time.log",
+   "ok": true,
+   "proposalId": "01a2753b-c13f-765f-a094-ae368a4b5ab5",
+   "ms": 94
+  },
+  {
+   "key": "fleet.insurance.create",
+   "ok": true,
+   "proposalId": "01a2753b-c1a5-706d-bde8-450063292d67",
+   "ms": 81
+  },
+  {
+   "key": "fleet.insurance.update",
+   "ok": true,
+   "proposalId": "01a2753b-c1e9-753e-9749-8f41571478f4",
+   "ms": 63
+  },
+  {
+   "key": "notes.note.create",
+   "ok": true,
+   "proposalId": "01a2753b-c227-70e7-b5f9-22d11d204428",
+   "ms": 59
+  },
+  {
+   "key": "notes.note.append",
+   "ok": true,
+   "proposalId": "01a2753b-c267-78ef-a5e9-c74cbc187f4e",
+   "ms": 66
+  },
+  {
+   "key": "notes.note.rename_move",
+   "ok": true,
+   "proposalId": "01a2753b-c2aa-75aa-9804-1c734875992b",
+   "ms": 56
+  }
+ ],
+ "controls": [
+  "reads: calendario through the universal runner, isolated by company",
+  "reads: notas through the universal runner, isolated by company",
+  "authorization: user without permission cannot propose",
+  "isolation: other company item is not found, no comment written",
+  "isolation: other company file is not found",
+  "area scope: viewer cannot propose writes outside editor area",
+  "revocation: confirm after permission removal fails, nothing written",
+  "conflict: record changed after proposal -> refused, nothing written",
+  "cancel: cancelled proposal never executes",
+  "recovery: interrupted execution is unconfirmed and not retried",
+  "ambiguity: several matches stop the proposal",
+  "default-off: Home refuses new actions without MIRAI_WRITE_ACTIONS",
+  "default-off: panel registry hides new actions",
+  "default set still works: certified contacts.contact.create",
+  "bulk_update stays off by default",
+  "admin: disabled by instance list",
+  "admin: disabled by company module list",
+  "admin: empty lists change nothing",
+  "audit: every executed proposal left an audit_log row"
+ ],
+ "summary": {
+  "journeys": 25,
+  "passed": 25,
+  "failed": [],
+  "controls": 19,
+  "newCovered": 15,
+  "newTotal": 15,
+  "existingCovered": [
+   "calendar.event.create",
+   "calendar.event.update",
+   "notes.note.create",
+   "notes.note.rename_move",
+   "notes.note.append",
+   "fleet.vehicle.create",
+   "fleet.vehicle.update",
+   "fleet.insurance.create",
+   "fleet.insurance.update",
+   "projects.time.log"
+  ],
+  "existingMissing": []
+ }
+}

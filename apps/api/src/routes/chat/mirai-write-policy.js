@@ -2,6 +2,8 @@
 // Writes stay behind MIRAI_UNIVERSAL_WRITES (separate from MIRAI_UNIVERSAL_READS). The existing proposal service still does
 // the work (persisted proposal, user confirmation on a card, permission re-check, atomic claim, audit); nothing here executes.
 // Only actions verified against real PostgreSQL are listed; deletes, bulk and configuration actions are never in the set.
+import { STAGED_ACTIONS, disabledBy } from './mirai-enterprise-catalog.js';
+
 export const VERIFIED_HOME_ACTIONS = Object.freeze([
   'inventory.plan.create', 'inventory.item.update',
   'contacts.contact.create', 'contacts.contact.update',
@@ -15,14 +17,15 @@ export const writesEnabled = (env = process.env) => String(env.MIRAI_UNIVERSAL_W
 const BULK_ACTIONS = Object.freeze(['inventory.items.bulk_update']);
 const DEFAULT_HOME_ACTIONS = Object.freeze(VERIFIED_HOME_ACTIONS.filter((k) => !BULK_ACTIONS.includes(k)));
 
-// MIRAI_WRITE_ACTIONS may narrow the default set or opt into a verified bulk action, never widen past the verified list.
+// MIRAI_WRITE_ACTIONS may narrow the default set or opt into a verified bulk action or a lab-verified STAGED action
+// (mirai-enterprise-catalog.js), never widen past those lists. Unset = the six certified actions only.
 export function allowedHomeActions(env = process.env) {
   if (!writesEnabled(env)) return new Set();
   const asked = String(env.MIRAI_WRITE_ACTIONS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return new Set(asked.length ? VERIFIED_HOME_ACTIONS.filter((k) => asked.includes(k)) : DEFAULT_HOME_ACTIONS);
+  return new Set(asked.length ? [...VERIFIED_HOME_ACTIONS, ...STAGED_ACTIONS].filter((k) => asked.includes(k)) : DEFAULT_HOME_ACTIONS);
 }
 
-export const homeActionAllowed = (env, key) => allowedHomeActions(env).has(key);
+export const homeActionAllowed = (env, key, companyId = null) => allowedHomeActions(env).has(key) && !disabledBy(key, companyId);
 
 const VERSION = {
   'inventory.item.update': (prisma, a, id) => prisma.invItem.findFirst({ where: { id, companyId: a.companyId }, select: { updatedAt: true } }),

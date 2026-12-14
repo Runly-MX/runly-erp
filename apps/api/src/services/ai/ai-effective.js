@@ -34,6 +34,7 @@ export function clampCustom(instance, own) {
     ollama: { enabled: own.ollama.enabled && instance.ollama.enabled && instance.companies.allowOllama },
     gateway: { ...own.gateway, enabled: own.gateway.enabled && Boolean(variant), variant, zdr: instance.gateway.zdr || own.gateway.zdr, vision: instance.gateway.vision && own.gateway.vision },
     privacy: { classes },
+    capabilities: { disabled: [...new Set([...instance.capabilities.disabled, ...own.capabilities.disabled])] },
     advanced: { ...own.advanced, allowedModels, maxOutputTokens: caps.length ? Math.min(...caps) : null,
       contextProfile: instance.advanced.contextProfile ?? own.advanced.contextProfile,
       routing: { ...own.advanced.routing,

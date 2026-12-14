@@ -9,7 +9,7 @@
 import { hasScopedPermission } from "./mirai-scoped-context.js";
 import { buildActionContext } from "./mirai-proposal-service.js";
 
-export function createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities }) {
+export function createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext, capabilities, actionVisible = null }) {
   const byModule = new Map(capabilities.map((c) => [c.moduleKey, c]));
   const actionModule = new Map(capabilities.flatMap((c) => (c.actions ?? []).map((a) => [a.key, c.moduleKey])));
   // No cache: a module disabled or uninstalled by an admin must stop being usable (tools and proposal confirmations) on the very
@@ -41,7 +41,7 @@ export function createMiraiCapabilityRegistry({ prisma, resolveScopedErpContext,
       label: cap.label,
       summary: cap.summary,
       tools: (cap.tools ?? []).filter((t) => hasScopedPermission(scope, t.permission)),
-      actions: (cap.actions ?? []).filter((a) => hasScopedPermission(scope, a.permission)),
+      actions: (cap.actions ?? []).filter((a) => hasScopedPermission(scope, a.permission) && (!actionVisible || actionVisible(a.key, scope.companyId))),
       describeContext: cap.describeContext ?? null,
     };
   }

@@ -1,0 +1,5989 @@
+{
+ "summary": {
+  "universalCapabilities": 331,
+  "universalModification": 99,
+  "miraiActions": 58,
+  "miraiActionsNew": 15,
+  "certified": 6,
+  "stagedExisting": 10,
+  "homeVerified": 7,
+  "integratedReads": 40,
+  "stagedReads": 10,
+  "byStatus": {
+   "blocked": 33,
+   "certified": 6,
+   "existing-unverified": 3,
+   "integrated-read": 40,
+   "integrated-read-staged": 10,
+   "integrated-staged": 25,
+   "needs-adaptation": 2,
+   "read-not-runnable": 182,
+   "restricted": 16,
+   "reusable-not-prioritized": 38,
+   "unverified": 6
+  },
+  "byModule": {
+   "runly.activity": {
+    "total": 1,
+    "reads": 1,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.attendance": {
+    "total": 5,
+    "reads": 5,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.automations": {
+    "total": 3,
+    "reads": 0,
+    "writes": 3,
+    "integratedWrites": 0
+   },
+   "runly.calendar": {
+    "total": 10,
+    "reads": 6,
+    "writes": 4,
+    "integratedWrites": 3
+   },
+   "runly.canvas": {
+    "total": 6,
+    "reads": 4,
+    "writes": 2,
+    "integratedWrites": 0
+   },
+   "runly.catalog": {
+    "total": 6,
+    "reads": 3,
+    "writes": 3,
+    "integratedWrites": 0
+   },
+   "runly.chat": {
+    "total": 6,
+    "reads": 6,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.contacts": {
+    "total": 6,
+    "reads": 3,
+    "writes": 3,
+    "integratedWrites": 2
+   },
+   "runly.core": {
+    "total": 32,
+    "reads": 29,
+    "writes": 3,
+    "integratedWrites": 0
+   },
+   "runly.documents": {
+    "total": 5,
+    "reads": 4,
+    "writes": 1,
+    "integratedWrites": 0
+   },
+   "runly.files": {
+    "total": 27,
+    "reads": 24,
+    "writes": 3,
+    "integratedWrites": 2
+   },
+   "runly.fleet": {
+    "total": 40,
+    "reads": 30,
+    "writes": 10,
+    "integratedWrites": 6
+   },
+   "runly.hr": {
+    "total": 10,
+    "reads": 7,
+    "writes": 3,
+    "integratedWrites": 0
+   },
+   "runly.identity": {
+    "total": 1,
+    "reads": 1,
+    "writes": 0,
+    "integratedWrites": 0
+   },
+   "runly.inventory": {
+    "total": 39,
+    "reads": 24,
+    "writes": 15,
+    "integratedWrites": 7
+   },
+   "runly.ledger": {
+    "total": 10,
+    "reads": 6,
+    "writes": 4,
+    "integratedWrites": 0
+   },
+   "runly.lms": {
+    "total": 50,
+    "reads": 15,
+    "writes": 35,
+    "integratedWrites": 0
+   },
+   "runly.notes": {
+    "total": 9,
+    "reads": 5,
+    "writes": 4,
+    "integratedWrites": 3
+   },
+   "runly.pfm": {
+    "total": 13,
+    "reads": 8,
+    "writes": 5,
+    "integratedWrites": 0
+   },
+   "runly.projects": {
+    "total": 16,
+    "reads": 9,
+    "writes": 7,
+    "integratedWrites": 6
+   },
+   "runly.purchases": {
+    "total": 41,
+    "reads": 28,
+    "writes": 13,
+    "integratedWrites": 2
+   },
+   "runly.studio": {
+    "total": 15,
+    "reads": 9,
+    "writes": 6,
+    "integratedWrites": 0
+   },
+   "runly.website": {
+    "total": 10,
+    "reads": 5,
+    "writes": 5,
+    "integratedWrites": 0
+   }
+  }
+ },
+ "rows": [
+  {
+   "capabilityId": "runly.activity:activity_mine",
+   "moduleKey": "runly.activity",
+   "entity": "activity",
+   "operation": "activity_mine",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "activity.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.attendance:attendance_hours",
+   "moduleKey": "runly.attendance",
+   "entity": null,
+   "operation": "attendance_hours",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "attendance.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.attendance:attendance_overtime",
+   "moduleKey": "runly.attendance",
+   "entity": null,
+   "operation": "attendance_overtime",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "attendance.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.attendance:attendance_person_status",
+   "moduleKey": "runly.attendance",
+   "entity": null,
+   "operation": "attendance_person_status",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "attendance.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.attendance:attendance_presence_now",
+   "moduleKey": "runly.attendance",
+   "entity": null,
+   "operation": "attendance_presence_now",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "attendance.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.attendance:attendance_quota_compliance",
+   "moduleKey": "runly.attendance",
+   "entity": null,
+   "operation": "attendance_quota_compliance",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "attendance.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.automations:automations.automation.create",
+   "moduleKey": "runly.automations",
+   "entity": "automation",
+   "operation": "automations.automation.create",
+   "kind": "modification",
+   "service": "routes/automations",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "automations.manage"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.automations:automations.automation.delete",
+   "moduleKey": "runly.automations",
+   "entity": "automation",
+   "operation": "automations.automation.delete",
+   "kind": "deletion",
+   "service": "routes/automations",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "automations.manage"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.automations:automations.automation.set_enabled",
+   "moduleKey": "runly.automations",
+   "entity": "automation",
+   "operation": "automations.automation.set_enabled",
+   "kind": "modification",
+   "service": "routes/automations",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "automations.manage"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar_calendars",
+   "moduleKey": "runly.calendar",
+   "entity": "calendar",
+   "operation": "calendar_calendars",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "calendar.calendars.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar_events_page",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "calendar_events_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "calendar.events.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar_free_slots",
+   "moduleKey": "runly.calendar",
+   "entity": null,
+   "operation": "calendar_free_slots",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "calendar.events.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar_list_events",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "calendar_list_events",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "calendar.events.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar_summary",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "calendar_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "calendar.events.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar.event.attendees.add",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "calendar.event.attendees.add",
+   "kind": "modification",
+   "service": "routes/calendar/calendar-event-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "calendar.events.update",
+    "calendar.events.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar.event.create",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "calendar.event.create",
+   "kind": "modification",
+   "service": "routes/calendar/calendar-event-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "calendar.events.create",
+    "calendar.events.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar.event.delete",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "calendar.event.delete",
+   "kind": "deletion",
+   "service": "routes/calendar/calendar-event-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "calendar.events.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.calendar:calendar.event.update",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "calendar.event.update",
+   "kind": "modification",
+   "service": "routes/calendar/calendar-event-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "calendar.events.update",
+    "calendar.events.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.calendar:home_event",
+   "moduleKey": "runly.calendar",
+   "entity": "event",
+   "operation": "home_event",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "calendar.events.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.canvas:canvas_board_summary",
+   "moduleKey": "runly.canvas",
+   "entity": "board",
+   "operation": "canvas_board_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "canvas.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.canvas:canvas_board_types",
+   "moduleKey": "runly.canvas",
+   "entity": null,
+   "operation": "canvas_board_types",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "canvas.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.canvas:canvas_boards",
+   "moduleKey": "runly.canvas",
+   "entity": "board",
+   "operation": "canvas_boards",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "canvas.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.canvas:canvas_hotspots",
+   "moduleKey": "runly.canvas",
+   "entity": "hotspot",
+   "operation": "canvas_hotspots",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "canvas.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.canvas:canvas.board.create",
+   "moduleKey": "runly.canvas",
+   "entity": "board",
+   "operation": "canvas.board.create",
+   "kind": "modification",
+   "service": "routes/canvas",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "canvas.create",
+    "canvas.view"
+   ],
+   "status": "unverified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.canvas:canvas.hotspot.update",
+   "moduleKey": "runly.canvas",
+   "entity": "hotspot",
+   "operation": "canvas.hotspot.update",
+   "kind": "modification",
+   "service": "routes/canvas",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "canvas.edit",
+    "canvas.view"
+   ],
+   "status": "unverified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.catalog:catalog_categories",
+   "moduleKey": "runly.catalog",
+   "entity": "category",
+   "operation": "catalog_categories",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "catalog.categories.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.catalog:catalog_product_detail",
+   "moduleKey": "runly.catalog",
+   "entity": "product",
+   "operation": "catalog_product_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "catalog.products.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.catalog:catalog_products_page",
+   "moduleKey": "runly.catalog",
+   "entity": "product",
+   "operation": "catalog_products_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "catalog.products.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.catalog:catalog.category.create",
+   "moduleKey": "runly.catalog",
+   "entity": "category",
+   "operation": "catalog.category.create",
+   "kind": "modification",
+   "service": "routes/catalog",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "catalog.categories.create",
+    "catalog.categories.read"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.catalog:catalog.product.create",
+   "moduleKey": "runly.catalog",
+   "entity": "product",
+   "operation": "catalog.product.create",
+   "kind": "modification",
+   "service": "routes/catalog",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "catalog.products.create",
+    "catalog.products.read"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.catalog:catalog.product.update",
+   "moduleKey": "runly.catalog",
+   "entity": "product",
+   "operation": "catalog.product.update",
+   "kind": "modification",
+   "service": "routes/catalog",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "catalog.products.update",
+    "catalog.products.read"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.chat:chat_my_conversations",
+   "moduleKey": "runly.chat",
+   "entity": "conversation",
+   "operation": "chat_my_conversations",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "chat.conversations.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.chat:chat_recordings",
+   "moduleKey": "runly.chat",
+   "entity": "recording",
+   "operation": "chat_recordings",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "chat.conversations.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.chat:chat_transcript_documents",
+   "moduleKey": "runly.chat",
+   "entity": "transcript",
+   "operation": "chat_transcript_documents",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "chat.conversations.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.chat:chat_transcript_read",
+   "moduleKey": "runly.chat",
+   "entity": "transcript",
+   "operation": "chat_transcript_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "chat.conversations.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.chat:chat_transcript_search",
+   "moduleKey": "runly.chat",
+   "entity": "transcript",
+   "operation": "chat_transcript_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "chat.conversations.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.chat:chat_transcripts",
+   "moduleKey": "runly.chat",
+   "entity": "transcript",
+   "operation": "chat_transcripts",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "chat.conversations.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.contacts:contacts_detail",
+   "moduleKey": "runly.contacts",
+   "entity": "contact",
+   "operation": "contacts_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "contacts.contacts.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.contacts:contacts_search",
+   "moduleKey": "runly.contacts",
+   "entity": "contact",
+   "operation": "contacts_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "contacts.contacts.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.contacts:contacts_summary",
+   "moduleKey": "runly.contacts",
+   "entity": "contact",
+   "operation": "contacts_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "contacts.contacts.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.contacts:contacts.contact.create",
+   "moduleKey": "runly.contacts",
+   "entity": "contact",
+   "operation": "contacts.contact.create",
+   "kind": "modification",
+   "service": "services/contacts-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "contacts.contacts.create",
+    "contacts.contacts.read"
+   ],
+   "status": "certified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.contacts:contacts.contact.delete",
+   "moduleKey": "runly.contacts",
+   "entity": "contact",
+   "operation": "contacts.contact.delete",
+   "kind": "deletion",
+   "service": "services/contacts-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "contacts.contacts.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.contacts:contacts.contact.update",
+   "moduleKey": "runly.contacts",
+   "entity": "contact",
+   "operation": "contacts.contact.update",
+   "kind": "modification",
+   "service": "services/contacts-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "contacts.contacts.update",
+    "contacts.contacts.read"
+   ],
+   "status": "certified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.core:cross_domain_relations",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "cross_domain_relations",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_action_eligible",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_action_eligible",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_action_run",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_action_run",
+   "kind": "modification",
+   "service": "mcp/adapters/module-actions.js (RME3 declarative actions)",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.core:module_actions_list",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_actions_list",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_deep_search",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_deep_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_files",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_files",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_receipt_read",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_receipt_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_reconcile",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_reconcile",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_record_set_create",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_record_set_create",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_record_set_read",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_record_set_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_record_set_release",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_record_set_release",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_records",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_records",
+   "kind": "modification",
+   "service": "mcp/adapters/module-actions.js (RME3 declarative actions)",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "needs-adaptation",
+   "detail": "prepare/execute exists in MCP; not bridged to the MirAI executor"
+  },
+  {
+   "capabilityId": "runly.core:module_result_read",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_result_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_result_source",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_result_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_schema",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_schema",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_select",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_select",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_select_result",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_select_result",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_selection_derive",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_selection_derive",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_selection_from_source",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_selection_from_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_selection_read",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_selection_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_selection_release",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_selection_release",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_selection_renew",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_selection_renew",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:module_source",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "module_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:native_coverage",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "native_coverage",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:native_source",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "native_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:operation_plan_advance",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "operation_plan_advance",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:operation_plan_create",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "operation_plan_create",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:operation_plan_read",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "operation_plan_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:operation_plan_recover",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "operation_plan_recover",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:operation_plan_release",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "operation_plan_release",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.core:operation_plan_run",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "operation_plan_run",
+   "kind": "modification",
+   "service": "mcp/adapters/module-actions.js (RME3 declarative actions)",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.core:operations_contract",
+   "moduleKey": "runly.core",
+   "entity": null,
+   "operation": "operations_contract",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "core.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.documents:documents_kinds",
+   "moduleKey": "runly.documents",
+   "entity": null,
+   "operation": "documents_kinds",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "documents.templates.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.documents:documents_metadata",
+   "moduleKey": "runly.documents",
+   "entity": "document",
+   "operation": "documents_metadata",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.documents:documents_search",
+   "moduleKey": "runly.documents",
+   "entity": "document",
+   "operation": "documents_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.documents:documents_templates",
+   "moduleKey": "runly.documents",
+   "entity": null,
+   "operation": "documents_templates",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "documents.templates.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.documents:documents.document.generate",
+   "moduleKey": "runly.documents",
+   "entity": "document",
+   "operation": "documents.document.generate",
+   "kind": "modification",
+   "service": "routes/documents",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "documents.templates.read"
+   ],
+   "status": "unverified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.files:content_read",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "content_read",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:content_status",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "content_status",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:file_details",
+   "moduleKey": "runly.files",
+   "entity": "file",
+   "operation": "file_details",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:files_attachment_targets",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "files_attachment_targets",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:files_metadata",
+   "moduleKey": "runly.files",
+   "entity": "file",
+   "operation": "files_metadata",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.files:files_record_attachments",
+   "moduleKey": "runly.files",
+   "entity": "file",
+   "operation": "files_record_attachments",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:files_search",
+   "moduleKey": "runly.files",
+   "entity": "file",
+   "operation": "files_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.files:files.content.process",
+   "moduleKey": "runly.files",
+   "entity": "file",
+   "operation": "files.content.process",
+   "kind": "modification",
+   "service": "services/files-service.js + services/files/folders.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "files.assets.update",
+    "files.assets.read"
+   ],
+   "status": "needs-adaptation",
+   "detail": "prepare/execute exists in MCP; not bridged to the MirAI executor"
+  },
+  {
+   "capabilityId": "runly.files:files.file.rename",
+   "moduleKey": "runly.files",
+   "entity": "file",
+   "operation": "files.file.rename",
+   "kind": "modification",
+   "service": "services/files-service.js + services/files/folders.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "files.assets.update"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.files:files.folder.create",
+   "moduleKey": "runly.files",
+   "entity": "folder",
+   "operation": "files.folder.create",
+   "kind": "modification",
+   "service": "services/files-service.js + services/files/folders.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "files.assets.create"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.files:folder_items",
+   "moduleKey": "runly.files",
+   "entity": "folder",
+   "operation": "folder_items",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:folder_resolve",
+   "moduleKey": "runly.files",
+   "entity": "folder",
+   "operation": "folder_resolve",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:folders_list",
+   "moduleKey": "runly.files",
+   "entity": "folder",
+   "operation": "folders_list",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:home_file",
+   "moduleKey": "runly.files",
+   "entity": "file",
+   "operation": "home_file",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.files:intelligence_capabilities",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "intelligence_capabilities",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:reconcile_start",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "reconcile_start",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:result_export",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "result_export",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:result_read",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "result_read",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:result_release",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "result_release",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:result_status",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "result_status",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:search_start",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "search_start",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:source_extract",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "source_extract",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:source_read",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "source_read",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:source_release",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "source_release",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:source_rows",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "source_rows",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:source_status",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "source_status",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.files:sources_analyze",
+   "moduleKey": "runly.files",
+   "entity": null,
+   "operation": "sources_analyze",
+   "kind": "read",
+   "service": "intelligence",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "files.assets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=intelligence; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_aggregate",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_aggregate",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_content_read",
+   "moduleKey": "runly.fleet",
+   "entity": null,
+   "operation": "fleet_content_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_content_search",
+   "moduleKey": "runly.fleet",
+   "entity": null,
+   "operation": "fleet_content_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_deep_search",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_deep_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_drivers_search",
+   "moduleKey": "runly.fleet",
+   "entity": "driver",
+   "operation": "fleet_drivers_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.drivers.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_evidence_read",
+   "moduleKey": "runly.fleet",
+   "entity": null,
+   "operation": "fleet_evidence_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_file_versions",
+   "moduleKey": "runly.fleet",
+   "entity": null,
+   "operation": "fleet_file_versions",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_files",
+   "moduleKey": "runly.fleet",
+   "entity": null,
+   "operation": "fleet_files",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_history",
+   "moduleKey": "runly.fleet",
+   "entity": null,
+   "operation": "fleet_history",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_receipt_read",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_receipt_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_reconcile",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_reconcile",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_reports_page",
+   "moduleKey": "runly.fleet",
+   "entity": "service",
+   "operation": "fleet_reports_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.reports.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_result_read",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_result_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_result_source",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_result_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_schema",
+   "moduleKey": "runly.fleet",
+   "entity": null,
+   "operation": "fleet_schema",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_select",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_select",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_select_result",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_select_result",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_selection_derive",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_selection_derive",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_selection_from_source",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_selection_from_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_selection_read",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_selection_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_selection_release",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_selection_release",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_selection_renew",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_selection_renew",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_source",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_summary",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_vehicle_detail",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_vehicle_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_vehicle_documents",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_vehicle_documents",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_vehicles_page",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_vehicles_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet_vehicles_search",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet_vehicles_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.insurance.create",
+   "moduleKey": "runly.fleet",
+   "entity": "insurance_policy",
+   "operation": "fleet.insurance.create",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "fleet.insurance.create",
+    "fleet.insurance.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.insurance.update",
+   "moduleKey": "runly.fleet",
+   "entity": "insurance_policy",
+   "operation": "fleet.insurance.update",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "fleet.insurance.update",
+    "fleet.insurance.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.maintenance.log",
+   "moduleKey": "runly.fleet",
+   "entity": "maintenance",
+   "operation": "fleet.maintenance.log",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "fleet.reports.create"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.records.command",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet.records.command",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.records.create",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet.records.create",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.records.update",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet.records.update",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "fleet.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.vehicle.create",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet.vehicle.create",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "fleet.vehicles.create",
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.vehicle.deactivate",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet.vehicle.deactivate",
+   "kind": "deletion",
+   "service": "routes/fleet/*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "fleet.vehicles.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.vehicle.mileage.log",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet.vehicle.mileage.log",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "fleet.reports.create"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.fleet:fleet.vehicle.update",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "fleet.vehicle.update",
+   "kind": "modification",
+   "service": "routes/fleet/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "fleet.vehicles.update",
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.fleet:home_service",
+   "moduleKey": "runly.fleet",
+   "entity": "service",
+   "operation": "home_service",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.reports.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.fleet:home_vehicle",
+   "moduleKey": "runly.fleet",
+   "entity": "vehicle",
+   "operation": "home_vehicle",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "fleet.vehicles.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.hr:hr_departments",
+   "moduleKey": "runly.hr",
+   "entity": "department",
+   "operation": "hr_departments",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "hr.employee.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.hr:hr_employee_detail",
+   "moduleKey": "runly.hr",
+   "entity": "employee",
+   "operation": "hr_employee_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "hr.employee.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.hr:hr_employees_page",
+   "moduleKey": "runly.hr",
+   "entity": "employee",
+   "operation": "hr_employees_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "hr.employee.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.hr:hr_employees_search",
+   "moduleKey": "runly.hr",
+   "entity": "employee",
+   "operation": "hr_employees_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "hr.employee.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.hr:hr_headcount_summary",
+   "moduleKey": "runly.hr",
+   "entity": "employee",
+   "operation": "hr_headcount_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "hr.employee.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.hr:hr_positions",
+   "moduleKey": "runly.hr",
+   "entity": "position",
+   "operation": "hr_positions",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "hr.employee.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.hr:hr_users_eligible",
+   "moduleKey": "runly.hr",
+   "entity": null,
+   "operation": "hr_users_eligible",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "hr.employee.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.hr:hr.employee.create",
+   "moduleKey": "runly.hr",
+   "entity": "employee",
+   "operation": "hr.employee.create",
+   "kind": "modification",
+   "service": "routes/hr",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "hr.employee.create",
+    "hr.employee.read"
+   ],
+   "status": "unverified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.hr:hr.employee.deactivate",
+   "moduleKey": "runly.hr",
+   "entity": "employee",
+   "operation": "hr.employee.deactivate",
+   "kind": "deletion",
+   "service": "routes/hr",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "hr.employee.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.hr:hr.employee.update",
+   "moduleKey": "runly.hr",
+   "entity": "employee",
+   "operation": "hr.employee.update",
+   "kind": "modification",
+   "service": "routes/hr",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "hr.employee.update",
+    "hr.employee.read"
+   ],
+   "status": "unverified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.identity:identity_candidates",
+   "moduleKey": "runly.identity",
+   "entity": null,
+   "operation": "identity_candidates",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "identity.users.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:home_item",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "home_item",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_aggregate",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_aggregate",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_catalog",
+   "moduleKey": "runly.inventory",
+   "entity": null,
+   "operation": "inventory_catalog",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_content_read",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_content_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_deep_search",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_deep_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_evidence",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_evidence",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_file_versions",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_file_versions",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_ocr_result_read",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_ocr_result_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_ocr_search",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_ocr_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_procurement",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_procurement",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_receipt_read",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_receipt_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_reconcile",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_reconcile",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_resolve",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_resolve",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_result_read",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_result_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_result_source",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_result_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_schema",
+   "moduleKey": "runly.inventory",
+   "entity": null,
+   "operation": "inventory_schema",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_select",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_select",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_select_result",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_select_result",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_selection_derive",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_selection_derive",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_selection_from_source",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_selection_from_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_selection_read",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_selection_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_selection_release",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_selection_release",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_selection_renew",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_selection_renew",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory_source",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.assign",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.assign",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "inventory.assignment.manage",
+    "inventory.item.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.attach",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.attach",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "inventory.item.update",
+    "inventory.item.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.bulk_create",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.bulk_create",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "inventory.item.create",
+    "inventory.item.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.bulk_update",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.bulk_update",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "inventory.item.update",
+    "inventory.item.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.comment",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.comment",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "inventory.item.update",
+    "inventory.item.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.item.assign",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.item.assign",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.assignment.manage"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.item.comment",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.item.comment",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.item.custom_field.set",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.item.custom_field.set",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.item.update"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.item.delete",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.item.delete",
+   "kind": "deletion",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.item.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.item.file.attach",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.item.file.attach",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.item.update"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.item.return",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.item.return",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.assignment.manage"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.item.update",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.item.update",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.item.update"
+   ],
+   "status": "certified",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.plan.create",
+   "moduleKey": "runly.inventory",
+   "entity": "plan",
+   "operation": "inventory.plan.create",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "inventory.item.read"
+   ],
+   "status": "certified",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.relate_purchase",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.relate_purchase",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "inventory.item.update",
+    "inventory.item.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.inventory:inventory.return",
+   "moduleKey": "runly.inventory",
+   "entity": "item",
+   "operation": "inventory.return",
+   "kind": "modification",
+   "service": "services/inventory-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "inventory.assignment.manage",
+    "inventory.item.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger_accounts",
+   "moduleKey": "runly.ledger",
+   "entity": "account",
+   "operation": "ledger_accounts",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "ledger.accounts.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger_categories",
+   "moduleKey": "runly.ledger",
+   "entity": "category",
+   "operation": "ledger_categories",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "ledger.categories.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger_groups",
+   "moduleKey": "runly.ledger",
+   "entity": "group",
+   "operation": "ledger_groups",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "ledger.accounts.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger_search_transactions",
+   "moduleKey": "runly.ledger",
+   "entity": "transaction",
+   "operation": "ledger_search_transactions",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "ledger.transactions.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger_summary",
+   "moduleKey": "runly.ledger",
+   "entity": "transaction",
+   "operation": "ledger_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "ledger.transactions.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger_transactions_page",
+   "moduleKey": "runly.ledger",
+   "entity": "transaction",
+   "operation": "ledger_transactions_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "ledger.transactions.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger.statement.import",
+   "moduleKey": "runly.ledger",
+   "entity": "statement",
+   "operation": "ledger.statement.import",
+   "kind": "modification",
+   "service": "routes/ledger",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "ledger.import"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger.transaction.create",
+   "moduleKey": "runly.ledger",
+   "entity": "transaction",
+   "operation": "ledger.transaction.create",
+   "kind": "modification",
+   "service": "routes/ledger",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "ledger.transactions.create",
+    "ledger.transactions.read"
+   ],
+   "status": "blocked",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger.transaction.delete",
+   "moduleKey": "runly.ledger",
+   "entity": "transaction",
+   "operation": "ledger.transaction.delete",
+   "kind": "deletion",
+   "service": "routes/ledger",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "ledger.transactions.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.ledger:ledger.transaction.update",
+   "moduleKey": "runly.ledger",
+   "entity": "transaction",
+   "operation": "ledger.transaction.update",
+   "kind": "modification",
+   "service": "routes/ledger",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "ledger.transactions.update",
+    "ledger.transactions.read"
+   ],
+   "status": "blocked",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_activity_detail",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_activity",
+   "operation": "lms_assessment_activity_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_detail",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms_assessment_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_graders",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_grader",
+   "operation": "lms_assessment_graders",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_participants",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_participant",
+   "operation": "lms_assessment_participants",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.enrollment.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_questions",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_question",
+   "operation": "lms_assessment_questions",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_results",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_result",
+   "operation": "lms_assessment_results",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.assessment.results"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_review",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_result",
+   "operation": "lms_assessment_review",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.assessment.results"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessment_share",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms_assessment_share",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_assessments",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms_assessments",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_certificate_templates",
+   "moduleKey": "runly.lms",
+   "entity": "certificate_template",
+   "operation": "lms_certificate_templates",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_course_detail",
+   "moduleKey": "runly.lms",
+   "entity": "course",
+   "operation": "lms_course_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_courses",
+   "moduleKey": "runly.lms",
+   "entity": "course",
+   "operation": "lms_courses",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_enrollments",
+   "moduleKey": "runly.lms",
+   "entity": "enrollment",
+   "operation": "lms_enrollments",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.enrollment.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_lesson_detail",
+   "moduleKey": "runly.lms",
+   "entity": "lesson",
+   "operation": "lms_lesson_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms_quiz_questions",
+   "moduleKey": "runly.lms",
+   "entity": "quiz_question",
+   "operation": "lms_quiz_questions",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.activity.create",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_activity",
+   "operation": "lms.assessment.activity.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.activity.delete",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_activity",
+   "operation": "lms.assessment.activity.delete",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.activity.reorder",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_activity",
+   "operation": "lms.assessment.activity.reorder",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.activity.update",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_activity",
+   "operation": "lms.assessment.activity.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.build",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.build",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.create",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.grader.assign",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_grader",
+   "operation": "lms.assessment.grader.assign",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.grader.remove",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_grader",
+   "operation": "lms.assessment.grader.remove",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.material.attach",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.material.attach",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.material.remove",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.material.remove",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.question.create",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_question",
+   "operation": "lms.assessment.question.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.question.delete",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_question",
+   "operation": "lms.assessment.question.delete",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.question.reorder",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_question",
+   "operation": "lms.assessment.question.reorder",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.question.update",
+   "moduleKey": "runly.lms",
+   "entity": "assessment_question",
+   "operation": "lms.assessment.question.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.rubric.update",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.rubric.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.share.rotate",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.share.rotate",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.share.update",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.share.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.status",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.status",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.assessment.update",
+   "moduleKey": "runly.lms",
+   "entity": "assessment",
+   "operation": "lms.assessment.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.certificate_template.create",
+   "moduleKey": "runly.lms",
+   "entity": "certificate_template",
+   "operation": "lms.certificate_template.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.course.create",
+   "moduleKey": "runly.lms",
+   "entity": "course",
+   "operation": "lms.course.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.course.reorder",
+   "moduleKey": "runly.lms",
+   "entity": "section",
+   "operation": "lms.course.reorder",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.course.status",
+   "moduleKey": "runly.lms",
+   "entity": "course",
+   "operation": "lms.course.status",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.course.update",
+   "moduleKey": "runly.lms",
+   "entity": "course",
+   "operation": "lms.course.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.lesson.create",
+   "moduleKey": "runly.lms",
+   "entity": "lesson",
+   "operation": "lms.lesson.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.lesson.disable",
+   "moduleKey": "runly.lms",
+   "entity": "lesson",
+   "operation": "lms.lesson.disable",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.lms:lms.lesson.update",
+   "moduleKey": "runly.lms",
+   "entity": "lesson",
+   "operation": "lms.lesson.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.question.create",
+   "moduleKey": "runly.lms",
+   "entity": "quiz_question",
+   "operation": "lms.question.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.question.delete",
+   "moduleKey": "runly.lms",
+   "entity": "quiz_question",
+   "operation": "lms.question.delete",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.lms:lms.question.reorder",
+   "moduleKey": "runly.lms",
+   "entity": "quiz_question",
+   "operation": "lms.question.reorder",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.question.update",
+   "moduleKey": "runly.lms",
+   "entity": "quiz_question",
+   "operation": "lms.question.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.section.build",
+   "moduleKey": "runly.lms",
+   "entity": "section",
+   "operation": "lms.section.build",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.section.create",
+   "moduleKey": "runly.lms",
+   "entity": "section",
+   "operation": "lms.section.create",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.lms:lms.section.delete",
+   "moduleKey": "runly.lms",
+   "entity": "section",
+   "operation": "lms.section.delete",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.lms:lms.section.update",
+   "moduleKey": "runly.lms",
+   "entity": "section",
+   "operation": "lms.section.update",
+   "kind": "modification",
+   "service": "routes/lms",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "lms.course.manage"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.notes:notes_folders",
+   "moduleKey": "runly.notes",
+   "entity": "note_folder",
+   "operation": "notes_folders",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "notes.notes.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.notes:notes_get",
+   "moduleKey": "runly.notes",
+   "entity": "note",
+   "operation": "notes_get",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "notes.notes.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.notes:notes_page",
+   "moduleKey": "runly.notes",
+   "entity": "note",
+   "operation": "notes_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "notes.notes.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.notes:notes_search",
+   "moduleKey": "runly.notes",
+   "entity": "note",
+   "operation": "notes_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "notes.notes.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.notes:notes_tags",
+   "moduleKey": "runly.notes",
+   "entity": "note_tag",
+   "operation": "notes_tags",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "notes.notes.read"
+   ],
+   "status": "integrated-read-staged",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.notes:notes.note.append",
+   "moduleKey": "runly.notes",
+   "entity": "note",
+   "operation": "notes.note.append",
+   "kind": "modification",
+   "service": "routes/notes/notes-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "notes.notes.update",
+    "notes.notes.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.notes:notes.note.create",
+   "moduleKey": "runly.notes",
+   "entity": "note",
+   "operation": "notes.note.create",
+   "kind": "modification",
+   "service": "routes/notes/notes-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "notes.notes.create",
+    "notes.notes.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.notes:notes.note.delete",
+   "moduleKey": "runly.notes",
+   "entity": "note",
+   "operation": "notes.note.delete",
+   "kind": "deletion",
+   "service": "routes/notes/notes-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "notes.notes.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.notes:notes.note.rename_move",
+   "moduleKey": "runly.notes",
+   "entity": "note",
+   "operation": "notes.note.rename_move",
+   "kind": "modification",
+   "service": "routes/notes/notes-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "notes.notes.update",
+    "notes.notes.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_budgets",
+   "moduleKey": "runly.pfm",
+   "entity": "budget",
+   "operation": "pfm_budgets",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.movements.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_categories",
+   "moduleKey": "runly.pfm",
+   "entity": "category",
+   "operation": "pfm_categories",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.categories.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_list_wallets",
+   "moduleKey": "runly.pfm",
+   "entity": "wallet",
+   "operation": "pfm_list_wallets",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.wallets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_native_movements_page",
+   "moduleKey": "runly.pfm",
+   "entity": "movement",
+   "operation": "pfm_native_movements_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.movements.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_overview",
+   "moduleKey": "runly.pfm",
+   "entity": "wallet",
+   "operation": "pfm_overview",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.wallets.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_search_movements",
+   "moduleKey": "runly.pfm",
+   "entity": "movement",
+   "operation": "pfm_search_movements",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.movements.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_spending_summary",
+   "moduleKey": "runly.pfm",
+   "entity": "movement",
+   "operation": "pfm_spending_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.movements.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm_upcoming",
+   "moduleKey": "runly.pfm",
+   "entity": null,
+   "operation": "pfm_upcoming",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "pfm.movements.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm.budget.create",
+   "moduleKey": "runly.pfm",
+   "entity": "budget",
+   "operation": "pfm.budget.create",
+   "kind": "modification",
+   "service": "routes/pfm",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "pfm.budgets.manage",
+    "pfm.wallets.read"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm.budget.update",
+   "moduleKey": "runly.pfm",
+   "entity": "budget",
+   "operation": "pfm.budget.update",
+   "kind": "modification",
+   "service": "routes/pfm",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "pfm.budgets.manage",
+    "pfm.wallets.read"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm.movement.create",
+   "moduleKey": "runly.pfm",
+   "entity": "movement",
+   "operation": "pfm.movement.create",
+   "kind": "modification",
+   "service": "routes/pfm",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "pfm.movements.create",
+    "pfm.movements.read"
+   ],
+   "status": "blocked",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm.movement.delete",
+   "moduleKey": "runly.pfm",
+   "entity": "movement",
+   "operation": "pfm.movement.delete",
+   "kind": "deletion",
+   "service": "routes/pfm",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "pfm.movements.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.pfm:pfm.movement.update",
+   "moduleKey": "runly.pfm",
+   "entity": "movement",
+   "operation": "pfm.movement.update",
+   "kind": "modification",
+   "service": "routes/pfm",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "pfm.movements.update",
+    "pfm.movements.read"
+   ],
+   "status": "blocked",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.projects:home_task",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "home_task",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.task.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_detail",
+   "moduleKey": "runly.projects",
+   "entity": "project",
+   "operation": "projects_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.project.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_list_projects",
+   "moduleKey": "runly.projects",
+   "entity": "project",
+   "operation": "projects_list_projects",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.project.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_list_tasks",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects_list_tasks",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.task.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_page",
+   "moduleKey": "runly.projects",
+   "entity": "project",
+   "operation": "projects_page",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.project.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_task_detail",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects_task_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.task.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_task_summary",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects_task_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.task.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_time_summary",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects_time_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.task.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects_workload",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects_workload",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "projects.task.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.projects:projects.project.create",
+   "moduleKey": "runly.projects",
+   "entity": "project",
+   "operation": "projects.project.create",
+   "kind": "modification",
+   "service": "routes/projects/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "projects.project.create",
+    "projects.project.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.projects:projects.project.update",
+   "moduleKey": "runly.projects",
+   "entity": "project",
+   "operation": "projects.project.update",
+   "kind": "modification",
+   "service": "routes/projects/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "projects.project.update",
+    "projects.project.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.projects:projects.task.comment",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects.task.comment",
+   "kind": "modification",
+   "service": "routes/projects/*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "projects.task.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.projects:projects.task.create",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects.task.create",
+   "kind": "modification",
+   "service": "routes/projects/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "projects.task.create",
+    "projects.task.read"
+   ],
+   "status": "certified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.projects:projects.task.delete",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects.task.delete",
+   "kind": "deletion",
+   "service": "routes/projects/*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "projects.task.delete"
+   ],
+   "status": "blocked",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.projects:projects.task.update",
+   "moduleKey": "runly.projects",
+   "entity": "task",
+   "operation": "projects.task.update",
+   "kind": "modification",
+   "service": "routes/projects/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "projects.task.update",
+    "projects.task.read"
+   ],
+   "status": "certified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.projects:projects.time.log",
+   "moduleKey": "runly.projects",
+   "entity": "time_entry",
+   "operation": "projects.time.log",
+   "kind": "modification",
+   "service": "routes/projects/*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "projects.task.update",
+    "projects.task.read"
+   ],
+   "status": "integrated-staged",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.purchases:home_invoice",
+   "moduleKey": "runly.purchases",
+   "entity": "invoice",
+   "operation": "home_invoice",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.invoice.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.purchases:home_order",
+   "moduleKey": "runly.purchases",
+   "entity": "order",
+   "operation": "home_order",
+   "kind": "read",
+   "service": "home-query",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.order.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_aggregate",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_aggregate",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_content_read",
+   "moduleKey": "runly.purchases",
+   "entity": null,
+   "operation": "purchases_content_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_content_search",
+   "moduleKey": "runly.purchases",
+   "entity": null,
+   "operation": "purchases_content_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_deep_search",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_deep_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_evidence_read",
+   "moduleKey": "runly.purchases",
+   "entity": null,
+   "operation": "purchases_evidence_read",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_file_versions",
+   "moduleKey": "runly.purchases",
+   "entity": null,
+   "operation": "purchases_file_versions",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_files",
+   "moduleKey": "runly.purchases",
+   "entity": null,
+   "operation": "purchases_files",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_history",
+   "moduleKey": "runly.purchases",
+   "entity": null,
+   "operation": "purchases_history",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_list_approvals",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_list_approvals",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.approval.decide"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_pending",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_pending",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_receipt_read",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_receipt_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_reconcile",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_reconcile",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_relations",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_relations",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "integrated-read",
+   "detail": "universal runner (find_capabilities/run_capability), redacted + compacted"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_result_read",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_result_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_result_source",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_result_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_schema",
+   "moduleKey": "runly.purchases",
+   "entity": null,
+   "operation": "purchases_schema",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_search_documents",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_search_documents",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_select",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_select",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_select_result",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_select_result",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_selection_derive",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_selection_derive",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_selection_from_source",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_selection_from_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_selection_read",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_selection_read",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_selection_release",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_selection_release",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_selection_renew",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_selection_renew",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_source",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_source",
+   "kind": "read",
+   "service": "selection-bound",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=selection-bound; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases_spend_summary",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases_spend_summary",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "purchases.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.approval.decide",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.approval.decide",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.approval.decide"
+   ],
+   "status": "blocked",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.documents.create_from_source",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.documents.create_from_source",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.documents.import",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.documents.import",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "purchases.relation.read"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.inventory.create_from_document",
+   "moduleKey": "runly.purchases",
+   "entity": "inventory",
+   "operation": "purchases.inventory.create_from_document",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.relation.manage"
+   ],
+   "status": "existing-unverified",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.inventory.link_existing",
+   "moduleKey": "runly.purchases",
+   "entity": "inventory",
+   "operation": "purchases.inventory.link_existing",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.relation.manage"
+   ],
+   "status": "existing-unverified",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.order.create",
+   "moduleKey": "runly.purchases",
+   "entity": "order",
+   "operation": "purchases.order.create",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.order.create"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.order.update",
+   "moduleKey": "runly.purchases",
+   "entity": "order",
+   "operation": "purchases.order.update",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.order.update"
+   ],
+   "status": "integrated-staged",
+   "detail": "enterprise action (mirai-enterprise-actions.js)"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.receipt.create",
+   "moduleKey": "runly.purchases",
+   "entity": "receipt",
+   "operation": "purchases.receipt.create",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": false,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.receipt.create"
+   ],
+   "status": "existing-unverified",
+   "detail": "MirAI panel action"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.records.append_lines",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.records.append_lines",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.records.command",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.records.command",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.records.create",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.records.create",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.records.update",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.records.update",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "purchases.access"
+   ],
+   "status": "restricted",
+   "detail": "bulk / selection or receipt bound / external effects"
+  },
+  {
+   "capabilityId": "runly.purchases:purchases.request.create",
+   "moduleKey": "runly.purchases",
+   "entity": "request",
+   "operation": "purchases.request.create",
+   "kind": "modification",
+   "service": "routes/purchases + services/purchase-*-service.js",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "mirai-proposal",
+   "permissions": [
+    "purchases.request.create",
+    "purchases.request.read"
+   ],
+   "status": "unverified",
+   "detail": "MirAI proposal executor"
+  },
+  {
+   "capabilityId": "runly.studio:studio_apply_changes",
+   "moduleKey": "runly.studio",
+   "entity": "design",
+   "operation": "studio_apply_changes",
+   "kind": "modification",
+   "service": "routes/studio",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "studio.edit",
+    "studio.view"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.studio:studio_composition_guide",
+   "moduleKey": "runly.studio",
+   "entity": null,
+   "operation": "studio_composition_guide",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_create_design",
+   "moduleKey": "runly.studio",
+   "entity": "design",
+   "operation": "studio_create_design",
+   "kind": "modification",
+   "service": "routes/studio",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "studio.create",
+    "studio.view"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.studio:studio_design_detail",
+   "moduleKey": "runly.studio",
+   "entity": "design",
+   "operation": "studio_design_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_designs",
+   "moduleKey": "runly.studio",
+   "entity": "design",
+   "operation": "studio_designs",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_icon_search",
+   "moduleKey": "runly.studio",
+   "entity": "asset",
+   "operation": "studio_icon_search",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_media",
+   "moduleKey": "runly.studio",
+   "entity": "asset",
+   "operation": "studio_media",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_overview",
+   "moduleKey": "runly.studio",
+   "entity": "design",
+   "operation": "studio_overview",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_review_design",
+   "moduleKey": "runly.studio",
+   "entity": "design",
+   "operation": "studio_review_design",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_template_detail",
+   "moduleKey": "runly.studio",
+   "entity": "template",
+   "operation": "studio_template_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_template_publish",
+   "moduleKey": "runly.studio",
+   "entity": "template",
+   "operation": "studio_template_publish",
+   "kind": "modification",
+   "service": "routes/studio",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "studio.templates.publish",
+    "studio.view"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.studio:studio_template_save",
+   "moduleKey": "runly.studio",
+   "entity": "template",
+   "operation": "studio_template_save",
+   "kind": "modification",
+   "service": "routes/studio",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.studio:studio_template_update",
+   "moduleKey": "runly.studio",
+   "entity": "template",
+   "operation": "studio_template_update",
+   "kind": "modification",
+   "service": "routes/studio",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.studio:studio_templates",
+   "moduleKey": "runly.studio",
+   "entity": "template",
+   "operation": "studio_templates",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "studio.view"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.studio:studio_update_design",
+   "moduleKey": "runly.studio",
+   "entity": "design",
+   "operation": "studio_update_design",
+   "kind": "modification",
+   "service": "routes/studio",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "studio.edit",
+    "studio.view"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.website:website_block_catalog",
+   "moduleKey": "runly.website",
+   "entity": null,
+   "operation": "website_block_catalog",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "website.pages.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.website:website_media",
+   "moduleKey": "runly.website",
+   "entity": "media_asset",
+   "operation": "website_media",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "website.pages.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.website:website_overview",
+   "moduleKey": "runly.website",
+   "entity": "page",
+   "operation": "website_overview",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "website.site.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.website:website_page_detail",
+   "moduleKey": "runly.website",
+   "entity": "page",
+   "operation": "website_page_detail",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "website.pages.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.website:website_releases",
+   "moduleKey": "runly.website",
+   "entity": "release",
+   "operation": "website_releases",
+   "kind": "read",
+   "service": "service-read",
+   "mcp": true,
+   "mirai": true,
+   "prepareConfirm": "none",
+   "permissions": [
+    "website.pages.read"
+   ],
+   "status": "read-not-runnable",
+   "detail": "runtime=service-read; module outside the read pilot or denied"
+  },
+  {
+   "capabilityId": "runly.website:website.pages.draft",
+   "moduleKey": "runly.website",
+   "entity": "page",
+   "operation": "website.pages.draft",
+   "kind": "modification",
+   "service": "routes/website",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "website.pages.update",
+    "website.pages.read"
+   ],
+   "status": "reusable-not-prioritized",
+   "detail": "single-record prepare/execute exists; module not in the requested set"
+  },
+  {
+   "capabilityId": "runly.website:website.pages.publish",
+   "moduleKey": "runly.website",
+   "entity": "page",
+   "operation": "website.pages.publish",
+   "kind": "modification",
+   "service": "routes/website",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "website.pages.publish"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.website:website.publication.rollback",
+   "moduleKey": "runly.website",
+   "entity": "release",
+   "operation": "website.publication.rollback",
+   "kind": "modification",
+   "service": "routes/website",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "website.pages.publish"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.website:website.publication.unpublish",
+   "moduleKey": "runly.website",
+   "entity": "release",
+   "operation": "website.publication.unpublish",
+   "kind": "modification",
+   "service": "routes/website",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "website.pages.publish"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  },
+  {
+   "capabilityId": "runly.website:website.site.setup",
+   "moduleKey": "runly.website",
+   "entity": "site",
+   "operation": "website.site.setup",
+   "kind": "modification",
+   "service": "routes/website",
+   "mcp": true,
+   "mirai": false,
+   "prepareConfirm": "mcp-prepare-commit",
+   "permissions": [
+    "website.site.update",
+    "website.site.read"
+   ],
+   "status": "blocked",
+   "detail": "blocked by policy pattern"
+  }
+ ]
+}
