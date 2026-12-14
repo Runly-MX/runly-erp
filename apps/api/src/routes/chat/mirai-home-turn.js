@@ -8,7 +8,7 @@
 import { toLocalIso, toLocalMonth } from "@runly/core";
 import { writesEnabled, allowedHomeActions } from "./mirai-write-policy.js";
 import { compactSchema } from "./mirai-module-tools.js";
-import { semanticsHint } from "./mirai-semantics.js";
+import { semanticsHint, refersToMine, serialInText, needsErpData, hasDataEvidence, UNVERIFIED_TEXT } from "./mirai-semantics.js";
 import { buildContext, clampToolResultFor, createOperationBudget, resolveContextProfile, CONTEXT_PROFILES } from "../../services/ai/context-builder.js";
 import { createAiMeter, estimateRequest, IMAGE_TOKENS, runUsageColumns } from "../../services/ai/ai-usage.js";
 import { abortReason, AiStopError, reasonOf, stopDiagnostic, stopText } from '../../services/ai/ai-stop.js';
@@ -195,9 +195,20 @@ export function createMiraiHomeTurn({
         emit({ type: "stage", stage: "context" });
         if (moduleTools) await moduleTools.toolset.startTurn(tctx).catch(() => null);
         const modulesLine = moduleTools ? await moduleTools.toolset.modulesLine(tctx).catch(() => null) : null;
+        // Known reads run deterministically (authorized runner, identity from the server) and the answer is built on that result.
+        const plain = userText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), serial = serialInText(userText);
+        const known = !capabilityRunner?.enabled() ? null
+          : refersToMine(userText) && /tarea/.test(plain) ? { what: 'tareas del usuario', args: { capabilityId: 'runly.projects:projects_list_tasks', input: { assignee: 'yo' } } }
+          : serial ? { what: `equipos con numero de serie ${serial}`, args: { capabilityId: 'runly.inventory:inventory_deep_search', input: { where: { field: 'serialNumber', op: 'eq', value: serial } } } } : null;
+        let preRead = null;
+        if (known) {
+          const t0 = Date.now(), res = await capabilityRunner.run('run_capability', known.args, tctx).catch(() => ({ error: 'fallo' }));
+          toolLog.push({ name: 'run_capability', ms: Date.now() - t0, ok: !res?.error, preexecuted: true });
+          if (!res?.error) preRead = `Resultado ya consultado en este turno (${known.what}, autorizado): ${JSON.stringify(res).slice(0, 3500)}. Responde con base en este resultado; si viene vacio, dilo.`;
+        }
         const built = buildContext({
           profile, inputLimit: Math.min(policy.requestInputLimit, policy.operationInputLimit - budget.spent),
-          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null, semanticsHint(userText)],
+          instructions: [homeSystemPrompt({ web: webEnabled, writes: writesEnabled(env) }), modulesLine ? `Modulos disponibles (usa use_module directamente): ${modulesLine}.` : null, capabilityRunner?.enabled() ? capabilityRunner.hint : null, semanticsHint(userText), preRead],
           current: userText, references: pieces.references ?? [], memory: pieces.memory, digest: pieces.digest, recent: pieces.recent, retrieved: pieces.retrieved,
           tools: homeTools(tctx), reserve: Math.floor(limits.input * LOOP_RESERVE),
           requiredTools: true,
@@ -260,6 +271,8 @@ export function createMiraiHomeTurn({
       finalText=cancelled?`La operación fue cancelada. ${recovered}`:recovered;
       meter.operation.stop=stopDiagnostic(meter.operation.stop.stopReason,{...meter.operation.stop,partialResultsAvailable:true});
     }
+    // A claim about the company's data needs a tool result from this turn; otherwise it is not presented as an answer.
+    if (route === 'chat' && finalText && !tctx.proposalId && (meter.operation.stop?.stopReason ?? 'completed') === 'completed' && needsErpData(userText) && !hasDataEvidence(toolLog) && !/^\s*¿/.test(finalText)) { finalText = UNVERIFIED_TEXT; runError = runError ?? 'unverified-answer'; }
     // The provider can fail after a proposal was prepared: it is kept (the card is attached to the reply) and nothing ran.
     if (tctx.proposalId && meter.operation.stop?.stopReason !== 'completed') finalText = `${finalText ?? ''} La propuesta ya preparada se conservo y NO se ha ejecutado: revisala en la tarjeta y confirmala o cancelala.`.trim();
     meter.operation.outcome={queryState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'completed'):'unknown',resultState:tctx.retainedResults?.length?(tctx.retainedResults.some(r=>r.completeness!=='complete')?'partial':'available'):'unknown'};

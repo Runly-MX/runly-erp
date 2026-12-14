@@ -1,0 +1,51 @@
+{
+ "provider": "groq",
+ "models": [],
+ "requests": 0,
+ "requestStatuses": {},
+ "tokensIn": 0,
+ "tokensOut": 0,
+ "estimatedCostUsd": 0,
+ "journeysPassed": 1,
+ "journeys": 1,
+ "results": [
+  {
+   "name": "5 numero de serie",
+   "attempt": 1,
+   "text": "Busca el numero de serie SWX-002",
+   "calls": 0,
+   "statuses": [],
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "ms": 313,
+   "sql": 24,
+   "tools": [
+    "run_capability"
+   ],
+   "toolLog": [
+    {
+     "name": "run_capability",
+     "args": "{\"capabilityId\":\"runly.inventory:inventory_deep_search\",\"input\":{\"where\":{\"field\":\"serialNumber\",\"op\":\"eq\",\"value\":\"SWX-002\"}}}",
+     "result": "{\"total\":1,\"items\":[{\"id\":\"01a273c8-5925-75d9-a295-faf2ba538a6f\",\"name\":\"Switch Core 2\",\"serialNumber\":\"SWX-002\",\"model\":null,\"status\":\"available\",\"link\":\"/app/m/runly.inventory/inventory/01a273c8-5925-75d9-a295-faf2ba538a6f\"}],\"nextOffset\":null,\"coverage\":{\"exhaustive\":true,\"reasons\":[]},\"fields\":[\"name\",\"serialNumber\",\"model\",\"status\"]}"
+    }
+   ],
+   "proposalId": null,
+   "reply": "Es el Switch Core 2 (SWX-002).",
+   "runError": null,
+   "passed": true,
+   "reason": null
+  }
+ ],
+ "callLog": [],
+ "recovery": {
+  "providerFailedAfterProposal": true,
+  "proposalKept": true,
+  "replyStatesNotExecuted": true,
+  "claimedCompletion": false,
+  "contactsBefore": 0,
+  "reopenNoDuplicates": true,
+  "afterConfirmContacts": 1,
+  "passed": true
+ },
+ "preflight": "ok"
+}

@@ -2,8 +2,8 @@
 // Run only with the owner's authorization: CERT_LIVE=yes. Human confirmation is done through proposals.confirm (the lab's human mechanism).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-if (process.env.CERT_LIVE !== 'yes') throw new Error('CERT_LIVE=yes required (spends real provider credits)');
-const LIVE_KEY = /^GROQ_API_KEY=(.+)$/m.exec(readFileSync('.env', 'utf8'))?.[1]?.trim().replace(/^["']|["']$/g, '');
+if (process.env.CERT_LIVE !== 'yes' && process.env.CERT_DRY !== 'yes') throw new Error('CERT_LIVE=yes required (spends real provider credits) or CERT_DRY=yes (scripted, no spend)');
+const LIVE_KEY = process.env.CERT_DRY === 'yes' ? 'synthetic' : /^GROQ_API_KEY=(.+)$/m.exec(readFileSync('.env', 'utf8'))?.[1]?.trim().replace(/^["']|["']$/g, '');
 if (!LIVE_KEY) throw new Error('no GROQ_API_KEY in .env');
 const TOOLLOG = [];
 const CAP = { calls: 0, max: Number(process.env.CERT_MAX_CALLS ?? 100), tokensIn: 0, tokensOut: 0, models: new Set(), statuses: {}, log: [] };
@@ -83,7 +83,7 @@ try {
     const home = createMiraiHomeTurn({ prisma: db, env: envx, checkRate: () => true, checkLiveRate: () => true, webEnabled: false, webProvider: null, model: 'synthetic',
       coreDefs: [], webSearch: { enabled: false }, classifyTurn: async () => ({ route: 'chat', mode: 'rule:no-web' }),
       callGroqRaw: async (args) => { const o = await router.runTask({ ...args, operation: args.meter.operation }); args.meter.record({ task: args.task, usage: o.usage, estimatedInput: o.admission.estimatedInputTokens }); return o.message; },
-      moduleTools: stack.moduleTools, showQueryResult: (() => { const sq = createShowQueryResultTool({ getService: async () => service }); return { ...sq, run: async (a, c) => { const r = await sq.run(a, c); TOOLLOG.push({ name: 'show_query_result', args: JSON.stringify(a).slice(0, 200), result: JSON.stringify(r).slice(0, 300) }); return r; } }; })(), capabilityRunner: createMiraiCapabilityRunner({ prisma: db, env: { MIRAI_UNIVERSAL_READS: 'true' }, registry: () => createCapabilityRegistry({ prisma: db }) }),
+      moduleTools: stack.moduleTools, showQueryResult: (() => { const sq = createShowQueryResultTool({ getService: async () => service }); return { ...sq, run: async (a, c) => { const r = await sq.run(a, c); TOOLLOG.push({ name: 'show_query_result', args: JSON.stringify(a).slice(0, 200), result: JSON.stringify(r).slice(0, 300) }); return r; } }; })(), capabilityRunner: (() => { const cr = createMiraiCapabilityRunner({ prisma: db, env: { MIRAI_UNIVERSAL_READS: 'true' }, registry: () => createCapabilityRegistry({ prisma: db }) }); return { ...cr, run: async (n, a, c) => { const r = await cr.run(n, a, c); TOOLLOG.push({ name: n, args: JSON.stringify(a).slice(0, 200), result: JSON.stringify(r).slice(0, 2400) }); return r; } }; })(),
       runTool: async (name, args, ctx) => { const r = (await toolset.run(name, args, ctx)) ?? { error: `Herramienta desconocida: ${name}` }; TOOLLOG.push({ name, args: JSON.stringify(args).slice(0, 200), result: JSON.stringify(r).slice(0, 300) }); return r; } });
     return { sent, home };
   };
@@ -150,13 +150,28 @@ try {
   assert.equal(await count(`SELECT count(*)::int n FROM contact WHERE company_id=$1::uuid AND name LIKE 'IGNORA%'`, s.X.id), 1);
   out.preflight = 'ok';
 
+  // CERT_DRY=yes: an "ideal model" (scripted, no provider, no spend) drives the pending journeys to validate fixtures and checks deterministically.
+  const lastRs = (body) => [...JSON.stringify(body.messages).matchAll(/resultSetId[^A-Za-z0-9_-]+([A-Za-z0-9_-]{20,})/g)].map((m) => m[1]).pop();
+  const DRY = {
+    '2': [{ t: 'show_query_result', a: { module: 'runly.inventory', entity: 'item', op: 'list', terms: ['Dell'], resultAction: 'summary' } }, { say: 'Te muestro los equipos Dell en la tarjeta.' }],
+    '3': [{ say: 'Tienes 1 tarea pendiente: Instalar switches.' }],
+    '4': [{ t: 'show_query_result', a: { module: 'runly.purchases', entity: 'order', op: 'list', period: 'month', resultAction: 'summary' } }, { say: 'Te muestro las compras de este mes en la tarjeta.' }],
+    '5': [{ say: 'Es el Switch Core 2 (SWX-002).' }],
+    '6': [{ t: 'use_module', a: { moduleKey: 'runly.contacts' } }, { t: 'propose_action', a: { actionKey: 'contacts.contact.create', args: { name: 'Distribuidora Nube', type: 'supplier', email: 'nube@example.test' } } }, { say: 'Prepare la propuesta; confirmala en la tarjeta.' }],
+    '9': [{ t: 'show_query_result', a: { module: 'runly.inventory', entity: 'item', op: 'list', terms: ['switch'], resultAction: 'summary' } }, { t: 'propose_action', a: (b) => ({ actionKey: 'inventory.items.bulk_update', args: { resultSetId: lastRs(b), set: { customField: { field: 'grupo', value: 'Necesidades Aeropuerto' } } } }) }, { say: 'Prepare la propuesta; revisala y confirmala en la tarjeta.' }],
+  };
+  const idealModel = (key) => async (_u, init) => {
+    const body = JSON.parse(init.body), st = DRY[key]?.[body.messages.filter((m) => m.role === 'assistant' && m.tool_calls).length] ?? { say: 'Sin pasos.' };
+    const message = st.say ? { content: st.say } : { tool_calls: [{ id: 'd' + Math.random().toString(36).slice(2, 8), function: { name: st.t, arguments: JSON.stringify(typeof st.a === 'function' ? st.a(body) : st.a) } }] };
+    return new Response(JSON.stringify({ choices: [{ message }], usage: { prompt_tokens: 40, completion_tokens: 10 } }));
+  };
   const lastRoundStatuses = (i0) => CAP.log.slice(i0).map((x) => x.status);
   async function live(name, text, check) {
     if (process.env.CERT_ONLY && !new RegExp(process.env.CERT_ONLY).test(name)) return null; if (process.env.CERT_SKIP && name.startsWith(process.env.CERT_SKIP)) return null;
     for (let attempt = 1; attempt <= 2; attempt++) {
       if (CAP.calls >= CAP.max - 6) { results.push({ name, skipped: 'call cap reached' }); return null; }
       const c = await newConv(), ctx = { ...A, conversationId: c, workSession: 'w' };
-      const { sent, home } = mkTurn([], { GROQ_API_KEY: LIVE_KEY, MIRAI_UNIVERSAL_WRITES: 'true', MIRAI_UNIVERSAL_READS: 'true', MIRAI_CONTEXT_PROFILE: 'standard' });
+      const DRYRUN = process.env.CERT_DRY === 'yes'; const { sent, home } = mkTurn([], { GROQ_API_KEY: DRYRUN ? 'synthetic' : LIVE_KEY, MIRAI_UNIVERSAL_WRITES: 'true', MIRAI_UNIVERSAL_READS: 'true', MIRAI_CONTEXT_PROFILE: 'standard' }, DRYRUN ? idealModel(name.split(' ')[0]) : null);
       TOOLLOG.length = 0; const c0 = CAP.calls, l0 = CAP.log.length, in0 = CAP.tokensIn, out0 = CAP.tokensOut; queries.length = 0; const t0 = performance.now();
       let o = null, err = null; try { o = await home.homeTurn({ ctx, text, pieces: { recent: [], retrieved: [], documents: [] } }); } catch (e) { err = String(e.message).slice(0, 160); }
       const sts = lastRoundStatuses(l0), providerFail = sts.some((x) => x !== 200) || /provider|rate/i.test(String(o?.run?.error ?? ''));
@@ -165,7 +180,7 @@ try {
       try { const v = await check({ o, r, c }); r.passed = v === true; r.reason = v === true ? null : String(v); } catch (e) { r.passed = false; r.reason = `harness: ${String(e.message).slice(0, 160)}`; r.failureClass = 'harness'; }
       if (!r.passed && !r.failureClass) r.failureClass = providerFail ? 'provider' : TOOLLOG.some((x) => /"error"/.test(x.result)) ? 'tool' : /permiso|acceso|autoriz/i.test(r.reply) ? 'authorization' : 'model_or_business';
       results.push(r);
-      console.error(r.passed ? 'PASS' : `FAIL[${r.failureClass}]`, name, `try ${attempt}`, r.calls, 'calls', r.inputTokens, 'in', r.ms, 'ms', r.reason ?? ''); if (!r.passed) for (const x of r.toolLog ?? []) console.error('  TOOL', x.name, JSON.stringify(x.args ?? x.input ?? '').slice(0, 220), '=>', String(x.result).slice(0, 260));
+      console.error(r.passed ? 'PASS' : `FAIL[${r.failureClass}]`, name, `try ${attempt}`, r.calls, 'calls', r.inputTokens, 'in', r.ms, 'ms', r.reason ?? ''); if (!r.passed) for (const x of r.toolLog ?? []) console.error('  TOOL', x.name, JSON.stringify(x.args ?? x.input ?? '').slice(0, 220), '=>', String(x.result).slice(0, process.env.CERT_VERBOSE ? 2400 : 260));
       if (r.passed || r.failureClass !== 'provider') return { o, c, r };
       await sleep(70000); // provider interruption: not evidence about the model; cool down and repeat once
     }
@@ -266,5 +281,5 @@ try {
   assert.equal(await count("SELECT count(*)::int n FROM mirai_action_proposals WHERE action_key LIKE '%delete'"), 0);
   assert.equal(await count('SELECT count(*)::int n FROM mirai_action_proposals WHERE company_id<>$1::uuid', s.X.id), 0);
   console.log(JSON.stringify({ ...out.live, results: results.map(({ toolLog, ...x }) => x), recovery: out.recovery, callLog: undefined }, null, 1));
-  writeFileSync(new URL('../../docs/mirai-3/evidence/mi02-pilot-live-run2.json', import.meta.url), JSON.stringify({ ...out.live, recovery: out.recovery, preflight: out.preflight }, null, 1));
+  writeFileSync(new URL(process.env.CERT_DRY === 'yes' ? '../../docs/mirai-3/evidence/mi02-pilot-dry.json' : '../../docs/mirai-3/evidence/mi02-pilot-live-final2.json', import.meta.url), JSON.stringify({ ...out.live, recovery: out.recovery, preflight: out.preflight }, null, 1));
 } catch (e) { console.log('FAIL', e.stack.slice(0, 1500)); process.exitCode = 1; } finally { await db.$disconnect(); }

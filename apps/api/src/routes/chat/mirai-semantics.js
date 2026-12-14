@@ -30,5 +30,19 @@ export function semanticsHint(text, now = new Date()) {
   if (periods.length) parts.push(`periodos: ${periods.map((p) => `${p.label}=${p.from}..${p.to}`).join('; ')}`);
   if (refersToMine(text)) parts.push(`"mis"/"que registre" = el usuario autenticado (nunca pidas su id)${/tarea/.test(norm(text)) ? '; tareas: find_capabilities + run_capability projects_list_tasks con input {"assignee":"yo"}' : ''}`);
   if (refersToPrevious(text)) parts.push('"esos/los demas" = el ultimo resultado de la conversacion (usa su resultSetId; no repitas la consulta)');
+  if (/\b(a todos|a todas|todos los|todas las)\b/.test(norm(text)) && /\b(asigna\w*|cambia\w*|pon|ponles|actualiza\w*|marca\w*|mueve\w*)\b/.test(norm(text))) parts.push('cambio masivo: 1) show_query_result con module, entity y terms (tipo de equipo, marca) para obtener el resultSetId; 2) propose_action inventory.items.bulk_update con ese resultSetId y set (status, location o customField). No uses inventory_search');
+  if (/\b(grupo|campo)\b/.test(norm(text))) parts.push('"grupo"/"campo X" = campo personalizado: el nombre del campo es esa palabra y lo que sigue es el VALOR/opcion; busca el campo con use_module runly.inventory + inventory_catalogs {search:"grupo"} y, si el campo y la opcion existen, propon sin preguntar');
   return parts.length ? `Lectura determinista de la pregunta (hoy ${iso(now.getFullYear(), now.getMonth(), now.getDate())}): ${parts.join(' | ')}. Si una modificacion depende de una interpretacion dudosa, pide aclaracion antes de proponerla.` : null;
 }
+
+// The question is about the company's own records (not general knowledge): used to refuse an answer that no tool backed.
+const RECORDS = /\b(tareas?|inventarios?|equipos?|switch(es)?|computadoras?|laptops?|vehiculos?|camionetas?|compras?|ordenes? de compra|facturas?|proveedores?|contactos?|numeros? de serie|series?|archivos?|proyectos?|mantenimientos?)\b/;
+const ASKS = /\b(cuant[oa]s?|cuales|que|muestra(me)?|lista(me)?|busca(me)?|hay|tengo|tenemos|existe[n]?|mis|dame|dime)\b/;
+export const needsErpData = (text) => { const t = norm(text); return RECORDS.test(t) && ASKS.test(t); };
+// Tools that read nothing from the company: calling only these leaves a data answer unsupported.
+const NON_DATA = new Set(['use_module', 'find_capabilities', 'web_search']);
+export const hasDataEvidence = (toolLog = []) => toolLog.some((x) => x?.name && x.ok !== false && !x.error && !NON_DATA.has(x.name) && x.name !== 'propose_action');
+export const UNVERIFIED_TEXT = 'No pude verificar esto con los datos de Runly: en este turno no se consulto ninguna fuente, asi que no confirmo ni descarto nada. Vuelve a preguntarlo o revisalo en el modulo correspondiente.';
+
+// "busca el numero de serie SWX-002": the serial itself, only when it is introduced as a serial (never guessed from any token).
+export const serialInText = (text) => { const m = /\b(?:numero de serie|serie|serial|n\/s)\s*:?\s*([a-z0-9][a-z0-9._-]{3,60})\b/i.exec(norm(text)); return m && /\d/.test(m[1]) ? m[1].toUpperCase() : null; };

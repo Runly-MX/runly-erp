@@ -22,3 +22,12 @@ test('mine and previous-result references; the hint stays null when nothing appl
 test('"mis tareas" names the capability input that means the authenticated user', () => {
   assert.match(semanticsHint('cuales son mis tareas pendientes', new Date(2026, 11, 14)), /projects_list_tasks.*"assignee":"yo"/);
 });
+
+import { serialInText, needsErpData, hasDataEvidence } from '../mirai-semantics.js';
+test('bulk phrasing gets the two-step bulk hint; serials and data questions are detected without guessing', () => {
+  assert.match(semanticsHint('A todos los switches asignales el grupo Necesidades Aeropuerto'), /cambio masivo.*show_query_result.*bulk_update/);
+  assert.equal(semanticsHint('Cuantos switches tengo?'), null);
+  assert.equal(serialInText('Busca el numero de serie SWX-002'), 'SWX-002'); assert.equal(serialInText('el serial de mi laptop'), null);
+  assert.equal(needsErpData('Cuales son mis tareas pendientes?'), true); assert.equal(needsErpData('Hola, como estas?'), false);
+  assert.equal(hasDataEvidence([{ name: 'use_module', ok: true }, { name: 'run_capability', ok: false }]), false); assert.equal(hasDataEvidence([{ name: 'run_capability', ok: true }]), true);
+});

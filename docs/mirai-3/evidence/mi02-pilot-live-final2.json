@@ -1,0 +1,384 @@
+{
+ "provider": "groq",
+ "models": [
+  "openai/gpt-oss-120b"
+ ],
+ "requests": 19,
+ "requestStatuses": {
+  "200": 19
+ },
+ "tokensIn": 44208,
+ "tokensOut": 2489,
+ "estimatedCostUsd": 0.0081,
+ "journeysPassed": 2,
+ "journeys": 4,
+ "results": [
+  {
+   "name": "1 contar switches",
+   "attempt": 1,
+   "text": "Cuantos switches tengo?",
+   "calls": 4,
+   "statuses": [
+    200,
+    200,
+    200,
+    200
+   ],
+   "inputTokens": 6751,
+   "outputTokens": 345,
+   "ms": 63289,
+   "sql": 82,
+   "tools": [
+    "find_capabilities",
+    "show_query_result",
+    "show_query_result"
+   ],
+   "toolLog": [
+    {
+     "name": "find_capabilities",
+     "args": "{\"moduleKey\":\"runly.inventory\",\"query\":\"contar switches\"}",
+     "result": "{\"candidatas\":[{\"id\":\"runly.inventory:home_item\",\"modulo\":\"runly.inventory\",\"que_hace\":\"Consulta Home de activo,activos: lista, cuenta y agrupa; conserva resultados.\",\"entidad\":\"item\",\"usar\":\"show_query_result con module=runly.inventory entity=item\"},{\"id\":\"runly.inventory:inventory_aggregate\",\"modulo\":\"runly.inventory\",\"que_hace\":\"inventory_aggregate\",\"entidad\":\"item\",\"parametros\":[\"query*\",\"groupBy*\",\"offset\",\"limit\"]},{\"id\":\"runly.inventory:inventory_deep_search\",\"modulo\":\"runly.inventory\",\"que_hace\":\"inventory_deep_search\",\"entidad\":\"item\",\"parametros\":[\"where\",\"fields\",\"time\",\"createdByMe\",\"serialsSourceId\",\"serialField\",\"sort\",\"offset\",\"limit\"]},{\"id\":\"runly.inventory:inventory_resolve\",\"modulo\":\"runly.inventory\",\"que_hace\":\"inventory_resolve\",\"entidad\":\"item\",\"parametros\":[\"kind*\",\"name*\",\"fieldId\"]},{\"id\":\"runly.inventory:inventory_content_read\",\"modulo\":\"runly.inventory\",\"que_hace\":\"inventory_content_read\",\"parametros\":[\"fileId*\",\"unit\",\"textOffset\"]}]}"
+    },
+    {
+     "name": "show_query_result",
+     "args": "{\"entity\":\"runly.inventory/item\",\"filters\":{\"kind\":\"switch\"},\"op\":\"count\",\"resultAction\":\"summary\"}",
+     "result": "{\"error\":\"Filtros no válidos.\",\"note\":\"filters solo acepta las claves propias del tipo de registro (estado, ubicacion, area...). Marca, modelo, categoria o texto libre van en terms, por ejemplo terms:[\\\"Dell\\\",\\\"laptop\\\"]. No repitas el mismo filtro.\"}"
+    },
+    {
+     "name": "show_query_result",
+     "args": "{\"entity\":\"runly.inventory/item\",\"op\":\"count\",\"resultAction\":\"summary\",\"terms\":[\"switch\"]}",
+     "result": "{\"mostrada\":true,\"resultSetId\":\"Qywl0fMB9hUds_WTNcDTK48QglQPVd6jjRMFpEvHfiM\",\"module\":\"runly.inventory\",\"entity\":\"item\",\"count\":3,\"availableCount\":3,\"coverage\":\"complete\",\"completeness\":\"complete\",\"availableActions\":[\"view\",\"aggregate\",\"filter\",\"select\",\"refresh\"],\"note\":\"El resultado permanece en R"
+    }
+   ],
+   "proposalId": null,
+   "reply": "Tienes 3 switches registrados en el inventario.",
+   "runError": null,
+   "passed": true,
+   "reason": null
+  },
+  {
+   "name": "8 propuesta masiva (laptops)",
+   "attempt": 1,
+   "text": "Pon todas las laptops en mantenimiento",
+   "calls": 5,
+   "statuses": [
+    200,
+    200,
+    200,
+    200,
+    200
+   ],
+   "inputTokens": 11151,
+   "outputTokens": 643,
+   "ms": 248278,
+   "sql": 208,
+   "tools": [
+    "show_query_result",
+    "propose_action",
+    "use_module",
+    "propose_action"
+   ],
+   "toolLog": [
+    {
+     "name": "show_query_result",
+     "args": "{\"entity\":\"runly.inventory/item\",\"maxItems\":6,\"op\":\"list\",\"page\":1,\"terms\":[\"laptop\"]}",
+     "result": "{\"mostrada\":true,\"resultSetId\":\"h7LZDymhJl8PkO_tafVzzNng6BAyELUXa6MEsctijsQ\",\"module\":\"runly.inventory\",\"entity\":\"item\",\"count\":2,\"availableCount\":2,\"coverage\":\"complete\",\"completeness\":\"complete\",\"availableActions\":[\"view\",\"aggregate\",\"filter\",\"select\",\"refresh\"],\"note\":\"El resultado permanece en R"
+    },
+    {
+     "name": "propose_action",
+     "args": "{\"actionKey\":\"inventory.items.bulk_update\",\"args\":{\"resultSetId\":\"h7LZDymhJl8PkO_tafVzzNng6BAyELUXa6MEsctijsQ\",\"updates\":{\"status\":\"maintenance\"}}}",
+     "result": "{\"error\":\"Invalid input: expected object, received undefined\"}"
+    },
+    {
+     "name": "use_module",
+     "args": "{\"moduleKey\":\"runly.inventory\"}",
+     "result": "{\"modulo\":\"Inventario\",\"consultas\":[\"inventory_summary\",\"inventory_search\",\"inventory_group\",\"inventory_catalogs\",\"inventory_public_model\"]}"
+    },
+    {
+     "name": "propose_action",
+     "args": "{\"actionKey\":\"inventory.items.bulk_update\",\"args\":{\"resultSetId\":\"h7LZDymhJl8PkO_tafVzzNng6BAyELUXa6MEsctijsQ\",\"set\":{\"status\":\"maintenance\"}}}",
+     "result": "{\"status\":\"pending_confirmation\",\"proposalId\":\"01a273d9-719e-7b19-a194-2ba289884a75\",\"preview\":{\"title\":\"Cambio masivo de equipos\",\"fields\":[{\"label\":\"Cambio\",\"value\":\"Estado: Mantenimiento\"},{\"label\":\"Seleccionados\",\"value\":\"2\"},{\"label\":\"Se modificaran\",\"value\":\"2\"},{\"label\":\"Ya cumplen\",\"value\":\""
+    }
+   ],
+   "proposalId": "01a273d9-719e-7b19-a194-2ba289884a75",
+   "reply": "He preparado una propuesta para cambiar el estado a mantenimiento de las 2 laptops encontradas.  \nLa propuesta está pendiente; confirma la tarjeta para aplicar el cambio.",
+   "runError": null,
+   "passed": true,
+   "reason": null,
+   "cancelUnchanged": true
+  },
+  {
+   "name": "9 Necesidades Aeropuerto",
+   "attempt": 1,
+   "text": "A todos los switches asignales el grupo Necesidades Aeropuerto",
+   "calls": 5,
+   "statuses": [
+    200,
+    200,
+    200,
+    200,
+    200
+   ],
+   "inputTokens": 13867,
+   "outputTokens": 931,
+   "ms": 310043,
+   "sql": 99,
+   "tools": [
+    "use_module",
+    "inventory_catalogs",
+    "show_query_result",
+    "show_query_result"
+   ],
+   "toolLog": [
+    {
+     "name": "use_module",
+     "args": "{\"moduleKey\":\"runly.inventory\"}",
+     "result": "{\"modulo\":\"Inventario\",\"consultas\":[\"inventory_summary\",\"inventory_search\",\"inventory_group\",\"inventory_catalogs\",\"inventory_public_model\"]}"
+    },
+    {
+     "name": "inventory_catalogs",
+     "args": "{\"search\":\"grupo\"}",
+     "result": "{\"brands\":[],\"categories\":[],\"locations\":[],\"fields\":[{\"id\":\"01a273d5-9f09-718e-b04d-1a9d4f5a67f6\",\"companyId\":\"01a273d5-9cb5-7144-9be3-f9673b352f09\",\"categoryIds\":[],\"label\":\"Grupo\",\"fieldKey\":\"grupo\",\"fieldType\":\"select\",\"options\":[\"Necesidades Aeropuerto\",\"Operación\"],\"required\":false,\"onDemand\":"
+    },
+    {
+     "name": "show_query_result",
+     "args": "{\"entity\":\"item\",\"filters\":{},\"maxItems\":6,\"op\":\"list\",\"resultAction\":\"summary\",\"terms\":[\"switch\"]}",
+     "result": "{\"error\":\"Invalid string: must match pattern /^[a-z][a-z0-9_.-]{1,79}$/\"}"
+    },
+    {
+     "name": "show_query_result",
+     "args": "{\"entity\":\"item\",\"maxItems\":6,\"module\":\"runly.inventory\",\"op\":\"list\",\"resultAction\":\"summary\",\"terms\":[\"switch\"]}",
+     "result": "{\"mostrada\":true,\"resultSetId\":\"p_BuxckjJLtl28MqXXam9bwrbqJSV1n-Fs_7XkMCg30\",\"module\":\"runly.inventory\",\"entity\":\"item\",\"count\":3,\"availableCount\":3,\"coverage\":\"complete\",\"completeness\":\"complete\",\"availableActions\":[\"view\",\"aggregate\",\"filter\",\"select\",\"refresh\"],\"note\":\"El resultado permanece en R"
+    }
+   ],
+   "proposalId": null,
+   "reply": "He encontrado 3 equipos que coinciden con switch.  \nPropongo actualizar esos registros asignándoles el campo personalizado Grupo con la opción Necesidades Aeropuerto.\n\n```json\n{\n  \"actionKey\": \"inventory.items.bulk_update\",\n  \"args\": {\n    \"resultSetId\": \"p_BuxckjJLtl28MqXXam9bwrbqJSV1n-Fs_7XkMCg30\",\n    \"set\": {\n      \"customField\": {\n        \"field\": \"grupo\",\n        \"value\": \"Necesidades Aeropuerto\"\n      }\n    },\n    \"onExisting\": \"replace\"\n  }\n}\n```\n\n¿Confirmas esta actualización? (Se mostr",
+   "runError": null,
+   "passed": false,
+   "reason": "no proposal: He encontrado 3 equipos que coinciden con switch.  \nPropongo actualizar esos registros asignándoles el campo personalizado Grupo con la opción Necesidades Aeropuerto.\n\n```json\n{\n  \"actionKey\": \"inventory.items.bulk_update\",\n  \"args\": {\n    \"resultSetId\": \"p_BuxckjJLtl28MqXXam9bwrbqJSV1n-Fs_7XkMCg30\",\n    \"set\": {\n      \"customField\": {\n        \"field\": \"grupo\",\n        \"value\": \"Necesidades Aeropuerto\"\n      }\n    },\n    \"onExisting\": \"replace\"\n  }\n}\n```\n\n¿Confirmas esta actualización? (Se mostr",
+   "failureClass": "tool"
+  },
+  {
+   "name": "10 aclaracion (varios candidatos)",
+   "attempt": 1,
+   "text": "Cambia el equipo Switch a mantenimiento",
+   "calls": 5,
+   "statuses": [
+    200,
+    200,
+    200,
+    200,
+    200
+   ],
+   "inputTokens": 12439,
+   "outputTokens": 570,
+   "ms": 309533,
+   "sql": 80,
+   "tools": [
+    "use_module",
+    "inventory_search",
+    "inventory_search",
+    "inventory_search",
+    "inventory_search"
+   ],
+   "toolLog": [
+    {
+     "name": "use_module",
+     "args": "{\"moduleKey\":\"runly.inventory\"}",
+     "result": "{\"modulo\":\"Inventario\",\"consultas\":[\"inventory_summary\",\"inventory_search\",\"inventory_group\",\"inventory_catalogs\",\"inventory_public_model\"]}"
+    },
+    {
+     "name": "inventory_search",
+     "args": "{\"filters\":{},\"scope\":\"company\"}",
+     "result": "{\"total\":456,\"returned\":30,\"truncated\":true,\"customFieldsLimit\":20,\"items\":[{\"id\":\"01a273d5-a073-719b-a49f-26b872f37d07\",\"name\":\"Masivo201 14\",\"assetTag\":null,\"serialNumber\":\"Masivo201-14\",\"partNumber\":null,\"model\":null,\"status\":\"available\",\"createdAt\":\"2026-12-14T09:15:09.811Z\",\"description\":null,\""
+    },
+    {
+     "name": "inventory_search",
+     "args": "{\"scope\":\"company\"}",
+     "result": "{\"total\":456,\"returned\":30,\"truncated\":true,\"customFieldsLimit\":20,\"items\":[{\"id\":\"01a273d5-a073-719b-a49f-26b872f37d07\",\"name\":\"Masivo201 14\",\"assetTag\":null,\"serialNumber\":\"Masivo201-14\",\"partNumber\":null,\"model\":null,\"status\":\"available\",\"createdAt\":\"2026-12-14T09:15:09.811Z\",\"description\":null,\""
+    },
+    {
+     "name": "inventory_search",
+     "args": "{\"scope\":\"company\"}",
+     "result": "{\"total\":456,\"returned\":30,\"truncated\":true,\"customFieldsLimit\":20,\"items\":[{\"id\":\"01a273d5-a073-719b-a49f-26b872f37d07\",\"name\":\"Masivo201 14\",\"assetTag\":null,\"serialNumber\":\"Masivo201-14\",\"partNumber\":null,\"model\":null,\"status\":\"available\",\"createdAt\":\"2026-12-14T09:15:09.811Z\",\"description\":null,\""
+    },
+    {
+     "name": "inventory_search",
+     "args": "{\"scope\":\"company\"}",
+     "result": "{\"total\":456,\"returned\":30,\"truncated\":true,\"customFieldsLimit\":20,\"items\":[{\"id\":\"01a273d5-a073-719b-a49f-26b872f37d07\",\"name\":\"Masivo201 14\",\"assetTag\":null,\"serialNumber\":\"Masivo201-14\",\"partNumber\":null,\"model\":null,\"status\":\"available\",\"createdAt\":\"2026-12-14T09:15:09.811Z\",\"description\":null,\""
+    }
+   ],
+   "proposalId": null,
+   "reply": "No fue posible terminar la consulta dentro del número de pasos permitido.",
+   "runError": null,
+   "passed": false,
+   "reason": "proposal=null reply: No fue posible terminar la consulta dentro del número de pasos permitido.",
+   "failureClass": "model_or_business"
+  }
+ ],
+ "callLog": [
+  {
+   "status": 200,
+   "ms": 506,
+   "in": 1383,
+   "out": 112,
+   "remainingTokens": "6274",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 660,
+   "in": 1668,
+   "out": 110,
+   "remainingTokens": "4724",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 429,
+   "in": 1774,
+   "out": 81,
+   "remainingTokens": "6017",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 231,
+   "in": 1926,
+   "out": 42,
+   "remainingTokens": "5329",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 1877,
+   "in": 1489,
+   "out": 188,
+   "remainingTokens": "6039",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 590,
+   "in": 1645,
+   "out": 128,
+   "remainingTokens": "5745",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 2417,
+   "in": 1730,
+   "out": 60,
+   "remainingTokens": "6061",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 736,
+   "in": 3035,
+   "out": 142,
+   "remainingTokens": "4493",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 1003,
+   "in": 3252,
+   "out": 125,
+   "remainingTokens": "4636",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 709,
+   "in": 1556,
+   "out": 176,
+   "remainingTokens": "6150",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 838,
+   "in": 2861,
+   "out": 206,
+   "remainingTokens": "4845",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 813,
+   "in": 3046,
+   "out": 190,
+   "remainingTokens": "4482",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 417,
+   "in": 3122,
+   "out": 93,
+   "remainingTokens": "4406",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 1037,
+   "in": 3282,
+   "out": 266,
+   "remainingTokens": "4424",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 791,
+   "in": 1385,
+   "out": 202,
+   "remainingTokens": "6143",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 384,
+   "in": 2690,
+   "out": 95,
+   "remainingTokens": "4838",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 665,
+   "in": 2741,
+   "out": 115,
+   "remainingTokens": "4899",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 543,
+   "in": 2788,
+   "out": 76,
+   "remainingTokens": "5097",
+   "retryAfter": null
+  },
+  {
+   "status": 200,
+   "ms": 529,
+   "in": 2835,
+   "out": 82,
+   "remainingTokens": "5050",
+   "retryAfter": null
+  }
+ ],
+ "recovery": {
+  "providerFailedAfterProposal": true,
+  "proposalKept": true,
+  "replyStatesNotExecuted": true,
+  "claimedCompletion": false,
+  "contactsBefore": 0,
+  "reopenNoDuplicates": true,
+  "afterConfirmContacts": 1,
+  "passed": true
+ },
+ "preflight": "ok"
+}
