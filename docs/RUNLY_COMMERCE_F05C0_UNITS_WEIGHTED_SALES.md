@@ -445,3 +445,27 @@ Un cupo fraccionario concedido DESPUES del respaldo no existe en el Edge restaur
 | Rendimiento | APTO CON CONDICIONES: IPC y componentes bajo 300 ms; corrida integral release pendiente de certificacion |
 
 **Cierre de F05-C0: APTO CON CONDICIONES en desarrollo y laboratorio.** Las garantias criticas de integridad (sin duplicar dinero, stock ni autoridad en ventas, devoluciones, delegaciones, contingencia, recuperacion y resultados desconocidos) estan demostradas. Siguen separados y sin cerrar: certificacion fisica y metrologica, compatibilidad con Edge/central anteriores, distribucion y piloto (NO APTO), CP0 residual de Ticket Designer, F05-A Commerce Analytics, conversion entre unidad base y comercial, y B3-19/S8.
+
+## 18. Entrega 1 - Commercial Foundation Closeout (registro de continuidad, 2026-12-15, commits locales sin push)
+
+Punto de partida `ff7ad96aa`. Este registro es el unico de continuidad de la Entrega 1; actualizarlo en lugar de crear otro.
+
+### 18.1 Hecho y verificado
+
+| Tema | Evidencia | Commit |
+|---|---|---|
+| D5c/D5d recuperacion con cupo posterior al respaldo: nota obligatoria (400), reintento antes de re-conceder deja la venta retenida, tras re-conceder el cupo un reintento la aplica una vez (1 orden, 1 movimiento), segundo reintento 409, resoluciones auditadas. Sin cambios de producto | `edge-permanent-lab` D5d, PASS (cajas Windows reales) | `2bde0ca97` |
+| D5e sin autoridad: un cupo de 100000 kg se rechaza (409 INSUFFICIENT_STOCK), nada se reserva, la venta sigue retenida con su motivo y recuperable | `edge-permanent-lab` D5e, PASS | `7fd6c1dd8` |
+| R06 central (online): cancelacion comercial de venta confirmada. Registro independiente `pos_sale_cancellation` (unico por venta), mismo folio visible (el comprobante CANCELLATION repite el folio; el indice unico lo excluye como REPRINT), leyenda CANCELADO, motivo obligatorio, permiso `pos.sales.cancel`, compensacion completa por el motor de devoluciones (efectivo de la caja ABIERTA, existencias, asignaciones), referencia manual para pagos externos, idempotente y sin carrera. Ventas con devoluciones previas, ya canceladas o con autoridad DEVICE/EDGE se rechazan | `apps/api/scripts/verify-pos-cancellation.mjs` (base desechable, todas las migraciones desde cero): 4/4 cancelacion, 13/13 retail, devoluciones 4/4 + 4/4, local-identity 56/56 | `6a6aefdee` |
+| R06 UI: Cancelar venta desde el detalle (resumen, motivo, referencias, caja abierta, comprobante), CANCELADO en historial y detalle | lint, `build-web` | `3ebda238f` |
+| R08 central (online): politica `pos_print_policy` terminal > sucursal > empresa, obligacion derivada del comprobante (se crea en la misma transaccion que la operacion, sin ventana), estados PENDING/QUEUED/FAILED, ejemplares contados por trabajos SUBMITTED (nunca se afirma salida fisica), excepciones auditadas `pos.print.exception`, una falla no toca la venta | `pos-print-policy-postgres.test.js` 4/4 | `3eb09c226` |
+| R08 UI: pestana Impresion en la administracion POS y banner de pendientes en Caja (imprimir, excepcion) | lint, `build-web` | `5ae5d4a37` |
+
+### 18.2 NO hecho (siguiente accion marcada con >)
+
+- > R06 en Edge permanente, Edge hibrido y POS autonomo Windows: no existe contrato de cancelacion en el sobre `runly.commerce` ni en Rust; la cancelacion central rechaza ventas con autoridad DEVICE/EDGE, asi que permanecen BLOQUEADAS. Contingencia sigue bloqueada.
+- R08 offline: la politica no se distribuye todavia a Edge/POS autonomo (cola `print_job` con origen AUTO en Rust sin cambios); impresora principal/alternativa son datos de la politica, aun no los consume ningun transporte; permiso de reimpresion no restringido.
+- Devoluciones con binario Windows y proxy de perdida; ESC/POS fraccionario contra receptor controlado; mediciones release integrales.
+- Ticket Designer CP0 (editor en Edge permanente, disenos de cancelacion/corte, impresion de prueba, versiones historicas, reimpresion tras cambio de plantilla y logotipo). Hoy el comprobante CANCELLATION usa el layout compartido, no una plantilla del disenador.
+- R01-R05, R07, R09 (matriz de compatibilidad): solo inspeccion previa, sin trabajo nuevo.
+- Migraciones `20270221000000` y `20270222000000` probadas solo en base desechable; B3-19/S8 sigue abierto.
