@@ -1356,6 +1356,12 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 71,
   },
+  "pos.sales.cancel": {
+    displayNameEs: "Cancelar ventas confirmadas POS",
+    descriptionEs: "Permite cancelar una venta confirmada conservando su folio, con motivo y compensación de caja e inventario.",
+    groupKey: "pos",
+    order: 71,
+  },
   "pos.discounts.apply": {
     displayNameEs: "Autorizar descuentos POS",
     descriptionEs: "Permite aplicar descuentos auditados por línea.",

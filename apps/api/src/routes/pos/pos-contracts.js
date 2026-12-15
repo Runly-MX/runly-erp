@@ -73,6 +73,8 @@ export const commandSchemas = {
   refund: z.object({ expectedVersion: version, reason, sessionId: id,
     lines: z.array(z.object({ orderLineId: id, quantity, restock: z.boolean() }).strict()).max(100),
     payments: z.array(z.object({ paymentId: id, amount: positiveCash, reference: z.string().trim().max(120).optional() }).strict()).min(1).max(100) }).strict(),
+  cancelSale: z.object({ expectedVersion: version, reason, sessionId: id,
+    references: z.array(z.object({ paymentId: id, reference: z.string().trim().min(1).max(120) }).strict()).max(100).default([]) }).strict(),
   openSession: z.object({ outletId: id, terminalId: id, openingCashAmount: cash.default('0.00'), notes: note }).strict(),
   closeSession: z.object({ countedCashAmount: cash, notes: note }).strict(),
   cashMovement: z.object({ kind: z.enum(['IN', 'OUT']), amount: positiveCash, reason }).strict(),

@@ -4,6 +4,7 @@ import { createPosRecoveryStore } from './pos-recovery-store.js';
 import { createPosRecoveryOrders } from './pos-recovery-orders.js';
 import { createPosPaymentService } from './pos-payment-service.js';
 import { createPosRefundService } from './pos-refund-service.js';
+import { createPosCancellationService } from './pos-cancellation-service.js';
 import { createPosRecoverySessions } from './pos-recovery-sessions.js';
 import {createPosRestaurantService} from './pos-restaurant-service.js';
 import {createPosPreparationService} from './pos-preparation-service.js';
@@ -20,7 +21,7 @@ export function createPosRecoveryService({ prisma }) {
   const allocations=createPosAllocationsService({commands,store});
   const kitchenPrint=createPosKitchenPrintService({commands,store,preparation});
   const handlers = { ...createPosRecoveryOrders({ commands, store }), ...createPosPaymentService({ commands, store }),
-    ...createPosRefundService({ commands, store }), ...sessions,...restaurant,...preparation,...allocations,
+    ...createPosRefundService({ commands, store }), ...createPosCancellationService({ commands, store }), ...sessions,...restaurant,...preparation,...allocations,
     kitchenPrint:(tx,ctx,data,{ticketId})=>kitchenPrint.create(tx,ctx,{...data,ticketId}) };
 
   async function execute(action, ctx, input, params = {}, key) {
@@ -58,7 +59,7 @@ export function createPosRecoveryService({ prisma }) {
         takeOrders:Boolean(outlet&&['RESTAURANT','HYBRID'].includes(outlet.mode)&&allowed('pos.orders.create','pos.comandas.create','pos.caja.operate')),
         charge: allowed('pos.payments.create','pos.caja.operate')||tableCharge,tableCharge,
         openSession: allowed('pos.sessions.manage','pos.caja.operate'), closeSession: allowed('pos.sessions.manage','pos.caja.close'),
-        refund: allowed('pos.refunds.create'), discount: allowed('pos.discounts.apply'),
+        refund: allowed('pos.refunds.create'), cancelSale: allowed('pos.sales.cancel'), discount: allowed('pos.discounts.apply'),
         kitchenOperate: allowed('pos.stations.manage','pos.cocina.operate'), floorPlanner: allowed('pos.floor.manage','pos.admin.update'),
       }, contractVersion: 'pos-recovery-v1', activation: { phase: 4, trackedStockSales: true, retailBackendReady: true, retailUiReady: true,restaurantBackendReady:true,restaurantUiReady:false },
     });

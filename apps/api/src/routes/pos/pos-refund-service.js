@@ -3,7 +3,8 @@ import {createPosAllocationsService} from './pos-allocations-service.js';
 import { amount, decimal, fail, json, money, sum } from './pos-contracts.js';
 
 export function createPosRefundService({ commands, store }) {
-  async function refund(tx, ctx, data, { orderId }) {
+  // `cancel` (R06): the same compensation as a full refund, but the document is the sale's CANCELLATION receipt, not a new REFUND folio.
+  async function refundCore(tx, ctx, data, { orderId }, cancel = null) {
     const initial = await store.row(tx, 'posOrder', ctx.companyId, orderId);
     const session = await store.session(tx, ctx.companyId, data.sessionId, initial.outletId);
     const value = await store.order(tx, ctx.companyId, orderId, data.expectedVersion);
@@ -58,11 +59,11 @@ export function createPosRefundService({ commands, store }) {
       ...(closedSale && refundedAmount.eq(value.paidAmount) ? { status: 'REFUNDED' } : {}),
     });
     const document = await tx.posRefund.findUnique({ where: { id: created.id }, include: { lines: true, payments: true } });
-    const receipt = await store.receipt(tx, value, 'REFUND', { refund: document });
+    const receipt = cancel ? await store.cancellationReceipt(tx, value, { refund: document, reason: data.reason }) : await store.receipt(tx, value, 'REFUND', { refund: document });
     const after = { refund: json({ ...document, status: 'COMPLETED' }), order: await store.dto(tx, ctx.companyId, orderId), receiptId: receipt.id };
     await commands.audit(tx, { ...ctx, entityType: 'PosRefund', entityId: created.id, action: 'pos.refund.create', before: value, after,
       metadata:{attributionBefore,attributionAfter:await tx.posPaymentAllocation.findMany({where:{companyId:ctx.companyId,orderId}})} });
     return after;
   }
-  return { refund };
+  return { refund: (tx, ctx, data, params) => refundCore(tx, ctx, data, params), refundCore };
 }

@@ -81,8 +81,9 @@ export function layoutReceipt(model, columns) {
   push(wrap(h.businessName, w).map((x) => center(x, w)), 1)
   for (const v of [h.address, h.phone, h.taxId ? `RFC ${h.taxId}` : null, h.outletName]) push(wrap(v, w).map((x) => center(x, w)))
   rule()
-  const title = { SALE: 'VENTA', REFUND: 'DEVOLUCION', CASH_CLOSE: 'CORTE DE CAJA' }[model.kind] ?? 'DOCUMENTO'
+  const title = { SALE: 'VENTA', REFUND: 'DEVOLUCION', CANCELLATION: 'VENTA CANCELADA', CASH_CLOSE: 'CORTE DE CAJA' }[model.kind] ?? 'DOCUMENTO'
   push([center(title, w)], 1)
+  if (model.kind === 'CANCELLATION') push([center('*** CANCELADO ***', w)], 1)
   if (model.copy) push([center('*** COPIA ***', w)], 1)
   if (model.copy && model.copyNote) push(wrap(model.copyNote, w).map((x) => center(x, w)))
   push(pair('Folio', model.folio?.text ?? '', w), 1)
@@ -162,9 +163,10 @@ export function modelFromServerDocument(doc, { copy = false, profile = null } = 
   const h = doc.header ?? {}, p = profile ?? {}
   const issued = h.issuedAt ? new Date(h.issuedAt) : null
   return {
-    kind: doc.kind === 'REFUND' ? 'REFUND' : 'SALE', copy,
-    folio: h.folioText ? { text: h.folioText, legacyRef: `#${h.receiptNumber}` } : { text: `#${h.receiptNumber}`, legacyRef: null },
-    refs: h.orderNumber != null ? [['Orden', `#${h.orderNumber}`]] : [],
+    kind: ['REFUND', 'CANCELLATION'].includes(doc.kind) ? doc.kind : 'SALE', copy,
+    // A cancellation shows the folio of the sale it cancels; a legacy sale without a series shows its own receipt number.
+    folio: h.folioText ? { text: h.folioText, legacyRef: doc.kind === 'CANCELLATION' ? null : `#${h.receiptNumber}` } : { text: `#${doc.kind === 'CANCELLATION' ? (h.originalReceiptNumber ?? h.receiptNumber) : h.receiptNumber}`, legacyRef: null },
+    refs: [...(h.orderNumber != null ? [['Orden', `#${h.orderNumber}`]] : []), ...(doc.cancellation?.reason ? [['Motivo', doc.cancellation.reason]] : [])],
     // eslint-disable-next-line no-restricted-syntax -- an historical document without a stored local time: the UTC value is shown and labelled UTC on purpose
     localTime: issued && !Number.isNaN(issued.getTime()) ? `${issued.toISOString().slice(0, 16).replace('T', ' ')} UTC` : null,
     header: { businessName: p.businessName ?? h.companyName ?? 'Comprobante historico', address: p.address ?? null, phone: p.phone ?? null, taxId: p.taxId ?? null, outletName: h.outletName ?? null, terminalName: h.terminalName ?? null, cashierName: null, logo: null },

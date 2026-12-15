@@ -5,11 +5,11 @@ import {profileFields} from './pos-receipt-profile-service.js';
 export function createPosReceiptDocuments() {
   function project(receipt, metadata={}) {
     const snapshot=receipt.payload,order=snapshot?.order??(snapshot?.id===receipt.orderId?snapshot:null);
-    if(!order?.lines || !order.payments || !['SALE','REFUND','REPRINT'].includes(receipt.kind))return null;
+    if(!order?.lines || !order.payments || !['SALE','REFUND','REPRINT','CANCELLATION'].includes(receipt.kind))return null;
     if(receipt.orderId&&order.id!==receipt.orderId)return null;
-    if(receipt.kind!=='REFUND'&&!['PAID','REFUNDED'].includes(order.status))return null;
+    if(!['REFUND','CANCELLATION'].includes(receipt.kind)&&!['PAID','REFUNDED'].includes(order.status))return null;
     const refund=snapshot.refund;
-    if(receipt.kind==='REFUND'&&!refund?.lines)return null;
+    if(['REFUND','CANCELLATION'].includes(receipt.kind)&&!refund?.lines)return null;
     const line=(l,returned)=>({orderLineId:l.id,productId:l.productId,variantId:l.variantId??null,
       name:l.productName,variantLabel:l.variantLabel??null,sku:l.sku??null,
       quantity:decimal(returned?.quantity??l.quantity).toFixed(3),unitPrice:amount(l.unitPrice),discountAmount:returned?null:amount(l.discountAmount??0),
@@ -28,8 +28,8 @@ export function createPosReceiptDocuments() {
     });
     return json({schemaVersion:1,kind:receipt.kind==='REPRINT'?'SALE':receipt.kind,copy:receipt.kind==='REPRINT',header:{companyId:receipt.companyId,companyName:metadata.companyName??null,
       outletId:order.outletId,outletName:metadata.outletName??null,terminalId:metadata.terminalId??order.terminalId??null,terminalName:metadata.terminalName??null,
-      receiptNumber:receipt.receiptNumber,orderId:order.id,orderNumber:order.orderNumber,currency:order.currency??null,issuedAt:receipt.createdAt},
-      lines,payments,refundId:refund?.id??null,
+      receiptNumber:receipt.receiptNumber,originalReceiptNumber:snapshot.originalReceiptNumber??null,orderId:order.id,orderNumber:order.orderNumber,currency:order.currency??null,issuedAt:receipt.createdAt},
+      lines,payments,refundId:refund?.id??null,cancellation:receipt.kind==='CANCELLATION'?{reason:snapshot.reason??refund?.reason??null}:null,
       totals:{subtotalAmount:refund?amount(lines.length?sum(lines,'subtotalAmount'):refund.amount):amount(order.subtotalAmount),taxAmount:refund?amount(sum(lines,'taxAmount')):amount(order.taxAmount),
         totalAmount:refund?amount(refund.amount):amount(order.totalAmount),capturedAmount:amount(order.paidAmount),refundedAmount:amount(order.refundedAmount??0),
         netPaidAmount:amount(decimal(order.paidAmount).minus(order.refundedAmount??0)),

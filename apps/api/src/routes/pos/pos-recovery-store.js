@@ -73,12 +73,13 @@ export function createPosRecoveryStore({ commands, prisma }) {
 
   async function dto(tx, companyId, id) {
     const value = await row(tx, 'posOrder', companyId, id);
-    const [lines, guests, payments, receipts, refunds] = await Promise.all([
+    const [lines, guests, payments, receipts, refunds, cancellation] = await Promise.all([
       tx.posOrderLine.findMany({ where: { orderId: id }, orderBy: { createdAt: 'asc' }, include: { modifiers: true } }),
       tx.posGuestSeat.findMany({ where: { orderId: id }, orderBy: { position: 'asc' } }),
       tx.posPayment.findMany({ where: { orderId: id, companyId }, orderBy: { paidAt: 'asc' } }),
       tx.posReceipt.findMany({ where: { orderId: id, companyId }, orderBy: { createdAt: 'asc' } }),
       tx.posRefund.findMany({ where: { orderId: id, companyId }, include: { lines: true, payments: true } }),
+      tx.posSaleCancellation.findUnique({ where: { orderId: id } }),
     ]);
     const net = decimal(value.paidAmount).minus(value.refundedAmount);
     const remaining = ['PAID','CANCELLED','REFUNDED'].includes(value.status) ? decimal(0) : decimal(value.totalAmount).minus(net);
@@ -87,7 +88,7 @@ export function createPosRecoveryStore({ commands, prisma }) {
     const dispatches=await tx.posKitchenDispatch.findMany({where:{companyId,orderId:id},orderBy:{sequence:'asc'}});
     return commerceDto({ ...value, lines, guests, payments, refunds, table, dispatches, waiterName: waiter?.displayName ?? null,
       receipts:receipts.map(({id,receiptNumber,folioText,kind,createdAt})=>({id,receiptNumber,folioText:folioText??null,kind,createdAt})),
-      historicalCurrencyUnknown: !value.currency,
+      historicalCurrencyUnknown: !value.currency, cancellation: cancellation ? { id: cancellation.id, reason: cancellation.reason, folioText: cancellation.folioText, createdAt: cancellation.createdAt, createdById: cancellation.createdById } : null,
       refundedAmount: amount(value.refundedAmount), netPaidAmount: amount(net), remainingAmount: amount(remaining),
       refundStatus: decimal(value.refundedAmount).eq(0) ? 'NONE' : (decimal(value.refundedAmount).eq(value.paidAmount) ? 'FULL' : 'PARTIAL'),
       receiptId: receipts.find((r) => r.kind === 'SALE')?.id ?? null,
@@ -125,6 +126,18 @@ export function createPosRecoveryStore({ commands, prisma }) {
       ...(folio ? { seriesId: folio.seriesId, folioNumber: folio.number, folioText: folio.text } : {}),
       payload: await createPosReceiptDocuments().snapshot(tx,await dto(tx,value.companyId,value.id),kind,(last?.receiptNumber??0)+1,extra),
     } });
+  }
+
+  /** R06: the cancellation document keeps the folio of the sale it cancels (no new series folio is consumed). */
+  async function cancellationReceipt(tx, value, extra) {
+    await commands.lock(tx, `receipt:${value.companyId}`);
+    const original = await tx.posReceipt.findFirst({ where: { companyId: value.companyId, orderId: value.id, kind: 'SALE' }, orderBy: { receiptNumber: 'asc' } });
+    if (!original) fail('RECONCILIATION_REQUIRED', 'La venta no tiene comprobante original.');
+    const last = await tx.posReceipt.findFirst({ where: { companyId: value.companyId }, orderBy: { receiptNumber: 'desc' } });
+    const number = (last?.receiptNumber ?? 0) + 1;
+    return tx.posReceipt.create({ data: { companyId: value.companyId, orderId: value.id, receiptNumber: number, kind: 'CANCELLATION', printedCount: 0,
+      seriesId: original.seriesId, folioNumber: original.folioNumber, folioText: original.folioText, sourceReceiptId: original.id,
+      payload: await createPosReceiptDocuments().snapshot(tx, await dto(tx, value.companyId, value.id), 'CANCELLATION', number, { ...extra, originalReceiptNumber: original.receiptNumber }) } });
   }
 
   async function releaseTable(tx, value, status) {
@@ -165,6 +178,6 @@ export function createPosRecoveryStore({ commands, prisma }) {
   }
 
 
-  return { row, order, editOrder, knownCurrency, editable, settings, session, shift, dto, recalculate, advanceOrder, receipt, releaseTable, assertAvailable, stockGate, stockReversal, stockSale: ledger.sale, lockStockLines: ledger.lockItems,
+  return { row, order, editOrder, knownCurrency, editable, settings, session, shift, dto, recalculate, advanceOrder, receipt, cancellationReceipt, releaseTable, assertAvailable, stockGate, stockReversal, stockSale: ledger.sale, lockStockLines: ledger.lockItems,
     amount, decimal, money, sum, lineTotals };
 }

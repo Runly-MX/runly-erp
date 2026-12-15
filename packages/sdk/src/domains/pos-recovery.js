@@ -56,6 +56,7 @@ export function createPosRecoveryDomain({ request, withAuthHeaders, toQueryStrin
     addPayment: (id, data, token, options) => write(`/orders/${path(id)}/payments`, data, token, options),
     cancel: (id, data, token, options) => write(`/orders/${path(id)}/cancel`, data, token, options),
     refund: (id, data, token, options) => write(`/orders/${path(id)}/refunds`, data, token, options),
+    cancelSale: (id, data, token, options) => write(`/orders/${path(id)}/cancel-sale`, data, token, options),
     openSession: (data, token, options) => write('/sessions/open', data, token, options),
     expectedCash: (id, token) => get(`/sessions/${path(id)}/expected-cash`, token),
     closeSession: (id, data, token, options) => write(`/sessions/${path(id)}/close`, data, token, options),
