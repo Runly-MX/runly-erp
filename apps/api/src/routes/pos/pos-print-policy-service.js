@@ -11,6 +11,23 @@ export const printPolicySchema = z.object({ scope: z.enum(['COMPANY', 'OUTLET', 
 export const printExceptionSchema = z.object({ reason: z.string().trim().min(5).max(500) }).strict();
 export const DEFAULT_PRINT_POLICY = Object.freeze({ mandatorySale: false, mandatoryCancellation: false, mandatoryRefund: false, copies: 1, primaryPrinter: null, fallbackPrinter: null });
 
+const resolveRows = (rows, { outletId, terminalId }) => {
+  const hit = rows.find((r) => r.scope === 'TERMINAL' && r.terminalId === terminalId) ?? rows.find((r) => r.scope === 'OUTLET' && r.outletId === outletId) ?? rows.find((r) => r.scope === 'COMPANY');
+  return hit ? { ...DEFAULT_PRINT_POLICY, ...hit, source: hit.scope } : { ...DEFAULT_PRINT_POLICY, source: 'DEFAULT' };
+};
+
+/**
+ * The effective policy of one terminal as it travels signed inside an offline grant (null when the company has no policy rows).
+ * `version` is the newest `updatedAt` (ms) of the company's rows: saving any policy raises it, so a terminal that already holds
+ * a newer one never takes an older grant's copy. shortcut: deleting rows lowers nothing, there is no delete route today.
+ */
+export function printPolicyClaim(rows, target) {
+  if (!rows.length) return null;
+  const p = resolveRows(rows, target);
+  return { version: Math.max(...rows.map((r) => new Date(r.updatedAt).getTime())), mandatory: { SALE: p.mandatorySale, CANCELLATION: p.mandatoryCancellation, REFUND: p.mandatoryRefund },
+    copies: p.copies, primaryPrinter: p.primaryPrinter ?? null, fallbackPrinter: p.fallbackPrinter ?? null };
+}
+
 /**
  * R08: mandatory printing. Precedence terminal > outlet > company > default (nothing mandatory). The obligation is derived from the
  * receipt, which is created in the same transaction as the commercial operation, so no print job has to exist for it to be tracked:
@@ -20,10 +37,7 @@ export const DEFAULT_PRINT_POLICY = Object.freeze({ mandatorySale: false, mandat
 export function createPosPrintPolicyService({ prisma }) {
   const commands = createPosCommandService({ prisma });
 
-  const resolveFrom = (rows, { outletId, terminalId }) => {
-    const hit = rows.find((r) => r.scope === 'TERMINAL' && r.terminalId === terminalId) ?? rows.find((r) => r.scope === 'OUTLET' && r.outletId === outletId) ?? rows.find((r) => r.scope === 'COMPANY');
-    return hit ? { ...DEFAULT_PRINT_POLICY, ...hit, source: hit.scope } : { ...DEFAULT_PRINT_POLICY, source: 'DEFAULT' };
-  };
+  const resolveFrom = resolveRows;
   const resolve = async (db, companyId, target) => resolveFrom(await db.posPrintPolicy.findMany({ where: { companyId } }), target);
 
   async function list(companyId) {

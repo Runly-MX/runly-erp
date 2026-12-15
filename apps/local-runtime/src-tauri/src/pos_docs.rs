@@ -36,6 +36,9 @@ impl Runtime {
             // F04-C: configuring how readers deliver codes is device configuration; every operator reads the profile in use.
             "scanProfileSave" | "scanProfileDisable" | "scanTest" => ("printer.manage", "create"),
             "scanProfiles" => ("receipt.read", "read"),
+            // R08: the printing policy in force on this register (read) and its local administration (Edge-owned only).
+            "printPolicy" => ("receipt.read", "read"),
+            "printPolicySet" => ("printer.manage", "create"),
             // F05-B: templates installed on this register; a test print of one needs its own capability.
             "templates" => ("receipt.read", "read"),
             "templateTest" => ("receipt.designTest", "create"),
@@ -60,6 +63,16 @@ impl Runtime {
             "printer" => json!({ "ok": true, "printer": st.printer_get(&st.conn, &who)? }),
             "devices" => st.device_hub(&who)?,
             "printerSet" => json!({ "ok": true, "printer": st.printer_set(&who, a, now)? }),
+            "printPolicy" => json!({ "ok": true, "policy": st.print_policy_get(&st.conn, &who)? }),
+            "printPolicySet" => {
+                // The UI can only write the local (EDGE_LOCAL) policy; CENTRAL ones come signed inside the grant.
+                let mut c = a.clone(); c["source"] = json!("EDGE_LOCAL");
+                match st.print_policy_set(&who, &c, now) {
+                    Ok(p) => json!({ "ok": true, "policy": p }),
+                    Err(e) if e == "POLICY_OWNED_BY_CENTRAL" || e == "VERSION_CONFLICT" => return Ok(json!({ "ok": false, "reason": e })),
+                    Err(e) => return Err(e),
+                }
+            }
             "deviceRegistry" => json!({ "ok": true, "devices": st.devices_list(&st.conn, &who)?.iter().map(|d| d.json()).collect::<Vec<_>>(), "roles": st.roles_json(&who)?, "actions": st.actions_list(&who, true, 20)?["actions"] }),
             "deviceDisable" => st.device_disable(&who, arg(a, "deviceId")?, a["version"].as_i64().ok_or("INVALID_ARG:version")?, now)?,
             "roleSet" => st.role_set(&who, arg(a, "purpose")?, a["deviceId"].as_str(), a["alternateDeviceId"].as_str(), now)?,
@@ -121,7 +134,7 @@ impl Runtime {
             }
             _ => unreachable!(),
         };
-        if matches!(action, "printerSet" | "templateTest" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve" | "scanProfileSave" | "scanProfileDisable") || (action == "enqueue" && a["origin"] == "REPRINT") {
+        if matches!(action, "printerSet" | "printPolicySet" | "templateTest" | "resolve" | "deviceDisable" | "roleSet" | "reassign" | "retry" | "actionResolve" | "scanProfileSave" | "scanProfileDisable") || (action == "enqueue" && a["origin"] == "REPRINT") {
             let event = if action == "enqueue" { "receipt-reprint".to_string() } else { format!("print-{action}") };
             self.audit(now, &event, Some(&c.user))?;
         }

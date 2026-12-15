@@ -92,6 +92,25 @@
       el('div', { className: 'sub', textContent: 'Capacidades de esta impresora:' }), caps,
       el('div', { className: 'sub', textContent: `Diagnostico: ${states}${errors ? ` · errores frecuentes: ${errors}` : ''}` }),
       el('div', { className: 'sub', textContent: `Aun no disponibles: ${hub.notImplemented.map((x) => ({ cash_drawer: 'cajon de dinero', scanner: 'lector configurable', scale: 'bascula', customer_display: 'pantalla de cliente', label_printer: 'etiquetas' })[x] ?? x).join(', ')}.` }))
+    // R08: mandatory printing policy in force on this register. A central policy (signed in the grant) is read-only here.
+    const pol = (await call(() => doc('printPolicy')))?.policy
+    if (pol) {
+      const locked = pol.source === 'CENTRAL'
+      const flag = (k, t) => { const i = el('input', { type: 'checkbox', checked: !!pol.mandatory[k], disabled: locked }); return [i, el('label', { className: 'row' }, i, el('span', { textContent: t }))] }
+      const [fSale, wSale] = flag('SALE', 'Ventas'), [fCancel, wCancel] = flag('CANCELLATION', 'Cancelaciones'), [fRefund, wRefund] = flag('REFUND', 'Devoluciones')
+      const copies = el('input', { type: 'number', min: 1, max: 5, value: pol.copies, style: 'width:70px', disabled: locked })
+      const printerSel = (cur, none) => { const x = el('select', { disabled: locked }); x.append(el('option', { value: '', textContent: none })); for (const p of found) x.append(el('option', { value: p.name, textContent: p.name, selected: p.name === cur })); return x }
+      const primary = printerSel(pol.primaryPrinter, 'La impresora configurada'), fallback = printerSel(pol.fallbackPrinter, 'Sin alternativa')
+      const savePol = btn('Guardar politica', async () => {
+        const r = await call(() => doc('printPolicySet', { version: pol.version, copies: Number(copies.value), mandatory: { SALE: fSale.checked, CANCELLATION: fCancel.checked, REFUND: fRefund.checked }, primaryPrinter: primary.value || null, fallbackPrinter: fallback.value || null }), 'Politica guardada')
+        if (r) open()
+      })
+      savePol.disabled = locked
+      f.append(el('h3', { textContent: 'Impresion obligatoria' }),
+        el('div', { className: 'sub', textContent: locked ? `Politica de la instancia (version ${pol.version}): solo se cambia desde la administracion central; sin conexion se conserva.` : pol.version ? `Politica local (version ${pol.version}).` : 'Sin politica: la impresion sigue el modo de la impresora. La impresora alternativa solo se usa tras un fallo confirmado, nunca tras un resultado incierto.' }),
+        el('div', { className: 'row' }, wSale, wCancel, wRefund, field('Ejemplares', copies)),
+        el('div', { className: 'row' }, field('Impresora principal', primary), field('Impresora alternativa', fallback), savePol))
+    }
     const hubBox = el('div', { className: 'panel', id: 'devicesHub' }); f.append(hubBox)
     window.runlyHub?.mount(hubBox)
     sel.focus()

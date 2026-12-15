@@ -337,6 +337,10 @@ impl Store {
             Err(code) => self.conn.execute("UPDATE print_job SET state='FAILED', error=?2, updated_at=?3 WHERE job_id=?1 AND state='SENDING'", params![job, code.chars().take(120).collect::<String>(), now]),
         }.map_err(db_err)?;
         if n != 1 { return Err("JOB_STATE_CHANGED".into()); }
+        // R08: ONLY a confirmed failure (FAILED, never UNKNOWN) of an automatic job moves it, once, to the policy's alternate
+        // printer; a failure on the alternate stays FAILED for the operator. Nothing else about the document changes.
+        const FALLBACK: &str = "(SELECT fallback_printer FROM print_policy_local p WHERE p.company_id=print_job.company_id AND p.terminal_id=print_job.terminal_id)";
+        self.conn.execute(&format!("UPDATE print_job SET printer={FALLBACK}, state='QUEUED', error='FALLBACK_AFTER_'||COALESCE(error,'FAILED'), updated_at=?2 WHERE job_id=?1 AND state='FAILED' AND origin='AUTO' AND {FALLBACK} IS NOT NULL AND printer IS NOT {FALLBACK}"), params![job, now]).map_err(db_err)?;
         self.job_get(who, job)
     }
 

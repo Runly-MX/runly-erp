@@ -7,6 +7,7 @@ import {
   normalizePolicy, normalizeRefundPolicy, VALIDITY_PRESETS, trustUpdateMessage, b64urlDecode,
 } from '@runly/local-identity'
 import { generateKeyPair, privateKeyFromPkcs8, rawPublicKey, signerFor, verifyB64 } from '@runly/local-identity/node'
+import { printPolicyClaim } from '../routes/pos/pos-print-policy-service.js'
 import { resolveCompanyPermissions, hasCompanyPermission } from '../lib/company-scoped-permissions.js'
 
 const KEYS_CONFIG = 'offline_signing_keys'
@@ -222,6 +223,7 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
     const inst = await instanceId()
     const issuedAt = now()
     const policy = normalizePolicy(device.policy)
+    const printing = printPolicyClaim(await prisma.posPrintPolicy.findMany({ where: { companyId: device.companyId } }), { outletId: device.branchId, terminalId: device.terminalId })
     const claims = {
       v: GRANT_VERSION, iss: { instanceId: inst, kid: ring.current.kid }, instanceId: inst, companyId: device.companyId,
       appId: device.appId, deviceId: device.id, deviceKey: device.publicKey, mode: 'OFFLINE_AUTHORIZED', serial,
@@ -231,7 +233,7 @@ export function createOfflineDeviceService({ prisma, now = () => Date.now(), env
       branchId: device.branchId ?? null, terminalId: device.terminalId ?? null,
       capabilities: device.capabilities, users,
       // F02-E2: the refund policy travels signed; only grants that carry the refund capability get it.
-      ...(device.capabilities?.includes('pos.return.create') ? { posPolicy: { refunds: normalizeRefundPolicy(device.policy?.refunds) } } : {}),
+      ...(device.capabilities?.includes('pos.return.create') || printing ? { posPolicy: { ...(device.capabilities?.includes('pos.return.create') ? { refunds: normalizeRefundPolicy(device.policy?.refunds) } : {}), ...(printing ? { printing } : {}) } } : {}),
     }
     return encodeSigned(claims, signerFor(ring.current.privateKey))
   }

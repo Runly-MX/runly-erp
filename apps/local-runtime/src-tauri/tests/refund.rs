@@ -359,6 +359,18 @@ fn a_mandatory_policy_queues_the_authorised_copies_for_a_cancellation_and_centra
     assert_eq!(jobs(&s), (0, 0), "a sale is not mandatory under this policy and the terminal is not in AUTO mode");
     refund(&mut s, 300, &sid, &cancel_req(&sale), 100).unwrap();
     assert_eq!(jobs(&s), (1, 2), "one idempotent AUTO job carrying the two authorised copies, to the primary printer, never the fallback");
+    // A CONFIRMED failure moves the job once to the alternate printer; a failure there stays FAILED; an uncertain result never moves it.
+    let job: String = s.conn.query_row("SELECT job_id FROM print_job WHERE origin='AUTO'", [], |r| r.get(0)).unwrap();
+    let state = |s: &Store| -> (String, String) { s.conn.query_row("SELECT state, printer FROM print_job WHERE job_id=?1", [&job], |r| Ok((r.get(0)?, r.get(1)?))).unwrap() };
+    s.conn.execute("UPDATE print_job SET state='SENDING' WHERE job_id=?1", [&job]).unwrap();
+    s.print_finish(&w, &job, &Err("PRINTER_OFFLINE".into()), 200).unwrap();
+    assert_eq!(state(&s), ("QUEUED".into(), "Fallback test printer".into()));
+    s.conn.execute("UPDATE print_job SET state='SENDING' WHERE job_id=?1", [&job]).unwrap();
+    s.print_finish(&w, &job, &Err("PRINTER_OFFLINE".into()), 201).unwrap();
+    assert_eq!(state(&s).0, "FAILED", "the alternate printer is tried once");
+    s.conn.execute("UPDATE print_job SET state='SENDING', printer='Primary test printer' WHERE job_id=?1", [&job]).unwrap();
+    s.print_finish(&w, &job, &Err("SPOOLER_TIMEOUT".into()), 202).unwrap();
+    assert_eq!(state(&s), ("UNKNOWN".into(), "Primary test printer".into()), "an unknown result is never resent to another printer");
     drop(s); let s = open(&d);
     assert_eq!(jobs(&s), (1, 2), "recovered after a restart without another job");
     drop(s); std::fs::remove_dir_all(d).unwrap();

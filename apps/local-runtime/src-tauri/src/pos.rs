@@ -157,6 +157,9 @@ impl Runtime {
         let who = Who { company: &company, outlet: &outlet, terminal: &terminal, user: &user, can_discount: false, is_supervisor: supervisor };
         let uuid = |k: &str| -> Result<String, String> { let v = s(a, k)?; if is_uuid(v) { Ok(v.to_string()) } else { Err(format!("INVALID_ARG:{k}")) } };
         let st = self.store_mut()?;
+        // R08: the signed grant carries the central printing policy; it is applied monotonically (an older or equal version is
+        // ignored, a malformed one leaves the obligation already held in place). It never travels through the unsigned UI.
+        if let Some(pp) = claims.pointer("/posPolicy/printing").filter(|v| v.is_object()) { let mut c = pp.clone(); c["source"] = json!("CENTRAL"); let _ = st.print_policy_set(&who, &c, now); }
         let r = match action {
             "current" => st.till_current(&who, !blind || supervisor),
             "movements" => st.till_movements(&who),
