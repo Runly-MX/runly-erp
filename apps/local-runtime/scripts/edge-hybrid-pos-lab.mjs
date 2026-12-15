@@ -89,10 +89,15 @@ try {
   await B.db.posPaymentMethod.create({ data: { companyId: A, name: 'Efectivo', code: 'cash', kind: 'CASH' } })
   const track = async (n, qty) => { const id = B.ids.simple[n]; await B.db.catalogProduct.update({ where: { id }, data: { trackStock: true, stock: qty } }); await B.db.catalogStockBalance.create({ data: { companyId: A, productId: id, outletId: B.outletA, scope: 'OUTLET', quantity: qty } }); return { id, ...(await B.db.catalogProduct.findUnique({ where: { id }, select: { sku: true, price: true } })) } }
   const BULK = await track(10, 50), LAST = await track(11, 1)
+  // CP3-B: a measured (kg) item: 25.000 kg at the central, 10.000 delegated to the hybrid Edge.
+  const KILO = await track(13, '25.000'); await B.db.catalogProduct.update({ where: { id: KILO.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.010', price: '89.90' } })
   C = await startCentral(B)
   const caFile = join(ROOT, 'central-ca.pem'); writeFileSync(caFile, C.caPem)
-  const central = (p) => B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }).then((b) => b.quantity)
-  const local = (p) => E.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }).then((b) => b?.quantity ?? 0)
+  // Decimal oracles (exact) for the CP3-B steps; the older steps compare whole numbers.
+  const centralD = (p) => B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }).then((b) => b.quantity)
+  const localD = (p) => E.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }).then((b) => b?.quantity ?? 0)
+  const central = (p) => centralD(p).then(Number)
+  const local = (p) => localD(p).then(Number)
 
   // ---- hybrid Edge: init, link, approval, delegations ----
   const dataDir = join(ROOT, 'edge-data'), custody = join(ROOT, 'edge-custody', 'root.json')
@@ -104,6 +109,7 @@ try {
   await C.call('POST', `/edge-central/admin/edges/${inst}/approve`, { caFingerprint: link.fingerprint })
   await C.call('POST', `/edge-central/admin/edges/${inst}/stock`, { productId: BULK.id, quantity: 30, requestId: await B.uuid() })
   await C.call('POST', `/edge-central/admin/edges/${inst}/stock`, { productId: LAST.id, quantity: 1, requestId: await B.uuid() })
+  const kgAssign = await C.call('POST', `/edge-central/admin/edges/${inst}/stock`, { productId: KILO.id, quantity: '10.000', requestId: await B.uuid() })
   const fol = {}
   for (const [k, code] of [['t1', 'HA'], ['t2', 'HB']]) fol[k] = (await C.call('POST', `/edge-central/admin/edges/${inst}/folios`, { terminalId: terminals[k], code, size: 1000, requestId: await B.uuid() })).body.data
   edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
@@ -224,10 +230,34 @@ try {
   const receipts = await B.db.edgeSyncReceipt.groupBy({ by: ['state'], _count: true })
   const sold = 2 + 15
   step('H7. Edge restarted with events pending; the central returns, commits a batch whose reply is lost, and the resend gets the same acks: every Edge order exists centrally once, the delegation consumed exactly what was sold, central stock 50 -> 33, refund authority EDGE',
-    !!lost?.lastError && back?.lastError === null && back.pendingEvents === 0 && edgeOrders === centralOrders && held.consumed === sold && (await central(BULK)) === 50 - sold && (await B.db.posOrder.count({ where: { companyId: A, refundAuthority: { not: 'EDGE' } } })) === 0,
+    !!lost?.lastError && back?.lastError === null && back.pendingEvents === 0 && edgeOrders === centralOrders && Number(held.consumed) === sold && (await central(BULK)) === 50 - sold && (await B.db.posOrder.count({ where: { companyId: A, refundAuthority: { not: 'EDGE' } } })) === 0,
     `lost=${lost?.lastError} back=${back?.lastError} pending=${back?.pendingEvents} orders=${edgeOrders}/${centralOrders} consumed=${held?.consumed} central=${await central(BULK)} receipts=${JSON.stringify(receipts)}`)
   const after = await sell(T1, [[BULK.sku, 1]])
   step('H8. after reconnection the registers keep selling through the Edge with no change on their side', after.commit?.state === 'CONFIRMED_EDGE', why(after.commitRaw ?? after.charge ?? {}))
+  // ---- CP3-B: exact kg delegation on the REAL registers: sell with the central down, reconnect, consolidate once, resend, release ----
+  const Decimal = (await centralD(KILO)).constructor
+  C.faults.offline = true
+  const kSale = await sell(T1, [[KILO.sku, '0.850']], '100.00')
+  const kOrderEdge = await E.db.posOrder.findFirst({ where: { id: kSale.saleId } })
+  step('CP3B-1. central DISCONNECTED: the real register sells 0.850 kg of the 10.000 kg delegated to the hybrid Edge: CONFIRMED_EDGE, 76.42, Edge ledger 9.150, central untouched at 25.000',
+    kgAssign.status === 200 && kSale.commit?.state === 'CONFIRMED_EDGE' && new Decimal(kOrderEdge.totalAmount.toString()).eq('76.42') && (await localD(KILO)).eq('9.15') && (await centralD(KILO)).eq('25'), `${kgAssign.status} ${kSale.commit?.state} ${kOrderEdge?.totalAmount} edge=${await localD(KILO)} central=${await centralD(KILO)} ${why(kSale.commitRaw ?? kSale.charge ?? {})}`)
+  const kBad = await cart(T1, 'add', { cartId: (await cart(T1, 'create')).v.cartId, code: KILO.sku, qty: '0.855' })
+  const FREE = await B.db.catalogProduct.findUnique({ where: { id: B.ids.simple[14] } }) // an untracked piece: the mixed cart must not move BULK's later expectations
+  const kMixed = await sell(T1, [[KILO.sku, '0.100'], [FREE.sku, 1]], '9000.00')
+  step('CP3B-2. a quantity off the increment (0.855 with step 0.010) is refused by the register; a mixed cart (0.100 kg + 1 piece) is CONFIRMED_EDGE and consumes exactly 0.100 kg', kBad.ok === false && kMixed.commit?.state === 'CONFIRMED_EDGE' && (await localD(KILO)).eq('9.05'), `${JSON.stringify(kBad).slice(0, 100)} ${kMixed.commit?.state} edge=${await localD(KILO)}`)
+  C.faults.offline = false
+  const kS1 = await sync(), kS2 = await sync(), kS3 = await sync()
+  const kDeleg = await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } })
+  const kOrders = await B.db.posOrder.count({ where: { lines: { some: { productId: KILO.id } } } })
+  const kMv = await B.db.catalogStockMovement.findMany({ where: { productId: KILO.id, sourceType: 'POS_SALE' } })
+  step('CP3B-3. reconnection: the Edge consolidates both sales once and a resend changes nothing: delegation consumed 0.950, held 9.050, central total 24.050 (25.000 - 0.950), 2 orders, 2 ledger outflows; free central stock 15.000',
+    [kS1, kS2, kS3].every((x) => x?.lastError === null) && new Decimal(kDeleg.consumed).eq('0.95') && (await centralD(KILO)).eq('24.05') && kOrders === 2 && kMv.length === 2
+      && (await centralD(KILO)).minus(new Decimal(kDeleg.assigned).minus(kDeleg.consumed).minus(kDeleg.released).plus(kDeleg.returned)).eq('15'), `${[kS1, kS2, kS3].map((x) => x?.lastError)} consumed=${kDeleg?.consumed} central=${await centralD(KILO)} orders=${kOrders} mv=${kMv.length}`)
+  const kRel = await C.call('POST', `/edge-central/admin/stock/${kDeleg.id}/release`, { quantity: '2.500', requestId: await B.uuid() })
+  await sync(); const kS4 = await sync()
+  const kD2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } })
+  step('CP3B-4. the central asks 2.500 kg back: the Edge ledger gives them up once (signed ack): released 2.500, Edge 6.550, central total 24.050 unchanged, free central 17.500',
+    kRel.status === 200 && kS4?.lastError === null && new Decimal(kD2.released).eq('2.5') && (await localD(KILO)).eq('6.55') && (await centralD(KILO)).eq('24.05'), `${kRel.status} released=${kD2?.released} edge=${await localD(KILO)} central=${await centralD(KILO)}`)
   // F04-E: customer display update measured on the release-lab binary (cart change -> Rust push -> render, observed over CDP).
   const dc = (await cart(T1, 'create')).v, first = await cart(T1, 'add', { cartId: dc.cartId, code: BULK.sku, qty: 1 }), lineId = first.v?.lines?.[0]?.lineId
   const dLat = []
@@ -306,7 +336,7 @@ try {
   const held2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })
   const total = sold + 1 + 2 + 1 // + the HP2 sale
   step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2 + 1 (HP2), central stock 50 -> 29',
-    !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && held2.consumed === total && (await central(BULK)) === 50 - total,
+    !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && Number(held2.consumed) === total && (await central(BULK)) === 50 - total,
     `ret=${hRet?.v?.state} err=${final?.lastError} pending=${final?.pendingEvents} orders=${eo}/${co} consumed=${held2?.consumed} central=${await central(BULK)}`)
 
   // F04-B: recovery and consolidation never repeat the physical effects of the contingency sale.
@@ -335,7 +365,7 @@ try {
   const hx5 = await T1.waitPhase('CONFIRMED')
   step('HX5. display recovery after the Edge returned from contingency: the same single window follows the first Edge sale (CONFIRMED_EDGE with its change)',
     postSale.commit?.state === 'CONFIRMED_EDGE' && !!hx5 && hx5.text.includes(postSale.commit?.sale?.change ?? '-') && (await T1.customers()) === 1, JSON.stringify(hx5 || await T1.customer()).slice(0, 200))
-  const centralOrdersAtLoss = await B.db.posOrder.count({ where: { companyId: A } }), consumedAtLoss = (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed
+  const centralOrdersAtLoss = await B.db.posOrder.count({ where: { companyId: A } }), consumedAtLoss = Number((await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed)
   step('HD1. encrypted backup of the hybrid Edge; a sale made after it reaches the central before the server is lost',
     bk.ok && postSale.commit?.state === 'CONFIRMED_EDGE' && consumedAtLoss === total + 2, `backup=${bk.ok ? bk.bytes : why(bk)} sale=${postSale.commit?.state} ${why(postSale.commitRaw ?? postSale.charge ?? postSale.prepared ?? {})} consumed=${consumedAtLoss}`)
   await edge.stop()
@@ -359,7 +389,7 @@ try {
   const redelivered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: A } })) === eo + 1 }, 120000, 3000)
   await adminCall('POST', '/edge/admin/recovery/complete')
   const final2 = await sync()
-  const centralOrders2 = await B.db.posOrder.count({ where: { companyId: A } }), consumed2 = (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed
+  const centralOrders2 = await B.db.posOrder.count({ where: { companyId: A } }), consumed2 = Number((await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed)
   step('HD3. registers renew (trust moves to the new key) and re-deliver the post-backup sale; the restored Edge re-sends it to the central, which applies nothing twice (same orders, same consumption); recovery closed',
     !!redelivered && final2?.pendingEvents === 0 && centralOrders2 === centralOrdersAtLoss && consumed2 === consumedAtLoss,
     `renew=${why(ren1)} push=${why(await T1.sync(URL_))} edgeOrders=${await rdb.posOrder.count({ where: { companyId: A } })}/${eo + 1} central=${centralOrders2}/${centralOrdersAtLoss} consumed=${consumed2}/${consumedAtLoss} pending=${final2?.pendingEvents} err=${final2?.lastError}`)
@@ -370,7 +400,7 @@ try {
   await oldEdge.stop()
   const fresh = await sell(T1, [[BULK.sku, 1]]); const end = await sync()
   step('HD4. the OLD server comes back: the central refuses it (replaced key, retired generation); the replacement keeps selling and consolidating',
-    !!oldSync?.lastError && fresh.commit?.state === 'CONFIRMED_EDGE' && end?.lastError === null && (await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed === consumedAtLoss + 1,
+    !!oldSync?.lastError && fresh.commit?.state === 'CONFIRMED_EDGE' && end?.lastError === null && Number((await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })).consumed) === consumedAtLoss + 1,
     `old=${oldSync?.linkState}/${oldSync?.lastError} sale=${fresh.commit?.state} ${why(fresh.commitRaw ?? fresh.charge ?? {})} end=${end?.lastError}`)
   await rdb.$disconnect()
   // F04-E: the person closes the POS window (WM_CLOSE to this lab's own process, like the title bar X): the customer window

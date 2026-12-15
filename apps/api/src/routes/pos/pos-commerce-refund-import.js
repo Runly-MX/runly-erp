@@ -156,8 +156,8 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
           const [d] = await tx.$queryRaw`SELECT id::text AS id FROM edge_stock_delegation WHERE edge_id = ${device.edgeOrigin.edgeId}::uuid AND product_id = ${line.productId}::uuid
             AND COALESCE(variant_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(${line.variantId ?? null}::uuid, '00000000-0000-0000-0000-000000000000'::uuid) FOR UPDATE`;
           if (!d) reconcile('QUOTA_MISSING', `El Edge no tiene delegación de ${line.sku ?? line.productName} para reincorporar la devolución.`);
-          await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId: d.id, requestId: requestIdOf(`edge-refund:${p.refundId}:${line.id}`), kind: 'RETURNED', delta: Number(l.quantity) } });
-          await tx.edgeStockDelegation.update({ where: { id: d.id }, data: { returned: { increment: Number(l.quantity) }, version: { increment: 1 }, updatedAt: new Date(now()) } });
+          await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId: d.id, requestId: requestIdOf(`edge-refund:${p.refundId}:${line.id}`), kind: 'RETURNED', delta: l.quantity } });
+          await tx.edgeStockDelegation.update({ where: { id: d.id }, data: { returned: { increment: l.quantity }, version: { increment: 1 }, updatedAt: new Date(now()) } });
         }
       }
       await tx.posRefundLine.create({ data: { refundId: p.refundId, orderLineId: line.id, quantity: l.quantity, amount: l.amount, taxAmount: l.taxAmount, subtotalAmount: l.netBase,

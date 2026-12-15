@@ -2,6 +2,7 @@
 // enrollment, approval, revocation and recovery windows, signed delegations, stock held by each Edge, folio ranges
 // delegated to it and the signed downstream bundle. Spec: docs/superpowers/specs/2026-12-09-edge-f03c-central-sync-design.md
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { Prisma } from '@prisma/client'
 import { verifyEdgeIdentity, EDGE_DELEGATION_VERSION, normalizeFingerprint } from '@runly/local-identity'
 import { verifyEd25519, verifyB64 } from '@runly/local-identity/node'
 import { createPosCommandService } from '../routes/pos/pos-command-service.js'
@@ -10,6 +11,9 @@ import { committedQuota } from '../routes/pos/pos-quota-service.js'
 import { CommerceError } from '../routes/pos/pos-contracts.js'
 import { sha256, kidOf, enrollMessage, bundleMessage, releaseMessage, EDGE_BUNDLE_VERSION } from '../edge/edge-sync-protocol.js'
 
+const D = Prisma.Decimal
+// F05-C0 CP3-B: delegation quantities are exact decimals (scale 3). Accepts a number or a decimal string, never more than 3 decimals.
+export const exactQty = (v) => { try { const q = new D(String(v ?? '').trim()); return q.isFinite() && q.decimalPlaces() <= 3 ? q : null } catch { return null } }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const NIL = '00000000-0000-0000-0000-000000000000'
 const fail = (code, message, status = 409) => { throw new CommerceError(code, message, status) }
@@ -25,7 +29,7 @@ export const DELEGATED_RESOURCES = Object.freeze({
   folios: ['reserve'], inventory: ['read', 'reserve', 'consume', 'return'], sales: ['read', 'consolidate'], cashSessions: ['read', 'consolidate'],
   refunds: ['read', 'return', 'consolidate'],
 })
-export const held = (d) => d.assigned - d.released - d.consumed + d.returned
+export const held = (d) => new D(d.assigned).minus(d.released).minus(d.consumed).plus(d.returned)
 
 export function createEdgeCentralService({ prisma, devices, now = () => Date.now(), delegationTtlMs = Number(process.env.EDGE_DELEGATION_TTL_MS ?? 24 * 3600_000) }) {
   const commands = createPosCommandService({ prisma })
@@ -213,7 +217,8 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
   /** Carves `quantity` units out of the outlet's FREE stock (after quotas and other Edges) for this Edge. Idempotent by requestId. */
   async function assignStock({ companyId, actorId, installationId, productId, variantId = null, quantity, requestId }) {
     need(productId, 'Producto'); need(requestId, 'Solicitud'); if (variantId) need(variantId, 'Variante')
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) fail('VALIDATION_ERROR', 'Cantidad entera positiva requerida.', 400)
+    quantity = exactQty(quantity)
+    if (!quantity || quantity.lte(0) || quantity.gt(1_000_000)) fail('VALIDATION_ERROR', 'Cantidad positiva con hasta 3 decimales requerida.', 400)
     const row = await get(companyId, installationId)
     if (row.status !== 'ACTIVE') fail('EDGE_NOT_ACTIVE', 'Solo se delegan existencias a un Edge activo.')
     return prisma.$transaction(async (tx) => {
@@ -226,8 +231,9 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
       const dup = await tx.edgeStockDelegationEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } })
       if (dup) return { replayed: true, delegation: await tx.edgeStockDelegation.findUniqueOrThrow({ where: { id: dup.delegationId } }) }
       const bal = await tx.catalogStockBalance.findFirst({ where: { companyId, productId, variantId, outletId: row.outletId } })
-      const free = Number(bal?.quantity ?? 0) - Number(await committedQuota(tx, companyId, row.outletId, productId, variantId))
-      if (free < quantity) fail('INSUFFICIENT_STOCK', `La sucursal solo tiene ${Math.max(free, 0)} unidades libres para delegar.`)
+      if (product.quantityUnit === 'PIECE' && !quantity.isInteger()) fail('VALIDATION_ERROR', 'Este artículo se delega por piezas enteras.', 400)
+      const free = new D(bal?.quantity ?? 0).minus(await committedQuota(tx, companyId, row.outletId, productId, variantId))
+      if (free.lt(quantity)) fail('INSUFFICIENT_STOCK', `La sucursal solo tiene ${D.max(free, 0).toString()} unidades libres para delegar.`)
       const d = await stockRow(tx, row.edgeId, productId, variantId)
         ?? await tx.edgeStockDelegation.create({ data: { companyId, outletId: row.outletId, edgeId: row.edgeId, productId, variantId } })
       await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId: d.id, requestId, kind: 'ASSIGN', delta: quantity, actorId } })
@@ -237,14 +243,15 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
   /** Asks the Edge to give units back. Nothing is freed here: only the Edge's signed release (after it removed them locally) frees them. */
   async function requestRelease({ companyId, actorId, delegationId, quantity, requestId }) {
     need(delegationId, 'Delegación'); need(requestId, 'Solicitud')
-    if (!Number.isInteger(quantity) || quantity < 1) fail('VALIDATION_ERROR', 'Cantidad entera positiva requerida.', 400)
+    quantity = exactQty(quantity)
+    if (!quantity || quantity.lte(0)) fail('VALIDATION_ERROR', 'Cantidad positiva con hasta 3 decimales requerida.', 400)
     return prisma.$transaction(async (tx) => {
       const found = await tx.edgeStockDelegation.findFirst({ where: { id: delegationId, companyId } })
       if (!found) fail('NOT_FOUND', 'Delegación no encontrada.', 404)
       await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`)
       if (await tx.edgeStockDelegationEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } })) return { replayed: true }
       const d = await tx.edgeStockDelegation.findUniqueOrThrow({ where: { id: delegationId } })
-      if (quantity > held(d) - d.releaseRequested) fail('VALIDATION_ERROR', 'No se puede pedir más de lo que el Edge conserva.', 400)
+      if (quantity.gt(held(d).minus(d.releaseRequested))) fail('VALIDATION_ERROR', 'No se puede pedir más de lo que el Edge conserva.', 400)
       await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId, requestId, kind: 'RELEASE_REQUEST', delta: quantity, actorId } })
       return { replayed: false, delegation: await tx.edgeStockDelegation.update({ where: { id: delegationId }, data: { releaseRequested: { increment: quantity }, version: { increment: 1 }, updatedAt: at() } }) }
     })
@@ -252,7 +259,8 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
   /** The Edge removed `quantity` units from its ledger and reports it (signed request). Idempotent by requestId. */
   async function applyRelease(row, { requestId, delegationId, quantity }) {
     need(requestId, 'Solicitud'); need(delegationId, 'Delegación')
-    if (!Number.isInteger(quantity) || quantity < 1) fail('VALIDATION_ERROR', 'Cantidad inválida.', 400)
+    const asked = quantity, qty = exactQty(quantity)
+    if (!qty || qty.lte(0)) fail('VALIDATION_ERROR', 'Cantidad inválida.', 400)
     const companyId = row.companyId
     const result = await prisma.$transaction(async (tx) => {
       const found = await tx.edgeStockDelegation.findFirst({ where: { id: delegationId, companyId, edgeId: row.edgeId } })
@@ -260,12 +268,12 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
       await commands.lock(tx, `catalog:item:${companyId}:${found.productId}:${found.variantId ?? 'base'}`)
       if (await tx.edgeStockDelegationEvent.findUnique({ where: { companyId_requestId: { companyId, requestId } } })) return 'RELEASED'
       const d = await tx.edgeStockDelegation.findUniqueOrThrow({ where: { id: delegationId } })
-      if (quantity > held(d)) fail('RELEASE_EXCEEDS', 'El Edge libera más de lo que conserva: requiere conciliación.')
-      await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId, requestId, kind: 'RELEASED', delta: quantity } })
-      await tx.edgeStockDelegation.update({ where: { id: delegationId }, data: { released: { increment: quantity }, releaseRequested: Math.max(0, d.releaseRequested - quantity), version: { increment: 1 }, updatedAt: at() } })
+      if (qty.gt(held(d))) fail('RELEASE_EXCEEDS', 'El Edge libera más de lo que conserva: requiere conciliación.')
+      await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId, requestId, kind: 'RELEASED', delta: qty } })
+      await tx.edgeStockDelegation.update({ where: { id: delegationId }, data: { released: { increment: qty }, releaseRequested: D.max(0, new D(d.releaseRequested).minus(qty)), version: { increment: 1 }, updatedAt: at() } })
       return 'RELEASED'
     })
-    const r = { centralInstanceId: await devices.instanceId(), edgeId: row.edgeId, requestId, delegationId, quantity, state: result }
+    const r = { centralInstanceId: await devices.instanceId(), edgeId: row.edgeId, requestId, delegationId, quantity: asked, state: result }
     return { ...r, ...(await devices.sign(releaseMessage(r))) }
   }
 
@@ -287,15 +295,21 @@ export function createEdgeCentralService({ prisma, devices, now = () => Date.now
 
   // ---------- downstream ----------
   /** What the Edge downloads each cycle: status, renewed delegation, held stock and delegated folios. */
-  async function state(row) {
+  async function state(row, { exact = false } = {}) {
     const delegation = await currentDelegation(row)
     const [stock, folioRanges, trust] = await Promise.all([
       prisma.edgeStockDelegation.findMany({ where: { edgeId: row.edgeId }, orderBy: { createdAt: 'asc' } }),
       prisma.edgeFolioDelegation.findMany({ where: { edgeId: row.edgeId }, orderBy: { rangeFrom: 'asc' } }),
       devices.trust(),
     ])
+    const measured = new Set((await prisma.catalogProduct.findMany({ where: { id: { in: [...new Set(stock.map((d) => d.productId))] }, quantityUnit: { not: 'PIECE' } }, select: { id: true } })).map((p) => p.id))
     return plain({ status: row.status, generation: row.generation, serverTime: now(), delegation: delegation?.token ?? null, trust,
-      stock: stock.map((d) => ({ delegationId: d.id, productId: d.productId, variantId: d.variantId, assigned: d.assigned, releaseRequested: d.releaseRequested, status: d.status })),
+      // F05-C0 CP3-B: an Edge that did not declare exact-v1 gets whole numbers and ONLY the delegations it can honor (a fractional
+      // concession is withheld, never shown as pieces); one that did gets scale-3 decimal strings and learns the central speaks exact-v1.
+      quantityContract: 'exact-v1',
+      stock: stock.filter((d) => exact || (new D(d.assigned).isInteger() && new D(d.releaseRequested).isInteger() && !measured.has(d.productId)))
+        .map((d) => ({ delegationId: d.id, productId: d.productId, variantId: d.variantId, assigned: exact ? new D(d.assigned).toFixed(3) : Number(d.assigned),
+          releaseRequested: exact ? new D(d.releaseRequested).toFixed(3) : Number(d.releaseRequested), status: d.status })),
       folios: folioRanges.map((f) => ({ seriesId: f.seriesId, leaseId: f.leaseId, from: f.rangeFrom, to: f.rangeTo, generation: f.generation, status: f.status })) })
   }
 

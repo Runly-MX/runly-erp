@@ -80,7 +80,7 @@ if (process.argv[1]?.endsWith('verify-edge-central.mjs')) {
     for (const [id, n] of [[T1, 'Caja 1'], [T2, 'Caja 2']]) await db.posTerminal.create({ data: { id, companyId: A, outletId: B.outletA, name: n } })
     C = await startCentral(B)
     writeFileSync(caFile, C.caPem)
-    const centralBalance = async (p) => (await db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity
+    const centralBalance = async (p) => Number((await db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity)
 
     // ---- Checkpoint 1: hybrid identity, secure link, approval ----
     const init = runEdgeCli(['init', '--data', dataDir, '--custody', custody, '--database', E.databaseUrl, '--company', A, '--outlet', B.outletA, '--name', 'Sucursal Centro', '--mode', 'hybrid'])
@@ -119,7 +119,7 @@ if (process.argv[1]?.endsWith('verify-edge-central.mjs')) {
     const f1 = await C.call('POST', `/edge-central/admin/edges/${inst}/folios`, { terminalId: T1, code: 'EA', size: 50, requestId: await rq() })
     const f2 = await C.call('POST', `/edge-central/admin/edges/${inst}/folios`, { terminalId: T2, code: 'EB', size: 50, requestId: await rq() })
     const s2 = await sync()
-    const edgeBal = async (p) => (await E.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }))?.quantity ?? 0
+    const edgeBal = async (p) => Number((await E.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } }))?.quantity ?? 0)
     const series = await E.db.posReceiptSeries.findMany({ where: { companyId: A }, orderBy: { code: 'asc' } })
     step('P3. the central delegates 10 units (idempotent by request; never more than the free stock) and a folio range per register; the Edge ledger receives exactly 10 and a copy of each series bounded to its range',
       as1.status === 200 && as1again.body.data.replayed === true && tooMuch.status === 409 && f1.status === 200 && f2.status === 200 && (await edgeBal(P)) === 10 && series.length === 2 && series.every((s) => s.status === 'ACTIVE' && Number(s.maxNumber) - Number(s.nextNumber) === 49) && (await centralBalance(P)) === 40,
@@ -166,11 +166,11 @@ if (process.argv[1]?.endsWith('verify-edge-central.mjs')) {
     const held = await db.edgeStockDelegation.findFirst({ where: { productId: P.id } })
     const receipts = await db.edgeSyncReceipt.findMany({ where: { edgeId } })
     step('P7. the central commits the batch but the reply is lost; the Edge resends and gets the SAME signed acks: one order, one stock movement, delegation consumed 3, central outlet stock 40 -> 37, refund authority EDGE',
-      lost?.lastError && ordersAfterLost === 1 && s3?.lastError === null && s3.pendingEvents === 0 && order?.refundAuthority === 'EDGE' && held.consumed === 3 && (await centralBalance(P)) === 37 && receipts.length === 2 && receipts.every((r) => r.state === 'APPLIED'),
+      lost?.lastError && ordersAfterLost === 1 && s3?.lastError === null && s3.pendingEvents === 0 && order?.refundAuthority === 'EDGE' && Number(held.consumed) === 3 && (await centralBalance(P)) === 37 && receipts.length === 2 && receipts.every((r) => r.state === 'APPLIED'),
       `lost=${lost?.lastError} orders=${ordersAfterLost} ${s3?.lastError} pending=${s3?.pendingEvents} auth=${order?.refundAuthority} consumed=${held?.consumed} central=${await centralBalance(P)} receipts=${receipts.map((r) => r.state)}`)
     await E.db.instanceConfig.update({ where: { key: 'edge_upstream_cursor' }, data: { value: '0' } })
     const s4 = await sync()
-    step('P8. a full resend from cursor 0 changes nothing (idempotent by event id and content hash)', s4?.lastError === null && (await db.posOrder.count({ where: { companyId: A } })) === 1 && (await db.edgeStockDelegation.findFirst({ where: { productId: P.id } })).consumed === 3, `${s4?.lastError}`)
+    step('P8. a full resend from cursor 0 changes nothing (idempotent by event id and content hash)', s4?.lastError === null && (await db.posOrder.count({ where: { companyId: A } })) === 1 && (await db.edgeStockDelegation.findFirst({ where: { productId: P.id } })).consumed.toString() === '3', `${s4?.lastError}`)
 
     // dependency: a refund on register 2 of register 1's sale, plus the second register selling, both offline
     C.faults.offline = true
@@ -185,7 +185,7 @@ if (process.argv[1]?.endsWith('verify-edge-central.mjs')) {
     const refund = await db.posRefund.findFirst({ where: { orderId: sale1.payload.saleId } })
     const d2 = await db.edgeStockDelegation.findFirst({ where: { productId: P.id } })
     step('P9. two registers offline (sale on register 2, cross-register refund of register 1\'s sale) reach the central in order: refund applied once, stock returned to the delegation (held 10 - 3 - 2 + 1 = 6), central stock 37 - 2 + 1 = 36',
-      ack(pr, rf)?.state === 'APPLIED' && s5?.lastError === null && refund && d2.consumed === 5 && d2.returned === 1 && d2.assigned - d2.consumed + d2.returned - d2.released === 6 && (await centralBalance(P)) === 36 && (await edgeBal(P)) === 6,
+      ack(pr, rf)?.state === 'APPLIED' && s5?.lastError === null && refund && Number(d2.consumed) === 5 && Number(d2.returned) === 1 && Number(d2.assigned) - Number(d2.consumed) + Number(d2.returned) - Number(d2.released) === 6 && (await centralBalance(P)) === 36 && (await edgeBal(P)) === 6,
       `${ack(pr, rf)?.state}/${ack(pr, rf)?.reasonCode} ${s5?.lastError} refund=${!!refund} consumed=${d2.consumed} returned=${d2.returned} central=${await centralBalance(P)} edge=${await edgeBal(P)}`)
 
     // ---- Checkpoint 3: downstream price change, atomic bundle; stock release ----
@@ -196,7 +196,7 @@ if (process.argv[1]?.endsWith('verify-edge-central.mjs')) {
     const d3 = await db.edgeStockDelegation.findFirst({ where: { productId: P.id } })
     const rel = await E.db.edgeStockRelease.findMany()
     step('P10. downstream: a central price change reaches the Edge in a new bundle version (Edge stock untouched); a release of 2 leaves the Edge ledger once and frees them centrally once (signed ack)',
-      relReq.status === 200 && s6?.lastError === null && String(qEdge.price) === '125' && s6.bundleVersion !== s5.bundleVersion && (await edgeBal(P)) === 4 && d3.released === 2 && d3.releaseRequested === 0 && rel.length === 1 && rel[0].state === 'ACKED',
+      relReq.status === 200 && s6?.lastError === null && String(qEdge.price) === '125' && s6.bundleVersion !== s5.bundleVersion && (await edgeBal(P)) === 4 && Number(d3.released) === 2 && Number(d3.releaseRequested) === 0 && rel.length === 1 && rel[0].state === 'ACKED',
       `${relReq.status} ${s6?.lastError} price=${qEdge?.price} edge=${await edgeBal(P)} released=${d3.released} req=${d3.releaseRequested} rel=${rel.map((r) => r.state)}`)
 
     // ---- forged requests ----

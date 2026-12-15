@@ -8322,11 +8322,11 @@ model EdgeStockDelegation {
   edgeId           String   @db.Uuid @map("edge_id")
   productId        String   @db.Uuid @map("product_id")
   variantId        String?  @db.Uuid @map("variant_id")
-  assigned         Int      @default(0)
-  consumed         Int      @default(0)
-  returned         Int      @default(0)
-  released         Int      @default(0)
-  releaseRequested Int      @default(0) @map("release_requested")
+  assigned         Decimal  @default(0) @db.Decimal(14, 3)
+  consumed         Decimal  @default(0) @db.Decimal(14, 3)
+  returned         Decimal  @default(0) @db.Decimal(14, 3)
+  released         Decimal  @default(0) @db.Decimal(14, 3)
+  releaseRequested Decimal  @default(0) @map("release_requested") @db.Decimal(14, 3)
   status           String   @default("ACTIVE")
   version          Int      @default(1)
   createdAt        DateTime @default(now()) @map("created_at")
@@ -8343,7 +8343,7 @@ model EdgeStockDelegationEvent {
   delegationId String   @db.Uuid @map("delegation_id")
   requestId    String   @db.Uuid @map("request_id")
   kind         String
-  delta        Int
+  delta        Decimal  @db.Decimal(14, 3)
   actorId      String?  @db.Uuid @map("actor_id")
   createdAt    DateTime @default(now()) @map("created_at")
 
@@ -8415,7 +8415,7 @@ model EdgeAppliedStock {
   delegationId    String   @id @db.Uuid @map("delegation_id")
   productId       String   @db.Uuid @map("product_id")
   variantId       String?  @db.Uuid @map("variant_id")
-  appliedAssigned Int      @default(0) @map("applied_assigned")
+  appliedAssigned Decimal  @default(0) @map("applied_assigned") @db.Decimal(14, 3)
   updatedAt       DateTime @default(now()) @map("updated_at")
 
   @@map("edge_applied_stock")
@@ -8425,7 +8425,7 @@ model EdgeStockRelease {
   id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   requestId    String    @unique @db.Uuid @map("request_id")
   delegationId String    @db.Uuid @map("delegation_id")
-  quantity     Int
+  quantity     Decimal   @db.Decimal(14, 3)
   state        String    @default("PENDING")
   createdAt    DateTime  @default(now()) @map("created_at")
   ackedAt      DateTime? @map("acked_at")

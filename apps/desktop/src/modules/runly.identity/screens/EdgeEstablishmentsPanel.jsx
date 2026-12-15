@@ -67,7 +67,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
     { id: "seen", header: "Ultima informacion recibida", cell: ({ row }) => when(row.original.lastSeenAt) },
     { id: "version", header: "Version", cell: ({ row }) => row.original.edgeVersion ?? "-" },
     { id: "delegation", header: "Delegacion", cell: ({ row }) => (row.original.delegation ? `Gen. ${row.original.delegation.generation}, vence ${when(row.original.delegation.notAfter)}` : "Sin delegacion") },
-    { id: "stock", header: "Existencias asignadas al Edge", cell: ({ row }) => `${row.original.stock.reduce((s, d) => s + d.held, 0)} pzas en ${row.original.stock.length} articulos` },
+    { id: "stock", header: "Existencias asignadas al Edge", cell: ({ row }) => `${row.original.stock.reduce((s, d) => s + Number(d.held), 0)} unidades en ${row.original.stock.length} articulos` },
     { id: "folios", header: "Rangos de folios", cell: ({ row }) => row.original.folios.filter((f) => f.status === "ACTIVE").map((f) => `${f.rangeFrom}-${f.rangeTo}`).join(", ") || "Ninguno" },
     { id: "terminals", header: "Terminales", cell: ({ row }) => terminalList.filter((t) => t.outletId === row.original.outletId).length },
     { id: "ops", header: "Operaciones", cell: ({ row }) => { const r = row.original.receipts; return `${(r.APPLIED ?? 0) + (r.DUPLICATE ?? 0)} consolidadas${r.RECONCILE ? `, ${r.RECONCILE} en conciliacion` : ""}${r.WAITING_DEPENDENCY ? `, ${r.WAITING_DEPENDENCY} en espera` : ""}`; } },
@@ -122,7 +122,7 @@ export default function EdgeEstablishmentsPanel({ can }) {
           <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); assign.mutate(); }}>
             <SelectField label="Edge" value={stock.edgeId} onChange={(v) => setStock({ ...stock, edgeId: v })} options={edgeOptions} />
             <TextField label="ID del producto" value={stock.productId} onChange={(e) => setStock({ ...stock, productId: e.target.value.trim() })} placeholder="UUID del articulo" />
-            <TextField label="Cantidad (piezas)" type="number" min="1" value={stock.quantity} onChange={(e) => setStock({ ...stock, quantity: e.target.value })} hint="Sale de las existencias libres de la sucursal." />
+            <TextField label="Cantidad (piezas, kg, L o m)" type="number" min="0.001" step="0.001" value={stock.quantity} onChange={(e) => setStock({ ...stock, quantity: e.target.value })} hint="Sale de las existencias libres de la sucursal." />
             <div className="flex items-end"><Button type="submit" disabled={!stock.edgeId || !stock.productId || assign.isPending}>Delegar existencias</Button></div>
           </form>
           <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); delegate.mutate(); }}>

@@ -7,6 +7,7 @@ import { request, Agent } from 'node:https'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sign as nodeSign } from 'node:crypto'
+import { Prisma } from '@prisma/client'
 import { verifyDelegation } from '@runly/local-identity'
 import { verifyEd25519, verifyB64, rawPublicKey, privateKeyFromPkcs8 } from '@runly/local-identity/node'
 import { createCatalogCommerceStock } from '../routes/catalog/catalog-commerce-stock.js'
@@ -72,6 +73,7 @@ export async function enrollEdge({ edge, url, caPem = null, linkCode }) {
 export function createUpstream({ prisma, edge, events = createEdgeCommercialEvents({ prisma }), now = () => Date.now(), intervalMs = BASE_MS }) {
   const { identity } = edge
   const myKey = rawPublicKey(privateKeyFromPkcs8(edge.signingPkcs8))
+  const D = Prisma.Decimal
   const stock = createCatalogCommerceStock({ prisma })
   const commands = createPosCommandService({ prisma })
   let up = edge.upstream
@@ -93,7 +95,7 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
     const body = payload ? Buffer.from(JSON.stringify(payload)) : Buffer.alloc(0)
     const ts = now()
     const proof = proofOf(edge.signingPkcs8, requestMessage({ centralInstanceId: up.centralInstanceId, edgeId: identity.edgeId, timestamp: ts, path, bodyHash: sha256(body) }))
-    return httpsJson({ url: new URL(path, up.url).href, agent, method, body: payload ? body : null, headers: { 'x-runly-edge': identity.edgeId, 'x-runly-timestamp': String(ts), 'x-runly-proof': proof } })
+    return httpsJson({ url: new URL(path, up.url).href, agent, method, body: payload ? body : null, headers: { 'x-runly-quantity': 'exact-v1', 'x-runly-edge': identity.edgeId, 'x-runly-timestamp': String(ts), 'x-runly-proof': proof } })
   }
 
   /** A delegation is accepted only for this Edge, its key and scope, from the pinned central trust, never older than the last one. */
@@ -140,31 +142,31 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
       await prisma.$transaction(async (tx) => {
         await commands.lock(tx, `catalog:item:${identity.companyId}:${s.productId}:${s.variantId ?? 'base'}`)
         const applied = await tx.edgeAppliedStock.findUnique({ where: { delegationId: s.delegationId } })
-        const delta = s.assigned - (applied?.appliedAssigned ?? 0)
-        if (delta <= 0) return
+        const delta = new D(s.assigned).minus(applied?.appliedAssigned ?? 0)
+        if (delta.lte(0)) return
         await stock.move(tx, { companyId: identity.companyId, actorId: null, productId: s.productId, variantId: s.variantId, outletId: identity.outletId, delta,
-          operationKey: `edge-assign:${s.delegationId}:${s.assigned}`, sourceType: 'EDGE_DELEGATION', sourceId: s.delegationId, reason: 'Existencias delegadas por la instancia central' })
-        await tx.edgeAppliedStock.upsert({ where: { delegationId: s.delegationId }, update: { appliedAssigned: s.assigned, updatedAt: new Date(now()) },
-          create: { delegationId: s.delegationId, productId: s.productId, variantId: s.variantId, appliedAssigned: s.assigned } })
+          operationKey: `edge-assign:${s.delegationId}:${new D(s.assigned).toString()}`, sourceType: 'EDGE_DELEGATION', sourceId: s.delegationId, reason: 'Existencias delegadas por la instancia central' })
+        await tx.edgeAppliedStock.upsert({ where: { delegationId: s.delegationId }, update: { appliedAssigned: new D(s.assigned), updatedAt: new Date(now()) },
+          create: { delegationId: s.delegationId, productId: s.productId, variantId: s.variantId, appliedAssigned: new D(s.assigned) } })
       })
-      if (s.releaseRequested > 0 && !await prisma.edgeStockRelease.findFirst({ where: { delegationId: s.delegationId, state: 'PENDING' } })) {
+      if (new D(s.releaseRequested).gt(0) && !await prisma.edgeStockRelease.findFirst({ where: { delegationId: s.delegationId, state: 'PENDING' } })) {
         await prisma.$transaction(async (tx) => {
           await commands.lock(tx, `catalog:item:${identity.companyId}:${s.productId}:${s.variantId ?? 'base'}`)
           const bal = await tx.catalogStockBalance.findFirst({ where: { companyId: identity.companyId, productId: s.productId, variantId: s.variantId ?? null, outletId: identity.outletId } })
-          const quantity = Math.min(s.releaseRequested, Math.max(Number(bal?.quantity ?? 0), 0))
-          if (quantity < 1) return
+          const quantity = D.min(new D(s.releaseRequested), D.max(new D(bal?.quantity ?? 0), 0))
+          if (quantity.lte(0)) return
           const [{ id: requestId }] = await tx.$queryRaw`SELECT uuidv7()::text AS id`
-          await stock.move(tx, { companyId: identity.companyId, actorId: null, productId: s.productId, variantId: s.variantId, outletId: identity.outletId, delta: -quantity,
+          await stock.move(tx, { companyId: identity.companyId, actorId: null, productId: s.productId, variantId: s.variantId, outletId: identity.outletId, delta: quantity.neg(),
             operationKey: `edge-release:${requestId}`, sourceType: 'EDGE_RELEASE', sourceId: s.delegationId, reason: 'Devolución de existencias a la instancia central' })
           await tx.edgeStockRelease.create({ data: { requestId, delegationId: s.delegationId, quantity } })
         })
       }
     }
     for (const r of await prisma.edgeStockRelease.findMany({ where: { state: 'PENDING' }, orderBy: { createdAt: 'asc' } })) {
-      const res = await signed('POST', '/edge-central/edge/stock/release', { requestId: r.requestId, delegationId: r.delegationId, quantity: r.quantity })
+      const res = await signed('POST', '/edge-central/edge/stock/release', { requestId: r.requestId, delegationId: r.delegationId, quantity: r.quantity.toString() })
       if (res.status !== 200) { st.lastError = res.json?.code ?? `release ${res.status}`; continue }
       const a = res.json.data, key = up.trust.keys.find((k) => k.kid === a.kid)
-      const ok = key && a.requestId === r.requestId && a.quantity === r.quantity && a.edgeId === identity.edgeId && a.state === 'RELEASED'
+      const ok = key && a.requestId === r.requestId && new D(String(a.quantity)).eq(r.quantity) && a.edgeId === identity.edgeId && a.state === 'RELEASED'
         && await verifyB64(key.publicKey, releaseMessage({ ...a, centralInstanceId: up.centralInstanceId }), String(a.sig ?? ''))
       if (ok) await prisma.edgeStockRelease.update({ where: { id: r.id }, data: { state: 'ACKED', ackedAt: new Date(now()) } })
     }
@@ -239,6 +241,7 @@ export function createUpstream({ prisma, edge, events = createEdgeCommercialEven
     else up = { ...up, clockFloor: floor }
     if (d.delegation) { const refusal = await accept(d.delegation); if (refusal) st.lastDelegationRefusal = refusal }
     await syncBundle()
+    if (d.quantityContract === 'exact-v1' && !up.centralExact) persist({ centralExact: true }) // the central speaks exact-v1: a hybrid Edge may now sell measured items
     await syncStock(d.stock ?? [])
     await pushEvents()
     await pollPending()

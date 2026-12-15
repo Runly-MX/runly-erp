@@ -94,7 +94,7 @@ export function createEdgeCentralSyncRouter({ prisma, central, now = () => Date.
       return await fn(c, auth.row, body)
     } catch (err) { return errorOf(c, err, 'sync') }
   }
-  app.get('/edge-central/edge/state', route(async (c, row) => c.json({ data: await service.state(row) })))
+  app.get('/edge-central/edge/state', route(async (c, row) => c.json({ data: await service.state(row, { exact: c.req.header('x-runly-quantity') === 'exact-v1' }) })))
   app.get('/edge-central/edge/bundle', route(async (c, row) => {
     const b = await service.bundle(row)
     if (c.req.query('have') === b.version) return c.json({ data: { version: b.version, unchanged: true } })

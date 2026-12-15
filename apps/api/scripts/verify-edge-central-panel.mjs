@@ -208,7 +208,7 @@ try {
   const forms = S.locator('form')
   await pick(forms.nth(1), page, 'Edge', 'Edge Centro')
   await forms.nth(1).getByLabel('ID del producto').fill(P.id)
-  await forms.nth(1).getByLabel('Cantidad (piezas)').fill('12')
+  await forms.nth(1).getByLabel('Cantidad (piezas, kg, L o m)').fill('12')
   await forms.nth(1).getByRole('button', { name: 'Delegar existencias' }).click()
   await page.getByText('Existencias delegadas').first().waitFor({ timeout: 15000 })
   await pick(forms.nth(2), page, 'Edge', 'Edge Centro')
@@ -219,9 +219,9 @@ try {
   const s2 = await sync()
   await page.reload(); await S.locator('table tbody tr').first().waitFor()
   const delegated = await rowText(page)
-  const edgeBal = (await E.db.catalogStockBalance.findFirst({ where: { productId: P.id } }))?.quantity
+  const edgeBal = Number((await E.db.catalogStockBalance.findFirst({ where: { productId: P.id } }))?.quantity)
   step('P3. stock (12) and a folio range for Caja 1 delegated from the panel reach the Edge; the panel shows the assigned units and the range',
-    s2?.lastError === null && edgeBal === 12 && /12 pzas en 1 articulos/.test(delegated) && /\d+-\d+/.test(delegated), `edge=${edgeBal} ${delegated.slice(0, 200)} err=${s2?.lastError}`)
+    s2?.lastError === null && edgeBal === 12 && /12 unidades en 1 articulos/.test(delegated) && /\d+-\d+/.test(delegated), `edge=${edgeBal} ${delegated.slice(0, 200)} err=${s2?.lastError}`)
 
   // A register under the Edge sells while the central is unreachable, the panel rotates the generation meanwhile.
   const edgeId = (await edgeCall(`${edge.url}/edge/identity`, { ca: edgeCa })).body.data.edgeId

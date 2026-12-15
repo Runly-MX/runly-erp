@@ -114,7 +114,8 @@ export function checkPolicy(device, type, p, { channel, reviewed, nowMs }) {
 // every sale consumes the ledger inside its inbox transaction (the second sale of the last unit is refused with
 // INSUFFICIENT_STOCK and applies nothing), and every sale carries refund authority 'EDGE', so any terminal of the same
 // outlet may refund it once. Without it (central instance) behaviour is unchanged.
-export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now(), sharedStock = false, exactShared = false, commercialAuthority = null }) {
+export function createPosCommerceImportService({ prisma, sign, instanceId, now = () => Date.now(), sharedStock = false, exactShared: exactSharedIn = false, commercialAuthority = null }) {
+  const exactShared = () => (typeof exactSharedIn === 'function' ? exactSharedIn() : Boolean(exactSharedIn));
   const commands = createPosCommandService({ prisma });
   const folios = createPosFolioService({ prisma });
   const stock = createCatalogCommerceStock({ prisma });
@@ -247,14 +248,14 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
    * stock). Consumption first, then the ledger outflow, as with terminal quotas: the outlet's free stock is unchanged.
    */
   async function consumeEdgeDelegation(tx, device, p, order, lines, snap, c, reviewed) {
-    const companyId = device.companyId, variantId = snap.variantId ?? null, qty = Number(c.qty);
+    const companyId = device.companyId, variantId = snap.variantId ?? null, qty = decimal(c.qty);
     const [d] = await tx.$queryRaw`SELECT id::text AS id, assigned, consumed, returned, released FROM edge_stock_delegation WHERE edge_id = ${device.edgeOrigin.edgeId}::uuid
       AND product_id = ${snap.productId}::uuid AND COALESCE(variant_id, ${NIL}::uuid) = COALESCE(${variantId}::uuid, ${NIL}::uuid) FOR UPDATE`;
     if (!d) reconcile('QUOTA_MISSING', `El Edge no tenía existencias delegadas de ${snap.sku}.`);
-    const held = d.assigned - d.released - d.consumed + d.returned;
-    if (qty > held && !reviewed) reconcile('QUOTA_EXCEEDED', `El Edge vendió ${qty} de ${snap.sku} con ${held} delegadas pendientes.`);
-    const take = Math.min(qty, held);
-    if (take > 0) {
+    const held = decimal(d.assigned).minus(d.released).minus(d.consumed).plus(d.returned);
+    if (qty.gt(held) && !reviewed) reconcile('QUOTA_EXCEEDED', `El Edge vendió ${qty} de ${snap.sku} con ${held} delegadas pendientes.`);
+    const take = qty.lt(held) ? qty : held;
+    if (take.gt(0)) {
       await tx.edgeStockDelegationEvent.create({ data: { companyId, delegationId: d.id, requestId: uuidFrom(`edge-sale:${order.id}:${c.itemId}`), kind: 'CONSUMED', delta: take } });
       await tx.edgeStockDelegation.update({ where: { id: d.id }, data: { consumed: { increment: take }, version: { increment: 1 }, updatedAt: new Date(now()) } });
     }
@@ -305,7 +306,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
       const label = measured[0].sku ?? measured[0].name;
       if (p.quantityContract !== 'exact-v1') reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y esta caja aún no lo admite.`, 'GRAVE');
       // CP3-A: a permanent Edge (shared ledger, Decimal stock moves) sells measured items; its hybrid central side (delegations) and contingency stay blocked until CP3-B/C.
-      if (device.edgeOrigin || p.contingency || (sharedStock && !exactShared)) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y este modo aún no lo admite.`, 'GRAVE');
+      if (p.contingency || (sharedStock && !exactShared())) reconcile('UNIT_NOT_SUPPORTED_OFFLINE', `El artículo ${label} se vende por peso, volumen o longitud y este modo aún no lo admite.`, 'GRAVE');
       for (const l of p.lines) {
         const u = units.get(l.snapshot.productId);
         if (u.quantityUnit === 'PIECE') continue;

@@ -12,6 +12,8 @@ import { pathToFileURL } from 'node:url';
 import { createStudioStack, command } from '../../../scripts/fixtures/studio/supabase-stack.mjs';
 
 const NEW = '20270217000000_commerce_units_exact_quantities';
+// Applied after the populated pre-state: units (CP1), terminal quotas (CP2-B) and Edge delegations (CP3-B).
+const LATER = [NEW, '20270218000000_pos_quota_exact_quantities', '20270220000000_edge_delegation_exact_quantities'];
 const keep = process.argv.includes('--keep');
 const stack = await createStudioStack({ apiImage: 'runly-studio-verify:api-51e005589bad' });
 let failed = false;
@@ -25,7 +27,7 @@ try {
   // 1. Previous schema: all migrations but the new one, with the previous schema.prisma.
   const pre = join(stack.directory, 'prisma-pre');
   await rm(pre, { recursive: true, force: true }); await mkdir(join(pre, 'migrations'), { recursive: true });
-  for (const name of await readdir(resolve('prisma/migrations'))) if (name !== NEW && name !== '20270218000000_pos_quota_exact_quantities') await cp(resolve('prisma/migrations', name), join(pre, 'migrations', name), { recursive: true });
+  for (const name of await readdir(resolve('prisma/migrations'))) if (!LATER.includes(name)) await cp(resolve('prisma/migrations', name), join(pre, 'migrations', name), { recursive: true });
   const oldSchema = execFileSync('git', ['show', '573dc1ef1^:prisma/schema.prisma'], { maxBuffer: 1 << 28 }).toString('utf8');
   const clientDir = resolve('.artifacts/f05c0-old/client');
   await rm(resolve('.artifacts/f05c0-old'), { recursive: true, force: true }); await mkdir(resolve('.artifacts/f05c0-old'), { recursive: true });
@@ -77,7 +79,18 @@ export default defineConfig({ schema: "schema.prisma", datasource: { url: env("D
   await db.posTerminalStockQuota.create({ data: { companyId: cid, outletId: outlet.id, terminalId: terminal.id, productId: tracked.id, assigned: 2, consumed: 1 } });
   await db.posTerminalStockQuota.create({ data: { companyId: cid, outletId: outlet.id, terminalId: terminal2.id, productId: tracked.id, assigned: 0, consumed: 0 } });
   const edge = await db.edgeInstallation.create({ data: { companyId: cid, outletId: outlet.id, name: 'Edge', createdBy: actor.id, edgeId: await uuid() } });
-  await db.edgeStockDelegation.create({ data: { companyId: cid, outletId: outlet.id, edgeId: edge.edgeId, productId: tracked.id, assigned: 1, consumed: 0 } });
+  const dlg = await db.edgeStockDelegation.create({ data: { companyId: cid, outletId: outlet.id, edgeId: edge.edgeId, productId: tracked.id, assigned: 9, consumed: 4, returned: 1, released: 2, releaseRequested: 1, version: 7 } });
+  await db.edgeStockDelegation.create({ data: { companyId: cid, outletId: outlet.id, edgeId: edge.edgeId, productId: big.id, assigned: 1500000, consumed: 12345 } });
+  for (const [kind, delta] of [['ASSIGN', 9], ['CONSUMED', 4], ['RETURNED', 1], ['RELEASED', 2], ['RELEASE_REQUEST', 1]]) await db.edgeStockDelegationEvent.create({ data: { companyId: cid, delegationId: dlg.id, requestId: await uuid(), kind, delta } });
+  await db.edgeAppliedStock.create({ data: { delegationId: dlg.id, productId: tracked.id, appliedAssigned: 9 } });
+  await db.edgeStockRelease.create({ data: { requestId: await uuid(), delegationId: dlg.id, quantity: 2, state: 'ACKED' } });
+  await db.edgeStockRelease.create({ data: { requestId: await uuid(), delegationId: dlg.id, quantity: 1, state: 'PENDING' } });
+  // A second company and outlet with its own Edge: nothing of it may change meaning.
+  const company2 = await db.company.create({ data: { id: await uuid(), name: 'Otra', slug: 'otra-hist' } });
+  const outlet2 = await db.posOutlet.create({ data: { companyId: company2.id, name: 'Norte', mode: 'RETAIL' } });
+  const edge2 = await db.edgeInstallation.create({ data: { companyId: company2.id, outletId: outlet2.id, name: 'Edge 2', createdBy: actor.id, edgeId: await uuid() } });
+  const p2 = await db.catalogProduct.create({ data: { companyId: company2.id, name: 'Otro', slug: 'otro-hist', currency: 'MXN', price: 10, productType: 'SIMPLE', published: false, stock: 3, trackStock: true } });
+  await db.edgeStockDelegation.create({ data: { companyId: company2.id, outletId: outlet2.id, edgeId: edge2.edgeId, productId: p2.id, assigned: 3, consumed: 3 } });
   const template = await db.posReceiptTemplate.create({ data: { companyId: cid, name: 'Clasica', documentType: 'SALE', draftBody: { blocks: [] } } }).catch((e) => { console.warn('template skipped:', e.message.split('\n').pop()); return null; });
   await db.$disconnect();
 
@@ -90,10 +103,24 @@ export default defineConfig({ schema: "schema.prisma", datasource: { url: env("D
     line: 'SELECT id, quantity::text AS v, returned_quantity::text AS r, total_amount::text AS t FROM pos_order_line ORDER BY id',
     refundLine: 'SELECT id, quantity::text AS v, amount::text AS t FROM pos_refund_line ORDER BY id',
     quota: 'SELECT id, assigned, consumed FROM pos_terminal_stock_quota ORDER BY id',
-    delegation: 'SELECT id, assigned, consumed FROM edge_stock_delegation ORDER BY id',
+    delegation: 'SELECT id, assigned, consumed, returned, released, release_requested FROM edge_stock_delegation ORDER BY id',
+    delegationIdentity: 'SELECT id, company_id::text AS c, edge_id::text AS e, product_id::text AS p, status AS s, version::text AS ver FROM edge_stock_delegation ORDER BY id',
+    delegationEvent: 'SELECT id, kind, delta FROM edge_stock_delegation_event ORDER BY id',
+    appliedStock: 'SELECT delegation_id::text AS id, applied_assigned FROM edge_applied_stock ORDER BY delegation_id',
+    stockRelease: 'SELECT id, state, quantity FROM edge_stock_release ORDER BY id',
   };
   const before = {}; for (const [k, sql] of Object.entries(SNAP)) before[k] = await q(sql);
   assert.ok(before.product.length >= 4 && before.line.length === 2 && before.refundLine.length === 1);
+
+  // 2b. A migration interrupted halfway rolls back whole: the historic columns keep their type and values.
+  const delegationSql = await readFile(resolve('prisma/migrations/20270220000000_edge_delegation_exact_quantities/migration.sql'), 'utf8');
+  // The earlier migrations are not applied yet in this pre-state, so only the 0220 statements that do not need them are replayed up to a forced failure.
+  const interrupted = delegationSql.split('\n').filter((l) => !/^(BEGIN|COMMIT);/.test(l)).join('\n');
+  const cut = interrupted.slice(0, interrupted.indexOf('-- The whole-unit refusal'));
+  await assert.rejects(q(`BEGIN; ${cut} SELECT 1/0; COMMIT;`), /division by zero/);
+  await stack.pool.query('ROLLBACK').catch(() => {});
+  assert.deepEqual((await q(`SELECT data_type FROM information_schema.columns WHERE table_name='edge_stock_delegation' AND column_name='assigned'`)), [{ data_type: 'integer' }], 'interrupted migration left a half-converted table');
+  assert.deepEqual(await q(SNAP.delegation), before.delegation, 'interrupted migration changed delegation values');
 
   // 3. Apply the migration.
   await command(process.execPath, [prismaCli, 'migrate', 'deploy'], { env, log: join(stack.directory, 'migrate-new.log') });
@@ -106,7 +133,7 @@ export default defineConfig({ schema: "schema.prisma", datasource: { url: env("D
     after.forEach((row, i) => {
       assert.equal(row.id, before[k][i].id);
       for (const f of Object.keys(row).filter((x) => x !== 'id')) {
-        if (k === 'delegation') assert.equal(row[f], before[k][i][f], `${k}.${f} unchanged (edge delegations stay integer until Edge fractional)`);
+        if (k === 'delegationIdentity' || f === 'kind' || f === 'state') assert.equal(row[f], before[k][i][f], `${k}.${f} identity unchanged`);
         else if (f === 't') assert.equal(row[f], before[k][i][f], `${k}.${f} money`);
         else assert.equal(row[f], norm(before[k][i][f]), `${k}.${f} ${before[k][i][f]} -> ${row[f]}`);
       }
@@ -126,6 +153,13 @@ export default defineConfig({ schema: "schema.prisma", datasource: { url: env("D
   await assert.rejects(q(`UPDATE catalog_product SET quantity_unit='KG', quantity_min=0.05, quantity_step=0.01 WHERE name='Cafe'`), /commerce_unit_locked/);
   await q(`UPDATE catalog_product SET quantity_unit='KG', quantity_min=0.05, quantity_step=0.01 WHERE name='Servicio medio' AND false`);
   await assert.rejects(q(`UPDATE catalog_stock_balance SET quantity=1.5 WHERE product_id='${tracked.id}' AND outlet_id IS NULL`), /commerce_piece_requires_whole_quantity/);
+  // Delegations: 9 stays 9.000, held 9-4-2+1 = 4.000, identities/versions/events/applied/release rows identical, second company untouched.
+  const dl = (await q(`SELECT assigned::text a, consumed::text c, returned::text r, released::text l, release_requested::text q, version FROM edge_stock_delegation WHERE assigned = 9`))[0];
+  assert.deepEqual(dl, { a: '9.000', c: '4.000', r: '1.000', l: '2.000', q: '1.000', version: 7 });
+  assert.equal((await q(`SELECT sum(assigned - released - consumed + returned)::text AS h FROM edge_stock_delegation`))[0].h, String(4 + (1500000 - 12345) + 0) + '.000');
+  assert.equal((await q(`SELECT count(*)::int n FROM edge_stock_delegation WHERE company_id <> '${cid}'`))[0].n, 1);
+  // The delegation guard: a piece never holds a fraction; a measured item may.
+  await assert.rejects(q(`UPDATE edge_stock_delegation SET consumed = consumed + 0.5 WHERE assigned = 9`), /commerce_piece_requires_whole_quantity/);
   console.log('HISTORY OK: %d tables compared, 5 pieces stay 5.000', Object.keys(SNAP).length);
 } catch (error) {
   failed = true; console.error(error.stack ?? error.message);

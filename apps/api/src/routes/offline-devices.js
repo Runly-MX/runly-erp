@@ -70,7 +70,7 @@ export function createOfflineDeviceSyncRouter({ prisma, service, projection, sup
       const device = await catalog.authenticate({
         deviceId: c.req.header('x-runly-device'), timestamp: c.req.header('x-runly-timestamp'), proof: c.req.header('x-runly-proof'), signed: Buffer.from(u.pathname + u.search),
       })
-      return c.json(await catalog.page({ device, cursor: u.searchParams.get('cursor'), limit: u.searchParams.get('limit'), exact: c.req.header('x-runly-quantity') === 'exact-v1' && (!sharedStock || exactShared) }))
+      return c.json(await catalog.page({ device, cursor: u.searchParams.get('cursor'), limit: u.searchParams.get('limit'), exact: c.req.header('x-runly-quantity') === 'exact-v1' && (!sharedStock || (typeof exactShared === 'function' ? exactShared() : exactShared)) }))
     } catch (err) {
       if (err instanceof OfflineDeviceError) return c.json({ error: err.message, code: err.code }, err.status)
       if (err?.status && err?.code) return c.json({ error: err.message, code: err.code }, err.status)
