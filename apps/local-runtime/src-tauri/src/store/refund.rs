@@ -158,6 +158,7 @@ impl Store {
         }
         if wanted.is_empty() || wanted.len() > 200 { return Err("INVALID_ARG:lines".into()); }
         wanted.sort();
+        let cancel = req["cancellation"] == json!(true); // R06: a cancellation is a full refund of a sale without refunds that prints the sale's own folio as CANCELADO
         let code = req["reason"]["code"].as_str().filter(|c| REASONS.iter().any(|r| r.0 == *c)).ok_or("INVALID_REASON")?;
         let text = req["reason"]["text"].as_str().map(str::trim).filter(|t| !t.is_empty() && t.len() <= 200).map(String::from);
         if code == "OTHER" && text.is_none() { return Err("REASON_REQUIRED".into()); }
@@ -165,7 +166,7 @@ impl Store {
         let att: Option<(String, String, Option<String>, Option<String>)> = tx.query_row("SELECT sale_id,state,request_hash,refund_id FROM refund_attempt WHERE attempt_id=?1 AND company_id=?2 AND terminal_id=?3",
             [attempt_id, who.company, who.terminal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional().map_err(db_err)?;
         let (sale_id, astate, areq, arefund) = att.ok_or("ATTEMPT_UNKNOWN")?;
-        let request = sha_hex(&json!({ "attemptId": attempt_id, "saleId": sale_id, "lines": wanted, "reason": code, "text": text }));
+        let request = sha_hex(&json!({ "attemptId": attempt_id, "saleId": sale_id, "lines": wanted, "reason": code, "text": text, "cancel": cancel }));
         match astate.as_str() {
             "CONFIRMED" if areq.as_deref() == Some(request.as_str()) => return self.refund_result(&tx, who.company, arefund.as_deref().unwrap_or(""), true),
             "CONFIRMED" => {
@@ -200,6 +201,7 @@ impl Store {
             let measured = !whole_piece_line(l, sold_m);
             if !measured && qty % 1000 != 0 { return Err("INVALID_QTY".into()); } // a piece is never split
             let back = *returned.get(id).unwrap_or(&0);
+            if cancel && back != 0 { return Err("CANCEL_AFTER_REFUND".into()); }
             if back + qty > sold_m { return Err("REFUND_EXCEEDS_QUANTITY".into()); }
             let (a, t) = refund_line(l["quantity"].as_str().unwrap_or("0"), l["totalAmount"].as_str().unwrap_or("0"), l["taxAmount"].as_str().unwrap_or("0"), &crate::quantity::format_milli(back), &crate::quantity::format_milli(*qty))?;
             any_measured |= measured;
@@ -212,6 +214,10 @@ impl Store {
         }
         if total <= 0 { return Err("REFUND_ZERO".into()); }
         let refunded_before: i128 = self.refunds_of(&tx, who.company, &sale_id)?.iter().map(|r| r["total"].as_str().map(cents).transpose()).sum::<Result<Option<i128>, _>>()?.unwrap_or(0);
+        if cancel {
+            if refunded_before != 0 || returned.values().any(|v| *v != 0) { return Err("CANCEL_AFTER_REFUND".into()); }
+            if wanted.len() != sale_lines.len() || milli_rows.iter().any(|(sold, qty)| sold != qty) { return Err("CANCEL_NOT_FULL".into()); }
+        }
         if refunded_before + total > cents(s.receipt["totals"]["totalAmount"].as_str().ok_or("RECORD_CORRUPT")?)? { return Err("REFUND_EXCEEDS_AMOUNT".into()); }
         if total > cents(policy["maxAmount"].as_str().unwrap_or("0"))? { return Err("REFUND_LIMIT_EXCEEDED".into()); }
         // Cash cannot leave a drawer that does not hold it (policy cashLimit EXPECTED_CASH, not relaxable offline).
@@ -232,6 +238,7 @@ impl Store {
             "cashier": { "id": who.user, "name": labels["cashierName"] }, "approver": { "id": approver, "name": labels["approverName"] }, "issuedAt": now, "localTime": crate::localtime::local_text(now),
             "currency": s.receipt["currency"], "header": header, "presentation": presentation, "profileVersion": profile_version, "reason": reason,
             "lines": lines, "totals": totals, "payments": [pay], "notice": NOTICE });
+        if cancel { receipt["cancellation"] = json!(true); }
         let receipt_hash = sha_hex(&receipt);
         receipt["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": receipt_hash });
         let sale_op: String = tx.query_row("SELECT op_id FROM sale WHERE sale_id=?1", [&sale_id], |r| r.get(0)).map_err(db_err)?;
@@ -243,6 +250,7 @@ impl Store {
             "folio": { "series": folio.code, "number": folio.number, "text": folio.text }, "seriesGeneration": folio.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
             "dependsOn": [session, sale_id], "attemptId": attempt_id, "reason": reason, "lines": env_lines, "totals": totals, "payments": [pay], "receiptHash": receipt_hash, "quotaEffect": "NONE" });
         if any_measured { env["quantityContract"] = json!("exact-v1"); } // only a refund with measured lines needs a consumer that reads decimals
+        if cancel { env["cancellation"] = json!({ "saleFolio": s.folio }); }
         let env_hash = sha_hex(&env);
         env["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": env_hash });
         tx.execute("INSERT INTO commercial_identity(company_id,kind,id,op_id,payload_hash,folio_text,created_at) VALUES(?1,'REFUND',?2,?3,?4,?5,?6)", params![who.company, refund_id, op_id, env_hash, folio.text, now]).map_err(db_err)?;

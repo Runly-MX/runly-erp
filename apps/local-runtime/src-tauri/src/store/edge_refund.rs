@@ -133,6 +133,7 @@ impl Store {
         let code = req["reason"]["code"].as_str().filter(|c| super::refund::REASONS.iter().any(|r| r.0 == *c)).ok_or("INVALID_REASON")?;
         let text = req["reason"]["text"].as_str().map(str::trim).filter(|s| !s.is_empty() && s.len() <= 200);
         if code == "OTHER" && text.is_none() { return Err("REASON_REQUIRED".into()); }
+        let cancel = req["cancellation"] == json!(true); // R06: full refund of a sale without refunds, documented as CANCELADO with the sale's folio
         let picks = req["lines"].as_array().filter(|ls| !ls.is_empty() && ls.len() <= 200).ok_or("INVALID_ARG:lines")?;
         let mut lines = vec![];
         let (mut total, mut tax) = (0, 0);
@@ -150,6 +151,7 @@ impl Store {
             any_measured |= measured;
             let disp = p["disposition"].as_str().filter(|d| super::refund::DISPOSITIONS.contains(d)).ok_or("INVALID_DISPOSITION")?;
             let sold_m = available["soldQtyMilli"].as_i64().unwrap_or(0);
+            if cancel { if avail != sold_m { return Err("CANCEL_AFTER_REFUND".into()); } if qty != sold_m { return Err("CANCEL_NOT_FULL".into()); } }
             let back = sold_m - avail;
             let (a, t) = refund_line(l["quantity"].as_str().unwrap_or(""), l["totalAmount"].as_str().unwrap_or(""), l["taxAmount"].as_str().unwrap_or(""), &crate::quantity::format_milli(back), &crate::quantity::format_milli(qty))?;
             total += a; tax += t;
@@ -158,6 +160,7 @@ impl Store {
             if measured { if let Some(x) = lines.last_mut() { x["unit"] = l["unit"].clone(); } }
         }
         if total <= 0 { return Err("REFUND_ZERO".into()); }
+        if cancel && q["lines"].as_array().map_or(true, |ls| ls.len() != lines.len()) { return Err("CANCEL_NOT_FULL".into()); }
         if total > cents(policy["maxAmount"].as_str().unwrap_or("0"))? { return Err("REFUND_LIMIT_EXCEEDED".into()); }
         let tx = self.begin()?;
         let (session, state, body) = self.live_session(&tx, who)?.ok_or("NO_OPEN_SESSION")?;
@@ -182,6 +185,7 @@ impl Store {
             "folio": folio, "companyId": who.company, "outletId": who.outlet, "terminalId": who.terminal, "cashier": { "id": who.user, "name": labels["cashierName"] }, "approver": { "id": approver, "name": labels["approverName"] },
             "issuedAt": now, "localTime": crate::localtime::local_text(now), "currency": sale["currency"], "header": header, "presentation": presentation, "profileVersion": version, "reason": reason, "lines": lines, "totals": totals, "payments": payments,
             "notice": "Comprobante de devolucion. No es un CFDI ni una nota de credito fiscal." });
+        if cancel { receipt["cancellation"] = json!(true); }
         let rh = sha_hex(&receipt); receipt["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": rh });
         let seq: i64 = tx.query_row("SELECT COALESCE(MAX(seq),0)+1 FROM journal", [], |r| r.get(0)).map_err(db_err)?;
         let env_lines: Vec<Value> = lines.iter().map(|l| { let mut x = l.clone(); x.as_object_mut().unwrap().remove("snapshot"); x }).collect();
@@ -190,6 +194,7 @@ impl Store {
             "grantSerial": actor.grant_serial, "refundPolicyVersion": policy["version"], "restoreEpoch": epoch, "folio": folio, "seriesGeneration": f.generation, "localAt": now, "clockHighWater": actor.clock_high_water,
             "dependsOn": [session, sale["saleId"]], "attemptId": attempt, "reason": reason, "lines": env_lines, "totals": totals, "payments": payments, "receiptHash": rh, "quotaEffect": "NONE" });
         if any_measured { env["quantityContract"] = json!("exact-v1"); }
+        if cancel { env["cancellation"] = json!({ "saleFolio": sale["folio"] }); }
         env["integrity"] = json!({ "alg": "sha256-canonical-json/v1", "payloadHash": sha_hex(&env) });
         self.journal_append(&tx, actor, &Op { op_id: &op, op_type: "commerce.refund.commit", contract_version: 2, payload: env }, now)?;
         let (b,m) = self.seal_json(&aad(who.company, &refund), &receipt)?;

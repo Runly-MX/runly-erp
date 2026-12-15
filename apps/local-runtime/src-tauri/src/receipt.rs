@@ -250,10 +250,11 @@ pub(crate) fn model_refund(r: &Value, o: &DocOpts) -> Model {
     }).collect()).unwrap_or_default();
     let reason = opt(&r["reason"]["label"]).or_else(|| opt(&r["reason"]["code"]));
     let approver = opt(&r["approver"]["name"]).or_else(|| opt(&r["approver"]["id"]).map(|x| x.chars().take(8).collect()));
-    let refs = [("Venta original", opt(&r["saleFolio"])), ("Caja origen", opt(&r["originTerminalId"])), ("Caja devolucion", opt(&r["terminalId"])), ("Motivo", reason), ("Autorizo", approver)].into_iter()
+    let cancelled = r["cancellation"] == Value::Bool(true);
+    let refs = [("Estado", cancelled.then(|| "CANCELADO".to_string())), ("Ref. interna", cancelled.then(|| s(&r["folio"]["text"]))), ("Venta original", opt(&r["saleFolio"])), ("Caja origen", opt(&r["originTerminalId"])), ("Caja devolucion", opt(&r["terminalId"])), ("Motivo", reason), ("Autorizo", approver)].into_iter()
         .filter_map(|(l, v)| v.filter(|x| !x.is_empty()).map(|v| (l.to_string(), v))).collect();
     let m = Model {
-        close: false, title: "DEVOLUCION", refs, copy: o.copy, copy_note: o.copy_note.clone(), folio: s(&r["folio"]["text"]),
+        close: false, title: if cancelled { "VENTA CANCELADA" } else { "DEVOLUCION" }, refs, copy: o.copy, copy_note: o.copy_note.clone(), folio: if cancelled { s(&r["saleFolio"]) } else { s(&r["folio"]["text"]) },
         local_time: opt(&r["localTime"]).or_else(|| o.local_time.clone()), header: header_of(&r["header"], opt(&r["cashier"]["name"])), items,
         net_base: s(&r["totals"]["netBase"]), tax: s(&r["totals"]["taxAmount"]), total: s(&r["totals"]["totalAmount"]), currency: opt(&r["currency"]),
         payments, rows: vec![], messages: vec![], notice: opt(&r["notice"]), document_id: opt(&r["refundId"]), texts: texts_of(p),

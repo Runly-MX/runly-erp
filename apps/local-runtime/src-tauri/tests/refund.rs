@@ -299,3 +299,45 @@ fn a_refund_receipt_prints_through_the_raw_adapter_without_any_commercial_effect
     s.print_finish(&w, &j, &Err("PRINTER_OFFLINE".into()), 112).unwrap();
     assert_eq!(tables.iter().map(|t| count(&s, t)).collect::<Vec<_>>(), before);
 }
+
+/// R06: a cancellation is a full refund of a sale without refunds that keeps the sale's folio on its document and marks it CANCELADO.
+fn cancel_req(sale: &Value) -> Value {
+    let lines: Vec<Value> = sale["receipt"]["lines"].as_array().unwrap().iter().map(|l| json!({ "lineId": l["lineId"], "qty": l["quantity"].as_str().unwrap().parse::<i64>().unwrap(), "disposition": "RESALABLE" })).collect();
+    json!({ "lines": lines, "reason": { "code": "CAPTURE_ERROR" }, "cancellation": true })
+}
+
+#[test]
+fn a_cancellation_covers_the_whole_sale_once_and_prints_the_sale_folio_as_cancelado() {
+    let d = dir("cancel"); let mut s = setup(&d, 500);
+    let sale = sell(&mut s, 1, &[("SKU-A", 3), ("SKU-E", 10)]);
+    let sid = sale["saleId"].as_str().unwrap().to_string();
+    let cash_before: String = s.conn.query_row("SELECT COUNT(*) FROM cash_movement WHERE kind='REFUND_OUT'", [], |r| r.get::<_, i64>(0).map(|n| n.to_string())).unwrap();
+    assert_eq!(cash_before, "0");
+    let r = refund(&mut s, 300, &sid, &cancel_req(&sale), 100).unwrap();
+    assert_eq!(r["state"], "CONFIRMED_LOCAL");
+    assert_eq!(r["total"], sale["receipt"]["totals"]["totalAmount"], "the whole sale is compensated");
+    assert_ne!(r["folio"], r["saleFolio"], "the cancellation keeps its own internal identity and folio");
+    assert_eq!(r["receipt"]["cancellation"], true);
+    let opts = runly_local_runtime_lib::receipt::DocOpts { copy: false, copy_note: None, local_time: None, sync_label: None };
+    let text = serde_json::to_string(&runly_local_runtime_lib::receipt::layout_refund(&r["receipt"], &opts, 42)).unwrap();
+    assert!(text.contains("VENTA CANCELADA") && text.contains("CANCELADO"), "{text}");
+    assert!(text.contains(r["saleFolio"].as_str().unwrap()), "the document shows the sale folio");
+    // A second cancellation, a refund after it and a replay change nothing.
+    assert!(refund(&mut s, 301, &sid, &cancel_req(&sale), 101).is_err());
+    assert_eq!(count(&s, "refund"), 1);
+    assert_eq!(count(&s, "outbox"), 3, "till open + sale + one cancellation");
+}
+
+#[test]
+fn a_cancellation_is_refused_after_a_refund_or_when_it_does_not_cover_every_line() {
+    let d = dir("cancel-refused"); let mut s = setup(&d, 500);
+    let sale = sell(&mut s, 1, &[("SKU-A", 3)]);
+    let (sid, a) = (sale["saleId"].as_str().unwrap().to_string(), line_id(&sale, 0));
+    let mut partial = req(&[(&a, 2, "RESALABLE")]); partial["cancellation"] = json!(true);
+    assert_eq!(refund(&mut s, 310, &sid, &partial, 100).unwrap_err(), "CANCEL_NOT_FULL");
+    assert_eq!(count(&s, "refund"), 0);
+    refund(&mut s, 311, &sid, &req(&[(&a, 1, "RESALABLE")]), 101).unwrap();
+    let e = refund(&mut s, 312, &sid, &cancel_req(&sale), 102).unwrap_err();
+    assert_eq!(e, "CANCEL_AFTER_REFUND");
+    assert_eq!(count(&s, "refund"), 1, "only the plain refund exists");
+}
