@@ -13,7 +13,7 @@ import { canWriteArea } from '../inventory-scope.js';
 import { createInventoryCatalogService } from '../inventory-catalog-service.js';
 import { fieldKey, matchField } from './custom-field-match.js';
 
-const LINK = (id) => `/app/m/runly.inventory?itemId=${id}`;
+const LINK = (id) => `/app/m/runly.inventory/inventory/${id}`;
 const KIND_LABEL = { brand: 'Marca', category: 'Tipo', location: 'Ubicacion', model: 'Modelo', customField: 'Campo personalizado', item: 'Equipo' };
 const optText = (max) => z.string().trim().max(max).nullable().optional();
 function dayKey(value) {
@@ -33,13 +33,15 @@ const updateArgs = z.object({
   model: z.string().trim().max(255).optional(),
   purchaseDate: z.iso.date().nullable().optional(),
   warrantyExpiry: z.iso.date().nullable().optional(),
-  customField: z.object({ field: z.string().trim().min(1).max(100), value: z.string().trim().min(1).max(2000), create: z.boolean().optional() }).strict().optional(),
+  customField: z.object({ field: z.string().trim().min(1).max(100), value: z.string().trim().max(2000).nullable(), create: z.boolean().optional() }).strict().optional(),
 }).strict();
 const deleteArgs = z.object({ itemId: z.string().min(1) }).strict();
 
 const prepareCreateDef = INVENTORY_ACTION_TOOLS.find((t) => t.function.name === 'inventory_prepare_create').function;
 
 // Identity rows of the record a card is about (marked subject: the card shows them apart from the changes).
+// Where the card opens the record (new tab) and what its hover preview loads.
+export const itemMeta = (item) => ({ entity: { type: 'inventory_item', id: item.id }, link: LINK(item.id) });
 export const itemSubject = (item) => [
   { label: 'Equipo', value: item.name },
   item.serialNumber ? { label: 'Serie', value: item.serialNumber } : null,
@@ -145,7 +147,7 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
         model: { type: 'string' },
         purchaseDate: { type: 'string', description: 'YYYY-MM-DD' },
         warrantyExpiry: { type: 'string', description: 'YYYY-MM-DD' },
-        customField: { type: 'object', description: 'Valor de un campo personalizado: { field: nombre, value, create }. create=true SOLO si el usuario pide agregar/crear un campo que no existe (requiere permiso de administrar campos).', properties: { field: { type: 'string' }, value: { type: 'string' }, create: { type: 'boolean' } } },
+        customField: { type: 'object', description: 'Valor de un campo personalizado: { field: nombre, value, create }. value=null vacia el campo ("elimina el valor"). create=true SOLO si el usuario pide agregar/crear un campo que no existe (requiere permiso de administrar campos).', properties: { field: { type: 'string' }, value: { type: 'string' }, create: { type: 'boolean' } } },
       },
       required: ['itemId'],
     },
@@ -177,8 +179,9 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
       if (a.customField) {
         const defs = await prisma.invCustomField.findMany({ where: { companyId: actx.companyId, enabled: true }, select: { id: true, label: true, fieldKey: true, fieldType: true, options: true } });
         const m = matchField(defs, a.customField.field);
-        let value = a.customField.value;
+        let value = a.customField.value?.length ? a.customField.value : null;
         if (m.ambiguous) return { error: `Hay varios campos que coinciden con "${a.customField.field}": ${m.ambiguous.join(', ')}. Dime cual.` };
+        if (m.none && value === null) return { error: `No existe el campo personalizado "${a.customField.field}"; no hay valor que quitar.` };
         if (m.none) {
           if (!a.customField.create) return { error: `No existe el campo personalizado "${a.customField.field}". Puedo crearlo si me lo pides (requiere permiso para administrar campos).` };
           if (!actx.isAdmin && !actx.permissionSet?.has?.('inventory.customfield.manage')) return { error: 'No tienes permiso para crear campos personalizados (inventory.customfield.manage).' };
@@ -188,7 +191,8 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
           fields.push({ label: 'Campo nuevo', value: `${label} (texto, se asigna por equipo)` }, { label, before: '(vacio)', value });
         } else {
           const f = m.field;
-          if (f.fieldType === 'select') {
+          if (value === null) { /* clearing: no option or type check */ }
+          else if (f.fieldType === 'select') {
             const opts = (f.options ?? []).map((o) => (typeof o === 'string' ? o : o.value));
             const exact = opts.find((o) => fieldKey(o) === fieldKey(value));
             if (!exact) return { error: `"${value}" no es una opcion del campo "${f.label}". Opciones: ${opts.slice(0, 10).join(', ') || '(ninguna)'}.` };
@@ -196,12 +200,12 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
           } else if (['number', 'boolean', 'date', 'email', 'url'].includes(f.fieldType)) return { error: `El campo "${f.label}" es de tipo ${f.fieldType}; desde aqui solo se asignan campos de texto o de seleccion.` };
           const row = await prisma.invItem.findFirst({ where: { id: item.id, companyId: actx.companyId }, select: { customValues: { select: { fieldId: true, value: true } } } });
           const current = row?.customValues?.find((c) => c.fieldId === f.id)?.value ?? null;
-          if (current !== value) { data.customValues = [{ fieldId: f.id, value }]; fields.push({ label: f.label, before: current ?? '(vacio)', value }); }
+          if (current !== value) { data.customValues = [{ fieldId: f.id, value }]; fields.push({ label: f.label, before: current ?? '(vacio)', value: value ?? '(vacio)' }); }
         }
       }
 
       if (!Object.keys(data).length) return { error: 'No indicaste ningun cambio respecto al equipo actual.' };
-      return { input: { itemId: item.id, data }, targetId: item.id, preview: { title: 'Editar equipo', fields } };
+      return { input: { itemId: item.id, data }, targetId: item.id, preview: { title: 'Editar equipo', ...itemMeta(item), fields } };
     },
     async execute(input, actx) {
       await assertWritable(actx, input.itemId);
@@ -239,6 +243,7 @@ export function createInventoryMiraiActions({ prisma, inventoryService }) {
         targetId: item.id,
         preview: {
           title: 'Eliminar equipo',
+          ...itemMeta(item),
           fields: itemSubject(item),
         },
       };

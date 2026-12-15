@@ -6,9 +6,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Badge, Button, ConfirmDialog, Skeleton } from "@runly/ui";
-import { ArrowRight, Check, ExternalLink, X } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, SquareArrowOutUpRight, X } from "lucide-react";
+import { EntityPreviewPopover } from "./EntityPreviewPopover";
 import { toast } from "sonner";
 import { useMiraiProposal, useDecideMiraiProposal } from "../hooks/useMiraiProposal";
+
+// Proposals stored before the record deep link existed pointed at the module root.
+const fixLink = (l) => l?.replace(/^(\/app\/m\/runly\.inventory)\?itemId=(.+)$/, "$1/inventory/$2");
 
 const STATUS = {
   pending: "Por confirmar",
@@ -34,6 +38,18 @@ export function MiraiProposalCard({ proposalId, conversationId, className = "mt-
   const all = proposal.preview?.fields ?? [];
   const subject = all.filter((f) => f.subject);
   const changes = all.filter((f) => !f.subject);
+  const link = fixLink(proposal.preview?.link ?? proposal.result?.link) ?? null;
+  const entity = proposal.preview?.entity ?? null;
+  const subjectBlock = (
+    <dl className="space-y-0.5 rounded-lg bg-[hsl(var(--foreground)/0.05)] px-3 py-2">
+      {subject.map((field, i) => (
+        <div key={`${field.label}-${i}`} className="grid grid-cols-[7.5rem_1fr] gap-2">
+          <dt className="text-xs text-[hsl(var(--muted-foreground))]">{field.label}</dt>
+          <dd className={["min-w-0 wrap-anywhere", i === 0 ? "font-medium" : "text-xs"].join(" ")}>{String(field.value ?? "")}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   const pending = proposal.status === "pending";
   async function run(decision) {
     try {
@@ -51,20 +67,20 @@ export function MiraiProposalCard({ proposalId, conversationId, className = "mt-
       ].join(" ")}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="font-medium">{proposal.preview?.title ?? "Accion propuesta"}</p>
+        <p className="min-w-0 flex-1 font-medium">{proposal.preview?.title ?? "Accion propuesta"}</p>
+        {link && (
+          <a href={link} target="_blank" rel="noopener noreferrer" title="Abrir el registro en una pestaña nueva" aria-label="Abrir el registro en una pestaña nueva" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--foreground)/0.08)] hover:text-[hsl(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
+            <SquareArrowOutUpRight className="h-3.5 w-3.5" aria-hidden />
+          </a>
+        )}
         <Badge variant={["failed", "partial", "unconfirmed"].includes(proposal.status) ? "destructive" : proposal.status === "executed" ? "default" : "secondary"}>
           {STATUS[proposal.status] ?? proposal.status}
         </Badge>
       </div>
       {subject.length > 0 && (
-        <dl className="mb-2 space-y-0.5 rounded-lg bg-[hsl(var(--foreground)/0.05)] px-3 py-2">
-          {subject.map((field, i) => (
-            <div key={`${field.label}-${i}`} className="grid grid-cols-[7.5rem_1fr] gap-2">
-              <dt className="text-xs text-[hsl(var(--muted-foreground))]">{field.label}</dt>
-              <dd className={["min-w-0 wrap-anywhere", i === 0 ? "font-medium" : "text-xs"].join(" ")}>{String(field.value ?? "")}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mb-2">
+          {entity ? <EntityPreviewPopover entityType={entity.type} recordId={entity.id}><div className="w-full cursor-default">{subjectBlock}</div></EntityPreviewPopover> : subjectBlock}
+        </div>
       )}
       <dl className="space-y-1">
         {changes.map((field, i) => (
@@ -97,7 +113,7 @@ export function MiraiProposalCard({ proposalId, conversationId, className = "mt-
         </p>
       )}
       {proposal.status === "executed" && proposal.result?.link && (
-        <Button size="sm" variant="ghost" className="mt-2" onClick={() => navigate(proposal.result.link)}>
+        <Button size="sm" variant="ghost" className="mt-2" onClick={() => navigate(fixLink(proposal.result.link))}>
           <ExternalLink className="h-4 w-4" />Ver registro
         </Button>
       )}
