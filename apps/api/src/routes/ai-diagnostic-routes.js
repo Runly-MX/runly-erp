@@ -5,7 +5,7 @@ import { clampCustom } from '../services/ai/ai-effective.js';
 
 export function registerAiDiagnostics(app,{prisma,runtime,guard,company=false}) {
   const base=company?'/ai/company':'/ai/admin',activity=createAiActivity({prisma});
-  const scope=c=>({runtime,company,companyId:company?c.get('companyId'):null});
+  const scope=c=>({runtime,prisma,company,companyId:company?c.get('companyId'):null});
   const handle=fn=>async c=>{
     c.header('Cache-Control','private, no-store');
     try{return c.json({data:await fn(c)});}catch(e){return c.json({error:e?.name==='ZodError'?'Parámetros no válidos.':e?.status===409?e.message:'No se pudo obtener el diagnóstico.',},e?.status ?? (e?.name==='ZodError'?400:500));}

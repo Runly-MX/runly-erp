@@ -105,7 +105,7 @@ export function AiCapabilitiesPanel({ token, company = false, scopeKey }) {
               </div>}
             </div>
             {isOpen && <ul className="divide-y divide-[hsl(var(--border))] border-t border-[hsl(var(--border))]">
-              {m.items.map((i) => (
+              {m.items.filter((i) => i.configurable).map((i) => (
                 <li key={i.id} className="flex items-start gap-3 p-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium break-words">{i.title}</p>
@@ -120,6 +120,10 @@ export function AiCapabilitiesPanel({ token, company = false, scopeKey }) {
                   <Switch checked={on.has(i.id)} disabled={locked(i) || save.isPending} onCheckedChange={(v) => set([i.id], v)} aria-label={`Activar ${i.title}`} />
                 </li>
               ))}
+              {m.items.some((i) => !i.configurable) && <li className="p-3"><details>
+                <summary className="cursor-pointer text-xs text-[hsl(var(--muted-foreground))]"><Lock className="mr-1 inline h-3 w-3" />{m.items.filter((i) => !i.configurable).length} no se pueden activar por seguridad</summary>
+                <ul className="mt-2 space-y-1">{m.items.filter((i) => !i.configurable).map((i) => <li key={i.id} className="flex flex-wrap items-center gap-1.5 text-xs"><span className="break-words">{i.title}</span><StatusPill size="sm" tone="danger">{TIER_TEXT[i.tier] ?? i.tier}</StatusPill></li>)}</ul>
+              </details></li>}
               {m.registeredOnly > 0 && filter.kind === "all" && !q && <li className="p-3 text-xs text-[hsl(var(--muted-foreground))]">{m.registeredOnly} capacidades registradas más no son ejecutables desde MirAI.</li>}
             </ul>}
           </div>

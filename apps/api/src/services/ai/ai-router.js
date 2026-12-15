@@ -178,6 +178,12 @@ export function createAiRouter({ env = process.env, fetchImpl, runtime = null } 
           const result = target.paid
             ? await runPaid(target, { task, shared: { ...attemptShared, maxAttempts: 1 }, op, estimatedInput, maxTokens: outputCap ?? 1000, cfg })
             : await runFree(target, { ...attemptShared, maxAttempts: last ? Math.max(1, Math.min(maxAttempts ?? 2, callLimit - (op.routing.attempts - callStart))) : 1 });
+          // A reply with neither text nor tool calls is a failed call: the real cause (cut at the output cap, or unusable) is kept and the next target may answer.
+          if (!result.streamed && !String(result.message?.content ?? '').trim() && !result.message?.tool_calls?.length) {
+            const cut = result.payload?.choices?.[0]?.finish_reason === 'length';
+            throw Object.assign(new AiClientError(cut ? 'La respuesta se cortó en el límite de salida antes de producir texto.' : 'El modelo respondió vacío.', { status: 502, failure: 'invalid' }),
+              { usage: result.usage, route: result.route, stop: stopDiagnostic(cut ? 'output_limit' : 'invalid_response', { origin: 'provider', stage: 'chat', provider: target.provider, task }) });
+          }
           ticket?.finish({ usage: result.usage, responseKind: result.message?.tool_calls?.length ? 'tool_calls' : 'answer' });
           op.stop = stopDiagnostic(result.payload?.choices?.[0]?.finish_reason === 'length' ? 'output_limit' : 'completed', { task, provider: target.provider, stage: 'chat', origin: 'provider' });
           if (target.provider === "ollama" && validateResponse && !validateResponse(result.message)) {

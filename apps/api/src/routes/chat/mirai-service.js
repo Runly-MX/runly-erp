@@ -307,7 +307,7 @@ export function createMiraiService({
         reservedOutput: out.admission?.reservedOutputTokens ?? maxTokens, compaction: out.compaction });
       return out.message;
     } catch (err) {
-      meter?.record({ task, model: m ?? null, ms: Date.now() - started, attempts: err?.attempts ?? null,
+      meter?.record({ task, model: m ?? null, usage: err?.usage ?? null, ms: Date.now() - started, attempts: err?.attempts ?? null,
         estimatedInput: err.stop?.estimatedInputTokens ?? estimatedInput, error: err, stop: err.stop,
         reservedOutput: err.stop?.reservedOutputTokens ?? maxTokens,
         cancelled: Boolean(signal?.aborted), route: err?.route ?? (err?.failure ? { failure: err.failure } : null) });

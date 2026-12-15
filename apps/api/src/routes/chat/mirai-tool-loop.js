@@ -28,7 +28,7 @@ export async function runMiraiToolLoop({
       // A non-tool response with no content is a failed turn, not an answer.
       if (!answer) {
         toolLog.push({ error: "respuesta vacia de Groq" });
-        if (ctx.operation) ctx.operation.stop = stopDiagnostic('provider_unavailable', { origin: 'provider', stage: 'chat' });
+        if (ctx.operation && (!ctx.operation.stop || ctx.operation.stop.stopReason === 'completed')) ctx.operation.stop = stopDiagnostic('invalid_response', { origin: 'provider', stage: 'chat' });
       }
       return { text: answer || emptyText, iterations, stopReason: ctx.operation?.stop?.stopReason ?? 'completed' };
     }

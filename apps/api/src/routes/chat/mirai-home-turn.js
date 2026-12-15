@@ -175,7 +175,7 @@ export function createMiraiHomeTurn({
     const direct = moduleTools?.describeAction && writesEnabled(env)
       ? await planAction({ prisma, env, ctx: tctx, userText, runTool, describeAction: moduleTools.describeAction, ensureConversation: ctx.ensureConversation ?? null,
         propose: (a) => moduleTools.toolset.run("propose_action", a, tctx),
-        callModel: (messages) => callGroqRaw({ task: "mirai_chat", messages, jsonMode: true, maxTokens: 300, reasoningEffort: 'low', signal, meter }) }).catch(() => null) : null;
+        callModel: (messages) => callGroqRaw({ task: "mirai_chat", messages, jsonMode: true, maxTokens: 900, reasoningEffort: 'low', signal, meter }) }).catch(() => null) : null;
     if (direct) toolLog.push({ name: "plan_action", ok: !direct.error || direct.error === "clarify", preexecuted: true });
     const c = direct ? { route: "chat", ms: 0, mode: "direct" } : await classifyTurn({ conversationId: null, userText, signal, meter, history: pieces.recent.slice(-4) })
       .catch(err => ({ route: 'chat', mode: 'model', stop: err.stop ?? stopDiagnostic(reasonOf(err)) }));

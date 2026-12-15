@@ -2,7 +2,7 @@
 // fallback only along this list). No model is used to choose. Pure: everything comes in through `input`.
 import { resolveProviders } from "./ai-providers.js";
 import { TASK_PROFILES } from "./ai-task-profiles.js";
-import { availabilityOf, findModel, pickModel, priceFor } from "./gateway/model-catalog.js";
+import { availabilityOf, findModel, pickModel, priceFor, zdrOk } from "./gateway/model-catalog.js";
 import { gatewayEndpoint, gatewayRequestExtras } from "./gateway/gateway-variants.js";
 import { DEFAULT_SETTINGS, privacyFor } from "./ai-settings.js";
 
@@ -62,12 +62,12 @@ export function planRoute({ task, env = {}, settings = DEFAULT_SETTINGS, legacy 
   if (settings.gateway.enabled && variant && profile.gateway && (!profile.gatewaySwitch || settings.gateway[profile.gatewaySwitch] === true) && gatewayKey(variant) && !circuitOpen(`gateway:${variant}`)) {
     const allowed = settings.advanced.allowedModels ?? null;
     const named = custom?.model ? findModel(custom.model) : null;
-    const entry = named && (!allowed || allowed.includes(named.key)) && named.ids[variant]
+    const entry = named && (!allowed || allowed.includes(named.key)) && named.ids[variant] && zdrOk(named, variant, settings.gateway.zdr)
       && !['unsupported','unavailable'].includes(availabilityOf(named, variant, snapshot))
       ? named
       : custom?.pinned && custom.model ? null : pickModel({ gateway: variant, tier: settings.advanced.routing?.adaptive && requirements?.advanced ? 'advanced' : TIER_OF_PROFILE[settings.profile],
         needs: { ...(requirements?.needs ?? profile.needs ?? {}), ...(requirements?.advanced && settings.advanced.routing?.adaptive ? { reasoning: true } : {}) },
-        contextTokens: contextTokens + reservedOutputTokens, outputTokens: reservedOutputTokens, allowed, snapshot });
+        contextTokens: contextTokens + reservedOutputTokens, outputTokens: reservedOutputTokens, allowed, snapshot, zdr: settings.gateway.zdr });
     if (entry) {
       const ep = gatewayEndpoint(variant, env);
       gateway = {

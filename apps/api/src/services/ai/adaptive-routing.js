@@ -57,7 +57,7 @@ export function recoveryDecision({ reason, partial = false, cancelled = false, f
   if (!nextAvailable) return { allowed: false, reason: 'no_eligible_fallback' };
   if (unknownHistory && exposureChanges) return { allowed: false, reason: 'unknown_provenance' };
   if (reason === 'context_window') return { allowed: contextRecoveries < 1, reason: contextRecoveries < 1 ? 'context_window' : 'context_recovery_limit' };
-  if (['unsupported_capability', 'rate', 'provider_unavailable', 'timeout', 'provider_credits', 'provider_budget'].includes(reason)) return { allowed: true, reason };
+  if (['unsupported_capability', 'rate', 'provider_unavailable', 'timeout', 'provider_credits', 'provider_budget', 'invalid_response', 'output_limit'].includes(reason)) return { allowed: true, reason };
   if (reason === 'monthly_budget') return { allowed: !nextPaid, reason: nextPaid ? 'monthly_budget' : 'free_alternative' };
   return { allowed: false, reason };
 }

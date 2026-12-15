@@ -88,7 +88,25 @@ export function simulateRouting({ runtime, companyId = null, company = false, in
     warning:'Simulación determinista: no verifica saldo, disponibilidad remota ni contenido empresarial.'};
 }
 
-export async function effectiveDiagnostics({runtime,companyId=null,company=false,budgetState=undefined}) {
+// Real operations seen in the last 30 days per provider key: the only proof that a provider works in this instance.
+// Gateways come from ai_spend (it knows the variant); Groq and Ollama from chat_mirai_run. Counts only; no content.
+export async function providerEvidence(prisma, companyId = null) {
+  const out = {};
+  if (!prisma?.$queryRawUnsafe) return out;
+  const scope = companyId ? ' AND company_id = $1::uuid' : '', args = companyId ? [companyId] : [];
+  const rows = (sql) => prisma.$queryRawUnsafe(sql, ...args).catch(() => []);
+  const [runs, spend] = await Promise.all([
+    rows(`SELECT provider AS key, max(created_at) FILTER (WHERE error IS NULL AND NOT cancelled) AS ok, max(created_at) FILTER (WHERE error IS NOT NULL AND NOT cancelled) AS bad, count(*)::int AS calls
+      FROM chat_mirai_run WHERE created_at > now() - interval '30 days' AND provider IN ('groq','ollama')${scope} GROUP BY 1`),
+    rows(`SELECT 'gateway:' || gateway AS key, max(created_at) FILTER (WHERE failure IS NULL) AS ok, max(created_at) FILTER (WHERE failure IS NOT NULL) AS bad, count(*)::int AS calls
+      FROM ai_spend WHERE created_at > now() - interval '30 days' AND gateway IS NOT NULL${scope} GROUP BY 1`),
+  ]);
+  for (const r of [...runs, ...spend]) out[r.key] = { lastOkAt: r.ok ? new Date(r.ok).toISOString() : null, lastErrorAt: r.bad ? new Date(r.bad).toISOString() : null, calls: Number(r.calls) };
+  return out;
+}
+
+export async function effectiveDiagnostics({runtime,companyId=null,company=false,budgetState=undefined,prisma=null}) {
+  const evidence = await providerEvidence(prisma, company ? companyId : null);
   const instance=runtime.settings(), row=company?runtime.companyRow(companyId):null;
   const cfg=company?runtime.configFor(companyId):{settings:instance,source:'instance'};
   const operationalScope=company&&cfg.mode==='custom'?{...cfg,source:'custom',companyId}:cfg;
@@ -116,7 +134,7 @@ export async function effectiveDiagnostics({runtime,companyId=null,company=false
     const cc=operationalScope.source==='custom'?companyId:null;
     const configured=provider==='ollama'?runtime.status().ollama.configured:runtime.credentials.hasKeySync(variant ?? provider,cc);
     const open=runtime.circuitOpen(key,operationalScope);
-    return {key,enabled,configured,circuitOpen:open,operational:open?'temporarily_unavailable':'unverified',budgetState:provider==='gateway'&&settings.enabled?(available===null?'unknown':available===0n?'blocked':'available'):'not_applicable',lastVerifiedAt:null,externalBalanceUsd:null,tasks:tasks.filter(t=>t.candidates.some(c=>c.provider===provider&&(!variant||c.gateway===variant))).map(t=>t.key)};
+    return {key,enabled,configured,circuitOpen:open,operational:open?'temporarily_unavailable':evidence[key]?.lastOkAt?'verified':'unverified',calls30d:evidence[key]?.calls ?? 0,lastErrorAt:evidence[key]?.lastErrorAt ?? null,budgetState:provider==='gateway'&&settings.enabled?(available===null?'unknown':available===0n?'blocked':'available'):'not_applicable',lastVerifiedAt:evidence[key]?.lastOkAt ?? null,externalBalanceUsd:null,tasks:tasks.filter(t=>t.candidates.some(c=>c.provider===provider&&(!variant||c.gateway===variant))).map(t=>t.key)};
   });
   // Company view reveals effective routing and governing restrictions, never the shared budget, keys or endpoints.
   return {v:1,at:new Date().toISOString(),scope:company?'company':'instance',revision:settingsRevision(instance,row),source:cfg.source,profile:settings.profile,enabled:settings.enabled,context:contextPolicy(settings,runtime.env),execution:{homeToolRounds:HOME_TOOL_ROUNDS,chatToolRounds:CHAT_TOOL_ROUNDS,policy:'strict'},fallback:settings.advanced.fallback,routing:settings.advanced.routing,privacy:settings.privacy.classes,tasks,providers,resultSets:{ttlSeconds:86400,maxMembers:20000,perOwner:32,perCompany:128,revalidation:'all_members',certification:'MI01-E'},telemetry:{source:'best_effort',coverage:'MirAI runs only; historical fields may be unknown'}};

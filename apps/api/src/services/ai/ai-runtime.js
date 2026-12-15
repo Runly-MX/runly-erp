@@ -40,7 +40,9 @@ export function createAiRuntime({ prisma, env = process.env, fetchImpl = globalT
   const circuits = new Map(); // provider (+ company for company keys) -> { streak, openUntil }
 
   async function reload() {
-    const rows = await prisma.$queryRawUnsafe(`SELECT key, value FROM instance_config WHERE key IN ($1, $2)`, SETTINGS_KEY, SNAPSHOT_KEY).catch(() => []);
+    const rows = await prisma.$queryRawUnsafe(`SELECT key, value FROM instance_config WHERE key IN ($1, $2)`, SETTINGS_KEY, SNAPSHOT_KEY)
+      // A failed read must not replace a loaded configuration (and the verified catalog) with the defaults.
+      .catch((err) => { if (loadedAt) throw err; return []; });
     settings = readSettings(rows.find((r) => r.key === SETTINGS_KEY)?.value ?? null);
     const snap = rows.find((r) => r.key === SNAPSHOT_KEY)?.value;
     try { snapshot = snap ? (typeof snap === "string" ? JSON.parse(snap) : snap) : null; } catch { snapshot = null; }

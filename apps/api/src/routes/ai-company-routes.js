@@ -6,6 +6,7 @@
 import { Hono } from "hono";
 import { administrativeSettingsSchema, DEFAULT_SETTINGS } from "../services/ai/ai-settings.js";
 import { parseCompanySettings, clampCustom } from "../services/ai/ai-effective.js";
+import { capabilityBrief } from "../services/ai/capability-admin.js";
 import { catalogView } from "../services/ai/ai-catalog-view.js";
 import { gatewayLabel, providerKeyStatus } from "../services/ai/gateway/gateway-variants.js";
 import { CREDENTIAL_VARIANTS } from "../services/ai/ai-credentials.js";
@@ -43,7 +44,8 @@ export function createAiCompanyRouter({ prisma, authMiddleware, requirePermissio
     const credentials = await runtime.credentials.describe({ companyId });
     return {
       companyId, mode: row?.mode ?? instance.companies.defaultMode, stored: Boolean(row),
-      diagnostics: await effectiveDiagnostics({runtime,company:true,companyId,budgetState:b}),
+      diagnostics: await effectiveDiagnostics({runtime,company:true,companyId,budgetState:b,prisma}),
+      capabilities: capabilityBrief({ runtime, env: runtime.env, companyId }),
       effective: { source: cfg.source, reason: cfg.reason },
       policy: {
         instanceEnabled: instance.enabled, allowCustom: instance.companies.allowCustom, allowedGateways: instance.companies.allowedGateways, allowOllama: instance.companies.allowOllama && instance.ollama.enabled,

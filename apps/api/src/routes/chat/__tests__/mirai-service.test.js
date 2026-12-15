@@ -119,8 +119,8 @@ test("handleUserMessage: MI01-A accumulated input stops repeated tools before th
 test("handleUserMessage: empty Groq answer -> error reply + audited", async () => {
   const { svc, inserted, runs } = serviceForLoop({ fetchImpl: groqStub([assistantMsg("   ")]) });
   await svc.handleUserMessage({ companyId: "co1", conversationId: "mconv1", actorProfileId: "prof1", actorAuthUserId: "auth1", triggerMessageId: "um1" });
-  assert.match(inserted[0], /No pude responder ahora mismo/i);
-  assert.equal(runs[0].error, "respuesta vacia de Groq");
+  assert.match(inserted[0], /No pude responder ahora mismo|respondió vacío/i);
+  assert.match(String(runs[0].error), /invalid_response|respuesta vacia/);
 });
 
 test("handleUserMessage: rate limit -> canned busy reply, no Groq call", async () => {

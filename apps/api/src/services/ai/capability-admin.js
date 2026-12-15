@@ -89,6 +89,28 @@ export function capabilityView({ runtime, env = process.env, companyId = null })
   };
 }
 
+// What keeps each capability from running, in the administrator's words and with the concrete step. One line per cause.
+const CAUSES = {
+  infrastructure: ["El servidor las mantiene apagadas", "Quien administra el servidor debe activar MIRAI_UNIVERSAL_WRITES / MIRAI_UNIVERSAL_READS (o ampliar MIRAI_WRITE_ACTIONS / MIRAI_READ_MODULES) y reiniciar la API."],
+  "not-enabled": ["Implementadas, pendientes de habilitar", "En Capacidades, aplica el perfil «Operativo ampliado» y guarda. Cada cambio seguirá pidiendo confirmación."],
+  "instance-disabled": ["Desactivadas por la instancia", "Quien administra la instancia puede reactivarlas en Capacidades."],
+  "company-disabled": ["Desactivadas por la empresa", "Se reactivan en Capacidades de la empresa."],
+};
+const NEVER = "Restringidas, bloqueadas o sin certificar: no se pueden activar por seguridad.";
+
+// Compact answer for the Summary: which profile the effective state matches and why the rest is off.
+export function capabilityBrief({ runtime, env = process.env, companyId = null }) {
+  const view = capabilityView({ runtime, env, companyId });
+  const items = view.modules.flatMap((m) => m.items), cfg = items.filter((i) => i.configurable);
+  const on = new Set(cfg.filter((i) => i.state.available).map((i) => i.id));
+  const reachable = cfg.filter((i) => !["infrastructure", "instance-disabled"].includes(i.state.blockedBy) || i.state.available);
+  const match = view.profiles.find((p) => reachable.every((i) => on.has(i.id) === p.allow.includes(i.id)));
+  const causes = {};
+  for (const i of cfg) if (!i.state.available && CAUSES[i.state.blockedBy]) causes[i.state.blockedBy] = (causes[i.state.blockedBy] ?? 0) + 1;
+  const diagnosis = Object.entries(causes).map(([code, count]) => ({ code, count, title: CAUSES[code][0], action: CAUSES[code][1] }));
+  return { profile: match?.id ?? "custom", profileLabel: match?.label ?? "Personalizado", active: on.size, configurable: cfg.length, neverActivatable: items.length - cfg.length, neverNote: NEVER, diagnosis };
+}
+
 const diff = (a, b) => ({ added: b.filter((k) => !a.includes(k)), removed: a.filter((k) => !b.includes(k)) });
 
 // Validates a submitted list against the catalog: only configurable keys (restricted, blocked, unknown ones are refused).

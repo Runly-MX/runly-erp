@@ -89,7 +89,8 @@ export async function chatComplete({
 }) {
   const fetchFn = fetchImpl ?? globalThis.fetch;
   const reasoning = dialect === "gateway"
-    ? (reasoningEffort ? { reasoning: { effort: reasoningEffort, exclude: true } } : {})
+    // Without an explicit effort a reasoning model defaults to a high one and spends the whole output cap thinking (an empty answer).
+    ? { reasoning: { effort: reasoningEffort ?? "low", exclude: true } }
     : (isReasoningModel(model) ? { reasoning_format: "hidden", ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}) } : {});
   const body = {
     model,

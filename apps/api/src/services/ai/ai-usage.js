@@ -113,6 +113,7 @@ export function runUsageColumns(meter, { feature, classifier = null, cancelled =
   return {
     feature: feature ?? null,
     provider: main?.provider ?? null,
+    ...(main?.model ? { model: main.model } : {}), // the model that really answered, not the configured default
     inputTokens: sum(reported, "input"),
     outputTokens: sum(reported, "output"),
     reasoningTokens: sum(reported, "reasoning"),

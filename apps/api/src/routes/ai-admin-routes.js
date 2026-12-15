@@ -5,6 +5,7 @@
 import { Hono } from "hono";
 import { administrativeSettingsSchema } from "../services/ai/ai-settings.js";
 import { MODEL_CATALOG } from "../services/ai/gateway/model-catalog.js";
+import { capabilityBrief } from "../services/ai/capability-admin.js";
 import { catalogView } from "../services/ai/ai-catalog-view.js";
 import { fetchGatewayCatalog, gatewayLabel, providerKeyStatus } from "../services/ai/gateway/gateway-variants.js";
 import { microToUsd } from "../services/ai/gateway/money.js";
@@ -38,7 +39,8 @@ export function createAiAdminRouter({ prisma, authMiddleware, requirePermission,
     const b = await runtime.budget.state().catch(() => null);
     return {
       settings, stored: Boolean(stored), damaged: Boolean(damaged),
-      diagnostics: await effectiveDiagnostics({runtime,budgetState:b}),
+      diagnostics: await effectiveDiagnostics({runtime,budgetState:b,prisma}),
+      capabilities: capabilityBrief({ runtime, env: runtime.env }),
       status: runtime.status(),
       credentials: await runtime.credentials.describe(),
       catalog: catalogView(snapshot),

@@ -16,6 +16,7 @@ const m = (key, family, tier, ids, prices, caps) => ({
   text: true, vision: Boolean(caps.vision), tools: Boolean(caps.tools), structured: Boolean(caps.structured),
   reasoning: Boolean(caps.reasoning), streaming: true, priceAt: CATALOG_VERSION, status: "active",
   restrictions: caps.restrictions ?? [],
+  noZdr: caps.noZdr ?? [], // gateways with no zero-data-retention endpoint for this model (OpenRouter /endpoints/zdr, read 2026-12-14)
   price: Object.fromEntries(Object.entries(prices).map(([g, [input, output]]) => [g, { inputUsdPerM: input, outputUsdPerM: output, input: perMillionToPico(input), output: perMillionToPico(output) }])),
 });
 
@@ -29,7 +30,7 @@ export const MODEL_CATALOG = [
   m("gpt-oss-120b", "gpt-oss", "economy", { openrouter: "openai/gpt-oss-120b", vercel: "openai/gpt-oss-120b" },
     { openrouter: ["0.09", "0.36"], vercel: ["0.10", "0.50"] }, { context: 131072, output: 131072, tools: true, structured: true, reasoning: true }),
   m("gemini-2.5-flash-lite", "gemini", "economy", { openrouter: "google/gemini-2.5-flash-lite", vercel: "google/gemini-2.5-flash-lite" },
-    { openrouter: ["0.10", "0.40"], vercel: ["0.10", "0.40"] }, { context: 1048576, output: 65535, vision: true, tools: true, structured: true, reasoning: true }),
+    { openrouter: ["0.10", "0.40"], vercel: ["0.10", "0.40"] }, { context: 1048576, output: 65535, vision: true, tools: true, structured: true, reasoning: true, noZdr: ["openrouter"] }),
   m("minimax-m3.1-flash", "minimax", "standard", { openrouter: "minimax/minimax-m3.1-flash", vercel: "minimax/minimax-m3.1-flash" },
     { openrouter: ["0.15", "0.60"], vercel: ["0.15", "0.60"] }, { context: 1000000, output: 524288, vision: true, tools: true, structured: true, reasoning: true }),
   m("gemini-3.1-flash-lite", "gemini", "standard", { openrouter: "google/gemini-3.1-flash-lite", vercel: "google/gemini-3.1-flash-lite" },
@@ -45,6 +46,9 @@ export const OTHER_CHARGES = {
   openrouter: "Sin cargos adicionales por solicitud en el uso con créditos; los modelos de pago se cobran por token.",
   vercel: "Retención cero de datos por solicitud sin costo; la opción de retención cero para todo el equipo cuesta 0.10 USD por cada 1,000 solicitudes y requiere plan de pago o créditos comprados.",
 };
+
+// With zero data retention required, a model without a retention-free endpoint on that gateway cannot be called (the gateway answers 404).
+export const zdrOk = (entry, gateway, zdr) => !zdr || !entry?.noZdr?.includes(gateway);
 
 export const findModel = (key) => MODEL_CATALOG.find((e) => e.key === key) ?? null;
 
@@ -85,12 +89,12 @@ export function callCostMicro(entry, gateway, { inputTokens, outputTokens }, sna
 }
 
 // Cheapest entry of the tier or below that has every needed capability on this gateway and fits the context.
-export function pickModel({ gateway, tier = "economy", needs = {}, contextTokens = 0, outputTokens = 0, allowed = null, snapshot = null }) {
+export function pickModel({ gateway, tier = "economy", needs = {}, contextTokens = 0, outputTokens = 0, allowed = null, snapshot = null, zdr = false }) {
   const ceiling = TIERS.indexOf(tier);
   const ok = MODEL_CATALOG.filter((e) => TIERS.indexOf(e.tier) <= ceiling
     && (!allowed || allowed.includes(e.key))
     && Object.entries(needs).every(([k,v]) => !v || e[k] === true)
-    && e.contextMax >= contextTokens && e.outputMax >= outputTokens
+    && e.contextMax >= contextTokens && e.outputMax >= outputTokens && zdrOk(e, gateway, zdr)
     && !["unsupported", "unavailable"].includes(availabilityOf(e, gateway, snapshot)));
   // Highest tier first within the ceiling (quality), then cheapest output, then cheapest input.
   ok.sort((a, b) => TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier)

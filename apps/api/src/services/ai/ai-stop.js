@@ -2,10 +2,10 @@
 export const STOP_REASONS = Object.freeze(['completed', 'context_window', 'request_input', 'operation_input', 'output_limit',
   'tool_round_limit', 'tool_limit', 'monthly_budget', 'operation_budget', 'provider_credits', 'rate', 'provider_unavailable',
   'unsupported_capability', 'payload_too_large', 'timeout', 'cancelled', 'privacy_restricted', 'permission_denied',
-  'configuration_error', 'invalid_request', 'internal_error', 'provider_budget']);
+  'configuration_error', 'invalid_request', 'internal_error', 'provider_budget', 'invalid_response']);
 const RETRYABLE = new Set(['rate', 'provider_unavailable', 'timeout']);
-const RECOVERABLE = new Set([...RETRYABLE, 'context_window', 'request_input', 'operation_input', 'payload_too_large', 'output_limit']);
-const LEGACY_FALLBACK = new Set(['rate', 'provider_unavailable', 'timeout', 'monthly_budget', 'operation_budget', 'provider_credits', 'provider_budget']);
+const RECOVERABLE = new Set([...RETRYABLE, 'context_window', 'request_input', 'operation_input', 'payload_too_large', 'output_limit', 'invalid_response']);
+const LEGACY_FALLBACK = new Set(['invalid_response', 'rate', 'provider_unavailable', 'timeout', 'monthly_budget', 'operation_budget', 'provider_credits', 'provider_budget']);
 const NUMBERS = ['resetMs', 'round', 'estimatedInputTokens', 'reservedOutputTokens', 'operationInputUsed', 'operationInputRemaining',
   'applicableLimit', 'reductionNeededTokens'];
 const STAGES = new Set(['admission', 'classification', 'chat', 'vision', 'tools', 'retrieval', 'final', 'transport', 'routing']);
@@ -54,6 +54,7 @@ const TEXT = {
   request_input: 'La información supera el límite configurado para una solicitud. Reduce el contenido secundario.',
   operation_input: 'No fue posible procesar toda la información dentro del límite de esta operación.',
   output_limit: 'La respuesta alcanzó su límite de extensión y puede estar incompleta.',
+  invalid_response: 'El modelo respondió vacío o en un formato que no se pudo usar. Inténtalo de nuevo o reformula la petición.',
   tool_round_limit: 'No fue posible terminar la consulta dentro del número de pasos permitido.',
   tool_limit: 'La consulta alcanzó el límite de herramientas permitido.',
   monthly_budget: 'Se alcanzó el presupuesto de IA configurado. Las consultas exactas de Runly siguen disponibles.',
