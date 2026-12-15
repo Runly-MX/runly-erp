@@ -52,7 +52,7 @@
     </form>
   </section>
   <section id="workspace" hidden data-area="commerce" aria-labelledby="wt"><h2 id="wt">Operación de la sucursal</h2>
-    <div class="row"><button type="button" data-view="inventory">Existencias</button><button type="button" data-view="sales">Ventas</button><button type="button" data-view="refunds">Devoluciones</button><button type="button" data-view="sessions">Sesiones y cortes</button><button type="button" data-view="incidents">Incidencias</button><button type="button" data-view="series">Series autorizadas</button></div>
+    <div class="row"><button type="button" data-view="inventory">Existencias</button><button type="button" data-view="sales">Ventas</button><button type="button" data-view="refunds">Devoluciones</button><button type="button" data-view="sessions">Sesiones y cortes</button><button type="button" data-view="incidents">Incidencias</button><button type="button" data-view="designs">Diseños</button><button type="button" data-view="series">Series autorizadas</button></div>
     <div class="row"><input id="wsearch" aria-label="Buscar en la sucursal" placeholder="Nombre, SKU o código en existencias; folio en ventas"><button type="button" id="wfirst">Consultar desde el inicio</button><button type="button" id="wrefresh">Actualizar</button><button type="button" id="wnext" hidden>Siguiente página</button></div>
     <p id="wm" role="status"></p><div id="wb"></div>
   </section>
@@ -206,9 +206,41 @@
     const note=await confirmAction(action==='REJECT'?'Rechazar operación sin efectos':'Revisar la operación original',action==='REJECT'?'El rechazo conserva la evidencia y no revierte efectivo entregado físicamente.':'Se conserva la identidad original. No se permite forzar importes ni existencias.');if(!note)return
     try{await api(`/edge/incidents/${row.id}/resolve`,{method:'POST',body:JSON.stringify({action,note})});await workspace(false)}catch(e){$('wm').textContent=e.message}
   }
+
+  // F05-B CP0: receipt designs of a PERMANENT Edge. Same service as the central editor (versions immutable, server validation),
+  // block level: protected blocks (the commercial contract: title, folio, items, taxes, total, payments, refund reference, notice) cannot be removed.
+  const TD_LABEL={logo:'Logotipo',businessName:'Nombre del negocio',address:'Dirección',contact:'Contacto',taxId:'RFC',branch:'Sucursal',docTitle:'Título del documento',folio:'Folio',refundReference:'Referencia de devolución',dateTime:'Fecha y hora',register:'Caja',operator:'Operador',items:'Partidas',closeSummary:'Resumen del corte',subtotal:'Subtotal',taxes:'Impuestos',total:'Total',payments:'Pagos',separator:'Separador',spacer:'Espacio',text:'Texto libre',thanks:'Agradecimiento',promo:'Promoción',policies:'Políticas',qr:'Código QR',barcode:'Código de barras',notice:'Aviso legal'}
+  const TD_PROTECTED=new Set(['docTitle','folio','refundReference','items','closeSummary','taxes','total','payments','notice'])
+  const TD_DOC={SALE:'Venta',REFUND:'Devolución y cancelación',CASH_CLOSE:'Corte de caja'}
+  async function designsView(openId=null){
+    const T='/edge/admin/receipt-templates',host=$('wb');host.textContent=''
+    const data=await api(T),box=el('div'),panel=el('div');host.append(box,panel)
+    const open=async(id)=>{
+      const t=await api(`${T}/${id}`);let blocks=JSON.parse(JSON.stringify(t.draftBody.blocks)),dirty=false
+      const msg=el('p',{role:'status'});const list=el('ol')
+      const paint=()=>{list.textContent='';blocks.forEach((b,i)=>{const prot=TD_PROTECTED.has(b.type)
+        const li=el('li',{},el('strong',{textContent:TD_LABEL[b.type]??b.type}),prot?el('span',{className:'muted',textContent:' (obligatorio)'}):'')
+        if(b.type==='text'){const inp=el('input',{value:b.props?.text??'','aria-label':'Texto libre',maxLength:200});inp.oninput=()=>{b.props={...(b.props??{}),text:inp.value};dirty=true};li.append(' ',inp)}
+        li.append(' ',btn('Subir',()=>{if(i>0){[blocks[i-1],blocks[i]]=[blocks[i],blocks[i-1]];dirty=true;paint()}}),btn('Bajar',()=>{if(i<blocks.length-1){[blocks[i+1],blocks[i]]=[blocks[i],blocks[i+1]];dirty=true;paint()}}))
+        if(!prot)li.append(btn('Quitar',()=>{blocks=blocks.filter((x)=>x!==b);dirty=true;paint()}))
+        list.append(li)})}
+      const add=el('select',{'aria-label':'Bloque nuevo'},...Object.keys(TD_LABEL).filter((k)=>!TD_PROTECTED.has(k)).map((k)=>el('option',{value:k,textContent:TD_LABEL[k]})))
+      const save=async()=>{try{const r=await api(`${T}/${id}`,{method:'PUT',body:JSON.stringify({draftRevision:t.draftRevision,draftBody:{...t.draftBody,blocks}})});t.draftRevision=r.draftRevision;dirty=false;msg.textContent=r.validation?.ok===false?`Guardado con avisos: ${r.validation.errors?.[0]?.message??'revisa el diseño'}`:'Borrador guardado.'}catch(e){msg.textContent=e.message}}
+      const pub=async()=>{try{if(dirty)await save();const r=await api(`${T}/${id}/publish`,{method:'POST',body:JSON.stringify({draftRevision:t.draftRevision})});msg.textContent=`Publicada la versión ${r.published?.version??''}. Las cajas la reciben en su siguiente sincronización.`}catch(e){msg.textContent=e.message}}
+      const terms=data.scopes?.terminals??[],scope=el('select',{'aria-label':'Dónde aplicar'},el('option',{value:'COMPANY:',textContent:'Todas las cajas'}),...terms.map((x)=>el('option',{value:`TERMINAL:${x.id}`,textContent:x.name})))
+      const assign=async()=>{try{const [sc,sid]=scope.value.split(':');const cur=(data.assignments??[]).find((a)=>a.documentType===t.documentType&&a.scope===sc&&(a.scopeId??'')===(sid??''));await api(`${T}-assignments`,{method:'PUT',body:JSON.stringify({documentType:t.documentType,scope:sc,scopeId:sid,templateId:id,revision:cur?.revision??0})});msg.textContent='Diseño asignado. Una versión publicada es la que se asigna.'}catch(e){msg.textContent=e.message}}
+      panel.textContent='';panel.append(el('h3',{textContent:`${t.name} · ${TD_DOC[t.documentType]??t.documentType} · ${t.paper??t.draftBody.paper} mm`}),list,el('div',{className:'row'},add,btn('Agregar bloque',()=>{const type=add.value;blocks.push({id:`${type}-${Date.now().toString(36)}`,type,...(type==='text'?{props:{text:'Texto'}}:{})});dirty=true;paint()})),el('div',{className:'row'},btn('Guardar borrador',save),btn('Publicar',pub),scope,btn('Asignar',assign)),msg,el('p',{className:'muted',textContent:'Los bloques obligatorios no se pueden quitar; el servidor rechaza un diseño sin ellos. La impresión de prueba se hace desde la caja y no cambia el diseño activo. Una devolución y una cancelación usan el mismo diseño de devolución.'}))
+      paint()}
+    const nameIn=el('input',{'aria-label':'Nombre del diseño',placeholder:'Nombre del diseño',maxLength:80}),doc=el('select',{'aria-label':'Tipo de documento'},...Object.entries(TD_DOC).map(([k,v])=>el('option',{value:k,textContent:v}))),paper=el('select',{'aria-label':'Papel'},el('option',{value:'80',textContent:'80 mm'}),el('option',{value:'58',textContent:'58 mm'}))
+    const created=btn('Crear desde modelo base',async()=>{try{const r=await api(T,{method:'POST',body:JSON.stringify({name:nameIn.value.trim()||'Diseño nuevo',documentType:doc.value,paper:Number(paper.value),design:'clasico'})});await designsView(r.id)}catch(e){$('wm').textContent=e.message}})
+    box.append(el('div',{className:'row'},nameIn,doc,paper,created))
+    box.append(table(['Diseño','Documento','Papel','Versión publicada','Estado',''],(data.templates??[]).map((t)=>[t.name,TD_DOC[t.documentType]??t.documentType,`${t.paper??''} mm`,t.publishedVersion??t.versions?.find((v)=>v.state==='PUBLISHED')?.version??'sin publicar',t.status,t.status==='ARCHIVED'?'':btn('Editar',()=>open(t.id))])))
+    if(openId)await open(openId)
+  }
   async function workspace(reset=true){
     if(!token)return;if(working){if(reset)queued=true;return}if(reset)after=null;working=true;$('wrefresh').disabled=true
     try{
+      if(view==='designs'){await designsView();$('wnext').hidden=true;$('wm').textContent='Diseños de comprobantes de este Edge.';return}
       const q=new URLSearchParams({limit:'50',paged:'1',search:$('wsearch').value.trim()});if(after)q.set(view==='incidents'?'cursor':'after',after)
       const data=await api(`/edge/${view}?${q}`),items=Array.isArray(data)?data:data.items??[]
       $('wb').textContent='';nextCursor=data.nextAfter??data.nextCursor??null;$('wnext').hidden=!nextCursor

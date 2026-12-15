@@ -23,3 +23,27 @@ fn a_kilogram_line_keeps_quantity_unit_price_and_total_on_58_and_80_mm() {
         assert!(r.bytes.windows(16).any(|w| w == b"0.850 kg x 89.90"), "{paper} mm: the ESC/POS bytes carry the exact quantity");
     }
 }
+
+/// F05-B + R06 + F05-C0: a custom REFUND design applied to a CANCELLATION document keeps what the commercial contract
+/// protects: the ORIGINAL sale folio, the CANCELADO state and the exact fractional quantity, on 58 and 80 mm.
+#[test]
+fn a_custom_design_over_a_cancellation_keeps_the_original_folio_state_and_fractional_quantity() {
+    use runly_local_runtime_lib::receipt_template::layout_doc;
+    let snap = json!({ "cancellation": true, "folio": { "text": "A-00000099" }, "saleFolio": "A-00000042", "refundId": "r-1", "currency": "MXN",
+        "totals": { "netBase": "65.88", "taxAmount": "10.54", "totalAmount": "76.42" },
+        "lines": [{ "quantity": "0.850", "unit": "KG", "taxAmount": "10.54", "amount": "76.42", "snapshot": { "name": "Jamon serrano", "unitPrice": "89.90", "tax": { "rate": "0.16" } } }],
+        "payments": [{ "method": "CASH", "amount": "76.42" }], "presentation": {}, "header": {} });
+    let tpl = json!({ "schema": "runly.receipt-template/v1", "documentType": "REFUND", "paper": 80, "blocks": [
+        { "id": "t-1", "type": "text", "props": { "text": "Mi tienda" } }, { "id": "d-1", "type": "docTitle" }, { "id": "f-1", "type": "folio" },
+        { "id": "r-1", "type": "refundReference" }, { "id": "i-1", "type": "items" }, { "id": "x-1", "type": "taxes" },
+        { "id": "o-1", "type": "total" }, { "id": "p-1", "type": "payments" }, { "id": "n-1", "type": "notice" } ] });
+    let o = DocOpts { copy: false, copy_note: None, local_time: None, sync_label: None };
+    for cols in [32usize, 48] {
+        let (lines, err) = layout_doc("REFUND", &snap, &o, cols, Some(&tpl));
+        let text = receipt_text(&lines);
+        assert!(err.is_none(), "{cols} cols: the design is valid: {err:?}");
+        assert!(text.contains("VENTA CANCELADA") && text.contains("CANCELADO"), "{cols} cols: the cancelled state is shown\n{text}");
+        assert!(text.contains("A-00000042"), "{cols} cols: the ORIGINAL sale folio is the visible one\n{text}");
+        assert!(text.contains("0.850 kg x 89.90"), "{cols} cols: exact fractional quantity\n{text}");
+    }
+}
