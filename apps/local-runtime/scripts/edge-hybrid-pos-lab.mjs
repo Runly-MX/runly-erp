@@ -375,13 +375,36 @@ try {
     `sale=${hpSale?.folio} state=${hpSale?.state ?? '-'} n=${hpAll.length - hpBefore} pulses=${pulses()} acts=${hpActs.map((a) => a.state)} docs=${docsWith(hpSale?.folio ?? '-')} jobs=${hpJobs.map((j) => j.state)}`)
   step('HX4. contingency sale (Edge down, CONFIRMED_LOCAL through the screen) on the customer display: success with the total and change of that sale, one customer window',
     !!hx4 && !!hpSale && hx4.text.includes(hpSale.total ?? '-') && (await T1.customers()) === 1, `${JSON.stringify(hx4 || await T1.customer()).slice(0, 200)} total=${hpSale?.total}`)
+  // R08: a mandatory print policy beats the terminal's MANUAL mode and asks for 2 copies; the controlled sink (never a Windows printer) receives them.
+  await as(B.users.supervisor, PIN.supervisor)
+  const r8cur = (await D1('printer')).v?.printer
+  const r8man = await D1('printerSet', { printer: LAB_SINK_PRINTER, adapter: 'ESCPOS_RAW', profile: 'generic-80', mode: 'MANUAL', version: r8cur.version })
+  const r8pol0 = (await D1('printPolicy')).v?.policy ?? (await D1('printPolicy')).v
+  const r8set = await D1('printPolicySet', { version: r8pol0?.version ?? 0, mandatory: { SALE: true, CANCELLATION: true, REFUND: true }, copies: 2, primaryPrinter: LAB_SINK_PRINTER })
+  await as(B.users.cashier, PIN.cashier)
+  const r8n = (await salesN()).length
+  await T1.page.evaluate(() => window.runlyPos.clear()); await T1.page.focus('#scan'); await T1.page.fill('#scan', ''); await T1.page.keyboard.type(BULK.sku, { delay: 0 }); await T1.page.keyboard.press('Enter'); await sleep(200)
+  await T1.page.keyboard.press('F8'); await T1.page.waitForSelector('#chargebox:not([hidden]) input.cash', { timeout: 8000 })
+  await T1.page.click('#chargebox button:has-text("Exacto")'); await T1.page.focus('#chargebox input.cash'); await T1.page.keyboard.press('Enter'); await T1.page.keyboard.press('Enter')
+  const r8sale = await until(async () => { const l = await salesN(); return l.length > r8n && l[0] }, 15000, 100)
+  const r8jobs = await until(async () => { const j = r8sale ? (await D1('jobs', { docId: r8sale.saleId, limit: 20 })).v?.jobs ?? [] : []; return j.length && j[0].state === 'SUBMITTED' ? j : null }, 15000, 200) ?? []
+  await sleep(800)
+  const r8docs = docsWith(r8sale?.folio ?? '-') // the sale role points at the LAN receiver (HP1), one connection per copy
+  const r8reprint = r8sale ? await D1('enqueue', { kind: 'SALE', docId: r8sale.saleId, origin: 'REPRINT' }) : null
+  step('R08-1. a MANDATORY sale policy with 2 copies beats the register\'s MANUAL mode: the real sale sends exactly ONE automatic job with two per-copy results (sent to the spooler, never "physically printed") and the controlled LAN receiver gets the receipt twice; a supervisor-set local policy persists',
+    r8man.v?.ok !== false && r8set.v?.ok === true && !!r8sale && r8jobs.length === 1 && r8jobs[0].origin === 'AUTO' && r8jobs[0].copies === 2 && (r8jobs[0].copyResults ?? []).length === 2 && r8jobs[0].copyResults.every((c) => c.state === 'SUBMITTED')
+      && r8docs === 2,
+    `set=${why(r8set)} sale=${r8sale?.folio} jobs=${JSON.stringify(r8jobs.map((j) => [j.origin, j.state, j.copies, (j.copyResults ?? []).map((c) => c.state)]))} receiverDocs=${r8docs}`)
+  step('R08-2. the cashier (no reprint capability in this grant) cannot enqueue a REPRINT of that sale: initial print and policy copies never needed it, a manual copy does',
+    !!r8reprint && (r8reprint.v?.ok === false || r8reprint.e !== undefined), `reprint=${why(r8reprint)}`)
+
   edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } })
   token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
   const hRet = await until(async () => { const r = await T1.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 90000, 3000)
   const final = await sync()
   let eo = await E.db.posOrder.count({ where: { companyId: A } }); const co = await B.db.posOrder.count({ where: { companyId: A } })
   const held2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })
-  const total = sold + 1 + 2 + 1 // + the HP2 sale
+  const total = sold + 1 + 2 + 1 + 1 // + the HP2 sale + the R08 sale
   step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2 + 1 (HP2), central stock 50 -> 29',
     !!hRet && final?.lastError === null && final.pendingEvents === 0 && eo === co && Number(held2.consumed) === total && (await central(BULK)) === 50 - total,
     `ret=${hRet?.v?.state} err=${final?.lastError} pending=${final?.pendingEvents} orders=${eo}/${co} consumed=${held2?.consumed} central=${await central(BULK)}`)
@@ -392,7 +415,7 @@ try {
   const hpActs2 = ((await D1('actionsList', { limit: 20 })).v?.actions ?? []).filter((a) => a.triggerKind === 'SALE')
   const hpOrder = hpSale ? await B.db.posOrder.count({ where: { companyId: A, id: hpSale.saleId } }).catch(() => -1) : -1
   step('HP3. after the Edge returns and consolidates the contingency sale (central applied it once): still ONE pulse and ONE receipt on the receiver, one job and one drawer action for that sale; nothing reopened or reprinted automatically',
-    !!hRet && pulses() === 1 && docsWith(hpSale?.folio ?? '-') === 1 && hpJobs2.length === 1 && hpActs2.length === 1 && hpOrder === 1,
+    !!hRet && pulses() === 2 /* HP2 + the R08 sale */ && docsWith(hpSale?.folio ?? '-') === 1 && hpJobs2.length === 1 && hpActs2.length === 2 /* HP2 + the R08 sale, one action each */ && hpOrder === 1,
     `pulses=${pulses()} docs=${docsWith(hpSale?.folio ?? '-')} jobs=${hpJobs2.map((j) => j.state)} acts=${hpActs2.map((a) => a.state)} centralOrder=${hpOrder}`)
   rcSrv.close()
 
