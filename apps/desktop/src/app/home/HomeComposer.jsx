@@ -5,7 +5,7 @@
 // MirAI mode (H4): entered with the MirAI button, by choosing MirAI in the results,
 // or by starting the text with "@MirAI ". It runs no search and calls nothing until
 // the person sends; leaving it keeps the text. onMiraiSend(text) starts the chat.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUp, Info, Loader2, Paperclip, Search, SearchX, WifiOff, X } from "lucide-react";
@@ -145,11 +145,26 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   const [open, setOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [miraiMode, setMiraiMode] = useState(false);
+  const wrapRef = useRef(null);
   const engine = useCommandEngine({ query, active: open && !miraiMode, analytics: onQuery ? { current: queryPlan, onQuery } : null, inConversation: variant === "dock" || opensUp || focusOnMount });
   const { modeMeta, trimmedQuery, searching, searchingContent, error, retry, showEmpty, notice, scopeModule, clearScope } = engine;
   const dock = variant === "dock";
   // The dock always opens its results above; a desktop composer pinned to the bottom (a conversation) does too.
   const up = dock || opensUp;
+  // The text box grows with what is typed, up to 5 lines (24px each), then scrolls. The wrapper animates its height.
+  const padY = dock ? 12 : 18;
+  const baseH = 24 + padY * 2;
+  const maxH = 24 * 5 + padY * 2;
+  const [boxH, setBoxH] = useState(baseH);
+  const measure = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const next = Math.max(baseH, Math.min(el.scrollHeight, maxH));
+    el.style.height = "";
+    el.style.overflowY = el.scrollHeight > maxH ? "auto" : "hidden";
+    setBoxH(next);
+  };
 
   // An empty query shows the prefix hints and the palette recents, not the whole catalog.
   const baseSections = !trimmedQuery && !modeMeta && !scopeModule ? engine.sections.filter((s) => s.id === "recent") : engine.sections;
@@ -216,6 +231,14 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
   }, []);
 
   useEffect(() => setSelectedIndex(0), [flat.length, query]);
+
+  useLayoutEffect(measure, [query, dock, miraiMode]);
+  useEffect(() => {
+    if (!wrapRef.current || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(wrapRef.current);
+    return () => ro.disconnect();
+  }, [dock]);
 
   const hasText = query.trim().length > 0;
   useEffect(() => onActiveChange?.(hasText), [hasText, onActiveChange]);
@@ -308,10 +331,9 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
       e.preventDefault();
       setSelectedIndex((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
-      if (flat[selectedIndex]) {
-        e.preventDefault();
-        runItem(flat[selectedIndex]);
-      }
+      if (e.shiftKey) return; // Shift+Enter: new line
+      e.preventDefault();
+      if (flat[selectedIndex]) runItem(flat[selectedIndex]);
     } else if (e.key === "Backspace" && !query && scopeModule) {
       clearScope();
     } else if (e.key === "Escape") {
@@ -431,7 +453,8 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             {attachments.map((a) => <AttachmentChip key={a.id} file={a.file} onRemove={onRemoveAttachment ? () => onRemoveAttachment(a.id) : null} />)}
           </div>
         )}
-        <div className={cn("flex items-center gap-3", dock ? "pl-4 pr-1.5" : "pl-5 pr-2.5")}>
+        <div className={cn("flex items-end gap-3", dock ? "pl-4 pr-1.5" : "pl-5 pr-2.5")}>
+          <div className={cn("flex shrink-0 items-center gap-3", dock ? "h-12" : "h-[3.75rem]")}>
           <span className={cn("relative flex h-5 w-5 shrink-0 items-center justify-center transition-colors duration-150", mirai && dock && "hidden", mirai ? "text-(--fluid-tint-text)" : "text-[hsl(var(--muted-foreground))] group-focus-within/composer:text-(--brand-primary-text) dark:group-focus-within/composer:text-(--brand-primary-on-dark)")} aria-hidden>
             <Search size={dock ? 18 : 20} className={cn("absolute transition-[opacity,transform] duration-150", searching || mirai ? "scale-75 opacity-0" : "opacity-100")} />
             <span className={cn("absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-150", mirai ? "opacity-100" : "scale-75 opacity-0")}>
@@ -449,7 +472,9 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
           ) : (
             <ScopeChip module={scopeModule} onRemove={() => { clearScope(); inputRef.current?.focus(); }} />
           )}
-          <input
+          </div>
+          <motion.div ref={wrapRef} initial={false} animate={{ height: boxH }} transition={{ duration: 0.16, ease: "easeOut" }} className="min-w-0 flex-1 overflow-hidden">
+          <textarea
             ref={inputRef}
             role="combobox"
             aria-expanded={hasPanel}
@@ -458,7 +483,7 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             aria-autocomplete="list"
             aria-activedescendant={activeId}
             aria-label="Buscar o ir a cualquier parte de Runly"
-            type="text"
+            rows={1}
             inputMode="search"
             enterKeyHint={mirai ? "send" : "go"}
             autoComplete="off"
@@ -485,9 +510,12 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
             placeholder={mirai ? "Pregunta a MirAI..." : dock ? "Busca o ve a cualquier parte..." : "Busca, escribe o realiza una acción..."}
             className={cn(
               "min-w-0 flex-1 bg-transparent text-[hsl(var(--foreground))] outline-none placeholder:text-[hsl(var(--muted-foreground))]",
-              dock ? "h-12 text-base" : "h-[3.75rem] text-[17px]",
+              "block h-full w-full resize-none leading-6",
+              dock ? "py-3 text-base" : "py-[18px] text-[17px]",
             )}
           />
+          </motion.div>
+          <div className={cn("flex shrink-0 items-center gap-0.5", dock ? "h-12" : "h-[3.75rem]")}>
           {query && !(mirai && dock) && (
             <button
               type="button"
@@ -501,7 +529,6 @@ export function HomeComposer({ variant = "hero", className, onActiveChange, onOp
               <X size={16} />
             </button>
           )}
-          <div className="flex shrink-0 items-center gap-0.5">
           {!dock && !query && !mirai && (
             <kbd className="hidden shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] text-[hsl(var(--muted-foreground))] transition-opacity duration-150 group-focus-within/composer:opacity-0 lg:inline">Ctrl K</kbd>
           )}
