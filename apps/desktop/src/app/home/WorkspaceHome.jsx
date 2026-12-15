@@ -535,7 +535,7 @@ export function WorkspaceHome() {
             <SheetContent side="left" className="safe-top safe-bottom flex w-[86vw] flex-col gap-3 p-4 sm:max-w-sm">
               <SheetTitle>Historial</SheetTitle>
               <SheetDescription className="sr-only">Tus conversaciones de Inicio</SheetDescription>
-              <div className="min-h-0 flex-1">{historySheet && history}</div>
+              <motion.div className="min-h-0 flex-1" initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.28, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}>{historySheet && history}</motion.div>
             </SheetContent>
           </Sheet>
         )}

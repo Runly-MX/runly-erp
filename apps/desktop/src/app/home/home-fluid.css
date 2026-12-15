@@ -156,3 +156,40 @@
 .fluid-home[data-fluid="lite"] .fluid-glass { background: var(--fluid-glass-bg-strong); }
 .fluid-home[data-fluid="lite"] { --fluid-glass-bg-strong: rgb(255 255 255 / 0.95); }
 .dark .fluid-home[data-fluid="lite"] { --fluid-glass-bg-strong: rgb(26 32 46 / 0.97); }
+
+/* Depth behind the Home: two slow-drifting colour fields and a faint dot grid that fades out toward the edges.
+   Transform-only animation on a layer behind the content (z-index -1 inside the isolated .fluid-home). */
+.fluid-home { isolation: isolate; }
+.fluid-home::before,
+.fluid-home::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.fluid-home::before {
+  inset: -10% -10% auto -10%;
+  height: 70%;
+  background:
+    radial-gradient(34rem 20rem at 25% 40%, color-mix(in srgb, var(--fluid-tint) 22%, transparent), transparent 70%),
+    radial-gradient(30rem 18rem at 75% 30%, color-mix(in srgb, #22d3ee 12%, transparent), transparent 70%);
+  animation: fluid-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.fluid-home::after {
+  inset: 0;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--fluid-tint) 35%, transparent) 1px, transparent 1.4px);
+  background-size: 28px 28px;
+  opacity: 0.18;
+  -webkit-mask-image: radial-gradient(ellipse 70% 55% at 50% 30%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 55% at 50% 30%, #000 0%, transparent 75%);
+}
+.dark .fluid-home::after { opacity: 0.28; }
+@keyframes fluid-drift {
+  from { transform: translate3d(-3%, 0, 0) scale(1); }
+  to { transform: translate3d(3%, 4%, 0) scale(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fluid-home::before { animation: none; }
+}
+.fluid-home[data-fluid="lite"]::before { animation: none; }
