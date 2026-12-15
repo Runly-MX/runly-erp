@@ -144,7 +144,7 @@ export async function fractionalContingency(x) {
 
 /** CP3-D documents of a fractional sale issued in contingency, read from the real register: the design its snapshot names lays out the measured line. */
 export async function fractionalDocs({ mode, step, doc, saleId, folio }) {
-  const pv = await doc('preview', { kind: 'SALE', id: saleId }), cp = await doc('preview', { kind: 'SALE', id: saleId, copy: true }), hs = await doc('history', { limit: 50 })
+  const pv = await doc('preview', { kind: 'SALE', id: saleId }), cp = await doc('preview', { kind: 'SALE', id: saleId, copy: true }), hs = await doc('history', { limit: 500 })
   const t = (x) => JSON.stringify(x?.v?.lines ?? x?.lines ?? [])
   const a = t(pv), b = t(cp)
   step(`CP3D-DOC [${mode}]. the fractional contingency sale (0.850 kg x 89.90 = 76.42): its receipt preview shows the folio, the exact quantity with its unit and the amount, with no fallback notice; the reprint copy carries the same lines plus its copy mark; the history lists the sale`,
