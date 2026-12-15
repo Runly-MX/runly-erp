@@ -60,7 +60,7 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
         amount: value, currency, operatorId, approvedBy: null, reason, refMovementId: null, localAt: at });
     },
     /** F02-E2 cash refund of an earlier sale op (same shapes as apps/local-runtime refund.rs). picks: [{ line: index, qty, disposition }] */
-    refund(saleOp, picks, { approver, at = Date.now(), reason = { code: 'DEFECT', label: 'Producto defectuoso', text: null }, folioNumber = null, returnedBefore = null, exact = false } = {}) {
+    refund(saleOp, picks, { approver, at = Date.now(), reason = { code: 'DEFECT', label: 'Producto defectuoso', text: null }, folioNumber = null, returnedBefore = null, exact = false, cancellation = false } = {}) {
       const sale = saleOp.payload, refundId = randomUUID(), opId = randomUUID(), number = folioNumber ?? ++folio;
       const text = `${series.code}-${String(number).padStart(8, '0')}`, back = returnedBefore ? { ...returnedBefore } : (returned.get(sale.saleId) ?? {}); // returnedBefore (F03-B): the Edge's live count, for sales another register made
       const lines = picks.map(({ line, qty, disposition = 'RESALABLE', unit = null }) => {
@@ -77,11 +77,11 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
       const folioOut = { series: series.code, number, text };
       const receipt = seal({ contract: 'runly.refund-snapshot/v1', schemaVersion: 1, refundId, saleId: sale.saleId, saleFolio: sale.folio.text, folio: folioOut, companyId, outletId, terminalId,
         cashier: { id: operatorId, name: 'Cajera' }, approver: { id: approver, name: 'Supervisora' }, issuedAt: at, localTime: '2026-12-06 11:00', currency, header: { businessName: 'Tienda Sintética' }, presentation: {},
-        profileVersion: 1, reason, lines, totals, payments, notice: 'Comprobante de devolución. No es un CFDI.' });
+        profileVersion: 1, reason, lines, totals, payments, ...(cancellation ? { cancellation: true } : {}), notice: 'Comprobante de devolución. No es un CFDI.' });
       const env = seal({ contract: 'runly.refund/v1', kind: 'REFUND', opId, refundId, saleId: sale.saleId, saleOpId: saleOp.opId, saleFolio: sale.folio.text, deviceId: device.id, companyId, outletId, terminalId,
         operatorId, approvedBy: approver, sessionId: session.id, seriesId: series.seriesId, leaseId: lease.leaseId, seq: seq + 1, grantSerial: device.grantSerial, refundPolicyVersion: 1, restoreEpoch: 0, ...(exact ? { quantityContract: 'exact-v1' } : {}),
         folio: folioOut, seriesGeneration: 1, localAt: at, clockHighWater: at, dependsOn: [session.id, sale.saleId], attemptId: randomUUID(), reason,
-        lines: lines.map(({ snapshot, ...l }) => l), totals, payments, receiptHash: receipt.integrity.payloadHash, quotaEffect: 'NONE' });
+        lines: lines.map(({ snapshot, ...l }) => l), totals, payments, receiptHash: receipt.integrity.payloadHash, quotaEffect: 'NONE', ...(cancellation ? { cancellation: { saleFolio: sale.folio.text } } : {}) });
       session.refunds += minor(totals.totalAmount); session.refundsCount += 1;
       refundsOf.set(sale.saleId, [...(refundsOf.get(sale.saleId) ?? []), refundId]);
       return push('commerce.refund.commit', env, { receipt }, opId);

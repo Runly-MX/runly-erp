@@ -40,6 +40,8 @@ export function checkRefundIntegrity(type, p, attachments, bad) {
   if (typeof p.folio?.text !== 'string' || !p.folio.text || !Number.isSafeInteger(p.folio?.number) || p.folio.number < 1 || typeof p.folio.series !== 'string') bad('ENVELOPE_INVALID', 'Folio de devolución inválido.');
   if (!REFUND_REASONS.includes(p.reason?.code)) bad('ENVELOPE_INVALID', 'Motivo de devolución desconocido.');
   if (p.quotaEffect !== 'NONE') bad('ENVELOPE_INVALID', 'Efecto de cupo no admitido.');
+  // R06: a cancellation is a signed full refund of one sale that keeps the sale's own folio on its document. Peers that predate it ignore the mark and apply a plain refund.
+  if (p.cancellation !== undefined && (p.cancellation === null || typeof p.cancellation !== 'object' || typeof p.cancellation.saleFolio !== 'string' || p.cancellation.saleFolio !== p.saleFolio)) bad('ENVELOPE_INVALID', 'Cancelación inválida.');
   const lines = p.lines;
   if (!Array.isArray(lines) || !lines.length || lines.length > 200 || new Set(lines.map((l) => l.lineId)).size !== lines.length) bad('LINES_INVALID', 'Líneas de devolución inválidas.');
   for (const l of lines) {
@@ -56,7 +58,7 @@ export function checkRefundIntegrity(type, p, attachments, bad) {
   if (!r || typeof r !== 'object') bad('RECEIPT_MISSING', 'Falta el comprobante de devolución.');
   const { integrity, ...rbody } = r;
   if (sha(canonicalJson(rbody)) !== p.receiptHash || integrity?.payloadHash !== p.receiptHash || r.contract !== 'runly.refund-snapshot/v1' || r.refundId !== p.refundId || r.saleId !== p.saleId
-    || r.folio?.text !== p.folio.text || r.totals?.totalAmount !== t.totalAmount) bad('RECEIPT_HASH', 'El comprobante no corresponde a la devolución.');
+    || r.folio?.text !== p.folio.text || r.totals?.totalAmount !== t.totalAmount || (r.cancellation === true) !== (p.cancellation !== undefined)) bad('RECEIPT_HASH', 'El comprobante no corresponde a la devolución.');
 }
 
 export function createRefundAppliers({ commands, folios, stock, now, sessionOf, leaseOf, conflict, reconcile, waitFor, reject, sharedStock = false, exactShared = () => false }) {
@@ -136,6 +138,15 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
       if (calc.amount !== amount(l.amount) || calc.taxAmount !== amount(l.taxAmount)) reconcile('REFUND_AMOUNT_MISMATCH', `El importe devuelto de ${line.sku ?? line.productName} no coincide con la venta.`, 'GRAVE');
       rows.push({ line, l });
     }
+    // R06: a cancellation covers every line of the sale in full, once, and only a sale without refunds can be cancelled.
+    const cancelling = p.cancellation !== undefined;
+    if (cancelling) {
+      const live = order.lines.filter((x) => !x.voided);
+      if (decimal(fresh.refundedAmount).gt(0) || rows.length !== live.length || rows.some(({ line, l }) => !decimal(l.quantity).eq(decimal(line.quantity)) || decimal(line.returnedQuantity).gt(0))) {
+        reconcile('CANCELLATION_NOT_FULL', 'La cancelación no cubre la venta completa o la venta ya tenía devoluciones.', 'GRAVE');
+      }
+      if (await tx.posSaleCancellation.findUnique({ where: { orderId: order.id } })) reconcile('ALREADY_CANCELLED', 'La venta ya fue cancelada.', 'GRAVE');
+    }
     const total = decimal(p.totals.totalAmount);
     if (decimal(fresh.refundedAmount).plus(total).gt(decimal(fresh.paidAmount))) reconcile('REFUND_EXCEEDS_AMOUNT', 'La devolución excede lo cobrado en la venta.', 'GRAVE');
     const captures = await tx.posPayment.findMany({ where: { companyId, orderId: order.id, status: 'CAPTURED', paymentMethod: { kind: 'CASH' } }, include: { refundPayments: true }, orderBy: [{ paidAt: 'asc' }, { id: 'asc' }] });
@@ -186,11 +197,18 @@ export function createRefundAppliers({ commands, folios, stock, now, sessionOf, 
     const receiptNumber = (last?.receiptNumber ?? 0) + 1;
     const value = await tx.posOrder.findUnique({ where: { id: order.id }, include: { lines: true, payments: true } });
     const refund = await tx.posRefund.findUnique({ where: { id: p.refundId }, include: { lines: true, payments: true } });
-    const snap = await documents.snapshot(tx, value, 'REFUND', receiptNumber, { refund });
-    snap.document.header = { ...snap.document.header, issuedAt: at.toISOString(), folioText: p.folio.text, folioNumber: String(p.folio.number) };
+    // A cancellation document repeats the sale's folio (its own folio stays the internal identity and is not repeated on any receipt row).
+    const original = cancelling ? await tx.posReceipt.findFirst({ where: { companyId, orderId: order.id, kind: 'SALE' }, orderBy: { receiptNumber: 'asc' } }) : null;
+    if (cancelling && !original) reconcile('RECONCILIATION_REQUIRED', 'La venta no tiene comprobante original.', 'GRAVE');
+    const kind = cancelling ? 'CANCELLATION' : 'REFUND';
+    const snap = await documents.snapshot(tx, value, kind, receiptNumber, { refund, ...(cancelling ? { originalReceiptNumber: original.receiptNumber, reason: refund.reason } : {}) });
+    snap.document.header = { ...snap.document.header, issuedAt: at.toISOString(), folioText: cancelling ? original.folioText ?? p.saleFolio : p.folio.text, folioNumber: cancelling ? String(original.folioNumber ?? '') : String(p.folio.number) };
     snap.document.source = 'OFFLINE_DEVICE';
-    const created = await tx.posReceipt.create({ data: { companyId, orderId: order.id, receiptNumber, kind: 'REFUND', printedCount: 0, seriesId: series.id, folioNumber: n, folioText: p.folio.text,
+    const created = await tx.posReceipt.create({ data: { companyId, orderId: order.id, receiptNumber, kind, printedCount: 0,
+      ...(cancelling ? { seriesId: original.seriesId, folioNumber: original.folioNumber, folioText: original.folioText, sourceReceiptId: original.id } : { seriesId: series.id, folioNumber: n, folioText: p.folio.text }),
       payload: { ...snap, source: 'OFFLINE_DEVICE', deviceId: device.id, envelopeHash: p.integrity.payloadHash, deviceReceipt: attachments.receipt } } });
+    if (cancelling) await tx.posSaleCancellation.create({ data: { companyId, orderId: order.id, refundId: p.refundId, receiptId: created.id, sessionId: session.id, folioText: original.folioText ?? p.saleFolio,
+      reason, source: sharedStock || device.edgeOrigin ? 'EDGE' : 'DEVICE', createdById: p.operatorId, createdAt: at } });
     return { state: 'APPLIED', centralRef: `refund:${p.refundId}`, receiptId: created.id };
   }
 
