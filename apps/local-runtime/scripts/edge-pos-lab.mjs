@@ -102,6 +102,7 @@ try {
   const BULK = await track({ n: 10 }, 50), LAST = await track({ n: 11 }, 1), PRICED = await track({ n: 12 }, 20)
   // CP3-A: a measured (kg) item at 1.000 kg in the shared ledger.
   const KILO = await track({ n: 13 }, '1.000'); await B.db.catalogProduct.update({ where: { id: KILO.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.050', price: '89.90' } })
+  const KG2 = await track({ n: 31 }, '25.000'); await B.db.catalogProduct.update({ where: { id: KG2.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.010', price: '89.90' } }) // CP4-C: created before the registers download the catalog
   const stockOf = async (p) => Number((await B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity)
   const other = await B.db.company.create({ data: { id: await B.uuid(), name: 'Otra empresa', slug: `otra-${Date.now()}` } })
   // From here on the central instance answers nothing: everything the terminals do goes through the Edge.
@@ -310,7 +311,7 @@ try {
       && Number(kgLine?.quantity) === 0.6 && kgLine?.quantityUnit === 'KG' && Number(kgOrders[0].totalAmount) === 53.94 && Math.abs((await stockOf(KILO)) - 0.4) < 1e-9, `${kgVerdicts} ${kgLoser?.v?.code} orders=${kgOrders.length} stock=${await stockOf(KILO)}`)
   await T1.page.getByRole('button', { name: 'Entendido', exact: true }).click().catch(() => {}); await T2.page.getByRole('button', { name: 'Entendido', exact: true }).click().catch(() => {})
   // ---- B3 P0 checkpoint: sale in register 1 UI, partial return in register 2 UI ----
-  const original = await B.db.posOrder.findFirst({ where: { companyId: A, terminalId: terminals.t1 }, orderBy: { paidAt: 'desc' }, include: { lines: true, receipts: true } })
+  const original = await B.db.posOrder.findFirst({ where: { companyId: A, terminalId: terminals.t1, lines: { some: { productId: BULK.id } } }, orderBy: { paidAt: 'desc' }, include: { lines: true, receipts: true } })
   const saleFolio = original.receipts.find((r) => r.kind === 'SALE').folioText
   const beforeCash = [(await till(T1, 'current')).v.summary, (await till(T2, 'current')).v.summary]
   await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
@@ -532,6 +533,49 @@ try {
   }
   metrics.nativeEdgeMs=Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,{n:v.length,p50:pctl(v,.5),p95:pctl(v,.95)}]))
   step('B3-17. repeated native Edge reads, refund preparation, PIN login, confirmation and known-result recovery measured without relaxing security',Object.values(samples).every((v)=>v.length===5),JSON.stringify(metrics.nativeEdgeMs))
+
+  // ---- CP4-C: fractional refunds between two REAL registers under the permanent Edge (real UI on both) ----
+  const kgStock = async () => Number((await B.db.catalogStockBalance.findFirst({ where: { productId: KG2.id, outletId: B.outletA } })).quantity)
+  const kgSale = await sell(T1, [[KG2.sku, '0.850']])
+  const kgOrder = await B.db.posOrder.findFirst({ where: { companyId: A, lines: { some: { productId: KG2.id } } }, include: { receipts: true, lines: true } })
+  const kgFolio = kgOrder?.receipts.find((r) => r.kind === 'SALE')?.folioText
+  step('CP4-C1. register 1 sells 0.850 kg through the real UI/Edge: $76.42, stock 24.150, the line is 0.850 KG', kgSale.commit?.state === 'CONFIRMED_EDGE' && Number(kgOrder?.totalAmount) === 76.42 && Math.abs((await kgStock()) - 24.15) < 1e-9 && kgOrder.lines[0].quantityUnit === 'KG', `${kgSale.commit?.state} total=${kgOrder?.totalAmount} stock=${await kgStock()}`)
+  const uiRefundKg = async (t, qty, expectConfirm = true) => {
+    const p = t.page
+    await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await t.inv('identity_status')
+    await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
+    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').click(); else await p.keyboard.press('F12')
+    await p.getByLabel('Folio de la venta', { exact: true }).fill(kgFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
+    if (!await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)) throw new Error('REFUND_LOOKUP_FAILED folio=' + kgFolio + ' msg=' + (await p.locator('#posmsg').textContent().catch(() => '')) + ' box=' + (await p.locator('#refundbox').textContent()).replace(/\s+/g, ' ').slice(0, 300))
+    await p.locator('#refundbox input[inputmode=decimal]').first().waitFor({ timeout: 8000 }).catch(async () => { throw new Error('REFUND_QTY_INPUT_MISSING ' + (await p.locator('#refundbox').textContent()).replace(/\s+/g, ' ').slice(0, 400) + ' html=' + (await p.locator('#refundbox').innerHTML()).slice(0, 600)) })
+    await p.locator('#refundbox input[inputmode=decimal]').first().fill(qty)
+    await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
+    await uiApprove(t)
+    // completed = the panel says the Edge confirmed it, or shows a refusal; the verdict itself is read from the Edge ledger, never from this text
+    const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|excede|supera|REFUND_/i.test(x) ? x : null }, 25000, 200)
+    return { text: (text ?? '').replace(/\s+/g, ' ').slice(0, 160), confirmed: /confirmada por Edge/.test(text ?? '') }
+  }
+  const u1 = await uiRefundKg(T2, '0.300')
+  const refs1 = await B.db.posRefund.findMany({ where: { companyId: A, orderId: kgOrder.id } })
+  step('CP4-C2. register 2 recovers the sale of register 1 and refunds 0.300 kg through the real refund screen: $26.97, stock 24.450, cash out in register 2 only',
+    u1.confirmed && refs1.length === 1 && refs1[0].amount.toFixed(2) === '26.97' && Math.abs((await kgStock()) - 24.45) < 1e-9 && refs1[0].sessionId !== kgOrder.sessionId, `${u1.text} refunds=${refs1.map((r) => r.amount)} stock=${await kgStock()}`)
+  await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  // both registers try 0.400 kg of the 0.550 kg left, at the same time
+  const [c1, c2] = await Promise.all([uiRefundKg(T1, '0.400'), uiRefundKg(T2, '0.400')])
+  const refs2 = await B.db.posRefund.findMany({ where: { companyId: A, orderId: kgOrder.id } })
+  const lineNow = await B.db.posOrderLine.findFirst({ where: { orderId: kgOrder.id } })
+  step('CP4-C3. both REAL registers refund 0.400 kg at once with 0.550 kg left: exactly one is confirmed by the Edge; returned 0.700 kg, stock 24.850, two refunds ($26.97 and the cumulative share of 0.700 kg)',
+    refs2.length === 2 && Number(lineNow.returnedQuantity) === 0.7 && Math.abs((await kgStock()) - 24.85) < 1e-9 && [c1.confirmed, c2.confirmed].filter(Boolean).length === 1 && refs2.reduce((a, r) => a + Math.round(Number(r.amount) * 100), 0) === Math.round((7642 * 700) / 850), `${c1.confirmed}/${c2.confirmed} refunds=${refs2.map((r) => r.amount)} returned=${lineNow.returnedQuantity} stock=${await kgStock()} | ${c1.text} | ${c2.text}`)
+  await T1.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {}); await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  // the register whose 0.400 kg was refused keeps an unresolved losing intent (resolved by the supervised flow of B3-15); the remaining 0.150 kg is refunded from the register that has none
+  const kgWinner = c1.confirmed ? T1 : T2
+  const u3 = await uiRefundKg(kgWinner, '0.150')
+  const refs3 = await B.db.posRefund.findMany({ where: { companyId: A, orderId: kgOrder.id } }), ord3 = await B.db.posOrder.findUnique({ where: { id: kgOrder.id } })
+  const outs = await B.db.posCashMovement.count({ where: { kind: 'REFUND_OUT', sourceOpId: { in: (await B.db.posRefund.findMany({ where: { orderId: kgOrder.id }, select: { opId: true } })).map((r) => r.opId).filter(Boolean) } } })
+  step('CP4-C4. the last 0.150 kg is refunded through the UI: the three refunds add up to exactly $76.42, the order is REFUNDED, stock 25.000, three distinct refund folios, one cash out and one restock each',
+    u3.confirmed && refs3.length === 3 && refs3.reduce((a, r) => a + Math.round(Number(r.amount) * 100), 0) === 7642 && ord3.status === 'REFUNDED' && Math.abs((await kgStock()) - 25) < 1e-9 && new Set(refs3.map((r) => r.folioText)).size === 3 && outs === 3
+      && (await B.db.catalogStockMovement.count({ where: { productId: KG2.id, sourceType: 'POS_REFUND' } })) === 3, `${u3.text} refunds=${refs3.map((r) => r.amount)} ${ord3.status} stock=${await kgStock()} outs=${outs}`)
+  await kgWinner.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
 
   // ---- C0 (F03-C checkpoint 0): refund with the Edge stopped; revocation during a pending refund ----
   const refundArgs=async(saleId)=>{const s=await T2.inv('edge_read',{kind:'sale',arg:saleId});const q=await T2.inv('edge_refund',{action:'quote',args:{saleId,lines:[{lineId:s.v.edge.sale.lines[0].lineId,qty:1}]}})
