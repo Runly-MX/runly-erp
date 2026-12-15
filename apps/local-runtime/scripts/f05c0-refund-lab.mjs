@@ -124,7 +124,7 @@ const OPTS = { protocol: 'MT_SICS', baud: 9600, dataBits: 8, parity: 'N', stopBi
 // Independent oracle: integer thousandths x price in cents, half-up to the cent per line (never the engine's helpers).
 const lineCents = (milli, priceCents) => (BigInt(milli) * BigInt(priceCents) + 500n) / 1000n
 const money = (c) => `${c / 100n}.${String(c % 100n).padStart(2, '0')}`
-const REQUIRED = ['S0', 'N1', 'Q1', 'Q2', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'X1', 'X2', 'X3', 'Z1']
+const REQUIRED = ['S0', 'N1', 'Q1', 'Q2', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'X1', 'X2', 'X3', 'Z1', ...(WITH_RELEASE ? ['P1'] : ['P0'])]
 const SUP = { userId: null, pin: PIN.supervisor }
 const fmtMilli = (m) => `${m / 1000n}.${String(m % 1000n).padStart(3, '0')}`
 // Independent oracle: cumulative half-up allocation of the line total in cents, over integer thousandths (never the engine's helpers).
@@ -243,6 +243,29 @@ try {
   const snA = await snap(); await sync(); await sync(); const snB = await snap()
   step("X3. repeating the synchronization changes nothing (refunds, cash movements, stock, refunded amount)", snA === snB, snA + " / " + snB)
   B.faults.offline = true
+  // ---- P. release build: refund confirmation latency (IPC round trip incl. the supervisor PIN check), 50 verified refunds ----
+  if (WITH_RELEASE) {
+    if (!existsSync(RELEASE_LAB_EXE)) throw new Error('RELEASE_LAB_MISSING')
+    await kill(); REL.prepare(dataDir); dataDir = REL.data
+    try {
+      await launch({ exe: RELEASE_LAB_EXE, env: { ...REL.env } }); await login(B.users.cashier, PIN.cashier)
+      await scan(got.KG.sku); await addQty('2.500'); await charge()
+      const big = peek((db) => db.prepare('SELECT sale_id AS id FROM sale ORDER BY created_at DESC LIMIT 1').get())
+      const lineId = (must(await T('refundQuote', { saleId: big.id }), 'refundQuote').v.lines[0]).lineId
+      const ms = []; let expectedMilli = 2500
+      for (let i = 0; i < 50; i++) {
+        const attemptId = crypto.randomUUID(); must(await T('refundBegin', { attemptId, saleId: big.id }), 'refundBegin')
+        const t0 = await page.evaluate(async ([attemptId, lineId, sup]) => { const t = performance.now(); const v = await window.runlyTill.till('refund', { attemptId, lines: [{ lineId, qty: '0.050', disposition: 'RESALABLE' }], reason: { code: 'DEFECT', text: null }, approver: sup }); return { ok: v?.ok !== false, ms: performance.now() - t, e: v?.reason } }, [attemptId, lineId, { userId: B.users.supervisor, pin: PIN.supervisor }])
+        if (!t0.ok) throw new Error(`REFUND_NOT_CONFIRMED #${i} ${t0.e}`)
+        expectedMilli -= 50
+        const left = must(await T('refundQuote', { saleId: big.id }), 'refundQuote').v.lines[0]
+        if (left.availableQtyMilli !== expectedMilli) throw new Error(`REFUND_NOT_PERSISTED #${i} ${left.availableQtyMilli}/${expectedMilli}`)
+        ms.push(t0.ms)
+      }
+      metrics.refundRelease = { n: ms.length, p50: Number(pct(ms, 0.5).toFixed(1)), p95: Number(pct(ms, 0.95).toFixed(1)), max: Number(Math.max(...ms).toFixed(1)) }
+      step('P1. release build, offline: 50 verified refunds of 0.050 kg (each persisted and the remaining quantity checked) - IPC confirmation incl. supervisor PIN p95 under 300 ms', ms.length === 50 && metrics.refundRelease.p95 < 300, JSON.stringify(metrics.refundRelease))
+    } finally { await kill().catch(() => { /* gone */ }); REL.cleanup(); dataDir = DATA }
+  } else step('P0. release pass skipped on request (LAB_SKIP_RELEASE): no release performance evidence', false, 'run without LAB_SKIP_RELEASE')
   console.log('PERF', JSON.stringify(metrics))
 } catch (e) { failed = true; console.log('LAB ERROR', e?.stack ?? e) } finally {
   await kill().catch(() => { /* gone */ }); await SIM.stop().catch(() => { /* stopped */ }); await B.stop().catch(() => { /* stopped */ })
