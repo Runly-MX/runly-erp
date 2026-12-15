@@ -5,6 +5,7 @@
 // sale once (including a lost reply after its commit). Loopback only; synthetic keys and data.
 //
 // Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-hybrid-pos-lab.mjs     LAB_KEEP=1 keeps the run dir
+import { fractionalContingency } from './lib/cp3c-fractional.mjs'
 import { spawn, execFileSync, execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
@@ -332,7 +333,7 @@ try {
   token = await adminLogin(URL_, ca, ...EDGE_ADMIN)
   const hRet = await until(async () => { const r = await T1.inv('edge_contingency_return'); return r.v?.state === 'EDGE_RESTORED' ? r : null }, 90000, 3000)
   const final = await sync()
-  const eo = await E.db.posOrder.count({ where: { companyId: A } }), co = await B.db.posOrder.count({ where: { companyId: A } })
+  let eo = await E.db.posOrder.count({ where: { companyId: A } }); const co = await B.db.posOrder.count({ where: { companyId: A } })
   const held2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: BULK.id } })
   const total = sold + 1 + 2 + 1 // + the HP2 sale
   step('HC3. Edge back: the register returns (EDGE_RESTORED), the Edge consolidates both contingency sales, and the central applies them once: orders equal, delegation consumed 17 + 1 + 2 + 1 (HP2), central stock 50 -> 29',
@@ -348,6 +349,25 @@ try {
     !!hRet && pulses() === 1 && docsWith(hpSale?.folio ?? '-') === 1 && hpJobs2.length === 1 && hpActs2.length === 1 && hpOrder === 1,
     `pulses=${pulses()} docs=${docsWith(hpSale?.folio ?? '-')} jobs=${hpJobs2.map((j) => j.state)} acts=${hpActs2.map((a) => a.state)} centralOrder=${hpOrder}`)
   rcSrv.close()
+
+  // ---- CP3-C: supervised FRACTIONAL contingency under the HYBRID Edge (kg delegated by the central; quotas 3.000 + 2.000 reserved from the Edge ledger) ----
+  const kBase = { deleg: await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } }), total: await centralD(KILO), orders: await B.db.posOrder.count({ where: { lines: { some: { productId: KILO.id } } } }), mv: await B.db.catalogStockMovement.count({ where: { productId: KILO.id, sourceType: 'POS_SALE' } }) }
+  const fcOut = await fractionalContingency({ mode: 'hybrid', step, why, T1, T2, cart, till, sup: { approver: { userId: B.users.supervisor, pin: PIN.supervisor } }, KILO, uuid: randomUUID, D: Decimal, edgeDb: E.db, outletId: B.outletA, companyId: A, terminals, until,
+    grant: (tid, quotas) => adminCall('POST', `/edge/terminals/${tid}/contingency`, { hours: 24, quotas }),
+    stopEdge: async () => { await edge.stop() },
+    startEdge: async () => { edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } }); token = await adminLogin(URL_, ca, ...EDGE_ADMIN) },
+    restart: 'B', relaunch: async (t) => { await t.kill(); await t.launch(); await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }) },
+    consolidate: async () => { await sync() }, sell, resync: async (t) => { await t.sync(URL_) },
+    central: async () => {
+      const d = await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } })
+      const orders = await B.db.posOrder.count({ where: { lines: { some: { productId: KILO.id } } } }), mv = await B.db.catalogStockMovement.count({ where: { productId: KILO.id, sourceType: 'POS_SALE' } })
+      const total = await centralD(KILO), consumedDelta = new Decimal(d.consumed).minus(kBase.deleg.consumed)
+      return { expectedConsumed: new Decimal(kBase.deleg.consumed).plus(5).toFixed(3), expectedTotal: kBase.total.minus(5).toFixed(3),
+        ok: consumedDelta.eq('5') && total.eq(kBase.total.minus(5)) && orders - kBase.orders === 3 && mv - kBase.mv === 3 && new Decimal(d.assigned).eq(kBase.deleg.assigned) && new Decimal(d.released).eq(kBase.deleg.released),
+        detail: `consumed +${consumedDelta} total=${total} orders +${orders - kBase.orders} mv +${mv - kBase.mv}` }
+    } })
+
+  eo += 4 // the four sales (three contingency + one unknown-result) of the fractional scenario now exist at the Edge
 
   // ---- F03-D: hybrid disaster recovery: backup, loss, restore on a replacement server, central approval ----
   const ePort = new URL(E.databaseUrl).port

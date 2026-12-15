@@ -18,6 +18,7 @@ import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
+import { fractionalContingency } from './lib/cp3c-fractional.mjs'
 import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
 
 const RUN = `f03d-permanent-${process.pid}-${randomUUID().slice(0, 8)}`
@@ -116,7 +117,7 @@ try {
   const over = await adjust(BULK, -100)
   const series = {}
   for (const [k, code] of [['t1', 'EA'], ['t2', 'EB']]) series[k] = (await call('POST', `/edge/terminals/${terminals[k]}/series`, { code })).body?.data
-  const level = (p) => db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => x?.quantity ?? null)
+  const level = (p) => db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => (x ? Number(x.quantity) : null))
   const moves = await db.catalogStockMovement.count({ where: { companyId: b.companyId, sourceType: 'MANUAL_ADJUSTMENT' } })
   step('P2. local administration with no cloud: operator and supervisor (roles), two terminals, three products with price and tax (16% and exempt), stock entered only by idempotent ledger adjustment (same request twice = once; overdraw refused), one folio series per register',
     cashier?.id && supervisor?.id && badRole.status === 400 && terminals.t1 && terminals.t2 && BULK.id && EXEMPT.taxRate === 0 && a1.status === 200 && a1again.status === 200 && (await level(BULK)) === 40 && over.status === 409 && moves === 3 && series.t1 && series.t2 && identity?.mode === 'PERMANENT' && identity.upstream === 'none',
@@ -310,7 +311,7 @@ try {
   const t1After = await db.posOrder.count({ where: { companyId: b.companyId, terminalId: terminals.t1 } })
   const local = await T1.inv('pos_till', { action: 'sale', args: { saleId: c1.charge?.v?.saleId } })
   step('C4. Edge back: register 1 returns, every contingency sale is consolidated once (2 sales, 2 orders), the Edge consumed 3 units of its 5-unit contingency quota and the ledger fell by 3; register 2\'s unknown sale is delivered unchanged and confirmed; register 1 back to EDGE_CONNECTED',
-    !!ret && !!resolvedT2 && quota?.consumed === 3 && t1After - t1Before === 2 && (await level(BULK)) === ledgerBefore - 3 && (await T1.inv('edge_contingency_status')).v?.state === 'EDGE_CONNECTED',
+    !!ret && !!resolvedT2 && Number(quota?.consumed) === 3 && t1After - t1Before === 2 && (await level(BULK)) === ledgerBefore - 3 && (await T1.inv('edge_contingency_status')).v?.state === 'EDGE_CONNECTED',
     `ret=${ret?.v?.state} t2=${resolvedT2?.v?.state} quota=${quota?.consumed}/${quota?.assigned} orders=${t1After - t1Before} ledger=${await level(BULK)} (before ${ledgerBefore})`)
 
   await T1.sync(URL_)
@@ -319,6 +320,22 @@ try {
   step('C5. after the return register 1 sells through the Edge again (CONFIRMED_EDGE) with a NORMAL folio above every contingency folio (numbers only grow; the unused normal remainder is an explained gap)',
     back.commit?.state === 'CONFIRMED_EDGE' && backFolio > cFolio, `${back.commit?.state} folio=${back.charge?.v?.folio} ${why(back.commitRaw ?? back.charge ?? back.prepared ?? {})}`)
   info('C local sale view', why(local))
+
+  // ---- CP3-C: supervised FRACTIONAL contingency under the permanent Edge (25.000 kg; quotas 3.000 + 2.000; shared 20.000) ----
+  const KG = { ...(await product('Frijol granel', 'FRIJOLKG', '89.90', 16)), sku: 'FRIJOLKG' }
+  await db.catalogProduct.update({ where: { id: KG.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.010' } })
+  const kgAdj = await adjust(KG, '25.000')
+  const KGP = { ...(await product('Arroz granel', 'ARROZKG', '40.00', 16)), sku: 'ARROZKG' }
+  await db.catalogProduct.update({ where: { id: KGP.id }, data: { quantityUnit: 'KG', quantityMin: '0.050', quantityStep: '0.010' } })
+  await adjust(KGP, '10.000')
+  await T1.sync(URL_); await T2.sync(URL_)
+  info('CP3C setup', `kg stock=${kgAdj.status} level=${await level(KG)}`)
+  await fractionalContingency({ mode: 'permanent', step, why, T1, T2, cart, till, sup, KILO: KG, KGP, uuid: randomUUID, D: (await db.catalogStockBalance.findFirst({ where: { productId: KG.id } })).quantity.constructor, edgeDb: db, outletId: b.outletId, companyId: b.companyId, terminals, until,
+    grant: (tid, quotas) => call('POST', `/edge/terminals/${tid}/contingency`, { hours: 24, quotas }),
+    stopEdge: async () => { await edge.stop() },
+    startEdge: async () => { edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env }); token = await adminLogin(URL_, ca, ADMIN[0], NEW_PASSWORD) },
+    relaunch: async (t) => { await t.kill(); await t.launch(); await login(t) },
+    consolidate: async () => { await sleep(2500) }, sell, resync: async (t) => { await t.sync(URL_) } })
 
   // ---- D. backups and disaster recovery (F03-D checkpoint 3) ----
   const container = execFileSync('docker', ['ps', '-q', '--filter', `label=runly.session=${RUN}`], { encoding: 'utf8' }).trim().split('\n')[0]
@@ -390,7 +407,7 @@ try {
   const recovered = await until(async () => { await T1.sync(URL_); await T2.sync(URL_); return (await rdb.posOrder.count({ where: { companyId: b.companyId } })) === crashOrders }, 120000, 3000)
   const rpo = { afterBackup: crashOrders - lostBefore, recovered: (await rdb.posOrder.count({ where: { companyId: b.companyId } })) - lostBefore }
   metrics.rpo = { ...rpo, lostRegisterOperations: crashOrders - (await rdb.posOrder.count({ where: { companyId: b.companyId } })) }
-  const rlevel = (p) => rdb.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => x?.quantity ?? null)
+  const rlevel = (p) => rdb.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: b.outletId } }).then((x) => (x ? Number(x.quantity) : null))
   const rLeases = await rdb.posFolioLease.findMany({ select: { id: true, rangeFrom: true, rangeTo: true } })
   const sameLeases = crashLeases.every((l) => rLeases.some((r) => r.id === l.id && r.rangeFrom === l.rangeFrom && r.rangeTo === l.rangeTo))
   const reattested = await rdb.auditLog.count({ where: { action: 'edge.recovery.lease_reattested' } })
@@ -399,7 +416,7 @@ try {
     `crash=${crashLeases.length} restored=${rLeases.length} same=${sameLeases} reattested=${reattested} skew=${JSON.stringify(SKEW)}`)
   step('D4. registers migrate their trust (renewal applies the root-signed RETIRE, new grants signed by the restored server\'s new key) and re-deliver what the Edge acknowledged after the backup: every order and stock level is back as before the loss; in quarantine stock administration is refused',
     rr1.ok && rr1.v?.kid === restored.kid && rr2.ok && rr2.v?.kid === restored.kid && !!recovered && rpo.afterBackup >= 2 && metrics.rpo.lostRegisterOperations === 0 && (await rlevel(BULK)) === crashBulk && (await rlevel(EXEMPT)) === crashExempt && blockedAdjust.status === 409 && blockedAdjust.body?.code === 'EDGE_RECOVERY_REQUIRED',
-    `kid=${rr1.v?.kid ?? why(rr1)}/${restored.kid} rpo=${JSON.stringify(metrics.rpo)} bulk=${await rlevel(BULK)}/${crashBulk} exempt=${await rlevel(EXEMPT)}/${crashExempt} adjust=${blockedAdjust.status}/${blockedAdjust.body?.code} post=${post.map((x) => x.commit?.state)}`)
+    `kid=${rr1.v?.kid ?? why(rr1)}/${restored.kid} rpo=${JSON.stringify(metrics.rpo)} bulk=${await rlevel(BULK)}/${crashBulk} exempt=${await rlevel(EXEMPT)}/${crashExempt} adjust=${blockedAdjust.status}/${blockedAdjust.body?.code} post=${post.map((x, i) => `${i}:${x.commit?.state ?? `NOCOMMIT ${JSON.stringify([x.prepared?.e, x.prepared?.v?.reason, x.prepared?.v?.ok, x.charge?.e, x.charge?.v?.reason, x.charge?.v?.state]).slice(0, 160)}`}`)}`)
 
   const quarantined = await sell(T1, [[BULK.sku, 1]])
   const view = (await call('GET', '/edge/admin/recovery')).body?.data
