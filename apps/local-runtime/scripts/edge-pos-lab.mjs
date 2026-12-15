@@ -501,6 +501,39 @@ try {
   const cancelReceipts=await B.db.posReceipt.findMany({where:{orderId:cancelOrder.id}})
   step('R06-1. full cancellation from the real UI through Edge keeps the sale folio, creates one CANCELLATION receipt and restocks once',!!cancelledUI&&!!cancellation&&cancellation.folioText===cancelFolio&&cancellation.source==='EDGE'&&cancelReceipts.filter((r)=>r.kind==='CANCELLATION'&&r.folioText===cancelFolio).length===1&&!cancelReceipts.some((r)=>r.kind==='REFUND')&&await stockOf(BULK)===stockBeforeCancel+1,`${cancellation?.source} ${cancelReceipts.map((r)=>r.kind).join(',')} stock ${stockBeforeCancel}->${await stockOf(BULK)}`)
   await T1.page.getByRole('button',{name:'Efectivo entregado (Enter)',exact:true}).click()
+
+  // ---- R06-2: a full cancellation (register 1) and a partial refund (register 2) of the SAME sale race through the Edge ----
+  await T2.sync(URL_);await T1.sync(URL_)
+  await uiPrepare(T2,BULK.sku,2);const raceSale=await uiPay(T2)
+  await T1.sync(URL_);await T2.sync(URL_)
+  const raceOrder=await B.db.posOrder.findFirst({where:{companyId:A,status:'PAID',refundedAmount:0},orderBy:{paidAt:'desc'},include:{receipts:true}})
+  const raceFolio=raceOrder?.receipts.find((r)=>r.kind==='SALE')?.folioText
+  const stockBeforeRace=await stockOf(BULK)
+  const cancelFlow=async()=>{await uiFind(T1,raceFolio);await T1.page.getByRole('button',{name:'Cancelar venta completa',exact:true}).click();await until(async()=>await T1.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).isEnabled());await T1.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).click();await uiApprove(T1)}
+  const refundFlow=async()=>{await uiFind(T2,raceFolio);await T2.page.locator('#refundbox input[inputmode=decimal]').first().fill('1');await T2.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).click();await uiApprove(T2)}
+  await Promise.allSettled([cancelFlow(),refundFlow()])
+  await until(async()=>((await T1.page.locator('#refundbox').textContent())+(await T2.page.locator('#refundbox').textContent())).includes('confirmada por Edge'),20000)
+  await sleep(1500);await T1.sync(URL_);await T2.sync(URL_);await sleep(500);await T1.sync(URL_);await T2.sync(URL_)
+  const raceCancel=await B.db.posSaleCancellation.count({where:{orderId:raceOrder.id}})
+  const raceRefunds=await B.db.posRefund.count({where:{orderId:raceOrder.id}})
+  const raceKinds=(await B.db.posReceipt.findMany({where:{orderId:raceOrder.id}})).map((r)=>r.kind).sort()
+  const stockAfterRace=await stockOf(BULK)
+  const oneWinner=(raceCancel===1&&raceRefunds===1&&!raceKinds.includes('REFUND')&&raceKinds.includes('CANCELLATION')&&stockAfterRace===stockBeforeRace+2)||(raceCancel===0&&raceRefunds===1&&raceKinds.includes('REFUND')&&!raceKinds.includes('CANCELLATION')&&stockAfterRace===stockBeforeRace+1)
+  step('R06-2. cancellation of the whole sale (register 1) and a 1-unit refund of the same sale (register 2) race through the Edge: exactly ONE wins and is classified as one thing (cancellation XOR refund, never both), and stock returns exactly once for the winner',!!raceSale&&!!raceFolio&&oneWinner,`cancellations=${raceCancel} refunds=${raceRefunds} receipts=${raceKinds} stock ${stockBeforeRace}->${stockAfterRace}`)
+  // Leave both registers usable like a cashier would: dismiss the result panels and, if the loser kept a RECONCILE intent, let the administrator decide (as in CP4-C3b).
+  for(const t of [T1,T2])await t.page.getByRole('button',{name:'Efectivo entregado (Enter)',exact:true}).click().catch(()=>{})
+  const raceLost=await B.db.posCommerceInbox.findFirst({where:{companyId:A,opType:'REFUND',state:'RECONCILE',payload:{path:['saleId'],equals:raceOrder.id}}})
+  if(raceLost){
+    await adminPage.locator('[data-view=incidents]').click()
+    await adminPage.locator('#wb tr').filter({hasText:raceLost.opId}).getByRole('button',{name:'Rechazar',exact:true}).click()
+    await adminPage.locator('#confirmReason').fill('La venta ya fue cancelada por otra caja; no se entrego efectivo en esta caja')
+    await adminPage.locator('#confirmAction button[value=ok]').click()
+    await until(async()=>(await B.db.posCommerceInbox.findUnique({where:{id:raceLost.id}})).state==='RESOLVED')
+    const loserReg=raceLost.terminalId===terminals.t1?T1:T2
+    await loserReg.page.locator('#edgeConfirmations').click()
+    await loserReg.page.locator('#edgeWorkspaceBody li').filter({hasText:raceLost.payload.attemptId}).getByRole('button',{name:'Consultar resultado original',exact:true}).click()
+    await until(async()=>(await loserReg.page.locator('#edgeWorkspaceBody li').filter({hasText:raceLost.payload.attemptId}).textContent()).includes('Rechazada por Edge'))
+  }
   }
 
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
