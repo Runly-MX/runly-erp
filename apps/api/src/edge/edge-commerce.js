@@ -57,7 +57,7 @@ export function createEdgeCommerceDeviceRouter({ prisma, projection }) {
       if (!o || (!outletReader(device) && o.terminalId !== device.terminalId)) return c.json({ error: 'Venta no encontrada.', code: 'NOT_FOUND' }, 404)
       const original = await prisma.posReceipt.findFirst({ where: { companyId: device.companyId, orderId: o.id, kind: 'SALE' }, select: { payload: true } })
       const sale = await prisma.posCommerceInbox.findFirst({ where: { companyId: device.companyId, entityId: o.id, opType: 'SALE', state: 'APPLIED' }, select: { opId: true } })
-      const refunds = await prisma.posReceipt.findMany({ where: { companyId: device.companyId, orderId: o.id, kind: 'REFUND' }, orderBy: { receiptNumber: 'asc' }, select: { folioText: true, payload: true } })
+      const refunds = await prisma.posReceipt.findMany({ where: { companyId: device.companyId, orderId: o.id, kind: { in: ['REFUND', 'CANCELLATION'] } }, orderBy: { receiptNumber: 'asc' }, select: { folioText: true, payload: true } })
       return c.json({ sale: { ...saleView(o), saleOpId: sale?.opId, receipt: original?.payload?.deviceReceipt,
         refunds: refunds.map((r) => ({ folio: r.folioText, receipt: r.payload?.deviceReceipt })) }, serverTime: Date.now() })
     } catch (err) { return fail(c, err) }

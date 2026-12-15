@@ -460,12 +460,20 @@ Punto de partida `ff7ad96aa`. Este registro es el unico de continuidad de la Ent
 | R06 UI: Cancelar venta desde el detalle (resumen, motivo, referencias, caja abierta, comprobante), CANCELADO en historial y detalle | lint, `build-web` | `3ebda238f` |
 | R08 central (online): politica `pos_print_policy` terminal > sucursal > empresa, obligacion derivada del comprobante (se crea en la misma transaccion que la operacion, sin ventana), estados PENDING/QUEUED/FAILED, ejemplares contados por trabajos SUBMITTED (nunca se afirma salida fisica), excepciones auditadas `pos.print.exception`, una falla no toca la venta | `pos-print-policy-postgres.test.js` 4/4 | `3eb09c226` |
 | R08 UI: pestana Impresion en la administracion POS y banner de pendientes en Caja (imprimir, excepcion) | lint, `build-web` | `5ae5d4a37` |
+| R06 sobre de comercio y Windows/Edge: el sobre `runly.refund/v1` lleva `cancellation:{saleFolio}` firmado; el importador (central, Edge, consolidacion Edge->central) solo acepta cobertura total de lineas vivas, sin devoluciones previas, una vez (si no, RECONCILE `CANCELLATION_NOT_FULL`/`ALREADY_CANCELLED`); crea comprobante CANCELLATION con el folio de la venta y fila `pos_sale_cancellation` (source EDGE/DEVICE), nunca un documento REFUND. Rust (`refund_confirm`, `edge_refund_prepare`) y ticket 'VENTA CANCELADA'. Clasificacion para Analytics: la fila `pos_sale_cancellation` es el discriminador; una cancelacion nunca cuenta tambien como devolucion | `pos-device-cancellation-postgres.test.js` 2/2, `cargo test --test refund` 11/11, edge_refund 4/4 | `37e23643d`, `2606098c4` |
+| R06 UI caja Windows: boton 'Cancelar venta completa' (standalone y Edge) en `ui/refund.js` | edge-pos-lab R06-1 PASS (cancelacion desde la UI real de la caja 1 a traves de Edge: folio de la venta, un comprobante CANCELLATION, sin documento REFUND, existencias +1 una vez) | `60e321e13` |
 
 ### 18.2 NO hecho (siguiente accion marcada con >)
 
-- > R06 en Edge permanente, Edge hibrido y POS autonomo Windows: no existe contrato de cancelacion en el sobre `runly.commerce` ni en Rust; la cancelacion central rechaza ventas con autoridad DEVICE/EDGE, asi que permanecen BLOQUEADAS. Contingencia sigue bloqueada.
-- R08 offline: la politica no se distribuye todavia a Edge/POS autonomo (cola `print_job` con origen AUTO en Rust sin cambios); impresora principal/alternativa son datos de la politica, aun no los consume ningun transporte; permiso de reimpresion no restringido.
+- R06: pendientes laboratorio hibrido/permanente con cancelacion concurrente vs devolucion, resultados desconocidos y recuperacion desde respaldo. La cancelacion central sigue rechazando ventas con autoridad DEVICE/EDGE. Contingencia sigue bloqueada.
+- > R08 offline: la politica no se distribuye todavia a Edge/POS autonomo (cola `print_job` con origen AUTO en Rust sin cambios); impresora principal/alternativa son datos de la politica, aun no los consume ningun transporte; permiso de reimpresion no restringido.
 - Devoluciones con binario Windows y proxy de perdida; ESC/POS fraccionario contra receptor controlado; mediciones release integrales.
 - Ticket Designer CP0 (editor en Edge permanente, disenos de cancelacion/corte, impresion de prueba, versiones historicas, reimpresion tras cambio de plantilla y logotipo). Hoy el comprobante CANCELLATION usa el layout compartido, no una plantilla del disenador.
 - R01-R05, R07, R09 (matriz de compatibilidad): solo inspeccion previa, sin trabajo nuevo.
 - Migraciones `20270221000000` y `20270222000000` probadas solo en base desechable; B3-19/S8 sigue abierto.
+
+### 18.3 Hallazgos de la sesion 2026-12-15 (R06 Edge)
+
+- Defecto corregido: la consulta de venta del Edge (`apps/api/src/edge/edge-commerce.js`) solo devolvia comprobantes REFUND, asi que la caja no podia verificar una cancelacion aplicada (quedaba PENDING_VERIFICATION). Ahora incluye CANCELLATION.
+- `edge-pos-lab` aborta en C0-1a con `UNRESOLVED_REFUND` en la caja 2 (intent sin resultado dejado por el perdedor de CP4-C3). Reproducido con `LAB_SKIP_R06=1` (sin el paso de cancelacion), por lo que NO es causado por R06; defecto previo del laboratorio, pendiente (el perdedor de CP4-C3 debe resolverse como B3-15 antes de C0). Los pasos posteriores a C0-1a de ese laboratorio no se ejecutaron.
+- El binario release-lab fue reconstruido (identidad 4904db1a1492e288) con las ediciones Rust de cancelacion.

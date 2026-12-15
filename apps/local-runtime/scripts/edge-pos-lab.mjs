@@ -485,6 +485,23 @@ try {
   const salePrinted=await until(async()=>readdirSync(EVIDENCE).filter((n)=>n.endsWith('.pdf')).length>pdfCount)
   step('B3-16. register 2 also sells from UI, register 1 availability updates after that sale, and sale receipt prints through Windows',!!secondRegisterSale&&!!liveChanged&&!!salePrinted&&await stockOf(BULK)===45)
 
+  // ---- R06: full commercial cancellation of register 2's sale, from register 1's real UI, through Edge ----
+  if(!process.env.LAB_SKIP_R06){
+  const cancelOrder=await B.db.posOrder.findFirst({where:{companyId:A,status:'PAID',refundedAmount:0},orderBy:{paidAt:'desc'},include:{receipts:true}})
+  const cancelFolio=cancelOrder.receipts.find((r)=>r.kind==='SALE').folioText
+  const stockBeforeCancel=await stockOf(BULK)
+  await uiFind(T1,cancelFolio)
+  await T1.page.getByRole('button',{name:'Cancelar venta completa',exact:true}).click()
+  await until(async()=>await T1.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).isEnabled())
+  await T1.page.getByRole('button',{name:'Confirmar devolucion (Enter)',exact:true}).click()
+  await uiApprove(T1)
+  const cancelledUI=await until(async()=>(await T1.page.locator('#refundbox').textContent()).includes('confirmada por Edge'),20000)
+  const cancellation=await until(async()=>B.db.posSaleCancellation.findUnique({where:{orderId:cancelOrder.id}}),15000)
+  const cancelReceipts=await B.db.posReceipt.findMany({where:{orderId:cancelOrder.id}})
+  step('R06-1. full cancellation from the real UI through Edge keeps the sale folio, creates one CANCELLATION receipt and restocks once',!!cancelledUI&&!!cancellation&&cancellation.folioText===cancelFolio&&cancellation.source==='EDGE'&&cancelReceipts.filter((r)=>r.kind==='CANCELLATION'&&r.folioText===cancelFolio).length===1&&!cancelReceipts.some((r)=>r.kind==='REFUND')&&await stockOf(BULK)===stockBeforeCancel+1,`${cancellation?.source} ${cancelReceipts.map((r)=>r.kind).join(',')} stock ${stockBeforeCancel}->${await stockOf(BULK)}`)
+  await T1.page.getByRole('button',{name:'Efectivo entregado (Enter)',exact:true}).click()
+  }
+
   // ---- P13: closes (a voided sale must not break the Edge reconciliation of the drawer) ----
   const closeOf = async (t) => {const c=(await till(t,'current')).v;await t.page.locator('#tillClose').click();const input=t.page.getByLabel('Efectivo contado',{exact:true});await input.fill(c.summary.expected);await input.press('Enter');await t.page.locator('#tillform').getByRole('button',{name:'Cerrar caja',exact:true}).click();return until(async()=>{const r=await till(t,'current');return r.v?.state==='NONE'?r:null})}
   const [cl1, cl2] = [await closeOf(T1), await closeOf(T2)]
@@ -597,7 +614,7 @@ try {
   const upA=await T2.inv('edge_refund',{action:'confirm',args:downA})
   step('C0-1a. Edge stopped after the quote: confirm seals no intent and pays nothing; after restart the same attempt confirms exactly once',
     noSeal&&upA.v?.state==='CONFIRMED_EDGE'&&await refundsOf(perfSales[5])===1&&Math.round((cashA-await cashT2())*100)===Math.round(Number(upA.v.total)*100),
-    `down=${why(downTry)} recover=${why(downRecover)} up=${upA.v?.state}`)
+    `down=${why(downTry)} recover=${why(downRecover)} up=${upA.v?.state} ${JSON.stringify(upA).slice(0,300)}`)
   await till(T2,'refundHandover',{refundId:upA.v.refundId,outcome:'DELIVERED',approver:{userId:B.users.supervisor,pin:PIN.supervisor},note:'C0-1a entrega unica'})
   // C0-1b: the push never reaches the Edge, which then stops. The sealed intent stays unverified (no cash) until the Edge answers.
   const downB=await refundArgs(perfSales[6]),cashB=await cashT2()
