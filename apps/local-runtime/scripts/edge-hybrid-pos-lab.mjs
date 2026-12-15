@@ -259,6 +259,50 @@ try {
   const kD2 = await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } })
   step('CP3B-4. the central asks 2.500 kg back: the Edge ledger gives them up once (signed ack): released 2.500, Edge 6.550, central total 24.050 unchanged, free central 17.500',
     kRel.status === 200 && kS4?.lastError === null && new Decimal(kD2.released).eq('2.5') && (await localD(KILO)).eq('6.55') && (await centralD(KILO)).eq('24.05'), `${kRel.status} released=${kD2?.released} edge=${await localD(KILO)} central=${await centralD(KILO)}`)
+  // ---- CP4-C hybrid: fractional refunds between the two REAL registers with the central DISCONNECTED, then consolidation ----
+  C.faults.offline = true
+  const hSale = await sell(T1, [[KILO.sku, '0.850']], '100.00')
+  const hOrder = await E.db.posOrder.findFirst({ where: { id: hSale.saleId }, include: { receipts: true } })
+  const hFolio = hOrder?.receipts.find((r) => r.kind === 'SALE')?.folioText
+  const uiApproveH = async (t) => { const box = t.page.locator('#refundbox'); await box.getByLabel('Supervisor', { exact: true }).selectOption(B.users.supervisor); await box.getByLabel('PIN del supervisor', { exact: true }).fill(PIN.supervisor); await box.getByRole('button', { name: 'Autorizar', exact: true }).click() }
+  const uiRefundH = async (t, qty) => {
+    const p = t.page
+    await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }); await t.inv('identity_status')
+    await p.evaluate(() => { window.runlyPos.clear(); return window.runly.refresh() })
+    if (await p.locator('#tillRefund').count()) await p.locator('#tillRefund').click(); else await p.keyboard.press('F12')
+    await p.getByLabel('Folio de la venta', { exact: true }).fill(hFolio); await p.getByLabel('Folio de la venta', { exact: true }).press('Enter')
+    if (!await until(async () => (await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).count()) > 0, 15000)) throw new Error('REFUND_LOOKUP_FAILED ' + (await p.locator('#posmsg').textContent().catch(() => '')))
+    await p.locator('#refundbox input[inputmode=decimal]').first().waitFor({ timeout: 8000 })
+    await p.locator('#refundbox input[inputmode=decimal]').first().fill(qty)
+    await p.getByRole('button', { name: 'Confirmar devolucion (Enter)', exact: true }).click()
+    await uiApproveH(t)
+    const text = await until(async () => { const x = await p.locator('#refundbox').textContent(); return /confirmada por Edge|no se pudo|rechaz|excede|supera|REFUND_/i.test(x) ? x : null }, 25000, 200)
+    return { text: (text ?? '').replace(/\s+/g, ' ').slice(0, 140), confirmed: /confirmada por Edge/.test(text ?? '') }
+  }
+  const hStock = async () => await localD(KILO)
+  const hh1 = await uiRefundH(T2, '0.300')
+  const hr1 = await E.db.posRefund.findMany({ where: { orderId: hSale.saleId } })
+  step('CP4H-1. central DISCONNECTED: register 2 recovers register 1\'s 0.850 kg sale and refunds 0.300 kg through the real UI: confirmed by the Edge, $26.97, Edge ledger 6.550 - 0.850 + 0.300 = 6.000, central untouched',
+    hh1.confirmed && hr1.length === 1 && hr1[0].amount.toFixed(2) === '26.97' && (await hStock()).eq('6') && (await centralD(KILO)).eq('24.05'), `${hh1.text} refunds=${hr1.map((r) => r.amount)} edge=${await hStock()} central=${await centralD(KILO)}`)
+  await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  const [hc1, hc2] = await Promise.all([uiRefundH(T1, '0.400'), uiRefundH(T2, '0.400')])
+  const hr2 = await E.db.posRefund.findMany({ where: { orderId: hSale.saleId } })
+  step('CP4H-2. both REAL registers refund 0.400 kg at once with 0.550 kg left (central down): exactly one is confirmed; returned 0.700 kg, Edge ledger 6.400',
+    hr2.length === 2 && [hc1.confirmed, hc2.confirmed].filter(Boolean).length === 1 && (await hStock()).eq('6.4') && hr2.reduce((a, r) => a + Math.round(Number(r.amount) * 100), 0) === Math.round((7642 * 700) / 850), `${hc1.confirmed}/${hc2.confirmed} refunds=${hr2.map((r) => r.amount)} edge=${await hStock()}`)
+  await T1.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {}); await T2.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  const hWinner = hc1.confirmed ? T1 : T2
+  const hh3 = await uiRefundH(hWinner, '0.150')
+  const hr3 = await E.db.posRefund.findMany({ where: { orderId: hSale.saleId } })
+  step('CP4H-3. the last 0.150 kg exhausts the line at the Edge: three refunds add up to exactly $76.42, Edge ledger back to 6.550, central still untouched',
+    hh3.confirmed && hr3.length === 3 && hr3.reduce((a, r) => a + Math.round(Number(r.amount) * 100), 0) === 7642 && (await hStock()).eq('6.55') && (await centralD(KILO)).eq('24.05'), `${hh3.text} refunds=${hr3.map((r) => r.amount)} edge=${await hStock()}`)
+  await hWinner.page.getByRole('button', { name: 'Efectivo entregado (Enter)', exact: true }).click().catch(() => {})
+  C.faults.offline = false
+  const hs1 = await sync(), hs2 = await sync(), hs3 = await sync()
+  const hDeleg = await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } })
+  const hCentralRefunds = await B.db.posRefund.findMany({ where: { orderId: hSale.saleId } }), hCentralOrder = await B.db.posOrder.findUnique({ where: { id: hSale.saleId } })
+  step('CP4H-4. reconnection (three syncs): the central holds ONE order and 3 refunds of exactly $76.42 (REFUNDED), the delegation consumed 1.800 and returned 0.850 (held 6.550, never credited twice), central total 24.050, Edge ledger 6.550',
+    [hs1, hs2, hs3].every((x) => x?.lastError === null) && hCentralRefunds.length === 3 && hCentralOrder.status === 'REFUNDED' && hCentralOrder.refundedAmount.toFixed(2) === '76.42' && new Decimal(hDeleg.consumed).eq('1.8') && new Decimal(hDeleg.returned).eq('0.85')
+      && new Decimal(hDeleg.assigned).minus(hDeleg.consumed).minus(hDeleg.released).plus(hDeleg.returned).eq('6.55') && (await centralD(KILO)).eq('24.05') && (await hStock()).eq('6.55'), `${[hs1, hs2, hs3].map((x) => x?.lastError)} refunds=${hCentralRefunds.length} ${hCentralOrder?.status} consumed=${hDeleg?.consumed} returned=${hDeleg?.returned} central=${await centralD(KILO)} edge=${await hStock()}`)
   // F04-E: customer display update measured on the release-lab binary (cart change -> Rust push -> render, observed over CDP).
   const dc = (await cart(T1, 'create')).v, first = await cart(T1, 'add', { cartId: dc.cartId, code: BULK.sku, qty: 1 }), lineId = first.v?.lines?.[0]?.lineId
   const dLat = []
@@ -312,6 +356,7 @@ try {
   step('HP1. register 1 (Edge down, contingency active) gets a LAN printer for sales, AUTO printing and a cash drawer wired to it through the Device Hub (screen for the drawer, Hub commands for the printer); a supervisor configures it',
     !!lan && roleOk && auto.v?.ok !== false && !!auto.v && drawer?.parentDeviceId === lan?.deviceId && drawer?.openOn?.includes('SALE'), `lan=${lan?.deviceId?.slice(0, 8)} role=${roleOk} auto=${why(auto)} drawer=${JSON.stringify(drawer ?? null).slice(0, 120)} cont=${contState}`)
   await T1.page.locator('#tillform button:has-text("Cerrar")').first().click() // F04-C: an open Device Hub blocks reads into the sale
+  for (const t of [T1, T2]) { await t.page.keyboard.press('Escape'); await t.page.evaluate(() => { const b = document.getElementById('refundbox'); if (b) { b.hidden = true; b.textContent = '' } }) } // CP4H: close the refund panels left open by the refund block
   await as(B.users.cashier, PIN.cashier)
   const salesN = async () => (await till(T1, 'sales', { limit: 200 })).v?.sales ?? []
   const hpBefore = (await salesN()).length
