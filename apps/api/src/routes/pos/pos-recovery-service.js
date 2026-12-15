@@ -93,7 +93,8 @@ export function createPosRecoveryService({ prisma }) {
         include:{table:{select:{id:true,name:true}},receipts:{where:{companyId,kind:'SALE'},select:{id:true,receiptNumber:true,folioText:true},orderBy:{receiptNumber:'desc'},take:1},_count:{select:{lines:{where:{voided:false}}}}},
         skip: (filters.page - 1) * filters.pageSize, take: filters.pageSize }), tx.posOrder.count({ where })]);
       const waiters=await tx.userProfile.findMany({where:{id:{in:rows.map(r=>r.waiterId).filter(Boolean)}},select:{id:true,displayName:true}});
-      const data=rows.map(({receipts,_count,table,...value})=>({...value,historicalCurrencyUnknown:!value.currency,
+      const cancelled=new Set((await tx.posSaleCancellation.findMany({where:{companyId,orderId:{in:rows.map(r=>r.id)}},select:{orderId:true}})).map(c=>c.orderId));
+      const data=rows.map(({receipts,_count,table,...value})=>({...value,historicalCurrencyUnknown:!value.currency,cancelled:cancelled.has(value.id),
         tableName:table?.name??null,waiterName:waiters.find(w=>w.id===value.waiterId)?.displayName??null,
         orderLabel:table?.name??`${{TAKEAWAY:'Para llevar',PICKUP:'Recoger',DELIVERY:'Entrega',DINE_IN:'Cuenta'}[value.fulfillmentType]??'Orden'} #${value.orderNumber}`,
         receiptId:receipts[0]?.id??null,receiptNumber:receipts[0]?.receiptNumber??null,folioText:receipts[0]?.folioText??null,lineCount:_count.lines,

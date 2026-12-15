@@ -12,6 +12,7 @@ import { classifyPosError } from '../lib/retailErrors.js'
 import { ORDER_STATUS_META, formatMoney, formatQuantity } from '../lib/retailRules.js'
 import ReceiptDialog from './ReceiptDialog.jsx'
 import RefundDialog from './RefundDialog.jsx'
+import CancelSaleDialog from './CancelSaleDialog.jsx'
 
 function when(value) {
   try { return new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) } catch { return '' }
@@ -34,6 +35,8 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
   // F02-E2: an offline sale is refunded only by the terminal that made it until that terminal releases it.
   const deviceAuthority = order?.refundAuthority === 'DEVICE'
   const canRefund = capabilities.refund && netPaid > 0 && !['CANCELLED', 'REFUNDED'].includes(order.status) && !order.historicalCurrencyUnknown && !deviceAuthority
+  // R06: a confirmed sale is cancelled whole while it has no refunds and its refund authority is the instance.
+  const canCancelSale = capabilities.cancelSale && order?.status === 'PAID' && !order.cancellation && Number(order.refundedAmount ?? 0) === 0 && !order.refundAuthority && !order.historicalCurrencyUnknown
   const methodName = (id) => methods.find((m) => m.id === id)?.name ?? 'Pago'
   const changed = () => { query.refetch(); onChanged() }
 
@@ -53,8 +56,8 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
-                  {order.refundStatus !== 'NONE' && <StatusPill tone="warning">{order.refundStatus === 'FULL' ? 'Devuelta completa' : 'Devolución parcial'}</StatusPill>}
+                  {order.cancellation ? <StatusPill tone="danger">CANCELADO</StatusPill> : <StatusPill tone={meta.tone}>{meta.label}</StatusPill>}
+                  {!order.cancellation && order.refundStatus !== 'NONE' && <StatusPill tone="warning">{order.refundStatus === 'FULL' ? 'Devuelta completa' : 'Devolución parcial'}</StatusPill>}
                   {order.historicalCurrencyUnknown && <StatusPill tone="warning">Moneda histórica desconocida: sólo consulta</StatusPill>}
                   {deviceAuthority && <StatusPill tone="neutral">Devoluciones sólo en su caja</StatusPill>}
                 </div>
@@ -117,7 +120,7 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
                       {order.receipts.map((r) => (
                         <li key={r.id}>
                           <Button variant="outline" onClick={() => setSub({ kind: 'receipt', id: r.id })}>
-                            <Receipt className="h-4 w-4" aria-hidden="true" />{r.kind === 'REFUND' ? 'Devolución' : r.kind === 'REPRINT' ? 'Copia' : 'Venta'} {r.folioText ?? `#${r.receiptNumber}`}{r.folioText && <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">Ref. anterior #{r.receiptNumber}</span>}
+                            <Receipt className="h-4 w-4" aria-hidden="true" />{r.kind === 'CANCELLATION' ? 'Cancelación' : r.kind === 'REFUND' ? 'Devolución' : r.kind === 'REPRINT' ? 'Copia' : 'Venta'} {r.folioText ?? `#${r.receiptNumber}`}{r.folioText && <span className="text-xs font-normal text-[hsl(var(--muted-foreground))]">Ref. anterior #{r.receiptNumber}</span>}
                           </Button>
                         </li>
                       ))}
@@ -131,7 +134,8 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
             <Button variant="outline" size="lg" onClick={onClose}>Cerrar</Button>
             {canCancel && <Button variant="outline" size="lg" className="text-red-800 dark:text-red-300" onClick={() => setSub({ kind: 'cancel' })}><Ban className="h-4 w-4" aria-hidden="true" />Cancelar venta</Button>}
             {deviceAuthority && can('identity.devices.revoke') && <Button variant="outline" size="lg" onClick={() => setSub({ kind: 'authority' })}><KeyRound className="h-4 w-4" aria-hidden="true" />Transferir autoridad</Button>}
-            {canRefund && <Button size="lg" onClick={() => setSub({ kind: 'refund' })}><Undo2 className="h-4 w-4" aria-hidden="true" />Devolver</Button>}
+            {canCancelSale && <Button variant="outline" size="lg" className="text-red-800 dark:text-red-300" onClick={() => setSub({ kind: 'cancelSale' })}><Ban className="h-4 w-4" aria-hidden="true" />Cancelar venta</Button>}
+            {canRefund && !order.cancellation && <Button size="lg" onClick={() => setSub({ kind: 'refund' })}><Undo2 className="h-4 w-4" aria-hidden="true" />Devolver</Button>}
           </div>
         </DialogContent>
       </Dialog>
@@ -139,6 +143,9 @@ export default function OrderDetailDialog({ orderId, token, companyId, userProfi
       {sub?.kind === 'receipt' && <ReceiptDialog receiptId={sub.id} token={token} onClose={() => setSub(null)} />}
       {sub?.kind === 'cancel' && order && (
         <CancelDialog order={order} token={token} onClose={() => setSub(null)} onDone={() => { setSub(null); toast.success('Venta cancelada'); changed() }} onRefundInstead={() => setSub({ kind: 'refund' })} />
+      )}
+      {sub?.kind === 'cancelSale' && order && (
+        <CancelSaleDialog order={order} token={token} companyId={companyId} userId={userProfile?.id} methods={methods} onClose={() => { setSub(null); changed() }} onDone={changed} onReceipt={(id) => setSub({ kind: 'receipt', id })} />
       )}
       {sub?.kind === 'authority' && order && (
         <AuthorityDialog order={order} token={token} onClose={() => setSub(null)} onDone={() => { setSub(null); toast.success('Autoridad transferida a la instancia'); changed() }} />

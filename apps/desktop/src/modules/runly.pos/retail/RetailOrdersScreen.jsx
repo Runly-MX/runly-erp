@@ -109,7 +109,7 @@ function RetailOrdersView() {
                       <span className="block font-semibold text-[hsl(var(--foreground))]">{o.experience === 'RESTAURANT' ? `${o.orderLabel ?? 'Cuenta'} · cuenta #${o.orderNumber}` : `Venta #${o.orderNumber}`}{o.folioText ? ` · folio ${o.folioText}` : o.receiptNumber ? ` · comprobante #${o.receiptNumber}` : ''}</span>
                       <span className="block text-xs text-[hsl(var(--muted-foreground))]">{when(o.openedAt)}{o.source === 'OFFLINE_DEVICE' ? ` · registrada sin conexion, importada ${when(o.importedAt)}` : ''} · {o.lineCount === 1 ? '1 artículo' : `${o.lineCount} artículos`}{o.waiterName && o.experience === 'RESTAURANT' ? ` · ${o.waiterName}` : ''}{outlets.length > 1 ? ` · ${outlets.find((x) => x.id === o.outletId)?.name ?? ''}` : ''}</span>
                     </span>
-                    <StatusPill size="sm" tone={meta.tone}>{meta.label}</StatusPill>
+                    <StatusPill size="sm" tone={o.cancelled ? 'danger' : meta.tone}>{o.cancelled ? 'CANCELADO' : meta.label}</StatusPill>
                     {o.refundStatus && o.refundStatus !== 'NONE' && <StatusPill size="sm" tone="warning">{o.refundStatus === 'FULL' ? 'Devuelta completa' : 'Devolución parcial'}</StatusPill>}
                     <span className="w-28 text-right font-bold tabular-nums text-[hsl(var(--foreground))]">{o.historicalCurrencyUnknown ? 'Moneda desconocida' : formatMoney(o.totalAmount, o.currency)}</span>
                   </button>
