@@ -399,3 +399,49 @@ Se elimino el arbol de scratchpad `...\scratchpad\old` (1.4 GB, extraccion del P
 | Cierre del motor comercial fraccionario | NO CERRADO: las devoluciones fraccionarias existen en los tres motores, pero faltan las verificaciones listadas |
 
 F05-C0, piloto, produccion y certificacion fisica y metrologica siguen NO APTO. Pendientes independientes: CP0 residual de Ticket Designer, F05-A, conversion entre unidad base y comercial, compatibilidad no verificada, bloqueos de piloto, B3-19/S8.
+
+## 17. Cierre final de F05-C0 (2026-12-15, commits locales sin push)
+
+Alcance: cerrar las verificaciones pendientes de CP4 sin tocar el motor. Commits: `2f8d3eb15` (vectores multi-impuesto), `1d336f386` (resultados desconocidos de devolucion), `f7b3baea8` (dos cajas Windows reales, Edge permanente), `1b9dcce1f` (dos cajas Windows reales, Edge hibrido con la central desconectada), `9813d2a9c` (recuperacion con cupo posterior al respaldo). Solo laboratorios y pruebas: ningun cambio de producto ni migracion nueva. GitHub sigue en `29e35e1af`.
+
+### 17.1 Evidencia nueva (ejecutada)
+
+| Tema | Evidencia | Resultado |
+|---|---|---|
+| Devoluciones entre cajas, Edge permanente | `edge-pos-lab` CP4-C1..C4: caja A vende 0.850 kg, caja B localiza la venta y devuelve 0.300 kg (26.97); ambas piden 0.400 kg de 0.550 kg restantes: una sola se confirma; el resto se devuelve desde la caja ganadora; suma 76.42 | OK; solo falla B3-19 (abierto) |
+| Devoluciones entre cajas, Edge hibrido con central desconectada | `edge-hybrid-pos-lab` CP4H-1..4: mismo recorrido, luego reconexion y tres sincronizaciones: una orden, 3 reembolsos = 76.42 (REFUNDED), delegacion consumida 1.800, devuelta 0.850, retenida 6.550, central 24.050, Edge 6.550 | OK (45 pasos, PASS) |
+| Resultados desconocidos de devolucion | `verify-edge-fractional-refund-transport.mjs` Y0..Y6 sobre central real + Edge hibrido real + proxy de perdida: corte antes del commit, commit con respuesta perdida (mas reintento rival de 0.400 kg rechazado), central fuera de linea, acuse central perdido, reinicio con 3 reintentos y 2 sincronizaciones simultaneas; reembolsos 26.97+17.98+13.49+17.98 = 76.42, identidades intactas, sin duplicados | OK con caja sintetica, no el binario Windows |
+| Multi-impuesto | `f05c0-refund-multitax.test.js` + `fractional_refund.rs`: 7 lineas (0/8/16 %, incluido/excluido, descuento, linea de un centavo, 0.333 kg, 7.777 kg), estrategias de devolucion sucesivas/primas/mixtas, mas de 5000 pasos, oraculo independiente, paridad Rust/JS, sin residuales negativos, sin REFUND_ROUNDING | JS 2/2, Rust 5/5 |
+| Recuperacion con cupo posterior al respaldo | `edge-permanent-lab` D5c: cupo KG 0.600 concedido tras el respaldo, venta de 0.250 kg en contingencia (CONFIRMED_LOCAL), linea de 0.400 kg rechazada por el cupo; con el respaldo anterior restaurado el Edge CONSERVA la venta como IN_RECONCILIATION / QUOTA_EXCEEDED | OK (comportamiento seguro, ver 17.2) |
+| Regresion del laboratorio permanente | `edge-permanent-lab` completo, incluidos D5b (reentrega de 0.500 kg y contingencia 0.400 kg tras restaurar) y D6 (autoridad antigua rechazada) | 35 OK, PASS |
+
+### 17.2 Hallazgo de recuperacion (limite, no defecto de integridad)
+
+Un cupo fraccionario concedido DESPUES del respaldo no existe en el Edge restaurado. La venta de contingencia hecha con ese cupo no se acepta ni descuenta existencias: el Edge la deja en reconciliacion (`QUOTA_EXCEEDED`, "0 de cupo pendiente"), no se crea orden, el libro queda en el oraculo y la caja permanece en RECONCILING. No hay duplicacion de dinero, stock ni autoridad. Pero la operacion legitima no se recupera sola: requiere que el administrador vuelva a conceder el cupo y resuelva la reconciliacion. Reatestar cupos desde la caja (como ya se hace con los rangos de folios) seria una funcionalidad nueva y no se implemento. Queda como limite documentado de recuperacion, apto con condiciones.
+
+### 17.3 No ejecutado (pendiente de certificacion, sin inventar bloqueos)
+
+- **Documentos:** ESC/POS con cantidades fraccionarias contra receptor controlado, y reimpresion fiel de una venta en kg tras cambiar plantilla y logotipo (reinicio incluido). Existe evidencia parcial anterior: vista previa del comprobante de devolucion con "0.30 kg" (refund-lab A8), reimpresion con marca de copia y aviso de plantilla incompatible (CP3D-DOC, `tests/docs.rs`).
+- **Rendimiento en una sola corrida release:** devolucion desde la interfaz (clics), ventas Edge desde la interfaz, ventas concurrentes con dos cajas bajo carga, sincronizacion con cajas activas y consolidacion Edge-central de 50 operaciones. Solo hay mediciones IPC release (devolucion p50 40.0 / p95 44.3 ms, n=50) y de interfaz de CP2-D (F8 a venta confirmada p95 72.0 ms, n=50), mas p95 146 ms con 15 muestras de confirmacion Edge hibrido (debug; una corrida aislada dio 513 ms con carga del equipo y se repitio).
+- **Devoluciones con el binario Windows y proxy de perdida:** los resultados desconocidos se probaron con caja sintetica sobre transporte real.
+- **Compatibilidad:** sin cambios; POS antiguo real certificado en CP3-D; Edge y central antiguos no certificados.
+- **B3-19 / S8:** abiertos.
+
+### 17.4 Dictamenes finales
+
+| Area | Dictamen |
+|---|---|
+| Ventas y devoluciones exactas | APTO EN LABORATORIO (motor, vectores multi-impuesto, paridad Rust/central) |
+| POS autonomo | APTO EN LABORATORIO |
+| Edge permanente | APTO EN LABORATORIO (dos cajas reales) |
+| Edge hibrido | APTO EN LABORATORIO (dos cajas reales, central desconectada y consolidacion) |
+| Contingencia | APTO EN LABORATORIO; devoluciones siguen bloqueadas |
+| Concurrencia | APTO EN LABORATORIO |
+| Delegaciones | APTO EN LABORATORIO (consumida/devuelta/retenida conservadas) |
+| Recuperacion | APTO CON CONDICIONES: operaciones y cupos previos al respaldo recuperados; cupo posterior retenido en reconciliacion (17.2) |
+| Resultados desconocidos | APTO CON CONDICIONES: probado en transporte real con caja sintetica |
+| Documentos | APTO CON CONDICIONES: pendientes ESC/POS fraccionario y reimpresion historica tras cambio de plantilla |
+| Compatibilidad | APTO CON CONDICIONES: POS antiguo real; Edge/central antiguos sin certificar |
+| Rendimiento | APTO CON CONDICIONES: IPC y componentes bajo 300 ms; corrida integral release pendiente de certificacion |
+
+**Cierre de F05-C0: APTO CON CONDICIONES en desarrollo y laboratorio.** Las garantias criticas de integridad (sin duplicar dinero, stock ni autoridad en ventas, devoluciones, delegaciones, contingencia, recuperacion y resultados desconocidos) estan demostradas. Siguen separados y sin cerrar: certificacion fisica y metrologica, compatibilidad con Edge/central anteriores, distribucion y piloto (NO APTO), CP0 residual de Ticket Designer, F05-A Commerce Analytics, conversion entre unidad base y comercial, y B3-19/S8.
