@@ -16,6 +16,8 @@ import { matchKind } from "../../../lib/universal/contextResults";
 import { useRuntimeModules } from "../../useRuntimeModules";
 import { isFreshReply } from "./useHomeConversation";
 import { OriginBadge } from "./HomeMessages";
+import { MessageActions } from "./MessageActions";
+import { useHomeConversationContext } from "./context";
 import { fileOwnerLinks } from "../../../modules/runly.files/lib/file-origin-resolver";
 
 const FilesContentViewer = lazy(() => import("../../../modules/runly.files/components/FilesContentViewer").then((m) => ({ default: m.FilesContentViewer })));
@@ -136,7 +138,33 @@ function Notice({ icon: Icon = Info, children, tone }) {
   );
 }
 
-function SearchResults({ recipe }) {
+
+// Everything the card shows, as Markdown: what was searched, every record and file found (with where it matched, the
+// recognized-text snippet and a link), so copying or downloading gives the result and not just its title.
+function searchMarkdown({ q, scope, fileKind, groups, hits, moduleName }) {
+  if (!groups.length && !hits.length) return "";
+  const abs = (path) => `${window.location.origin}${path}`;
+  const clean = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+  const out = [`# Búsqueda de «${q}»${SCOPE_TEXT[scope]}${fileKind ? ` (solo ${KIND_LABEL[fileKind]})` : ""}`, `_${new Date().toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}_`];
+  for (const g of groups) {
+    out.push("", `## ${g.label}${g.total > g.items.length ? ` (${g.items.length} de ${g.total})` : ""}`);
+    for (const it of g.items) out.push(`- [**${clean(it.title)}**](${abs(it.target)})${it.subtitle ? ` — ${clean(it.subtitle)}` : ""}${it.matchedIn ? ` · coincide en: ${it.matchedIn}` : ""}`);
+  }
+  if (hits.length) {
+    out.push("", `## Archivos (${hits.length})`);
+    for (const f of hits) {
+      const m = f.contentMatch;
+      const owners = fileOwnerLinks(f);
+      const origin = !f.moduleKey || f.moduleKey === "runly.files" ? "Archivos" : `Adjunto en ${moduleName(f.moduleKey)}`;
+      out.push(`- [**${clean(f.originalName) || "Documento"}**](${abs(owners.length === 1 ? owners[0].path : fileTarget(f.id, m ? q : ""))}) — ${[origin, m ? (m.source === "ocr" ? "OCR" : "Contenido") : "Nombre", m?.reference || (m?.page != null ? `página ${m.page}` : null), day(f.updatedAt ?? f.createdAt)].filter(Boolean).join(" · ")}`);
+      if (m?.snippet) out.push(`  > ${clean(m.snippet)}`);
+      for (const o of owners) out.push(`  - ${o.label}: ${abs(o.path)}`);
+    }
+  }
+  return out.join("\n");
+}
+
+function SearchResults({ recipe, message }) {
   const { session } = useAuth();
   const token = session?.access_token;
   const { activeCompanyId } = useActiveCompany();
@@ -170,6 +198,8 @@ function SearchResults({ recipe }) {
   const disabled = firstPage?.state === "disabled";
   const filesDenied = [401, 403].includes(files.error?.status);
   const loading = records.isLoading || files.isLoading;
+  const markdown = useMemo(() => searchMarkdown({ q, scope, fileKind, groups, hits, moduleName }), [q, scope, fileKind, groups, hits, moduleName]);
+  const conv = useHomeConversationContext();
   const empty = !loading && !groups.length && !hits.length && !records.isError && !files.isError;
 
   return (
@@ -194,6 +224,15 @@ function SearchResults({ recipe }) {
       {filesDenied && <Notice icon={Lock}>No tienes permiso para buscar en archivos. Esto no significa que no existan.</Notice>}
       {files.isError && !filesDenied && <Notice tone="warn">No se pudo buscar en archivos (índice no disponible). <button type="button" className="font-medium underline" onClick={() => files.refetch()}>Reintentar</button></Notice>}
       {records.isError && <Notice tone="warn">No se pudo buscar en los módulos. <button type="button" className="font-medium underline" onClick={() => records.refetch()}>Reintentar</button></Notice>}
+      {markdown && !loading && (
+        <MessageActions
+          className="[@media(hover:hover)]:opacity-100"
+          text={markdown}
+          markdown
+          fileName="busqueda"
+          onReply={conv?.onReply && message ? () => conv.onReply({ messageId: message.id, author: "runly", kind: "search", excerpt: message.body.slice(0, 140) }) : null}
+        />
+      )}
       {viewing && (
         <Suspense fallback={null}>
           <FilesContentViewer
@@ -255,7 +294,7 @@ export function SearchMessage({ message, onSend }) {
         })}
       </div>
       <div className="mt-3">
-        {open ? <SearchResults recipe={recipe} /> : (
+        {open ? <SearchResults recipe={recipe} message={message} /> : (
           <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Ver resultados actuales</Button>
         )}
       </div>

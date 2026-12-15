@@ -507,7 +507,7 @@ export function AssistantMessage({ message, sources, onSend, onContinueFrom, onM
     return (
       <div className="group/msg flex w-full flex-col items-start gap-1">
         <Body message={message} onSend={onSend} />
-        <SimpleActions message={message} />
+        {home.kind !== "search" && <SimpleActions message={message} />}
       </div>
     );
   }
