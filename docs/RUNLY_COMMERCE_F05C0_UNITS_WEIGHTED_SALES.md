@@ -344,3 +344,58 @@ Existencia total, libre central, cupo, reserva y consumo cuadran contra el oracu
 
 ### Riesgos
 Redondeo de residuos con impuestos incluidos (dos tasas en una venta); devolucion de una venta consolidada por otra caja bajo Edge hibrido con la delegacion ya liberada; compatibilidad con cajas antiguas que no entienden la devolucion medida (deben quedar bloqueadas y explicarlo).
+
+## 16. CP4 - Devoluciones fraccionarias (2026-12-15, commits locales, sin push)
+
+Cierre parcial de CP4. Commits locales: `28b462c96` (CP4-A: motor Rust, lado registro del Edge, importador central, interfaz), `ceb5a3cff` (CP4-B: laboratorio con el binario Windows real), `1ce2ab7f6` y el commit del verificador hibrido (CP4-C), el commit de rendimiento release y el de expectativas del laboratorio CP2-D. Sin push, sin migraciones nuevas (la columna `refund_line.qty` ya guardaba milesimas; PostgreSQL ya era `Decimal`). Binarios: debug y release-lab con build `00e2ed007d00d060`, esquema 18.
+
+### Politica implementada
+- Una devolucion de una linea medida usa milesimas enteras (Rust/SQLite) y cadenas canonicas con tres decimales en el protocolo; el sobre firmado lleva `quantityContract: "exact-v1"` solo si alguna linea es medida. Sin ese contrato la central rechaza (`LINES_INVALID` / `UNIT_NOT_SUPPORTED_OFFLINE`); una pieza nunca acepta fraccion.
+- El importe sigue el reparto acumulado half-up del motor existente (`refund_line`): importe = asignacion(total, devuelto+q) - asignacion(total, devuelto). No se cambio ninguna regla de piezas. El oraculo independiente (BigInt) coincide: 0.850 kg x 89.90 = 76.42; 0.300 kg = 26.97; restante 0.550 kg = 49.45; 121 x 0.007 + 0.003 kg suman exactamente 76.42.
+- La unidad se toma de la linea de la venta original (`l["unit"]`), no del catalogo actual. Se corrigio un defecto latente: una linea de 1.000 kg se trataba como pieza.
+- Una devolucion no restituye cupo autonomo ni libera existencias de otra terminal; solo las piezas RESALABLE vuelven al libro del outlet (o al Edge, que las retiene en su delegacion: `returned` + RETURNED, nunca devuelve autoridad a la central).
+- Toda devolucion en contingencia sigue bloqueada (`REFUND_BLOCKED_IN_CONTINGENCY`); se mantiene la compuerta de `pos.rs`.
+
+### Evidencia (ejecutada)
+| Alcance | Prueba | Resultado |
+|---|---|---|
+| Motor Rust | `tests/fractional_refund.rs` (4), `refund`, `edge_refund`, `receipt`, `fractional`, `docs`; `cargo test` completo | 0 fallos |
+| Central PostgreSQL | `pos-fractional-refunds-postgres.test.js` (4: 26.97 / 49.45, sucesivas hasta 76.42, 121 x 0.007 + 0.003, sin contrato exact-v1), dentro de `verify-f05c0-autonomous.mjs` (suites 6, 4, 5, 8, 4, 8 sin fallos, 1 omitida preexistente) | PASS |
+| POS autonomo, binario real | `f05c0-refund-lab.mjs`: 0.300 kg = 26.97, rechazo de 0.551 / 4o decimal / float / negativo / exponente, 0.200 kg DAMAGED = 17.98, ultimo 0.350 kg agota y suma 76.42, SQLite 350/300/200 de 850, reinicio, comprobante con "0.30 kg", consolidacion (3 devoluciones, orden REFUNDED 76.42, existencias 24.800 = solo 0.650 kg RESALABLE, cupo consumido 0.850), reenvios sin efectos | 19 pasos OK |
+| Edge permanente, varias cajas | `verify-edge-fractional-refunds.mjs`: caja 2 devuelve la venta de la caja 1; dos cajas devuelven 0.400 kg con 0.550 kg disponibles: una se aplica, la otra se rechaza (`REFUND_EXCEEDS_AMOUNT`); el resto agota a 76.42 y las existencias vuelven a 25.000; reenvios sin efectos; sin contrato exact-v1 se rechaza | PASS (clientes sinteticos, NO binarios Windows) |
+| Edge hibrido | `verify-edge-fractional-hybrid.mjs` B10-B11: devolucion con la central desconectada, tres sincronizaciones: una devolucion, delegacion `returned` 0.300, total central 17.800, libre central sin cambio 17.500 | PASS (cliente sintetico) |
+| Rendimiento release (build 00e2ed007d00d060) | 50 devoluciones verificadas de 0.050 kg, confirmacion IPC incluyendo PIN de supervisor: p50 40.0 ms, p95 44.3 ms, max 44.6 ms (n=50, sin conexion, una sesion). F8 a "Venta confirmada" (CP2-D release): p50 65.9 ms, p95 72.0 ms (n=50). Consolidacion autonoma release de 50 ventas por HTTPS: 2493 ms, 50 ordenes | cumple 300 ms p95 (IPC, no latencia de interfaz) |
+
+Regresiones secuenciales: `cargo test` completo 0 fallos; `packages/local-identity` 54/54; `verify-f05c0-online` (13) y `-history`; `verify-edge-commerce/-fractional/-concurrency/-unknown/-central/-events`; `f05c0-sqlite-history` (la tienda v18 es rechazada por el runtime anterior); lint; `build:web`; laboratorios refund (21), receipt (21), till (31), pos (57), scale (23), ticket-designer (11), commerce (23), https (21), CP2-D (45, release incluido), edge-permanent (34), edge-hybrid-pos (41). `edge-pos-lab`: una primera corrida abortó por un tiempo de espera de `locator.fill` tras 21 pasos; la repeticion llega al final con una sola falla, B3-19 (conexion WebView2 no loopback, abierto junto con S8). Defectos del laboratorio corregidos: CP2-D F2/G1 esperaban el bloqueo ya retirado; `f05c0-refund-lab` siembra existencias por la asignacion real del catalogo e instala la proyeccion de saldo porque el esquema del laboratorio no trae disparadores.
+
+### No verificado en CP4 (pendiente, declarado)
+- Dos cajas Windows reales devolviendo bajo Edge permanente e hibrido (solo clientes sinteticos con la misma fixture; el binario real solo se probo en POS autonomo).
+- Resultados desconocidos de devolucion con el proxy de fallos (perdida de respuesta POS-Edge y Edge-central); el unico control es la idempotencia por reenvio.
+- Cupo concedido DESPUES del respaldo del Edge y restauracion (pendiente critico de CP3-D, no ejecutado).
+- ESC/POS fraccionario contra receptor controlado y reproduccion historica fiel de un comprobante en kg tras cambiar plantilla y logotipo; el comprobante estandar de la devolucion muestra cantidad y unidad.
+- Latencia desde la interfaz (clics) de la confirmacion de devolucion, de la venta Edge y de la contingencia; ventas concurrentes bajo carga, impacto de sincronizacion sobre cajas activas y consolidacion Edge-central de 50 operaciones.
+- Reglas de residuo con dos tasas de impuesto en una misma linea; Edge y central anteriores reales (solo negociacion de contratos).
+
+### Contrato para Commerce Analytics (F05-A, sin implementar)
+Fuente de verdad por evento: `pos_order_line` (cantidad, `quantityUnit`, precio e importes historicos), `pos_refund_line` (cantidad devuelta, importe, impuesto, `disposition`, `stockRestored`), `pos_cash_movement` y `catalog_stock_movement` (POS_SALE / POS_REFUND). Reglas: no sumar nunca unidades distintas (se agrupa por producto y unidad); ventas netas = importe vendido - importe devuelto (importes ya repartidos al centavo); cantidad neta = vendida - devuelta por unidad; el costo historico no se infiere (si no existe en la linea es nulo y la utilidad queda sin dato); existencias = libro del outlet + cupos autonomos + delegaciones del Edge, distinguiendo total, libre central, cupo, reserva y consumo; operaciones pendientes = outbox del dispositivo y `PosCommerceInbox` con estado `WAITING_DEPENDENCY` o `RECONCILE`; diferencias entre central, Edge y terminal se leen del inbox y de `edge_stock_delegation` (assigned, consumed, released, returned).
+
+### Limpieza de recursos propios
+Se elimino el arbol de scratchpad `...\scratchpad\old` (1.4 GB, extraccion del POS anterior `c488669b5`, propia, sin procesos activos) y los 14 `reg-*.log` de TEMP (78 KB). La evidencia de compatibilidad (hash, esquema 17 y resultado 3/3) queda en la seccion 14b y en `f05c0-sqlite-history`. No se toco `.artifacts/` ni otros archivos de TEMP.
+
+### Dictamenes CP4
+| Area | Dictamen |
+|---|---|
+| Devoluciones autonomas (POS Windows real) | APTO EN LABORATORIO |
+| Edge permanente (central + Edge reales, cajas sinteticas) | APTO CON CONDICIONES (falta binario Windows real) |
+| Edge hibrido (idem) | APTO CON CONDICIONES |
+| Devoluciones entre cajas | APTO CON CONDICIONES (concurrencia verificada con cajas sinteticas) |
+| Cantidades e importes exactos | APTO EN LABORATORIO |
+| Inventario | APTO EN LABORATORIO |
+| Delegaciones | APTO CON CONDICIONES |
+| Recuperacion con respaldo previo | NO VERIFICADO |
+| Resultados desconocidos | NO VERIFICADO (solo idempotencia por reenvio) |
+| Documentos | PARCIAL (comprobante estandar con unidad; faltan ESC/POS y reproduccion fiel) |
+| Rendimiento | APTO CON CONDICIONES (IPC release; faltan mediciones desde la interfaz y bajo carga) |
+| Cierre del motor comercial fraccionario | NO CERRADO: las devoluciones fraccionarias existen en los tres motores, pero faltan las verificaciones listadas |
+
+F05-C0, piloto, produccion y certificacion fisica y metrologica siguen NO APTO. Pendientes independientes: CP0 residual de Ticket Designer, F05-A, conversion entre unidad base y comercial, compatibilidad no verificada, bloqueos de piloto, B3-19/S8.
