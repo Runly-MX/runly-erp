@@ -100,7 +100,7 @@ try {
   // Shared-stock products (tracked) at outlet A: a bulk item and a single last unit.
   const track = async (sku, qty) => { const id = B.ids.simple[sku.n]; await B.db.catalogProduct.update({ where: { id }, data: { trackStock: true, stock: qty } }); await B.db.catalogStockBalance.create({ data: { companyId: A, productId: id, outletId: B.outletA, scope: 'OUTLET', quantity: qty } }); return { id, ...(await B.db.catalogProduct.findUnique({ where: { id }, select: { sku: true, price: true } })) } }
   const BULK = await track({ n: 10 }, 50), LAST = await track({ n: 11 }, 1), PRICED = await track({ n: 12 }, 20)
-  const stockOf = async (p) => (await B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity
+  const stockOf = async (p) => Number((await B.db.catalogStockBalance.findFirst({ where: { productId: p.id, outletId: B.outletA } })).quantity)
   const other = await B.db.company.create({ data: { id: await B.uuid(), name: 'Otra empresa', slug: `otra-${Date.now()}` } })
   // From here on the central instance answers nothing: everything the terminals do goes through the Edge.
   B.faults.offline = true
@@ -214,7 +214,7 @@ try {
   const o1 = await uiOpen(T1,'500.00'), o2 = await uiOpen(T2,'300.00')
   await T2.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier })
   const inv1 = (await T1.inv('edge_read', { kind: 'inventory' })).v?.edge, inv2 = (await T2.inv('edge_read', { kind: 'inventory' })).v?.edge
-  const avail = (i, p) => i?.items?.find((x) => x.productId === p.id)?.sellable
+  const avail = (i, p) => Number(i?.items?.find((x) => x.productId === p.id)?.sellable)
   step('P2. both registers open their own cash sessions (each with its own float)', o1.ok && o2.ok, `${why(o1)} ${why(o2)}`)
   step('P3. both registers read the SAME live availability from the Edge (the last unit is visible to both; a figure shown is not a reservation)', avail(inv1, LAST) === 1 && avail(inv2, LAST) === 1 && avail(inv1, BULK) === 50, `${avail(inv1, LAST)} ${avail(inv2, LAST)} ${avail(inv1, BULK)}`)
 

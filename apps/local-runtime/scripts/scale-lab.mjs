@@ -112,8 +112,8 @@ try {
   const uiText = await hub(); await shot('scales-reading')
   let r = await rd({ value: '1.250', tare: '0.100' })
   const e = r.event
-  step('R1. stable reading from the UI and the API: net 1.25 kg reported by the scale, tare 0.1 by the scale, gross 1.35 COMPUTED by Runly; stability from hardware; marked SIMULATED; usable but NOT saleable (fractional quantities not supported)',
-    e.version === 'runly.weight-event/v1' && e.net === '1.25' && e.netSource === 'SCALE' && e.tare === '0.1' && e.tareSource === 'SCALE' && e.gross === '1.35' && e.grossSource === 'RUNLY' && e.stability === 'STABLE' && e.stabilitySource === 'HARDWARE' && e.simulated && e.evidence === 'SIMULATED' && e.usable && !e.saleable && e.saleBlockedReason === 'FRACTIONAL_QUANTITY_NOT_SUPPORTED' && /SIMULADA/.test(uiText) && /calculado por Runly/.test(uiText) && /Venta por peso no habilitada/.test(uiText),
+  step('R1. stable reading from the UI and the API: net 1.25 kg reported by the scale, tare 0.1 by the scale, gross 1.35 COMPUTED by Runly; stability from hardware; marked SIMULATED; usable but NOT saleable until the operator applies it',
+    e.version === 'runly.weight-event/v1' && e.net === '1.25' && e.netSource === 'SCALE' && e.tare === '0.1' && e.tareSource === 'SCALE' && e.gross === '1.35' && e.grossSource === 'RUNLY' && e.stability === 'STABLE' && e.stabilitySource === 'HARDWARE' && e.simulated && e.evidence === 'SIMULATED' && e.usable && !e.saleable && e.saleBlockedReason === 'OPERATOR_CONFIRMATION_REQUIRED' && /SIMULADA/.test(uiText) && /calculado por Runly/.test(uiText) && /Venta por peso no habilitada/.test(uiText),
     JSON.stringify(e))
   step('R2. exact decimals: 0.001 kg and 99999.999 kg keep every digit (no float rounding)', (await rd({ value: '0.001' })).event.net === '0.001' && (await rd({ value: '99999.999' })).event.net === '99999.999')
   r = await rd({ mode: 'DYNAMIC', value: '2.500' })

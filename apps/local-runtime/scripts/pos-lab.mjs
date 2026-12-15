@@ -90,9 +90,9 @@ try {
   const qy2 = await admin('POST', '/pos/commercial/quotas', { outletId: B.outletA, terminalId: T2, productId: Y, quantity: 2, requestId: await rq() })
   const qy3 = await admin('POST', '/pos/commercial/quotas', { outletId: B.outletA, terminalId: T2, productId: Y, quantity: 1, requestId: await rq() })
   const reqSame = await rq(); const a1 = await admin('POST', '/pos/commercial/quotas', { outletId: B.outletA, terminalId: T1, productId: Z, quantity: 1, requestId: reqSame }); const a2 = await admin('POST', '/pos/commercial/quotas', { outletId: B.outletA, terminalId: T1, productId: Z, quantity: 1, requestId: reqSame })
-  step('Q1. quotas come out of the outlet balance: the last units go to one terminal, a retry returns the same assignment', q1.status === 200 && qy1.status === 200 && qy2.status === 409 && qy2.body.code === 'INSUFFICIENT_STOCK' && qy3.status === 200 && a2.body.data?.replayed === true && a2.body.data.quota.assigned === 1, `${q1.status} ${qy1.status} ${qy2.status} ${qy3.status} replay=${a2.body.data?.replayed}`)
+  step('Q1. quotas come out of the outlet balance: the last units go to one terminal, a retry returns the same assignment', q1.status === 200 && qy1.status === 200 && qy2.status === 409 && qy2.body.code === 'INSUFFICIENT_STOCK' && qy3.status === 200 && a2.body.data?.replayed === true && Number(a2.body.data.quota.assigned) === 1, `${q1.status} ${qy1.status} ${qy2.status} ${qy3.status} replay=${a2.body.data?.replayed}`)
   const listed = await admin('GET', `/pos/commercial/quotas?outletId=${B.outletA}`)
-  step('Q2. administration lists quotas with assigned / consumed and terminal', listed.body.data?.length === 4 && listed.body.data.every((q) => q.consumed === 0 && q.terminalId), JSON.stringify(listed.body.data?.map((q) => q.assigned)))
+  step('Q2. administration lists quotas with assigned / consumed and terminal', listed.body.data?.length === 4 && listed.body.data.every((q) => Number(q.consumed) === 0 && q.terminalId), JSON.stringify(listed.body.data?.map((q) => q.assigned)))
   const sl = await admin('GET', `/pos/commercial/series?outletId=${B.outletA}`)
   step('P2. series list exposes code, terminal, generation, state and ranges - no key material', sl.body.data?.length === 2 && !/private|secret|key/i.test(JSON.stringify(sl.body)), JSON.stringify(sl.body.data?.map((s) => [s.code, s.terminalName, s.status])))
 

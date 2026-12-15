@@ -25,7 +25,7 @@ try {
   // 1. Previous schema: all migrations but the new one, with the previous schema.prisma.
   const pre = join(stack.directory, 'prisma-pre');
   await rm(pre, { recursive: true, force: true }); await mkdir(join(pre, 'migrations'), { recursive: true });
-  for (const name of await readdir(resolve('prisma/migrations'))) if (name !== NEW) await cp(resolve('prisma/migrations', name), join(pre, 'migrations', name), { recursive: true });
+  for (const name of await readdir(resolve('prisma/migrations'))) if (name !== NEW && name !== '20270218000000_pos_quota_exact_quantities') await cp(resolve('prisma/migrations', name), join(pre, 'migrations', name), { recursive: true });
   const oldSchema = execFileSync('git', ['show', '573dc1ef1^:prisma/schema.prisma'], { maxBuffer: 1 << 28 }).toString('utf8');
   const clientDir = resolve('.artifacts/f05c0-old/client');
   await rm(resolve('.artifacts/f05c0-old'), { recursive: true, force: true }); await mkdir(resolve('.artifacts/f05c0-old'), { recursive: true });
@@ -106,7 +106,7 @@ export default defineConfig({ schema: "schema.prisma", datasource: { url: env("D
     after.forEach((row, i) => {
       assert.equal(row.id, before[k][i].id);
       for (const f of Object.keys(row).filter((x) => x !== 'id')) {
-        if (['assigned', 'consumed'].includes(f)) assert.equal(row[f], before[k][i][f], `${k}.${f}`);
+        if (k === 'delegation') assert.equal(row[f], before[k][i][f], `${k}.${f} unchanged (edge delegations stay integer until Edge fractional)`);
         else if (f === 't') assert.equal(row[f], before[k][i][f], `${k}.${f} money`);
         else assert.equal(row[f], norm(before[k][i][f]), `${k}.${f} ${before[k][i][f]} -> ${row[f]}`);
       }

@@ -235,7 +235,7 @@ try {
   const quotaT1 = await B.db.posTerminalStockQuota.findFirst({ where: { companyId: A, terminalId: T1, productId: X } })
   step('R11a. ERP order states: sale A fully refunded, sale B partially; refunded amounts equal the device refunds', oA.status === 'REFUNDED' && oB.status === 'PAID' && Number(oB.refundedAmount) > 0 && Number(oA.refundedAmount) === Number(oA.paidAmount), `${oA.status} ${oA.refundedAmount}/${oA.paidAmount} ${oB.status} ${oB.refundedAmount}`)
   step('R11b. cash: one REFUND_OUT per refund in the session where it was made; terminal 1 session CLOSED with its counted cash', sessT1.status === 'CLOSED' && sessT1.cashMovements.filter((m) => m.kind === 'REFUND_OUT').length === 3 && Number(sessT1.countedCashAmount) === Number(expectedT1), `${sessT1.status} ${sessT1.countedCashAmount} ${sessT1.cashMovements.map((m) => m.kind)}`)
-  step('R11c. goods: only RESALABLE units returned to the outlet ledger; device quotas never refilled', Number(quotaT1.consumed) === 2 && outletX === 20 - 3 + 1, `outlet ${outletX} quota consumed ${quotaT1.consumed} dispositions ${refundsDb.flatMap((r) => r.lines.map((l) => l.disposition))}`)
+  step('R11c. goods: only RESALABLE units returned to the outlet ledger; device quotas never refilled', Number(quotaT1.consumed) === 2 && Number(outletX) === 20 - 3 + 1, `outlet ${outletX} quota consumed ${quotaT1.consumed} dispositions ${refundsDb.flatMap((r) => r.lines.map((l) => l.disposition))}`)
 
   // ---- 12. The instance refuses its own refund of a sale whose authority the device holds ----
   const blocked = await onlineRefund(saleB.saleId)
