@@ -5,7 +5,7 @@
 // sale once (including a lost reply after its commit). Loopback only; synthetic keys and data.
 //
 // Run (after node scripts/build-pos.mjs lab):  node apps/local-runtime/scripts/edge-hybrid-pos-lab.mjs     LAB_KEEP=1 keeps the run dir
-import { fractionalContingency } from './lib/cp3c-fractional.mjs'
+import { fractionalContingency, fractionalDocs } from './lib/cp3c-fractional.mjs'
 import { spawn, execFileSync, execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID, createHash } from 'node:crypto'
@@ -358,6 +358,8 @@ try {
     startEdge: async () => { edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: { EDGE_SYNC_INTERVAL_MS: '3600000' } }); token = await adminLogin(URL_, ca, ...EDGE_ADMIN) },
     restart: 'B', relaunch: async (t) => { await t.kill(); await t.launch(); await t.inv('identity_login', { userId: B.users.cashier, pin: PIN.cashier }) },
     consolidate: async () => { await sync() }, sell, resync: async (t) => { await t.sync(URL_) },
+    display: async () => T1.customer(),
+    docs: async (x) => fractionalDocs({ mode: 'hybrid', step, doc: async (a, y) => { const r = await posDoc(T1, a, y); return { ok: r.ok, v: r.v } }, ...x }),
     central: async () => {
       const d = await B.db.edgeStockDelegation.findFirst({ where: { productId: KILO.id } })
       const orders = await B.db.posOrder.count({ where: { lines: { some: { productId: KILO.id } } } }), mv = await B.db.catalogStockMovement.count({ where: { productId: KILO.id, sourceType: 'POS_SALE' } })

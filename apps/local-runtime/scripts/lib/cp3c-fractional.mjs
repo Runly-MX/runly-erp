@@ -2,7 +2,7 @@
 // and the hybrid Edge labs. Oracle: Decimal (exact) over the rows the Edge (and, hybrid, the central) really hold; never Number.
 //   Edge ledger L0 kg of the item; register A quota 3.000, register B quota 2.000; shared stock = L0 - 5.000.
 export async function fractionalContingency(x) {
-  const { mode, step, why, T1, T2, cart, till, sup, KILO, grant, stopEdge, startEdge, until, uuid, D, edgeDb, outletId, companyId, terminals, relaunch, consolidate, central, sell, resync, restart = 'A', KGP = null, price = '89.90' } = x
+  const { mode, step, why, T1, T2, cart, till, sup, KILO, grant, stopEdge, startEdge, until, uuid, D, edgeDb, outletId, companyId, terminals, relaunch, consolidate, central, sell, resync, restart = 'A', KGP = null, display = null, docs = null, price = '89.90' } = x
   const kg = (n) => new D(n).toFixed(3)
   const level = async () => new D((await edgeDb.catalogStockBalance.findFirst({ where: { productId: KILO.id, outletId } }))?.quantity ?? 0)
   const qOf = async (T, P = KILO) => { const r = await cart(T, 'quotas'); const q = r.v?.quotas?.find((z) => z.itemId === P.id || z.sku === P.sku); return q ? { assigned: new D(String(q.assigned)), available: new D(String(q.available)) } : null }
@@ -38,10 +38,14 @@ export async function fractionalContingency(x) {
   const open = (await cart(T1, 'create')).v
   await cart(T1, 'add', { cartId: open.cartId, code: KILO.sku, qty: '0.500' })
   const held = await qOf(T1)
+  // CP3-D: the customer display shows the measured line (quantity, unit) of the open cart while the Edge is down
+  const shown = display ? await until(async () => { const t = JSON.stringify(await display()); return /0[.,]5(00)?\s*kg/i.test(t) ? t : null }, 15000, 1000) : null
   await cart(T1, 'cancel', { cartId: open.cartId })
   const freed = await qOf(T1)
   step(`CP3C-2 [${mode}]. both registers enter CONTINGENCY_ACTIVE with the supervisor PIN; an open cart of 0.500 kg holds it (available 2.500), cancelling frees it locally (available 3.000) and returns nothing to the Edge (ledger ${kg(L0)} kg)`,
     aA.v?.state === 'CONTINGENCY_ACTIVE' && aB.v?.state === 'CONTINGENCY_ACTIVE' && held?.available.eq('2.5') && freed?.available.eq('3') && (await level()).eq(L0), `${aA.v?.state ?? why(aA)} ${aB.v?.state ?? why(aB)} held=${held?.available} freed=${freed?.available}`)
+
+  if (display) step(`CP3D-DISP [${mode}]. the customer display of the real register shows the 0.500 kg measured line while the cart is open in contingency`, !!shown, String(shown ?? JSON.stringify(await display())).slice(0, 220))
 
   // ---- sales within the quota: 0.850 kg = 76.42 ----
   const s1 = await sellLocal(T1, '0.850')
@@ -133,5 +137,17 @@ export async function fractionalContingency(x) {
     unk.commit?.state === 'PENDING_VERIFICATION' && cs.v?.state === 'BLOCKED' && cs.v?.reason === 'UNKNOWN_RESULTS_PENDING' && act.v?.ok === false && !!resolved && orderN === 1 && mvN.length === 1 && new D(mvN[0].quantityDelta).eq('-0.1') && levelAfter.eq(before.minus("0.1")),
     `${unk.commit?.state} ${cs.v?.state}/${cs.v?.reason} act=${act.v?.ok} resolved=${resolved?.v?.state} orders=${orderN} mv=${mvN.length} level=${levelAfter}/${before}`)
   await resync(T1); await resync(T2) // a fresh NORMAL folio range after a contingency (the unused remainder of the old one is an explained gap)
+  // CP3-D documents: the contingency sale of 0.850 kg, as paper (preview with the design its snapshot names, copy) and in history
+  if (docs) await docs({ saleId: s1.saleId, folio: s1.folio })
   return { L0, extraOrders: 4 }
+}
+
+/** CP3-D documents of a fractional sale issued in contingency, read from the real register: the design its snapshot names lays out the measured line. */
+export async function fractionalDocs({ mode, step, doc, saleId, folio }) {
+  const pv = await doc('preview', { kind: 'SALE', id: saleId }), cp = await doc('preview', { kind: 'SALE', id: saleId, copy: true }), hs = await doc('history', { limit: 50 })
+  const t = (x) => JSON.stringify(x?.v?.lines ?? x?.lines ?? [])
+  const a = t(pv), b = t(cp)
+  step(`CP3D-DOC [${mode}]. the fractional contingency sale (0.850 kg x 89.90 = 76.42): its receipt preview shows the folio, the exact quantity with its unit and the amount, with no fallback notice; the reprint copy carries the same lines plus its copy mark; the history lists the sale`,
+    pv.ok && cp.ok && a.includes(folio) && /0\.85 kg x 89\.90/.test(a) && a.includes('76.42') && !/no es compatible|original no esta/.test(a) && /0\.85 kg x 89\.90/.test(b) && b.includes('76.42') && b !== a && JSON.stringify(hs).includes(saleId),
+    `ok=${pv.ok}/${cp.ok} folio=${a.includes(folio)} line=${/0\.85 kg x 89\.90/.test(a)} amount=${a.includes('76.42')} copyDiffers=${b !== a} history=${JSON.stringify(hs).includes(saleId)} ${a.slice(0, 200)}`)
 }

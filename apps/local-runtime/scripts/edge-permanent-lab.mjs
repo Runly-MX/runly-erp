@@ -18,7 +18,7 @@ import { RELEASE_LAB_EXE, freeLabPort } from './lab-release.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { startEdgeProcess, runEdgeCli } from '../../api/scripts/verify-edge-service.mjs'
 import { edgeCall, adminLogin } from '../../api/scripts/edge-device-client.mjs'
-import { fractionalContingency } from './lib/cp3c-fractional.mjs'
+import { fractionalContingency, fractionalDocs } from './lib/cp3c-fractional.mjs'
 import { edgeFaultProxy } from '../../api/scripts/edge-fault-proxy.mjs'
 
 const RUN = `f03d-permanent-${process.pid}-${randomUUID().slice(0, 8)}`
@@ -353,7 +353,8 @@ try {
     stopEdge: async () => { await edge.stop() },
     startEdge: async () => { edge = await startEdgeProcess({ dataDir, databaseUrl: E.databaseUrl, port, env: transport.env }); token = await adminLogin(URL_, ca, ADMIN[0], NEW_PASSWORD) },
     relaunch: async (t) => { await t.kill(); await t.launch(); await login(t) },
-    consolidate: async () => { await sleep(2500) }, sell, resync: async (t) => { await t.sync(URL_) } })
+    consolidate: async () => { await sleep(2500) }, sell, resync: async (t) => { await t.sync(URL_) },
+    docs: async (x) => fractionalDocs({ mode: 'permanent', step, doc: async (a, y) => { const r = await posDoc(T1, a, y); return { ok: r.ok, v: r.v } }, ...x }) })
 
   // ---- D. backups and disaster recovery (F03-D checkpoint 3) ----
   const container = execFileSync('docker', ['ps', '-q', '--filter', `label=runly.session=${RUN}`], { encoding: 'utf8' }).trim().split('\n')[0]

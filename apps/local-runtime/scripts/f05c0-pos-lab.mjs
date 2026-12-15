@@ -18,6 +18,7 @@ import { chromium } from 'playwright'
 import { RELEASE_LAB_EXE, releaseRun, freeLabPort } from './lab-release.mjs'
 import { claimLabRoot } from './lab-owner.mjs'
 import { startScaleSim } from './scale-sim.mjs'
+import { labCerts, labTlsProxy } from './lab-tls.mjs'
 import { startRealBackend } from '../../api/scripts/offline-real-backend.mjs'
 import { preflightOrExit } from './lab-preflight.mjs'
 
@@ -121,7 +122,7 @@ const OPTS = { protocol: 'MT_SICS', baud: 9600, dataBits: 8, parity: 'N', stopBi
 // Independent oracle: integer thousandths x price in cents, half-up to the cent per line (never the engine's helpers).
 const lineCents = (milli, priceCents) => (BigInt(milli) * BigInt(priceCents) + 500n) / 1000n
 const money = (c) => `${c / 100n}.${String(c % 100n).padStart(2, '0')}`
-const REQUIRED = ['S0', 'N1', 'N2', 'N3', 'H1', 'H2', 'H3', 'H4', 'RS1', 'RS2', 'RS3', 'RS4', 'RS5', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'G1', 'E1', 'E2', 'E3', 'E4', 'R1', 'R2', 'X1', 'X2', 'X3', 'X4', 'Z1', ...(WITH_RELEASE ? ['P1'] : ['P0'])]
+const REQUIRED = ['S0', 'N1', 'N2', 'N3', 'H1', 'H2', 'H3', 'H4', 'RS1', 'RS2', 'RS3', 'RS4', 'RS5', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'G1', 'E1', 'E2', 'E3', 'E4', 'R1', 'R2', 'X1', 'X2', 'X3', 'X4', 'Z1', ...(WITH_RELEASE ? ['P1', 'P2'] : ['P0'])]
 
 try {
   mkdirSync(ROOT, { recursive: true })
@@ -364,12 +365,21 @@ try {
   if (WITH_RELEASE) {
     if (!existsSync(RELEASE_LAB_EXE)) throw new Error('RELEASE_LAB_MISSING')
     await kill(); REL.prepare(dataDir); dataDir = REL.data
+    const pki = labCerts(join(REL.root, 'pki'), 'f05c0'), tlsProxy = await labTlsProxy(B.apiUrl, pki.good) // the release build only syncs over HTTPS: a TLS terminator in front of the lab central
     try {
-      await launch({ exe: RELEASE_LAB_EXE, env: REL.env }); await login(B.users.cashier, PIN.cashier); await discard()
+      await launch({ exe: RELEASE_LAB_EXE, env: { ...REL.env, RUNLY_LR_LAB_CA_PEM: pki.ca } }); await login(B.users.cashier, PIN.cashier); await discard()
       metrics.release = await perfPass('release')
       const rl = metrics.release
       step('P1. release build, offline, 50+ verified sales: F8 to "Venta confirmada" p95 under 300 ms', rl.salesVerified >= 50 && rl.confirmF8.p95 < 300, JSON.stringify({ n: rl.confirmF8.n, p50: rl.confirmF8.p50, p95: rl.confirmF8.p95, enterToConfirmP95: rl.confirmEnter.p95 }))
-    } finally { await kill().catch(() => { /* gone */ }); REL.cleanup(); dataDir = DATA }
+      // CP3-D: the same consolidation, measured with the release build (the n release sales reach the central exactly once)
+      B.faults.offline = false
+      const rob = await B.db.posOrder.count({ where: { companyId: B.company.id } })
+      const rt = performance.now(); must(await inv('sync_run', { baseUrl: `https://localhost:${tlsProxy.port}`, real: true }), 'sync_run'); const rms = performance.now() - rt
+      const roa = await B.db.posOrder.count({ where: { companyId: B.company.id } })
+      metrics.consolidationRelease = { sales: n, ms: Number(rms.toFixed(0)), ordersDelta: roa - rob }
+      step('P2. release build: the 50 verified offline sales consolidate at the central exactly once (one order each)', roa - rob === n, JSON.stringify(metrics.consolidationRelease))
+      B.faults.offline = true
+    } finally { await kill().catch(() => { /* gone */ }); tlsProxy?.server?.close(); REL.cleanup(); dataDir = DATA }
   } else step('P0. release pass skipped on request (LAB_SKIP_RELEASE): no release performance evidence', false, 'run without LAB_SKIP_RELEASE for the closing evidence')
   console.log('PERF', JSON.stringify(metrics))
 } catch (e) { failed = true; console.log('LAB ERROR', e?.stack ?? e) } finally {
