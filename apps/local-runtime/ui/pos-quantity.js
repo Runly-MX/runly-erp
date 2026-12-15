@@ -79,6 +79,7 @@
       const ok = ev.status === 'OK' && ev.stability === 'STABLE' && !ev.stale
       out.textContent = `${ev.net != null ? `${ev.net} ${ev.unit}` : '--'} · ${ev.stability === 'STABLE' ? 'estable' : ev.stability === 'UNSTABLE' ? 'en movimiento' : 'sin dato'} · ${ev.status}${ev.simulated ? ' · SIMULADA (laboratorio)' : ' · reportada por la bascula'}`
       out.className = `sub ${ok ? 'ok' : 'bad'}`; apply.disabled = !ok
+      if (ok) { msg.textContent = ''; msg.className = 'sub' } // a usable reading must not leave the previous refusal on screen
       if (!ok) { msg.textContent = 'La lectura no se puede aplicar: ' + (ev.status !== 'OK' ? ev.status : 'peso no estable'); msg.className = 'sub bad' }
     }, true)
     box.append(el('div', { className: 'row' }, pick, read, apply), out)

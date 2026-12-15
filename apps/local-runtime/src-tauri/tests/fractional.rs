@@ -219,3 +219,64 @@ fn a_weight_only_applies_to_a_kilogram_item_below_the_quota_and_the_item_rule() 
     assert_eq!(s.cart_add_weight(&who("u1"), &c, &id(20_004), "KG", "1.250", &src("kg"), 11).unwrap_err(), "QUOTA_EXCEEDED:KG", "the quota still binds a weighed quantity");
     assert_eq!(s.cart_add_weight(&who("u1"), &c, &id(20_005), "KG", "0.003", &src("kg"), 11).unwrap_err(), "QTY_BELOW_MINIMUM");
 }
+
+#[test]
+fn cart_reservations_follow_the_cart_lifecycle_for_pieces_and_measured_items() {
+    let mut s = setup("reserve-lifecycle", "5");
+    // Active cart: holds. Cancel: releases locally, no sale and no consumption. Same rule for a piece and a kilogram line.
+    let c = new_cart(&mut s, 1);
+    add(&mut s, &c, 1, "KGS", Some("0.850")).unwrap();
+    add(&mut s, &c, 2, "PZA", Some("3")).unwrap();
+    assert_eq!((available(&s, "KG"), available(&s, "PZ")), (4150, 7000));
+    s.cart_cancel(&who("u1"), &c, &id(50_001), 40).unwrap();
+    assert_eq!((available(&s, "KG"), available(&s, "PZ")), (5000, 10000), "cancel returns both reservations to the terminal's quota");
+    let n = |s: &Store, t: &str| -> i64 { s.conn.query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+    assert_eq!((n(&s, "sale"), n(&s, "stock_consumption")), (0, 0), "releasing a reservation never writes a commercial result");
+    // Replaying the same cancel operation is idempotent and releases nothing twice.
+    s.cart_cancel(&who("u1"), &c, &id(50_001), 41).unwrap();
+    assert_eq!(available(&s, "KG"), 5000);
+    // Suspended: keeps the hold (until the hold expires); resumed: still holding; cancelled: freed.
+    let c2 = new_cart(&mut s, 2);
+    add(&mut s, &c2, 3, "KGS", Some("0.500")).unwrap();
+    s.cart_suspend(&who("u1"), &c2, &id(50_002), 42).unwrap();
+    assert_eq!(available(&s, "KG"), 4500, "a suspended cart keeps its hold");
+    assert_eq!(s.cart_resume(&who("u1"), &c2, &id(50_003), 43).unwrap()["state"], "DRAFT");
+    assert_eq!(available(&s, "KG"), 4500);
+    s.cart_cancel(&who("u1"), &c2, &id(50_004), 44).unwrap();
+    assert_eq!(available(&s, "KG"), 5000);
+    // A confirmed sale is never released by cancelling its cart and consumes exactly what it sold.
+    let c3 = new_cart(&mut s, 3);
+    add(&mut s, &c3, 4, "KGS", Some("0.850")).unwrap();
+    pay(&mut s, &c3, 3, "100.00").unwrap();
+    assert_eq!(s.cart_cancel(&who("u1"), &c3, &id(50_005), 45).unwrap_err(), "CART_PAID");
+    assert_eq!(available(&s, "KG"), 4150);
+    // An abandoned DRAFT cart (screen forgot it, engine did not) keeps holding until it is cancelled: documented policy.
+    let c4 = new_cart(&mut s, 4);
+    add(&mut s, &c4, 5, "KGS", Some("0.850")).unwrap();
+    assert_eq!(available(&s, "KG"), 3300);
+    s.cart_cancel(&who("u1"), &c4, &id(50_006), 46).unwrap();
+    assert_eq!(available(&s, "KG"), 4150);
+}
+
+#[test]
+fn a_consolidated_sale_is_not_subtracted_twice_once_the_instance_reports_it_consumed() {
+    let mut s = setup("no-double-count", "5");
+    let q = |a: &str, item: &str, v: i64, assigned: &str, consumed: &str| json!({ "assignmentId": a, "itemId": item, "terminalId": "t1", "assigned": assigned, "consumedKnown": consumed, "version": v, "expiresAt": null });
+    let c = new_cart(&mut s, 1);
+    add(&mut s, &c, 1, "KGS", Some("0.850")).unwrap();
+    add(&mut s, &c, 2, "PZA", Some("2")).unwrap();
+    pay(&mut s, &c, 1, "1000.00").unwrap();
+    assert_eq!((available(&s, "KG"), available(&s, "PZ")), (4150, 8000));
+    // The instance already counts the sale in its totals but has NOT acknowledged the operation yet: the local count must stay.
+    s.quota_install("co", "t1", &[q("q-kg", "KG", 2, "5", "0.85"), q("q-pz", "PZ", 2, "10", "2")], 50).unwrap();
+    assert_eq!((available(&s, "KG"), available(&s, "PZ")), (3300, 6000), "before the acknowledgement the unit is counted by both sides: the conservative state");
+    // Once the operation is acknowledged, the next newer quota row replaces the local count instead of adding to it.
+    s.conn.execute("UPDATE outbox SET state='ACKNOWLEDGED' WHERE op_id IN (SELECT op_id FROM sale)", []).unwrap();
+    s.quota_install("co", "t1", &[q("q-kg", "KG", 3, "5", "0.85"), q("q-pz", "PZ", 3, "10", "2")], 51).unwrap();
+    assert_eq!((available(&s, "KG"), available(&s, "PZ")), (4150, 8000), "pieces and kilograms: 5 - 0.850 = 4.150 and 10 - 2 = 8, never subtracted twice");
+    // A later sale is counted locally again until it is acknowledged and a newer quota row arrives.
+    let c2 = new_cart(&mut s, 2);
+    add(&mut s, &c2, 3, "KGS", Some("1.000")).unwrap();
+    pay(&mut s, &c2, 2, "1000.00").unwrap();
+    assert_eq!(available(&s, "KG"), 3150);
+}

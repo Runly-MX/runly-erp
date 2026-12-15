@@ -112,12 +112,18 @@ impl Store {
             let consumed = quota_milli(&q["consumedKnown"]).unwrap_or(0);
             let version = q["version"].as_i64().ok_or("BAD_QUOTA")?;
             kept.push(id.to_string());
-            tx.execute(
+            let changed = tx.execute(
                 "INSERT INTO stock_quota(company_id,assignment_id,item_id,terminal_id,assigned,consumed_known,version,expires_at,installed_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9) \
                  ON CONFLICT(company_id,assignment_id) DO UPDATE SET assigned=excluded.assigned,consumed_known=excluded.consumed_known,version=excluded.version,expires_at=excluded.expires_at,installed_at=excluded.installed_at WHERE excluded.version>stock_quota.version",
                 params![company, id, item, terminal, assigned, consumed, version, q["expiresAt"].as_i64(), now],
             )
             .map_err(db_err)?;
+            // A newer quota row carries the instance's own consumed total, which already includes every sale of this terminal the instance
+            // acknowledged (the push runs before the quota pull): those units must stop counting as "sold here, not known yet", or each
+            // consolidated sale would be subtracted twice. Sales not yet acknowledged keep counting locally.
+            if changed > 0 {
+                tx.execute("UPDATE stock_consumption SET synced=1 WHERE company_id=?1 AND item_id=?2 AND synced=0 AND sale_id IN (SELECT s.sale_id FROM sale s JOIN outbox o ON o.op_id=s.op_id WHERE o.state='ACKNOWLEDGED')", params![company, item]).map_err(db_err)?;
+            }
         }
         // Closed or removed assignments stop being available; carts that reserved them are flagged by the next review.
         let all: Vec<String> = tx.prepare("SELECT assignment_id FROM stock_quota WHERE company_id=?1").map_err(db_err)?.query_map([company], |r| r.get(0)).map_err(db_err)?.collect::<Result<_, _>>().map_err(db_err)?;
