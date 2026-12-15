@@ -101,6 +101,26 @@ describe('R06 offline cancellations on PostgreSQL', { skip: !url }, () => {
     assert.equal(await db.posSaleCancellation.count({where:{orderId:order.id}}),1);assert.equal(await db.posRefund.count({where:{orderId:order.id}}),1);assert.equal(await outletStock(f),stockBefore0);
   });
 
+  it('a local print exception consolidates once against the sale receipt and is refused without the capability',async()=>{
+    const f=await tenant(),{importer}=services();
+    f.term.open('500.00');
+    const sale=f.term.sale([f.line('1')]);
+    const ex=f.term.printException(sale,{approver:f.boss});
+    const withCap={...f.device,users:[{userId:f.boss,capabilities:['pos.print.exception']}]};
+    const acks=await importer.ingest(withCap,f.term.ops);
+    const exAck=acks.find((a)=>a.opId===ex.opId);
+    assert.equal(exAck.state,'APPLIED',`${exAck.reasonCode}: ${exAck.reason}`);
+    const receipt=await db.posReceipt.findFirst({where:{orderId:sale.payload.saleId,kind:'SALE'}});
+    const row=await db.posPrintException.findUnique({where:{receiptId:receipt.id}});
+    assert.ok(row);assert.equal(row.createdById,f.boss);assert.equal(row.reason,'Impresora sin papel');
+    await importer.ingest(withCap,f.term.ops);
+    assert.equal(await db.posPrintException.count({where:{receiptId:receipt.id}}),1,'replay does not duplicate the exception');
+    const f2=await tenant();f2.term.open('100.00');
+    const sale2=f2.term.sale([f2.line('1')]);const ex2=f2.term.printException(sale2,{approver:f2.boss});
+    const acks2=await services().importer.ingest(f2.device,f2.term.ops);
+    assert.equal(acks2.find((a)=>a.opId===ex2.opId).state,'REJECTED_AUTH');
+  });
+
   it('refuses a cancellation that does not cover the whole sale or follows a refund, and a second cancellation of the same sale',async()=>{
     const f=await tenant(),{importer}=services();
     f.term.open('500.00');

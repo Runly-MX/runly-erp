@@ -92,6 +92,12 @@ export function createTerminal({ device, privateKey, companyId, outletId, termin
       return push('commerce.refund.release', { contract: 'runly.refund-release/v1', kind: 'REFUND_RELEASE', releaseId: randomUUID(), saleId: sale.saleId, saleFolio: sale.folio.text, refundIds,
         dependsOn: [sale.saleId, ...refundIds], deviceId: device.id, companyId, outletId, terminalId, operatorId, approvedBy: approver, localAt: at });
     },
+    /** F05-C0 R08 journaled local print exception (the operator authorised not printing a mandatory document). */
+    printException(saleOp, { approver, reason = 'Impresora sin papel', docOp = null, at = Date.now() } = {}) {
+      const sale = saleOp.payload, doc = docOp?.payload;
+      return push('commerce.print.exception', { contract: 'runly.print-exception/v1', kind: 'PRINT_EXCEPTION', exceptionId: randomUUID(), saleId: sale.saleId, docKind: doc ? 'REFUND' : 'SALE', docId: doc ? doc.refundId : sale.saleId,
+        dependsOn: doc ? [sale.saleId, doc.refundId] : [sale.saleId], deviceId: device.id, companyId, terminalId, operatorId, approvedBy: approver, reason, localAt: at });
+    },
     expected() { return session.opening + session.sales + session.cin - session.cout + session.corrIn - session.corrOut - session.refunds; },
     close(counted = null, at = Date.now()) {
       const s = session, exp = t.expected(), c = counted == null ? exp : minor(counted);

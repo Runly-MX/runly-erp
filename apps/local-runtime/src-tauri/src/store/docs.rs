@@ -399,7 +399,7 @@ impl Store {
 
     /// R08: an authorised exception to a mandatory print. Needs the approver's authority (decided by the caller), a reason of at
     /// least 5 characters; it is idempotent per job, closes the job without claiming paper and never touches the document.
-    pub fn print_exception(&mut self, who: &Who, job: &str, reason: &str, now: i64) -> Result<Value, String> {
+    pub fn print_exception(&mut self, who: &Who, actor: &super::journal::Actor, job: &str, reason: &str, now: i64) -> Result<Value, String> {
         let reason = reason.trim();
         if reason.chars().count() < 5 { return Err("INVALID_ARG:reason".into()); }
         let j = self.job_get(who, job)?;
@@ -412,6 +412,20 @@ impl Store {
             tx.execute("INSERT INTO print_exception_local(job_id,company_id,terminal_id,doc_kind,doc_id,reason,approved_by,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
                 params![job, who.company, who.terminal, j["docKind"].as_str(), j["docId"].as_str(), reason, who.user, now]).map_err(db_err)?;
             tx.execute("UPDATE print_job SET state='CANCELLED', error='EXCEPTION_AUTHORIZED', resolved_by=?2, updated_at=?3 WHERE job_id=?1 AND state=?4", params![job, who.user, now, state]).map_err(db_err)?;
+            // The excuse travels to the instance like any other commercial operation (idempotent there per receipt).
+            let doc = j["docId"].as_str().ok_or("PRINT_EXCEPTION_NO_DOCUMENT")?.to_string();
+            let refund_doc = j["docKind"] == "REFUND";
+            let sale_id: String = if refund_doc {
+                match tx.query_row("SELECT sale_id FROM refund WHERE refund_id=?1", [&doc], |r| r.get::<_, String>(0)).optional().map_err(db_err)? {
+                    Some(s) => s,
+                    None => self.edge_refund_receipt(&tx, who, &doc, false)?["saleId"].as_str().ok_or("PRINT_EXCEPTION_NO_SALE")?.to_string(),
+                }
+            } else { doc.clone() };
+            let (op_id, exception_id) = (crate::runtime::uuid_v4()?, crate::runtime::uuid_v4()?);
+            let env = json!({ "contract": "runly.print-exception/v1", "kind": "PRINT_EXCEPTION", "exceptionId": exception_id, "saleId": sale_id, "docKind": if refund_doc { "REFUND" } else { "SALE" }, "docId": doc,
+                "deviceId": actor.device_id, "companyId": who.company, "terminalId": who.terminal, "operatorId": who.user, "approvedBy": who.user, "reason": reason, "localAt": now, "grantSerial": actor.grant_serial,
+                "dependsOn": if refund_doc { json!([sale_id, doc]) } else { json!([sale_id]) } });
+            self.journal_append(&tx, actor, &super::journal::Op { op_id: &op_id, op_type: "commerce.print.exception", contract_version: 2, payload: env }, now)?;
         }
         tx.commit().map_err(db_err)?;
         self.job_get(who, job)

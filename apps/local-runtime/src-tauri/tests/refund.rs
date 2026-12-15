@@ -383,11 +383,12 @@ fn a_mandatory_policy_queues_the_authorised_copies_for_a_cancellation_and_centra
     // obligation (job + document) and is idempotent.
     s.conn.execute("UPDATE print_job SET state='FAILED' WHERE job_id=?1", [&job]).unwrap();
     assert_eq!(s.print_resolve(&w, &job, "CANCEL", 210).unwrap_err(), "PRINT_MANDATORY_EXCEPTION_REQUIRED");
-    assert_eq!(s.print_exception(&w, &job, "no", 211).unwrap_err(), "INVALID_ARG:reason");
-    let ex = s.print_exception(&w, &job, "Impresora sin papel, venta urgente", 212).unwrap();
+    assert_eq!(s.print_exception(&w, &actor("u1"), &job, "no", 211).unwrap_err(), "INVALID_ARG:reason");
+    let ex = s.print_exception(&w, &actor("u1"), &job, "Impresora sin papel, venta urgente", 212).unwrap();
     assert_eq!(ex["state"], "CANCELLED");
-    assert_eq!(s.print_exception(&w, &job, "otra razon distinta", 213).unwrap()["state"], "CANCELLED");
+    assert_eq!(s.print_exception(&w, &actor("u1"), &job, "otra razon distinta", 213).unwrap()["state"], "CANCELLED");
     assert_eq!(count(&s, "print_exception_local"), 1, "one exception per job");
+    assert_eq!(count(&s, "outbox"), 4, "till open + sale + cancellation + the exception, journaled once");
     assert_eq!(count(&s, "refund"), 1, "the cancellation itself is untouched");
     drop(s); let s = open(&d);
     assert_eq!(jobs(&s), (1, 2), "recovered after a restart without another job");

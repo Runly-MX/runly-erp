@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 const NIL = '00000000-0000-0000-0000-000000000000';
 export const OP_TYPES = Object.freeze({ 'commerce.session.open': 'CASH_SESSION_OPEN', 'commerce.sale.commit': 'SALE', 'commerce.cash.movement': 'CASH_MOVEMENT', 'commerce.session.close': 'CASH_SESSION_CLOSE',
-  'commerce.refund.commit': 'REFUND', 'commerce.refund.release': 'REFUND_RELEASE' });
+  'commerce.refund.commit': 'REFUND', 'commerce.refund.release': 'REFUND_RELEASE', 'commerce.print.exception': 'PRINT_EXCEPTION' });
 export const FINAL_STATES = Object.freeze(['APPLIED', 'DUPLICATE', 'RECONCILE', 'RESOLVED', 'REJECTED_INTEGRITY', 'REJECTED_AUTH']);
 /** Reasons a reviewer may accept after looking at the evidence. Integrity, identity and folio conflicts are never acceptable. */
 export const REVIEWABLE = Object.freeze(['AFTER_REVOCATION', 'DEVICE_LOST', 'KEY_COMPROMISED', 'LEASE_REVOKED', 'QUOTA_EXPIRED', 'QUOTA_EXCEEDED', 'FUTURE_TIME',
@@ -38,12 +38,13 @@ const reject = (state, code, reason) => { throw new Outcome(state, code, reason,
 /** Deterministic uuid-shaped key from a stable string (quota event request ids of a sale line). */
 const uuidFrom = (s) => { const h = sha(s); return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`; };
 const asDate = (v) => (Number.isFinite(v) ? new Date(v) : null);
+const sameList = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
 export function entityOf(type, p) {
-  return { SALE: p?.saleId, CASH_SESSION_OPEN: p?.sessionId, CASH_MOVEMENT: p?.movementId, CASH_SESSION_CLOSE: p?.sessionId, REFUND: p?.refundId, REFUND_RELEASE: p?.releaseId }[type];
+  return { SALE: p?.saleId, CASH_SESSION_OPEN: p?.sessionId, CASH_MOVEMENT: p?.movementId, CASH_SESSION_CLOSE: p?.sessionId, REFUND: p?.refundId, REFUND_RELEASE: p?.releaseId, PRINT_EXCEPTION: p?.exceptionId }[type];
 }
-export const localAtOf = (type, p) => ({ SALE: p.localAt, CASH_SESSION_OPEN: p.openedAt, CASH_MOVEMENT: p.localAt, CASH_SESSION_CLOSE: p.closedAt, REFUND: p.localAt, REFUND_RELEASE: p.localAt }[type]);
+export const localAtOf = (type, p) => ({ SALE: p.localAt, CASH_SESSION_OPEN: p.openedAt, CASH_MOVEMENT: p.localAt, CASH_SESSION_CLOSE: p.closedAt, REFUND: p.localAt, REFUND_RELEASE: p.localAt, PRINT_EXCEPTION: p.localAt }[type]);
 
 /** Pure content checks (no database). Throws REJECTED_INTEGRITY: the payload is not what a genuine terminal builds. */
 export function checkIntegrity(type, p, attachments) {
@@ -84,7 +85,12 @@ export function checkIntegrity(type, p, attachments) {
     if (!decimal(p.counted).minus(s.expected).eq(decimal(p.difference))) bad('ENVELOPE_INVALID', 'La diferencia del cierre no cuadra.');
     if (!decimal(s.opening).plus(s.cashSales).plus(s.cashIn).minus(s.cashOut).plus(s.correctionsIn).minus(s.correctionsOut).minus(s.refundsOut ?? '0').eq(decimal(s.expected))) bad('ENVELOPE_INVALID', 'El esperado del cierre no cuadra.');
   } else if (type === 'REFUND' || type === 'REFUND_RELEASE') checkRefundIntegrity(type, p, attachments, bad);
-  else bad('UNKNOWN_TYPE', 'Tipo de operación desconocido.');
+  else if (type === 'PRINT_EXCEPTION') {
+    // R08: an authorised excuse of a mandatory print, made offline. It keeps the obligation and only adds who excused it and why.
+    const dep = p.docKind === 'REFUND' ? [p.saleId, p.docId] : [p.saleId];
+    if (p.contract !== 'runly.print-exception/v1' || p.kind !== 'PRINT_EXCEPTION' || !['SALE', 'REFUND'].includes(p.docKind) || ![p.exceptionId, p.saleId, p.docId, p.operatorId, p.approvedBy].every((x) => UUID.test(x ?? ''))
+      || typeof p.reason !== 'string' || p.reason.trim().length < 5 || p.reason.length > 500 || !Number.isFinite(p.localAt) || !sameList(p.dependsOn, dep)) bad('ENVELOPE_INVALID', 'Excepción de impresión inválida.');
+  } else bad('UNKNOWN_TYPE', 'Tipo de operación desconocido.');
 }
 
 /** Scope: an operation may only touch the company, terminal and outlet the device was provisioned for. */
@@ -95,7 +101,7 @@ export function checkScope(device, type, p) {
   if (!device.terminalId || p.terminalId !== device.terminalId) no('La operación es de otra terminal.');
   if (p.outletId !== undefined && device.branchId && p.outletId !== device.branchId) no('La operación es de otra sucursal.');
   if (Number.isInteger(p.grantSerial) && p.grantSerial > device.grantSerial) no('La operación cita una autorización que la instancia no emitió.');
-  if ((type === 'SALE' || type === 'REFUND' || type === 'REFUND_RELEASE') && !UUID.test(p.operatorId ?? '')) no('La operación no identifica a su operador.');
+  if ((type === 'SALE' || type === 'REFUND' || type === 'REFUND_RELEASE' || type === 'PRINT_EXCEPTION') && !UUID.test(p.operatorId ?? '')) no('La operación no identifica a su operador.');
 }
 
 /** Revoked/expired authorization policy (spec section 5-6). `reviewed` = a person accepted it in the reconciliation center. */
@@ -173,6 +179,18 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
     await tx.posSession.create({ data: { id: p.sessionId, companyId: device.companyId, outletId: p.outletId, terminalId: device.terminalId, openedById: p.openedBy, status: 'OPEN',
       openingCashAmount: p.openingAmount, openedAt: asDate(p.openedAt), currency: p.currency ?? null, source: 'OFFLINE_DEVICE', deviceId: device.id, importedAt: new Date(now()) } });
     return { state: 'APPLIED', centralRef: `session:${p.sessionId}` };
+  }
+
+  // R08: the receipt stays PENDING-by-obligation in history; the exception row (unique per receipt) records who excused it and why. Idempotent.
+  async function applyPrintException(tx, device, op, p) {
+    if (!may(device, p.approvedBy, 'pos.print.exception')) reject('REJECTED_AUTH', 'NOT_AUTHORIZED', 'Quien autorizó la excepción no tenía ese permiso en la concesión.');
+    const order = await tx.posOrder.findFirst({ where: { id: p.saleId, companyId: device.companyId }, select: { id: true } });
+    if (!order) waitFor('SALE_PENDING', 'Espera la venta de la excepción de impresión.');
+    const receipts = await tx.posReceipt.findMany({ where: { orderId: order.id, companyId: device.companyId, kind: p.docKind === 'SALE' ? 'SALE' : { in: ['REFUND', 'CANCELLATION'] } }, select: { id: true, payload: true } });
+    const receipt = p.docKind === 'SALE' ? receipts[0] : receipts.find((r) => r.payload?.deviceReceipt?.refundId === p.docId);
+    if (!receipt) waitFor('DOCUMENT_PENDING', 'Espera el comprobante de la excepción de impresión.');
+    await tx.posPrintException.upsert({ where: { receiptId: receipt.id }, update: {}, create: { companyId: device.companyId, receiptId: receipt.id, reason: p.reason.trim(), createdById: p.approvedBy } });
+    return { state: 'APPLIED', centralRef: `print-exception:${receipt.id}` };
   }
 
   async function applyMovement(tx, device, op, p) {
@@ -442,7 +460,7 @@ export function createPosCommerceImportService({ prisma, sign, instanceId, now =
           if (device.edgeOrigin?.violation && !reviewed) reconcile(device.edgeOrigin.violation.code, device.edgeOrigin.violation.reason);
           const apply = { SALE: () => applySale(tx, device, op, op.payload, op.attachments, reviewed), CASH_SESSION_OPEN: () => applyOpen(tx, device, op, op.payload),
             CASH_MOVEMENT: () => applyMovement(tx, device, op, op.payload), CASH_SESSION_CLOSE: () => applyClose(tx, device, op, op.payload),
-            REFUND: () => refunds.applyRefund(tx, device, op, op.payload, op.attachments, reviewed), REFUND_RELEASE: () => refunds.applyRelease(tx, device, op, op.payload) }[type];
+            REFUND: () => refunds.applyRefund(tx, device, op, op.payload, op.attachments, reviewed), REFUND_RELEASE: () => refunds.applyRelease(tx, device, op, op.payload), PRINT_EXCEPTION: () => applyPrintException(tx, device, op, op.payload) }[type];
           return writeRow(tx, device, op, meta, await apply(), extra);
         }, { timeout: 30_000, maxWait: 15_000 });
       } catch (err) {

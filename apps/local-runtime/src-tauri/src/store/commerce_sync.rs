@@ -12,14 +12,14 @@ use ring::{aead, agreement, digest, hkdf, rand::{SecureRandom, SystemRandom}};
 use rusqlite::params;
 use serde_json::{json, Value};
 
-pub const COMMERCE_TYPES: [&str; 6] = ["commerce.session.open", "commerce.sale.commit", "commerce.cash.movement", "commerce.session.close", "commerce.refund.commit", "commerce.refund.release"];
+pub const COMMERCE_TYPES: [&str; 7] = ["commerce.session.open", "commerce.sale.commit", "commerce.cash.movement", "commerce.session.close", "commerce.refund.commit", "commerce.refund.release", "commerce.print.exception"];
 pub const ACK_VERSION: &str = "runly.commerce-ack/v1";
 pub const RECOVERY_TOKEN_VERSION: &str = "runly.commerce-recovery/v1";
 pub const RECOVERY_PACKAGE_VERSION: &str = "runly.commerce-recovery-package/v1";
 /// How often an operation in reconciliation asks the instance whether a person resolved it.
 pub const RECONCILE_POLL_MS: i64 = 600_000;
 const WAIT_MS: i64 = 30_000;
-const TYPES_SQL: &str = "('commerce.session.open','commerce.sale.commit','commerce.cash.movement','commerce.session.close','commerce.refund.commit','commerce.refund.release')";
+const TYPES_SQL: &str = "('commerce.session.open','commerce.sale.commit','commerce.cash.movement','commerce.session.close','commerce.refund.commit','commerce.refund.release','commerce.print.exception')";
 
 /// Exponential backoff with jitter (up to +25%) so many terminals reconnecting at once do not retry in lockstep.
 pub fn backoff_jitter(attempts: i64) -> i64 {

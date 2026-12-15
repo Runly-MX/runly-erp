@@ -60,6 +60,7 @@ impl Runtime {
             match self.approver(&c.claims, &c.user, a, &cap("receipt.read"), if action == "resolve" { "print-resolve-approved" } else { "drawer-resolve-approved" }, now)? { Ok(v) => v, Err(d) => return Ok(d) }
         } else { None };
         let who = match approver.as_deref() { Some(ap) => Who { user: ap, is_supervisor: true, ..c.who() }, None => c.who() };
+        let exception_actor = if action == "printException" { let id = self.identity()?; Some(self.actor(&id, &c.user)?) } else { None };
         let st = self.store_mut()?;
         let r = match action {
             "profile" => json!({ "ok": true, "profile": st.profile_get(&st.conn, &c.company)?, "printer": st.printer_get(&st.conn, &who)? }),
@@ -67,7 +68,7 @@ impl Runtime {
             "devices" => st.device_hub(&who)?,
             "printerSet" => json!({ "ok": true, "printer": st.printer_set(&who, a, now)? }),
             "printPolicy" => json!({ "ok": true, "policy": st.print_policy_get(&st.conn, &who)? }),
-            "printException" => match st.print_exception(&who, arg(a, "jobId")?, a["reason"].as_str().unwrap_or(""), now) {
+            "printException" => match st.print_exception(&who, exception_actor.as_ref().ok_or("NOT_PROVISIONED")?, arg(a, "jobId")?, a["reason"].as_str().unwrap_or(""), now) {
                 Ok(j) => json!({ "ok": true, "job": j }),
                 Err(e) if e == "PRINT_NOT_MANDATORY" || e.starts_with("INVALID_TRANSITION") => return Ok(json!({ "ok": false, "reason": e })),
                 Err(e) => return Err(e),
