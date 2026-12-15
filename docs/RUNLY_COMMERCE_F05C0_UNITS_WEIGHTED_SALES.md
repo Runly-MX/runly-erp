@@ -255,4 +255,92 @@ Commits locales: `5374bdbb4` (CP3-C0, verificador de concurrencia), `92ea612a6` 
 3. Documentos con cantidades fraccionarias bajo Edge y contingencia: comprobante estandar, plantilla publicada, pantalla del cliente, historial, reimpresion, y el aviso de plantilla incompatible.
 4. Recuperacion: paquete de recuperacion del Edge con ventas de contingencia fraccionaria pendientes y restauracion con unidad, cantidad, generaciones, folios y firmas.
 5. Mediciones release: consolidacion autonoma (CP2), ventas concurrentes en Edge, impacto de la sincronizacion sobre cajas activas; comparar solo entornos iguales.
-6. Plan de CP4 (devoluciones fraccionarias sin conexion): ver el plan en la seccion 15 cuando CP3-D lo emita; depende de que la devolucion exacta consuma o devuelva cupo sin tocar la autoridad central.
+6. Plan de CP4 (devoluciones fraccionarias sin conexion): ver la seccion 15 (emitido por CP3-D); depende de que la devolucion exacta consuma o devuelva cupo sin tocar la autoridad central.
+
+## 14b. CP3-D - Integracion final y recuperacion (2026-12-15, commits locales, sin push)
+
+Commits locales (todos sobre `2b64f342e`, GitHub reportado en `29e35e1af`): `a189e2b1c` (verificador de resultados desconocidos sobre transporte con perdida), `14216f7c9` (POS antiguo de solo piezas contra el Edge nuevo), `6c6f67383` (recuperacion del Edge permanente con ventas fraccionarias posteriores al respaldo), `36f7f2006` (idem hibrido), `444b43e77` (aviso explicito de diseno incompatible, producto), `d329f7663` y `456450154` (laboratorios: consolidacion release, documentos fraccionarios, pantalla del cliente). Sin migraciones nuevas. Binarios: debug y release-lab recompilados desde este arbol, build `bedad82da94b6da9`, esquema 18 (debug sha256 `ac40060b...02f8`, release-lab `dbc593ea...a85`).
+
+### Cambio de producto (uno solo)
+`store/templates.rs`: cuando el diseno nombrado por el documento SI esta instalado pero no puede componerlo (tipo equivocado o no valida), el papel dice "Formato estandar: el diseno no es compatible con este documento."; antes decia que el diseno "no esta en este equipo", que era falso. El caso de diseno ausente conserva su aviso. Importes y folio siguen saliendo del snapshot. Prueba Rust nueva en `tests/docs.rs` (ambos avisos, el folio presente en ambos).
+
+### 1. Recuperacion del Edge con ventas fraccionarias pendientes (ejecutado, binario real)
+Un cupo de contingencia medido se concede e instala ANTES del respaldo (el respaldo lo conoce). Despues del respaldo: una venta fraccionaria confirmada por el Edge, luego se pierde el Edge y la otra caja vende en contingencia supervisada, con la venta pendiente solo en la caja. Se restaura el respaldo anterior en un servidor nuevo, las cajas migran su confianza (rotacion de clave) y re-entregan.
+- Permanente (`edge-permanent-lab.mjs`, D1-D6 y D5b): 0.500 kg (Edge) + 0.400 kg (contingencia) -> dos ordenes, dos salidas por -0.900 kg, libro igual al oraculo independiente (inicial menos 0.900), sincronizaciones repetidas sin cambios, folio de contingencia conservado; la autoridad antigua sigue rechazada (D6: el servidor viejo no confirma, la venta se confirma una sola vez en el nuevo).
+- Hibrido (`edge-hybrid-pos-lab.mjs`, HD1-HD4 y HD3b): 0.350 kg (Edge, ya en la central antes de la perdida) + 0.300 kg (contingencia); la central termina con exactamente 2 ordenes y 2 salidas, consumo de la delegacion +0.650 y existencia central -0.650 contra el oraculo; reenvios sin efecto; el Edge viejo es rechazado por la central (HD4).
+- Limite: el cupo se concedio ANTES del respaldo. Un cupo concedido DESPUES del respaldo (el Edge restaurado no lo conoce) no se probo con cantidades; solo el rango de folios posterior al respaldo (D4b, ya cubierto desde F03-E).
+- Defectos del arnes corregidos, no del producto: la serie HB de la caja 2 estaba agotada por escenarios previos (`SERIES_EXHAUSTED` es la respuesta correcta); el administrador central delega otro rango de folios por la ruta del producto. Cantidades reducidas a lo que la delegacion del laboratorio (1.450 kg) permite.
+
+### 2. Resultados desconocidos sobre transporte real (ejecutado)
+`verify-edge-fractional-transport.mjs` (central HTTPS real, Edge hibrido real, proxy de laboratorio con los mandos `refuseSale` y `dropSaleReply` en `edge-fault-proxy.mjs`; no cambia ninguna garantia del producto): X0-X6 PASS. POS->Edge cortado antes del commit (nada llega, 25.000 intactos, el reenvio aplica una vez), commit del Edge con respuesta perdida (la caja reintenta y recibe el mismo resultado, un folio), corte Edge<->central, acuse central perdido tras consolidar (central aplica una vez, el Edge reenvia y no duplica), reinicio del Edge con tres reintentos y dos sincronizaciones simultaneas. Oraculo: 25.000 - 2.150 = 22.850; cuatro ordenes centrales por 193.29; cuatro folios distintos, igual en Edge y central. Esto complementa a `verify-edge-fractional-unknown.mjs` (perdida del lado de la caja) y a CP3C-8 (binario real).
+
+### 3. Compatibilidad con versiones anteriores
+- **Ejecutado con binario real:** POS antiguo = `c488669b5` (ultimo commit antes de CP2-A, esquema 17, solo piezas), compilado aislado fuera del repositorio, contra el Edge permanente NUEVO (`LAB_COMPAT_OLD`, paso CMP1): se aprovisiona por el asistente, vende piezas (CONFIRMED_EDGE, folios propios), no puede agregar el articulo medido (ni como 1 pieza ni como 0.850: `INVALID_QTY`), el carrito no contiene linea, los 25.000 kg quedan intactos y ninguna orden contiene kg.
+- **Ejecutado contra contrato (no con binario antiguo):** central nueva con Edge anterior y Edge nuevo con central anterior: la negociacion exact-v1 por cabecera/estado (CP3-B, `verify-edge-fractional-hybrid.mjs`); un Edge sin el contrato solo recibe delegaciones enteras, un central sin el no habilita medidos en el Edge hibrido.
+- **NO certificado:** Edge anterior real y central anterior real. Bloqueo exacto: son codigo JavaScript con `node_modules` y Prisma del arbol actual; reconstruir `c488669b5` de `apps/api` en un directorio aislado exigiria un cliente Prisma y migraciones del esquema anterior y un segundo PostgreSQL con ese esquema; no se hizo. POS antiguo contra central nueva, y actualizacion con ventas y concesiones pendientes, sin ejecutar con binario antiguo (la actualizacion de esquema SQLite 17->18 con datos esta cubierta por `f05c0-sqlite-history.mjs` y `f05c0_history.rs`, no por el POS antiguo).
+
+### 4. Documentos e interfaz bajo Edge (ejecutado, caja real)
+- `CP3D-DOC` (permanente e hibrido): la venta fraccionaria de contingencia (0.850 kg x 89.90 = 76.42) muestra en la vista previa el folio, "0.85 kg x 89.90" y 76.42 con el diseno publicado que su snapshot nombra, sin aviso de formato estandar; la copia de reimpresion lleva las mismas lineas mas su marca y difiere de la original; el historial de la caja lista la venta.
+- `CP3D-DISP` (hibrido): la pantalla del cliente de la caja real muestra la linea medida de 0.500 kg con el carrito abierto en contingencia.
+- Ya cubierto antes del CP3-D: captura manual, bascula simulada, cancelacion de carrito y recibo estandar fraccionario en `f05c0-pos-lab.mjs` (F1-F6, R2); la recuperacion no repite comprobantes ni cajon (HP3 y F6).
+- Sin ejecutar: ESC/POS de un comprobante FRACTIONAL contra un receptor controlado (los pasos de receptor existentes imprimen ventas por pieza), y reproduccion estandar contra fiel de un comprobante historico fraccionario (la logica existe en `docs.rs`, probada con piezas).
+
+### 5. Rendimiento release (build `bedad82da94b6da9`, esquema 18, una caja, laboratorio local)
+| Medicion | n | p50 | p95 | Nota |
+|---|---|---|---|---|
+| Interfaz: F8 a "Venta confirmada", POS autonomo | 50 | 66.8 ms | 74.2 ms | `f05c0-pos-lab.mjs` P1, <300 |
+| Interfaz: Enter (cobro) a confirmada | 50 | 12.3 ms | 15.8 ms | idem |
+| Captura manual de kg / aplicar peso / actualizar carrito | 50/30/50 | 13.9 / 27.5 / 4.6 ms | 31.6 / 34.5 / 5.4 ms | idem |
+| Consolidacion autonoma 50 ventas (HTTPS, central de laboratorio) | 50 | 2525 ms total | n/a | P2 nuevo; debug 2375 ms |
+| Contingencia, confirmacion por IPC (Edge permanente) | 50 | 14 ms | 15 ms | NO es la interfaz: chargeBegin + charge sobre IPC |
+| Retorno de contingencia + entrega de 50 ventas al Edge | 50 | 3897 ms total | n/a | incluye el apreton supervisado |
+Aviso: la confirmacion desde la interfaz solo se midio en el POS autonomo; en Edge permanente, hibrido y contingencia solo hay tiempo IPC. No se midieron ventas concurrentes con cargas, impacto de la sincronizacion sobre cajas activas ni la consolidacion Edge->central de 50 ventas (el verificador de transporte la valida funcionalmente con 4 ordenes). Quedan sin cerrar.
+
+### 6. Regresiones finales (ejecutadas secuencialmente sobre el binario actual)
+- Sin ventanas: `node --test` de cantidades exactas (5/5); verificadores PostgreSQL f05c0-online, -autonomous, -history; edge-commerce, edge-fractional, -hybrid, -concurrency, -unknown, -transport, edge-central, edge-events, edge-f03d-cp0, edge-central-panel; `f05c0-sqlite-history`; `cargo test` completo (149 pasaron, 0 fallaron, 7 ignoradas: las ignoradas no cuentan como aprobadas); `pnpm lint`; `build:web`.
+- Laboratorios con binario real: pos-lab (57 OK), till-lab (31), receipt-lab (21), refund-lab (21), scale-lab (23), ticket-designer-lab (11), commerce-lab (23), https-lab (21), f05c0-pos-lab/CP2-D (45), edge-permanente (34), edge-hibrido, edge-pos-lab 49 OK y 1 FAIL: B3-19 (conexion no loopback de WebView2, sin cambio; B3-19/S8 siguen abiertos).
+- Incidente propio: se corrio `pnpm build` de `apps/desktop` por error (compila el instalador del ERP en `src-tauri/target`, ignorado por git); sin efecto en el repositorio.
+
+### Dictamenes independientes de CP3-D
+| Area | Dictamen | Base |
+|---|---|---|
+| Edge permanente | APTO EN LABORATORIO | CP3-A/C, D5b, documentos, regresiones |
+| Edge hibrido | APTO EN LABORATORIO | CP3-B/C, HD3b, documentos, pantalla del cliente |
+| Contingencia | APTO EN LABORATORIO | CP3C-1..9 y recuperacion con venta pendiente |
+| Delegaciones | APTO EN LABORATORIO | CP3-B, C0, HD3b; sin doble descuento |
+| Concurrencia | APTO EN LABORATORIO | C0-1..4; sin medicion de cargas concurrentes |
+| Recuperacion | APTO CON CONDICIONES | respaldo anterior + ventas pendientes ejecutado en ambos Edge; cupo concedido tras el respaldo sin probar con cantidades |
+| Resultados desconocidos | APTO EN LABORATORIO | X0-X6 sobre transporte con perdida + U0-U6 + CP3C-8 |
+| Compatibilidad | APTO CON CONDICIONES | POS antiguo real contra Edge nuevo; Edge/central antiguos no certificados (bloqueo documentado) |
+| Documentos | APTO CON CONDICIONES | vista previa, copia, historial y pantalla con kg; falta ESC/POS fraccionario contra receptor y reproduccion historica fiel con kg |
+| Rendimiento | APTO CON CONDICIONES | p95 74.2 ms (interfaz, autonomo) y 15 ms (IPC, contingencia); faltan interfaz en Edge, concurrencia, impacto de sincronizacion, Edge->central x50 |
+| Cierre tecnico de CP3 | APTO CON CONDICIONES (laboratorio) | las condiciones son las filas anteriores y B3-19/S8 |
+
+## 15. Plan de CP4 - Devoluciones fraccionarias (sin iniciar; requiere autorizacion)
+
+Alcance: devolver cantidades medidas (kg, L, m) en el POS autonomo, en el Edge compartido entre cajas y en la central, sin tocar CP1-CP3. Sigue bloqueado hasta entonces `FRACTIONAL_REFUND_NOT_AVAILABLE` y TODA devolucion en contingencia (`REFUND_BLOCKED_IN_CONTINGENCY`); CP4 no cambia la segunda regla.
+
+### Punto de partida (del codigo, no de informes)
+- `receipt.rs` arma las lineas de devolucion con `unit: String::new()` (el comprobante de devolucion no muestra unidad); `edge_refund.rs` y `store/refund*.rs` operan en piezas enteras.
+- La central y el Edge ya hablan exact-v1 para ventas; la devolucion por pieza de F02-E2 usa el identificador de la venta original y la linea original.
+
+### Reglas de diseno
+1. **Cantidad devolvible por linea = vendida - ya devuelta**, en milesimas enteras (SQLite/Rust) y `Decimal` (PostgreSQL); unidad inmutable igual a la de la linea original; no se acepta otra unidad ni redondeo.
+2. **Importe exacto de residuos**: el importe de una devolucion parcial se asigna por linea con reparto de mayor resto en centavos sobre (precio unitario x cantidad), impuestos incluidos, de modo que la suma de todas las devoluciones parciales de una linea sea EXACTAMENTE el total de la linea; la devolucion que agota la cantidad toma el residuo. Un oraculo independiente de dinero comprueba la suma en cada escenario.
+3. **Inventario**: Edge permanente: entrada exacta al libro del Edge; hibrido: la entrada es del Edge y se concilia con la central por el mismo canal idempotente de consumo (la delegacion registra la devolucion; el cupo autonomo NO se restituye por devolucion: regla vigente de F03-D). POS autonomo: la devolucion fraccionaria sin conexion queda como operacion pendiente que repone existencias en la central al consolidar, nunca sube el cupo.
+4. **Identidad e idempotencia**: operacion `commerce.refund.commit` con identidad propia, cantidad canonica en cadena y contrato exact-v1 en el sobre firmado; reintentos y respuestas perdidas resuelven al mismo resultado; un resultado desconocido bloquea nuevas devoluciones de esa venta hasta reconciliar.
+5. **Entre cajas bajo Edge**: la caja B devuelve una venta de la caja A consultando la autoridad del Edge (venta, cantidad devuelta); dos devoluciones simultaneas de la misma linea se serializan por el bloqueo de fila del Edge; la segunda recibe `REFUND_EXCEEDS`.
+6. **Documentos**: comprobante de devolucion con cantidad, unidad e importe; disenos publicados con el mismo aviso de incompatibilidad de CP3-D; la reimpresion usa la version del diseno de la devolucion.
+7. **Contratos de Analytics (para F05-A, sin implementarlos)**: cada evento de devolucion lleva venta original, linea, unidad, cantidad canonica, importe, indicador de residuo y origen (caja, Edge, central); las consultas futuras no reinterpretan cantidades historicas.
+
+### Checkpoints
+- **CP4-A (central y contratos)**: validadores exact-v1 de devolucion en `pos-commerce-import-service.js` y `edge-commerce.js`, migracion solo si hace falta almacenar cantidad devuelta fraccionaria (hoy la columna de cantidad es `Decimal` para ventas; auditar la de devoluciones), verificador PostgreSQL con reparto de residuos (propiedad: suma de parciales = total de linea) y compatibilidad con consumidores de piezas (no ven medidas como devolvibles).
+- **CP4-B (motor Rust y POS autonomo)**: devolucion fraccionaria offline contra la venta propia y contra una venta consolidada, residuo, documentos; reservas de cupo intactas; laboratorio con binario real (extiende `refund-lab.mjs` y `f05c0-pos-lab.mjs`).
+- **CP4-C (Edge permanente e hibrido)**: devolucion entre cajas, concurrencia sobre la misma linea, consolidacion central de devoluciones, recuperacion con respaldo anterior a una devolucion; resultados desconocidos con el transporte con perdida de CP3-D.
+- **CP4-D (cierre)**: barrido integral igual al de CP3-D, medicion release de confirmacion de devolucion por interfaz (objetivo 300 ms p95, >=50 operaciones), dictamenes, documentacion.
+
+### Criterios de aceptacion
+Existencia total, libre central, cupo, reserva y consumo cuadran contra el oraculo despues de cada devolucion; una devolucion = un pago de salida, un folio, un movimiento de inventario; reintentos sin efectos; contingencia sigue sin devoluciones; ventas por pieza intactas; cada defecto del arnes distinguido de los del producto.
+
+### Riesgos
+Redondeo de residuos con impuestos incluidos (dos tasas en una venta); devolucion de una venta consolidada por otra caja bajo Edge hibrido con la delegacion ya liberada; compatibilidad con cajas antiguas que no entienden la devolucion medida (deben quedar bloqueadas y explicarlo).
