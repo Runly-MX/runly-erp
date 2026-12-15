@@ -499,6 +499,14 @@ try {
   const noNote = held ? await call('POST', `/edge/incidents/${held.id}/resolve`, { action: 'RETRY' }) : null
   const retryEarly = held ? await call('POST', `/edge/incidents/${held.id}/resolve`, { action: 'RETRY', note: 'retry before re-granting the quota' }) : null
   const earlyOrders = await rdb.posOrder.count({ where: { id: kgLate.saleId } })
+  // no authority to give: a quota larger than the free stock is refused, nothing is reserved and the held sale stays recoverable
+  const overGrant = await call('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [{ productId: KG.id, quantity: '100000.000', requestId: randomUUID() }] })
+  const lvlAfterOver = (await rdb.catalogStockBalance.findFirst({ where: { productId: KG.id, outletId: b.outletId } })).quantity.toFixed(3)
+  const retryNoStock = held ? await call('POST', `/edge/incidents/${held.id}/resolve`, { action: 'RETRY', note: 'retry after a refused oversized grant' }) : null
+  const noStockOrders = await rdb.posOrder.count({ where: { id: kgLate.saleId } })
+  step('D5e [Entrega 1 no stock]. an administrator cannot grant authority that does not exist: a 100000 kg quota is refused (4xx, no quota reserved, ledger unchanged), a retry keeps the sale held with its reason (no order), and the sale is still recoverable afterwards (D5d)',
+    overGrant.status >= 400 && overGrant.status < 500 && lvlAfterOver === lateLvl && retryNoStock?.body?.data?.state === 'RECONCILE' && !!retryNoStock?.body?.data?.reason && noStockOrders === 0,
+    `over=${overGrant.status}/${overGrant.body?.code ?? ''} ledger=${lvlAfterOver}/${lateLvl} retry=${retryNoStock?.body?.data?.state} reason=${retryNoStock?.body?.data?.reason ?? ''} orders=${noStockOrders}`)
   const regrant = await call('POST', `/edge/terminals/${terminals.t1}/contingency`, { hours: 24, quotas: [{ productId: KG.id, quantity: '0.600', requestId: randomUUID() }] })
   const retryOk = held ? await call('POST', `/edge/incidents/${held.id}/resolve`, { action: 'RETRY', note: 'quota re-granted by the administrator after the restore' }) : null
   const retryAgain = held ? await call('POST', `/edge/incidents/${held.id}/resolve`, { action: 'RETRY', note: 'second retry must change nothing' }) : null
