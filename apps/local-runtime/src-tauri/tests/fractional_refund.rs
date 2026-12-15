@@ -145,3 +145,37 @@ fn a_whole_kilogram_line_is_still_a_measured_line() {
     let r = refund(&mut s, 77, &sid, &line, json!("0.500"), "RESALABLE", 41).unwrap();
     assert_eq!((r["receipt"]["lines"][0]["quantity"].clone(), r["receipt"]["lines"][0]["unit"].clone(), r["total"].clone()), (json!("0.500"), json!("KG"), json!("44.95")));
 }
+
+/// F05-C0 final: the Rust allocation replays the vectors the JS engine (the one the central runs) produced, and an independent
+/// oracle in this file recomputes them: lines with different tax rates, a discount, tax included or excluded, tiny successive
+/// refunds and full exhaustion. Rust and central must agree to the cent on amount, tax and net of every step.
+#[test]
+fn rust_matches_the_central_on_multi_tax_fractional_vectors() {
+    use runly_local_runtime_lib::money::{fmt_minor, line_totals, refund_line, Line};
+    let vectors: Value = serde_json::from_str(include_str!("../../../../packages/local-identity/src/__tests__/fixtures/refund-multitax-vectors.json")).unwrap();
+    let share = |v: i128, c: i128, q: i128| { let n = v * c; let (qt, r) = (n / q, n % q); if 2 * r >= q { qt + 1 } else { qt } };
+    let cents = |s: &str| s.replace('.', "").parse::<i128>().unwrap();
+    let milli = |s: &str| { let (w, f) = s.split_once('.').unwrap_or((s, "")); w.parse::<i128>().unwrap() * 1000 + format!("{f:0<3}")[..3].parse::<i128>().unwrap() };
+    let fm = |m: i128| format!("{}.{:03}", m / 1000, m % 1000);
+    let mut steps_checked = 0;
+    for v in vectors.as_array().unwrap() {
+        let name = v["name"].as_str().unwrap();
+        let l = &v["line"];
+        let t = line_totals(&Line { quantity: l["quantity"].as_str().unwrap(), unit_price: l["unitPrice"].as_str().unwrap(), tax_rate: l["taxRate"].as_str().unwrap(), tax_included: l["taxIncluded"].as_bool().unwrap(), discount: l["discountAmount"].as_str().unwrap() }).unwrap();
+        assert_eq!((t.net_base.as_str(), t.tax_amount.as_str(), t.total_amount.as_str()), (v["totals"]["netBase"].as_str().unwrap(), v["totals"]["taxAmount"].as_str().unwrap(), v["totals"]["totalAmount"].as_str().unwrap()), "{name}: line totals");
+        let (big_t, big_x, big_q) = (cents(&t.total_amount), cents(&t.tax_amount), milli(l["quantity"].as_str().unwrap()));
+        let (mut prev, mut sum_a, mut sum_x) = (0i128, 0i128, 0i128);
+        for s in v["steps"].as_array().unwrap() {
+            let q = s[0].as_str().unwrap();
+            let (a, x) = refund_line(l["quantity"].as_str().unwrap(), &t.total_amount, &t.tax_amount, &fm(prev), q).unwrap_or_else(|e| panic!("{name}: {e} at {q}"));
+            assert_eq!((fmt_minor(a), fmt_minor(x), fmt_minor(a - x)), (s[1].as_str().unwrap().to_string(), s[2].as_str().unwrap().to_string(), s[3].as_str().unwrap().to_string()), "{name}: step {q} vs central");
+            let qm = milli(q);
+            assert_eq!(a, share(big_t, prev + qm, big_q) - share(big_t, prev, big_q), "{name}: amount vs oracle");
+            assert_eq!(x, share(big_x, prev + qm, big_q) - share(big_x, prev, big_q), "{name}: tax vs oracle");
+            assert!(a >= 0 && x >= 0 && a - x >= 0, "{name}: no negative residual");
+            prev += qm; sum_a += a; sum_x += x; steps_checked += 1;
+        }
+        assert_eq!((prev, sum_a, sum_x), (big_q, big_t, big_x), "{name}: exhausted exactly");
+    }
+    assert!(steps_checked > 5000, "the vectors were not replayed ({steps_checked})");
+}
