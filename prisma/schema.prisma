@@ -7239,6 +7239,37 @@ model PosSaleCancellation {
   @@map("pos_sale_cancellation")
 }
 
+// Entrega 1 / R08: mandatory printing policy per company / outlet / terminal (precedence terminal > outlet > company).
+model PosPrintPolicy {
+  id                    String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId             String   @db.Uuid @map("company_id")
+  scope                 String
+  outletId              String?  @db.Uuid @map("outlet_id")
+  terminalId            String?  @db.Uuid @map("terminal_id")
+  mandatorySale         Boolean  @default(false) @map("mandatory_sale")
+  mandatoryCancellation Boolean  @default(false) @map("mandatory_cancellation")
+  mandatoryRefund       Boolean  @default(false) @map("mandatory_refund")
+  copies                Int      @default(1)
+  primaryPrinter        String?  @map("primary_printer")
+  fallbackPrinter       String?  @map("fallback_printer")
+  updatedById           String   @db.Uuid @map("updated_by_id")
+  updatedAt             DateTime @default(now()) @map("updated_at")
+
+  @@map("pos_print_policy")
+}
+
+// An authorised, audited exception to a mandatory print (one per receipt).
+model PosPrintException {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  companyId   String   @db.Uuid @map("company_id")
+  receiptId   String   @unique @db.Uuid @map("receipt_id")
+  reason      String
+  createdById String   @db.Uuid @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("pos_print_exception")
+}
+
 model PosRefundLine {
   subtotalAmount Decimal @db.Decimal(12, 2) @map("subtotal_amount")
   taxAmount Decimal @db.Decimal(12, 2) @map("tax_amount")

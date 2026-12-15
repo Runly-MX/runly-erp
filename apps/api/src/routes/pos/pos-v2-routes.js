@@ -1,5 +1,6 @@
 import { createPosRefundQuoteService } from './pos-refund-quote-service.js';
 import {createPosReceiptService} from './pos-receipt-service.js';
+import {createPosPrintPolicyService} from './pos-print-policy-service.js';
 import {restaurantQuerySchema,kitchenQuerySchema} from './pos-contracts.js';
 import {createPosModifierService} from './pos-modifier-service.js';
 import {currentSessionQuerySchema,printJobSchema,printResultSchema} from './pos-contracts.js';
@@ -21,6 +22,7 @@ export function createPosV2Router({ prisma, requirePermission, requireAnyPermiss
   const app = new Hono();
   const service = createPosRecoveryService({ prisma });
   const receipts=createPosReceiptService({prisma});
+  const printPolicy=createPosPrintPolicyService({prisma});
   const calendar=createPosCalendarBridge({prisma});
   const any = requireAnyPermission ?? ((keys) => requirePermission(keys[0]));
 
@@ -56,6 +58,11 @@ export function createPosV2Router({ prisma, requirePermission, requireAnyPermiss
   app.get('/pos/v2/orders', any(orderRead), read(async (c) => c.json(await service.listOrders(getCompanyId(c), parse(listOrdersSchema, c.req.query())))));
   app.get('/pos/v2/sessions/current',any(sessionRead),read(async(c)=>c.json({data:await service.currentSession(getCompanyId(c),parse(currentSessionQuerySchema,c.req.query()))})));
   app.get('/pos/v2/sessions/:id',any(sessionRead),read(async(c)=>c.json({data:await service.getSession(getCompanyId(c),parse(resourceIdSchema,c.req.param('id')))})));
+  // R08: mandatory printing. Policy is administrative; exceptions need their own (supervisor) permission.
+  app.get('/pos/v2/print-policy',any([...POS_OPERATION_PERMISSIONS]),read(async(c)=>c.json({data:await printPolicy.list(getCompanyId(c))})));
+  app.put('/pos/v2/print-policy',any(['pos.settings.manage']),read(async(c)=>c.json({data:await printPolicy.save({companyId:getCompanyId(c),actorId:getActorId(c)},await c.req.json().catch(()=>null),c.req.header('Idempotency-Key'))})));
+  app.get('/pos/v2/print-obligations',any(orderRead),read(async(c)=>c.json({data:await printPolicy.obligations(getCompanyId(c),parse(currentSessionQuerySchema,c.req.query()))})));
+  app.post('/pos/v2/receipts/:id/print-exception',any(['pos.print.exception']),read(async(c)=>c.json({data:await printPolicy.createException({companyId:getCompanyId(c),actorId:getActorId(c)},parse(resourceIdSchema,c.req.param('id')),await c.req.json().catch(()=>null),c.req.header('Idempotency-Key'))})));
   app.get('/pos/v2/receipts/:id',any(orderRead),read(async(c)=>c.json({data:await receipts.get(getCompanyId(c),parse(resourceIdSchema,c.req.param('id')))})));
   app.post('/pos/v2/receipts/:id/print-jobs',any(orderRead),read(async(c)=>c.json({data:await receipts.create({companyId:getCompanyId(c),actorId:getActorId(c)},parse(resourceIdSchema,c.req.param('id')),parse(printJobSchema,await c.req.json().catch(()=>null)),c.req.header('Idempotency-Key'))})));
   const printResult=(nested)=>read(async(c)=>c.json({data:await receipts.result({companyId:getCompanyId(c),actorId:getActorId(c)},parse(resourceIdSchema,c.req.param('jobId')),parse(printResultSchema,await c.req.json().catch(()=>null)),c.req.header('Idempotency-Key'),permissions(c),nested?parse(resourceIdSchema,c.req.param('id')):undefined)}));

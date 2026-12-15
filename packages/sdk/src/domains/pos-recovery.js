@@ -37,6 +37,10 @@ export function createPosRecoveryDomain({ request, withAuthHeaders, toQueryStrin
     getSession:(id,token)=>get(`/sessions/${path(id)}`,token),
     getReceipt:(id,token)=>get(`/receipts/${path(id)}`,token),
     createPrintJob:(id,data,token,options)=>write(`/receipts/${path(id)}/print-jobs`,data,token,options),
+    printPolicy:(token)=>get('/print-policy',token),
+    savePrintPolicy:(data,token,options)=>write('/print-policy',data,token,options,'PUT'),
+    printObligations:(params,token)=>get(`/print-obligations?${new URLSearchParams(params)}`,token),
+    createPrintException:(id,data,token,options)=>write(`/receipts/${path(id)}/print-exception`,data,token,options),
     finishPrintJob:(jobId,data,token,options)=>write(`/print-jobs/${path(jobId)}/result`,data,token,options),
     printDataBytes:(payload)=>{
       if(payload?.encoding!=='base64'||payload?.charset!=='US-ASCII'||typeof payload.dataBase64!=='string'||!payload.dataBase64.length||payload.dataBase64.length>2796204)throw Object.assign(new Error('Datos de impresión inválidos.'),{code:'VALIDATION_ERROR',status:400});

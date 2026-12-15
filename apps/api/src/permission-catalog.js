@@ -1362,6 +1362,12 @@ export const PERMISSION_CATALOG = {
     groupKey: "pos",
     order: 71,
   },
+  "pos.print.exception": {
+    displayNameEs: "Autorizar excepciones de impresión POS",
+    descriptionEs: "Permite registrar, con motivo y auditoría, que un comprobante de impresión obligatoria no se imprimirá.",
+    groupKey: "pos",
+    order: 71,
+  },
   "pos.discounts.apply": {
     displayNameEs: "Autorizar descuentos POS",
     descriptionEs: "Permite aplicar descuentos auditados por línea.",
